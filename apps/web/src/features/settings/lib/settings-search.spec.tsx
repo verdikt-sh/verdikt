@@ -8,6 +8,7 @@ import {
 const SETTINGS = searchableSettings({
   platform: "darwin",
   organization: "Northwind",
+  inOrganisation: true,
 });
 
 function titles(query: string): string[] {
@@ -16,6 +17,7 @@ function titles(query: string): string[] {
 
 it.each([
   ["sound", "Play a sound"],
+  ["comments", "Comments"],
   ["effort", "Default effort"],
   ["version", "Updates"],
   ["bug claude", "Who writes the issue"],
@@ -38,14 +40,28 @@ it("puts a title that matches before a setting that only means the same", () => 
   expect(found).toContain("Agents");
 });
 
+it("leaves out what only an organization can tell when there is none", () => {
+  const alone = searchableSettings({
+    platform: "darwin",
+    organization: "Connect…",
+    inOrganisation: false,
+  }).map(({ title }) => title);
+
+  expect(alone).toContain("Needs you");
+  expect(alone).not.toContain("Comments");
+  expect(alone).not.toContain("Storage almost full");
+});
+
 it("finds nothing for what no setting is about", () => {
   expect(titles("zzgl")).toEqual([]);
 });
 
 function titlesOn(platform: string): string[] {
-  return searchableSettings({ platform, organization: "Northwind" }).map(
-    ({ title }) => title,
-  );
+  return searchableSettings({
+    platform,
+    organization: "Northwind",
+    inOrganisation: true,
+  }).map(({ title }) => title);
 }
 
 it("leaves out the shortcuts the platform does not have", () => {

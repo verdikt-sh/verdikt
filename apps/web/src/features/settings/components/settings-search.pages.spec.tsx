@@ -10,7 +10,10 @@ import type { ComponentType } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import { preferencesShowing } from "~/__tests__/server-state";
+import {
+  CONNECTED_TO_NORTHWIND,
+  preferencesShowing,
+} from "~/__tests__/server-state";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { AgentsContainer } from "~/features/settings/agents.container";
 import { GeneralContainer } from "~/features/settings/general.container";
@@ -24,6 +27,7 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },
+    server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
     session: {
       agentInstruction: () => Promise.resolve({ text: "Text", lines: 1 }),
       additions: () =>
@@ -48,6 +52,7 @@ const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
 const EVERYTHING = searchableSettings({
   platform: "darwin",
   organization: "Northwind",
+  inOrganisation: true,
 });
 
 const ROWS = EVERYTHING.filter(({ id }) => !id.startsWith("page-"));

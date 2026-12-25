@@ -3,7 +3,10 @@ import {
   AGENT_SETTINGS,
 } from "~/features/settings/lib/agent-settings";
 import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
-import { NOTIFICATION_SETTINGS } from "~/features/settings/lib/notification-settings";
+import {
+  NOTIFICATION_SETTINGS,
+  ORGANISATION_NOTIFICATION_SETTINGS,
+} from "~/features/settings/lib/notification-settings";
 import type { Setting } from "~/features/settings/lib/setting";
 import { shortcutSettings } from "~/features/settings/lib/shortcut-settings";
 import { search } from "~/lib/match";
@@ -16,6 +19,7 @@ import {
 export type SearchScope = {
   platform: string | null;
   organization: string;
+  inOrganisation: boolean;
 };
 
 function pageId(section: Setting["section"]): string {
@@ -41,10 +45,14 @@ function pages(organization: string): Setting[] {
 export function searchableSettings({
   platform,
   organization,
+  inOrganisation,
 }: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
     ...Object.values(NOTIFICATION_SETTINGS),
+    ...(inOrganisation
+      ? Object.values(ORGANISATION_NOTIFICATION_SETTINGS)
+      : []),
     ...shortcutSettings(platform),
     ...Object.values(AGENT_SETTINGS),
     ...Object.values(ADDITION_SETTINGS),

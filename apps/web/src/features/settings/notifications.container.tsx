@@ -1,5 +1,3 @@
-import { Workflow } from "lucide-react";
-
 import {
   useOpenNotificationSettings,
   useSendTestNotification,
@@ -7,57 +5,53 @@ import {
 import { useNotificationPermission } from "~/api/notification.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
-import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
+import { useKnownConnections } from "~/api/server.queries";
+import { Page, PageHeader } from "~/components/app-shell/page";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
 import { NotificationsBlockedNotice } from "~/features/settings/components/notifications-blocked-notice";
-import { SwitchRow } from "~/features/settings/components/switch-row";
-import { NOTIFICATION_SETTINGS } from "~/features/settings/lib/notification-settings";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import {
+  SettingLine,
+  SettingSwitch,
+} from "~/features/settings/components/setting-line";
+import {
+  NOTIFICATION_SETTINGS,
+  ORGANISATION_NOTIFICATION_SETTINGS,
+} from "~/features/settings/lib/notification-settings";
 import { hostPlatform } from "~/lib/host";
-import { NOTIFICATION_KIND_ICONS } from "~/lib/notification-kind";
 import { notifyFailure, notifySaveRefused } from "~/lib/notify";
 
-const KIND_ROWS = [
-  {
-    name: "notifyReplyFinished",
-    icon: NOTIFICATION_KIND_ICONS["reply-finished"],
-    description: "Its agent is done and waits for your next prompt.",
-  },
+const SESSION_KINDS = [
   {
     name: "notifyNeedsYou",
-    icon: NOTIFICATION_KIND_ICONS["needs-you"],
-    description:
-      "Its agent asks for a permission or an answer, a flow step waits for your answer or approval, or a variant reached its budget.",
+    detail: "A permission, a question or a flow step waits for your answer.",
+  },
+  {
+    name: "notifyReplyFinished",
+    detail: "The agent is done and waits for your next prompt.",
   },
   {
     name: "notifyFlows",
-    icon: { glyph: Workflow, className: "text-muted-foreground" },
-    description: "One of its steps failed and waits for you, or its run ended.",
-  },
-  {
-    name: "notifyComments",
-    icon: NOTIFICATION_KIND_ICONS.comment,
-    description: "On one of your documents, or in a thread you wrote in.",
-  },
-  {
-    name: "notifyStorage",
-    icon: NOTIFICATION_KIND_ICONS.storage,
-    description: "One you own or administer, when it nears a limit.",
+    detail: "A step failed, or the whole run ended.",
   },
 ] as const;
 
-type SystemCopy = {
-  blocked: string;
-  opensSettings: boolean;
-  sound: string;
-  elsewhere: string;
-};
+const ORGANISATION_KINDS = [
+  {
+    name: "notifyComments",
+    detail: "On your documents, or in a thread you wrote in.",
+  },
+  {
+    name: "notifyStorage",
+    detail: "For the organizations you own or administer.",
+  },
+] as const;
+
+type SystemCopy = { blocked: string; opensSettings: boolean };
 
 const MACOS_COPY: SystemCopy = {
   blocked: "macOS blocks Verdikt's notifications.",
   opensSettings: true,
-  sound: "Silent while macOS Focus is on.",
-  elsewhere: "macOS shows it",
 };
 
 const SYSTEM_COPY: Record<string, SystemCopy> = {
@@ -65,8 +59,6 @@ const SYSTEM_COPY: Record<string, SystemCopy> = {
   linux: {
     blocked: "Your desktop shows none of Verdikt's notifications.",
     opensSettings: false,
-    sound: "Outside Verdikt, your desktop decides whether it plays one.",
-    elsewhere: "your desktop shows it",
   },
 };
 
@@ -81,19 +73,21 @@ export function NotificationsContainer({
 }) {
   const system = SYSTEM_COPY[platform ?? "darwin"] ?? MACOS_COPY;
   const preferences = usePreferences();
+  const { connections, pending } = useKnownConnections();
   const permission = useNotificationPermission();
   const savePreference = useSavePreference(notifySaveRefused);
   const sendTest = useSendTestNotification(notifyRefusal);
   const openSystemSettings = useOpenNotificationSettings(notifyRefusal);
 
-  if (preferences.data === undefined) {
+  if (preferences.data === undefined || pending) {
     return null;
   }
+  const inOrganisation = connections !== null && connections.length > 0;
   return (
     <Page>
       <PageHeader
         title="Notifications"
-        description="What Verdikt tells you while you are elsewhere."
+        description="Nothing shows for the session or document you are looking at."
       />
       {permission.data === "blocked" && (
         <NotificationsBlockedNotice
@@ -107,52 +101,60 @@ export function NotificationsContainer({
           }
         />
       )}
-      <div className="flex flex-col gap-6">
-        <PageSection title="Notify me when">
-          <Card size="list">
-            {KIND_ROWS.map((row) => (
-              <SwitchRow
-                key={row.name}
-                setting={NOTIFICATION_SETTINGS[row.name]}
-                description={row.description}
-                icon={row.icon}
-                checked={preferences.data[row.name]}
-                onCheckedChange={(value) => {
-                  savePreference({ name: row.name, value });
-                }}
-              />
-            ))}
-          </Card>
-        </PageSection>
-        <PageSection title="Sound">
-          <Card size="list">
-            <SwitchRow
-              setting={NOTIFICATION_SETTINGS.notificationSound}
-              description={system.sound}
-              checked={preferences.data.notificationSound}
+      <SettingGroup title="Sessions">
+        {SESSION_KINDS.map(({ name, detail }) => (
+          <SettingSwitch
+            key={name}
+            setting={NOTIFICATION_SETTINGS[name]}
+            detail={detail}
+            checked={preferences.data[name]}
+            onCheckedChange={(value) => {
+              savePreference({ name, value });
+            }}
+          />
+        ))}
+      </SettingGroup>
+      {inOrganisation && (
+        <SettingGroup title="Organization">
+          {ORGANISATION_KINDS.map(({ name, detail }) => (
+            <SettingSwitch
+              key={name}
+              setting={ORGANISATION_NOTIFICATION_SETTINGS[name]}
+              detail={detail}
+              checked={preferences.data[name]}
               onCheckedChange={(value) => {
-                savePreference({ name: "notificationSound", value });
+                savePreference({ name, value });
               }}
             />
-          </Card>
-        </PageSection>
-        <div>
+          ))}
+        </SettingGroup>
+      )}
+      <SettingGroup title="Delivery">
+        <SettingSwitch
+          setting={NOTIFICATION_SETTINGS.notificationSound}
+          detail="One sound when several arrive at once."
+          checked={preferences.data.notificationSound}
+          onCheckedChange={(value) => {
+            savePreference({ name: "notificationSound", value });
+          }}
+        />
+        <SettingLine
+          setting={NOTIFICATION_SETTINGS.notificationTest}
+          detail="Shows here when Verdikt is in front, through the system otherwise."
+        >
           <Button
+            size="sm"
             variant="outline"
+            aria-label="Send a test notification"
             disabled={sendTest.isPending}
             onClick={() => {
               sendTest.mutate({});
             }}
           >
-            Send a test notification
+            Send
           </Button>
-        </div>
-        <p className="text-note-muted">
-          Inside Verdikt, a notification shows in the top-right corner. When you
-          are in another app, {system.elsewhere}. Nothing shows for the session
-          or document you are looking at.
-        </p>
-      </div>
+        </SettingLine>
+      </SettingGroup>
     </Page>
   );
 }
