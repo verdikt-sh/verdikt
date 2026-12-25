@@ -6,9 +6,11 @@ import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
   comeToTheFront,
   connectedApp,
+  connectionLine,
+  devicesGroup,
+  disconnectButton,
   openApp,
   openOrganization,
-  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -39,18 +41,8 @@ function serverBanner(page: Page): Locator {
   return page.getByRole("status").filter({ hasText: CANT_REACH });
 }
 
-function devices(page: Page): Locator {
-  return page.getByRole("region", { name: "Your signed-in devices" });
-}
-
 function deviceRow(page: Page, text: string): Locator {
-  return devices(page).getByRole("listitem").filter({ hasText: text });
-}
-
-function serverRow(page: Page): Locator {
-  return organizationCard(page)
-    .locator("> div")
-    .filter({ has: page.getByText("Server", { exact: true }) });
+  return devicesGroup(page).getByRole("listitem").filter({ hasText: text });
 }
 
 function toast(page: Page, text: string): Locator {
@@ -69,44 +61,47 @@ for (const theme of ["light", "dark"] as const) {
       async (app) => {
         const page = await connectedApp(app, theme);
 
-        await expect(devices(page)).toBeVisible();
-        const title = devices(page).getByText("Your signed-in devices");
+        await expect(devicesGroup(page)).toBeVisible();
+        const title = devicesGroup(page).getByRole("heading");
         await expect(title).toHaveCSS("font-size", "13px");
         await expect(title).toHaveCSS("font-weight", "600");
-        await expect(devices(page).getByRole("listitem")).toHaveCount(2);
+        await expect(devicesGroup(page).getByRole("listitem")).toHaveCount(2);
         const thisMac = deviceRow(page, "This device");
         await expect(thisMac).toContainText(
           /Verdikt [\d.]+ · signed in \d{1,2} [A-Z][a-z]{2}/,
         );
-        await expect(thisMac).toHaveCSS("height", "52px");
         await expect(thisMac.getByText("This device")).toHaveCSS(
           "color",
-          await tokenColor(page, "var(--success)"),
+          await tokenColor(page, "var(--muted-foreground)"),
         );
         await expect(thisMac.getByRole("button")).toHaveCount(0);
         const macMini = deviceRow(page, "Mac mini (office)");
         await expect(macMini).toContainText(
           "Verdikt 0.1.0 · last active 3d ago · signed in 14 Oct",
         );
-        await expect(macMini).toHaveCSS("height", "52px");
+        const [first, second] = await Promise.all([
+          thisMac.boundingBox(),
+          macMini.boundingBox(),
+        ]);
+        const separator = 1;
+        expect((first?.height ?? 0) - (second?.height ?? 0)).toBeCloseTo(
+          separator,
+          0,
+        );
         await expect(macMini.getByText("Mac mini (office)")).toHaveCSS(
           "font-size",
           "13px",
         );
         await expect(macMini.getByText(/last active/)).toHaveCSS(
           "font-size",
-          "12px",
+          "12.5px",
         );
         await expect(
           macMini.getByRole("button", { name: /Sign out/ }),
         ).toBeVisible();
-        const note = page.getByText(
-          "A sign-in lasts 90 days and is kept in the system keychain or keyring.",
-        );
-        await expect(note).toHaveCSS("font-size", "12px");
-        await expect(
-          page.getByRole("group", { name: "Disconnect" }),
-        ).toBeVisible();
+        const note = page.getByText("a sign-in lasts 90 days");
+        await expect(note).toHaveCSS("font-size", "12.5px");
+        await expect(disconnectButton(page)).toBeVisible();
         await expectNoAccessibilityViolations(page, { electron: true });
       },
       { env: server.env },
@@ -148,12 +143,12 @@ test("Sign out asks first, then takes the device off the list and says so", asyn
       await expect(dialog).toHaveCount(0);
       await expect(macMini).toHaveCount(0);
       await expect(
-        page.getByRole("heading", { name: "Your signed-in devices" }),
+        page.getByRole("heading", { name: "Your devices" }),
       ).toBeFocused();
       await expect(
         toast(page, "Signed out of Mac mini (office)"),
       ).toBeVisible();
-      await expect(devices(page).getByRole("listitem")).toHaveCount(1);
+      await expect(devicesGroup(page).getByRole("listitem")).toHaveCount(1);
     },
     { env: server.env },
   );
@@ -167,6 +162,7 @@ for (const theme of ["light", "dark"] as const) {
       test.info().outputPath("user-data"),
       async (app) => {
         const page = await connectedApp(app, theme);
+        await expect(deviceRow(page, "Mac mini (office)")).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(page).toHaveURL(NEW_TASK_URL);
 
@@ -181,7 +177,7 @@ for (const theme of ["light", "dark"] as const) {
         );
         await expect(banner).toHaveText(`${CANT_REACH} ${WORK_IS_SAVED}Retry`);
         await expect(banner).toHaveAttribute("data-tone", "warning");
-        await expect(banner).toHaveCSS("height", "36px");
+        await expect(banner).toHaveCSS("height", "40px");
         await expect(banner).toHaveCSS(
           "background-color",
           await tokenColor(
@@ -208,11 +204,13 @@ for (const theme of ["light", "dark"] as const) {
         await expectNoAccessibilityViolations(page, { electron: true });
 
         await openOrganization(app, page);
-        const row = serverRow(page);
+        const row = connectionLine(page, "Server");
         const unreachable = row.getByText("Unreachable");
         await expect(unreachable).toBeVisible();
-        await expect(unreachable).toHaveCSS(
-          "color",
+        await expect(
+          connectionLine(page, "Server").locator("[data-server] > span"),
+        ).toHaveCSS(
+          "background-color",
           await tokenColor(page, "var(--warning)"),
         );
         await expect(unreachable).toHaveCSS("font-size", "12.5px");
@@ -222,9 +220,7 @@ for (const theme of ["light", "dark"] as const) {
           row.getByText("Last synced now", { exact: true }),
         ).toBeVisible();
         await expect(page.getByText(/wait on this device/)).toHaveCount(0);
-        await expect(
-          page.getByRole("group", { name: "Disconnect" }),
-        ).toBeVisible();
+        await expect(disconnectButton(page)).toBeVisible();
         await expect(deviceRow(page, "Mac mini (office)")).toBeVisible();
         await expectNoAccessibilityViolations(page, { electron: true });
 

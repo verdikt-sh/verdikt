@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
@@ -10,6 +10,7 @@ import {
   ADDRESS,
   APP_URL,
   connect,
+  connectionLine,
   EMAIL,
   openApp,
   openOrganization,
@@ -22,12 +23,6 @@ import { NORTHWIND, TestServer } from "./test-server.js";
 
 const UNREACHABLE =
   "Can't reach verdikt.northwind.dev. Check the address and your network, then try again.";
-
-function organisationRow(page: Page, title: string): Locator {
-  return organizationCard(page)
-    .locator("> div")
-    .filter({ has: page.getByText(title, { exact: true }) });
-}
 
 for (const theme of ["light", "dark"] as const) {
   test(`Connect with no server answering says so under Server, in the ${theme} theme`, async () => {
@@ -149,28 +144,25 @@ for (const theme of ["light", "dark"] as const) {
 
         await connect(page);
 
-        await expect(
-          page.getByText(
-            "Your documents and comments are shared with this organization.",
-          ),
-        ).toBeVisible();
         await expect(page.getByRole("alert")).toHaveCount(0);
         const card = organizationCard(page);
-        await expect(card).toContainText("Northwind");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          "Northwind",
+        );
         await expect(card).toContainText(ADDRESS);
         await expect(card).toContainText(EMAIL);
         await expect(card).toContainText("Member");
         await expect(card.getByRole("button")).toHaveCount(0);
-        const serverRow = organisationRow(page, "Server");
+        const serverRow = connectionLine(page, "Server");
         await expect(serverRow.getByText("Connected")).toBeVisible();
-        await expect(serverRow).toHaveCSS("min-height", "48px");
+        await expect(serverRow).toHaveCSS("min-height", "44px");
         await expect(serverRow.getByText("Server")).toHaveCSS(
           "font-size",
           "13px",
         );
         await expect(serverRow.getByText("Server")).toHaveCSS(
           "font-weight",
-          "500",
+          "400",
         );
         await expect(serverRow.getByText(ADDRESS)).toHaveCSS(
           "font-size",
@@ -181,10 +173,7 @@ for (const theme of ["light", "dark"] as const) {
           /Mono/,
         );
         await expect(
-          organisationRow(page, "Account").getByText(EMAIL),
-        ).toHaveCSS("font-size", "12.5px");
-        await expect(
-          organisationRow(page, "Account").getByText("Member"),
+          connectionLine(page, "You").getByText(`${EMAIL} · Member`),
         ).toHaveCSS("font-size", "12.5px");
         await expectNoAccessibilityViolations(page, { electron: true });
 

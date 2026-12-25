@@ -5,6 +5,7 @@ import {
   test,
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
+import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 import { withApp } from "./launch-app.js";
 import { NEW_TASK_URL, heading as newTaskHeading } from "./new-task-screen.js";
@@ -78,6 +79,9 @@ const SCRIPT: TestServerScript = { ...NORTHWIND, links: Object.values(LINKS) };
 
 const JOIN_TEXT =
   "Léa Moreau invited you to Northwind on verdikt.northwind.dev. Create your password to sign in.";
+
+const CONVERSATIONS_COPIED =
+  "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.";
 
 const USED_TEXT =
   "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organization.";
@@ -241,6 +245,36 @@ test("Continue solo leaves a used link for the app", async () => {
 
     await expect(newTaskHeading(page)).toBeVisible();
     await expect(page).toHaveURL(NEW_TASK_URL);
+  });
+});
+
+test("Join and Settings say that conversations are copied to the server, only when the server keeps them", async () => {
+  await withNorthwind(async (app, server) => {
+    const page = await openApp(app, "light");
+    await open(app, page, LINKS.open.token);
+    await expect(
+      page.getByRole("button", { name: /^Create password and join/ }),
+    ).toBeVisible();
+    await expect(page.getByText(CONVERSATIONS_COPIED)).toHaveCount(0);
+    await page.getByRole("link", { name: "Not now" }).click();
+    await expect(newTaskHeading(page)).toBeVisible();
+
+    server.write({ ...SCRIPT, features: [CONVERSATIONS_FEATURE] });
+    await open(app, page, LINKS.open.token);
+    await expect(
+      joinScreen(page).getByText(CONVERSATIONS_COPIED),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await createPassword(page, {
+      email: "sam@northwind.dev",
+      password: PASSWORD,
+    });
+
+    await expect(newTaskHeading(page)).toBeVisible();
+    await openOrganization(app, page);
+    await expect(
+      organizationCard(page).getByText(CONVERSATIONS_COPIED),
+    ).toBeVisible();
   });
 });
 
