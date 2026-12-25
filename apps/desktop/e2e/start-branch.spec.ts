@@ -220,6 +220,13 @@ test("the branch is found and chosen with the keyboard alone, and Escape changes
 
     await openBranchesWithKeys(page);
     await page.keyboard.press("ArrowDown");
+    await expect(
+      page
+        .getByRole("listbox", { name: "Branches" })
+        .getByRole("option")
+        .nth(1),
+    ).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.type("next");
     await expect(branchOption(page, "origin/next")).toHaveAttribute(
       "aria-selected",
       "true",
