@@ -10,6 +10,7 @@ import {
   enableClaudePlugins,
   IN_MEMORY_HOME,
   installClaudePlugins,
+  keepPlugin,
   SKILL_BED_ROOT,
   type SkillBed,
 } from "@repo/core/test-utils/skill-testing";
@@ -168,16 +169,17 @@ describe("SkillService", () => {
     });
   });
 
-  describe("a skill that left with the organisation plugin", () => {
+  describe("a skill an older run calls that is no longer here", () => {
     const WORK_TREE = "/worktrees/fix-login";
+    const CLONE = "/data/organisation-plugins/northwind/agent-skills";
     const MIGRATE = [
       { folder: "migrate", text: "---\nname: db:migrate\n---\nMigrate.\n" },
     ];
 
-    function leavingOf(name: string) {
+    function hasLeft(name: string): Promise<boolean> {
       return bed.module
         .get(SkillService)
-        .leavingOf(name, { path: WORK_TREE, repoId: bed.repoId });
+        .hasLeft(name, { path: WORK_TREE, repoId: bed.repoId });
     }
 
     it.each([
@@ -188,7 +190,7 @@ describe("SkillService", () => {
       bed = await bootSkills();
       bed.disk.put(folder, MIGRATE);
 
-      await expect(leavingOf("db:migrate")).resolves.toBeNull();
+      await expect(hasLeft("db:migrate")).resolves.toBe(false);
     });
 
     it("is none of a plugin the user installed in Claude Code", async () => {
@@ -204,23 +206,31 @@ describe("SkillService", () => {
         ],
       });
 
-      await expect(leavingOf("tools:lint")).resolves.toBeNull();
-      await expect(leavingOf("tools:gone")).resolves.toBe("plugin");
+      await expect(hasLeft("tools:lint")).resolves.toBe(false);
+      await expect(hasLeft("tools:gone")).resolves.toBe(true);
     });
 
-    it("tells a plugin gone from a plugin that no longer has the skill", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
-      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+    it("is none the plugin folder an earlier Verdikt left on the device still holds", async () => {
+      bed = await bootSkills();
+      keepPlugin(bed.module, { namespace: "northwind", folder: CLONE });
+      bed.disk.put(`${CLONE}/skills`, [
+        { folder: "code-review", text: "---\nname: review\n---\nReview.\n" },
+      ]);
+      const skills = bed.module.get(SkillService);
 
-      await expect(leavingOf("northwind:review")).resolves.toBeNull();
-      await expect(leavingOf("northwind:gone")).resolves.toBe("skill");
-      await expect(leavingOf("eastwind:review")).resolves.toBe("plugin");
+      await expect(hasLeft("northwind:review")).resolves.toBe(false);
+      await expect(hasLeft("northwind:gone")).resolves.toBe(true);
+      await expect(hasLeft("eastwind:review")).resolves.toBe(true);
+      await expect(skills.fileOf("northwind:review", null)).resolves.toBe(
+        `${CLONE}/skills/code-review/SKILL.md`,
+      );
+      await expect(skills.list(bed.repoId)).resolves.toEqual([]);
     });
 
     it("is never one whose name holds no colon", async () => {
       bed = await bootSkills();
 
-      await expect(leavingOf("review")).resolves.toBeNull();
+      await expect(hasLeft("review")).resolves.toBe(false);
     });
   });
 

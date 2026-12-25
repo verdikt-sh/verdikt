@@ -4,7 +4,6 @@ import { CoreDatabaseModule } from "@repo/core/modules/database/database.module"
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { InMemoryScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
 import { NodeScriptDiskAdapter } from "@repo/core/modules/script/adapters/script-disk/node-script-disk.adapter";
@@ -74,7 +73,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 @Module({
   imports: [
     CoreWorktreeModule,
-    CoreOrganisationPluginModule,
     CorePortModule,
     CoreTrustModule,
     CoreTaskModule,

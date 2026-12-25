@@ -32,6 +32,7 @@ import type {
   SkillFile,
   SkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import {
   type ChangedSkillsInput,
   SkillChangeService,
@@ -72,8 +73,6 @@ export interface SkillPlace {
   repoId: string;
 }
 
-export type SkillLeaving = "plugin" | "skill";
-
 @Injectable()
 export class SkillService {
   public constructor(
@@ -82,6 +81,7 @@ export class SkillService {
     private readonly files: SkillFilesService,
     private readonly versions: SkillVersionService,
     private readonly changes: SkillChangeService,
+    private readonly kept: KeptSkillService,
     private readonly catalog: SkillCatalogDomainService,
     private readonly plugins: OrganisationPluginService,
     private readonly levels: SkillLevelDomainService,
@@ -169,8 +169,13 @@ export class SkillService {
     );
     const root = place === null ? null : roots[place.source];
     return place === null || root === null
-      ? null
+      ? ((await this.kept.find(name))?.file ?? null)
       : join(root, place.folder, SKILL_FILE);
+  }
+
+  public async keptPlugin(name: string): Promise<FrozenSkillsPlugin | null> {
+    const kept = await this.kept.find(name);
+    return kept === null ? null : { folder: kept.plugin, skills: [] };
   }
 
   public frozen(input: FreezeSkillsInput): Promise<FrozenSkills> {
@@ -220,16 +225,10 @@ export class SkillService {
     });
   }
 
-  public async leavingOf(
-    name: string,
-    place: SkillPlace,
-  ): Promise<SkillLeaving | null> {
-    const separator = name.indexOf(NAMESPACE_SEPARATOR);
-    if (separator < 1 || (await this.isHere(name, place))) {
-      return null;
-    }
-    const plugin = await this.plugins.currentFolder();
-    return plugin?.namespace === name.slice(0, separator) ? "skill" : "plugin";
+  public async hasLeft(name: string, place: SkillPlace): Promise<boolean> {
+    return (
+      name.indexOf(NAMESPACE_SEPARATOR) > 0 && !(await this.isHere(name, place))
+    );
   }
 
   private async isHere(

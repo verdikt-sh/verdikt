@@ -39,7 +39,6 @@ import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
 } from "@repo/core/test-utils/fake-adapters";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
   FAKE_GIT,
@@ -1258,30 +1257,10 @@ describe("SessionService", () => {
     });
   });
 
-  describe("with the organisation plugin cloned", () => {
-    beforeEach(async () => {
-      bed = await bootTaskCreation({ plugin: { namespace: "northwind" } });
-      sessions = bed.module.get(SessionService);
-    });
-
-    it("hands Claude Code the plugin clone, so the organisation skills can be called", async () => {
-      await sessions.create(newSession());
-
-      const { args } = await sessions.startOf(FIRST);
-
-      expect(
-        args.slice(
-          args.indexOf("--plugin-dir"),
-          args.indexOf("--plugin-dir") + 2,
-        ),
-      ).toEqual(["--plugin-dir", PLUGIN_CLONE]);
-    });
-  });
-
   describe("with the app's executable known", () => {
     const EXECUTABLE = "/Applications/Verdikt.app/Contents/MacOS/Verdikt";
 
-    it("hands Claude Code the agent plugin after the organisation plugin, so the agent can run verdikt", async () => {
+    it("hands Claude Code the agent plugin alone, though the server still names an organisation plugin, so the agent can run verdikt", async () => {
       bed = await bootTaskCreation({
         plugin: { namespace: "northwind" },
         env: { VERDIKT_AGENT_COMMAND_EXECUTABLE: EXECUTABLE },
@@ -1294,10 +1273,7 @@ describe("SessionService", () => {
       const dirs = args.flatMap((arg, index) =>
         arg === "--plugin-dir" ? [args[index + 1]] : [],
       );
-      expect(dirs).toEqual([
-        PLUGIN_CLONE,
-        expect.stringMatching(/agent-plugin$/),
-      ]);
+      expect(dirs).toEqual([expect.stringMatching(/agent-plugin$/)]);
     });
 
     it("starts the session without the agent plugin when it cannot be written, and logs it", async () => {
@@ -1318,7 +1294,7 @@ describe("SessionService", () => {
     });
   });
 
-  it("hands Claude Code no plugin while no organisation plugin is cloned", async () => {
+  it("hands Claude Code no plugin when the app named no executable", async () => {
     await boot();
     await sessions.create(newSession());
 

@@ -15,6 +15,11 @@ import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environmen
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { CLAUDE_PLUGINS_PORT } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
+import { InMemoryKeptPluginsAdapter } from "@repo/core/modules/skill/adapters/kept-plugins/in-memory-kept-plugins.adapter";
+import {
+  KEPT_PLUGINS_PORT,
+  type KeptPlugin,
+} from "@repo/core/modules/skill/adapters/kept-plugins/kept-plugins.port";
 import {
   IN_MEMORY_HOME,
   InMemorySkillDiskAdapter,
@@ -98,6 +103,17 @@ export function fakeSkillDiskOf(
     throw new TypeError("the app does not run the in-memory skill disk");
   }
   return disk;
+}
+
+export function keepPlugin(
+  app: INestApplicationContext,
+  plugin: KeptPlugin,
+): void {
+  const kept = app.get<symbol, unknown>(KEPT_PLUGINS_PORT, { strict: false });
+  if (!(kept instanceof InMemoryKeptPluginsAdapter)) {
+    throw new TypeError("the app does not keep its plugins in memory");
+  }
+  kept.keep(plugin);
 }
 
 export interface ClaudePluginOnDisk {

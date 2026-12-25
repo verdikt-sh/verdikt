@@ -289,7 +289,6 @@ export class StepScriptService
       return {
         ending: "changed",
         ...NOT_RUN,
-        failure: verdict.failure,
         diff: this.trust.diffBetween(script.content, verdict.content ?? ""),
       };
     }

@@ -4,6 +4,10 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
@@ -20,6 +24,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import { keepPlugin } from "@repo/core/test-utils/skill-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +44,13 @@ const CHOICES = {
   permissionMode: "ask",
   fastMode: false,
 } as const;
+
+function withoutVersions(snapshot: string): string {
+  return snapshot.replaceAll(
+    /"skillVersions":\[[^\]]*\]/gu,
+    '"skillVersions":[]',
+  );
+}
 
 describe("the skills a flow run freezes", () => {
   let bed: FlowBed;
@@ -86,20 +98,47 @@ describe("the skills a flow run freezes", () => {
       .bySessionId(sessionId);
   }
 
-  async function startOf(
-    sessionId: string,
-  ): Promise<{ prompt: string; skill: string | null; folder: string }> {
+  async function argsOf(sessionId: string): Promise<string[]> {
     let args: string[] = [];
     await bed.module.get(SessionService).start({ sessionId }, (start) => {
       args = start.args;
       return Promise.resolve(null);
     });
+    return args;
+  }
+
+  async function startOf(
+    sessionId: string,
+  ): Promise<{ prompt: string; skill: string | null; folder: string }> {
+    const args = await argsOf(sessionId);
     const folder = PLUGIN_DIR.exec(args.join(" "))?.groups?.folder ?? "";
     return {
       prompt: args.at(-1) ?? "",
       skill: bed.skillStore.fileIn(folder, "skills/judge/SKILL.md"),
       folder,
     };
+  }
+
+  async function launchedBefore(
+    skillVersions: (text: string) => string,
+  ): Promise<void> {
+    await launched();
+    const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
+    const { flow_snapshot: snapshot } = await db
+      .selectFrom("flow_run")
+      .select("flow_snapshot")
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable("flow_run")
+      .set({
+        flow_name: "northwind:pair",
+        flow_level: "organisation",
+        flow_source: null,
+        flow_snapshot: skillVersions(
+          snapshot.replaceAll('"skill":"judge"', '"skill":"northwind:judge"'),
+        ),
+      })
+      .execute();
   }
 
   async function secondStep(): Promise<string> {
@@ -326,5 +365,66 @@ describe("the skills a flow run freezes", () => {
     expect(frozen.mock.lastCall?.[0].names).toContain("huge");
     expect(launch?.refused).toBeNull();
     expect(launch?.flow.skills).toEqual(["judge"]);
+  });
+
+  describe("a run an earlier Verdikt launched with an organisation skill", () => {
+    const CLONE =
+      "/data/organisation-plugins/0193f5a0-7c1e-7a00-8000-000000000001/northwind/agent-skills";
+
+    function keptOnDisk(): void {
+      keepPlugin(bed.module, { namespace: "northwind", folder: CLONE });
+      skillIs(`${CLONE}/skills`, "of the organisation");
+    }
+
+    it("goes on with the version the run froze, with nothing of the plugin left on the device", async () => {
+      await launchedBefore((snapshot) => snapshot);
+
+      const next = await secondStep();
+
+      expect((await runOf(SESSION_ID))?.stepAt(1)?.status).toBe("running");
+      const args = await argsOf(next);
+      const folder = PLUGIN_DIR.exec(args.join(" "))?.groups?.folder ?? "";
+      expect(
+        bed.skillStore.fileIn(folder, "skills/northwind__judge/SKILL.md"),
+      ).toBe("launched");
+    });
+
+    it("goes on from the copy of the plugin left on the device when the run froze no skill, and no other session gets it", async () => {
+      await launchedBefore(withoutVersions);
+      keptOnDisk();
+
+      const next = await secondStep();
+
+      const args = await argsOf(next);
+      expect(args.join(" ")).toContain(`--plugin-dir ${CLONE}`);
+      expect(args.at(-1)).toMatch(/^\/northwind:judge/u);
+      await bed.commands.execute(
+        new StopRunCommand({ runId: (await runOf(SESSION_ID))?.id ?? "" }),
+      );
+      await addFlowSession(bed, {
+        ...CHOICES,
+        id: ADDED_ID,
+        taskId: TASK_ID,
+        prompt: "/pair the logout",
+      });
+      expect((await argsOf(ADDED_ID)).join(" ")).not.toContain(CLONE);
+    });
+
+    it("says why the step cannot go on when neither is left, and starts it on Retry once it is back", async () => {
+      await launchedBefore(withoutVersions);
+
+      await secondStep();
+
+      const run = await runOf(SESSION_ID);
+      expect(run?.stepAt(1)).toMatchObject({
+        status: "failed",
+        failure:
+          "This step calls /northwind:judge, a skill this device no longer has. Start the flow again with a skill of the repo or your own.",
+      });
+      keptOnDisk();
+      await expect(
+        bed.module.get(FlowService).rerunStep({ runId: run?.id ?? "", seq: 1 }),
+      ).resolves.toMatchObject({ kind: "session" });
+    });
   });
 });

@@ -14,6 +14,7 @@ import {
   OVER_RUN_STATUSES,
   type RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
 import { FlowStepTrustService } from "@repo/core/modules/flow/services/flow-step-trust/flow-step-trust.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
@@ -51,6 +52,7 @@ export class FlowStepToolsService
     private readonly trust: FlowStepTrustService,
     private readonly failures: FlowStepFailureService,
     private readonly runSkills: RunSkillsService,
+    private readonly overrides: ItemOverrideDomainService,
     private readonly logging: LoggingService,
   ) {}
 
@@ -101,7 +103,10 @@ export class FlowStepToolsService
       snapshot.mcp.length === 0
         ? null
         : await this.grantedTo({ run, sessionId, servers: snapshot.mcp });
-    const skills = await this.runSkills.pluginOf(run);
+    const skills = await this.runSkills.pluginOf(
+      run,
+      this.overrides.applied(snapshot, step.item?.value ?? null).skill,
+    );
     return servers === null && skills === null
       ? null
       : { config: null, env: {}, workflowScript: null, ...servers, skills };
