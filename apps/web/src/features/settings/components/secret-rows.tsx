@@ -1,8 +1,8 @@
 import type { KeptSecret, ShellSecret } from "@repo/sdk";
 
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
+import { SettingNote } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
 import { formatAgo } from "~/lib/date-format";
 import { flowListText } from "~/lib/secret-place";
 
@@ -18,9 +18,19 @@ function since(at: string, now: Date): string {
   return formatAgo(now.getTime() - new Date(at).getTime());
 }
 
+function usedBy(flows: string[]): string {
+  return flows.length === 0
+    ? "Used by no flow"
+    : `Used by ${flowListText(flows)}`;
+}
+
 function keptDetail(secret: KeptSecret, now: Date): string {
+  const lastUse =
+    secret.usedAt === null
+      ? "never used"
+      : `last used ${since(secret.usedAt, now)}`;
   const parts = [
-    secret.preview,
+    `${usedBy(secret.usedBy)}, ${lastUse}`,
     secret.replacedAt === null
       ? `added ${since(secret.setAt, now)}`
       : `replaced ${since(secret.replacedAt, now)}`,
@@ -31,16 +41,17 @@ function keptDetail(secret: KeptSecret, now: Date): string {
   return parts.join(" · ");
 }
 
-function usedBy(flows: string[]): string {
-  return flows.length === 0
-    ? "used by no flow"
-    : `used by ${flowListText(flows)}`;
-}
-
-function lastUsed(secret: KeptSecret, now: Date): string {
-  return secret.usedAt === null
-    ? "never used"
-    : `last used ${since(secret.usedAt, now)}`;
+function SecretName({ name, preview }: { name: string; preview?: string }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-2.5">
+      <span title={name} className="truncate font-mono text-command">
+        {name}
+      </span>
+      {preview !== undefined && (
+        <span className="shrink-0 text-item-detail-muted">{preview}</span>
+      )}
+    </span>
+  );
 }
 
 export function KeptSecretRows({
@@ -51,82 +62,66 @@ export function KeptSecretRows({
   onDelete,
 }: KeptSecretRowsProps) {
   if (secrets.length === 0) {
-    return <p className="text-row-muted">No secret kept yet.</p>;
+    return (
+      <SettingNote>
+        Add a token or a key that a script needs, such as SLACK_BOT_TOKEN.
+      </SettingNote>
+    );
   }
   return (
-    <Card size="list" role="list" aria-label={label}>
+    <ul aria-label={label} className="divide-y divide-border/60">
       {secrets.map((secret) => (
-        <div
-          role="listitem"
-          key={secret.name}
-          className="flex min-h-16 items-center gap-4 px-4 py-2.5"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-mono text-row font-medium">
-              {secret.name}
-            </div>
-            <div className="mt-0.5 truncate text-item-detail-muted">
-              {keptDetail(secret, now)}
-            </div>
-            <div className="truncate text-item-detail-muted">
-              {usedBy(secret.usedBy)} · {lastUsed(secret, now)}
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Replace ${secret.name}`}
-            onClick={(event) => {
-              onReplace(secret, event.currentTarget);
-            }}
+        <li key={secret.name}>
+          <SettingLine
+            title={<SecretName name={secret.name} preview={secret.preview} />}
+            detail={keptDetail(secret, now)}
           >
-            Replace
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Delete ${secret.name}`}
-            onClick={(event) => {
-              onDelete(secret, event.currentTarget);
-            }}
-          >
-            Delete
-          </Button>
-        </div>
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              aria-label={`Delete ${secret.name}`}
+              onClick={(event) => {
+                onDelete(secret, event.currentTarget);
+              }}
+            >
+              Delete
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`Replace ${secret.name}`}
+              onClick={(event) => {
+                onReplace(secret, event.currentTarget);
+              }}
+            >
+              Replace
+            </Button>
+          </SettingLine>
+        </li>
       ))}
-    </Card>
+    </ul>
   );
 }
 
 export function ShellSecretRows({ secrets }: { secrets: ShellSecret[] }) {
   if (secrets.length === 0) {
     return (
-      <p className="text-row-muted">
-        No secret a flow names is set in your shell.
-      </p>
+      <SettingNote>No secret a flow names is set in your shell.</SettingNote>
     );
   }
   return (
-    <Card size="list" role="list" aria-label="Secrets from your shell">
+    <ul
+      aria-label="Secrets from your shell"
+      className="divide-y divide-border/60"
+    >
       {secrets.map((secret) => (
-        <div
-          role="listitem"
-          key={secret.name}
-          className="flex min-h-12 items-center gap-4 px-4 py-2.5"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-mono text-row font-medium">
-                {secret.name}
-              </span>
-              <Badge variant="tag">shell</Badge>
-            </div>
-            <div className="mt-0.5 truncate text-item-detail-muted">
-              {usedBy(secret.usedBy)}
-            </div>
-          </div>
-        </div>
+        <li key={secret.name}>
+          <SettingLine
+            title={<SecretName name={secret.name} />}
+            detail={usedBy(secret.usedBy)}
+          />
+        </li>
       ))}
-    </Card>
+    </ul>
   );
 }

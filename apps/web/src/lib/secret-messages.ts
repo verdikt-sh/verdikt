@@ -9,6 +9,7 @@ export type SecretCode =
   | "SECRET.OPENED"
   | "SECRET.FLOWS"
   | "SECRET.NOT_SAVED"
+  | "SECRET.NOT_DELETED"
   | "SECRET.NO_PLACE"
   | "SECRET.NO_KEYRING"
   | "SECRET.FILE_OFFERED"
@@ -41,6 +42,10 @@ export const SECRET_MESSAGES = {
     text: "That flow is not one of yours anymore: pick another.",
   },
   "SECRET.NOT_SAVED": { text: "Verdikt could not save it on {device}." },
+  "SECRET.NOT_DELETED": {
+    text: "{name} was not deleted",
+    detail: "Verdikt still keeps it on {device}. Try again in a moment.",
+  },
   "SECRET.NO_PLACE": {
     text: "Verdikt has nowhere to keep a secret on {device}.",
   },

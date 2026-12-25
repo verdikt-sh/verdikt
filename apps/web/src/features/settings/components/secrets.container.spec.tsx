@@ -11,7 +11,7 @@ const host = vi.hoisted(() => ({
   set: vi.fn<(input: unknown) => Promise<unknown>>(),
   delete: vi.fn<(input: unknown) => Promise<unknown>>(),
   keepInFile: vi.fn<() => Promise<unknown>>(),
-  notify: vi.fn<(code: string) => void>(),
+  notify: vi.fn<(code: string, values?: unknown) => void>(),
 }));
 
 vi.mock("~/lib/notify", async () => {
@@ -107,24 +107,52 @@ it("lists the secrets this Mac keeps by name, with where they are used, and the 
 
   await screen.findByText("SLACK_BOT_TOKEN");
   expect(
-    screen.getByRole("heading", { level: 2, name: "This Mac" }),
+    screen.getByRole("heading", { level: 2, name: "On this Mac" }),
   ).toBeInTheDocument();
   expect(screen.getByText("encrypted by the Keychain")).toBeInTheDocument();
   expect(rowOf("SLACK_BOT_TOKEN")).toHaveTextContent(
-    /xoxb•••• · replaced 3d ago/u,
-  );
-  expect(rowOf("SLACK_BOT_TOKEN")).toHaveTextContent(
-    "used by /ship, /ship-compare · last used now",
+    "xoxb••••Used by /ship, /ship-compare, last used now · replaced 3d ago",
   );
   expect(rowOf("NPM_TOKEN")).toHaveTextContent(
-    "•••• · added 2d ago · only for /ship-compare",
+    "••••Used by no flow, never used · added 2d ago · only for /ship-compare",
   );
-  expect(rowOf("NPM_TOKEN")).toHaveTextContent("used by no flow · never used");
   const shell = screen.getByRole("list", { name: "Secrets from your shell" });
-  expect(shell).toHaveTextContent("GITHUB_TOKENshellused by /ship");
+  expect(shell).toHaveTextContent("GITHUB_TOKENUsed by /ship");
   expect(
-    screen.getByText("read, not kept · agents see these too"),
+    screen.getByText("read, not kept. Agents see these"),
   ).toBeInTheDocument();
+});
+
+it("says what to add when this Mac keeps no secret, and when the shell has none", async () => {
+  host.list.mockResolvedValue({ ...KEPT, kept: [], shell: [] });
+  openSecrets();
+
+  expect(
+    await screen.findByText(
+      "Add a token or a key that a script needs, such as SLACK_BOT_TOKEN.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("No secret a flow names is set in your shell."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Add a secret" }),
+  ).toBeInTheDocument();
+});
+
+it("says the secrets could not be loaded, and loads them on Try again", async () => {
+  host.list.mockRejectedValueOnce(new Error("unread"));
+  openSecrets();
+
+  expect(
+    await screen.findByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  expect(
+    screen.queryByText("Your secrets could not be loaded."),
+  ).not.toBeInTheDocument();
 });
 
 it("adds a secret for every flow, and closes once it is kept", async () => {
@@ -220,6 +248,55 @@ it("deletes a secret once asked, and says the flows that name it will ask for it
   });
 });
 
+async function confirmDeletion(name: string): Promise<void> {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `Delete ${name}` }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/u }));
+}
+
+it("takes a deleted secret off the list before the answer, with the focus on Add a secret", async () => {
+  host.delete.mockReturnValue(new Promise(() => undefined));
+  openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+
+  await vi.waitFor(() => {
+    expect(screen.queryByText("SLACK_BOT_TOKEN")).not.toBeInTheDocument();
+  });
+  expect(screen.getByText("NPM_TOKEN")).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
+  });
+});
+
+it.each([
+  ["refuses", () => Promise.reject(new Error("refused"))],
+  ["could not erase it", () => Promise.resolve({ deleted: false })],
+])(
+  "puts a secret back at its place, and says so, when the host %s",
+  async (_case, answer) => {
+    host.delete.mockImplementation(answer);
+    openSecrets();
+    await confirmDeletion("SLACK_BOT_TOKEN");
+
+    await vi.waitFor(() => {
+      expect(host.notify).toHaveBeenCalledExactlyOnceWith(
+        "SECRET.NOT_DELETED",
+        {
+          name: "SLACK_BOT_TOKEN",
+          device: "this Mac",
+        },
+      );
+    });
+    expect(
+      screen
+        .getAllByRole("button", { name: /^Replace / })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Replace SLACK_BOT_TOKEN", "Replace NPM_TOKEN"]);
+  },
+);
+
 it("keeps nothing on a computer without a keyring until the user agrees to the plain-text file", async () => {
   host.list.mockResolvedValue(NO_KEYRING);
   host.keepInFile.mockResolvedValue({ kept: true });
@@ -248,7 +325,7 @@ it("keeps nothing on a computer without a keyring until the user agrees to the p
   );
 
   expect(
-    await screen.findByText("secrets.env · 0600 · plain text"),
+    await screen.findByText("in secrets.env, plain text, readable by you only"),
   ).toBeInTheDocument();
   expect(host.keepInFile).toHaveBeenCalledTimes(1);
   expect(

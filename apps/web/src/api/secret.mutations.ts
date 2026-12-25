@@ -1,8 +1,20 @@
-import type { SetSecretInput } from "@repo/sdk";
+import type { KeptSecret, SecretOverview, SetSecretInput } from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import { secretsQuery } from "~/lib/host-queries";
+import { optimisticMutation } from "~/lib/optimistic-mutation";
+
+function withSecretBack(
+  kept: KeptSecret[],
+  { name, before }: { name: string; before: KeptSecret[] },
+): KeptSecret[] {
+  const at = before.findIndex((secret) => secret.name === name);
+  const secret = before[at];
+  return secret === undefined || kept.some((other) => other.name === name)
+    ? kept
+    : kept.toSpliced(at, 0, secret);
+}
 
 function useSecretsRefresh(): () => Promise<void> {
   const queryClient = useQueryClient();
@@ -20,12 +32,27 @@ export function useSetSecret() {
 }
 
 export function useDeleteSecret() {
-  const refresh = useSecretsRefresh();
-  return useMutation({
-    mutationKey: orpc.flowSecret.delete.mutationKey(),
-    mutationFn: (name: string) => orpc.flowSecret.delete.call({ name }),
-    onSettled: refresh,
-  });
+  const queryClient = useQueryClient();
+  return useMutation(
+    optimisticMutation(queryClient, {
+      queryKey: secretsQuery().queryKey,
+      mutationKey: orpc.flowSecret.delete.mutationKey(),
+      call: async (name: string) => {
+        const { deleted } = await orpc.flowSecret.delete.call({ name });
+        if (!deleted) {
+          throw new Error("The secret is still kept.");
+        }
+      },
+      apply: (list: SecretOverview, name) => ({
+        ...list,
+        kept: list.kept.filter((secret) => secret.name !== name),
+      }),
+      revert: (list, { input, before }) => ({
+        ...list,
+        kept: withSecretBack(list.kept, { name: input, before: before.kept }),
+      }),
+    }),
+  );
 }
 
 export function useKeepSecretsInFile() {
