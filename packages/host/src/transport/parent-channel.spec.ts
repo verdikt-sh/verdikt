@@ -172,12 +172,25 @@ describe.each([
     ]);
   });
 
+  it("watches the parent without keeping the process alive for it", () => {
+    parent();
+    const watched = vi.spyOn(globalThis, "setInterval");
+    createParentChannel(isParentToHostMessage).onParentLost(() => undefined);
+
+    expect(watched).toHaveBeenCalledOnce();
+    const timer = watched.mock.results[0]?.value as NodeJS.Timeout;
+    expect(timer.hasRef()).toBe(false);
+  });
+
   it("keeps a parent it may not signal, and loses one that is gone", () => {
     parent();
     const kill = vi.spyOn(process, "kill");
     const lost = vi.fn();
     createParentChannel(isParentToHostMessage).onParentLost(lost);
 
+    kill.mockReturnValue(true);
+    vi.advanceTimersByTime(WATCH_MS);
+    expect(kill).toHaveBeenCalledWith(process.ppid, 0);
     kill.mockImplementation(() => {
       throw errno("EPERM");
     });
@@ -189,5 +202,88 @@ describe.each([
     });
     vi.advanceTimersByTime(WATCH_MS);
     expect(lost).toHaveBeenCalledOnce();
+  });
+});
+
+describe("what a parent channel sends, and how it learns the parent is gone", () => {
+  const inherited = process.listeners("disconnect");
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(process, "parentPort");
+    Reflect.set(process, "send", realSend);
+    for (const listener of process.listeners("disconnect")) {
+      if (!inherited.includes(listener)) process.off("disconnect", listener);
+    }
+  });
+
+  it("posts to an Electron parent", () => {
+    const post = vi.fn();
+    Reflect.set(process, "parentPort", {
+      on: () => undefined,
+      postMessage: post,
+    });
+
+    createParentChannel(isParentToHostMessage).send({ type: "ready" });
+
+    expect(post).toHaveBeenCalledExactlyOnceWith({ type: "ready" });
+  });
+
+  it.each([
+    ["is no object", 3],
+    ["cannot be listened to", { postMessage: () => undefined }],
+    ["cannot be posted to", { on: () => undefined }],
+  ])("sends to the fork parent when the parent port %s", (_name, port) => {
+    const send = vi.fn();
+    Reflect.set(process, "parentPort", port);
+    Reflect.set(process, "send", send);
+
+    createParentChannel(isParentToHostMessage).send({ type: "ready" });
+
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("sends to a fork parent, and does not crash when it is already gone", () => {
+    const send = vi.fn(
+      (_message: unknown, done: (error: Error | null) => void) => {
+        done(errno("ERR_IPC_CHANNEL_CLOSED"));
+      },
+    );
+    Reflect.set(process, "send", send);
+
+    createParentChannel(isParentToHostMessage).send({ type: "ready" });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      { type: "ready" },
+      expect.any(Function),
+    );
+  });
+
+  it("loses a fork parent as soon as it disconnects, without waiting for a poll", () => {
+    Reflect.set(process, "send", () => true);
+    const lost = vi.fn();
+    createParentChannel(isParentToHostMessage).onParentLost(lost);
+
+    for (const listener of process.listeners("disconnect")) {
+      if (!inherited.includes(listener)) listener();
+    }
+
+    expect(lost).toHaveBeenCalledOnce();
+  });
+
+  it("writes one line of JSON per message when it was started by hand, and loses no one", () => {
+    Reflect.set(process, "send", undefined);
+    const write = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    const channel = createParentChannel(isParentToHostMessage);
+    const lost = vi.fn();
+    channel.onMessage(() => undefined);
+    channel.onParentLost(lost);
+
+    channel.send({ type: "ready", text: "two\nlines" });
+
+    expect(write.mock.calls).toEqual([
+      ['{"type":"ready","text":"two\\nlines"}\n'],
+    ]);
+    expect(lost).not.toHaveBeenCalled();
   });
 });

@@ -17,6 +17,10 @@ class DeclaredController {
   public execute(): string {
     return "ok";
   }
+
+  public helper(): string {
+    return "not a route";
+  }
 }
 
 @Controller()
@@ -85,5 +89,13 @@ describe("AccessService", () => {
     expect(() => access.assertDeclared(serverContract)).toThrow(
       /route UndeclaredController\.execute/,
     );
+  });
+
+  it("decides as the access policy does", async () => {
+    const access = await accessService(DeclaredModule);
+
+    expect(access.decide("member", null)).toBe("unauthorized");
+    expect(access.decide(null, { permissions: [] })).toBe("forbidden");
+    expect(access.decide("public", null)).toBe("allowed");
   });
 });

@@ -371,6 +371,37 @@ describe("PokeGateway", () => {
       await until(() => accounts.reads === 2);
     });
 
+    it("keeps a socket that answers its pings, round after round", async () => {
+      const client = await connect("device-1");
+      const pings = vi.fn();
+      client.socket.on("ping", pings);
+
+      for (let round = 1; round <= 3; round += 1) {
+        pingRound();
+        await until(() => pings.mock.calls.length === round);
+        await new Promise((resolve) => {
+          client.socket.once("pong", resolve);
+          client.socket.ping();
+        });
+      }
+
+      expect(client.closedWith).toBeNull();
+      feed.emit({ organizationId: ORGANIZATION, seq: 7 });
+      await until(() => client.seqs.includes(7));
+    });
+
+    it("asks to come back later, and pings no more, once it closed", async () => {
+      expect(vi.getTimerCount()).toBe(1);
+
+      gateway.close();
+      gateway.close();
+
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(
+        status(POKE_ROUTE, { authorization: "Bearer device-1" }),
+      ).resolves.toEqual({ status: 503, retryAfter: expect.any(String) });
+    });
+
     it("terminates every socket when it closes", async () => {
       const client = await connect("device-1");
 

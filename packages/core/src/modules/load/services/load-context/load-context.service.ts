@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type { LoadContext } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
+import type {
+  LoadContext,
+  LoadLane,
+} from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
@@ -31,11 +34,12 @@ export class LoadContextService {
         live
           .filter((task) => task.state === "on")
           .map(async ({ taskId, branch }) => {
-            const [place, ports] = await Promise.all([
+            const [place, ports, lanes] = await Promise.all([
               this.worktrees.repoPlaceOf(taskId),
               this.ports.find(taskId),
+              this.lanesOf(taskId),
             ]);
-            return { taskId, branch, place, ports };
+            return { taskId, branch, place, ports, lanes };
           }),
       ),
       this.sessions.forTasks(live.map((task) => task.taskId)),
@@ -54,6 +58,7 @@ export class LoadContextService {
               },
             ],
       ),
+      lanes: places.flatMap(({ lanes }) => lanes),
       sessionTask: new Map(
         [...sessions].flatMap(([taskId, views]) =>
           views.map((view): [string, string] => [view.id, taskId]),
@@ -62,5 +67,16 @@ export class LoadContextService {
       appRootPid: this.system.parentPid(),
     };
     return this.context;
+  }
+
+  private async lanesOf(taskId: string): Promise<LoadLane[]> {
+    const lanes = await this.worktrees.lanesOfTask(taskId);
+    return Promise.all(
+      lanes.map(async ({ laneId, path }) => ({
+        taskId,
+        worktreePath: path,
+        ports: await this.ports.findLane(laneId),
+      })),
+    );
   }
 }

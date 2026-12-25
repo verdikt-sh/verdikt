@@ -72,6 +72,16 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
     );
   }
 
+  function afterEachCall(happens: () => Promise<void>): void {
+    const { load } = bed.api;
+    const put = load.putHours.bind(load);
+    vi.spyOn(load, "putHours").mockImplementation(async (session, rows) => {
+      const answer = await put(session, rows);
+      await happens();
+      return answer;
+    });
+  }
+
   async function sentThrough(): Promise<Date[]> {
     const rows = await bed.db
       .selectFrom("load_upload")
@@ -382,6 +392,79 @@ describe.runIf(testDatabaseKind() === "sqlite")("LoadUploadService", () => {
       subject: "repo",
       commits: ["bbb222"],
     });
+  });
+
+  it.each([
+    ["the next hour", [300, 300]],
+    ["the next call of the same hour", [501]],
+  ])(
+    "sends no more once the member says no while a call is under way, not even %s",
+    async (_, counts) => {
+      for (const [index, count] of counts.entries()) {
+        await manyHoursOf(`2026-12-07T1${String(index + 1)}:00:00.000Z`, count);
+      }
+      await sharing();
+      afterEachCall(() => bed.preferences.set("loadSharing", null));
+
+      await bed.settle();
+
+      expect(bed.api.load.batches).toHaveLength(1);
+    },
+  );
+
+  it("sends no more under the session of another member who signs in while a call is under way", async () => {
+    await manyHoursOf("2026-12-07T11:00:00.000Z", 300);
+    await manyHoursOf("2026-12-07T12:00:00.000Z", 300);
+    await sharing();
+    const membership = await bed.membership();
+    afterEachCall(() => {
+      vi.spyOn(bed.server, "membership").mockResolvedValue(
+        membership === null
+          ? null
+          : { ...membership, memberId: "0190a3c2-7b1e-7c00-8000-00000000f002" },
+      );
+      return Promise.resolve();
+    });
+
+    await bed.settle();
+
+    expect(bed.api.load.batches).toHaveLength(1);
+  });
+
+  it("waits for the call under way when the app quits, keeps its place, and sends no more", async () => {
+    await manyHoursOf("2026-12-07T11:00:00.000Z", 300);
+    await manyHoursOf("2026-12-07T12:00:00.000Z", 300);
+    await sharing();
+    const called = Promise.withResolvers<null>();
+    const answered = Promise.withResolvers<null>();
+    afterEachCall(async () => {
+      called.resolve(null);
+      await answered.promise;
+    });
+    const sending = bed.settle();
+    await called.promise;
+
+    const quitting = bed.uploads.beforeApplicationShutdown();
+    answered.resolve(null);
+    await quitting;
+
+    expect(await sentThrough()).toEqual([hourAt("2026-12-07T11:00:00.000Z")]);
+    await sending;
+    await bed.settle();
+    await vi.advanceTimersByTimeAsync(HOUR_MS);
+    expect(bed.api.load.batches).toHaveLength(1);
+  });
+
+  it("logs a round the server cut", async () => {
+    await hours([{ hour: "2026-12-07T12:00:00.000Z" }]);
+    await sharing();
+    bed.api.load.failing = { ok: false, failure: "unreachable" };
+
+    await bed.settle();
+
+    expect(bed.logger.messages("warn")).toContain(
+      "the load could not be sent to the server",
+    );
   });
 
   it("sends on its own every hour", async () => {

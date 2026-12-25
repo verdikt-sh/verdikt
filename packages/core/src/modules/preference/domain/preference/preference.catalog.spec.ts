@@ -202,4 +202,33 @@ describe("PREFERENCE_CATALOG", () => {
     expect(isPreferenceName("fontSize")).toBe(false);
     expect(isPreferenceName("toString")).toBe(false);
   });
+
+  it.each([
+    ["theme", ["system", "light", "dark"]],
+    ["firstLaunch", ["pending", "done"]],
+    ["effort", ["low", "medium", "high", "xhigh", "max"]],
+    ["permissionMode", ["own", "ask", "accept-edits", "auto", "full-access"]],
+    ["reportWriter", ["claude", "as-is"]],
+    ["model", ["x"]],
+  ] as const)("keeps every choice of %s and reads it back", (name, choices) => {
+    const definition = PREFERENCE_CATALOG[name];
+
+    expect(
+      choices.map((choice) => definition.decode(definition.encode(choice))),
+    ).toEqual(choices);
+  });
+
+  it.each([
+    [{ kind: "app", id: "", hidden: false }],
+    [{ kind: "app", id: "zed", hidden: false, name: "Zed" }],
+    [{ kind: "command", id: "", name: "tmux", command: "tmux" }],
+    [{ kind: "command", id: "c1", name: "", command: "tmux" }],
+    [{ kind: "script", id: "c1" }],
+  ])("refuses a stored Open in entry such as %j", (entry) => {
+    expect(() =>
+      PREFERENCE_CATALOG.openIn.decode(
+        JSON.stringify({ v: 1, value: [entry] }),
+      ),
+    ).toThrow(VersionedJsonException);
+  });
 });

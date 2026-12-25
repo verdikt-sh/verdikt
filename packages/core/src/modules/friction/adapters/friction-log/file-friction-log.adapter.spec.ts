@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -53,5 +53,22 @@ describe("FileFrictionLogAdapter", () => {
     await expect(log.readFrom(0, 1)).resolves.toMatchObject({
       entries: [{ friction: FRICTION }],
     });
+  });
+
+  it("loses only the friction a full disk or a crash cut short, not the next one", async () => {
+    const path = join(folder, "frictions.jsonl");
+    const log = new FileFrictionLogAdapter({ path });
+    await log.append(FRICTION);
+    await truncate(path, (await stat(path)).size - 20);
+
+    await log.append(FRICTION);
+    await log.append(FRICTION);
+
+    const { entries } = await log.readFrom(0, 10);
+    expect(entries.map(({ friction }) => friction)).toEqual([
+      null,
+      FRICTION,
+      FRICTION,
+    ]);
   });
 });

@@ -64,25 +64,42 @@ export class BlobCopy {
         };
       }
       await to.put({ key, bytes });
-      const kept = await to.get(key);
-      if (kept === null) {
-        return {
-          key,
-          outcome: "failed",
-          reason: "the blob store it copies into lost it once written",
-        };
-      }
-      if (hashOf(kept) !== hashOf(bytes)) {
-        return {
-          key,
-          outcome: "failed",
-          reason:
-            "the blob store it copies into gives back bytes whose hash differs",
-        };
-      }
-      return { key, outcome: "copied" };
+      const problem = await this.problemOf(key, bytes);
+      return problem === null
+        ? { key, outcome: "copied" }
+        : {
+            key,
+            outcome: "failed",
+            reason: `${problem}${await this.discard(key)}`,
+          };
     } catch (error) {
       return { key, outcome: "failed", reason: messageOf(error) };
+    }
+  }
+
+  private async problemOf(
+    key: string,
+    bytes: Uint8Array,
+  ): Promise<string | null> {
+    try {
+      const kept = await this.stores.to.get(key);
+      if (kept === null) {
+        return "the blob store it copies into lost it once written";
+      }
+      return hashOf(kept) === hashOf(bytes)
+        ? null
+        : "the blob store it copies into gives back bytes whose hash differs";
+    } catch (error) {
+      return messageOf(error);
+    }
+  }
+
+  private async discard(key: string): Promise<string> {
+    try {
+      await this.stores.to.delete(key);
+      return "";
+    } catch (error) {
+      return `; remove this blob from it before the next run, since it could not be removed: ${messageOf(error)}`;
     }
   }
 }

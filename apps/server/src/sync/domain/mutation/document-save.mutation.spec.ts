@@ -32,6 +32,13 @@ describe("DocumentSaveReader", () => {
     );
   });
 
+  it("targets its own row, under a task only its owner may write to", () => {
+    expect(reader.read(save({}))).toMatchObject({
+      target: { table: "document", id: save({}).id },
+      parent: { table: "task", id: save({}).taskId, attach: "owner" },
+    });
+  });
+
   it("refuses the row of a kind the server does not keep", () => {
     expect(reader.read(save({ path: ".verdikt/tasks/a/bundle.zip" }))).toBe(
       null,

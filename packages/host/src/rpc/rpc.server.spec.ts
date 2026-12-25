@@ -29,6 +29,7 @@ const contract = {
   refuse: oc,
   overflow: oc,
   watch: oc,
+  follow: oc,
 };
 
 const unusedContext = {} as HostContext;
@@ -92,6 +93,15 @@ describe("HostRpcServer", () => {
         yield 1;
         await Promise.reject(new ArgumentInvalidException("no such argument"));
       }),
+      follow: os.follow.handler(async function* ({ signal }) {
+        yield 1;
+        await new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(new Error("the page left"));
+          });
+        });
+      }),
       hang: os.hang.handler(
         ({ signal }) =>
           new Promise((resolve) => {
@@ -124,6 +134,25 @@ describe("HostRpcServer", () => {
     expect(() => {
       server.connect(port, unusedContext);
     }).toThrow(TypeError);
+  });
+
+  it("starts a port only once it listens, so a call that waited in it is not lost", () => {
+    const steps: string[] = [];
+    const port = {
+      postMessage: () => {},
+      addEventListener: (event: string) => {
+        steps.push(event);
+      },
+      start: () => {
+        steps.push("start");
+      },
+      close: () => {},
+    } satisfies ServerPort;
+
+    server.connect(port, unusedContext);
+
+    expect(steps.at(-1)).toBe("start");
+    expect(steps).toContain("message");
   });
 
   it.each([
@@ -237,6 +266,107 @@ describe("HostRpcServer", () => {
       expect(pageSide.closed).toBe(true);
     });
     expect(failures).toHaveLength(1);
+  });
+
+  it("hands a terminal port to who takes them, with its terminal, and goes on answering calls", async () => {
+    const taken: { terminalId: string; port: ServerPort }[] = [];
+    server.acceptTerminalPorts((terminalId, port) => {
+      taken.push({ terminalId, port });
+    });
+    server.connect(channel.port2, unusedContext);
+    const terminal = new MessageChannel();
+    const pageSide = closeOf(terminal.port1);
+
+    channel.port1.postMessage(
+      { type: TERMINAL_PORT_FRAME, terminalId: "terminal-1" },
+      [terminal.port2],
+    );
+    const client = clientOver(channel.port1);
+    channel.port1.start();
+
+    await expect(client.ping()).resolves.toBe("pong");
+    expect(taken.map(({ terminalId }) => terminalId)).toEqual(["terminal-1"]);
+    expect(pageSide.closed).toBe(false);
+    expect(failures).toEqual([]);
+    taken[0]?.port.close();
+  });
+
+  it("reports a terminal frame that brings no port, and takes nothing", async () => {
+    const taken = vi.fn();
+    server.acceptTerminalPorts(taken);
+    server.connect(channel.port2, unusedContext);
+
+    channel.port1.postMessage({
+      type: TERMINAL_PORT_FRAME,
+      terminalId: "terminal-1",
+    });
+
+    await vi.waitFor(() => {
+      expect(failures).toEqual([
+        {
+          error: new Error("a terminal port frame came without a port"),
+          procedure: null,
+          requestId: null,
+          level: "error",
+        },
+      ]);
+    });
+    expect(taken).not.toHaveBeenCalled();
+  });
+
+  it.each(["not json", "{}", 3])(
+    "reports the frame %j it cannot read, and answers the next call",
+    async (frame) => {
+      server.connect(channel.port2, unusedContext);
+      channel.port1.postMessage(frame);
+      const client = clientOver(channel.port1);
+      channel.port1.start();
+
+      await expect(client.ping()).resolves.toBe("pong");
+
+      expect(failures).toEqual([
+        {
+          error: expect.any(Error),
+          procedure: null,
+          requestId: null,
+          level: "error",
+        },
+      ]);
+    },
+  );
+
+  it("reports no failure for a stream the page left", async () => {
+    server.connect(channel.port2, unusedContext);
+    const client = clientOver(channel.port1);
+    channel.port1.start();
+    const stream = streamOf(await client.follow());
+    await expect(stream.next()).resolves.toMatchObject({ value: 1 });
+
+    channel.port1.close();
+
+    await vi.waitFor(() => {
+      expect(aborted).toBe(true);
+    });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(failures).toEqual([]);
+  });
+
+  it("keeps a page connected when another one closes", async () => {
+    const other = new MessageChannel();
+    server.connect(channel.port2, unusedContext);
+    server.connect(other.port2, unusedContext);
+    const client = clientOver(channel.port1);
+    channel.port1.start();
+
+    other.port1.close();
+    await new Promise((resolve) => {
+      other.port2.on("close", resolve);
+    });
+
+    await expect(client.ping()).resolves.toBe("pong");
+    expect(failures).toEqual([]);
   });
 
   it("reports a message event that carries nothing", async () => {

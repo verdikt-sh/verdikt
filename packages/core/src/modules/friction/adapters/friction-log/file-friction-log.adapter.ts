@@ -33,13 +33,28 @@ export class FileFrictionLogAdapter implements FrictionLogPort {
   }
 
   private async write(friction: Friction): Promise<FrictionLogAppend> {
-    const line = this.lines.lineOf(friction);
-    if ((await this.sizeOf()) + Buffer.byteLength(line) > this.maxBytes) {
+    const size = await this.sizeOf();
+    const line = `${(await this.isCutShort(size)) ? "\n" : ""}${this.lines.lineOf(friction)}`;
+    if (size + Buffer.byteLength(line) > this.maxBytes) {
       return "full";
     }
     await mkdir(dirname(this.options.path), { recursive: true });
     await appendFile(this.options.path, line, { mode: 0o600 });
     return "kept";
+  }
+
+  private async isCutShort(size: number): Promise<boolean> {
+    if (size === 0) {
+      return false;
+    }
+    const file = await open(this.options.path, "r");
+    try {
+      const last = Buffer.alloc(1);
+      await file.read(last, 0, last.length, size - last.length);
+      return last.toString("utf8") !== "\n";
+    } finally {
+      await file.close();
+    }
   }
 
   private async sizeOf(): Promise<number> {

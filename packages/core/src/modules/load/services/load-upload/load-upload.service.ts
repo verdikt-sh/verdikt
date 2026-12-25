@@ -40,7 +40,10 @@ import {
   LOAD_TIMINGS,
   type LoadTimings,
 } from "@repo/core/modules/load/load.config";
-import { LoadSharerService } from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
+import {
+  type LoadSharer,
+  LoadSharerService,
+} from "@repo/core/modules/load/services/load-sharer/load-sharer.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -158,7 +161,7 @@ export class LoadUploadService
       (await this.sent.getById(
         LoadUploadAggregate.idOf(sharer.organisationId, sharer.memberId),
       )) ?? LoadUploadAggregate.start(sharer);
-    while (await this.mayUpload(sharer.organisationId)) {
+    while (await this.maySend(sharer)) {
       const batch = await this.nextBatch(upload.from(sharer.since), before);
       const last = batch.at(-1);
       if (last === undefined) {
@@ -170,6 +173,9 @@ export class LoadUploadService
       const rows = await this.rowsOf(hours);
       const chunks = chunksOf(rows, LOAD_HOURS_LARGEST_BATCH);
       for (const [index, chunk] of chunks.entries()) {
+        if (index > 0 && !(await this.maySend(sharer))) {
+          return;
+        }
         await this.server.callLoad({
           orgId: sharer.organisationId,
           send: (load, session) => load.putHours(session, chunk),
@@ -267,6 +273,16 @@ export class LoadUploadService
         }),
       ),
     };
+  }
+
+  private async maySend(sharer: LoadSharer): Promise<boolean> {
+    const current = await this.sharers.sharer();
+    return (
+      current?.organisationId === sharer.organisationId &&
+      current.memberId === sharer.memberId &&
+      current.since.getTime() === sharer.since.getTime() &&
+      (await this.mayUpload(sharer.organisationId))
+    );
   }
 
   private async mayUpload(orgId: string): Promise<boolean> {

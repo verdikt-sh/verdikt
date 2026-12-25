@@ -34,12 +34,19 @@ describe("ReleaseVersionVO", () => {
     expect(isAbove("1.0.0-alpha.beta", "1.0.0-alpha.1")).toBe(true);
   });
 
-  it.each(["", "latest", "0.7", "0.7.0-", "0.7.0-beta..1"])(
-    "reads no version from %j",
-    (text) => {
-      expect(ReleaseVersionVO.parse(text)).toBeNull();
-    },
-  );
+  it.each([
+    "",
+    "latest",
+    "0.7",
+    "0.7.0-",
+    "0.7.0-beta..1",
+    "desktop-v0.7.0",
+    ".7.0",
+    "0..0",
+    "0.7.0 beta",
+  ])("reads no version from %j", (text) => {
+    expect(ReleaseVersionVO.parse(text)).toBeNull();
+  });
 
   it("writes the version without the tag's v", () => {
     expect(ReleaseVersionVO.parse("v0.7.0-beta.1")?.toString()).toBe(
