@@ -45,10 +45,27 @@ type ShownOrganisation = {
 };
 
 const FOOTER_CLASS =
-  "flex h-11 shrink-0 items-center gap-1 border-t border-sidebar-border pr-1.5 pl-3";
+  "@container flex h-11 shrink-0 items-center gap-1 border-t border-sidebar-border pr-1.5 pl-3";
+
+const STATUS_CLASS =
+  "flex h-full shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground";
+
+const ROOMY_TEXT = "sr-only @[15rem]:not-sr-only";
+
+const WIDE_TEXT = "sr-only @xs:not-sr-only";
+
+const STATUS_TEXT = {
+  syncing: "sr-only",
+  synced: "sr-only",
+  offline: ROOMY_TEXT,
+  paused: WIDE_TEXT,
+} as const;
+
+const ONLY_COPY = "The only copy of your work is on this device";
 
 export function SidebarFooter(props: SidebarFooterProps) {
   if (props.mode === "solo") {
+    const soloStatus = props.exporting ? "Exporting…" : "Local only";
     return (
       <footer className={FOOTER_CLASS}>
         <OrganisationMenu
@@ -60,19 +77,15 @@ export function SidebarFooter(props: SidebarFooterProps) {
           onExport={props.exporting ? null : props.onExport}
           onSwitch={staysInPersonal}
         >
-          <PersonalName />
           <span
-            title="The only copy of your work is on this device"
-            className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
+            title={`${soloStatus} · ${ONLY_COPY}`}
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
-            {props.exporting ? (
-              <>
-                <UploadingSpinner className="size-3" />
-                Exporting…
-              </>
-            ) : (
-              "Local only"
-            )}
+            <PersonalName />
+            <span className={STATUS_CLASS}>
+              {props.exporting && <UploadingSpinner className="size-3" />}
+              <span className={ROOMY_TEXT}>{soloStatus}</span>
+            </span>
           </span>
         </OrganisationMenu>
         <ReportButton onReport={props.onReport} />
@@ -103,8 +116,8 @@ export function SidebarFooter(props: SidebarFooterProps) {
             {shown.status !== null && (
               <span
                 data-sync={shown.status.state}
-                title={`${SYNC_STATUS_LABELS[shown.status.state]} · ${shown.server}`}
-                className="flex shrink-0 items-center gap-1.5 text-label font-normal text-muted-foreground"
+                title={`${statusText(shown.status)} · ${shown.server}`}
+                className={STATUS_CLASS}
               >
                 <SyncStatusNote status={shown.status} />
               </span>
@@ -187,13 +200,21 @@ function keepTooltipClosed(event: FocusEvent): void {
   }
 }
 
+function statusText(status: SidebarFooterStatus): string {
+  const label = SYNC_STATUS_LABELS[status.state];
+  return status.state === "uploading"
+    ? `${label} ${formatPercent(status.percent / 100)}`
+    : label;
+}
+
 function SyncStatusNote({ status }: { status: SidebarFooterStatus }) {
   if (status.state === "uploading") {
     return (
       <>
-        <UploadingSpinner className="size-3" />
+        <UploadingSpinner className="hidden size-3 @[15rem]:block" />
         <span className="tabular-nums">
-          {SYNC_STATUS_LABELS.uploading} {formatPercent(status.percent / 100)}
+          <span className={WIDE_TEXT}>{SYNC_STATUS_LABELS.uploading} </span>
+          {formatPercent(status.percent / 100)}
         </span>
       </>
     );
@@ -215,11 +236,9 @@ function SyncStatusNote({ status }: { status: SidebarFooterStatus }) {
           />
         )}
       </span>
-      {status.state === "syncing" || status.state === "synced" ? (
-        <span className="sr-only">{SYNC_STATUS_LABELS[status.state]}</span>
-      ) : (
-        SYNC_STATUS_LABELS[status.state]
-      )}
+      <span className={STATUS_TEXT[status.state]}>
+        {SYNC_STATUS_LABELS[status.state]}
+      </span>
     </>
   );
 }

@@ -154,9 +154,8 @@ it.each([
 ])("says the sync status %o as %s", async (status, label) => {
   await connected(status);
 
-  expect(screen.getByTitle(/verdikt\.northwind\.dev$/u)).toHaveTextContent(
-    label,
-  );
+  const note = screen.getByTitle(`${label} · verdikt.northwind.dev`);
+  expect(note).toHaveTextContent(label);
 });
 
 it("says no status while it is not known yet", async () => {
