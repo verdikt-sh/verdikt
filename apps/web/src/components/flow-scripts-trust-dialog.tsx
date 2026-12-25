@@ -53,8 +53,8 @@ const SECRET_CHIPS = {
 
 const PLACES = {
   organisation: {
-    new: "organisation, new",
-    changed: "organisation, changed",
+    new: "earlier flow, new",
+    changed: "earlier flow, changed",
   },
   project: { new: "project, new", changed: "project, changed" },
   personal: { new: "personal, new", changed: "personal, changed" },

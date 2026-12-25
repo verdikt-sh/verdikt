@@ -12,6 +12,7 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
+  NewFlowLevel,
   ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
@@ -61,9 +62,8 @@ function presenceOf(mode: ScriptPresence | "unread" | null): ScriptPresence {
 }
 
 export interface FlowFolder {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
-  namespace: string | null;
   folder: string;
   skills: Skill[];
   servers: McpDeclarations;
@@ -114,7 +114,6 @@ export class FlowFolderReadService {
     const sources = {
       level: input.level,
       repoPath: input.repoPath,
-      namespace: input.namespace,
     };
     if (!input.uncommitted && input.base !== null && input.repoPath !== null) {
       return this.committedAt(input, {
@@ -197,7 +196,7 @@ export class FlowFolderReadService {
   }
 
   private async committedAt(
-    { level, repoPath, namespace, skills, servers }: FlowFolder,
+    { level, repoPath, skills, servers }: FlowFolder,
     { root, base }: { root: string; base: RepoBase },
   ): Promise<FlowsRead> {
     const at = { root, commit: base.commit };
@@ -209,7 +208,6 @@ export class FlowFolderReadService {
       flows: this.resolution.inFolder({
         level,
         repoPath,
-        namespace,
         files,
         skills: skills.map(({ name }) => name),
         scripts: await this.scriptsAtBase({ at, files, level }),

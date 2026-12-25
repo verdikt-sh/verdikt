@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { FolderPlus, Plus } from "lucide-react";
 
 import { useFlowGroups } from "~/api/flow.queries";
-import { useOrganisationPluginRefresh } from "~/api/organisation-plugin.mutations";
 import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
@@ -60,7 +59,6 @@ function FlowCount() {
 }
 
 export function FlowsListContainer() {
-  useOrganisationPluginRefresh();
   const connect = useConnectRepo();
   return (
     <main

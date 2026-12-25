@@ -15,6 +15,7 @@ import {
   localDiscardedSchema,
   prepareFlowInputSchema,
   flowLevelSchema,
+  offeredFlowLevelSchema,
   runAgainInputSchema,
   runAgainPreviewSchema,
   runAgainViewSchema,
@@ -133,7 +134,7 @@ export const flowSummarySchema = z.strictObject({
   token: z.string(),
   name: z.string(),
   description: z.string().nullable(),
-  level: flowLevelSchema,
+  level: offeredFlowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
   launchAsk: launchAskSchema,
@@ -267,7 +268,7 @@ export const flowEntrySchema = flowSummarySchema.extend({
 });
 
 export const flowGroupSchema = z.strictObject({
-  kind: flowLevelSchema,
+  kind: offeredFlowLevelSchema,
   repoPath: z.string().nullable(),
   label: z.string(),
   path: z.string(),

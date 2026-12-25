@@ -13,7 +13,6 @@ export type FlowCode =
   | "FLOW.CHANGE_UNREADABLE"
   | "FLOW.NO_BASE_REF"
   | "FLOW.NOT_WRITTEN_YET"
-  | "FLOW.READ_ONLY"
   | "FLOW_CONVERSATION.LOST"
   | "FLOW_CONVERSATION.ARCHIVED"
   | "FLOW_CONVERSATION.NOT_ARCHIVED";
@@ -58,9 +57,6 @@ export const FLOW_MESSAGES = {
   },
   "FLOW.NOT_WRITTEN_YET": {
     text: "The first step shows here once it is written.",
-  },
-  "FLOW.READ_ONLY": {
-    text: "A flow of the organisation is read-only here.",
   },
   "FLOW_CONVERSATION.LOST": {
     text: "This conversation is no longer on this computer.",

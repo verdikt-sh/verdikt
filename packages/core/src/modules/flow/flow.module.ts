@@ -147,7 +147,6 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
@@ -159,7 +158,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
-    CoreOrganisationPluginModule,
     CoreOpenInModule,
     CoreTrustModule,
     CoreFlowSecretModule,

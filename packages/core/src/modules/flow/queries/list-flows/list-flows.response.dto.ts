@@ -1,5 +1,5 @@
 import type {
-  FlowLevel,
+  NewFlowLevel,
   InputType,
   ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -35,7 +35,7 @@ export interface FlowSummaryResponseDto {
   token: string;
   name: string;
   description: string | null;
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
   stepCount: number;
   launchAsk: LaunchAsk;

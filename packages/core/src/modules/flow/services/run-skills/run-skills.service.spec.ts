@@ -10,6 +10,7 @@ import {
 } from "@repo/core/modules/flow/database/flow.tables";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
@@ -23,6 +24,7 @@ import {
   type FakeTree,
   FLOW_BED_ROOT,
   type FlowBed,
+  taskTitles,
 } from "@repo/core/test-utils/flow-testing";
 import { keepPlugin } from "@repo/core/test-utils/skill-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
@@ -135,7 +137,9 @@ describe("the skills a flow run freezes", () => {
         flow_level: "organisation",
         flow_source: null,
         flow_snapshot: skillVersions(
-          snapshot.replaceAll('"skill":"judge"', '"skill":"northwind:judge"'),
+          snapshot
+            .replaceAll('"skill":"judge"', '"skill":"northwind:judge"')
+            .replaceAll('"name":"pair"', '"name":"northwind:pair"'),
         ),
       })
       .execute();
@@ -408,6 +412,29 @@ describe("the skills a flow run freezes", () => {
         prompt: "/pair the logout",
       });
       expect((await argsOf(ADDED_ID)).join(" ")).not.toContain(CLONE);
+    });
+
+    it("still shows its run under the organisation flow's name, which Run again no longer finds", async () => {
+      await launchedBefore((snapshot) => snapshot);
+      const run = await runOf(SESSION_ID);
+
+      await expect(
+        bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID })),
+      ).resolves.toMatchObject({ flowName: "northwind:pair" });
+      await expect(
+        bed.module.get(FlowService).stepOf(SESSION_ID, 0),
+      ).resolves.toMatchObject({
+        flow: "northwind:pair",
+        level: "organisation",
+        skill: "northwind:judge",
+      });
+      await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+      await expect(
+        bed.queries.execute(
+          new GetRunAgainQuery({ runId: run?.id ?? "", from: null }),
+        ),
+      ).resolves.toMatchObject({ level: "organisation", flowGone: true });
+      await expect(taskTitles(bed)).resolves.toHaveLength(1);
     });
 
     it("says why the step cannot go on when neither is left, and starts it on Retry once it is back", async () => {

@@ -152,7 +152,7 @@ export class FlowChangesService {
 
   private async fileOf(id: string): Promise<EditedFile | null> {
     const found = await this.catalog.find(id);
-    if (found === null || found.place.level === "organisation") {
+    if (found === null) {
       return null;
     }
     const { place, base } = found;

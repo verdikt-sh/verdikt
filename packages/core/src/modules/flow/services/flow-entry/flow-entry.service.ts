@@ -6,6 +6,7 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import type {
   Flow,
   FlowRef,
+  OfferedFlowRef,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
@@ -20,8 +21,6 @@ import type {
   FlowEntryResponseDto,
 } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
-
-const ORGANISATION_ID_PREFIX = "organisation::";
 
 type OnThisComputer = Pick<FlowEntryResponseDto, "local" | "deletedLocally">;
 
@@ -109,14 +108,7 @@ export class FlowEntryService {
     };
   }
 
-  public refOf(id: string): FlowRef | null {
-    if (id.startsWith(ORGANISATION_ID_PREFIX)) {
-      return {
-        level: "organisation",
-        repoPath: null,
-        name: id.slice(ORGANISATION_ID_PREFIX.length),
-      };
-    }
+  public refOf(id: string): OfferedFlowRef | null {
     const first = id.indexOf(":");
     const last = id.lastIndexOf(":");
     const level = id.slice(0, first);

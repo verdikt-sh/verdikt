@@ -1260,9 +1260,8 @@ describe("SessionService", () => {
   describe("with the app's executable known", () => {
     const EXECUTABLE = "/Applications/Verdikt.app/Contents/MacOS/Verdikt";
 
-    it("hands Claude Code the agent plugin alone, though the server still names an organisation plugin, so the agent can run verdikt", async () => {
+    it("hands Claude Code the agent plugin alone, so the agent can run verdikt", async () => {
       bed = await bootTaskCreation({
-        plugin: { namespace: "northwind" },
         env: { VERDIKT_AGENT_COMMAND_EXECUTABLE: EXECUTABLE },
       });
       sessions = bed.module.get(SessionService);

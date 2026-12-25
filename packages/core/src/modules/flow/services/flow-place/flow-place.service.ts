@@ -7,12 +7,11 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import {
   FLOWS_FOLDER,
-  ORGANISATION_FLOWS_FOLDER,
   PERSONAL_FLOWS_SHOWN,
   PERSONAL_LABEL,
   PROJECT_FLOWS_SHOWN,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
-import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -22,7 +21,6 @@ import {
   NO_MCP_SERVERS,
   PROJECT_MCP_FILE,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { BranchGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import {
   type RepoBase,
@@ -36,7 +34,7 @@ import {
 } from "@repo/core/modules/skill/skill.service";
 
 export interface Place {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
   label: string;
   folder: string;
@@ -44,7 +42,6 @@ export interface Place {
   shown: string;
   skills: Skill[];
   servers: McpDeclarations;
-  plugin: PlacePlugin | null;
   base: RepoBase | null;
   uncommitted: boolean;
 }
@@ -52,11 +49,6 @@ export interface Place {
 export interface RepoStart {
   repo: RepoView;
   startRef: string | null;
-}
-
-interface PlacePlugin {
-  namespace: string;
-  repository: string;
 }
 
 function projectShelf(root: string, commit: string | null): SkillShelf {
@@ -72,18 +64,14 @@ export class FlowPlaceService {
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
-    private readonly plugins: OrganisationPluginService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
   }
 
   public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
-    const { level, folder } = place;
+    const { folder } = place;
     const flows: FlowWatchTarget = { folder, files: "flows" };
-    if (level === "organisation") {
-      return [flows];
-    }
     const servers: FlowWatchTarget = {
       folder: dirname(folder),
       files: [basename(PROJECT_MCP_FILE)],
@@ -99,7 +87,6 @@ export class FlowPlaceService {
       const root = repo?.repoPath ?? null;
       return [
         { level: "personal" },
-        { level: "organisation" },
         ...(root === null
           ? []
           : [projectShelf(root, repo?.base?.commit ?? null)]),
@@ -112,7 +99,6 @@ export class FlowPlaceService {
       ...(repoPath === null || base === null
         ? []
         : [projectShelf(repoPath, base.commit)]),
-      { level: "organisation" },
     ];
   }
 
@@ -180,14 +166,11 @@ export class FlowPlaceService {
       a.repo.name.localeCompare(b.repo.name, "en"),
     );
     const repos = sorted.map(({ repo }) => repo);
-    const [plugin, organisation, personal, personalServers, read] =
-      await Promise.all([
-        this.plugins.currentFolder(),
-        this.skills.organisation(),
-        this.skills.personal(),
-        this.mcp.personal(),
-        Promise.all(sorted.map((start) => this.atStartOf(start))),
-      ]);
+    const [personal, personalServers, read] = await Promise.all([
+      this.skills.personal(),
+      this.mcp.personal(),
+      Promise.all(sorted.map((start) => this.atStartOf(start))),
+    ]);
     const bases = read.map(({ base }) => base);
     const byRepo = read.map(({ skills }) => skills);
     const serversByRepo = read.map(({ servers }) => servers);
@@ -198,38 +181,15 @@ export class FlowPlaceService {
       folder: join(repo.root, FLOWS_FOLDER),
       heading: PROJECT_FLOWS_SHOWN,
       shown: PROJECT_FLOWS_SHOWN,
-      skills: this.skills.unique([...(byRepo[index] ?? []), ...organisation]),
+      skills: this.skills.unique(byRepo[index] ?? []),
       servers: this.mcp.merged([
         personalServers,
         serversByRepo[index] ?? NO_MCP_SERVERS,
       ]),
-      plugin: null,
       base: bases[index] ?? null,
       uncommitted: read[index]?.uncommitted ?? true,
     }));
-    const organisationPlace: Place[] =
-      plugin === null
-        ? []
-        : [
-            {
-              level: "organisation",
-              repoPath: null,
-              label: plugin.organisation,
-              folder: join(plugin.path, ORGANISATION_FLOWS_FOLDER),
-              heading: plugin.repository,
-              shown: `${ORGANISATION_FLOWS_FOLDER}/`,
-              skills: this.skills.unique(organisation),
-              servers: NO_MCP_SERVERS,
-              plugin: {
-                namespace: plugin.namespace,
-                repository: plugin.repository,
-              },
-              base: null,
-              uncommitted: true,
-            },
-          ];
     return [
-      ...organisationPlace,
       ...projects,
       {
         level: "personal",
@@ -238,13 +198,8 @@ export class FlowPlaceService {
         folder: join(this.disk.home(), FLOWS_FOLDER),
         heading: PERSONAL_FLOWS_SHOWN,
         shown: PERSONAL_FLOWS_SHOWN,
-        skills: this.skills.unique([
-          ...byRepo.flat(),
-          ...organisation,
-          ...personal,
-        ]),
+        skills: this.skills.unique([...byRepo.flat(), ...personal]),
         servers: this.mcp.merged([personalServers, ...serversByRepo]),
-        plugin: null,
         base: null,
         uncommitted: true,
       },

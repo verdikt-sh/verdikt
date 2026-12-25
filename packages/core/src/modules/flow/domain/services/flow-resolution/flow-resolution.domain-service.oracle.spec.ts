@@ -31,7 +31,7 @@ import {
 import { exhaustiveSuite } from "@repo/core/test-utils/oracle-exhaustive-suite";
 import * as fc from "fast-check";
 
-type Place = "base" | "organisation" | "personal" | "tree";
+type Place = "base" | "personal" | "tree";
 
 type Content =
   | "calls a tree skill"
@@ -53,7 +53,6 @@ interface History {
 }
 
 const REPO = "/code/platform";
-const NAMESPACE = "acme";
 const TREE_SKILL = "polish";
 const SCRIPT = "scripts/check.sh";
 const CHANGED_SCRIPT: LocalFileChange = {
@@ -64,15 +63,13 @@ const CHANGED_SCRIPT: LocalFileChange = {
 const CHANGED = new Map([[SCRIPT, CHANGED_SCRIPT]]);
 const FOLDER = ".verdikt/flows";
 const SKILLS: Record<Place, string[]> = {
-  base: ["review", "acme:review"],
+  base: ["review"],
   tree: [TREE_SKILL],
-  organisation: ["acme:review"],
-  personal: ["review", "acme:review"],
+  personal: ["review"],
 };
 const OWN_SKILL: Record<Place, string> = {
   base: "review",
   tree: "review",
-  organisation: "acme:review",
   personal: "review",
 };
 const NOT_VALID: FlowProblem = {
@@ -82,7 +79,7 @@ const NOT_VALID: FlowProblem = {
   step: null,
   files: null,
 };
-const PLACES: Place[] = ["base", "tree", "organisation", "personal"];
+const PLACES: Place[] = ["base", "tree", "personal"];
 const CONTENTS: Content[] = [
   "calls its own skill",
   "calls a tree skill",
@@ -232,7 +229,7 @@ interface Listed {
   isDraft: boolean;
 }
 
-function problemOf({ files, place, isDraft }: Listed): FlowProblem | null {
+function problemOf({ files, isDraft }: Listed): FlowProblem | null {
   const [file] = files;
   if (file === undefined) return null;
   const { name, extension, content } = file;
@@ -247,8 +244,6 @@ function problemOf({ files, place, isDraft }: Listed): FlowProblem | null {
       `The name has a space and cannot be typed after /. Rename the file, for instance \`my-flow${extension}\`.`,
     );
   }
-  const holder =
-    place === "organisation" ? "the organisation plugin" : "this repo";
   switch (content) {
     case "not valid":
       return NOT_VALID;
@@ -260,7 +255,7 @@ function problemOf({ files, place, isDraft }: Listed): FlowProblem | null {
       return isDraft
         ? null
         : problem(
-            `Step 2 calls /${TREE_SKILL}, a skill ${holder} does not have.`,
+            `Step 2 calls /${TREE_SKILL}, a skill this repo does not have.`,
             1,
           );
     case "calls its own skill":
@@ -284,7 +279,7 @@ function flowOf(listed: Listed): Flow {
     ref: {
       level: isProject ? "project" : place,
       repoPath: isProject ? REPO : null,
-      name: place === "organisation" ? `${NAMESPACE}:${file.name}` : file.name,
+      name: file.name,
     },
     file: file.file,
     definition: files.length > 1 ? null : file.definition,
@@ -365,26 +360,22 @@ function byName(locals: [string, LocalFlow][]): [string, LocalFlow][] {
   return locals.toSorted(([one], [other]) => (one < other ? -1 : 1));
 }
 
-function folderFlows(
-  history: History,
-  place: "organisation" | "personal",
-): Flow[] {
-  const files = filesOf(history, place);
+function personalFlows(history: History): Flow[] {
+  const files = filesOf(history, "personal");
   return namesOf(files).map((name) =>
     flowOf({
       files: files.filter((file) => file.name === name),
-      place,
+      place: "personal",
       isDraft: false,
     }),
   );
 }
 
 function offered(history: History): Flow[] {
-  const personal = folderFlows(history, "personal");
+  const personal = personalFlows(history);
   const isOverruled = ({ ref }: Flow): boolean =>
     personal.some((flow) => flow.ref.name === ref.name);
   return [
-    ...folderFlows(history, "organisation"),
     ...projectFlows(history).filter((flow) => !isOverruled(flow)),
     ...personal,
   ].toSorted((one, other) => (one.ref.name < other.ref.name ? -1 : 1));
@@ -440,29 +431,18 @@ function driverWith(
     const project = service.atBase({
       level: "project",
       repoPath: REPO,
-      namespace: null,
       base: at("base"),
       workingTree: at("tree"),
       changedScripts,
       changedSkills: new Map(),
     });
     observe("local copies", byName([...project.locals]));
-    const organisation = service.inFolder({
-      level: "organisation",
-      repoPath: null,
-      namespace: NAMESPACE,
-      ...at("organisation"),
-    });
     const personal = service.inFolder({
       level: "personal",
       repoPath: null,
-      namespace: null,
       ...at("personal"),
     });
-    observe(
-      "offered",
-      service.offered(order([organisation, project.flows, personal])),
-    );
+    observe("offered", service.offered(order([project.flows, personal])));
   };
 }
 
@@ -477,7 +457,7 @@ const ORACLE: Oracle<History> = {
       statement:
         "each name is offered once, a personal flow before the project's, a project flow as the base holds it and as a draft only when the base has no file of its name, with the problem that keeps it from launching: two files, a space, no step, a step of an unknown type or a skill its place does not offer",
       authority:
-        'ADR-0164: "A personal flow wins over a project flow of the same name", "An organisation flow may call only the organisation\'s skills", "keeps the flow listed but not launchable, with its reason"; ADR-0165: "the flow is listed once, with the problem", "A name with a space [...] is a problem that suggests the name with dashes"; ADR-0218: "keeps its entry read at the base", "A flow missing from the base stays a local draft, listed from the working tree alone"',
+        'ADR-0164: "A personal flow wins over a project flow of the same name", "keeps the flow listed but not launchable, with its reason"; ADR-0165: "the flow is listed once, with the problem", "A name with a space [...] is a problem that suggests the name with dashes"; ADR-0218: "keeps its entry read at the base", "A flow missing from the base stays a local draft, listed from the working tree alone"',
     },
     {
       id: "keeps-the-local-copy-beside",

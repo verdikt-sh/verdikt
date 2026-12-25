@@ -73,14 +73,13 @@ export class FlowDetailViewService {
               step,
               index,
               skills: known,
-              level: place.level,
               servers,
             }),
     });
     return {
       ...summary,
       source: flowSourceOf(found),
-      label: place.plugin?.repository ?? place.label,
+      label: place.label,
       path: `${place.shown}${file}`,
       defaults: {
         model: definition?.model ?? null,

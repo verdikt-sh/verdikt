@@ -3,7 +3,7 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import {
   FLOWS_FOLDER,
-  ORGANISATION_FLOWS_FOLDER,
+  PERSONAL_FLOWS_FOLDER,
   STEP_DONE_MARKER,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
@@ -69,8 +69,7 @@ export class WorkflowStepDomainService {
   ) {}
 
   public pathOf({ workflow, level }: WorkflowSource): string {
-    const folder =
-      level === "project" ? FLOWS_FOLDER : ORGANISATION_FLOWS_FOLDER;
+    const folder = level === "project" ? FLOWS_FOLDER : PERSONAL_FLOWS_FOLDER;
     return `${folder}/${workflow}${WORKFLOW_FILE}`;
   }
 

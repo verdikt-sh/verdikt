@@ -4,7 +4,7 @@ import type {
   FlowDefinition,
   Flow,
   FlowFile,
-  FlowLevel,
+  NewFlowLevel,
   FlowProblem,
   RouteTarget,
   ScriptPresence,
@@ -160,7 +160,6 @@ function projectWith({
     files,
     skills,
     scripts,
-    namespace: null,
     servers: NO_MCP_SERVERS,
   });
 }
@@ -215,19 +214,6 @@ function personal(files: FlowFile[], skills: string[]) {
     files,
     skills,
     scripts: NO_SCRIPTS,
-    namespace: null,
-    servers: NO_MCP_SERVERS,
-  });
-}
-
-function organisation(files: FlowFile[], skills: string[]) {
-  return resolution.inFolder({
-    level: "organisation",
-    repoPath: null,
-    files,
-    skills,
-    scripts: NO_SCRIPTS,
-    namespace: "northwind",
     servers: NO_MCP_SERVERS,
   });
 }
@@ -250,7 +236,6 @@ function atBase({
   const { flows, locals } = resolution.atBase({
     level: "project",
     repoPath: REPO,
-    namespace: null,
     base: { ...base, scripts: NO_SCRIPTS, servers: NO_MCP_SERVERS },
     workingTree: {
       ...workingTree,
@@ -476,7 +461,7 @@ function serverProblemAt({
   steps,
   servers,
 }: {
-  level: FlowLevel;
+  level: NewFlowLevel;
   steps: string[][];
   servers: McpDeclarations;
 }): FlowProblem | null {
@@ -486,7 +471,6 @@ function serverProblemAt({
     files: [file("ship", withServers(...steps))],
     skills: steps.map((_, index) => `s${String(index)}`),
     scripts: NO_SCRIPTS,
-    namespace: null,
     servers,
   });
   return flow?.problem ?? null;
@@ -539,7 +523,6 @@ function problemWith(
       files: [file("ship", flow)],
       skills: ["s0", "s1", "s2"],
       scripts: NO_SCRIPTS,
-      namespace: null,
       servers: { servers, problem: null },
     })[0]?.problem ?? null
   );
@@ -945,50 +928,6 @@ describe("FlowResolutionDomainService", () => {
     );
 
     expect(flow?.problem?.reason).toContain("for instance `ship.yaml`");
-  });
-
-  it("lists the organisation flows under the plugin's namespace, launchable with the organisation skills", () => {
-    const flows = resolution.offered([
-      organisation(
-        [file("ship", definition("northwind:review"))],
-        ["northwind:review"],
-      ),
-      project(
-        [file("ship", definition("research", "northwind:review"))],
-        ["research", "northwind:review"],
-      ),
-    ]);
-
-    expect(flows).toEqual([
-      {
-        ref: { level: "organisation", repoPath: null, name: "northwind:ship" },
-        file: "ship.yaml",
-        definition: definition("northwind:review"),
-        problem: null,
-        draft: false,
-      },
-      {
-        ref: { level: "project", repoPath: REPO, name: "ship" },
-        file: "ship.yaml",
-        definition: definition("research", "northwind:review"),
-        problem: null,
-        draft: false,
-      },
-    ]);
-  });
-
-  it("refuses an organisation flow that calls a skill of the project, with its reason", () => {
-    const [flow] = organisation(
-      [file("ship", definition("northwind:review", "research"))],
-      ["northwind:review"],
-    );
-
-    expect(flow?.problem).toEqual(
-      stepReason(
-        "Step 2 calls /research, a skill the organisation plugin does not have.",
-        1,
-      ),
-    );
   });
 
   it("names a script, a question and a choice by their step, and a workflow by its name", () => {

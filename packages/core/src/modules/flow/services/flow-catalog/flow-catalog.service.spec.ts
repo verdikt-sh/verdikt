@@ -1,9 +1,5 @@
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { ABSENT_FOLDER_RETRY_MS } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
-import {
-  FETCH_EVERY_MS,
-  OrganisationPluginService,
-} from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootFlows,
@@ -11,12 +7,10 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const PROJECT_FLOWS = `${FLOW_BED_ROOT}/.verdikt/flows`;
 const PERSONAL_FLOWS = `${FAKE_HOME}/.verdikt/flows`;
-const ORGANISATION_FLOWS = `${PLUGIN_CLONE}/flows`;
 const WAIT = { timeout: 1000, interval: 5 };
 
 describe("the flow catalog watched on disk", () => {
@@ -24,7 +18,7 @@ describe("the flow catalog watched on disk", () => {
   let stop: AbortController;
 
   beforeEach(async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
+    bed = await bootFlows();
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: "steps:\n" }]);
     stop = new AbortController();
   });
@@ -39,14 +33,13 @@ describe("the flow catalog watched on disk", () => {
     return bed.module.get(FlowService).watchCatalog({ signal: stop.signal });
   }
 
-  it("watches the flow folders of the repos, of the user and of the organisation plugin, and the folders of the MCP declarations of the repos and of the user, and of the remote refs of a repo without a base ref, while the catalog is watched", async () => {
+  it("watches the flow folders of the repos and of the user, and the folders of the MCP declarations of the repos and of the user, and of the remote refs of a repo without a base ref, while the catalog is watched", async () => {
     const changes = watchCatalog();
     const first = changes.next();
 
     await vi.waitFor(() => {
       expect(bed.watcher.watched.toSorted()).toEqual(
         [
-          ORGANISATION_FLOWS,
           `${FAKE_HOME}/.verdikt`,
           PROJECT_FLOWS,
           `${FLOW_BED_ROOT}/.verdikt`,
@@ -71,12 +64,15 @@ describe("the flow catalog watched on disk", () => {
     await expect(first).resolves.toEqual({ done: false, value: {} });
   });
 
-  it("tells the watchers when the organisation plugin is updated", async () => {
+  it("tells the watchers when the user's own MCP servers change", async () => {
     const changes = watchCatalog();
     const first = changes.next();
 
-    bed.clock.advance(FETCH_EVERY_MS);
-    await bed.module.get(OrganisationPluginService).refresh();
+    await vi.waitFor(() => {
+      expect(bed.watcher.watched).toContain(`${FAKE_HOME}/.verdikt`);
+    }, WAIT);
+
+    bed.watcher.write(`${FAKE_HOME}/.verdikt/mcp.yaml`);
 
     await expect(first).resolves.toEqual({ done: false, value: {} });
   });
@@ -85,7 +81,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(6);
+      expect(bed.watcher.watched).toHaveLength(5);
     }, WAIT);
 
     await bed.addRepo({ root: "/code/billing", userName: "Ada" });
@@ -105,7 +101,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(5);
+      expect(bed.watcher.watched).toHaveLength(4);
     }, WAIT);
 
     bed.watcher.absent.delete(PERSONAL_FLOWS);
@@ -126,7 +122,7 @@ describe("the flow catalog watched on disk", () => {
       told = true;
     });
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(5);
+      expect(bed.watcher.watched).toHaveLength(4);
     }, WAIT);
     const repos = vi.spyOn(bed.module.get(RepoService), "connected");
     const skills = vi.spyOn(bed.skillDisk, "files");
@@ -142,7 +138,7 @@ describe("the flow catalog watched on disk", () => {
     const changes = watchCatalog();
     const first = changes.next();
     await vi.waitFor(() => {
-      expect(bed.watcher.watched).toHaveLength(6);
+      expect(bed.watcher.watched).toHaveLength(5);
     }, WAIT);
 
     stop.abort();

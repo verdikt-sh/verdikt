@@ -10,7 +10,7 @@ import {
 import type { FlowOrigin } from "@repo/core/modules/flow/domain/flow/flow-origin.types";
 import type {
   Flow,
-  FlowLevel,
+  NewFlowLevel,
   FlowRef,
   FlowLaunchFrom,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -41,7 +41,6 @@ import {
   FlowPlaceService,
   type Place,
 } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import { RepoDisconnectedEvent } from "@repo/core/modules/repo/domain/repo/repo-disconnected.event";
@@ -117,7 +116,6 @@ export class FlowCatalogService implements IEventHandler<
     private readonly repos: RepoService,
     private readonly placesService: FlowPlaceService,
     private readonly resolution: FlowResolutionDomainService,
-    private readonly plugins: OrganisationPluginService,
     private readonly folders: FlowFolderWatchService,
     private readonly view: FlowDetailViewService,
     private readonly localChanges: FlowLocalChangesService,
@@ -127,9 +125,6 @@ export class FlowCatalogService implements IEventHandler<
     private readonly commits: FlowCommitService,
   ) {
     this.folders.onChanged(() => {
-      this.changed();
-    });
-    this.plugins.onUpdated(() => {
       this.changed();
     });
   }
@@ -254,7 +249,7 @@ export class FlowCatalogService implements IEventHandler<
 
   public async placeOf(
     repoId: string | null,
-    level: FlowLevel,
+    level: NewFlowLevel,
   ): Promise<Place | null> {
     const places = await this.placesService.ofRepos(
       repoId === null ? [] : [await this.repos.get(repoId)],
@@ -464,7 +459,7 @@ export class FlowCatalogService implements IEventHandler<
     if (ref === null) {
       return null;
     }
-    const places = await this.placesFor(ref, start);
+    const places = await this.placesBeside(ref, start);
     const place = places.find(
       (candidate) =>
         candidate.level === ref.level && candidate.repoPath === ref.repoPath,
@@ -477,17 +472,8 @@ export class FlowCatalogService implements IEventHandler<
     return flow === undefined ? null : { ...read, place, flow };
   }
 
-  private placesFor(ref: FlowRef, start: StartRefAsk): Promise<Place[]> {
-    return ref.level === "organisation"
-      ? this.placesService.ofRepos([])
-      : this.placesBeside(ref, start);
-  }
-
   public read(place: Place): Promise<FlowsRead> {
-    return this.reader.read({
-      ...place,
-      namespace: place.plugin?.namespace ?? null,
-    });
+    return this.reader.read(place);
   }
 
   private changed(): void {

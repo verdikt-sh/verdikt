@@ -11,6 +11,7 @@ import type {
   FlowDefinition,
   FlowFile,
   FlowLevel,
+  NewFlowLevel,
   FlowProblem,
   ScriptPresence,
   ScriptStep,
@@ -68,9 +69,8 @@ export interface FlowFolderAt {
 }
 
 export interface FolderSources extends FlowFolderAt {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
-  namespace: string | null;
 }
 
 interface KnownSources {
@@ -103,9 +103,8 @@ export function stepLabelOf(step: Step): string {
 }
 
 export interface BaseSources {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
-  namespace: string | null;
   base: FlowFolderAt;
   workingTree: FlowFolderAt;
   changedScripts: ReadonlyMap<string, LocalFileChange>;
@@ -197,17 +196,12 @@ export class FlowResolutionDomainService {
     files,
     skills,
     scripts,
-    namespace,
     servers,
   }: FolderSources): Flow[] {
     const known = new Set(skills);
     return this.oneFileEach(files)
       .map((file) => ({
-        ref: {
-          level,
-          repoPath,
-          name: namespace === null ? file.name : `${namespace}:${file.name}`,
-        },
+        ref: { level, repoPath, name: file.name },
         file: file.file,
         definition: file.definition,
         problem:
@@ -378,7 +372,6 @@ export class FlowResolutionDomainService {
               step,
               index,
               skills: known,
-              level,
               servers,
             }));
       if (problem !== null) {

@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import {
   CLAUDE_PLUGINS_PORT,
   type ClaudePluginsPort,
@@ -39,7 +38,6 @@ import { SkillVersionService } from "@repo/core/modules/skill/services/skill-ver
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 
 @Module({
-  imports: [CoreOrganisationPluginModule],
   providers: [
     {
       provide: SKILL_DISK_PORT,

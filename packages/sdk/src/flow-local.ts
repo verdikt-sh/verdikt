@@ -44,6 +44,8 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
+export const offeredFlowLevelSchema = flowLevelSchema.exclude(["organisation"]);
+
 const flowVersionSchema = z.enum(["base", "local"]);
 
 export const launchFromSchema = flowVersionSchema.default("base");

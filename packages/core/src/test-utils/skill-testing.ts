@@ -2,7 +2,6 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { CqrsModule, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { FakeFolderPickerAdapter } from "@repo/core/modules/repo/adapters/folder-picker/fake-folder-picker.adapter";
 import {
@@ -27,10 +26,6 @@ import {
 import { SKILL_DISK_PORT } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
-import {
-  organisationPluginOverrides,
-  type PluginBedOptions,
-} from "@repo/core/test-utils/organisation-plugin-testing";
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 
@@ -48,7 +43,6 @@ export interface SkillBed {
 
 export interface SkillBedOptions {
   launchEnv?: Record<string, string>;
-  plugin?: PluginBedOptions;
 }
 
 export async function bootSkills(
@@ -59,11 +53,10 @@ export async function bootSkills(
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: "/usr/bin", ...options.launchEnv };
   const picker = new FakeFolderPickerAdapter();
-  const plugin = organisationPluginOverrides(options.plugin);
   const { module, clock } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
-    env: { VERDIKT_HOST_ADAPTERS: "fake", ...plugin.env },
+    env: { VERDIKT_HOST_ADAPTERS: "fake" },
     imports: [
       CqrsModule.forRoot(),
       CoreProcessModule.forRoot({ watchdogArgs: [] }),
@@ -75,11 +68,9 @@ export async function bootSkills(
       { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
       { provide: SKILL_DISK_PORT, useValue: disk },
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
-      ...plugin.overrides,
     ],
   });
   await module.init();
-  await module.get(OrganisationPluginService).refresh();
   const repo = RepoAggregate.add({
     id: "0190a3c2-7b1e-7c00-8000-0000000000aa",
     root: SKILL_BED_ROOT,
@@ -119,7 +110,6 @@ export function keepPlugin(
 export interface ClaudePluginOnDisk {
   key: string;
   name: string;
-  githubRepository: string | null;
   skills: readonly string[];
 }
 
@@ -130,17 +120,9 @@ export function installClaudePlugins(
     plugins,
   }: { configFolder?: string; plugins: readonly ClaudePluginOnDisk[] },
 ): void {
-  const marketplaces: Record<string, unknown> = {};
   const installed: Record<string, unknown> = {};
-  for (const { key, name, githubRepository, skills } of plugins) {
-    const [, marketplace = ""] = key.split("@");
+  for (const { key, name, skills } of plugins) {
     const installPath = `${configFolder}/plugins/cache/${key}`;
-    marketplaces[marketplace] = {
-      source:
-        githubRepository === null
-          ? { source: "directory", path: `/elsewhere/${marketplace}` }
-          : { source: "github", repo: githubRepository },
-    };
     installed[key] = [{ scope: "user", installPath }];
     adapter.put(
       `${installPath}/.claude-plugin/plugin.json`,
@@ -150,10 +132,6 @@ export function installClaudePlugins(
       adapter.put(`${installPath}/skills/${skill}/SKILL.md`, "");
     }
   }
-  adapter.put(
-    `${configFolder}/plugins/known_marketplaces.json`,
-    JSON.stringify(marketplaces),
-  );
   adapter.put(
     `${configFolder}/plugins/installed_plugins.json`,
     JSON.stringify({ version: 2, plugins: installed }),

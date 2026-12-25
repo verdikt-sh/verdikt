@@ -8,7 +8,7 @@ A flow written by hand fails in ways the user cannot see: a file named `ship.yml
 
 This partly replaces ADR-0164, at "A flow is one YAML file" (the file is `<name>.yaml` or `<name>.yml`, and a name with a space is a problem) and at "An invalid file is listed with its problem" (the problem now says where it is), and ADR-0163, at "kept to `.yaml` files" (the watch keeps `.yaml` and `.yml` files); the rest of both stands.
 
-**Both extensions are read, never both at once.** A flow file is `<name>.yaml` or `<name>.yml`, in every flow folder, the organisation plugin's included, and the watch of a flow folder keeps both. When a folder holds both files of one name, the flow is listed once, with the problem "Both `<name>.yaml` and `<name>.yml` exist. Keep one.", no step, and the `.yaml` file as the one Open in shows. The list marks a flow whose file ends in `.yml`.
+**Both extensions are read, never both at once.** A flow file is `<name>.yaml` or `<name>.yml`, in every flow folder, and the watch of a flow folder keeps both. When a folder holds both files of one name, the flow is listed once, with the problem "Both `<name>.yaml` and `<name>.yml` exist. Keep one.", no step, and the `.yaml` file as the one Open in shows. The list marks a flow whose file ends in `.yml`.
 
 **A file says everything it holds.** The flow and each skill step are read as closed maps: a key the format does not have is a problem, "Unknown key `stpes`.", followed by "Did you mean `steps`?" when one known key is at most two edits away. A step's `then` is checked under its own name. A name with a space, which cannot be typed after `/`, is a problem that suggests the name with dashes.
 

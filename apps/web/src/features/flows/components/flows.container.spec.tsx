@@ -38,7 +38,6 @@ const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
-  refresh: vi.fn<() => Promise<null>>(),
   discardLocal:
     vi.fn<(input: DiscardFlowFilesInput) => Promise<LocalDiscarded>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
@@ -66,7 +65,6 @@ vi.mock("~/lib/host", async () => {
     },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
-    organisationPlugin: { refresh: () => host.refresh() },
   });
 });
 
@@ -99,36 +97,6 @@ const MODELS: ClaudeModels = {
 
 const ROOT = "/code/platform";
 const SHIP_ID = `project:${ROOT}:ship`;
-
-const ORGANISATION_ID = "organisation::northwind:ship";
-
-const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
-  kind: "organisation",
-  repoPath: null,
-  label: "Northwind",
-  path: "northwind/agent-skills",
-  flows: [
-    {
-      id: ORGANISATION_ID,
-      token: "/northwind:ship",
-      name: "northwind:ship",
-      description: "Review then open the PR.",
-      level: "organisation",
-      repoPath: null,
-      stepCount: 1,
-      inputCount: 0,
-      chain: [{ label: "northwind:review", path: null }],
-      extension: ".yaml",
-      launchAsk: "text",
-      inputs: [],
-      onCheckout: false,
-      launchable: true,
-      problem: null,
-      local: null,
-      deletedLocally: false,
-    },
-  ],
-};
 
 const SHIP_ENTRY: FlowEntry = {
   id: SHIP_ID,
@@ -246,37 +214,6 @@ const SHIP: FlowDetail = {
   ],
 };
 
-const ORGANISATION_SHIP: FlowDetail = {
-  ...SHIP,
-  id: ORGANISATION_ID,
-  token: "/northwind:ship",
-  name: "northwind:ship",
-  description: "Review then open the PR.",
-  level: "organisation",
-  repoPath: null,
-  stepCount: 1,
-  source: null,
-  label: "northwind/agent-skills",
-  path: "flows/ship.yaml",
-  defaults: { model: null, effort: "high", permissions: "default" },
-  steps: [
-    {
-      id: "northwind:review",
-      kind: "skill",
-      next: [{ answer: null, to: null }],
-      skill: "northwind:review",
-      args: null,
-      description: "Read the diff.",
-      transition: "waits",
-      model: null,
-      effort: null,
-      problem: null,
-      place: null,
-      takesLaunchText: false,
-    },
-  ],
-};
-
 const INPUTS: FlowDetail["inputs"] = [
   {
     name: "goal",
@@ -350,8 +287,6 @@ beforeEach(() => {
   host.deletion.mockReset();
   host.deletion.mockResolvedValue({ files: [] });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
-  host.refresh.mockReset();
-  host.refresh.mockResolvedValue(null);
   host.groups.mockReset();
   host.groups.mockResolvedValue(GROUPS);
   host.get.mockReset();
@@ -951,21 +886,6 @@ it("shows no local changes for a flow its working tree does not change", async (
   ).not.toBeInTheDocument();
 });
 
-it("offers no change to an organisation flow", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    id: ORGANISATION_ID,
-    level: "organisation",
-    repoPath: null,
-  });
-  renderAt(detailOf(ORGANISATION_ID));
-
-  await screen.findByRole("heading", { level: 1 });
-  expect(
-    screen.queryByRole("link", { name: "Edit this flow" }),
-  ).not.toBeInTheDocument();
-});
-
 it("shows the flow problem of a file the format refuses, with its file, line and excerpt, instead of its defaults and steps", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
@@ -1134,46 +1054,6 @@ it("says the flow is gone when no flow has its id", async () => {
   expect(
     await screen.findByText("This flow is no longer there."),
   ).toBeInTheDocument();
-});
-
-it("lists the organisation's flows first, under its name and repository, and fetches its plugin", async () => {
-  host.groups.mockResolvedValue({
-    groups: [ORGANISATION_GROUP, ...GROUPS.groups],
-  });
-  renderAt("/flows");
-
-  const regions = await screen.findAllByRole("region");
-  expect(regions[0]).toHaveAccessibleName(/^Northwind/u);
-  expect(regions[0]).toHaveTextContent("Northwindnorthwind/agent-skills");
-  expect(
-    rowOf(regions[0] ?? document.body, "/northwind:ship"),
-  ).toHaveTextContent(
-    "/northwind:shipReview then open the PR.northwind:review",
-  );
-  expect(host.refresh).toHaveBeenCalledTimes(1);
-});
-
-it("shows an organisation flow read-only, opened in the editor and never edited on GitHub", async () => {
-  host.get.mockResolvedValue(ORGANISATION_SHIP);
-  renderAt(detailOf(ORGANISATION_ID));
-
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "/northwind:ship" }),
-  ).toBeVisible();
-  expect(screen.getByText("Review then open the PR.")).toBeVisible();
-  expect(
-    screen.getByText("northwind/agent-skills · flows/ship.yaml"),
-  ).toBeVisible();
-  expect(screen.getByText("High · Default permissions")).toBeVisible();
-  expect(screen.getByText("/northwind:review")).toBeVisible();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  await screen.findByRole("button", { name: "Open in Zed" });
-  expect(
-    screen
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label") ?? button.textContent),
-  ).toEqual(["More actions", "Open in Zed"]);
-  expect(screen.queryByText("Edit on GitHub")).not.toBeInTheDocument();
 });
 
 it("offers no new task with a flow that cannot start", async () => {

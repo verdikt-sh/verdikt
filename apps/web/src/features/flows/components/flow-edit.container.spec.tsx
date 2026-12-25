@@ -442,31 +442,6 @@ it("offers Edit with Claude for a Personal flow", async () => {
   ).toBeVisible();
 });
 
-it("offers no Edit with Claude for a flow of the organisation", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    id: "organisation::ship",
-    level: "organisation",
-  });
-  renderAt(detailOf("organisation::ship"));
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  expect(
-    screen.queryByRole("link", { name: "Edit with Claude" }),
-  ).not.toBeInTheDocument();
-});
-
-it("keeps a flow of the organisation read-only on the page itself", async () => {
-  host.get.mockResolvedValue({ ...SHIP, level: "organisation" });
-  renderAt(editOf(SHIP_ID));
-
-  expect(
-    await screen.findByText("A flow of the organisation is read-only here."),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: /^Ask Claude/u }),
-  ).not.toBeInTheDocument();
-});
-
 it("asks only what should change while there is no conversation", async () => {
   renderAt(editOf(SHIP_ID));
 

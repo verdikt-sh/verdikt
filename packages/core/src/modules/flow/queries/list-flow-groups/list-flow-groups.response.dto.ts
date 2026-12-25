@@ -1,5 +1,5 @@
 import type { FlowFileExtension } from "@repo/core/modules/flow/domain/flow/flow.catalog";
-import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 
 export interface FlowChainLinkResponseDto {
@@ -14,7 +14,7 @@ export interface FlowEntryResponseDto extends FlowSummaryResponseDto {
 }
 
 export interface FlowGroupResponseDto {
-  kind: FlowLevel;
+  kind: NewFlowLevel;
   repoPath: string | null;
   label: string;
   path: string;

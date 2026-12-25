@@ -106,9 +106,7 @@ function FlowReader({
           stepsShown={problemStepCount > 0}
           fixedLocally={fixedLocally}
           fix={
-            readOnly || flow.level === "organisation" || fixedLocally ? null : (
-              <FixWithClaude flowId={flow.id} />
-            )
+            readOnly || fixedLocally ? null : <FixWithClaude flowId={flow.id} />
           }
         />
       )}

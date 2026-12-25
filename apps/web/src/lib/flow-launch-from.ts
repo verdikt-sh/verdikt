@@ -4,11 +4,12 @@ import type {
   FlowSummary,
   LaunchFrom,
   LocalCopy,
+  RunAgainView,
 } from "@repo/sdk";
 
 import { formatCounted, pluralOf } from "~/lib/format";
 
-type Versioned = Pick<FlowDetail, "source" | "level">;
+type Versioned = Pick<RunAgainView, "source" | "level">;
 
 const FILE = { one: "file", other: "files" };
 const DIFFER = { one: "differs", other: "differ" };
@@ -43,9 +44,9 @@ export function versionNameOf(
   if (source !== null) {
     return source.kind === "base" ? nameOf(source) : LOCAL_COPY;
   }
-  return level === "organisation"
-    ? "the flow of your organisation"
-    : "your personal flow";
+  return level === "personal"
+    ? "your personal flow"
+    : "the flow it started with";
 }
 
 export function localSourceOf(local: LocalCopy): string {

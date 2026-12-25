@@ -44,15 +44,13 @@ export function FlowHeading({
         {!readOnly && (
           <div className="flex shrink-0 items-center gap-2">
             <OpenInEditor id={flow.id} />
-            {flow.level !== "organisation" && (
-              <Link
-                to="/flows/$flowId/edit"
-                params={{ flowId: flow.id }}
-                className={buttonVariants()}
-              >
-                Edit with Claude
-              </Link>
-            )}
+            <Link
+              to="/flows/$flowId/edit"
+              params={{ flowId: flow.id }}
+              className={buttonVariants()}
+            >
+              Edit with Claude
+            </Link>
           </div>
         )}
       </div>

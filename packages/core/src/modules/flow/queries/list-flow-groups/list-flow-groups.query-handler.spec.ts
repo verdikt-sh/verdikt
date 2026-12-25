@@ -6,10 +6,6 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
-import {
-  PLUGIN_CLONE,
-  PLUGIN_ORGANISATION,
-} from "@repo/core/test-utils/organisation-plugin-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const OTHER_ROOT = "/code/billing";
@@ -254,94 +250,5 @@ describe("ListFlowGroupsQuery", () => {
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
     expect(groups.map(({ label }) => label)).toEqual(["billing", "empty"]);
-  });
-});
-
-describe("ListFlowGroupsQuery with the organisation plugin", () => {
-  let bed: FlowBed;
-
-  afterEach(async () => {
-    await bed.module.close();
-  });
-
-  function seed(): void {
-    bed.skillDisk.put(`${PLUGIN_CLONE}/skills`, [
-      { folder: "review", text: "" },
-    ]);
-    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [
-      { name: "ship", text: "steps:\n  - skill: northwind:review\n" },
-    ]);
-    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
-      { name: "rpi", text: "steps:\n  - skill: northwind:review\n" },
-    ]);
-  }
-
-  it("puts the Organisation group first, named after the organisation and its repository", async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
-    seed();
-
-    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
-
-    expect(
-      groups.map(({ kind, label, path, repoPath }) => ({
-        kind,
-        label,
-        path,
-        repoPath,
-      })),
-    ).toEqual([
-      {
-        kind: "organisation",
-        label: PLUGIN_ORGANISATION,
-        path: "northwind/agent-skills",
-        repoPath: null,
-      },
-      {
-        kind: "project",
-        label: "platform",
-        path: ".verdikt/flows/",
-        repoPath: FLOW_BED_ROOT,
-      },
-      {
-        kind: "personal",
-        label: "Personal",
-        path: "~/.verdikt/flows/",
-        repoPath: null,
-      },
-    ]);
-    expect(groups[0]?.flows).toEqual([
-      {
-        id: "organisation::northwind:ship",
-        token: "/northwind:ship",
-        name: "northwind:ship",
-        description: null,
-        level: "organisation",
-        repoPath: null,
-        stepCount: 1,
-        launchAsk: "text",
-        inputs: [],
-        onCheckout: false,
-        inputCount: 0,
-        chain: [{ label: "northwind:review", path: null }],
-        extension: ".yaml",
-        launchable: true,
-        problem: null,
-        local: null,
-        deletedLocally: false,
-      },
-    ]);
-    expect(groups[2]?.flows[0]).toMatchObject({
-      name: "rpi",
-      launchable: true,
-    });
-  });
-
-  it("hides the Organisation group while the plugin is not cloned", async () => {
-    bed = await bootFlows();
-    seed();
-
-    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
-
-    expect(groups.map(({ kind }) => kind)).toEqual(["project", "personal"]);
   });
 });

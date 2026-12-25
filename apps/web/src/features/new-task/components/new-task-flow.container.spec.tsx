@@ -198,14 +198,6 @@ const MY_SHIP_SUMMARY: FlowSummary = {
   level: "personal",
   repoPath: null,
 };
-const ORG_SHIP_SUMMARY: FlowSummary = {
-  ...SHIP_SUMMARY,
-  id: "organisation::northwind:ship",
-  token: "/northwind:ship",
-  name: "northwind:ship",
-  level: "organisation",
-  repoPath: null,
-};
 const MY_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
@@ -249,9 +241,7 @@ function openNewTask({
   detail = SHIP,
   localDetail = detail,
   loading = false,
-  shared = [],
 }: {
-  shared?: FlowSummary[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -283,22 +273,6 @@ function openNewTask({
   }
   queryClient.setQueryData(flowGroupsQuery().queryKey, {
     groups: [
-      ...(shared.length === 0
-        ? []
-        : [
-            {
-              kind: "organisation" as const,
-              repoPath: null,
-              label: "Northwind",
-              path: "northwind/flows",
-              flows: shared.map((flow) => ({
-                ...flow,
-                inputCount: 0,
-                chain: [{ label: "plan", path: null }],
-                extension: ".yaml" as const,
-              })),
-            },
-          ]),
       {
         kind: "personal",
         repoPath: null,
@@ -1633,11 +1607,15 @@ it("keeps the repository of a flow in the prompt, from All flows to No flow and 
   ).toBeVisible();
 });
 
-async function chooseFrom(name: RegExp): Promise<void> {
+async function openSources(): Promise<void> {
   fireEvent.pointerDown(
     await screen.findByRole("button", { name: /^Flows from/u }),
     { button: 0, ctrlKey: false },
   );
+}
+
+async function chooseFrom(name: RegExp): Promise<void> {
+  await openSources();
   fireEvent.click(await screen.findByRole("menuitemradio", { name }));
 }
 
@@ -1661,18 +1639,21 @@ it("lists the flows of Personal once chosen, with the filter ready for the keys,
   ).toBeVisible();
 });
 
-it("offers the flows the organisation shares as a source, lists them alone, and leaves them out when it shares none", async () => {
-  openNewTask({ shared: [ORG_SHIP_SUMMARY] });
-  await screen.findByRole("option", { name: /^\/ship/u });
+it("starts from the repository when the organisation's flows were the last source chosen", async () => {
+  localStorage.setItem("verdikt:flows-from", "organisation");
+  openNewTask();
 
-  await chooseFrom(
-    /^Northwind.*Shared by your organisation, for any repository/u,
-  );
-
+  expect(await screen.findByRole("option", { name: /^\/ship/u })).toBeVisible();
+  await openSources();
   expect(
-    await screen.findByRole("option", { name: /^\/northwind:ship/u }),
-  ).toHaveAttribute("aria-selected", "true");
-  expect(screen.getAllByRole("option")).toHaveLength(2);
+    (await screen.findAllByRole("menuitemradio")).map(
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual([
+    expect.stringContaining("platform"),
+    expect.stringContaining("widget"),
+    expect.stringContaining("Personal"),
+  ]);
 });
 
 it.each([

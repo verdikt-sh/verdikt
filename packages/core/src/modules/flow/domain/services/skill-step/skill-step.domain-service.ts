@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import type {
-  FlowLevel,
   FlowProblem,
   SkillStep,
   Step,
@@ -15,7 +14,6 @@ export interface SkillStepCheck {
   step: SkillStep;
   index: number;
   skills: ReadonlySet<string>;
-  level: FlowLevel;
   servers: McpDeclarations;
 }
 
@@ -48,13 +46,11 @@ export class SkillStepDomainService {
   public constructor(private readonly agents: StepAgentDomainService) {}
 
   public problemOf(check: SkillStepCheck): string | null {
-    const { step, index, skills, level } = check;
+    const { step, index, skills } = check;
     if (skills.has(step.skill)) {
       return this.mcpAgentProblem(check) ?? this.serverProblem(check);
     }
-    return level === "organisation"
-      ? `Step ${index + 1} calls /${step.skill}, a skill the organisation plugin does not have.`
-      : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
+    return `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
   }
 
   public sessionProblem({ steps, before }: StepSessions): FlowProblem | null {

@@ -46,7 +46,6 @@ const host = vi.hoisted(() => ({
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
-  refreshPlugin: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
   signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -73,7 +72,6 @@ vi.mock("~/lib/host", async () => {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
-    organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
       list: () => host.listFlows(),
       get: (input: unknown) => host.getFlow(input),
@@ -185,7 +183,6 @@ beforeEach(() => {
   host.getFlow.mockResolvedValue(null);
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
-  host.refreshPlugin.mockResolvedValue(null);
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
@@ -352,13 +349,6 @@ it("asks what we are working on, with the prompt focused and the first repo chos
     screen.getByRole("button", { name: "Repository: platform" }),
   ).toBeInTheDocument();
   expect(screen.getByText("ada/…")).toBeInTheDocument();
-});
-
-it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
-  const { prompt } = await openNewTask();
-
-  expect(prompt).toHaveFocus();
-  expect(host.refreshPlugin).not.toHaveBeenCalled();
 });
 
 it("warns that a local draft may be missing from the task's worktree, and still launches it", async () => {

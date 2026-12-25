@@ -177,7 +177,7 @@ it.each<{
   {
     level: "organisation",
     source: null,
-    shown: "the flow of your organisation",
+    shown: "the flow it started with",
   },
 ])("names a $level flow", async ({ level, source, shown }) => {
   host.runAgainView.mockResolvedValue(viewFrom("local", { level, source }));
