@@ -189,6 +189,19 @@ describe("LaunchScriptService, through FlowService", () => {
     },
   );
 
+  it("asks nothing for a repository without a commit, whose worktree then says what is missing", async () => {
+    vi.spyOn(bed.git, "baseRef").mockResolvedValue(null);
+    vi.spyOn(bed.git, "head").mockResolvedValue(null);
+    vi.spyOn(bed.git, "treeFile").mockResolvedValue({
+      mode: "unread",
+      bytes: null,
+    });
+
+    await expect(flows.prepare(asked("fix the logout"))).resolves.toMatchObject(
+      { refused: null, questions: [] },
+    );
+  });
+
   it.each(["/checked", "fix the logout"])(
     "starts nothing when git cannot read launch.sh, rather than say there is nothing to ask (%s)",
     async (prompt) => {

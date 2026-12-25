@@ -9,8 +9,6 @@ import {
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
 
-const CHECKED_OUT = "HEAD";
-
 export type LaunchScriptInput = Pick<
   ExpandInput,
   "repoId" | "startRef" | "taskId"
@@ -33,9 +31,13 @@ export class LaunchScriptService {
     }
     const { root } = await this.repos.get(repoId);
     const start = await this.repos.startAt({ root, ref: startRef });
+    const commit = start?.commit ?? (await this.repos.headOf(root));
+    if (commit === null) {
+      return null;
+    }
     const blob = await this.repos.baseFile({
       root,
-      commit: start?.commit ?? CHECKED_OUT,
+      commit,
       path: LAUNCH_SCRIPT_PATH,
       maxBytes: SCRIPT_MAX_BYTES,
     });
