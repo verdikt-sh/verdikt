@@ -231,6 +231,10 @@ export function useBoardCard(taskId: string): Card | undefined {
   return useBoardStore((state) => state.cards.get(taskId));
 }
 
+export function readBoardCard(taskId: string): Card | undefined {
+  return useBoardStore.getState().cards.get(taskId);
+}
+
 export function useBoardWrites(): BoardWrites {
   return useBoardStore((state) => state.writes);
 }

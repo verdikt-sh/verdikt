@@ -3,6 +3,7 @@ import { SquareTerminal, Workflow } from "lucide-react";
 
 import { RunGlyph } from "~/components/run-glyph";
 import { StatusDot, StatusGlyph } from "~/components/status-glyph";
+import { showsActivity } from "~/features/board/lib/card-activity";
 import { cn } from "~/lib/cn";
 import { stepPlace } from "~/lib/run-status";
 import {
@@ -96,7 +97,7 @@ function SessionsLine({ activity }: { activity: TaskActivity }) {
 }
 
 export function CardActivity({ activity }: CardActivityProps) {
-  if (activity.flow === null && activity.sessions === 0) {
+  if (!showsActivity(activity)) {
     return null;
   }
   return (

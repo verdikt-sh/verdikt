@@ -375,6 +375,36 @@
   --text-source--line-height: calc(1.25 / 0.78125);
 }
 
+@property --row-top {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --row-height {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --list-height {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --column-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --columns-width {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --columns-before {
+  syntax: "*";
+  inherits: false;
+}
+
 @keyframes glyph-wave {
   0%,
   60%,
@@ -389,13 +419,13 @@
 }
 
 @utility glyph-wave {
-  & > circle {
+  & > span {
     animation: glyph-wave 1.4s ease-in-out infinite;
   }
-  & > circle:nth-child(2) {
+  & > span:nth-child(2) {
     animation-delay: 0.16s;
   }
-  & > circle:nth-child(3) {
+  & > span:nth-child(3) {
     animation-delay: 0.32s;
   }
 }

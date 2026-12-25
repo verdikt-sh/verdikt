@@ -36,3 +36,11 @@ it("animates only the working glyph", () => {
     "Working",
   ]);
 });
+
+it("waves HTML boxes, which the compositor moves without a layout, rather than SVG shapes", () => {
+  render(<StatusGlyph status="working" />);
+
+  const { innerHTML } = screen.getByRole("img");
+  const [, wave = ""] = innerHTML.split("glyph-wave");
+  expect(wave.match(/<span[^>]*><svg/gu)).toHaveLength(3);
+});
