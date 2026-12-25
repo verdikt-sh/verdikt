@@ -65,21 +65,22 @@ export class CommentNotificationService implements IEventHandler<CommentsPulledE
     page: { reached, cursor: pulledTo, arrivals },
   }: CommentsPulledEvent): Promise<void> {
     const at = this.clock.now();
-    const cursor = await this.cursors.getById(orgId);
+    const mine = arrivals.filter(concernsMe);
+    const commentIds = mine.map(({ commentId }) => commentId);
+    const cursor = await this.cursors.getKnowing({ orgId, commentIds });
     if (cursor === null) {
-      await this.cursors.save(
-        NotifiedCommentCursorAggregate.start({
-          orgId,
-          seq: Math.max(reached, ...arrivals.map(({ seq }) => seq)),
-          at,
-        }),
-      );
+      const started = NotifiedCommentCursorAggregate.start({
+        orgId,
+        seq: Math.max(reached, ...arrivals.map(({ seq }) => seq)),
+        at,
+      });
+      started.remember(commentIds);
+      await this.cursors.save(started);
       return;
     }
-    const fresh = arrivals.filter(
-      (arrival) => cursor.isPast(arrival.seq) && concernsMe(arrival),
-    );
+    const fresh = mine.filter((arrival) => cursor.isNews(arrival));
     cursor.advance(pulledTo, at);
+    cursor.remember(commentIds);
     await this.cursors.save(cursor);
     if (fresh.length === 0 || !(await this.preferences.get("notifyComments"))) {
       return;

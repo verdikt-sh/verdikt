@@ -4,7 +4,10 @@ import {
   NOTIFICATION_DB,
   type NotificationDb,
 } from "@repo/core/modules/notification/database/notification.tables";
-import type { NotifiedCommentCursorRepositoryPort } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
+import type {
+  CommentsOfOrganisation,
+  NotifiedCommentCursorRepositoryPort,
+} from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
 import { NotifiedCommentCursorAggregate } from "@repo/core/modules/notification/domain/notified-comment-cursor/notified-comment-cursor.aggregate";
 import { NotifiedCommentCursorMapper } from "@repo/core/modules/notification/mappers/notified-comment-cursor.mapper";
 
@@ -36,14 +39,41 @@ export class NotifiedCommentCursorRepository implements NotifiedCommentCursorRep
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
+  public async getKnowing({
+    orgId,
+    commentIds,
+  }: CommentsOfOrganisation): Promise<NotifiedCommentCursorAggregate | null> {
+    const row = await this.db
+      .selectFrom("notified_comment_cursor")
+      .selectAll()
+      .where("org_id", "=", orgId)
+      .executeTakeFirst();
+    if (row === undefined) {
+      return null;
+    }
+    const notified = await this.db
+      .selectFrom("notified_comment")
+      .select("comment_id")
+      .where("org_id", "=", orgId)
+      .where("comment_id", "in", ["", ...commentIds])
+      .execute();
+    return this.#mapper.toDomain(
+      row,
+      notified.map(({ comment_id }) => comment_id),
+    );
+  }
+
   public async save(
     cursors:
       | NotifiedCommentCursorAggregate
       | readonly NotifiedCommentCursorAggregate[],
   ): Promise<void> {
-    const rows = (
-      cursors instanceof NotifiedCommentCursorAggregate ? [cursors] : cursors
-    ).map((cursor) => this.#mapper.toPersistence(cursor));
+    const saved =
+      cursors instanceof NotifiedCommentCursorAggregate ? [cursors] : cursors;
+    const rows = saved.map((cursor) => this.#mapper.toPersistence(cursor));
+    const notified = saved.flatMap((cursor) =>
+      this.#mapper.notifiedToPersistence(cursor),
+    );
     if (rows.length === 0) {
       return;
     }
@@ -58,6 +88,15 @@ export class NotifiedCommentCursorRepository implements NotifiedCommentCursorRep
           })),
         )
         .execute();
+      if (notified.length > 0) {
+        await trx
+          .insertInto("notified_comment")
+          .values(notified)
+          .onConflict((conflict) =>
+            conflict.columns(["org_id", "comment_id"]).doNothing(),
+          )
+          .execute();
+      }
     });
   }
 
