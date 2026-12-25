@@ -18,7 +18,6 @@ type PageRow = {
   id: string;
   title: string;
   context: string | null;
-  words?: string;
   icon: LucideIcon;
   to: "/archived" | "/flows" | "/settings" | `/settings/${SettingsSection}`;
   shortcut: ShortcutId | null;
@@ -57,36 +56,45 @@ const RESTING_PAGES: readonly PageRow[] = [
   FLOWS_PAGE,
 ];
 
-const PAGE_ROWS: readonly PageRow[] = [
-  ...RESTING_PAGES,
-  ...SETTINGS_SECTIONS.map((section) => ({
-    id: `page:settings/${section}`,
-    title: SETTINGS_SECTION_LABELS[section],
-    context: "Settings",
-    words: SETTINGS_SECTION_WORDS[section],
-    icon: Settings,
-    to: settingsPath(section),
-    shortcut: null,
-  })),
-];
+const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
+  id: `page:settings/${section}`,
+  title: SETTINGS_SECTION_LABELS[section],
+  context: `Settings ${SETTINGS_SECTION_WORDS[section]}`,
+  icon: Settings,
+  to: settingsPath(section),
+  shortcut: null,
+}));
 
-export const pagesSource: Source<PageRow> = fixedSource({
-  heading: "Go to",
-  cap: 4,
-  rows: PAGE_ROWS,
+const NO_PAGES: readonly PageRow[] = [];
+
+function pagesUnder(
+  heading: string,
+  pages: Pick<Parameters<typeof fixedSource<PageRow>>[0], "rows" | "resting">,
+): Source<PageRow> {
+  return fixedSource({
+    ...pages,
+    heading,
+    cap: 4,
+    candidate: ({ title, context }) => ({ name: title, context }),
+    present: ({ row, nameMarks }) => ({
+      id: row.id,
+      icon: row.icon,
+      name: { text: row.title, marks: nameMarks },
+      context: null,
+      end: shortcutEnd(row.shortcut),
+      disabled: false,
+      faded: false,
+      run: ({ go }) => go({ to: row.to }),
+    }),
+  });
+}
+
+export const pagesSource = pagesUnder("Go to", {
+  rows: RESTING_PAGES,
   resting: RESTING_PAGES,
-  candidate: ({ title, context, words }) => ({
-    name: title,
-    context: words === undefined ? context : `${context ?? ""} ${words}`,
-  }),
-  present: ({ row, nameMarks }) => ({
-    id: row.id,
-    icon: row.icon,
-    name: { text: row.title, marks: nameMarks },
-    context: row.context === null ? null : { text: row.context, marks: [] },
-    end: shortcutEnd(row.shortcut),
-    disabled: false,
-    faded: false,
-    run: ({ go }) => go({ to: row.to }),
-  }),
+});
+
+export const settingsSource = pagesUnder("Settings", {
+  rows: SETTINGS_ROWS,
+  resting: NO_PAGES,
 });

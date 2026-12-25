@@ -464,9 +464,10 @@ it("finds the sections of the settings, four at most, the typed letters in bold"
 
   expect(rows()).toEqual([
     "Settings",
-    "GeneralSettings",
-    "AppearanceSettings",
-    "NotificationsSettings",
+    "General",
+    "Appearance",
+    "Notifications",
+    "Shortcuts",
   ]);
   const [settings, general] = screen.getAllByRole("option");
   expect(
@@ -484,7 +485,7 @@ it("finds a section through a typo", async () => {
 
   type(field, "shrtcuts");
 
-  expect(rows()).toEqual(["ShortcutsSettings"]);
+  expect(rows()).toEqual(["Shortcuts"]);
   expect(
     screen.getByText("Shortcuts", { selector: "mark" }),
   ).toBeInTheDocument();
@@ -505,13 +506,13 @@ it("selects the first row again at each keystroke, and wraps from the first to t
   const { field } = await renderMenu();
   type(field, "sett");
   fireEvent.keyDown(field, { key: "ArrowDown" });
-  expect(selected()).toBe("GeneralSettings");
+  expect(selected()).toBe("General");
 
   type(field, "setti");
   expect(selected()).toBe("Settings");
 
   fireEvent.keyDown(field, { key: "ArrowUp" });
-  expect(selected()).toBe("NotificationsSettings");
+  expect(selected()).toBe("Shortcuts");
 });
 
 it("opens the selected page on Enter and closes", async () => {
@@ -874,6 +875,17 @@ it.each([
     expect(rows()).toEqual(found);
   },
 );
+
+it("puts Open in of the task shown before the Open in page of Settings", async () => {
+  const { field } = await renderMenu({
+    tasks: TASKS,
+    onScreen: { taskId: "t1", sessionId: "s1" },
+  });
+
+  type(field, "open in");
+
+  expect(rows()).toEqual(["Open in Zed", "Open in Finder", "Open in"]);
+});
 
 it("runs an action that stays, closes, and gives the focus back to what had it", async () => {
   const opener = document.createElement("button");
