@@ -20,6 +20,7 @@ import {
 } from "./key-events.js";
 import { MACOS_TAG, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
+import { tab, taskDocumentRow, writeTaskDocument } from "./reader-screen.js";
 
 const ON_MAC = process.platform === "darwin";
 const MAIN: Modifier[] = ON_MAC ? ["meta"] : ["control", "shift"];
@@ -230,6 +231,38 @@ test("a command without a shortcut runs from the command menu", async () => {
 
     await expect.poll(width).toBe(0);
   });
+});
+
+test("Close the tab without a shortcut closes it from the command menu opened in the terminal", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await openApp(app);
+      const { taskFolder } = await openTaskShell(app, page);
+      writeTaskDocument(taskFolder, "plan.md", "# The plan\n");
+      await taskDocumentRow(page, "plan.md").getByRole("link").click();
+      await expect(tab(page, "plan.md")).toBeVisible();
+      const work = page.url();
+      await openShortcuts(app, page);
+      await startRecording(page, "Close the tab");
+      await sendKeys(app, chord("Backspace", []));
+      await expect(shortcutOf(page, "Close the tab")).toHaveText("Not set");
+      await goBackTo(page, work);
+      await expect(tab(page, "plan.md")).toBeVisible();
+      const terminal = page.locator(".xterm-helper-textarea");
+      await terminal.focus();
+
+      await sendKeys(app, shortcut("command-menu"));
+      await commandMenu(page).getByRole("combobox").fill("close the tab");
+      await commandMenu(page)
+        .getByRole("option", { name: "Close the tab" })
+        .click();
+
+      await expect(tab(page, "plan.md")).toHaveCount(0);
+      await expect(terminal).toBeFocused();
+    },
+    { env: fakeShell() },
+  );
 });
 
 test("the recording ends when the window loses the focus and when the page reloads", async () => {

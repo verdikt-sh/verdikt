@@ -113,7 +113,7 @@ export function fakeHost(
     onHostConnectionChange: () => unsubscribe,
     restartHost: () => undefined,
     onShortcut: () => unsubscribe,
-    fireShortcut: () => undefined,
+    chooseShortcut: () => undefined,
     recordShortcut: () => undefined,
     onShortcutPress: () => unsubscribe,
     onAppLink: () => unsubscribe,

@@ -45,7 +45,7 @@ import { type FlowEntries, useFlowEntries } from "~/hooks/use-flow-entries";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
-import { fireShortcut } from "~/lib/host";
+import { chooseShortcut } from "~/lib/host";
 import { readsInsights } from "~/lib/insights-access";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
@@ -183,7 +183,7 @@ export function CommandMenu({
   };
   const fireOnceClosed: MenuEffects["fireShortcut"] = (id) => {
     onceClosed.current = () => {
-      fireShortcut(id);
+      chooseShortcut(id);
     };
     return Promise.resolve("stayed");
   };
