@@ -15,6 +15,8 @@ import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregat
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import { sql } from "kysely";
 
+const ROWS_AT_ONCE = 500;
+
 @Injectable()
 export class TaskRepository implements TaskRepositoryPort {
   readonly #mapper = new TaskMapper();
@@ -67,53 +69,59 @@ export class TaskRepository implements TaskRepositoryPort {
     if (rows.length === 0) {
       return;
     }
-    const ids = rows.map((row) => row.id);
     await this.db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto("task")
-        .values(rows)
-        .onConflict((conflict) =>
-          conflict.column("id").doUpdateSet((update) => ({
-            visibility: update.ref("excluded.visibility"),
-            updated_at: update.ref("excluded.updated_at"),
-            deleted_at: update.ref("excluded.deleted_at"),
-            title: update.ref("excluded.title"),
-            repo_name: update.ref("excluded.repo_name"),
-            branch: update.ref("excluded.branch"),
-            position: update.ref("excluded.position"),
-            state: update.ref("excluded.state"),
-            pinned: update.ref("excluded.pinned"),
-            archived_at: update.ref("excluded.archived_at"),
-            archived_documents: update.ref("excluded.archived_documents"),
-          })),
-        )
-        .execute();
-      await trx
-        .insertInto("task_outbox")
-        .columns(["org_id", "task_id", "revision"])
-        .expression(
-          trx
-            .selectFrom("task")
-            .innerJoin(
-              "task_outbox_target",
-              "task_outbox_target.org_id",
-              "task.org_id",
-            )
-            .select([
-              "task_outbox_target.org_id",
-              "task.id",
-              sql.lit(1).as("revision"),
-            ])
-            .where("task.id", "in", ids),
-        )
-        .onConflict((conflict) =>
-          conflict.columns(["org_id", "task_id"]).doUpdateSet({
-            revision: sql`task_outbox.revision + 1`,
-          }),
-        )
-        .execute();
+      for (let start = 0; start < rows.length; start += ROWS_AT_ONCE) {
+        const written = rows.slice(start, start + ROWS_AT_ONCE);
+        await trx
+          .insertInto("task")
+          .values(written)
+          .onConflict((conflict) =>
+            conflict.column("id").doUpdateSet((update) => ({
+              visibility: update.ref("excluded.visibility"),
+              updated_at: update.ref("excluded.updated_at"),
+              deleted_at: update.ref("excluded.deleted_at"),
+              title: update.ref("excluded.title"),
+              repo_name: update.ref("excluded.repo_name"),
+              branch: update.ref("excluded.branch"),
+              position: update.ref("excluded.position"),
+              state: update.ref("excluded.state"),
+              pinned: update.ref("excluded.pinned"),
+              archived_at: update.ref("excluded.archived_at"),
+              archived_documents: update.ref("excluded.archived_documents"),
+            })),
+          )
+          .execute();
+        await trx
+          .insertInto("task_outbox")
+          .columns(["org_id", "task_id", "revision"])
+          .expression(
+            trx
+              .selectFrom("task")
+              .innerJoin(
+                "task_outbox_target",
+                "task_outbox_target.org_id",
+                "task.org_id",
+              )
+              .select([
+                "task_outbox_target.org_id",
+                "task.id",
+                sql.lit(1).as("revision"),
+              ])
+              .where(
+                "task.id",
+                "in",
+                written.map((row) => row.id),
+              ),
+          )
+          .onConflict((conflict) =>
+            conflict.columns(["org_id", "task_id"]).doUpdateSet({
+              revision: sql`task_outbox.revision + 1`,
+            }),
+          )
+          .execute();
+      }
     });
-    this.announce(ids);
+    this.announce(rows.map((row) => row.id));
   }
 
   public async applyRemote(tasks: readonly TaskAggregate[]): Promise<void> {

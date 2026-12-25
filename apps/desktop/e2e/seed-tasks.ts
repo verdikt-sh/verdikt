@@ -100,6 +100,10 @@ function inTransaction<T>(database: DatabaseSync, write: () => T): T {
   }
 }
 
+function branchOf(taskId: string): string {
+  return `seed/${taskId}`;
+}
+
 export function seedTasks(
   userData: string,
   tasks: readonly SeedTaskInput[],
@@ -111,7 +115,7 @@ export function seedTasks(
     const at = new Date(now).toISOString();
     const { orgId, owner } = writtenIn ?? localIdentityOf(database, at);
     const insertTask = database.prepare(
-      "insert into task (id, org_id, owner, created_at, updated_at, title, repo_name, position, state, pinned, archived_at, archived_documents) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "insert into task (id, org_id, owner, created_at, updated_at, title, repo_name, position, state, pinned, archived_at, archived_documents, branch) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     const insertSession = database.prepare(
       "insert into session (id, task_id, conversation_id, title, prompt, state, status, marked_unread, started, model, effort, permission_mode, fast_mode, archived_at, last_active_at, created_at, updated_at) values (?, ?, ?, ?, ?, 'off', ?, 0, 1, 'default', 'high', 'own', 0, ?, ?, ?, ?)",
@@ -140,6 +144,7 @@ export function seedTasks(
           task.pinned === true ? 1 : 0,
           archivedAt,
           archivedAt === null ? null : (task.archivedDocuments ?? null),
+          branchOf(id),
         );
         if (archivedAt === null) {
           const repoId =
@@ -152,7 +157,7 @@ export function seedTasks(
             id,
             repoId,
             path,
-            `seed/${id}`,
+            branchOf(id),
             failed ? "failed" : "ready",
             failed ? "interrupted" : null,
             at,

@@ -1,4 +1,5 @@
 import type { WorktreePresence } from "@repo/sdk";
+import { TASK_RUNS_AT_MOST } from "@repo/sdk/task-title";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -8,6 +9,7 @@ import {
   missingWorktreeTaskIds,
   openInQuery,
   serverQuery,
+  taskRunsQuery,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
 
@@ -23,10 +25,13 @@ const CONNECTED = {
   },
 };
 
+type TaskRunsInput = { taskIds: string[] };
+
 const host = vi.hoisted(() => ({
   server: vi.fn<() => Promise<unknown>>(),
   openInList: vi.fn<(signal: AbortSignal | null) => Promise<unknown>>(),
   worktreePresence: vi.fn<() => Promise<unknown>>(),
+  taskRuns: vi.fn<(input: TaskRunsInput) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -39,6 +44,7 @@ vi.mock("~/lib/host", async () => {
       list: (_input: unknown, options?: { signal?: AbortSignal }) =>
         host.openInList(options?.signal ?? null),
     },
+    flow: { taskRuns: (input: TaskRunsInput) => host.taskRuns(input) },
     task: { worktreePresence: () => host.worktreePresence() },
   };
   return {
@@ -52,6 +58,7 @@ beforeEach(() => {
   host.openInList.mockReset();
   host.openInList.mockResolvedValue({ items: [] });
   host.worktreePresence.mockReset();
+  host.taskRuns.mockReset();
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -168,4 +175,21 @@ it("counts no task for a cache entry that is not a presence read", () => {
   queryClient.setQueryData(["unrelated"], MISSING);
 
   expect(missingWorktreeTaskIds(queryClient)).toEqual([]);
+});
+
+it("reads the runs of more tasks than one call takes, in calls the host accepts", async () => {
+  host.taskRuns.mockImplementation(({ taskIds }) =>
+    taskIds.length > TASK_RUNS_AT_MOST
+      ? Promise.reject(new Error("Input validation failed"))
+      : Promise.resolve({ runs: taskIds.map((taskId) => ({ taskId })) }),
+  );
+  const taskIds = Array.from(
+    { length: 2 * TASK_RUNS_AT_MOST + 1 },
+    (_, index) => `0190a4c0-0000-7000-8000-${String(index).padStart(12, "0")}`,
+  );
+
+  const { runs } = await new QueryClient().query(taskRunsQuery(taskIds));
+
+  expect(runs.map(({ taskId }) => taskId)).toEqual(taskIds);
+  expect(host.taskRuns).toHaveBeenCalledTimes(3);
 });

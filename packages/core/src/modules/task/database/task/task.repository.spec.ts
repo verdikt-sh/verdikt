@@ -64,7 +64,7 @@ function remote(index: number, title: string): TaskAggregate {
 
 function task(index: number, position: number): TaskAggregate {
   return TaskAggregate.create({
-    id: `0190a3c2-7b1e-7c00-8000-00000000000${String(index)}`,
+    id: `0190a3c2-7b1e-7c00-8000-${String(index).padStart(12, "0")}`,
     prompt: `Task ${String(index)}\nwith details`,
     repoName: "platform",
     repoRemote: null,
@@ -317,6 +317,20 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect((await tasks.findArchived()).map((found) => found.title)).toEqual([
         "Task 1",
       ]);
+    });
+
+    it("writes 3,000 tasks at once, more than one statement can hold, and puts each in the outbox once", async () => {
+      await opened();
+      const many = Array.from({ length: 3000 }, (_, index) =>
+        task(index, index),
+      );
+
+      await tasks.save(many);
+
+      expect((await tasks.findAll()).map(({ id }) => id)).toEqual(
+        many.map(({ id }) => id),
+      );
+      await expect(entries()).resolves.toHaveLength(3000);
     });
 
     describe("the outbox", () => {

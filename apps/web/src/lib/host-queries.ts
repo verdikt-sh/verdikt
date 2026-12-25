@@ -7,8 +7,10 @@ import type {
   StepScriptInput,
   StepTestTarget,
   SuggestInput,
+  TaskRuns,
   WorktreePresence,
 } from "@repo/sdk";
+import { TASK_RUNS_AT_MOST } from "@repo/sdk/task-title";
 import {
   type Query,
   type QueryClient,
@@ -316,7 +318,17 @@ export function flowRunQuery(sessionId: string) {
 export function taskRunsQuery(taskIds: readonly string[]) {
   return queryOptions({
     queryKey: orpc.flow.taskRuns.queryKey({ input: { taskIds: [...taskIds] } }),
-    queryFn: () => orpc.flow.taskRuns.call({ taskIds: [...taskIds] }),
+    queryFn: async () => {
+      const calls: Promise<TaskRuns>[] = [];
+      for (let from = 0; from < taskIds.length; from += TASK_RUNS_AT_MOST) {
+        calls.push(
+          orpc.flow.taskRuns.call({
+            taskIds: taskIds.slice(from, from + TASK_RUNS_AT_MOST),
+          }),
+        );
+      }
+      return { runs: (await Promise.all(calls)).flatMap(({ runs }) => runs) };
+    },
     staleTime: Infinity,
   });
 }
