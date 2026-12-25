@@ -94,25 +94,27 @@ export function SettingsSearch({
           aria-label="Results"
           className="mt-3 flex flex-col"
         >
-          {found.map((setting) => (
+          {found.map((setting, index) => (
             <Button
               key={setting.id}
               asChild
-              variant="sidebar-nav"
+              variant="sidebar-result"
               size="nav-row"
             >
               <Link
                 to={settingsPath(setting.section)}
                 onKeyDown={onKeyDown}
-                activeProps={{ "aria-current": undefined }}
+                data-selected={index === 0}
                 onClick={() => {
                   onFind(setting);
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{setting.title}</span>
-                <span className="shrink-0 text-label text-muted-foreground">
-                  {SETTINGS_SECTION_LABELS[setting.section]}
-                </span>
+                {setting.title !== SETTINGS_SECTION_LABELS[setting.section] && (
+                  <span className="shrink-0 text-label text-muted-foreground">
+                    {SETTINGS_SECTION_LABELS[setting.section]}
+                  </span>
+                )}
               </Link>
             </Button>
           ))}

@@ -46,6 +46,7 @@ const buttonVariants = cva(
         "ghost-toggle":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:hover:bg-muted/50",
         "sidebar-nav": `text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium ${SIDEBAR_ROW}`,
+        "sidebar-result": `text-foreground data-selected:bg-sidebar-accent ${SIDEBAR_ROW}`,
         "sidebar-nav-muted": `text-muted-foreground ${SIDEBAR_NAV}`,
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":

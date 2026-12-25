@@ -117,6 +117,21 @@ it("shows the settings that match in place of the sections, and opens the first 
   expect(onFind.mock.lastCall?.[0]).toMatchObject({ title: "Play a sound" });
 });
 
+it("marks only the result Enter opens, even when others are on the page shown", async () => {
+  renderAt("/settings/general");
+  await searchFor("report");
+
+  const [first, ...others] = within(
+    screen.getByRole("group", { name: "Results" }),
+  ).getAllByRole("link");
+  expect(first).toHaveAttribute("data-selected", "true");
+  expect(others.length).toBeGreaterThan(0);
+  for (const other of others) {
+    expect(other).toHaveAttribute("data-selected", "false");
+  }
+  expect(others.at(-1)).toHaveTextContent(/^General$/u);
+});
+
 it("goes down the results with the arrows, and back up to the field", async () => {
   const { onFind, pathname } = renderAt("/settings/general");
   const field = await searchFor("flow");

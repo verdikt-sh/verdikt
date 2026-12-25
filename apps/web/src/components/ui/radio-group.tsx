@@ -39,7 +39,7 @@ const radioGroupItemVariants = cva(
         card: "flex min-w-0 flex-col rounded-lg border p-1.5 text-left hover:border-foreground/20 data-[state=checked]:border-ring data-[state=checked]:ring-1 data-[state=checked]:ring-ring",
         chip: "h-7 max-w-full truncate rounded-[min(var(--radius-md),12px)] border px-2.5 text-[0.8rem] leading-compact hover:border-foreground/20 data-[state=checked]:border-ring data-[state=checked]:ring-1 data-[state=checked]:ring-ring",
         segment:
-          "h-6 rounded-[5px] px-2.5 text-command whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-xs dark:data-[state=checked]:bg-accent",
+          "h-6 rounded-[5px] border border-transparent px-2.25 text-command whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-xs dark:data-[state=checked]:border-input dark:data-[state=checked]:bg-input/30",
       },
     },
     defaultVariants: { variant: "default" },
