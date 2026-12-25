@@ -16,6 +16,7 @@ import {
   HOST_SECRET_REQUEST,
   HOST_SHUTDOWN,
   HOST_TEST_NOTIFICATION,
+  HOST_SHORTCUTS,
   HOST_THEME,
   HOST_WAKE,
   isHostToParentMessage,
@@ -82,6 +83,10 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
   {
     good: { type: HOST_THEME, theme: "system" },
     bad: [{ theme: "sepia" }, { theme: undefined }],
+  },
+  {
+    good: { type: HOST_SHORTCUTS, overrides: { darwin: { find: [] } } },
+    bad: [{ overrides: undefined }, { overrides: { darwin: { find: "k" } } }],
   },
   {
     good: { type: HOST_SECRET_REQUEST, id: "r1", action: "encrypt", text: "a" },

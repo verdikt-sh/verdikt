@@ -90,6 +90,23 @@ const loadSharingSchema = z
 
 export type LoadSharing = z.infer<typeof loadSharingSchema>;
 
+const shortcutChordSchema = z.strictObject({
+  key: z.string().min(1).max(32),
+  code: z.string().min(1).max(32),
+  match: z.enum(["key", "code"]),
+  meta: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  ctrl: z.boolean(),
+});
+
+const shortcutsSchema = z.partialRecord(
+  z.enum(["darwin", "linux"]),
+  z.record(z.string().min(1).max(64), z.array(shortcutChordSchema).max(4)),
+);
+
+export type Shortcuts = z.infer<typeof shortcutsSchema>;
+
 export interface PreferenceValues {
   theme: Theme;
   openIn: StoredOpenIn;
@@ -112,6 +129,7 @@ export interface PreferenceValues {
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
   loadSharing: LoadSharing;
+  shortcuts: Shortcuts;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -177,6 +195,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),
+  shortcuts: new PreferenceDefinition(shortcutsSchema, {}),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =

@@ -243,6 +243,7 @@ describe("host router over a message port", () => {
       reportPostsWithGh: true,
       reportAttachesActions: true,
       currentOrganisation: null,
+      shortcuts: {},
     };
 
     it("answers System for the theme, a pending first launch, no last repo, Opus, a high effort and the user's own settings while the user changed nothing", async () => {

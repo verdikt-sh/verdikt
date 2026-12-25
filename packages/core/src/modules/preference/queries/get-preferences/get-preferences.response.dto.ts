@@ -4,6 +4,7 @@ import type {
   Model,
   PermissionMode,
   ReportWriter,
+  Shortcuts,
   Theme,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
@@ -25,4 +26,5 @@ export interface GetPreferencesResponseDto {
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
   currentOrganisation: string | null;
+  shortcuts: Shortcuts;
 }

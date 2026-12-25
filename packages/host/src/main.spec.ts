@@ -23,6 +23,7 @@ import {
   HOST_PTY_CHANNEL,
   HOST_READY,
   HOST_SHUTDOWN,
+  HOST_SHORTCUTS,
   HOST_THEME,
   HOST_WAKE,
   isHostToParentMessage,
@@ -351,18 +352,20 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme to its parent right after it is ready, System on a new database",
+    "announces the theme and the shortcuts to its parent right after it is ready, System and none changed on a new database",
     async () => {
       const host = startHost({});
       await waitForReady(host);
 
       await expect
-        .poll(() => host.messages.at(-1))
-        .toEqual({
+        .poll(() => host.messages)
+        .toContainEqual({
           type: HOST_THEME,
           theme: "system",
         });
-      expect(outcomes(host)).toEqual([HOST_READY, HOST_THEME]);
+      await expect
+        .poll(() => outcomes(host).toSorted())
+        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
       host.child.kill("SIGTERM");
       await host.exited;
     },
@@ -370,7 +373,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme stored in its database",
+    "announces the theme and the shortcuts stored in its database",
     async () => {
       const file = new Database(join(directory, "app.db"));
       const now = new Date().toISOString();
@@ -388,15 +391,26 @@ describe("host process lifecycle", () => {
           "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
         )
         .run("theme", '{"v":1,"value":"dark"}', now, now);
+      file
+        .prepare(
+          "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
+        )
+        .run("shortcuts", '{"v":1,"value":{"darwin":{"find":[]}}}', now, now);
       file.close();
       const host = startHost({});
       await waitForReady(host);
 
       await expect
-        .poll(() => host.messages.at(-1))
-        .toEqual({
+        .poll(() => host.messages)
+        .toContainEqual({
           type: HOST_THEME,
           theme: "dark",
+        });
+      await expect
+        .poll(() => host.messages)
+        .toContainEqual({
+          type: HOST_SHORTCUTS,
+          overrides: { darwin: { find: [] } },
         });
       host.child.kill("SIGTERM");
       await host.exited;
@@ -405,7 +419,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "stays up and says so when its theme cannot be read",
+    "stays up and says so when its theme and its shortcuts cannot be read",
     async () => {
       const file = new Database(join(directory, "app.db"));
       file.exec(
@@ -424,6 +438,9 @@ describe("host process lifecycle", () => {
       await expect
         .poll(() => host.output())
         .toContain("the theme could not be announced");
+      await expect
+        .poll(() => host.output())
+        .toContain("the shortcuts could not be announced");
       host.child.kill("SIGTERM");
       const exit = await host.exited;
 
@@ -627,7 +644,9 @@ describe("host process lifecycle", () => {
       const exit = await host.exited;
 
       expect(exit).toEqual({ code: 0, signal: null });
-      expect(outcomes(host)).toEqual([HOST_READY, HOST_THEME]);
+      await expect
+        .poll(() => outcomes(host).toSorted())
+        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
       expect(host.output()).toContain("database connections closed");
     },
     TEST_TIMEOUT_MS,
@@ -725,7 +744,9 @@ describe("host process lifecycle", () => {
       const exit = await host.exited;
 
       expect(exit).toEqual({ code: 0, signal: null });
-      expect(outcomes(host)).toEqual([HOST_READY, HOST_THEME]);
+      await expect
+        .poll(() => outcomes(host).toSorted())
+        .toEqual([HOST_READY, HOST_SHORTCUTS, HOST_THEME]);
     },
     TEST_TIMEOUT_MS,
   );

@@ -10,6 +10,10 @@ import {
   notificationSchema,
   notificationScopeSchema,
 } from "@repo/sdk/notification";
+import {
+  type ShortcutOverrides,
+  shortcutOverridesSchema,
+} from "@repo/sdk/preference";
 
 export const HOST_CONNECT = "verdikt:host:connect";
 export const HOST_SHUTDOWN = "verdikt:host:shutdown";
@@ -20,6 +24,7 @@ export const HOST_PTY_CHANNEL = "verdikt:host:pty-channel";
 export const HOST_PAGE_GONE = "verdikt:host:page-gone";
 export const HOST_WAKE = "verdikt:host:wake";
 export const HOST_THEME = "verdikt:host:theme";
+export const HOST_SHORTCUTS = "verdikt:host:shortcuts";
 export const HOST_SECRET_REQUEST = "verdikt:host:secret-request";
 export const HOST_SECRET_ANSWER = "verdikt:host:secret-answer";
 export const HOST_PICK_FOLDER = "verdikt:host:pick-folder";
@@ -154,6 +159,7 @@ export type HostToParentMessage =
   | { type: typeof HOST_FATAL; reason: HostFatalReason; message: string }
   | { type: typeof HOST_MIGRATING }
   | { type: typeof HOST_THEME; theme: HostTheme }
+  | { type: typeof HOST_SHORTCUTS; overrides: ShortcutOverrides }
   | HostSecretRequest
   | PickFolderMessage
   | NotifyMessage
@@ -227,6 +233,9 @@ export function isHostToParentMessage(
   const type = messageType(value);
   if (type === HOST_THEME) {
     return isHostTheme(field(value, "theme"));
+  }
+  if (type === HOST_SHORTCUTS) {
+    return shortcutOverridesSchema.safeParse(field(value, "overrides")).success;
   }
   if (type === HOST_SECRET_REQUEST) {
     return (

@@ -3,13 +3,12 @@ import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 
 import { HOST_ENV } from "@repo/host/host-protocol";
-import type { QuitDecision } from "@repo/sdk/electron-bridge";
+import { keymapOf, type QuitDecision } from "@repo/sdk/electron-bridge";
 import {
   app,
   BrowserWindow,
   crashReporter,
   dialog,
-  Menu,
   MessageChannelMain,
   Notification,
   powerMonitor,
@@ -17,7 +16,7 @@ import {
   session,
 } from "electron";
 
-import { buildAppMenu } from "./app-menu.js";
+import { AppMenu } from "./app-menu.js";
 import {
   registerSchemes,
   serveAppProtocol,
@@ -27,7 +26,7 @@ import { appUpdates } from "./app-updates.js";
 import { readBuildInfo } from "./build-info.js";
 import { resolveChannel } from "./channel.js";
 import { DeepLinkBroker } from "./deep-link-broker.js";
-import { deepLinkOf, parseDeepLink } from "./deep-link.js";
+import { appLinkOf, deepLinkOf, parseDeepLink } from "./deep-link.js";
 import { FolderPicker } from "./folder-picker.js";
 import { relayFullScreen } from "./full-screen-relay.js";
 import { hostFatalNotice } from "./host-fatal-notice.js";
@@ -328,6 +327,24 @@ function start(): void {
     }
   };
 
+  const menu = new AppMenu({
+    platform: process.platform,
+    logger,
+    onAsk: (ask) => {
+      revealMainWindow();
+      if (ask === "check-for-updates") {
+        updates.checkNow();
+      } else {
+        problemReports.offer(ask);
+      }
+    },
+  });
+  supervisor.onShortcuts((overrides) => {
+    const keymap = keymapOf(process.platform, overrides);
+    shortcuts.follow(keymap);
+    menu.follow(keymap);
+  });
+
   if (underTest) {
     Notification.prototype.show = (): void => {
       logger.info("a system notification is kept off the screen under test");
@@ -379,15 +396,9 @@ function start(): void {
       return;
     }
     logger.info("deep link", { route: link.route, length: raw.length });
-    if (link.route === "doc") {
-      const { route, ...doc } = link;
-      deepLinks.offer({ kind: route, ...doc });
-    } else if (link.route !== "open") {
-      deepLinks.offer({
-        kind: link.route,
-        server: link.server,
-        token: link.token,
-      });
+    const appLink = appLinkOf(link);
+    if (appLink !== null) {
+      deepLinks.offer(appLink);
     }
     revealMainWindow();
   };
@@ -480,16 +491,7 @@ function start(): void {
     await themeRestored;
     await offerMove();
     openMainWindow();
-    Menu.setApplicationMenu(
-      buildAppMenu(logger, (ask) => {
-        revealMainWindow();
-        if (ask === "check-for-updates") {
-          updates.checkNow();
-        } else {
-          problemReports.offer(ask);
-        }
-      }),
-    );
+    menu.install();
     logger.info("renderer source", {
       kind: rendererSource.kind,
       url: rendererSource.url,

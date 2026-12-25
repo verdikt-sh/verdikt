@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  bindingsIn,
+  chordOf,
+  chordRefusal,
+  isKeyPress,
+  keymapOf,
+  overridesOn,
+  shareChord,
+  shortcutPressed,
+} from "./keymap.js";
+import type { ShortcutChord } from "./preference.contract.js";
+import { bindingsOn, type KeyPress, SHORTCUTS } from "./shortcuts.js";
+
+type Modifier = "meta" | "ctrl" | "alt" | "shift";
+
+function press(key: string, code: string, ...modifiers: Modifier[]): KeyPress {
+  return {
+    key,
+    code,
+    meta: modifiers.includes("meta"),
+    ctrl: modifiers.includes("ctrl"),
+    alt: modifiers.includes("alt"),
+    shift: modifiers.includes("shift"),
+  };
+}
+
+function chord(
+  key: string,
+  code: string,
+  ...modifiers: Modifier[]
+): ShortcutChord {
+  return chordOf(press(key, code, ...modifiers), null);
+}
+
+const COMMAND_J = chord("j", "KeyJ", "meta");
+const COMMAND_K = chord("k", "KeyK", "meta");
+
+function firedBy(pressed: KeyPress, ...from: Parameters<typeof keymapOf>) {
+  return shortcutPressed(pressed, keymapOf(...from))?.shortcut.id ?? null;
+}
+
+describe("keymapOf", () => {
+  it("holds the default chords of every shortcut while the user changed none", () => {
+    for (const platform of ["darwin", "linux"]) {
+      const keymap = keymapOf(platform, {});
+
+      for (const shortcut of SHORTCUTS) {
+        expect(bindingsIn(keymap, shortcut.id)).toEqual(
+          bindingsOn(shortcut, platform),
+        );
+      }
+    }
+  });
+
+  it("gives a shortcut the chords the user chose, none when they cleared it, and leaves the other platform alone", () => {
+    const overrides = {
+      darwin: { "command-menu": [COMMAND_J], find: [] },
+    };
+
+    const keymap = keymapOf("darwin", overrides);
+    expect(bindingsIn(keymap, "command-menu")).toEqual([
+      { ...COMMAND_J, yieldsTo: [] },
+    ]);
+    expect(bindingsIn(keymap, "find")).toEqual([]);
+    expect(firedBy(press("k", "KeyK", "meta"), "darwin", overrides)).toBeNull();
+    expect(keymapOf("linux", overrides)).toEqual(keymapOf("linux", {}));
+  });
+
+  it("ignores an unknown shortcut, a fixed one and a chord that cannot be one", () => {
+    const keymap = keymapOf("darwin", {
+      darwin: {
+        "launch-rockets": [COMMAND_J],
+        toString: [COMMAND_J],
+        close: [COMMAND_J],
+        find: [chord("q", "KeyQ", "meta")],
+        "new-task": [chord("a", "KeyA")],
+      },
+    });
+
+    expect(keymap).toEqual(keymapOf("darwin", {}));
+  });
+
+  it("keeps the usable chords of a shortcut when another of its chords is not", () => {
+    const keymap = keymapOf("darwin", {
+      darwin: { find: [chord("q", "KeyQ", "meta"), COMMAND_J] },
+    });
+
+    expect(bindingsIn(keymap, "find")).toEqual([
+      { ...COMMAND_J, yieldsTo: [] },
+    ]);
+  });
+
+  it("never lets two commands share a chord, whatever the preference holds", () => {
+    const taken = keymapOf("darwin", { darwin: { find: [COMMAND_K] } });
+    expect(bindingsIn(taken, "command-menu")).toEqual([]);
+    expect(shortcutPressed(press("k", "KeyK", "meta"), taken)).toMatchObject({
+      shortcut: { id: "find" },
+    });
+
+    const twice = keymapOf("darwin", {
+      darwin: { find: [COMMAND_J], "new-task": [COMMAND_J] },
+    });
+    expect(bindingsIn(twice, "find")).toHaveLength(1);
+    expect(bindingsIn(twice, "new-task")).toEqual(
+      bindingsIn(keymapOf("darwin", {}), "new-task"),
+    );
+
+    const fixed = keymapOf("darwin", {
+      darwin: { find: [chord("1", "Digit1", "meta")] },
+    });
+    expect(firedBy(press("1", "Digit1", "meta"), "darwin", {})).toBe(
+      "go-to-task",
+    );
+    expect(bindingsIn(fixed, "find")).toEqual(
+      bindingsIn(keymapOf("darwin", {}), "find"),
+    );
+  });
+
+  it("lets two commands swap their chords", () => {
+    const keymap = keymapOf("darwin", {
+      darwin: {
+        find: [COMMAND_K],
+        "command-menu": [chord("f", "KeyF", "meta")],
+      },
+    });
+
+    expect(shortcutPressed(press("k", "KeyK", "meta"), keymap)).toMatchObject({
+      shortcut: { id: "find" },
+    });
+    expect(shortcutPressed(press("f", "KeyF", "meta"), keymap)).toMatchObject({
+      shortcut: { id: "command-menu" },
+    });
+  });
+
+  it("holds nothing on a platform the registry has no chords for", () => {
+    expect(overridesOn("win32", { darwin: { find: [] } })).toEqual({});
+    expect(
+      firedBy(press("k", "KeyK", "ctrl"), "win32", { darwin: { find: [] } }),
+    ).toBeNull();
+  });
+});
+
+describe("chordOf", () => {
+  it("follows a letter where the layout types it, and a digit, an arrow or a named key by its place", () => {
+    expect(chord("w", "KeyZ", "meta")).toMatchObject({
+      key: "w",
+      code: "KeyW",
+      match: "key",
+    });
+    expect(chord("&", "Digit1", "meta", "alt")).toMatchObject({
+      key: "1",
+      code: "Digit1",
+      match: "code",
+    });
+    expect(chord("Enter", "Enter", "meta", "shift")).toMatchObject({
+      key: "Enter",
+      match: "code",
+    });
+  });
+
+  it("reads the US letter of a key under Cyrillic, so the chord holds on a Latin layout", () => {
+    expect(chord("о", "KeyJ", "meta")).toEqual(COMMAND_J);
+  });
+
+  it("keeps a chord with ⌥ by its place, whatever character ⌥ types", () => {
+    expect(chord("∆", "KeyJ", "meta", "alt")).toMatchObject({
+      key: "j",
+      code: "KeyJ",
+      match: "code",
+    });
+  });
+
+  it("names a key matched by its place as the layout does when it is known", () => {
+    expect(
+      chordOf(press("ü", "BracketLeft", "meta", "alt"), "ü"),
+    ).toMatchObject({ key: "ü", code: "BracketLeft", match: "code" });
+    expect(chord("^", "BracketLeft", "meta")).toMatchObject({ key: "^" });
+    expect(chord("Dead", "BracketLeft", "meta", "alt")).toMatchObject({
+      key: "[",
+    });
+  });
+});
+
+describe("chordRefusal", () => {
+  it("asks for the main modifier", () => {
+    expect(chordRefusal(press("a", "KeyA"), "darwin")).toBe("modifier");
+    expect(chordRefusal(press("a", "KeyA", "ctrl"), "darwin")).toBe("modifier");
+    expect(chordRefusal(press("å", "KeyA", "alt"), "linux")).toBe("modifier");
+    expect(chordRefusal(press("Tab", "Tab", "ctrl"), "darwin")).toBeNull();
+  });
+
+  it("says who keeps a chord: the system, the menu, or the terminal under Ctrl on Linux", () => {
+    expect(chordRefusal(press("q", "KeyQ", "meta"), "darwin")).toBe("system");
+    expect(chordRefusal(press("c", "KeyC", "meta"), "darwin")).toBe("menu");
+    expect(chordRefusal(press("c", "KeyC", "ctrl"), "linux")).toBe("terminal");
+    expect(chordRefusal(press("Q", "KeyQ", "ctrl", "shift"), "linux")).toBe(
+      "menu",
+    );
+    expect(chordRefusal(press("k", "KeyK", "meta", "ctrl"), "linux")).toBe(
+      "system",
+    );
+  });
+
+  it("refuses a key no chord can hold", () => {
+    expect(chordRefusal(press("Dead", "", "meta"), "darwin")).toBe("key");
+    expect(
+      chordRefusal(press("AudioVolumeUp", "AudioVolumeUp", "meta"), "darwin"),
+    ).toBe("key");
+  });
+
+  it("leaves every default chord the user may change within reach", () => {
+    for (const platform of ["darwin", "linux"]) {
+      for (const shortcut of SHORTCUTS.filter(({ editable }) => editable)) {
+        for (const binding of bindingsOn(shortcut, platform)) {
+          expect([shortcut.id, chordRefusal(binding, platform)]).toEqual([
+            shortcut.id,
+            null,
+          ]);
+        }
+      }
+    }
+  });
+});
+
+it("compares two chords by their modifiers and their key's place", () => {
+  expect(shareChord(COMMAND_K, chord("k", "KeyK", "meta"))).toBe(true);
+  expect(shareChord(COMMAND_K, COMMAND_J)).toBe(false);
+  expect(shareChord(COMMAND_K, chord("k", "KeyK", "meta", "alt"))).toBe(false);
+});
+
+it("knows a key press from anything else", () => {
+  expect(isKeyPress(press("k", "KeyK", "meta"))).toBe(true);
+  for (const value of [null, "k", {}, { ...press("k", "KeyK"), meta: 1 }]) {
+    expect(isKeyPress(value)).toBe(false);
+  }
+});

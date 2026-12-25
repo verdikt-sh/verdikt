@@ -5,6 +5,10 @@ import type {
 import type { UpdateBlock } from "./release.contract.js";
 
 export type {
+  ShortcutChord,
+  ShortcutOverrides,
+} from "./preference.contract.js";
+export type {
   Notification,
   NotificationPermission,
   NotificationScope,
@@ -20,6 +24,8 @@ export const HOST_EXTRA_PORT_REQUEST = "verdikt:host-extra-port-request";
 export const HOST_EXTRA_PORT_MESSAGE = "verdikt:host-extra-port";
 export const SHORTCUT_MESSAGE = "verdikt:shortcut";
 export const TYPING_READY_MESSAGE = "verdikt:typing-ready";
+export const SHORTCUT_RECORDING_MESSAGE = "verdikt:shortcut-recording";
+export const SHORTCUT_PRESS_MESSAGE = "verdikt:shortcut-press";
 export const APP_LINK_REQUEST = "verdikt:app-link-request";
 export const APP_LINK_MESSAGE = "verdikt:app-link";
 export const QUIT_REQUEST_MESSAGE = "verdikt:quit-request";
@@ -196,6 +202,20 @@ export function isAppLink(value: unknown): value is AppLink {
   );
 }
 
+export function readAppLink(value: unknown): AppLink | null {
+  if (!isAppLink(value)) {
+    return null;
+  }
+  if (value.kind === "doc") {
+    const { kind, server, taskId, path } = value;
+    return { kind, server, taskId, path };
+  }
+  if (value.kind === "notification") {
+    return { kind: value.kind, target: { ...value.target } };
+  }
+  return { kind: value.kind, server: value.server, token: value.token };
+}
+
 export const PROBLEM_REPORT_ASKS = ["report", "copy-diagnostics"] as const;
 
 export type ProblemReportAsk = (typeof PROBLEM_REPORT_ASKS)[number];
@@ -228,4 +248,5 @@ export function isQuitAnswer(value: unknown): value is QuitAnswer {
   return QUIT_ANSWERS.some((answer) => answer === value);
 }
 
+export * from "./keymap.js";
 export * from "./shortcuts.js";

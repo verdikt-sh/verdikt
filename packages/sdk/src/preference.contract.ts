@@ -24,6 +24,21 @@ export const permissionModeSchema = z.enum([
 
 export const reportWriterSchema = z.enum(["claude", "as-is"]);
 
+export const shortcutChordSchema = z.strictObject({
+  key: z.string().min(1).max(32),
+  code: z.string().min(1).max(32),
+  match: z.enum(["key", "code"]),
+  meta: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  ctrl: z.boolean(),
+});
+
+export const shortcutOverridesSchema = z.partialRecord(
+  z.enum(["darwin", "linux"]),
+  z.record(z.string().min(1).max(64), z.array(shortcutChordSchema).max(4)),
+);
+
 export const preferencesSchema = z.strictObject({
   theme: themeSchema,
   firstLaunch: firstLaunchSchema,
@@ -42,6 +57,7 @@ export const preferencesSchema = z.strictObject({
   reportPostsWithGh: z.boolean(),
   reportAttachesActions: z.boolean(),
   currentOrganisation: z.uuid().nullable(),
+  shortcuts: shortcutOverridesSchema,
 });
 
 export const setPreferenceInputSchema = z.discriminatedUnion("name", [
@@ -65,6 +81,7 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
     name: z.literal("currentOrganisation"),
     value: z.uuid().nullable(),
   }),
+  z.object({ name: z.literal("shortcuts"), value: shortcutOverridesSchema }),
 ]);
 
 export const preferenceDoneSchema = z.null();
@@ -80,6 +97,8 @@ export type Model = z.infer<typeof modelSchema>;
 export type Effort = z.infer<typeof effortSchema>;
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
+export type ShortcutChord = z.infer<typeof shortcutChordSchema>;
+export type ShortcutOverrides = z.infer<typeof shortcutOverridesSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type SetPreferenceInput = z.infer<typeof setPreferenceInputSchema>;
 export type PreferenceDone = z.infer<typeof preferenceDoneSchema>;

@@ -24,6 +24,8 @@ suite(rule, {
       "storage-alert-words.ts",
       "storage-alert-words.spec.ts",
       "shortcuts.ts",
+      "keymap.ts",
+      "keymap.spec.ts",
       "flow-run-step.ts",
       "flow-local.ts",
       "flow-step.ts",

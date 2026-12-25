@@ -13,7 +13,7 @@ import {
   HOST_PORT_MESSAGE,
   HOST_PORT_REQUEST,
   HOST_RESTART_REQUEST,
-  isAppLink,
+  isKeyPress,
   isNotification,
   isProblemReportAsk,
   isReleaseVersion,
@@ -24,7 +24,10 @@ import {
   PROBLEM_REPORT_REQUEST,
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
+  readAppLink,
   SHORTCUT_MESSAGE,
+  SHORTCUT_PRESS_MESSAGE,
+  SHORTCUT_RECORDING_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
   UPDATE_CHECK_MESSAGE,
@@ -35,6 +38,7 @@ import {
 import type {
   AppLink,
   DesktopBridge,
+  KeyPress,
   ProblemReportAsk,
   QuitAnswer,
   QuitSubject,
@@ -83,6 +87,8 @@ export type ElectronHostConnection = {
   onQuitRequest(listener: (subject: QuitSubject) => void): () => void;
   answerQuit(answer: QuitAnswer): void;
   typingReady(): void;
+  recordShortcut(recording: boolean): void;
+  onShortcutPress(listener: (press: KeyPress | null) => void): () => void;
   fullScreen(): boolean;
   onFullScreenChange(listener: () => void): () => void;
   requestUpdate(version: string): void;
@@ -114,6 +120,7 @@ type ConnectionState = {
   reconnectListeners: Set<() => void>;
   statusListeners: Set<() => void>;
   shortcutListeners: Set<(fired: ShortcutFired) => void>;
+  pressListeners: Set<(press: KeyPress | null) => void>;
   notificationListeners: Set<(notification: Notification) => void>;
   quitListeners: Set<(subject: QuitSubject) => void>;
   fullScreen: boolean;
@@ -177,20 +184,11 @@ function fireNotification(state: ConnectionState, event: MessageEvent): void {
   notify(state.notificationListeners, shown);
 }
 
-function copyOfAppLink(link: AppLink): AppLink {
-  if (link.kind === "doc") {
-    const { kind, server, taskId, path } = link;
-    return { kind, server, taskId, path };
+function firePress(state: ConnectionState, event: MessageEvent): void {
+  const press: unknown = Reflect.get(Object(event.data), "press");
+  if (press === null || isKeyPress(press)) {
+    notify(state.pressListeners, press);
   }
-  if (link.kind === "notification") {
-    return { kind: link.kind, target: { ...link.target } };
-  }
-  return { kind: link.kind, server: link.server, token: link.token };
-}
-
-function appLinkIn(event: MessageEvent): AppLink | null {
-  const link: unknown = Reflect.get(Object(event.data), "link");
-  return isAppLink(link) ? copyOfAppLink(link) : null;
 }
 
 function problemReportAskIn(event: MessageEvent): ProblemReportAsk | null {
@@ -396,6 +394,7 @@ export function connectElectronHost(
     reconnectListeners: new Set(),
     statusListeners: new Set(),
     shortcutListeners: new Set(),
+    pressListeners: new Set(),
     notificationListeners: new Set(),
     quitListeners: new Set(),
     fullScreen: false,
@@ -419,10 +418,15 @@ export function connectElectronHost(
       loseHost(state);
     } else if (type === SHORTCUT_MESSAGE) {
       fireShortcut(state, event);
+    } else if (type === SHORTCUT_PRESS_MESSAGE) {
+      firePress(state, event);
     } else if (type === NOTIFICATION_MESSAGE) {
       fireNotification(state, event);
     } else if (type === APP_LINK_MESSAGE) {
-      receive(state.appLinks, appLinkIn(event));
+      receive(
+        state.appLinks,
+        readAppLink(Reflect.get(Object(event.data), "link")),
+      );
     } else if (type === PROBLEM_REPORT_MESSAGE) {
       receive(state.problemReportAsks, problemReportAskIn(event));
     } else if (type === QUIT_REQUEST_MESSAGE) {
@@ -467,6 +471,9 @@ export function connectElectronHost(
     onQuitRequest: (listener) => addListener(state.quitListeners, listener),
     answerQuit: (answer) => post({ type: QUIT_ANSWER_MESSAGE, answer }),
     typingReady: () => post({ type: TYPING_READY_MESSAGE }),
+    recordShortcut: (recording) =>
+      post({ type: SHORTCUT_RECORDING_MESSAGE, recording }),
+    onShortcutPress: (listener) => addListener(state.pressListeners, listener),
     fullScreen: () => state.fullScreen,
     onFullScreenChange: (listener) =>
       addListener(state.fullScreenListeners, listener),

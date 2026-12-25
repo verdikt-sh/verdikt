@@ -51,6 +51,7 @@ describe("GetPreferencesQueryHandler", () => {
       reportPostsWithGh: true,
       reportAttachesActions: true,
       currentOrganisation: null,
+      shortcuts: {},
     });
   });
 
@@ -72,6 +73,7 @@ describe("GetPreferencesQueryHandler", () => {
     await preferences.set("reportWriter", "as-is");
     await preferences.set("reportPostsWithGh", false);
     await preferences.set("reportAttachesActions", false);
+    await preferences.set("shortcuts", { darwin: { find: [] } });
 
     await expect(
       module.get(QueryBus).execute(new GetPreferencesQuery()),
@@ -93,6 +95,7 @@ describe("GetPreferencesQueryHandler", () => {
       reportPostsWithGh: false,
       reportAttachesActions: false,
       currentOrganisation: null,
+      shortcuts: { darwin: { find: [] } },
     });
   });
 
