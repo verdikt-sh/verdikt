@@ -1,0 +1,279 @@
+import { mkdirSync } from "node:fs";
+
+import {
+  type ElectronApplication,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
+
+import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
+import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
+import {
+  chord,
+  countPageKeys,
+  type KeyEvent,
+  type Modifier,
+  pageKeys,
+  sendKeys,
+  shortcut,
+} from "./key-events.js";
+import { MACOS_TAG, withApp } from "./launch-app.js";
+import { heading } from "./new-task-screen.js";
+
+const ON_MAC = process.platform === "darwin";
+const MAIN: Modifier[] = ON_MAC ? ["meta"] : ["control", "shift"];
+const ESCAPE = chord("Escape", []);
+const SHORTCUTS_PAGE = /\/settings\/shortcuts$/u;
+
+test.afterEach(() => {
+  cleanCreatedTasks();
+});
+
+function letter(key: string): KeyEvent[] {
+  return chord(ON_MAC ? key : key.toUpperCase(), MAIN);
+}
+
+function keys(key: string): string {
+  return ON_MAC ? `⌘${key}` : `CtrlShift${key}`;
+}
+
+function held(events: KeyEvent[]): KeyEvent[] {
+  return events.flatMap((event) =>
+    event.type === "keyDown"
+      ? [event, { ...event, modifiers: [...event.modifiers, "isautorepeat"] }]
+      : [event],
+  );
+}
+
+function shortcutOf(page: Page, label: string) {
+  return page.getByRole("button", { name: `Change the shortcut of ${label}` });
+}
+
+function fakeShell(): Record<string, string> {
+  const directory = test.info().outputPath("fake-claude");
+  mkdirSync(directory, { recursive: true });
+  return fakeShellEnv(
+    installFakeClaude(directory, test.info().outputPath("agents.ndjson")),
+    "echo",
+  );
+}
+
+function commandMenu(page: Page) {
+  return page.getByRole("dialog", { name: "Command menu" });
+}
+
+async function openApp(app: ElectronApplication): Promise<Page> {
+  const page = await app.firstWindow();
+  await expect(heading(page)).toBeVisible();
+  return page;
+}
+
+async function openShortcuts(
+  app: ElectronApplication,
+  page: Page,
+): Promise<void> {
+  await sendKeys(app, shortcut("settings"));
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Shortcuts" })
+    .click();
+  await expect(shortcutOf(page, "Command menu")).toBeVisible();
+}
+
+async function startRecording(page: Page, label: string): Promise<void> {
+  await shortcutOf(page, label).click();
+  await expect(shortcutOf(page, label)).toHaveText("Press keys…");
+}
+
+function closeWindowAccelerator(app: ElectronApplication): Promise<string> {
+  return app.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()?.items ?? [];
+    const close = items
+      .flatMap((item) => item.submenu?.items ?? [])
+      .find((item) => item.role === "close");
+    return String(close?.accelerator ?? null);
+  });
+}
+
+test("a recorded shortcut acts everywhere at once, the terminal included, and is still there after a restart", async () => {
+  const userData = test.info().outputPath("user-data");
+  await withApp(
+    userData,
+    async (app) => {
+      const page = await openApp(app);
+      await openTaskShell(app, page);
+      const work = page.url();
+      await openShortcuts(app, page);
+
+      await startRecording(page, "Command menu");
+      await sendKeys(app, letter("j"));
+      await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
+
+      await sendKeys(app, shortcut("command-menu"));
+      await expect(commandMenu(page)).toHaveCount(0);
+      await sendKeys(app, letter("j"));
+      await expect(commandMenu(page)).toBeVisible();
+      await sendKeys(app, letter("j"));
+      await expect(commandMenu(page)).toHaveCount(0);
+
+      await goBackTo(page, work);
+      const terminal = page.locator(".xterm-helper-textarea");
+      await expect(terminal).toBeAttached();
+      await terminal.focus();
+      await countPageKeys(page);
+      await sendKeys(app, letter("j"));
+      await expect(commandMenu(page)).toBeVisible();
+      expect(await pageKeys(page)).not.toContainEqual(
+        expect.stringContaining("KeyJ"),
+      );
+    },
+    { env: fakeShell() },
+  );
+
+  await withApp(userData, async (app) => {
+    const page = await app.firstWindow();
+    await expect(page.locator("#sidebar")).toBeVisible();
+    await openShortcuts(app, page);
+    await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
+    await sendKeys(app, letter("j"));
+    await expect(commandMenu(page)).toBeVisible();
+  });
+});
+
+test("while a shortcut is recorded no key reaches a command, the page or Settings, and a held Esc only cancels", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openShortcuts(app, page);
+    await countPageKeys(page);
+
+    await startRecording(page, "Back");
+    await sendKeys(app, shortcut("command-menu"));
+    await expect(page.getByText("Used by “Command menu”")).toBeVisible();
+    await sendKeys(app, shortcut("go-to-task"));
+    await expect(
+      page.getByText("Reserved for “Go to task 1 to 9”"),
+    ).toBeVisible();
+    await sendKeys(app, chord("a", []));
+    await expect(
+      page.getByText(ON_MAC ? "Add ⌘" : "Add Ctrl", { exact: true }),
+    ).toBeVisible();
+    await sendKeys(app, held(ESCAPE));
+
+    await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
+    await expect(commandMenu(page)).toHaveCount(0);
+    await expect(page).toHaveURL(SHORTCUTS_PAGE);
+    expect(await pageKeys(page)).toEqual([]);
+
+    await sendKeys(app, ESCAPE);
+    await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
+  });
+});
+
+test("a chord in use moves on Enter, the other command stays in the command menu, and resets never share a chord", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openShortcuts(app, page);
+    const sidebar = shortcutOf(page, "Show or hide the sidebar");
+
+    await startRecording(page, "Back");
+    await sendKeys(app, [...shortcut("toggle-sidebar"), ...chord("Enter", [])]);
+    await expect(shortcutOf(page, "Back")).toHaveText(keys("B"));
+    await expect(sidebar).toHaveText("Not set");
+
+    await sendKeys(app, shortcut("command-menu"));
+    await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
+    await expect(
+      commandMenu(page).getByRole("option", {
+        name: "Show or hide the sidebar",
+      }),
+    ).toBeVisible();
+    await sendKeys(app, ESCAPE);
+    await expect(commandMenu(page)).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "Reset Show or hide the sidebar" })
+      .click();
+    await expect(page.getByText("Used by “Back”")).toBeVisible();
+    await page.getByRole("button", { name: "Replace" }).click();
+    await expect(sidebar).toHaveText(keys("B"));
+    await expect(shortcutOf(page, "Back")).toHaveText("Not set");
+
+    await page.getByRole("button", { name: "Reset all" }).click();
+    await expect(shortcutOf(page, "Back")).not.toHaveText("Not set");
+    await sendKeys(app, shortcut("back"));
+    await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
+  });
+});
+
+test("a command without a shortcut runs from the command menu", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openShortcuts(app, page);
+    await startRecording(page, "Show or hide the sidebar");
+    await sendKeys(app, chord("Backspace", []));
+    await expect(shortcutOf(page, "Show or hide the sidebar")).toHaveText(
+      "Not set",
+    );
+    await sendKeys(app, ESCAPE);
+    await expect(heading(page)).toBeVisible();
+    const sidebar = page.locator("#sidebar");
+    const width = () =>
+      sidebar.evaluate((element) => element.getBoundingClientRect().width);
+    await expect.poll(width).toBeGreaterThan(0);
+
+    await sendKeys(app, shortcut("command-menu"));
+    await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
+    await commandMenu(page)
+      .getByRole("option", { name: "Show or hide the sidebar" })
+      .click();
+
+    await expect.poll(width).toBe(0);
+  });
+});
+
+test("the recording ends when the window loses the focus and when the page reloads", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openShortcuts(app, page);
+
+    await startRecording(page, "Back");
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.emit("blur");
+    });
+    await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
+    await sendKeys(app, shortcut("command-menu"));
+    await expect(commandMenu(page)).toBeVisible();
+    await sendKeys(app, shortcut("command-menu"));
+
+    await startRecording(page, "Back");
+    await page.reload();
+    await expect(shortcutOf(page, "Back")).toBeVisible();
+    await sendKeys(app, shortcut("command-menu"));
+    await expect(commandMenu(page)).toBeVisible();
+  });
+});
+
+test(
+  "Close Window takes ⌘W back once Close the tab leaves it",
+  { tag: MACOS_TAG },
+  async () => {
+    test.skip(!ON_MAC, "macOS alone moves Close Window");
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      expect(await closeWindowAccelerator(app)).toBe("Shift+Command+W");
+      await openShortcuts(app, page);
+
+      await startRecording(page, "Close the tab");
+      await sendKeys(app, chord("Backspace", []));
+
+      await expect
+        .poll(() => closeWindowAccelerator(app))
+        .not.toBe("Shift+Command+W");
+      await page.getByRole("button", { name: "Reset all" }).click();
+      await expect
+        .poll(() => closeWindowAccelerator(app))
+        .toBe("Shift+Command+W");
+    });
+  },
+);
