@@ -298,6 +298,21 @@ describe("FlowRunMapper", () => {
     ).toEqual([["Git could not snapshot the worktree.", "c0"]]);
   });
 
+  it("keeps through a save and a read that the resolve session of a merge took work again, so its next check still reads the files anew", () => {
+    const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
+    run.steps[0]?.merged({ checked: [], commit: null, failure: null }, LATER);
+    run.steps[0]?.mergeReopens(LATER);
+
+    const again = mapper.toDomain(mapper.toPersistence(run));
+
+    expect(again.steps[0]?.mergeAttempt()).toBe("0-1");
+    expect(again.steps[0]?.merge).toEqual({
+      checked: [],
+      commit: null,
+      failure: null,
+    });
+  });
+
   it("reads a step saved before merge steps with no merge report, and keeps the report of a merge step through a save and a read", () => {
     const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
     const before = run.steps.map(({ merge }) => merge);

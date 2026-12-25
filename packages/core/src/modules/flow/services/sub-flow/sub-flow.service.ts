@@ -13,6 +13,7 @@ import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/chil
 import { ChildStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/child-step-failed.event";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import type { StepOutputs } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import type {
   FlowSnapshot,
@@ -34,7 +35,8 @@ type SubFlowEvent =
   | ChildRunDueEvent
   | ChildRunEndedEvent
   | ChildStepFailedEvent
-  | FlowRunStoppedEvent;
+  | FlowRunStoppedEvent
+  | FlowStepFailedEvent;
 
 interface EndedChild {
   seq: number;
@@ -57,6 +59,7 @@ interface DueChild {
   ChildRunEndedEvent,
   ChildStepFailedEvent,
   FlowRunStoppedEvent,
+  FlowStepFailedEvent,
 )
 @Injectable()
 export class SubFlowService implements IEventHandler<SubFlowEvent> {
@@ -81,6 +84,10 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
   public async handle(event: SubFlowEvent): Promise<void> {
     if (event instanceof FlowRunStoppedEvent) {
       await this.stopped(event.props.runId);
+      return;
+    }
+    if (event instanceof FlowStepFailedEvent) {
+      await this.leftByFailure(event.props);
       return;
     }
     const at =
@@ -153,6 +160,18 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     });
   }
 
+  private leftByFailure({
+    runId,
+    seq,
+  }: FlowStepFailedEvent["props"]): Promise<void> {
+    return this.queue.queued(runId, async () => {
+      const run = await this.runs.getById(runId);
+      if (run?.stepAt(seq)?.isIn("failed") === true) {
+        await this.stopped(runId);
+      }
+    });
+  }
+
   private async stopped(runId: string): Promise<void> {
     try {
       const children = await this.runs.childrenOf([runId]);
@@ -209,6 +228,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     if (step?.kind !== "flow") {
       return;
     }
+    await this.stopped(run.id);
     const at = this.clock.now();
     const made = this.snapshotOf(run, { step, seq, item });
     if (made.kind === "refused") {

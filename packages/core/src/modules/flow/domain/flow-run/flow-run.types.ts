@@ -73,7 +73,7 @@ export type VariantRequest =
       seq: number;
       variantStep: VariantStep;
       start: string | null;
-      lanes: { seq: number; place: VariantPlace }[];
+      lanes: LaneToSetAside[];
       places: VariantPlace[];
     }
   | {
@@ -93,6 +93,7 @@ export type VariantRequest =
       start: string | null;
       lanes: LaneToMerge[];
       laneSeqs: number[];
+      attempt: string | null;
       places: VariantPlace[];
     }
   | {
@@ -102,11 +103,18 @@ export type VariantRequest =
       start: string | null;
       lanes: LaneToMerge[];
       laneSeqs: number[];
+      attempt: string | null;
       places: VariantPlace[];
       report: MergeReport;
       lane: string;
       leaves: boolean;
     };
+
+export interface LaneToSetAside {
+  seq: number;
+  place: VariantPlace;
+  failed: boolean;
+}
 
 export interface LaneToMerge {
   place: VariantPlace;

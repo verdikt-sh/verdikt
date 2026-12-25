@@ -89,10 +89,8 @@ export class VariantPhaseVO extends ValueObject<VariantPhaseProps> {
     }
     const { lanesLive } = this.props;
     if (lanesLive !== null) {
-      return {
-        kind: lanesLive === 0 ? "setting-aside" : "playing",
-        seq: parent.seq,
-      };
+      const kind = lanesLive === 0 ? "setting-aside" : "playing";
+      return { kind, seq: parent.seq };
     }
     return current.ended && !current.held && !current.kept
       ? { kind: "setting-aside", seq: current.seq }

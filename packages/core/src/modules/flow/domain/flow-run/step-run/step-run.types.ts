@@ -75,6 +75,7 @@ export interface StepRunProps {
   failure: string | null;
   startCommit: string | null;
   merge: MergeReport | null;
+  mergeReopened: number;
 }
 
 export interface StartStepRunInput {

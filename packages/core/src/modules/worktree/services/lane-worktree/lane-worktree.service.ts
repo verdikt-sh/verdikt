@@ -89,8 +89,12 @@ export class LaneWorktreeService {
   public async at({ taskId, runId, seq }: LaneStep): Promise<LanePlace | null> {
     const lanes = await this.lanes.ofTask(taskId);
     return (
-      lanes.find((lane) => lane.runId === runId && lane.seq === seq)?.place() ??
-      null
+      lanes
+        .find(
+          (lane) =>
+            lane.runId === runId && lane.seq === seq && lane.status === "ready",
+        )
+        ?.place() ?? null
     );
   }
 

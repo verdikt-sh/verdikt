@@ -37,6 +37,13 @@ interface MergeFrom {
   now: string;
 }
 
+interface LeftOutLane {
+  ref: string;
+  leftOut: string;
+  now: string;
+  before: string;
+}
+
 const CONFLICT_FILE_MAX_BYTES = 16 * 1024 * 1024;
 
 const CONFLICT_MARKER = "<<<<<<<";
@@ -124,7 +131,11 @@ export class LaneMergeService implements IEventHandler<
       (await this.git.head(worktree)) ??
       VariantWorkFailed.because("Git could not read the task's HEAD.");
     const now = await this.beforeMerge(work, {
-      ref: this.places.mergeRef(work.step, { seq: props.seq, lane: null }),
+      ref: this.places.mergeRef(work.step, {
+        seq: props.seq,
+        lane: null,
+        attempt: props.attempt,
+      }),
       snapshot: () =>
         this.work.snapshot(worktree, { parent: head, name: "merge" }),
     });
@@ -150,6 +161,7 @@ export class LaneMergeService implements IEventHandler<
     const ref = this.places.mergeRef(work.step, {
       seq: props.seq,
       lane: lane.lane,
+      attempt: props.attempt,
     });
     const now =
       (await this.git.commitOf({ root, revision: ref })) ??
@@ -161,7 +173,15 @@ export class LaneMergeService implements IEventHandler<
     const before = props.report.checked.slice(0, index);
     if (props.leaves) {
       await this.work.reffed(root, { ref, commit: now });
-      await this.written(root, { from: now, to: lane.before });
+      const files = await this.withoutLane(work, {
+        ref,
+        leftOut: this.places.leftOutRef(work.step, {
+          seq: props.seq,
+          lane: lane.lane,
+        }),
+        now,
+        before: lane.before,
+      });
       return this.mergedFrom(work, {
         props,
         start: props.start,
@@ -169,8 +189,8 @@ export class LaneMergeService implements IEventHandler<
           ...before,
           { lane: lane.lane, outcome: "left-out", conflict },
         ],
-        commit: lane.before,
-        now: lane.before,
+        commit: files,
+        now: files,
       });
     }
     const hunks = await this.hunksOf(root, { commit: now, paths: lane.paths });
@@ -191,15 +211,30 @@ export class LaneMergeService implements IEventHandler<
     });
   }
 
+  private async withoutLane(
+    work: StepWork,
+    { ref, leftOut, now, before }: LeftOutLane,
+  ): Promise<string> {
+    const root = work.workspace.worktree;
+    if ((await this.git.commitOf({ root, revision: leftOut })) !== null) {
+      return now;
+    }
+    await this.written(root, { from: now, to: before });
+    await this.work.reffed(root, { ref, commit: before });
+    await this.work.reffed(root, { ref: leftOut, commit: before });
+    return before;
+  }
+
   private async mergeRefsDropped(props: MergeRequest): Promise<void> {
     const work = await this.workOf(props);
     if (work === null) {
       return;
     }
-    const { seq } = props;
-    const lanes = [null, ...props.lanes.map(({ place }) => place.slug)];
-    for (const lane of lanes) {
-      const ref = this.places.mergeRef(work.step, { seq, lane });
+    const refs = this.places.mergeRefs(work.step, {
+      seq: props.seq,
+      lanes: props.lanes.map(({ place }) => place.slug),
+    });
+    for (const ref of refs) {
       if (
         !(await this.git.deleteRefs({
           root: work.workspace.worktree,

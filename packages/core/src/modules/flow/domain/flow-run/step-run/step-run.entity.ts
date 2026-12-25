@@ -1,6 +1,8 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import type { SessionExitInput } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import { MergeLanesVO } from "@repo/core/modules/flow/domain/flow-run/merge-lanes/merge-lanes.vo";
 import type { PlayedStep } from "@repo/core/modules/flow/domain/flow-run/run-path/run-path.vo";
+import { StepAttemptsVO } from "@repo/core/modules/flow/domain/flow-run/step-attempts/step-attempts.vo";
 import type {
   AttemptExit,
   EarlierAttempt,
@@ -90,6 +92,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
         failure: null,
         startCommit: null,
         merge: null,
+        mergeReopened: 0,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -154,32 +157,29 @@ export class StepRunEntity extends Entity<StepRunProps> {
     if (parentSeq === null || merge === null) {
       return null;
     }
-    const lane = merge.checked[0] ?? null;
-    if (lane === null) {
-      return { kind: "review" };
-    }
-    return lane.outcome === "conflict"
-      ? {
-          kind: "resolve",
-          lane: lane.lane,
-          paths: lane.paths,
-          hunks: lane.hunks,
-        }
-      : { kind: "resolve", lane: lane.lane, paths: [], hunks: 0 };
-  }
-
-  public resolveHolds(failure: "markers" | "agent", at: Date): void {
-    if (this.props.merge !== null) {
-      this.props.merge = { ...this.props.merge, failure };
-    }
-    this.holds(at);
+    return new MergeLanesVO(merge).resolveTarget();
   }
 
   public reopens(at: Date): void {
-    if (this.props.merge !== null) {
-      this.props.merge = { ...this.props.merge, failure: null };
-    }
+    this.checkFails(null, at);
     this.becomes("running", at);
+  }
+
+  public mergeReopens(at: Date): void {
+    this.reopens(at);
+    this.props.mergeReopened += 1;
+  }
+
+  public checksAgain(at: Date): void {
+    this.opensAttempt(at);
+    this.reopens(at);
+  }
+
+  public mergeAttempt(): string | null {
+    const { attempt, mergeReopened } = this.props;
+    return attempt === 0 && mergeReopened === 0
+      ? null
+      : `${String(attempt)}-${String(mergeReopened)}`;
   }
 
   public static idOf(runId: string, seq: number): string {
@@ -260,7 +260,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public get startedAt(): Date {
-    return this.props.earlier[0]?.startedAt ?? this.props.startedAt;
+    return this.attempts().firstStartedAt();
   }
 
   public get lastStartedAt(): Date {
@@ -268,17 +268,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public plays(sessionId: string): boolean {
-    return (
-      this.props.sessionId === sessionId ||
-      this.props.earlier.some((attempt) => attempt.sessionId === sessionId)
-    );
+    return this.attempts().plays(sessionId);
   }
 
   public sessionIds(): string[] {
-    return [
-      ...this.props.earlier.map((attempt) => attempt.sessionId),
-      this.props.sessionId,
-    ].filter((sessionId) => sessionId !== null);
+    return this.attempts().sessionIds();
   }
 
   public durationMs(): number | null {
@@ -321,6 +315,17 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public get merge(): MergeReport | null {
     return this.props.merge;
+  }
+
+  public get mergeReopened(): number {
+    return this.props.mergeReopened;
+  }
+
+  public checkFails(failure: MergeReport["failure"], at: Date): void {
+    if (this.props.merge !== null) {
+      this.props.merge = { ...this.props.merge, failure };
+    }
+    this.touch(at);
   }
 
   public merged(report: MergeReport, at: Date): void {
@@ -429,34 +434,26 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public exits({ sessionId, exit, at }: SessionExitInput): void {
-    if (this.props.sessionId === sessionId) {
-      this.props.exit = exit;
-    }
-    this.props.earlier = this.props.earlier.map((attempt) =>
-      attempt.sessionId === sessionId ? { ...attempt, exit } : attempt,
-    );
+    Object.assign(this.props, this.attempts().exited({ sessionId, exit }));
     this.touch(at);
   }
 
   public reruns(sessionId: string | null, at: Date): void {
-    const { attempt, status, failure, exit, startedAt, endedAt } = this.props;
-    this.props.earlier = [
-      ...this.props.earlier,
-      {
-        attempt,
-        sessionId: this.props.sessionId,
-        status,
-        failure,
-        exit,
-        startedAt,
-        endedAt,
-      },
-    ];
-    this.props.attempt = attempt + 1;
-    this.props.exit = null;
-    this.props.startedAt = at;
-    this.props.budgetReachedAt = null;
+    this.opensAttempt(at);
+    const merge = this.resolveTarget() === null ? null : this.props.merge;
     this.resumes(sessionId, at);
+    this.props.merge = merge;
+    this.checkFails(null, at);
+  }
+
+  private opensAttempt(at: Date): void {
+    Object.assign(this.props, this.attempts().next(at));
+    this.props.budgetReachedAt = null;
+    this.props.mergeReopened = 0;
+  }
+
+  private attempts(): StepAttemptsVO {
+    return new StepAttemptsVO(this.props);
   }
 
   public resumes(sessionId: string | null, at: Date): void {

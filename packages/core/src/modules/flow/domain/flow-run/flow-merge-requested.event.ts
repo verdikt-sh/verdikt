@@ -16,6 +16,7 @@ export class FlowMergeRequestedEvent {
       start: string | null;
       lanes: LaneToMerge[];
       laneSeqs: number[];
+      attempt: string | null;
     },
   ) {}
 }

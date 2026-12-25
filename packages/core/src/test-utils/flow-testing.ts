@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
 import {
   FakeFlowDiskAdapter,
   type FakeScriptEntry,
@@ -99,9 +100,19 @@ export interface FlowBed extends TaskCreationBed {
 }
 
 export interface FlowBedOptions {
+  dialect?: DatabaseDialectPort;
   plugin?: PluginBedOptions;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
+}
+
+function forgetsRemovedFiles({ git }: Pick<TaskCreationBed, "git">): void {
+  const remove = git.removeWorktree.bind(git);
+  git.removeWorktree = async (input) => {
+    const removal = await remove(input);
+    if (removal === "removed") git.filesOf(input.path).clear();
+    return removal;
+  };
 }
 
 export async function bootFlows(
@@ -126,6 +137,7 @@ export async function bootFlows(
       ...(options.overrides ?? []),
     ],
   });
+  forgetsRemovedFiles(bed);
   const repo = await bed.addRepo({ root: FLOW_BED_ROOT, userName: "Ada" });
   return {
     ...bed,

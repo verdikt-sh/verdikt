@@ -4,6 +4,7 @@ import type {
   RecordedAnswer,
   StepItem,
   StepOutputs,
+  StepRunProps,
 } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.types";
 import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
@@ -89,7 +90,11 @@ const LANE_CONFLICT = z
   .nullable()
   .default(null);
 
-export const MERGE_JSON = versionedJson<MergeReport>(
+interface StoredMerge extends MergeReport {
+  reopened: number;
+}
+
+const MERGE_JSON = versionedJson<StoredMerge>(
   z.object({
     checked: z.array(
       z.discriminatedUnion("outcome", [
@@ -114,8 +119,28 @@ export const MERGE_JSON = versionedJson<MergeReport>(
     ),
     commit: z.string().nullable(),
     failure: z.enum(MERGE_FAILURES).nullable(),
+    reopened: z.number().int().nonnegative().default(0),
   }),
 );
+
+export function mergeOf(
+  stored: string | null,
+): Pick<StepRunProps, "merge" | "mergeReopened"> {
+  if (stored === null) {
+    return { merge: null, mergeReopened: 0 };
+  }
+  const { reopened, ...merge } = MERGE_JSON.parse(stored);
+  return { merge, mergeReopened: reopened };
+}
+
+export function mergeJsonOf({
+  merge,
+  mergeReopened,
+}: Pick<StepRunProps, "merge" | "mergeReopened">): string | null {
+  return merge === null
+    ? null
+    : MERGE_JSON.stringify({ ...merge, reopened: mergeReopened });
+}
 
 export function workflowRunOf(
   row: Pick<

@@ -112,13 +112,17 @@ const LEFT_OUT: MergeReport = {
   failure: null,
 };
 
-function launched(always = false): FlowRunAggregate {
+function launched(always = false, items = "api\nweb\ndocs"): FlowRunAggregate {
   const snapshot: FlowSnapshot = {
     name: "parts",
     argument: "",
     argumentSecret: false,
     inputs: [],
-    steps: [PARTS, { ...MERGE, resolve: { ...MERGE.resolve, always } }, SHIP],
+    steps: [
+      { ...PARTS, foreach: items } as SnapshotStep,
+      { ...MERGE, resolve: { ...MERGE.resolve, always } },
+      SHIP,
+    ],
     launch: null,
     skills: null,
     brought: [],
@@ -204,6 +208,13 @@ function lanesOf(run: FlowRunAggregate) {
   const request = run.variantRequest();
   return request?.kind === "merging"
     ? request.lanes.map(({ place, merges }) => [place.label, merges])
+    : null;
+}
+
+function attemptOf(run: FlowRunAggregate): string | null {
+  const request = run.variantRequest();
+  return request?.kind === "merging" || request?.kind === "checking"
+    ? request.attempt
     : null;
 }
 
@@ -470,5 +481,165 @@ describe("FlowRunAggregate, a merge: all step", () => {
       ["web", true],
       ["docs", true],
     ]);
+  });
+
+  it("keeps the lane of an interrupted resolve session when it is retried, in the same step run and a new session", () => {
+    const run = conflicted();
+    run.interrupt(LATER);
+    const target = run.resolvesAt(5);
+
+    expect(
+      run.rerun({ seq: 5, sessionId: "s-again", at: LATER }),
+    ).toMatchObject({ seq: 5, sessionId: "s-again", status: "running" });
+
+    expect(run.resolvesAt(5)).toStrictEqual(target);
+    expect(run.stepAt(4)?.status).toBe("running");
+    run.replyEnded({ seq: 5, marker: true, at: LATER });
+    expect(checkOf(run)).toStrictEqual({ seq: 4, lane: "docs", leaves: false });
+  });
+
+  it.each([{ leaves: false }, { leaves: true }])(
+    "asks git again on Retry when it failed on the lane of a resolve session: $leaves",
+    ({ leaves }) => {
+      const run = leaves ? heldOnMarkers() : conflicted();
+      if (leaves) {
+        run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER });
+      } else {
+        run.replyEnded({ seq: 5, marker: false, at: LATER });
+      }
+      merged(run, { report: { checked: [], commit: null, failure: "git" } });
+      expect(run.status).toBe("waiting");
+      expect(run.stepAt(4)?.failure).not.toBeNull();
+
+      run.rerun({ seq: 5, sessionId: "s-again", at: LATER });
+
+      expect(run.stepAt(4)?.failure).toBeNull();
+      expect(run.stepAt(5)?.sessionId).toBe("s-next");
+      expect(checkOf(run)).toStrictEqual({ seq: 4, lane: "docs", leaves });
+      expect(run.variantRequest()).toMatchObject({
+        report: { checked: CONFLICT.checked, failure: null },
+      });
+    },
+  );
+
+  it("goes on past the merge when the lanes could not be named and their step is skipped", () => {
+    const run = launched(false, "api\napi");
+    expect(run.status).toBe("waiting");
+
+    run.skip({ seq: 0, nextSessionId: null, at: LATER });
+
+    expect(run.stepAt(1)).toMatchObject({ stepId: "merge", status: "success" });
+    expect(run.currentStep()).toMatchObject({
+      stepId: "ship",
+      status: "running",
+    });
+  });
+
+  const AGAIN = new Date("2026-12-01T10:06:00.000Z");
+
+  it("tells a merge asked again on Retry from the same one sent again", () => {
+    const run = lanesEnded();
+    expect(attemptOf(run)).toBeNull();
+    merged(run, { report: { checked: [], commit: null, failure: "git" } });
+
+    run.rerun({ seq: 4, sessionId: null, at: AGAIN });
+
+    expect(attemptOf(run)).toBe("1-0");
+  });
+
+  it.each([
+    { how: "retry", attempt: "1-0" },
+    { how: "prompt", attempt: "0-1" },
+  ])(
+    "checks the files from where they are now after a check that failed, on a $how",
+    ({ how, attempt }) => {
+      const run = conflicted();
+      run.replyEnded({ seq: 5, marker: false, at: LATER });
+      expect(attemptOf(run)).toBeNull();
+      merged(run, { report: { checked: [], commit: null, failure: "git" } });
+
+      if (how === "retry") {
+        run.rerun({ seq: 5, sessionId: null, at: AGAIN });
+      } else {
+        run.workStarted({ seq: 5, at: AGAIN });
+        run.replyEnded({ seq: 5, marker: false, at: AGAIN });
+      }
+
+      expect(attemptOf(run)).toBe(attempt);
+    },
+  );
+
+  it("still leaves the lane out when a prompt lands in its resolve session", () => {
+    const run = heldOnMarkers();
+    run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER });
+
+    expect(run.workStarted({ seq: 5, at: LATER })).toBe(false);
+
+    expect(merged(run, { report: LEFT_OUT })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("does not play a resolve session again once its lane merged, on a paused run", () => {
+    const run = conflicted();
+    run.pause(LATER);
+    run.replyEnded({ seq: 5, marker: false, at: LATER });
+    merged(run, { report: RESOLVED });
+    expect(run.path().stop()).toEqual({ kind: "paused" });
+
+    expect(run.rerun({ seq: 5, sessionId: "s-again", at: LATER })).toBeNull();
+  });
+
+  it("keeps a merged lane merged when the review session after it cannot be created", () => {
+    const run = lanesEnded(["success", "success", "success"], true);
+    merged(run, { report: CONFLICT });
+    run.replyEnded({ seq: 5, marker: false, at: LATER });
+    merged(run, { report: RESOLVED });
+
+    expect(run.sessionNotCreated(6, LATER)).toBe(true);
+
+    expect(run.stepAt(5)?.status).toBe("success");
+    expect(run.stepAt(6)).toMatchObject({
+      status: "interrupted",
+      sessionId: null,
+    });
+    expect(run.variantRequest()).toBeNull();
+  });
+
+  it("fails a resolve step whose session cannot be created, and Retry gives it one", () => {
+    const run = conflicted();
+
+    expect(run.startFailed({ seq: 5, reason: "No session.", at: LATER })).toBe(
+      true,
+    );
+
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+    expect(run.stepAt(5)).toMatchObject({
+      status: "failed",
+      sessionId: null,
+      failure: "No session.",
+    });
+
+    run.rerun({ seq: 5, sessionId: "s-again", at: AGAIN });
+
+    expect(run.status).toBe("running");
+    expect(run.stepAt(4)?.status).toBe("running");
+    expect(run.stepAt(5)).toMatchObject({
+      status: "running",
+      sessionId: "s-again",
+      failure: null,
+    });
+  });
+
+  it("does not open a merged lane again on a prompt in its session, on a paused run", () => {
+    const run = conflicted();
+    run.pause(LATER);
+    run.replyEnded({ seq: 5, marker: false, at: LATER });
+    merged(run, { report: RESOLVED });
+
+    expect(run.workStarted({ seq: 5, at: LATER })).toBe(false);
+
+    expect(run.stepAt(4)?.status).toBe("success");
   });
 });

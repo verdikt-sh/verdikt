@@ -142,6 +142,8 @@ interface BudgetEndInput {
   at: Date;
 }
 
+type MergingRequest = Extract<VariantRequest, { kind: "merging" }>;
+
 interface PlayGoOnInput extends Omit<GoOnInput, "current"> {
   play: StepRunEntity;
 }
@@ -222,7 +224,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     });
     run.entersStep({
       index: input.index,
-      sessionId: run.sessionFor(input.index, input.sessionId),
+      sessionId: input.sessionId,
       at: input.at,
     });
     return run;
@@ -285,27 +287,13 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       });
     }
     if (phase.kind === "merging" || phase.kind === "checking") {
-      const lanes = places.map((place, index) => ({
-        place,
-        merges:
-          this.props.steps
-            .findLast(
-              (one) =>
-                one.parentSeq === parent.seq && one.item?.index === index,
-            )
-            ?.isIn("success") ?? false,
-      }));
-      const merging = {
+      const merging = this.mergingOf(parent, {
         seq,
         variantStep,
         start,
-        lanes,
-        laneSeqs: this.laneSeqsOf(parent),
         places,
-      };
-      return phase.kind === "merging"
-        ? { kind: "merging", ...merging }
-        : this.checkRequest(merging);
+      });
+      return phase.kind === "merging" ? merging : this.checkRequest(merging);
     }
     const index = places.findIndex(
       (place) => place.label === this.keptLabel(seq),
@@ -322,17 +310,37 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     };
   }
 
-  private checkRequest(
-    merging: Omit<Extract<VariantRequest, { kind: "merging" }>, "kind">,
-  ): VariantRequest | null {
+  private mergingOf(
+    joined: StepRunEntity,
+    request: Omit<LanesRequest, "kind" | "lanes">,
+  ): MergingRequest {
+    const lanes = request.places.map((place, index) => ({
+      place,
+      merges:
+        this.props.steps
+          .findLast(
+            (one) => one.parentSeq === joined.seq && one.item?.index === index,
+          )
+          ?.isIn("success") ?? false,
+    }));
+    return {
+      kind: "merging",
+      ...request,
+      lanes,
+      laneSeqs: this.laneSeqsOf(joined),
+      attempt: this.stepAt(request.seq)?.mergeAttempt() ?? null,
+    };
+  }
+
+  private checkRequest(merging: MergingRequest): VariantRequest | null {
     const child = this.currentStep();
     const report = this.stepAt(merging.seq)?.merge ?? null;
     const target = child?.resolveTarget() ?? null;
     return child === null || report === null || target?.kind !== "resolve"
       ? null
       : {
-          kind: "checking",
           ...merging,
+          kind: "checking",
           report,
           lane: target.lane,
           leaves: child.isIn("canceled"),
@@ -357,7 +365,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     const lanes = this.lanesOf(own).flatMap((lane) => {
       const place = request.places[lane.item?.index ?? -1] ?? null;
-      return place === null ? [] : [{ seq: lane.seq, place }];
+      return place === null
+        ? []
+        : [{ seq: lane.seq, place, failed: lane.isIn("failed") }];
     });
     return { kind: "setting-aside-lanes", ...request, lanes };
   }
@@ -585,11 +595,16 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     ) {
       return { kind: "ignored" };
     }
-    merge.merged(outcome, at);
     if (outcome.failure !== null) {
+      if (checking) {
+        merge.checkFails(outcome.failure, at);
+      } else {
+        merge.merged(outcome, at);
+      }
       merge.fails(mergeFailureOf(outcome), at);
-      return this.stops(current, at);
+      return this.stops(current.isIn("canceled") ? merge : current, at);
     }
+    merge.merged(outcome, at);
     const conflict =
       outcome.checked.find((lane) => lane.outcome === "conflict") ?? null;
     if (checking && !current.isIn("canceled")) {
@@ -694,7 +709,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     failure: "markers" | "agent";
     at: Date;
   }): void {
-    step.resolveHolds(failure, at);
+    step.checkFails(failure, at);
+    step.holds(at);
     this.runs().parentOf(step)?.becomes("waiting", at);
     this.settles("waiting", at);
   }
@@ -825,7 +841,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const play = this.ownPlay();
     return play === null
       ? null
-      : this.lanesOf(play).filter((lane) => lane.endedAt === null);
+      : this.lanesOf(play).filter((lane) => lane.isUnfinished());
   }
 
   private liveAt(seq: number): StepRunEntity | null {
@@ -834,7 +850,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return lanes.find((lane) => lane.seq === seq) ?? null;
     }
     const current = this.currentStep();
-    return current?.seq === seq ? current : null;
+    return current?.seq === seq && !this.isEndedVariant(current)
+      ? current
+      : null;
   }
 
   private laneOrCurrentAt(seq: number): StepRunEntity | null {
@@ -886,6 +904,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     for (const { index, reason } of failed) {
       const lane = lanes.find((one) => one.item?.index === index) ?? null;
       if (lane !== null) {
+        lane.losesSession(at);
         lane.fails(reason, at);
         this.ends({ current: lane, status: "failed", at });
       }
@@ -906,10 +925,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     at: Date;
   }): { kind: "held" } {
     this.ends({ current, status, at });
-    if ((this.liveLanes() ?? []).length > 0) {
-      this.lanesSettle(at);
-    }
-    this.touch(at);
+    this.lanesSettle(at);
     return { kind: "held" };
   }
 
@@ -934,8 +950,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return true;
   }
 
+  public laneSessionsNotCreated(seqs: readonly number[], at: Date): boolean {
+    const lost = this.runningLanes().filter(({ seq }) => seqs.includes(seq));
+    for (const lane of lost) {
+      lane.losesSession(at);
+      lane.becomes("interrupted", at);
+    }
+    if (lost.length > 0) {
+      this.lanesSettle(at);
+    }
+    return lost.length > 0;
+  }
+
   private lanesSettle(at: Date): void {
-    const status = this.runningLanes().length > 0 ? "running" : "waiting";
+    const live = this.liveLanes() ?? [];
+    const status =
+      live.length === 0 || live.some((lane) => lane.isIn("running"))
+        ? "running"
+        : live.some((lane) => lane.isIn("interrupted"))
+          ? "interrupted"
+          : "waiting";
     this.ownPlay()?.becomes(status, at);
     this.settles(status, at);
   }
@@ -961,13 +995,16 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public rerunVariantsAt(seq: number): StepRunEntity[] {
     const play = this.currentPlay();
     const again =
-      play === null || !this.standsStill() ? [] : this.lanesToRerun(play);
+      play === null || !this.standsStill() ? [] : this.lanesToRerun(play, seq);
     return again.some((lane) => lane.seq === seq) ? again : [];
   }
 
-  private lanesToRerun(play: StepRunEntity): StepRunEntity[] {
+  private lanesToRerun(play: StepRunEntity, seq: number): StepRunEntity[] {
     return this.lanesOf(play).filter(
-      (lane) => lane.isIn("failed") || lane.isIn("interrupted"),
+      (lane) =>
+        lane.isIn("failed") ||
+        lane.isIn("interrupted") ||
+        (lane.isHeld() && (seq === play.seq || seq === lane.seq)),
     );
   }
 
@@ -986,7 +1023,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     ) {
       return null;
     }
-    const again = this.lanesToRerun(play);
+    const again = this.lanesToRerun(play, seq);
+    if (again.length === 0) {
+      return this.setsAsideAgain(play, at);
+    }
     for (const lane of again) {
       const index = lane.item?.index ?? -1;
       lane.reruns(
@@ -1000,6 +1040,15 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     play.becomes("running", at);
     this.settles("running", at);
     return again;
+  }
+
+  private setsAsideAgain(play: StepRunEntity, at: Date): StepRunEntity[] {
+    if (!play.isIn("failed")) {
+      return [];
+    }
+    play.becomes("running", at);
+    this.settles("running", at);
+    return [play];
   }
 
   private isIn(kind: VariantPhaseKind, seq: number): boolean {
@@ -1232,15 +1281,18 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     nextSessionId,
     at,
   }: AdvanceInput): StepRunEntity | null {
-    const lane = this.liveAt(fromSeq);
-    if (lane !== null && this.isLane(lane)) {
-      this.laneGoesOn(lane, at);
+    if (this.ownPlay() !== null) {
+      const lane = this.liveAt(fromSeq);
+      if (lane !== null) {
+        this.laneGoesOn(lane, at);
+      }
       return null;
     }
     const current = this.currentStep();
     if (
       current?.seq !== fromSeq ||
       current.isIn("suspended") ||
+      this.isEndedVariant(current) ||
       this.isOver() ||
       this.path().isHeldOnRoute()
     ) {
@@ -1292,11 +1344,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return this.budgetEnded({ current, nextSessionId, at });
     }
     if (this.isLane(current)) {
-      return this.laneEnded({
-        current,
-        status: status === "success" ? status : "failed",
-        at,
-      });
+      if (status === "success") {
+        this.laneGoesOn(current, at);
+        return { kind: "held" };
+      }
+      return this.laneEnded({ current, status: "failed", at });
     }
     if (
       status === "error" ||
@@ -1354,7 +1406,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return false;
     }
     current.losesSession(at);
-    this.failsNow(current, { reason, at });
+    if (current.resolveTarget() === null) {
+      this.failsNow(current, { reason, at });
+      return true;
+    }
+    current.fails(reason, at);
+    this.stops(current, at);
     return true;
   }
 
@@ -1598,7 +1655,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (
       current?.seq !== seq ||
       !this.standsStill() ||
-      this.path().stop()?.kind === "needs"
+      this.path().skippedFor(seq).length > 0
     ) {
       return null;
     }
@@ -1612,8 +1669,24 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       });
       return this.currentPlay();
     }
-    current.reruns(sessionId, at);
+    if (current.resolveTarget() !== null && play !== null) {
+      if ((play.merge?.failure ?? null) !== null) {
+        return this.checksAgain(current, { merge: play, at });
+      }
+      if (current.isIn("success") || current.isIn("canceled")) {
+        return null;
+      }
+    }
+    current.reruns(current.items === null ? sessionId : null, at);
     play?.becomes("running", at);
+    if (this.stopsAtStart(current, at)) {
+      return current;
+    }
+    if (this.asksAgain(current)) {
+      current.suspendsAgain(at);
+      this.settles("suspended", at);
+      return current;
+    }
     this.settles("running", at);
     return current;
   }
@@ -1663,6 +1736,28 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return true;
   }
 
+  private checksAgain(
+    current: StepRunEntity,
+    { merge, at }: { merge: StepRunEntity; at: Date },
+  ): StepRunEntity {
+    if (!current.isIn("canceled")) {
+      current.becomes("waiting", at);
+    }
+    merge.checksAgain(at);
+    this.settles("running", at);
+    return current;
+  }
+
+  private asksAgain(current: StepRunEntity): boolean {
+    const step = this.path().snapshotStep(current.seq);
+    return (
+      step !== null &&
+      suspension.suspends(step) &&
+      !suspension.asksApproval(step) &&
+      !this.phases().keepsVariant(current.stepId)
+    );
+  }
+
   public workStarted({ seq, at }: WorkStartInput): boolean {
     const current = this.liveAt(seq);
     if (
@@ -1672,12 +1767,33 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     ) {
       return false;
     }
-    if (current.resolveTarget() !== null && current.isHeld()) {
+    const parent = this.runs().parentOf(current);
+    if (current.resolveTarget() === null) {
+      current.becomes("running", at);
+      parent?.becomes("running", at);
+    } else {
       current.reopens(at);
+      parent?.mergeReopens(at);
     }
-    this.runs().marks({ step: current, status: "running", at });
     this.settles("running", at);
     return true;
+  }
+
+  private isEndedVariant(step: StepRunEntity): boolean {
+    return (
+      (this.resolvedLaneOf(step) !== null &&
+        (step.isIn("success") || step.isIn("canceled"))) ||
+      this.isVariantOver(step)
+    );
+  }
+
+  private isVariantOver(step: StepRunEntity): boolean {
+    return (
+      step.parentSeq !== null &&
+      this.variantStepAt(step.parentSeq) !== null &&
+      step.endedAt !== null &&
+      !step.isHeld()
+    );
   }
 
   public interrupt(at: Date): boolean {
@@ -1719,9 +1835,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       play.leadsTo(target, at);
       return gone;
     }
-    const unfinished = this.lanesOf(play).filter(
-      (lane) => lane.endedAt === null,
-    );
+    const unfinished = this.lanesOf(play).filter((lane) => lane.isUnfinished());
     const ended =
       this.variantStepAt(play.seq) === null ? [current] : unfinished;
     for (const step of ended.filter((one) => one.seq !== play.seq)) {
@@ -1799,8 +1913,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }): GoneOn {
     variant.records({}, at);
     this.skips(variant, at);
-    if (!(this.liveLanes() ?? []).some((lane) => lane.isIn("interrupted"))) {
+    if (this.ownPlay() === null) {
       this.playsVariantsLeft(play, at);
+    } else {
+      this.lanesSettle(at);
     }
     this.touch(at);
     return { kind: "held" };
@@ -1837,7 +1953,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.settles("running", at);
     return this.entersStep({
       index: after.index,
-      sessionId: this.sessionFor(after.index, nextSessionId),
+      sessionId: nextSessionId,
       at,
     });
   }
@@ -1862,7 +1978,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const skill = runsInSession(this.props.snapshot.steps[index]);
     const gone = this.entersStep({
       index,
-      sessionId: this.sessionFor(index, nextSessionId),
+      sessionId: nextSessionId,
       args: skill ? args : null,
       at,
     });
@@ -1904,7 +2020,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.settles("running", at);
     return this.entersStep({
       index: routed.index,
-      sessionId: this.sessionFor(routed.index, nextSessionId),
+      sessionId: nextSessionId,
       at,
     });
   }
@@ -1979,6 +2095,35 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return true;
   }
 
+  public sessionNotCreated(seq: number, at: Date): boolean {
+    if (this.isLaneAt(seq)) {
+      return this.laneSessionsNotCreated([seq], at);
+    }
+    const current = this.currentStep();
+    if (current?.seq !== seq || !current.isIn("running")) {
+      return false;
+    }
+    if (
+      current.attempt === 0 &&
+      current.answer === null &&
+      current.resolveTarget() === null &&
+      this.waitsAgain(this.runs().stepBefore(seq))
+    ) {
+      return this.takeBack(seq, at);
+    }
+    current.losesSession(at);
+    return this.interrupt(at);
+  }
+
+  private waitsAgain(before: StepRunEntity | null): boolean {
+    const play = before === null ? null : this.runs().parentOf(before);
+    const isPlain =
+      play !== null &&
+      play.items !== null &&
+      this.variantStepAt(play.seq) === null;
+    return (before?.sessionId ?? null) !== null && (play === null || isPlain);
+  }
+
   public takeBack(seq: number, at: Date): boolean {
     const current = this.currentStep();
     const before = this.runs().stepBefore(seq);
@@ -1995,6 +2140,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.props.steps = this.props.steps.filter((one) => one.seq !== step.seq);
       this.#pending = this.#pending.without(step.seq);
     }
+    this.runs().parentOf(before)?.becomes("waiting", at);
     this.runs().marks({ step: before, status: "waiting", at });
     this.settles("waiting", at);
     return true;
@@ -2018,17 +2164,19 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       this.settles("suspended", at);
       return { kind: "next", step };
     }
-    const limit = this.laneLimitAt(step);
-    if (limit !== null) {
-      step.fails(limit, at);
-      return this.stops(step, at);
+    if (this.mergesNothing(step)) {
+      return this.goesOn({
+        current: step,
+        status: "success",
+        nextSessionId: sessionId,
+        at,
+      });
     }
-    if (this.isIn("starting", step.seq)) {
-      return this.placesAt(step).kind === "failed"
-        ? this.stops(step, at)
-        : { kind: "held" };
-    }
-    if (this.isIn("merging", step.seq)) {
+    if (
+      this.stopsAtStart(step, at) ||
+      this.isIn("starting", step.seq) ||
+      this.isIn("merging", step.seq)
+    ) {
       return { kind: "held" };
     }
     if (step.items === null || step.items.length > 0) {
@@ -2043,6 +2191,43 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       nextSessionId: sessionId,
       at,
     });
+  }
+
+  private mergesNothing(step: StepRunEntity): boolean {
+    const joined = this.isIn("merging", step.seq)
+      ? this.playChosenAt(step.seq)
+      : null;
+    return joined !== null && this.placesAt(joined).kind === "failed";
+  }
+
+  private stopsAtStart(step: StepRunEntity, at: Date): boolean {
+    const reason = this.startRefusalAt(step);
+    if (reason === null && !this.isUndecided(step)) {
+      return false;
+    }
+    if (reason !== null) {
+      step.fails(reason, at);
+    }
+    this.stops(step, at);
+    return true;
+  }
+
+  private startRefusalAt(step: StepRunEntity): string | null {
+    const limit = this.laneLimitAt(step);
+    if (limit !== null || !this.isIn("starting", step.seq)) {
+      return limit;
+    }
+    const places = this.placesAt(step);
+    return places.kind === "failed" ? places.reason : null;
+  }
+
+  private isUndecided(step: StepRunEntity): boolean {
+    const snapshotStep = this.path().snapshotStep(step.seq);
+    return (
+      snapshotStep?.kind === "choose" &&
+      snapshotStep.decides &&
+      step.answer === null
+    );
   }
 
   private judgeDecides(
@@ -2124,6 +2309,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     if (parent !== null && !this.path().isHeldOnRoute()) {
       this.ends({ current, status, at });
       if (this.isIn("setting-aside", current.seq)) {
+        parent.becomes("running", at);
         this.settles("running", at);
         return { kind: "held" };
       }
@@ -2132,6 +2318,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
           ? this.runs().nextItem(current, { sessionId: nextSessionId, at })
           : null;
       if (item !== null) {
+        parent.becomes("running", at);
         this.settles("running", at);
         return this.itemEntered(item, { nextSessionId, at });
       }
@@ -2168,16 +2355,13 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     this.settles("running", at);
     return this.entersStep({
       index: routed.index,
-      sessionId: this.sessionFor(routed.index, nextSessionId),
+      sessionId: nextSessionId,
       at,
     });
   }
 
   private sessionFor(index: number, sessionId: string | null): string | null {
-    const step = this.props.snapshot.steps[index];
-    return runsInSession(step) || (step?.kind === "choose" && step.decides)
-      ? sessionId
-      : null;
+    return runsInSession(this.props.snapshot.steps[index]) ? sessionId : null;
   }
 
   private standsStill(): boolean {

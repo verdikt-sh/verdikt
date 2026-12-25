@@ -28,7 +28,8 @@ import {
   ITEM_JSON,
   ITEMS_JSON,
   KEPT_RESULTS_JSON,
-  MERGE_JSON,
+  mergeJsonOf,
+  mergeOf,
   RECORDED_ANSWER_JSON,
   STEP_INPUT_JSON,
   STEP_OUTPUTS_JSON,
@@ -359,8 +360,7 @@ export class FlowRunMapper implements PersistenceMapper<
         budget_reached_at: step.budgetReachedAt,
         failure: step.failure,
         start_commit: step.startCommit,
-        merge_json:
-          step.merge === null ? null : MERGE_JSON.stringify(step.merge),
+        merge_json: mergeJsonOf(step),
         workflow_run_id: step.workflowRun?.runId ?? null,
         workflow_session_id: step.workflowRun?.sessionId ?? null,
       })),
@@ -467,14 +467,11 @@ export class FlowRunMapper implements PersistenceMapper<
         budgetReachedAt: row.budget_reached_at,
         failure: row.failure,
         startCommit: row.start_commit,
-        merge:
-          mergeJson === null
-            ? null
-            : columnOf({
-                runId: row.run_id,
-                column: "flow_run_step.merge_json",
-                read: () => MERGE_JSON.parse(mergeJson),
-              }),
+        ...columnOf({
+          runId: row.run_id,
+          column: "flow_run_step.merge_json",
+          read: () => mergeOf(mergeJson),
+        }),
         workflowRun: workflowRunOf(row),
         attempt: row.attempt,
         earlier: earlier.map((attempt) => this.earlierOf(attempt)),

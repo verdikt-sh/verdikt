@@ -1,6 +1,7 @@
 import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import {
   bootFlows,
+  FAKE_HOME,
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
@@ -48,6 +49,46 @@ describe("GetFlowQuery", () => {
         },
       },
     });
+  });
+
+  it("shows where a flow that is not valid lies, with no defaults of its own", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },
+    ]);
+    bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+      { name: "solo", text: SHIP },
+    ]);
+
+    await expect(
+      detailOf(`project:${FLOW_BED_ROOT}:typo`),
+    ).resolves.toMatchObject({
+      label: "platform",
+      source: { kind: "working-tree" },
+      description: null,
+      defaults: { model: null, effort: null, permissions: null },
+    });
+    await expect(detailOf("personal::solo")).resolves.toMatchObject({
+      label: "Personal",
+      source: null,
+    });
+  });
+
+  it.each([
+    "",
+    "ship",
+    "project:ship",
+    "team:/code/platform:ship",
+    "project:/code/gone:ship",
+    "project::ship",
+    `project:${FLOW_BED_ROOT}:gone`,
+    "personal::gone",
+    "organisation::northwind:gone",
+  ])("finds no flow under the id %j", async (id) => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP },
+    ]);
+
+    await expect(detailOf(id)).resolves.toBeNull();
   });
 
   it("shows the parser's words for a YAML that is not valid, and only the line in the list", async () => {

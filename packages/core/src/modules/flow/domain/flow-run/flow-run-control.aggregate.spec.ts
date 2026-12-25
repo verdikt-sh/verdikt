@@ -212,6 +212,54 @@ describe("FlowRunAggregate, when a step fails or the app stops", () => {
     });
   });
 
+  it("stops for a skipped step even when the loop of the step that needs it reached its limit", () => {
+    const deploy: SnapshotStep = {
+      id: "ship",
+      kind: "ask",
+      notify: null,
+      foreach: null,
+      question: "Ship ${{ steps.check.outputs.url }}?",
+      fields: [],
+      transition: "goes-on",
+      outputs: null,
+      route: {
+        answer: null,
+        max: 1,
+        next: {
+          kind: "table",
+          edges: [
+            { answer: "ok", to: { kind: "below" } },
+            { answer: "failed", to: { kind: "step", id: "plan" } },
+          ],
+        },
+      },
+    };
+    const run = onScript(deploy);
+    const ended = { nextSessionId: null, outputs: {}, at: ENDED };
+    run.scriptEnded({ ...ended, seq: 1, status: "success" });
+    run.answered({
+      seq: 2,
+      answer: "failed",
+      fields: {},
+      answerer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+      },
+      nextSessionId: "session-3",
+      at: ENDED,
+    });
+    run.advance({ fromSeq: 3, nextSessionId: null, at: ENDED });
+    run.scriptEnded({ ...ended, seq: 4, status: "failed" });
+
+    run.skip({ seq: 4, nextSessionId: null, at: LATER });
+
+    expect(run.currentStep()).toMatchObject({ seq: 5, status: "failed" });
+    expect(run.path().stop()).toEqual({ kind: "needs", steps: ["check"] });
+  });
+
   it("marks a script step left running by an app that stopped as interrupted, and never runs it again by itself", () => {
     const run = onScript(skill("ship"));
 

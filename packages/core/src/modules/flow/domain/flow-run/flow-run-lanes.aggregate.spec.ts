@@ -221,6 +221,29 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.status).toBe("running");
   });
 
+  it("names no session for a lane that could not start, since none was created", () => {
+    const run = launchedIn("s-plan", [PLAN, DRAFTS, PICK_DRAFTS, SHIP]);
+    run.advance({ fromSeq: 0, nextSessionId: null, at: LATER });
+
+    run.variantsReady({
+      seq: 1,
+      outcome: {
+        kind: "lanes",
+        commit: "c0",
+        failed: [{ index: 0, reason: "No worktree." }],
+      },
+      nextSessionId: null,
+      laneSessionIds: ["s-api", "s-web"],
+      at: LATER,
+    });
+
+    expect(run.stepAt(2)).toMatchObject({ status: "failed", sessionId: null });
+    expect(run.stepAt(3)).toMatchObject({
+      status: "running",
+      sessionId: "s-web",
+    });
+  });
+
   it("ends a lane without starting another, accepts a command on any live lane and ignores one on a lane that ended or a seq that is not live", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
@@ -559,6 +582,28 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(run.steps.every(({ endedAt }) => endedAt !== null)).toBe(true);
   });
 
+  it.each([
+    { why: "too many lanes", items: "1\n2\n3\n4\n5\n6\n7" },
+    { why: "two lanes of one name", items: "api\napi" },
+  ])("stops again on Retry, with the reason, on $why", ({ items }) => {
+    const run = launched(SHIP, { ...PARTS, foreach: items }, PICK);
+    run.scriptEnded({
+      seq: 0,
+      status: "success",
+      outputs: {},
+      nextSessionId: null,
+      at: LATER,
+    });
+    const reason = run.stepAt(1)?.failure ?? null;
+    expect(reason).not.toBeNull();
+
+    run.rerun({ seq: 1, sessionId: null, at: LATER });
+
+    expect(run.status).toBe("waiting");
+    expect(run.variantRequest()).toBeNull();
+    expect(run.stepAt(1)).toMatchObject({ status: "failed", failure: reason });
+  });
+
   it("closes its lanes when the run ends before a step joins them, and not before", () => {
     const run = launched(PARTS, PICK, SHIP);
     ready(run);
@@ -571,7 +616,185 @@ describe("FlowRunAggregate, the own lanes of a foreach: step", () => {
     expect(launched(SHIP).closingLanes()).toEqual([]);
   });
 
+  it("cancels every lane still running on Stop, and keeps the status of the ones that ended", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 3 });
+
+    run.cancel(LATER);
+
+    expect(statuses(run)).toEqual([
+      [0, "canceled"],
+      [1, "canceled"],
+      [2, "canceled"],
+      [3, "success"],
+    ]);
+  });
+
+  it("interrupts only the lanes that ran when the app starts again, and Retry plays only them", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    ended(run, { seq: 3 });
+
+    run.interrupt(LATER);
+
+    expect(statuses(run)).toEqual([
+      [0, "interrupted"],
+      [1, "interrupted"],
+      [2, "interrupted"],
+      [3, "success"],
+    ]);
+
+    run.rerun({ seq: 0, sessionId: null, at: LATER });
+
+    expect(run.runningLanes().map(({ seq }) => seq)).toEqual([1, 2]);
+  });
+
+  it("asks to set the lanes aside again on Retry when only that failed", () => {
+    const run = launched(PARTS, PICK, SHIP);
+    ready(run);
+    for (const seq of [1, 2, 3]) {
+      ended(run, { seq });
+    }
+    run.variantSetAside({
+      seq: 0,
+      outcome: { kind: "failed", reason: "No snapshot." },
+      nextSessionId: null,
+      at: LATER,
+    });
+    expect(run.path().stop()).toEqual({ kind: "failed" });
+
+    expect(run.rerun({ seq: 0, sessionId: null, at: LATER })?.seq).toBe(0);
+
+    expect(run.status).toBe("running");
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
+    expect(run.runningLanes()).toEqual([]);
+  });
+
+  it("holds a lane that ends without a required output, and sets the lanes aside once its value is entered", () => {
+    const run = launched(
+      {
+        ...PARTS,
+        foreach: "api\nweb",
+        outputs: [
+          {
+            key: "url",
+            type: "text",
+            required: true,
+            secret: false,
+            refresh: null,
+            show: false,
+          },
+        ],
+      },
+      PICK,
+      SHIP,
+    );
+    ready(run);
+    run.scriptEnded({
+      seq: 2,
+      status: "success",
+      outputs: { url: "it" },
+      nextSessionId: null,
+      at: LATER,
+    });
+
+    ended(run, { seq: 1 });
+
+    expect(run.heldFor(1)).toEqual(["url"]);
+    expect(run.status).toBe("waiting");
+    expect(run.variantRequest()).toBeNull();
+
+    expect(
+      run.entered({
+        seq: 1,
+        output: { key: "url", value: "it" },
+        nextSessionId: null,
+        at: LATER,
+      }),
+    ).toEqual({ kind: "recorded" });
+
+    expect(run.stepAt(1)?.status).toBe("success");
+    expect(run.variantPhase()).toStrictEqual({ kind: "setting-aside", seq: 0 });
+  });
+
   describe("of a skill step", () => {
+    it("runs again while the lanes are set aside after the last one waited, so nothing else starts", () => {
+      const run = draftsStarted();
+      for (const seq of [2, 3]) {
+        run.replyEnded({ seq, marker: false, at: LATER });
+      }
+      run.advance({ fromSeq: 2, nextSessionId: null, at: LATER });
+      expect(run.status).toBe("waiting");
+
+      run.advance({ fromSeq: 3, nextSessionId: null, at: LATER });
+
+      expect(run.variantPhase()?.kind).toBe("setting-aside");
+      expect(run.status).toBe("running");
+    });
+
+    it("hears the Next step of the last lane once, and never goes on past a lane still at work", () => {
+      const run = draftsStarted();
+      run.advance({ fromSeq: 3, nextSessionId: "s-next", at: LATER });
+
+      expect(
+        run.advance({ fromSeq: 3, nextSessionId: "s-next", at: LATER }),
+      ).toBeNull();
+
+      expect(run.steps).toHaveLength(4);
+      expect(run.liveSeqs()).toEqual([2]);
+    });
+
+    it("stays interrupted while a lane cut off waits for a Retry, whatever another lane says", () => {
+      const run = draftsStarted();
+      run.replyEnded({ seq: 2, marker: false, at: LATER });
+      run.interrupt(LATER);
+      expect(statuses(run).slice(2)).toEqual([
+        [2, "waiting"],
+        [3, "interrupted"],
+      ]);
+
+      run.workStarted({ seq: 2, at: LATER });
+      expect(run.status).toBe("running");
+      run.replyEnded({ seq: 2, marker: false, at: LATER });
+
+      expect(run.status).toBe("interrupted");
+    });
+
+    it("waits for the user, not running, when the lane cut off is skipped while the other one waits", () => {
+      const run = draftsStarted();
+      run.replyEnded({ seq: 2, marker: false, at: LATER });
+      run.interrupt(LATER);
+
+      run.skip({ seq: 3, nextSessionId: null, at: LATER });
+
+      expect(statuses(run).slice(2)).toEqual([
+        [2, "waiting"],
+        [3, "canceled"],
+      ]);
+      expect(run.status).toBe("waiting");
+    });
+
+    it("goes back to interrupted for the lane with no session once the one continued has ended", () => {
+      const run = draftsStarted();
+      run.laneSessionsNotCreated([3], LATER);
+      run.interrupt(LATER);
+
+      expect(run.continues({ seq: 2, at: LATER })).toMatchObject([{ seq: 2 }]);
+      expect(run.status).toBe("running");
+      run.advance({ fromSeq: 2, nextSessionId: null, at: LATER });
+
+      expect(run.status).toBe("interrupted");
+      expect(
+        run.rerun({
+          seq: 3,
+          sessionId: null,
+          laneSessionIds: ["s-api-2", "s-web-2"],
+          at: LATER,
+        }),
+      ).toMatchObject({ seq: 3, sessionId: "s-web-2" });
+    });
+
     it("opens a session of its own for every lane", () => {
       const run = draftsStarted();
 

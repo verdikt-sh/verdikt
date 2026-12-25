@@ -152,7 +152,7 @@ export class FlowRunNoticeService {
         }),
       );
     } else if (request.kind === "merging") {
-      const { seq, variantStep, start, lanes, laneSeqs } = request;
+      const { seq, variantStep, start, lanes, laneSeqs, attempt } = request;
       this.events.publish(
         new FlowMergeRequestedEvent({
           runId,
@@ -162,10 +162,11 @@ export class FlowRunNoticeService {
           start,
           lanes,
           laneSeqs,
+          attempt,
         }),
       );
     } else if (request.kind === "checking") {
-      const { seq, variantStep, start, lanes, laneSeqs } = request;
+      const { seq, variantStep, start, lanes, laneSeqs, attempt } = request;
       const { report, lane, leaves } = request;
       this.events.publish(
         new FlowMergeCheckEvent({
@@ -176,6 +177,7 @@ export class FlowRunNoticeService {
           start,
           lanes,
           laneSeqs,
+          attempt,
           report,
           lane,
           leaves,

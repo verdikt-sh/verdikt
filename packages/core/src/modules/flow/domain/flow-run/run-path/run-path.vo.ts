@@ -128,13 +128,17 @@ export class RunPathVO extends ValueObject<RunPathProps> {
     if (current === undefined || !this.isHeldOnRoute()) {
       return null;
     }
+    const needed =
+      current.status === "failed" ? this.skippedFor(current.seq) : [];
+    if (needed.length > 0) {
+      return { kind: "needs", steps: needed };
+    }
     const routed = this.routeOf(current.seq);
     if (routed.kind === "stop" && routed.stop.kind === "limit") {
       return routed.stop;
     }
     if (current.status === "failed") {
-      const steps = this.skippedFor(current.seq);
-      return steps.length === 0 ? { kind: "failed" } : { kind: "needs", steps };
+      return { kind: "failed" };
     }
     if (routed.kind === "stop") {
       return routed.stop;

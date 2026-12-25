@@ -975,6 +975,30 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     expect(await exists(added?.place.path ?? "")).toBe(false);
   });
 
+  it("removes a lane whose task's worktree folder was deleted by hand", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
+    const path = added?.place.path ?? "";
+    await rm(taskPath, { recursive: true, force: true });
+
+    await worktrees.removeLanes([added?.place.laneId ?? ""]);
+
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toEqual([]);
+    expect(await exists(path)).toBe(false);
+    expect(git(root, "worktree", "list")).not.toContain(".lanes");
+  });
+
+  it("removes a lane whose folder and task's worktree folder were both deleted by hand", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
+    await rm(`${taskPath}.lanes`, { recursive: true, force: true });
+    await rm(taskPath, { recursive: true, force: true });
+
+    await worktrees.removeLanes([added?.place.laneId ?? ""]);
+
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toEqual([]);
+  });
+
   it("removes the lanes a stopped host left being made, worktree and folder too, even when git still locks them, so the lanes can be added again", async () => {
     const lanes = bed.module.get<symbol, LaneWorktreeRepositoryPort>(
       LANE_WORKTREE_REPOSITORY,
@@ -1003,6 +1027,17 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     expect(git(root, "worktree", "list")).not.toContain(".lanes");
     const [again] = await worktrees.addLanes([lane(2, "parts-api")]);
     expect(again?.failure).toBeNull();
+  });
+
+  it("finds no lane for a step whose worktree git could not add", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    await worktrees.addLanes([
+      { ...lane(2, "parts-api"), commit: "0".repeat(40) },
+    ]);
+
+    await expect(
+      worktrees.laneAt({ taskId: TASK, runId: RUN, seq: 2 }),
+    ).resolves.toBeNull();
   });
 
   it("replaces the lane a step already has when it adds that lane again", async () => {
