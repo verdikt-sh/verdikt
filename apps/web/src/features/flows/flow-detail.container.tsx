@@ -13,6 +13,7 @@ import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
 import { FlowMenu } from "~/features/flows/components/flow-menu";
+import { FlowNotReady } from "~/features/flows/components/flow-not-ready";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
 import { LocalChangesCard } from "~/features/flows/components/local-changes";
@@ -110,6 +111,7 @@ function FlowReader({
           }
         />
       )}
+      {flow.notReadyIn.length > 0 && <FlowNotReady repos={flow.notReadyIn} />}
       <LocalChangesCard flow={flow} readOnly={readOnly} />
       {stepsShown && (
         <>

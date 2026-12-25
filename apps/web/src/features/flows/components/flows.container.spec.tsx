@@ -112,6 +112,7 @@ const SHIP_ENTRY: FlowEntry = {
     { label: "implement", path: null },
   ],
   extension: ".yaml",
+  notReadyIn: [],
   launchAsk: "text",
   inputs: [],
   onCheckout: false,
@@ -147,6 +148,7 @@ const GROUPS: FlowGroups = {
           inputCount: 0,
           chain: [{ label: "deploy", path: null }],
           extension: ".yaml",
+          notReadyIn: [],
           launchAsk: "text",
           inputs: [],
           onCheckout: false,
@@ -180,6 +182,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
   deletable: false,
+  notReadyIn: [],
   localChanges: null,
   inputs: [],
   steps: [
@@ -737,6 +740,7 @@ const LOCAL_SHIP: FlowDetail = {
   local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
   deletable: false,
+  notReadyIn: [],
   localChanges: {
     files: [
       {
@@ -1054,6 +1058,39 @@ it("says the flow is gone when no flow has its id", async () => {
   expect(
     await screen.findByText("This flow is no longer there."),
   ).toBeInTheDocument();
+});
+
+it("names the repositories a personal flow is not ready in, on its row and with the reason on its page", async () => {
+  const problem =
+    "Step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares.";
+  const notReadyIn = [
+    { repo: "billing", problem },
+    { repo: "docs", problem },
+  ];
+  host.groups.mockResolvedValue({
+    groups: GROUPS.groups.map((group) => ({
+      ...group,
+      flows: group.flows.map((flow) =>
+        flow.level === "personal"
+          ? { ...flow, launchable: true, problem: null, notReadyIn }
+          : flow,
+      ),
+    })),
+  });
+  host.get.mockResolvedValue({ ...SHIP, notReadyIn });
+  renderAt("/flows");
+
+  const personal = await screen.findByRole("region", { name: /^Personal/u });
+  const row = rowOf(personal, "/solo");
+  expect(row).toHaveTextContent("Not ready in billing, docs");
+  fireEvent.click(row);
+
+  const repos = await screen.findByRole("list", { name: "Not ready in" });
+  expect(
+    within(repos)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([`Not ready in billing${problem}`, `Not ready in docs${problem}`]);
 });
 
 it("offers no new task with a flow that cannot start", async () => {

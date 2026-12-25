@@ -153,6 +153,7 @@ const SHIP_SUMMARY: FlowSummary = {
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
   deletable: false,
+  notReadyIn: [],
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -201,6 +202,7 @@ const MY_SHIP_SUMMARY: FlowSummary = {
 const MY_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   ...MY_SHIP_SUMMARY,
   source: null,
   label: "Personal",
@@ -287,6 +289,7 @@ function openNewTask({
               { label: "build", path: null },
             ],
             extension: ".yaml",
+            notReadyIn: [],
           },
         ],
       },
@@ -489,6 +492,7 @@ if (PLAN === undefined || BUILD === undefined) throw new Error("no steps");
 const TEXT_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   launchAsk: "text",
   inputs: [],
   steps: [{ ...PLAN, takesLaunchText: true }, BUILD],
@@ -1075,6 +1079,7 @@ const LOCAL = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   local: LOCAL,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: {
@@ -1325,6 +1330,7 @@ it("does not continue on ↵ with a local copy that cannot start", async () => {
     detail: {
       ...LOCAL_SHIP,
       deletable: false,
+      notReadyIn: [],
       localChanges: { ...localChanges, problem: "Step 2 is broken." },
     },
     at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
@@ -1564,6 +1570,19 @@ it("says a personal flow of the same name replaces a project flow, and launches 
   fireEvent.change(screen.getByLabelText(/^Goal/u), {
     target: { value: "Fix the login" },
   });
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
+it("says why a personal flow is not ready in the repository chosen, and launches nothing there", async () => {
+  const problem =
+    "Step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares.";
+  openNewTask({
+    flows: [{ ...MY_SHIP_SUMMARY, launchable: false, problem }],
+    at: `/new-task?flow=${encodeURIComponent(MY_SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+
+  expect(await within(form).findByRole("alert")).toHaveTextContent(problem);
   expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
 });
 

@@ -25,7 +25,6 @@ import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/
 type OnThisComputer = Pick<FlowEntryResponseDto, "local" | "deletedLocally">;
 
 interface FlowsOnThisComputer {
-  flows: readonly Flow[];
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
 }
@@ -83,7 +82,7 @@ export class FlowEntryService {
   public entryOf(
     { ref, file, definition, problem }: Flow,
     { local, deletedLocally }: OnThisComputer,
-  ): FlowEntryResponseDto {
+  ): Omit<FlowEntryResponseDto, "notReadyIn"> {
     const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
     const steps = ofFile ? [] : (definition?.steps ?? []);
     const inputs = ofFile ? [] : (definition?.inputs ?? []);
@@ -123,18 +122,9 @@ export class FlowEntryService {
     };
   }
 
-  public entriesOf({
-    flows,
-    ...read
-  }: FlowsOnThisComputer): FlowEntryResponseDto[] {
-    return flows.map((flow) =>
-      this.entryOf(flow, this.onThisComputer(flow, read)),
-    );
-  }
-
   public onThisComputer(
     flow: Flow,
-    { locals, deleted }: Omit<FlowsOnThisComputer, "flows">,
+    { locals, deleted }: FlowsOnThisComputer,
   ): OnThisComputer {
     return {
       local: this.localCopyOf(flow, locals.get(flow.ref.name) ?? null),

@@ -99,6 +99,7 @@ import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merg
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
+import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
@@ -251,6 +252,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowFolderWatchService,
     FlowFolderReadService,
     FlowPlaceService,
+    FlowReadinessService,
     FlowCatalogService,
     FlowLocalChangesService,
     FlowLocalFilesService,

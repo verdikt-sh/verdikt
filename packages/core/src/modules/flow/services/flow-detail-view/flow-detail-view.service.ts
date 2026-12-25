@@ -50,7 +50,10 @@ export class FlowDetailViewService {
     servers,
     file,
     ...found
-  }: ShownFlow): Omit<FlowDetailResponseDto, "localChanges" | "deletable"> {
+  }: ShownFlow): Omit<
+    FlowDetailResponseDto,
+    "localChanges" | "deletable" | "notReadyIn"
+  > {
     const { place, flow } = found;
     const known = new Set(skills.map((skill) => skill.name));
     const descriptions = new Map(

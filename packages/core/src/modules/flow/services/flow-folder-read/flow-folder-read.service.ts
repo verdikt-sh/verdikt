@@ -39,12 +39,26 @@ import {
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
 
+export interface RepoSources {
+  repoPath: string;
+  label: string;
+  skills: Skill[];
+  servers: McpDeclarations;
+}
+
+export interface FlowsInRepo {
+  repoPath: string;
+  label: string;
+  flows: Flow[];
+}
+
 export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
   skillFolders: readonly string[];
+  byRepo: readonly FlowsInRepo[];
 }
 
 interface NamesBefore {
@@ -69,6 +83,7 @@ export interface FlowFolder {
   servers: McpDeclarations;
   base: RepoBase | null;
   uncommitted: boolean;
+  repos: readonly RepoSources[];
 }
 
 interface FlowSkillsInput {
@@ -140,6 +155,17 @@ export class FlowFolderReadService {
         locals: NO_LOCALS,
         deleted: new Set(),
         skillFolders: [],
+        byRepo: input.repos.map(({ repoPath, label, ...offered }) => ({
+          repoPath,
+          label,
+          flows: this.resolution.inFolder({
+            ...sources,
+            files: workingTree,
+            skills: offered.skills.map((skill) => skill.name),
+            scripts: inWorkingTree,
+            servers: offered.servers,
+          }),
+        })),
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
@@ -192,6 +218,7 @@ export class FlowFolderReadService {
       locals: await this.checkedOut({ root: input.repoPath, locals, outdated }),
       deleted,
       skillFolders: skillsRun.folders,
+      byRepo: [],
     };
   }
 
@@ -217,6 +244,7 @@ export class FlowFolderReadService {
       locals: NO_LOCALS,
       deleted: new Set(),
       skillFolders: [],
+      byRepo: [],
     };
   }
 

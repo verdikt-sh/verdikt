@@ -12,6 +12,7 @@ import {
   PROJECT_FLOWS_SHOWN,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { RepoSources } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -44,6 +45,7 @@ export interface Place {
   servers: McpDeclarations;
   base: RepoBase | null;
   uncommitted: boolean;
+  repos: readonly RepoSources[];
 }
 
 export interface RepoStart {
@@ -188,6 +190,7 @@ export class FlowPlaceService {
       ]),
       base: bases[index] ?? null,
       uncommitted: read[index]?.uncommitted ?? true,
+      repos: [],
     }));
     return [
       ...projects,
@@ -202,6 +205,18 @@ export class FlowPlaceService {
         servers: this.mcp.merged([personalServers, ...serversByRepo]),
         base: null,
         uncommitted: true,
+        repos: projects.flatMap(({ repoPath, label, skills, servers }) =>
+          repoPath === null
+            ? []
+            : [
+                {
+                  repoPath,
+                  label,
+                  skills: this.skills.unique([...skills, ...personal]),
+                  servers,
+                },
+              ],
+        ),
       },
     ];
   }

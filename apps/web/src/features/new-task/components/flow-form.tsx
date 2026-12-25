@@ -214,6 +214,12 @@ function problemOf({
   if (known === null) {
     return null;
   }
+  if (known.level === "personal") {
+    const here = chosen.flows.flows.find(({ id }) => id === known.id);
+    if (here !== undefined) {
+      return here.problem;
+    }
+  }
   const own = flow === null ? known.problem : launchProblemOf(flow, from);
   return own ?? repoProblemOf(known, chosen);
 }

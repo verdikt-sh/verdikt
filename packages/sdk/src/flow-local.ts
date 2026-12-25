@@ -235,3 +235,14 @@ export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;
+
+export const notReadyInSchema = z.strictObject({
+  repo: z.string(),
+  problem: z.string(),
+});
+
+export type NotReadyIn = z.infer<typeof notReadyInSchema>;
+
+export const flowIdInputSchema = z.object({ id: z.string().min(1) });
+
+export type FlowIdInput = z.infer<typeof flowIdInputSchema>;

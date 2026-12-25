@@ -149,6 +149,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
   deletable: false,
+  notReadyIn: [],
   localChanges: {
     files: [
       {

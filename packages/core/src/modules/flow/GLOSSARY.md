@@ -446,6 +446,10 @@ _Avoid_: origin, flow location
 Said of a flow whose file the format accepts and whose every step is a skill the repo offers or a script its folder holds, and whose every MCP server a skill step names is declared where the flow can see it, every agent a skill step names having the capabilities its step asks of it, so its token starts it; a flow that is not stays listed with its flow problem.
 _Avoid_: runnable, valid, enabled
 
+**Not ready in**:
+The connected repos a launchable personal flow cannot start in, each with its flow problem there, such as an MCP server or a skill that repo lacks. A personal flow no repo can start is not launchable at all (ADR-0268).
+_Avoid_: partly launchable, unavailable in
+
 **Flow problem**:
 Why a flow is not launchable and, when the fault lies in its file, where in the file it lies, or both files when a folder holds its `.yaml` and its `.yml` file (ADR-0165, ADR-0173).
 _Avoid_: error, flow error, validation error

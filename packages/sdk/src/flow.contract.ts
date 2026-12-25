@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   createFlowFileInputSchema,
   flowFileCreatedSchema,
+  flowIdInputSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
@@ -15,6 +16,7 @@ import {
   localDiscardedSchema,
   prepareFlowInputSchema,
   flowLevelSchema,
+  notReadyInSchema,
   offeredFlowLevelSchema,
   runAgainInputSchema,
   runAgainPreviewSchema,
@@ -265,6 +267,7 @@ export const flowEntrySchema = flowSummarySchema.extend({
     z.strictObject({ label: z.string(), path: z.string().nullable() }),
   ),
   extension: flowFileExtensionSchema,
+  notReadyIn: z.array(notReadyInSchema),
 });
 
 export const flowGroupSchema = z.strictObject({
@@ -278,8 +281,6 @@ export const flowGroupSchema = z.strictObject({
 export const flowGroupsSchema = z.strictObject({
   groups: z.array(flowGroupSchema),
 });
-
-export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
 export const getFlowInputSchema = startAskSchema.extend({
   id: z.string().min(1),
@@ -296,6 +297,7 @@ export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
   deletable: z.boolean(),
+  notReadyIn: z.array(notReadyInSchema),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -468,7 +470,6 @@ export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
 export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
 export type FlowGroup = z.infer<typeof flowGroupSchema>;
-export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
 export type GetFlowInput = z.infer<typeof getFlowInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;

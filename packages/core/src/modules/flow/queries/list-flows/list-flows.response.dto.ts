@@ -30,6 +30,11 @@ export interface FlowInputResponseDto {
   budget: Budget | null;
 }
 
+export interface NotReadyInResponseDto {
+  repo: string;
+  problem: string;
+}
+
 export interface FlowSummaryResponseDto {
   id: string;
   token: string;

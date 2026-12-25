@@ -102,6 +102,7 @@ describe("ListFlowGroupsQuery", () => {
           "Line 4: step 2 calls /open-pr, a skill this repo does not have.",
         local: null,
         deletedLocally: false,
+        notReadyIn: [],
       },
     ]);
     expect(groups[0]?.flows[0]).toMatchObject({

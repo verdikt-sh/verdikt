@@ -188,7 +188,7 @@ A server has a `url:` or a `command:`, not both. A `url:` is `https://`, or `htt
 
 The declarations are frozen with the run: editing an `mcp.yaml` does not change a run under way. A local server runs in the task's worktree while the step's session needs it, and stops with the step. The agent reaches every server through Verdikt, so it never gets a server's secrets or your sign-in.
 
-A step that names a server no file declares keeps the flow listed with its problem, `Step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.`, and it cannot start. Only a `skill:` step takes `mcp:`, and only Claude can use MCP servers for now.
+A step that names a server no file declares keeps the flow listed with its problem, `Step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.`, and it cannot start. Only a `skill:` step takes `mcp:`, and only Claude can use MCP servers for now. A personal flow may find its servers in one repo and not in another: the Flows page then says `Not ready in <repo>`, its page says why, and New task refuses it in that repo only.
 
 ## Inputs
 

@@ -405,6 +405,7 @@ const CHECKED: FlowSummary = {
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
   deletable: false,
+  notReadyIn: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
