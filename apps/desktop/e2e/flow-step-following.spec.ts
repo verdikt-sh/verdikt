@@ -23,12 +23,16 @@ import {
   addGitRepository,
   openNewTask,
   openTaskView,
+  openTaskWork,
   prompt,
 } from "./new-task-screen.js";
 import {
   commitAll,
+  launchLog,
   repoWithoutLaunch,
   type ScriptRepo,
+  trustDialog,
+  writeLaunch,
 } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
 import { claudeStarts, sessionTerminal } from "./session-screen.js";
@@ -61,6 +65,32 @@ steps:
     id: slow
   - run: ./scripts/after.sh
     id: after
+`,
+  alone: `description: Run one script that waits
+steps:
+  - run: ./scripts/wait.sh
+    id: slow
+`,
+  split: `description: Run a sub-flow that starts on variants
+steps:
+  - flow: /counted
+    id: child
+  - run: ./scripts/after.sh
+    id: after
+`,
+  counted: `description: Count each variant, then keep one
+version: 2
+steps:
+  - run: ./scripts/count.sh
+    id: parts
+    workspace: own
+    foreach: |
+      api
+      ui
+  - choose: \${{ steps.parts.outputs }}
+    id: pick
+    ask: Which part goes on?
+    merge: winner
 `,
   agent: `description: Let an agent work between two scripts
 steps:
@@ -114,6 +144,12 @@ echo "$VERDIKT_VARIANT" > "$VERDIKT_VARIANT.txt"
 "$VERDIKT_COMMAND" output note=built
 `;
 
+const COUNT = `#!/bin/sh
+echo "variant:$VERDIKT_VARIANT" >> "$HOME/played"
+echo "$VERDIKT_VARIANT" > "part-$VERDIKT_VARIANT.txt"
+"$VERDIKT_COMMAND" output note=built
+`;
+
 type Place = {
   home: ReturnType<typeof prepareTestHome>;
   root: string;
@@ -156,6 +192,7 @@ echo "HELLO"`;
     ["after.sh", playedScript("after")],
     ["last.sh", playedScript("last")],
     ["part.sh", PART],
+    ["count.sh", COUNT],
   ] as const) {
     writeFileSync(join(verdikt, "scripts", name), body, { mode: 0o755 });
   }
@@ -340,6 +377,10 @@ for (const delayMs of QUIT_DELAYS_MS) {
         await shot(page, "run-paused");
         await page.getByRole("button", { name: "Resume" }).first().click();
         await expect(runRow(page)).toContainText("done");
+        await expect(stepRow(page, /^last/u)).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
         await shot(page, "run-resumed");
         expect(played(place)).toEqual(["after", "last"]);
       },
@@ -404,6 +445,69 @@ test("the page goes on to the next step of the flow when the sub-flow it shows e
       await sleep(1500);
       expect(page.url()).toBe(shown);
       await shot(page, "sub-flow-reopened");
+    },
+    { home: place.home },
+  );
+});
+
+test("a sub-flow that starts on variants runs its script once per variant, and never outside one", async () => {
+  const place = preparePlace();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await launch(app, page, { root: place.root, flow: "split" });
+      await expect(choiceCard(page)).toContainText("Which part goes on?");
+      await shot(page, "sub-flow-variants");
+      expect(played(place).toSorted()).toEqual(["variant:api", "variant:ui"]);
+      await choiceCard(page).getByRole("radio", { name: "api" }).check();
+      await choiceCard(page).getByRole("button", { name: "Keep api" }).click();
+      await expect(runRow(page)).toContainText("done");
+      expect(played(place).toSorted()).toEqual([
+        "after",
+        "variant:api",
+        "variant:ui",
+      ]);
+    },
+    { home: place.home },
+  );
+});
+
+test("the page of a script step opened while launch.sh holds it back shows its log as soon as it starts", async () => {
+  const place = preparePlace();
+  const go = join(dirname(place.root), "launch-may-end");
+  writeLaunch(
+    place.root,
+    `#!/bin/sh\necho "getting ready"\nwhile [ ! -f '${go}' ]; do sleep 0.1; done\n`,
+  );
+  commitAll(place.root, "add launch.sh");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const taskId = await launch(app, page, {
+        root: place.root,
+        flow: "alone",
+      });
+      await openTaskWork(page, taskId);
+      await expect(trustDialog(page)).toContainText("Run launch.sh");
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect(launchLog(page)).toContainText("getting ready");
+      await stepRow(page, /^slow/u).getByRole("link").click();
+      await expect(page).toHaveURL(/\/runs\/[\w-]+\/steps\/0$/u);
+      const shown = page.url();
+      await sleep(1500);
+      await expect(page.getByText("waiting", { exact: true })).toHaveCount(0);
+      await shot(page, "script-held-back");
+
+      writeFileSync(go, "");
+      await expect(stepArea(page)).toContainText("waiting");
+      await shot(page, "script-log-live");
+      writeFileSync(place.gate, "");
+      await expect(stepArea(page)).toContainText("HELLO");
+      await expect(runRow(page)).toContainText("done");
+      expect(page.url()).toBe(shown);
+      await shot(page, "script-log-ended");
     },
     { home: place.home },
   );
