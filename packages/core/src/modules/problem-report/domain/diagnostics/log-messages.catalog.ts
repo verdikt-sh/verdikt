@@ -176,6 +176,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "process cleanup could not read the process table",
   "process cleanup stopped a leftover process",
   "process could not be confirmed gone",
+  "process escapees could not be looked for",
   "process input failed",
   "process registry could not be read",
   "process registry could not be written",
