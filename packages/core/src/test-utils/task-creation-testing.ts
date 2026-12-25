@@ -49,6 +49,10 @@ import {
   type CreateTaskSession,
 } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
+import {
+  PICKED_UP_TASK_REPOSITORY,
+  type PickedUpTaskRepositoryPort,
+} from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import {
@@ -75,6 +79,7 @@ import {
 } from "@repo/core/test-utils/organisation-plugin-testing";
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { vi } from "vitest";
 
 export { FAKE_GIT, FAKE_HEAD };
 
@@ -390,4 +395,11 @@ export function retryWorktree(
   taskId: string,
 ): Promise<void> {
   return commands.execute(new RetryWorktreeCommand({ taskId }));
+}
+
+export function refusePickedUpTurnOff(module: TestingModule): void {
+  vi.spyOn(
+    module.get<symbol, PickedUpTaskRepositoryPort>(PICKED_UP_TASK_REPOSITORY),
+    "turnOff",
+  ).mockRejectedValue(new Error("boom"));
 }

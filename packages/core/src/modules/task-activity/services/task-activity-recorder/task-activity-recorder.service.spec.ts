@@ -423,9 +423,11 @@ describe("TaskActivityRecorderService", () => {
       bed.refuse(broken);
 
       bed.recorder.onApplicationBootstrap();
-      await pass(0);
+      await vi.waitFor(async () => {
+        await pass(0);
+        expect(bed.saves).toHaveLength(MANY.length - 1);
+      });
 
-      expect(bed.saves).toHaveLength(MANY.length - 1);
       expect(bed.warned()).toEqual([
         ["the activity of a task could not be recorded", broken],
       ]);

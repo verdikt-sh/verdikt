@@ -12,12 +12,13 @@ import {
   type StartOptions,
 } from "@repo/core/test-utils/start-testing";
 import { HostModule } from "@repo/host/host.module";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const FEW = 10;
 const MANY = 200;
 const ADDED = (MANY - FEW) * 2;
 const AT_MOST_PER_TASK = 0.2;
+const SETTLES = { timeout: 30_000 };
 const TOLD_TOGETHER = /"(?:picked_up_task|preference|task_activity)"/u;
 
 function host(filename: string): StartOptions {
@@ -105,20 +106,26 @@ describe("a start with many tasks", { timeout: 60_000 }, () => {
     await cut.close();
     const recorded = activitiesIn(filename).length;
 
-    await queriesOfStart(host(filename));
+    const next = await startOn(host(filename));
 
     expect(recorded).toBeLessThan(MANY * 2);
-    expect(activitiesIn(filename)).toEqual(
-      Array.from({ length: MANY * 2 }, () => ({ sessions: 1, deleted: 0 })),
-    );
+    await vi.waitFor(() => {
+      expect(activitiesIn(filename)).toEqual(
+        Array.from({ length: MANY * 2 }, () => ({ sessions: 1, deleted: 0 })),
+      );
+    }, SETTLES);
+    await next.close();
   });
 
   it("keeps the activity of every other task when one cannot be written", async () => {
     const start = await seeded({ tasks: FEW });
     refuseOneActivity(start.filename);
 
-    await queriesOfStart(start);
+    const app = await startOn(start);
 
-    expect(activitiesIn(start.filename)).toHaveLength(FEW * 2 - 1);
+    await vi.waitFor(() => {
+      expect(activitiesIn(start.filename)).toHaveLength(FEW * 2 - 1);
+    }, SETTLES);
+    await app.close();
   });
 });

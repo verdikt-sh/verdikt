@@ -266,6 +266,10 @@ export class TaskActivityRecorderService
         return;
       }
       for (const each of taskIds) {
+        await eventLoopTurn();
+        if (this.stop.signal.aborted) {
+          return;
+        }
         await this.recordBatch({ taskIds: [each], announced });
       }
     }

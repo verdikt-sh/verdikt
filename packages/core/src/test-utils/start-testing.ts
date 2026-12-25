@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 
 import type { DynamicModule } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -9,6 +10,7 @@ import { vi } from "vitest";
 
 const QUIET_MS = 1000;
 const POLL_MS = 50;
+const SETTLES_MS = 30_000;
 const AT = "2026-12-01T09:00:00.000Z";
 
 export interface StartOptions {
@@ -60,6 +62,14 @@ export async function queriesOfStart(
   try {
     const app = await startOn(options);
     const ready = countsOf(texts());
+    await vi.waitFor(
+      () => {
+        if (unrecordedIn(options.filename) > 0) {
+          throw new Error("some tasks have no activity yet");
+        }
+      },
+      { timeout: SETTLES_MS, interval: POLL_MS },
+    );
     let seen = -1;
     let quietSince = performance.now();
     while (performance.now() - quietSince < QUIET_MS) {
@@ -76,6 +86,21 @@ export async function queriesOfStart(
     return { ready, settled };
   } finally {
     prepared.mockRestore();
+  }
+}
+
+function unrecordedIn(filename: string): number {
+  const database = new DatabaseSync(filename, { readOnly: true });
+  try {
+    return Number(
+      database
+        .prepare(
+          "select count(*) as count from task where id not in (select id from task_activity)",
+        )
+        .get()?.count,
+    );
+  } finally {
+    database.close();
   }
 }
 

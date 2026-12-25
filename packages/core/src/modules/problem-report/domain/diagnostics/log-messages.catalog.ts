@@ -383,6 +383,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the teardown of a task left on could not be read",
   "the teardown of a task left on failed when Verdikt started",
   "the teardown of a task left on was stopped at its bound when Verdikt started",
+  "the turn off of a task left on could not be told",
   "the theme could not be announced",
   "the title of a refused task could not be read",
   "the tokens of a session stay uncounted",

@@ -66,7 +66,7 @@ function forgetActivitiesAndRefuseOne(userData: string, title: string): void {
   }
 }
 
-test("with 5000 tasks, some left on, the app opens with every task off, keeps answering, and ends on the same activity after a quit during the first start", async () => {
+test("with 5000 tasks, some left on, the app opens with every task off, keeps answering, and records every task after a quit right after its first answer", async () => {
   test.setTimeout(180_000);
   const userData = test.info().outputPath("user-data");
 

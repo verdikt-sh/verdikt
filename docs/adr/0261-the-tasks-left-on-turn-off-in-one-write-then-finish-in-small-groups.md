@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) turns off, before the page can read them, every task left on when Verdikt starts, each by a turn of its own and all at the same time. Each turn asks about a dozen queries, SQLite has one connection, and the host serves nothing until they are all done, so the window waits longer the more tasks were left on. This ADR replaces, in "When Verdikt starts, every task left on is turned off", how those turns are made. What the user reads does not change: every task reads Off from the first screen.
 
-**The state is kept first, a hundred tasks in one write.** `StartupTurnOffService` calls `TaskService.turnOffLeftOn` before the host is ready. A hundred that cannot be written are turned off one by one, and the one that fails is logged. It turns no session off, since `SessionService` turned every session off in one write of its own.
+**The state is kept first, a hundred tasks in one write.** `StartupTurnOffService` calls `TaskService.turnOffLeftOn` before the host is ready: one write for my own tasks, one for the picked-up ones. A hundred that cannot be written are turned off one by one, and the one that fails is logged. It turns no session off, since `SessionService` turned every session off in one write of its own.
 
 **Then each task is finished behind the start, ten at a time.** `TaskService.finishTurnOff` publishes the `TaskStateChangedEvent` of the task, which runs its `teardown`. The next ten wait until each `teardown` of these runs or is over, not until it ends, and the host serves the page in between.
 

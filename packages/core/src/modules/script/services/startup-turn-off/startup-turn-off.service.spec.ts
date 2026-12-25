@@ -22,6 +22,7 @@ import {
 } from "@repo/core/test-utils/script-testing";
 import {
   pickUpATask,
+  refusePickedUpTurnOff,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -233,6 +234,31 @@ describe("StartupTurnOffService", () => {
         level: "error",
         message: "a task left on could not be turned off when Verdikt started",
         fields: expect.objectContaining({ taskId: TASK }),
+      }),
+    );
+  });
+
+  it("finishes my tasks all the same when the picked-up ones cannot be turned off", async () => {
+    const repo = await first.addRepo({ root: "/code/widget" });
+    await pickUpATask(first, { taskId: OTHER, repoId: repo.id });
+    await first.module.close();
+    bed = await reopenScripts(first, { dialect: database(), init: false });
+    refusePickedUpTurnOff(bed.module);
+    const turnedOff: string[] = [];
+    bed.events.pipe(ofType(TaskStateChangedEvent)).subscribe((event) => {
+      turnedOff.push(event.taskId);
+    });
+
+    await bed.module.init();
+
+    await vi.waitFor(() => {
+      expect(turnedOff).toEqual([TASK]);
+    });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        message: "a task left on could not be turned off when Verdikt started",
+        fields: expect.objectContaining({ taskId: OTHER }),
       }),
     );
   });

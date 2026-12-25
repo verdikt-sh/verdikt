@@ -101,16 +101,23 @@ export class StartupTurnOffService
   }
 
   private async finishOne(taskId: string, since: Date): Promise<void> {
-    const logged = (error: unknown): void => {
-      this.logger.error("the teardown of a task left on could not be read", {
+    try {
+      await this.tasks.finishTurnOff(taskId);
+    } catch (error) {
+      this.logger.error("the turn off of a task left on could not be told", {
         taskId,
         err: error,
       });
-    };
-    await this.tasks.finishTurnOff(taskId).catch(logged);
+      return;
+    }
     await Promise.race([
       this.watch.underWay(scriptRunIdOf(taskId, "teardown")),
-      this.followTeardown(taskId, since).catch(logged),
+      this.followTeardown(taskId, since).catch((error: unknown) => {
+        this.logger.error("the teardown of a task left on could not be read", {
+          taskId,
+          err: error,
+        });
+      }),
     ]);
   }
 
