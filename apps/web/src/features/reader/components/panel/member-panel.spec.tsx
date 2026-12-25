@@ -363,7 +363,9 @@ it("lists the colleague's documents, the initial prompt among them, under the '+
   openPanel(onMemberTask(search({ doc: "plan.md" })));
   await screen.findByRole("heading", { level: 1, name: "The plan" });
 
-  fireEvent.click(within(row()).getByRole("button", { name: "Open a file" }));
+  fireEvent.click(
+    await within(row()).findByRole("button", { name: "Open a file" }),
+  );
 
   const popover = await screen.findByRole("dialog", {
     name: "Files of the task",
@@ -393,7 +395,9 @@ it("opens a colleague's document in the full page from its button", async () => 
   openPanel(onMemberTask(search({ doc: "plan.md" })));
   await screen.findByRole("heading", { level: 1, name: "The plan" });
 
-  fireEvent.click(within(row()).getByRole("button", { name: "Full page" }));
+  fireEvent.click(
+    await within(row()).findByRole("button", { name: "Full page" }),
+  );
 
   expect(
     await within(row()).findByRole("button", {
@@ -493,7 +497,9 @@ it("lists the documents of a colleague's task on no branch without a branch line
   });
   await screen.findByRole("heading", { level: 1, name: "The plan" });
 
-  fireEvent.click(within(row()).getByRole("button", { name: "Open a file" }));
+  fireEvent.click(
+    await within(row()).findByRole("button", { name: "Open a file" }),
+  );
 
   const popover = await screen.findByRole("dialog", {
     name: "Files of the task",
@@ -556,7 +562,9 @@ it("lists the documents of a task I picked up, the most recently written first, 
     expect.stringContaining("research.md"),
     expect.stringContaining("task.md"),
   ]);
-  expect(within(row()).getByText("me/sso-for-the-console")).toBeVisible();
+  expect(
+    await within(row()).findByText("me/sso-for-the-console"),
+  ).toBeVisible();
   expect(
     within(row()).getByRole("button", { name: "Copy branch name" }),
   ).toBeInTheDocument();
@@ -619,7 +627,9 @@ it("reads the tabs of a task I picked up from the team, read only, as its board 
   ).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
-  fireEvent.click(within(row()).getByRole("button", { name: "Open a file" }));
+  fireEvent.click(
+    await within(row()).findByRole("button", { name: "Open a file" }),
+  );
   const popover = await screen.findByRole("dialog", {
     name: "Files of the task",
   });

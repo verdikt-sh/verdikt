@@ -841,10 +841,11 @@ describe("server procedures over a message port", () => {
     const watchPokes = server.watchPokes.bind(server);
     const pullChanges = server.pullChanges.bind(server);
     let poked = false;
+    let pulled = false;
     let pulling = 0;
     return new Promise((resolve) => {
       const settleIfQuiet = () => {
-        if (poked && pulling === 0) resolve();
+        if (poked && pulled && pulling === 0) resolve();
       };
       vi.spyOn(server, "watchPokes").mockImplementation(({ orgId, listener }) =>
         watchPokes({
@@ -865,6 +866,7 @@ describe("server procedures over a message port", () => {
           return await pullChanges(input);
         } finally {
           pulling -= 1;
+          pulled = true;
           settleIfQuiet();
         }
       });

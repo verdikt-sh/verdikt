@@ -10,12 +10,13 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = documentTaskId(1);
 const PICKED_UP_ID = documentTaskId(2);
 const SLUG = "fix-the-login";
 const FOLDER = `.verdikt/tasks/${SLUG}`;
+const WRITTEN_AT = new Date("2026-11-01T08:00:00.000Z");
 
 describe("DeleteDocumentCommandHandler", () => {
   let bed: DocumentBed;
@@ -34,6 +35,7 @@ describe("DeleteDocumentCommandHandler", () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: WRITTEN_AT });
     bed = await bootDocuments();
     await bed.createTask({ index: 1, title: "Fix the login" });
     write(`${bed.taskFolderOf(SLUG)}/draft.md`);
@@ -41,6 +43,7 @@ describe("DeleteDocumentCommandHandler", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await bed.module.close();
   });
 

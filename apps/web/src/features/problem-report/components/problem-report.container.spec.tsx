@@ -39,6 +39,8 @@ import { preferencesShowing } from "~/__tests__/server-state";
 import { ProblemReportContainer } from "~/features/problem-report/problem-report.container";
 import { askProblemReport } from "~/lib/problem-report-ask";
 
+await import("~/features/problem-report/components/report-flow");
+
 const SESSION = "0196a3c0-0000-7000-8000-000000000002";
 
 const OTHER_SESSION = "0196a3c0-0000-7000-8000-000000000003";

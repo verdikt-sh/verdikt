@@ -94,16 +94,25 @@ function chunksOf(file: Uint8Array): Chunk[] {
   return chunks;
 }
 
+async function namesIn(folder: string): Promise<string[]> {
+  try {
+    return await readdir(folder);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
 async function blobsOf(copyId: string): Promise<string[]> {
   const root = joinPath(testBlobDir(), "conversations");
   const organizations = await readdir(root);
   const folders = await Promise.all(
     organizations.map(async (organization) =>
-      (await readdir(joinPath(root, organization))).includes(copyId)
-        ? (await readdir(joinPath(root, organization, copyId)))
-            .filter((name) => !name.endsWith(".tmp"))
-            .map((name) => joinPath(root, organization, copyId, name))
-        : [],
+      (await namesIn(joinPath(root, organization, copyId)))
+        .filter((name) => !name.endsWith(".tmp"))
+        .map((name) => joinPath(root, organization, copyId, name)),
     ),
   );
   return folders

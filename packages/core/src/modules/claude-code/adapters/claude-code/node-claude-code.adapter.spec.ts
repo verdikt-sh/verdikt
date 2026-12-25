@@ -115,12 +115,9 @@ describe("NodeClaudeCodeAdapter's probe, on real processes", () => {
   }
 
   async function nothingLeft(): Promise<void> {
-    await vi.waitFor(
-      () => {
-        expect(bed.service.isOwnerLive(PROBE_OWNER)).toBe(false);
-      },
-      { timeout: 5000 },
-    );
+    await vi.waitFor(() => {
+      expect(bed.service.isOwnerLive(PROBE_OWNER)).toBe(false);
+    });
   }
 
   it("starts claude with the probe's exact arguments, from /, and leaves nothing on record", async () => {
@@ -136,7 +133,7 @@ describe("NodeClaudeCodeAdapter's probe, on real processes", () => {
   it("answers nothing once claude writes more than 1 MiB, without waiting for its time", async () => {
     const path = await claude(
       "/usr/bin/head -c 1100000 /dev/zero | /usr/bin/tr '\\0' 'x'",
-      "/bin/sleep 30",
+      "/bin/sleep 300",
     );
 
     await expect(probe(path, PAST_THE_TEST_TIMEOUT_MS)).resolves.toBeNull();
@@ -150,7 +147,7 @@ describe("NodeClaudeCodeAdapter's probe, on real processes", () => {
   });
 
   it("answers nothing from a claude that never answers in time, and reaps it", async () => {
-    const path = await claude("/bin/sleep 30");
+    const path = await claude("/bin/sleep 300");
     const began = performance.now();
 
     await expect(probe(path, 300)).resolves.toBeNull();
@@ -192,7 +189,7 @@ describe("NodeClaudeCodeAdapter's probe, on real processes", () => {
   });
 
   it("answers at once, and reaps a claude still running 2 s after its input closed", async () => {
-    const path = await claude(ANSWERS, "/bin/sleep 30");
+    const path = await claude(ANSWERS, "/bin/sleep 300");
     const began = performance.now();
 
     await expect(probe(path)).resolves.toEqual(OPUS_LISTING);
@@ -266,12 +263,9 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
   }
 
   async function nothingLeft(): Promise<void> {
-    await vi.waitFor(
-      () => {
-        expect(bed.service.isOwnerLive(PRINT_OWNER)).toBe(false);
-      },
-      { timeout: 5000 },
-    );
+    await vi.waitFor(() => {
+      expect(bed.service.isOwnerLive(PRINT_OWNER)).toBe(false);
+    });
   }
 
   it("asks claude once, from /, with the exact flags, the prompt on its input, its entrypoint set, the user's memory files left out and the request's answer language in place of theirs, and answers what it printed", async () => {
@@ -360,7 +354,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
   });
 
   it("answers nothing from a claude that never answers in time, and reaps it", async () => {
-    const path = await claude("/bin/sleep 30");
+    const path = await claude("/bin/sleep 300");
     const began = performance.now();
 
     await expect(print(path, 300)).resolves.toBeNull();
@@ -372,7 +366,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
   it("answers nothing once claude writes more than it may, without waiting for its time, and reaps it", async () => {
     const path = await claude(
       "/usr/bin/head -c 5000 /dev/zero | /usr/bin/tr '\\0' 'x'",
-      "/bin/sleep 30",
+      "/bin/sleep 300",
     );
 
     await expect(print(path, PAST_THE_TEST_TIMEOUT_MS)).resolves.toBeNull();
@@ -437,7 +431,7 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
   });
 
   it("kills a print cancelled while it runs, and starts none already cancelled", async () => {
-    const path = await claude("/bin/sleep 30");
+    const path = await claude("/bin/sleep 300");
     const caller = new AbortController();
     const request = { ...REQUEST, signal: caller.signal };
     const printed = adapter.printed(path, request);

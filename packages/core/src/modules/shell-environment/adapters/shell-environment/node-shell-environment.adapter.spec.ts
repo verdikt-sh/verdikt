@@ -387,7 +387,9 @@ exit 7
     abort.abort();
 
     expect(expectFailure(await reading).reason).toBe("stopped");
-    expect(isAlive(Number(readFileSync(pids, "utf8").trim()))).toBe(false);
+    await vi.waitFor(() => {
+      expect(isAlive(Number(readFileSync(pids, "utf8").trim()))).toBe(false);
+    });
   });
 
   it("stops a shell that prints without end", async () => {

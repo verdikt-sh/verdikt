@@ -1,6 +1,12 @@
 import { ORPCError } from "@orpc/client";
 import { failedRequestOf, tracingRequests } from "@repo/sdk/exception-codes";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "~/components/ui/sonner";
@@ -157,8 +163,12 @@ it("says again a refusal of the retry that Try again ran, though Try again close
   });
   notifySaveRefused(null, retry);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  const refused = toastSaying(NOT_SAVED);
+  fireEvent.click(tryAgain);
+  await waitFor(() => {
+    expect(refused).not.toBeInTheDocument();
+  });
 
   expect(retry).toHaveBeenCalledOnce();
   expect(toastSaying(NOT_SAVED)).toHaveAttribute("data-removed", "false");
