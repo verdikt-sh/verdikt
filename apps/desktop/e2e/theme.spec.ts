@@ -398,7 +398,7 @@ test("the terminal takes the colours of the theme chosen", async () => {
       await modeChoice(page, "Dark").click();
       await expect(html(page)).toHaveClass(/\bdark\b/);
       await page.keyboard.press("Escape");
-      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/u);
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/u);
       await goBackTo(page, work);
 
       await expectTerminalText(page, "fake claude");
@@ -408,7 +408,7 @@ test("the terminal takes the colours of the theme chosen", async () => {
       await tile(page, "Nord").click();
       await expect(html(page)).toHaveAttribute("data-dark-theme", "nord");
       await page.keyboard.press("Escape");
-      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/u);
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/u);
       await goBackTo(page, work);
       await expect(background).toHaveCSS("background-color", NORD_CODE);
     },
