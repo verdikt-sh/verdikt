@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { renderAt } from "~/__tests__/render-at";
 import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 
@@ -77,11 +78,11 @@ function openOrganization(): void {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <OrganizationContainer upload={null} setUp={null} />
-    </QueryClientProvider>,
-  );
+  renderAt({
+    path: "/settings/organization",
+    queryClient,
+    screen: <OrganizationContainer upload={null} />,
+  });
 }
 
 async function askToDisconnect(): Promise<HTMLElement> {
@@ -117,9 +118,12 @@ it.each([
     host.syncStatus.mockResolvedValue({ status, next: 1 });
     openOrganization();
 
-    const card = await screen.findByRole("group", { name: "Disconnect" });
+    const last = await screen.findByRole("region", { name: "Join or leave" });
 
-    expect(screen.getAllByRole("group").at(-1)).toBe(card);
+    expect(screen.getAllByRole("region").at(-1)).toBe(last);
+    expect(
+      within(last).getByRole("button", { name: "Disconnect" }),
+    ).toBeEnabled();
   },
 );
 
@@ -137,9 +141,7 @@ it("gives the tasks back to Personal on ⌘↵, closes the dialog, says so and s
   });
   expect(host.disconnect).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("heading", { name: "Connect with an existing account" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
 });
 
 it("says in the dialog what comes back to Personal and what leaves this device", async () => {
@@ -172,7 +174,7 @@ it("closes the dialog and says what failed when the host cannot disconnect", asy
     expect(host.notify).toHaveBeenCalledWith("UNEXPECTED");
   });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Disconnect" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Disconnect" })).toBeEnabled();
 });
 
 it("asks nothing of the host when the dialog is cancelled", async () => {

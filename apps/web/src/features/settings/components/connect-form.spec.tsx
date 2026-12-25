@@ -32,9 +32,7 @@ function showForm(props: Props = {}) {
 it("asks for a server, an email and a password", () => {
   showForm();
 
-  expect(
-    screen.getByRole("heading", { name: "Connect with an existing account" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   expect(screen.getByLabelText("Server")).toHaveAttribute(
     "placeholder",
     "https://verdikt.your-company.com",
@@ -43,7 +41,7 @@ it("asks for a server, an email and a password", () => {
   expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
   expect(
     screen.getByText(
-      "Invited? Open the invitation link instead: it creates your password.",
+      "Disconnect at any time: your tasks come back to Personal.",
     ),
   ).toBeInTheDocument();
 });
@@ -123,11 +121,12 @@ it("says a refused sign-in under the email and the password, which it marks inva
     "aria-invalid",
     "true",
   );
+  expect(screen.getByLabelText("Email")).toHaveAccessibleDescription(text);
   expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(text);
   expect(screen.getByLabelText("Server")).not.toHaveAttribute("aria-invalid");
 });
 
-it("says a form error above its foot, and marks no field", () => {
+it("says a form error in its foot, and marks no field", () => {
   const text =
     "Verdikt can't keep your sign-in in the keychain, so it did not connect.";
   showForm({ error: { field: "form", text, offline: false } });

@@ -1,0 +1,42 @@
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+
+import { TooltipProvider } from "~/components/ui/tooltip";
+
+export function renderAt({
+  path,
+  queryClient,
+  screen,
+}: {
+  path: string;
+  queryClient: QueryClient;
+  screen: ReactNode;
+}): void {
+  const root = createRootRoute({ component: Outlet });
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: [path] }),
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path,
+        component: () => screen,
+      }),
+    ]),
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}

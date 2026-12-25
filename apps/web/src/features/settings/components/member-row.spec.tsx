@@ -2,6 +2,7 @@ import type { Member } from "@repo/sdk";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { MemberRow } from "~/features/settings/components/member-row";
 
 const THOMAS: Member = {
@@ -25,6 +26,7 @@ function renderRow(member = THOMAS) {
         onRemove={onRemove}
       />
     </ul>,
+    { wrapper: TooltipProvider },
   );
   return { onReset, onRemove };
 }
@@ -46,12 +48,26 @@ it("shows the member's avatar, name, email and role", () => {
 });
 
 it.each([
-  { who: "you", member: { ...THOMAS, you: true, role: "admin" as const } },
-  { who: "the owner", member: { ...THOMAS, role: "owner" as const } },
-])("has no menu for $who", ({ member }) => {
+  {
+    who: "you",
+    member: { ...THOMAS, you: true, role: "admin" as const },
+    why: "This is you. To leave on this device, disconnect below.",
+  },
+  {
+    who: "the owner",
+    member: { ...THOMAS, role: "owner" as const },
+    why: "An owner can't be changed from here.",
+  },
+])("says why $who cannot be changed, and opens no menu", ({ member, why }) => {
   renderRow(member);
 
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  const locked = screen.getByRole("button", {
+    name: `Actions for Thomas Petit: ${why}`,
+  });
+  expect(locked).toHaveAttribute("aria-disabled", "true");
+  fireEvent.keyDown(locked, { key: "Enter" });
+  fireEvent.click(locked);
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 
 it("says which row is you", () => {

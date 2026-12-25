@@ -1,14 +1,9 @@
 import { ORPCError } from "@orpc/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { renderAt } from "~/__tests__/render-at";
 import {
   NORTHWIND_ID,
   SHOWING_NORTHWIND,
@@ -165,14 +160,11 @@ function renderOrganization() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <OrganizationContainer
-        upload={<p>Upload slot</p>}
-        setUp={<p>Set up slot</p>}
-      />
-    </QueryClientProvider>,
-  );
+  renderAt({
+    path: "/settings/organization",
+    queryClient,
+    screen: <OrganizationContainer upload={<p>Upload slot</p>} />,
+  });
   return { queryClient };
 }
 
@@ -211,9 +203,7 @@ it("connects, then shows the connected view of the organisation it now shows", a
   await connectWith({ server: "verdikt.northwind.dev" });
 
   expect(
-    await screen.findByText(
-      "Your documents and comments are shared with this organization.",
-    ),
+    await screen.findByRole("heading", { level: 1, name: "Northwind" }),
   ).toBeInTheDocument();
   expect(host.connect).toHaveBeenCalledExactlyOnceWith({
     server: "verdikt.northwind.dev",
@@ -302,7 +292,7 @@ it.each([
   },
 );
 
-it("says the keychain refused above the form's foot", async () => {
+it("says the keychain refused in the form's foot", async () => {
   host.connect.mockRejectedValue(new ORPCError("SERVER.KEYCHAIN_UNAVAILABLE"));
   renderOrganization();
 
@@ -313,7 +303,7 @@ it("says the keychain refused above the form's foot", async () => {
   );
 });
 
-it("says above the form's foot that the server refused too many attempts", async () => {
+it("says in the form's foot that the server refused too many attempts", async () => {
   host.connect.mockRejectedValue(new ORPCError("SERVER.TOO_MANY_ATTEMPTS"));
   renderOrganization();
 
@@ -533,24 +523,46 @@ describe("connected", () => {
     expect(screen.getByText("This device")).toBeInTheDocument();
   });
 
-  it("neither warns of an only copy nor announces what connecting shares", async () => {
+  it("neither warns of an only copy nor offers to connect", async () => {
     renderOrganization();
 
     expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
-    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.queryByText(/only copy/u)).not.toBeInTheDocument();
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
   });
 
-  it("shows no devices while the server never listed them", async () => {
-    host.listDevices.mockRejectedValue(new ORPCError("SERVER.UNREACHABLE"));
+  it("says the devices are loading, in the place they take", async () => {
+    host.listDevices.mockReturnValue(new Promise(() => undefined));
     renderOrganization();
-    await screen.findByLabelText("Organization");
 
-    await waitFor(() => {
-      expect(host.listDevices).toHaveBeenCalled();
-    });
     expect(
-      screen.queryByText("Your signed-in devices"),
-    ).not.toBeInTheDocument();
+      within(
+        await screen.findByRole("region", { name: "Your devices" }),
+      ).getByRole("status"),
+    ).toHaveTextContent("Loading your devices…");
+  });
+
+  it("says the devices could not be loaded, and lists them on Try again", async () => {
+    host.listDevices.mockRejectedValueOnce(new ORPCError("SERVER.UNREACHABLE"));
+    renderOrganization();
+
+    const alert = await within(
+      await screen.findByRole("region", { name: "Your devices" }),
+    ).findByRole("alert");
+    expect(alert).toHaveTextContent("Your devices could not be loaded.");
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Mac mini (office)")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("links to the page that joins another organization", async () => {
+    renderOrganization();
+
+    expect(await screen.findByRole("link", { name: "Join…" })).toHaveAttribute(
+      "href",
+      "/settings/organization/connect",
+    );
   });
 
   it("says at once that a server already unreachable cannot be reached, and checks it again on Retry", async () => {
@@ -567,7 +579,7 @@ describe("connected", () => {
     });
   });
 
-  it("puts the upload above the card and says what waits while unreachable", async () => {
+  it("puts the upload above the page and says what waits while unreachable", async () => {
     host.get.mockResolvedValue(
       serverWith({ ...CONNECTION, link: "unreachable" }),
     );
@@ -583,7 +595,6 @@ describe("connected", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Upload slot")).toBeInTheDocument();
-    expect(screen.queryByText("Set up slot")).not.toBeInTheDocument();
   });
 
   it("asks before signing a device out, and says what it does to that Mac", async () => {
@@ -626,7 +637,7 @@ describe("connected", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Your signed-in devices" }),
+        screen.getByRole("heading", { name: "Your devices" }),
       ).toHaveFocus();
     });
     expect(host.notify).not.toHaveBeenCalled();
@@ -733,7 +744,7 @@ describe("connected as an admin", () => {
     );
   });
 
-  it("lists the members, between the organisation and the devices", async () => {
+  it("lists the members, with how many they are", async () => {
     renderOrganization();
 
     expect(await screen.findByText("Thomas Petit")).toBeInTheDocument();
@@ -913,6 +924,15 @@ describe("connected as an admin", () => {
     expect(host.notify).not.toHaveBeenCalled();
   });
 
+  it("lists the members again on Try again", async () => {
+    host.listMembers.mockRejectedValueOnce(new ORPCError("SERVER.UNREACHABLE"));
+    renderOrganization();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Thomas Petit")).toBeInTheDocument();
+  });
+
   it("checks the server again when listing the members finds the role changed", async () => {
     host.listMembers.mockRejectedValue(new ORPCError("SERVER.NOT_ALLOWED"));
     renderOrganization();
@@ -976,6 +996,23 @@ describe("connected as an admin", () => {
 });
 
 describe("connected as a member", () => {
+  it("keeps the connection, the devices and the way out", async () => {
+    host.get.mockResolvedValue(serverWith(CONNECTION));
+    renderOrganization();
+
+    expect(
+      await screen.findByRole("region", { name: "Connection" }),
+    ).toHaveTextContent("alex@northwind.dev · Member");
+    expect(
+      await screen.findByRole("button", { name: "Sign out Mac mini (office)" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Join…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Invite" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows no members and never asks for them", async () => {
     host.get.mockResolvedValue(serverWith(CONNECTION));
     renderOrganization();

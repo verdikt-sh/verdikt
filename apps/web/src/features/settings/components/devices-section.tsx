@@ -1,18 +1,22 @@
 import type { Device } from "@repo/sdk";
-import { Laptop } from "lucide-react";
 import { useRef } from "react";
 
-import { PageSection } from "~/components/app-shell/page";
 import type { ConfirmFocus } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
-import { neighboursOf } from "~/features/settings/lib/neighbours";
+import { ListState } from "~/features/settings/components/list-state";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
+import { useNeighbourFocus } from "~/features/settings/hooks/use-neighbour-focus";
 import { formatAgo, formatDay } from "~/lib/date-format";
 import { deviceName } from "~/lib/device-name";
+import { MESSAGES } from "~/lib/messages";
 
 type DevicesSectionProps = {
-  devices: Device[];
+  devices: Device[] | undefined;
+  failed: boolean;
+  retrying: boolean;
   listedAt: number;
+  onRetry: () => void;
   onSignOut: (device: Device, focus: ConfirmFocus) => void;
 };
 
@@ -30,66 +34,50 @@ function detailOf(device: Device, listedAt: number): string {
 
 export function DevicesSection({
   devices,
+  failed,
+  retrying,
   listedAt,
+  onRetry,
   onSignOut,
 }: DevicesSectionProps) {
-  const signOuts = useRef(new Map<string, HTMLButtonElement>());
+  const focus = useNeighbourFocus(devices ?? []);
   const title = useRef<HTMLHeadingElement>(null);
-
-  const focusAfterSigningOut = (device: Device): void => {
-    const next = neighboursOf(devices, device)
-      .map(({ id }) => signOuts.current.get(id))
-      .find((button) => button !== undefined);
-    (next ?? title.current)?.focus();
-  };
-
   return (
-    <div className="mt-8">
-      <PageSection
-        title="Your signed-in devices"
-        titleRole="group"
-        titleRef={title}
-      >
-        <Card size="list">
-          <ul className="divide-y">
-            {devices.map((device) => (
-              <li key={device.id} className="flex h-13 items-center gap-3 px-4">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-md border text-muted-foreground">
-                  <Laptop aria-hidden="true" className="size-3.5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-item-title">
-                    {deviceName(device)}
-                  </div>
-                  <div className="truncate text-note-muted">
-                    {detailOf(device, listedAt)}
-                  </div>
-                </div>
+    <SettingGroup
+      title="Your devices"
+      note="a sign-in lasts 90 days"
+      titleRef={title}
+    >
+      {devices === undefined ? (
+        <ListState
+          text={
+            MESSAGES[failed ? "DEVICES.NOT_LOADED" : "DEVICES.LOADING"].text
+          }
+          failed={failed}
+          retrying={retrying}
+          onRetry={onRetry}
+        />
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {devices.map((device) => (
+            <li key={device.id}>
+              <SettingLine
+                title={deviceName(device)}
+                detail={detailOf(device, listedAt)}
+              >
                 {device.current ? (
-                  <span className="flex shrink-0 items-center gap-1.5 text-row text-success">
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 rounded-full bg-success"
-                    />
-                    This device
-                  </span>
+                  <span className="text-item-detail-muted">This device</span>
                 ) : (
                   <Button
-                    ref={(button) => {
-                      if (button === null) {
-                        signOuts.current.delete(device.id);
-                      } else {
-                        signOuts.current.set(device.id, button);
-                      }
-                    }}
-                    variant="ghost"
-                    size="list-action"
+                    ref={focus.keep(device)}
+                    variant="outline"
+                    size="sm"
                     aria-label={`Sign out ${deviceName(device)}`}
                     onClick={(event) => {
                       onSignOut(device, {
                         opener: event.currentTarget,
                         moveOn: () => {
-                          focusAfterSigningOut(device);
+                          focus.moveOn(device, title.current);
                         },
                       });
                     }}
@@ -97,14 +85,11 @@ export function DevicesSection({
                     Sign out
                   </Button>
                 )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <p className="mt-2 text-note-muted">
-          A sign-in lasts 90 days and is kept in the system keychain or keyring.
-        </p>
-      </PageSection>
-    </div>
+              </SettingLine>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SettingGroup>
   );
 }
