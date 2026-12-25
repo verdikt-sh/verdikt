@@ -838,6 +838,42 @@ describe("SessionHooksService, with the real receiver", () => {
       });
     });
 
+    it("says the person called the skill they typed in a step's session turned off then on, whose step prompt was already played", async () => {
+      await boot(new NodeHttpHookReceiverAdapter());
+      await sessions.startStep(SESSION, {
+        sessionId: STEP_SESSION,
+        step: {
+          seq: 1,
+          title: null,
+          prompt: "/review",
+          agent: "claude",
+          model: "sonnet",
+          effort: "low",
+          instruction: null,
+          conversation: { kind: "new" },
+          environment: {},
+        },
+      });
+      await started(STEP_SESSION);
+      await sessions.turn(STEP_SESSION, "off");
+      await sessions.turn(STEP_SESSION, "on");
+      await started(STEP_SESSION);
+      called = [];
+
+      await post("UserPromptSubmit", submitted(LATER_PROMPT, "/zebra-note"));
+      await post(
+        "UserPromptExpansion",
+        expanded({ promptId: LATER_PROMPT, commandName: "zebra-note" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(called.length).toBeGreaterThan(0);
+      });
+      expect(new Set(called.map(({ props }) => props.caller))).toEqual(
+        new Set(["person"]),
+      );
+    });
+
     it("gives the calls after a model switch the model the person asked for", async () => {
       await boot(new NodeHttpHookReceiverAdapter());
       await started();

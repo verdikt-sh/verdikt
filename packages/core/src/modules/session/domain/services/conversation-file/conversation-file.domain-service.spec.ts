@@ -35,6 +35,16 @@ describe("ConversationFileDomainService", () => {
       accepted: false,
     },
     {
+      case: "the projects folder's parent, as a project folder",
+      file: `/var/home/.claude/projects/../${CONVERSATION}.jsonl`,
+      accepted: false,
+    },
+    {
+      case: "the projects folder itself, as a project folder",
+      file: `/var/home/.claude/projects/./${CONVERSATION}.jsonl`,
+      accepted: false,
+    },
+    {
       case: "a path with an empty part",
       file: `/var/home/.claude/projects//${CONVERSATION}.jsonl`,
       accepted: false,

@@ -12,7 +12,7 @@ const FACTS: Omit<SkillLevelSources, "name"> = {
   organisation: {
     namespace: "agent-skills",
     repository: "Northwind/Agent-Skills",
-    skills: ["review", "triage", "lint"],
+    skills: ["review", "triage", "lint", "audit"],
   },
   installed: [
     {
@@ -81,6 +81,11 @@ describe("SkillLevelDomainService", () => {
       why: "the one plugin offering it comes from the server's plugin repository",
     },
     {
+      name: "audit",
+      level: "organisation",
+      why: "only the organisation plugin offers it, installed or not",
+    },
+    {
       name: "triage",
       level: "organisation",
       why: "the organisation plugin and its installed copy are one plugin",
@@ -117,6 +122,17 @@ describe("SkillLevelDomainService", () => {
     expect(rule.levelOf({ ...FACTS, name: "triage", organisation: null })).toBe(
       "personal",
     );
+  });
+
+  it("gives the organisation level to a plugin of a one-letter namespace nobody installed", () => {
+    const organisation = { namespace: "n", repository: "n/n", skills: ["fix"] };
+
+    expect(
+      rule.levelOf({ ...FACTS, name: "n:fix", organisation, installed: [] }),
+    ).toBe("organisation");
+    expect(
+      rule.levelOf({ ...FACTS, name: "fix", organisation, installed: [] }),
+    ).toBe("organisation");
   });
 
   it("gives the project level to a plugin the repo enables even without an organisation", () => {

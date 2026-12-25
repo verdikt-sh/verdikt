@@ -181,6 +181,21 @@ describe("SessionAggregate.shorten", () => {
     ["'Login crash on Safari'.", "Login crash on Safari"],
     ["Login crash on Safari.", "Login crash on Safari"],
     ["\n  Login crash on Safari  \nA second line", "Login crash on Safari"],
+    ['"Login crash on Safari" .', "Login crash on Safari"],
+    ["«\u00a0Login crash on Safari.\u00a0»", "Login crash on Safari"],
+    ["Login crash on Safari...", "Login crash on Safari"],
+    ["'Don't crash on Safari'", "Don't crash on Safari"],
+    ['"Fix the "login" page"', 'Fix the "login" page'],
+    ['"Fix login”', "Fix login"],
+    ['“Fix login"', "Fix login"],
+    ["\"Fix login'", "Fix login"],
+    ["\"Fix the users' 'login' page\"", "Fix the users' 'login' page"],
+    [
+      '“Fix the "login" and "logout" pages"',
+      'Fix the "login" and "logout" pages',
+    ],
+    ['"Rename `a` to `b`"', "Rename `a` to `b`"],
+    ['"Fix the 5" screen"', 'Fix the 5" screen'],
     ["y".repeat(130), `${"y".repeat(119)}…`],
     ["é".repeat(118) + "😀😀😀", `${"é".repeat(118)}😀…`],
   ])("takes %j as the short title %j", (printed, title) => {
@@ -194,13 +209,38 @@ describe("SessionAggregate.shorten", () => {
     expect(created.updatedAt).toEqual(LATER);
   });
 
-  it.each(["", "  \n ", '""', "."])("ignores the empty print %j", (printed) => {
-    const created = session(PROMPT);
+  it.each([
+    "`getUser` returns `undefined`",
+    '"Save" overlaps "Cancel"',
+    '"A" becomes "B"',
+    "“Save” overlaps “Cancel”",
+    '"Save" becomes «Enregistrer»',
+    "'Save' overlaps \"Cancel\"",
+    '"Save” overlaps “Cancel"',
+    "'Don't' becomes 'Do not'",
+    '"Save"/"Cancel"',
+    '\'90s theme for "dark mode"',
+  ])(
+    "keeps the quotes of the print %j, which quote a part of it only",
+    (printed) => {
+      const created = session(PROMPT);
 
-    expect(created.shorten(printed, LATER)).toBeNull();
-    expect(created.title).toBe("Fix the login page, which crashes on Safari");
-    expect(created.updatedAt).toEqual(AT);
-  });
+      created.shorten(printed, LATER);
+
+      expect(created.title).toBe(printed);
+    },
+  );
+
+  it.each(["", "  \n ", '""', ".", "..."])(
+    "ignores the empty print %j",
+    (printed) => {
+      const created = session(PROMPT);
+
+      expect(created.shorten(printed, LATER)).toBeNull();
+      expect(created.title).toBe("Fix the login page, which crashes on Safari");
+      expect(created.updatedAt).toEqual(AT);
+    },
+  );
 
   it("ignores a print that is already the title", () => {
     const created = session("Login crash");

@@ -183,6 +183,17 @@ describe("ModelReadingService.read", () => {
     await expect(reading.last()).resolves.toBeNull();
   });
 
+  it("still probes no more a claude that refused the list once a minute has passed", async () => {
+    const { reading, port, clock } = bedOf();
+    port.answers.push("unsupported", LISTING);
+    await reading.read(INSTALLATION);
+
+    clock.advance(60_000);
+
+    await expect(reading.read(INSTALLATION)).resolves.toBeNull();
+    expect(port.asked).toHaveLength(1);
+  });
+
   it("probes another version of the same path after an unsupported one", async () => {
     const { reading, port } = bedOf();
     port.answers.push("unsupported", LISTING);

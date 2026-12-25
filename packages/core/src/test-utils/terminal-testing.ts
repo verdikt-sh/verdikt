@@ -23,6 +23,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import type { TaskService } from "@repo/core/modules/task/task.service";
@@ -119,21 +120,60 @@ export async function placeConversation(
   await rows.save(session);
 }
 
-export function deliverHookOf(
-  bed: TaskTerminalBed,
-  { ptyIndex, event }: { ptyIndex: number; event: string },
-): boolean {
+export function hookReceiverOf(bed: TaskTerminalBed): FakeHookReceiverAdapter {
   const receiver = bed.module.get<symbol, unknown>(HOOK_RECEIVER_PORT, {
     strict: false,
   });
   if (!(receiver instanceof FakeHookReceiverAdapter)) {
     throw new TypeError("the bed does not run the fake hook receiver");
   }
+  return receiver;
+}
+
+export function hookTokenOf(bed: TaskTerminalBed, ptyIndex: number): string {
   const token = bed.ptys.spawned[ptyIndex]?.input.env[HOOK_TOKEN_VARIABLE];
   if (token === undefined) {
     throw new Error("the bed started no claude with a hook token");
   }
-  return receiver.deliver({ token, event, body: {} });
+  return token;
+}
+
+export function deliverHookOf(
+  bed: TaskTerminalBed,
+  { ptyIndex, event }: { ptyIndex: number; event: string },
+): boolean {
+  return hookReceiverOf(bed).deliver({
+    token: hookTokenOf(bed, ptyIndex),
+    event,
+    body: {},
+  });
+}
+
+export function inSessionQueue(
+  bed: TaskTerminalBed,
+  { sessionId, work }: { sessionId: string; work: () => Promise<void> },
+): Promise<void> {
+  return bed.module
+    .get(SessionWriteService, { strict: false })
+    .run(sessionId, work);
+}
+
+export interface KeptSession {
+  state: string;
+  status: string;
+  archived: boolean;
+}
+
+export async function keptSessionOf(
+  bed: TaskTerminalBed,
+  sessionId: string,
+): Promise<KeptSession | null> {
+  const row = await bed.module
+    .get<symbol, SessionRepositoryPort>(SESSION_REPOSITORY, { strict: false })
+    .getById(sessionId);
+  return row === null
+    ? null
+    : { state: row.state, status: row.status, archived: row.isArchived() };
 }
 
 export function pause(ms: number): Promise<void> {

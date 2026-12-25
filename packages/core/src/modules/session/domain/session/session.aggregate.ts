@@ -15,9 +15,74 @@ import type {
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
 
-const QUOTED = /^(["'`“‘«])(.*)(["'`”’»])$/su;
+interface QuotePair {
+  opening: string;
+  closing: string;
+}
+
+const QUOTE_PAIRS: readonly QuotePair[] = [
+  { opening: '"“', closing: '"”' },
+  { opening: "'‘", closing: "'’" },
+  { opening: "`", closing: "`" },
+  { opening: "«", closing: "»" },
+];
+
+const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 const FINAL_PERIODS = /\.+$/u;
+
+function withoutFinalPeriods(line: string): string {
+  return line.replace(FINAL_PERIODS, "").trim();
+}
+
+function quotesIn(
+  text: string,
+  { opening, closing }: QuotePair,
+): { opens: boolean; closes: boolean }[] {
+  const chars = [" ", ...text, " "];
+  return chars.flatMap((char, index) => {
+    const before = chars[index - 1] ?? " ";
+    const after = chars[index + 1] ?? " ";
+    const isAfterWord = WORD_CHAR.test(before);
+    const isBeforeWord = WORD_CHAR.test(after);
+    const isApostrophe = isAfterWord && isBeforeWord;
+    return isApostrophe || !`${opening}${closing}`.includes(char)
+      ? []
+      : [
+          {
+            opens:
+              opening.includes(char) && !isAfterWord && after.trim() !== "",
+            closes:
+              closing.includes(char) && !isBeforeWord && before.trim() !== "",
+          },
+        ];
+  });
+}
+
+function quotesPartsOnly(
+  inside: string,
+  { opened, closed }: { opened: QuotePair; closed: QuotePair },
+): boolean {
+  const [first, ...next] = quotesIn(inside, opened);
+  const closesFirst = first?.closes === true;
+  return opened === closed
+    ? closesFirst && next.some(({ opens }) => opens)
+    : closesFirst || quotesIn(inside, closed).some(({ opens }) => opens);
+}
+
+function withoutQuotes(line: string): string {
+  const opened = QUOTE_PAIRS.find(({ opening }) =>
+    opening.includes(line.charAt(0)),
+  );
+  const closed = QUOTE_PAIRS.find(({ closing }) =>
+    closing.includes(line.slice(-1)),
+  );
+  if (line.length < 2 || opened === undefined || closed === undefined) {
+    return line;
+  }
+  const inside = line.slice(1, -1);
+  return quotesPartsOnly(inside, { opened, closed }) ? line : inside.trim();
+}
 
 function shortTitleOf(printed: string): string {
   const firstLine =
@@ -25,11 +90,9 @@ function shortTitleOf(printed: string): string {
       .split("\n")
       .find((line) => line.trim() !== "")
       ?.trim() ?? "";
-  const unquoted = firstLine
-    .replace(FINAL_PERIODS, "")
-    .replace(QUOTED, "$2")
-    .trim();
-  return titleOf(unquoted.replace(FINAL_PERIODS, ""));
+  return titleOf(
+    withoutFinalPeriods(withoutQuotes(withoutFinalPeriods(firstLine))),
+  );
 }
 
 export interface SessionChoices {
@@ -182,9 +245,10 @@ export class SessionAggregate extends Entity<SessionProps> {
   }
 
   public asksShortTitle(): boolean {
-    const titlesTask =
-      this.props.stepIndex === null || this.props.stepIndex === 0;
-    return titlesTask && !isBareCommand(this.props.prompt);
+    const { stepIndex, prompt, pendingPrompt } = this.props;
+    const isLaunched = pendingPrompt !== null && pendingPrompt !== prompt;
+    const titlesTask = stepIndex === null || stepIndex === 0 || isLaunched;
+    return titlesTask && !isBareCommand(prompt);
   }
 
   public get model(): string {

@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { ofType } from "@nestjs/cqrs";
 import type { PrintAnswer } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
 import {
@@ -21,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
+const OTHER = "0190a3c2-7b1e-7c00-9000-000000000002";
 const PROMPT = "Fix the login page, which crashes on Safari\nSee the logs";
 const FIRST_LINE = "Fix the login page, which crashes on Safari";
 
@@ -216,6 +219,34 @@ describe("SessionTitleService", () => {
     );
   });
 
+  it("announces the short title for the first item of a flow that starts on a foreach step, whose prompt is the task's", async () => {
+    await create(NEW_SESSION, {
+      seq: 1,
+      title: null,
+      prompt: "/research Fix the login page",
+      agent: "claude",
+      model: "haiku",
+      effort: "low",
+      instruction: null,
+      conversation: { kind: "new" },
+      environment: {},
+    });
+
+    printed.resolve({ kind: "answered", text: "Login crash on Safari" });
+
+    await vi.waitFor(() => {
+      expect(titled).toEqual([
+        new SessionTitledEvent(
+          TASK,
+          SESSION,
+          FIRST_LINE,
+          "Login crash on Safari",
+        ),
+      ]);
+    });
+    expect((await stored()).title).toBe("/research Fix the login page");
+  });
+
   it("asks no short title for a session made for a later step, whose pending prompt titles no task, and keeps its step's title", async () => {
     await expect(
       create(
@@ -259,7 +290,7 @@ describe("SessionTitleService", () => {
     await vi.waitFor(() => {
       expect(claudeCode.asked).toHaveLength(1);
     });
-    await new Promise((resolve) => setImmediate(resolve));
+    await setImmediate();
     await bed.module
       .get(SessionWriteService)
       .run(SESSION, () => Promise.resolve());
@@ -309,5 +340,29 @@ describe("SessionTitleService", () => {
         .watch({ signal: controller.signal })
         .next(),
     ).resolves.toEqual({ done: true, value: undefined });
+  });
+
+  it("tells a watcher each short title once, and waits for the next one", async () => {
+    const controller = new AbortController();
+    const changes = bed.module
+      .get(SessionService)
+      .watchTitles({ signal: controller.signal });
+    const first = changes.next();
+    await create();
+    printed.resolve({ kind: "answered", text: "Login crash on Safari" });
+    await first;
+
+    const second = changes.next();
+    const early = await Promise.race([second, setImmediate("nothing yet")]);
+    await create({ ...NEW_SESSION, id: OTHER });
+
+    expect(early).toBe("nothing yet");
+    await expect(second).resolves.toEqual({
+      done: false,
+      value: { sessionId: OTHER, title: "Login crash on Safari" },
+    });
+    const third = changes.next();
+    controller.abort();
+    await expect(third).resolves.toEqual({ done: true, value: undefined });
   });
 });

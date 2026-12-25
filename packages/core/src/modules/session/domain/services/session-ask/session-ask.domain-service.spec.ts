@@ -104,6 +104,72 @@ describe("SessionAskDomainService", () => {
       ).toBeNull();
     });
 
+    it.each([
+      ["permission_prompt", "permission"],
+      ["elicitation_dialog", "answer"],
+      ["elicitation_url_dialog", "answer"],
+      ["agent_needs_input", "answer"],
+    ] as const)(
+      "asks for %s, on one line, even with no message",
+      (type, ask) => {
+        expect(
+          rule.askOf("Notification", {
+            notification_type: type,
+            message: "  Claude\n needs\tyou ",
+          }),
+        ).toEqual({ ask, request: "Claude needs you" });
+        expect(rule.askOf("Notification", { notification_type: type })).toEqual(
+          { ask, request: "" },
+        );
+      },
+    );
+
+    it("asks nothing for a notification that names no type", () => {
+      expect(
+        rule.askOf("Notification", { message: "Claude needs you" }),
+      ).toBeNull();
+    });
+
+    it("names the address of a permission request for a tool that fetches one", () => {
+      expect(
+        rule.askOf("PermissionRequest", {
+          tool_name: "WebFetch",
+          tool_input: { url: "https://example.com/a", prompt: "Sum it up" },
+        }),
+      ).toEqual({
+        ask: "permission",
+        request: "WebFetch: https://example.com/a",
+      });
+    });
+
+    it("names only the tool when its input is null", () => {
+      expect(
+        rule.askOf("PermissionRequest", {
+          tool_name: "Bash",
+          tool_input: null,
+        }),
+      ).toEqual({ ask: "permission", request: "Bash" });
+    });
+
+    it.each([{ questions: [] }, { questions: "?" }, null])(
+      "still asks for an answer when the questions of AskUserQuestion read as %j",
+      (toolInput) => {
+        expect(
+          rule.askOf("PreToolUse", {
+            tool_name: "AskUserQuestion",
+            tool_input: toolInput,
+          }),
+        ).toEqual({ ask: "answer", request: "" });
+      },
+    );
+
+    it("still asks for an answer when an elicitation has no message", () => {
+      expect(rule.askOf("Elicitation", {})).toEqual({
+        ask: "answer",
+        request: "",
+      });
+    });
+
     it("reads nothing from a body it cannot read", () => {
       expect(rule.askOf("PermissionRequest", "garbage")).toEqual({
         ask: "permission",

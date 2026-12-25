@@ -164,6 +164,22 @@ describe.each([
     ]);
   });
 
+  it("names a plugin after its entry when its manifest gives a blank name, and after its whole key when it names no marketplace", async () => {
+    await writeMarketplaces();
+    await writeInstalled(["nw-tools@northwind", "loose"]);
+    await install("nw-tools@northwind", {
+      manifest: JSON.stringify({ name: "  " }),
+      skills: [],
+    });
+
+    const installed = await disk.port.installed(config);
+
+    expect(installed.map(({ key, name }) => [key, name])).toEqual([
+      ["nw-tools@northwind", "nw-tools"],
+      ["loose", "loose"],
+    ]);
+  });
+
   it("knows no GitHub repository when the marketplaces file is not JSON or lacks the marketplace", async () => {
     await disk.write(
       join(config, "plugins", "known_marketplaces.json"),

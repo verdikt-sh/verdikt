@@ -45,6 +45,12 @@ export interface SessionEventRecord {
   at: Date;
 }
 
+interface SessionEnd {
+  exit: SessionExit | null;
+  status: SessionStatus;
+  at: Date;
+}
+
 @Injectable()
 export class SessionEventLogService
   implements
@@ -150,15 +156,15 @@ export class SessionEventLogService
       .map(([, moment]) => moment);
   }
 
-  public recordExit({
-    exit,
-    ...record
-  }: Pick<
-    SessionEventRecord,
-    "at" | "conversationId" | "sessionId" | "status"
-  > & { exit: SessionExit | null }): void {
+  public recordExit(
+    { id, conversationId }: { id: string; conversationId: string },
+    { exit, status, at }: SessionEnd,
+  ): void {
     this.record({
-      ...record,
+      sessionId: id,
+      conversationId,
+      status,
+      at,
       n: PROCESS_EXIT_N,
       event: PROCESS_EXIT_EVENT,
       body: exit,

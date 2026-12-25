@@ -45,6 +45,39 @@ export class SessionWriteService {
     });
   }
 
+  public add(
+    session: SessionAggregate,
+    stillAllowed: () => Promise<void>,
+  ): Promise<void> {
+    return this.run(session.id, async () => {
+      await this.sessions.save(session);
+      try {
+        await stillAllowed();
+      } catch (error) {
+        await this.sessions.delete(session);
+        throw error;
+      }
+    });
+  }
+
+  public async eachOf(
+    taskId: string,
+    work: (sessionId: string) => Promise<unknown>,
+  ): Promise<void> {
+    const sessions = await this.sessions.findByTasks([taskId]);
+    await Promise.all(
+      sessions.map(async ({ id }) => {
+        try {
+          await work(id);
+        } catch (error) {
+          if ((await this.sessions.getById(id)) !== null) {
+            throw error;
+          }
+        }
+      }),
+    );
+  }
+
   public change(
     sessionId: string,
     change: SessionChange,

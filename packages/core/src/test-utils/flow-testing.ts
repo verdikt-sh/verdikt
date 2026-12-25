@@ -224,6 +224,7 @@ export async function askFlowCheckFrom(
   const hooks = await bed.module.get(SessionHooksService).open(sessionId, {
     taskId,
     stepIndex: null,
+    playsStepPrompt: false,
     model: null,
     effort: null,
     claudeCodeVersion: null,

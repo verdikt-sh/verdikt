@@ -110,6 +110,33 @@ describe.each([
     ]);
   });
 
+  it("starts a new line after a file that holds one byte", async () => {
+    const { file, write, text } = await bed();
+    await write("{");
+
+    await file.append("a");
+
+    await expect(text()).resolves.toBe("{\na\n");
+  });
+
+  it("reads whole lines longer than what it reads at once, whatever character falls across", async () => {
+    const { file } = await bed();
+    const long = ["a", "aa", "é"].map((start) => start + "é".repeat(70_000));
+    for (const line of [...long, "last"]) {
+      await file.append(line);
+    }
+
+    const read = await file.readFrom(0, 10);
+
+    expect(read.map(({ text }) => text)).toEqual([...long, "last"]);
+    expect(read.at(-1)?.end).toBe(
+      Buffer.byteLength([...long, "last", ""].join("\n")),
+    );
+    await expect(file.readFrom(read[0]?.end ?? 0, 1)).resolves.toEqual([
+      read[1],
+    ]);
+  });
+
   it("keeps lines added at once in the order they were asked", async () => {
     const { file } = await bed();
     const skills = Array.from({ length: 40 }, (_, index) => `skill-${index}`);
@@ -130,6 +157,22 @@ describe("NodeSkillUseFileAdapter", () => {
     );
 
     await expect(file.readFrom(0, 10)).rejects.toThrow(/ENOTDIR/);
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("makes the folder of the file, and goes on after a line it could not write", async () => {
+    const root = await mkdtemp(join(tmpdir(), "verdikt-skill-use-file-"));
+    const folder = join(root, "data", "host");
+    const file = new NodeSkillUseFileAdapter(join(folder, "skill-uses.jsonl"));
+    await writeFile(join(root, "data"), "");
+
+    await expect(file.append("lost")).rejects.toThrow(/ENOTDIR|EEXIST/);
+    await rm(join(root, "data"));
+    await file.append("kept");
+
+    await expect(file.readFrom(0, 10)).resolves.toEqual([
+      { text: "kept", end: 5 },
+    ]);
     await rm(root, { recursive: true, force: true });
   });
 });
