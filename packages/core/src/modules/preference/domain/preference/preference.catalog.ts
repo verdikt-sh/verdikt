@@ -20,6 +20,12 @@ const darkThemeSchema = z.enum(DARK_THEMES);
 
 export type DarkTheme = z.infer<typeof darkThemeSchema>;
 
+export type ThemeName = LightTheme | DarkTheme;
+
+export function isDarkTheme(theme: ThemeName): theme is DarkTheme {
+  return DARK_THEMES.some((dark) => dark === theme);
+}
+
 const storedOpenInSchema = z.array(
   z.discriminatedUnion("kind", [
     z.strictObject({

@@ -9,6 +9,7 @@ import type {
   ThemeMode as CoreThemeMode,
 } from "@repo/core/modules/preference/preference.service";
 import {
+  toPickThemeCommand,
   toPreferences,
   toSetPreferenceCommand,
 } from "@repo/host/rpc/mappers/preference.mapper";
@@ -98,4 +99,10 @@ it("passes every preference through both ways", () => {
   ] satisfies SetPreferenceInput[]) {
     expect(toSetPreferenceCommand(input).props).toEqual(input);
   }
+});
+
+it("passes the name of the theme picked", () => {
+  expect(toPickThemeCommand({ theme: "nord" }).props).toEqual({
+    theme: "nord",
+  });
 });

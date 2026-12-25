@@ -1,7 +1,9 @@
+import { PickThemeCommand } from "@repo/core/modules/preference/commands/pick-theme/pick-theme.command";
 import { SetPreferenceCommand } from "@repo/core/modules/preference/commands/set-preference/set-preference.command";
 import { GetPreferencesQuery } from "@repo/core/modules/preference/queries/get-preferences/get-preferences.query";
 import type { GetPreferencesResponseDto } from "@repo/core/modules/preference/queries/get-preferences/get-preferences.response.dto";
 import type {
+  PickThemeInput,
   PreferenceDone,
   Preferences,
   SetPreferenceInput,
@@ -41,6 +43,10 @@ export function toSetPreferenceCommand(
   input: SetPreferenceInput,
 ): SetPreferenceCommand {
   return new SetPreferenceCommand({ name: input.name, value: input.value });
+}
+
+export function toPickThemeCommand(input: PickThemeInput): PickThemeCommand {
+  return new PickThemeCommand({ theme: input.theme });
 }
 
 export function toPreferenceDone(_done: void): PreferenceDone {

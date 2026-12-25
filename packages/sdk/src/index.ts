@@ -263,6 +263,7 @@ export {
   type PreferenceDone,
   type Preferences,
   type ReportWriter,
+  type PickThemeInput,
   type SetPreferenceInput,
   type ThemeMode,
 } from "./preference.contract.js";

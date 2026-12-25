@@ -77,11 +77,16 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   }),
 ]);
 
+export const pickThemeInputSchema = z.object({
+  theme: z.union([lightThemeSchema, darkThemeSchema]),
+});
+
 export const preferenceDoneSchema = z.null();
 
 export const preferenceContract = {
   get: oc.output(preferencesSchema),
   set: oc.input(setPreferenceInputSchema).output(preferenceDoneSchema),
+  pickTheme: oc.input(pickThemeInputSchema).output(preferenceDoneSchema),
 };
 
 export type ThemeMode = z.infer<typeof themeModeSchema>;
@@ -94,4 +99,5 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type SetPreferenceInput = z.infer<typeof setPreferenceInputSchema>;
+export type PickThemeInput = z.infer<typeof pickThemeInputSchema>;
 export type PreferenceDone = z.infer<typeof preferenceDoneSchema>;

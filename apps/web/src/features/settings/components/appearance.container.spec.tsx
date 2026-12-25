@@ -15,6 +15,7 @@ import { AppearanceContainer } from "~/features/settings/appearance.container";
 const host = vi.hoisted(() => ({
   theme: "system" as "system" | "light",
   set: vi.fn<(choice: unknown) => Promise<null>>(),
+  pickTheme: vi.fn<(pick: unknown) => Promise<null>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -44,12 +45,14 @@ vi.mock("~/lib/host", async () => {
           currentOrganisation: null,
         }),
       set: host.set,
+      pickTheme: host.pickTheme,
     },
   });
 });
 
 beforeEach(() => {
   host.set.mockReset();
+  host.pickTheme.mockReset();
   host.theme = "system";
 });
 
@@ -124,8 +127,8 @@ it("offers the mode as one group of radios, moved with the arrows", async () => 
   expect(within(group).getByRole("radio", { name: "Light" })).toHaveFocus();
 });
 
-it("saves a dark theme alone while the mode follows the system, and shows it in use at once", async () => {
-  host.set.mockReturnValue(new Promise(() => undefined));
+it("shows a dark theme in use at once and keeps the mode while it follows the system", async () => {
+  host.pickTheme.mockReturnValue(new Promise(() => undefined));
   renderAppearance();
 
   fireEvent.click(await screen.findByRole("button", { name: "Nord" }));
@@ -136,25 +139,48 @@ it("saves a dark theme alone while the mode follows the system, and shows it in 
   expect(
     screen.getByRole("button", { name: "Light", pressed: true }),
   ).toBeVisible();
-  expect(host.set.mock.calls).toEqual([[{ name: "darkTheme", value: "nord" }]]);
+  expect(screen.getByRole("radio", { name: "System" })).toBeChecked();
+  expect(host.pickTheme.mock.calls).toEqual([[{ theme: "nord" }]]);
 });
 
 it("moves to the mode of a theme the current mode never shows", async () => {
   host.theme = "light";
-  host.set.mockResolvedValue(null);
+  host.pickTheme.mockReturnValue(new Promise(() => undefined));
   renderAppearance();
-  const nord = await screen.findByRole("button", { name: "Nord" });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Nord" }));
+
   expect(
-    screen.getByRole("button", { name: "Dark", pressed: false }),
+    await screen.findByRole("button", { name: "Nord", pressed: true }),
+  ).toBeVisible();
+  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(host.set).not.toHaveBeenCalled();
+});
+
+it("puts the theme and the mode back together when a pick is refused, and Try again picks both again", async () => {
+  host.theme = "light";
+  host.pickTheme.mockRejectedValueOnce(new Error("refused"));
+  host.pickTheme.mockReturnValueOnce(new Promise(() => undefined));
+  renderAppearance();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Nord" }));
+
+  expect(await screen.findAllByText("Couldn't save your change")).toHaveLength(
+    1,
+  );
+  expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
+  expect(
+    screen.getByRole("button", { name: "Nord", pressed: false }),
   ).toBeVisible();
 
-  fireEvent.click(nord);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  await vi.waitFor(() => {
-    expect(host.set.mock.calls).toEqual([
-      [{ name: "darkTheme", value: "nord" }],
-      [{ name: "theme", value: "dark" }],
-    ]);
+  expect(
+    await screen.findByRole("button", { name: "Nord", pressed: true }),
+  ).toBeVisible();
+  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(host.pickTheme).toHaveBeenLastCalledWith({
+    theme: "nord",
   });
 });
 

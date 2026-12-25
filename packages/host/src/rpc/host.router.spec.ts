@@ -315,6 +315,24 @@ describe("host router over a message port", () => {
       });
     });
 
+    it("picks a theme of the other mode with its mode, and refuses a name that is no theme", async () => {
+      await client.preference.set({ name: "theme", value: "light" });
+
+      await expect(
+        client.preference.pickTheme({ theme: "nord" }),
+      ).resolves.toBeNull();
+      const [error] = await safe(
+        client.preference.pickTheme(JSON.parse('{"theme":"sepia"}')),
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      await expect(client.preference.get()).resolves.toEqual({
+        ...DEFAULTS,
+        theme: "dark",
+        darkTheme: "nord",
+      });
+    });
+
     it("keeps the last repo, the model, the effort, the permission mode and the fast mode, and answers them afterwards", async () => {
       const repo = "0190a3c2-7b1e-7c00-8000-0000000000aa";
 
