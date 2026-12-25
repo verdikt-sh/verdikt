@@ -128,7 +128,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Git → Worktree**: a worktree is named from the repo's branches, worktrees and user name, added, locked, removed and made again by git.
 - **File watcher → Worktree**: a task folder watch is a folder watch of `FileWatcherService` on the task folder, kept to the extensions its page reads (ADR-0070).
 - **Worktree → Repo**: the first name a repo's branches start with comes from `WorktreeService`, which owns the rule.
-- **Repo → Task**: a new task reads the root and the name of its repo from `RepoService`, and hands the worktree module `RepoService.freshBase`, which fetches the repo's base ref right before the worktree is made and gives the base it records (ADR-0262).
+- **Repo → Task**: a new task reads the root and the name of its repo from `RepoService`, and hands the worktree module `RepoService.freshBase`, which fetches the repo's base ref right before the worktree is made and gives the base it records (ADR-0263).
 - **Worktree → Task**: a new task has its worktree made by `WorktreeService`, and the task list shows each worktree's state.
 - **Preference → Task**: the write identity a task's row is written under is asked of `PreferenceService.writeIdentity()`, which answers the organisation's identity while one is set, and the local identity, read or minted once, otherwise.
 - **Database → Port**: port ranges are rows of a table only the host's database has, which the port module claims (ADR-0025).
