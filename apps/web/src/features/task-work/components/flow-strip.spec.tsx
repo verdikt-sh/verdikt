@@ -3108,7 +3108,7 @@ function renderFollowing(seq: number) {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, queryClient };
 }
 
 function listsVariantsDoneAndAChoice(): void {
@@ -3202,6 +3202,34 @@ it("follows the run from the landing of a variant step through the variants alre
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(
       `/tasks/${TASK_ID}/runs/run-1/steps/3`,
+    );
+  });
+});
+
+it("goes past a step already over when the run it follows led there, up to the step the run is on", async () => {
+  const over = { first: false };
+  host.runStep.mockImplementation(({ seq }) => {
+    const isOver = seq === 0 ? over.first : seq < 2;
+    return Promise.resolve({
+      run: {
+        ...scriptRun(
+          isOver ? { kind: "step", runId: "run-1", seq: seq + 1 } : null,
+        ),
+        seq,
+      },
+      seq,
+      taskId: TASK_ID,
+    });
+  });
+  const { router, queryClient } = renderFollowing(0);
+  await screen.findByRole("region", { name: "Flow" });
+
+  over.first = true;
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/2`,
     );
   });
 });

@@ -41,8 +41,7 @@ export function useFollowsTheNextStep({
       return;
     }
     const appeared = before.here === here && before.next === null;
-    const carriedOn =
-      part === "parent" || (part === "variant" && FOLLOWED.into === here);
+    const carriedOn = part === "parent" || FOLLOWED.into === here;
     if (!appeared && (!carriedOn || left.current === here)) {
       return;
     }

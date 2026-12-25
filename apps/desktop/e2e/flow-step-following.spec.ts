@@ -228,7 +228,7 @@ async function launch(
   await addGitRepository(app, page, root);
   await prompt(page).fill(`/${flow}`);
   await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\//u);
+  await expect(page).toHaveURL(/\/tasks\/[\w-]+\/(?:runs|sessions)\//u);
   return /\/tasks\/([\w-]+)\//u.exec(page.url())?.[1] ?? "";
 }
 
