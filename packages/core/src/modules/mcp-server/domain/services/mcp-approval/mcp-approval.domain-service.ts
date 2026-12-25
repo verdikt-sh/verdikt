@@ -49,8 +49,15 @@ interface Written {
 
 @Injectable()
 export class McpApprovalDomainService {
-  public scriptOf({ file, name }: LocalMcpServer): string {
+  public scriptOf({
+    file,
+    name,
+  }: Pick<LocalMcpServer, "file" | "name">): string {
     return `${file}#${name}`;
+  }
+
+  public isServerOf(file: string, script: string): boolean {
+    return script.startsWith(this.scriptOf({ file, name: "" }));
   }
 
   public codePathsOf(

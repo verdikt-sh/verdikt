@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PROJECT_MCP_FILE } from "@repo/core/modules/mcp-server/mcp-server.service";
+import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
@@ -10,10 +10,6 @@ import type {
 import { isScriptName } from "@repo/core/modules/script/script.config";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
-function isMcpServer(name: string): boolean {
-  return name.startsWith(`${PROJECT_MCP_FILE}#`);
-}
-
 @Injectable()
 export class ScriptTrustService {
   public constructor(
@@ -21,6 +17,7 @@ export class ScriptTrustService {
     private readonly ports: PortService,
     private readonly trust: TrustService,
     private readonly interpreters: ScriptInterpreterDomainService,
+    private readonly servers: McpServerService,
   ) {}
 
   public async trusted(): Promise<TrustedReposResponseDto> {
@@ -33,7 +30,7 @@ export class ScriptTrustService {
       const names = trusted.get(root) ?? [];
       return names.length === 0
         ? []
-        : [{ repoId: id, name, ...this.sorted(names) }];
+        : [{ repoId: id, name, ...this.byKind(names) }];
     });
     return {
       repos: listed,
@@ -41,16 +38,18 @@ export class ScriptTrustService {
     };
   }
 
-  private sorted(
+  private byKind(
     names: readonly string[],
   ): Omit<TrustedRepoResponseDto, "repoId" | "name"> {
+    const isServer = (name: string): boolean =>
+      this.servers.isProjectServer(name);
     const others = names.filter((name) => !isScriptName(name)).toSorted();
     return {
       scripts: names
         .filter(isScriptName)
         .map((script) => ({ script, file: this.interpreters.pathOf(script) })),
-      flowScripts: others.filter((name) => !isMcpServer(name)),
-      mcpServers: others.filter(isMcpServer),
+      flowScripts: others.filter((name) => !isServer(name)),
+      mcpServers: others.filter(isServer),
     };
   }
 

@@ -2,6 +2,7 @@ import type { TrustedRepo } from "@repo/sdk";
 
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { formatCounted } from "~/lib/format";
 import { scriptFileName } from "~/lib/script-file";
 
 type TrustedReposProps = {
@@ -9,16 +10,19 @@ type TrustedReposProps = {
   onRevoke: (repoId: string) => void;
 };
 
-function counted(count: number, noun: string): string[] {
-  if (count === 0) return [];
-  return [`${count} ${noun}${count === 1 ? "" : "s"}`];
-}
+const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
+const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
 
 function trustOf(repo: TrustedRepo): string {
+  const { flowScripts, mcpServers } = repo;
   const trusted = [
     ...repo.scripts.map(scriptFileName),
-    ...counted(repo.flowScripts.length, "flow script"),
-    ...counted(repo.mcpServers.length, "MCP server"),
+    ...(flowScripts.length === 0
+      ? []
+      : [formatCounted(flowScripts.length, FLOW_SCRIPT)]),
+    ...(mcpServers.length === 0
+      ? []
+      : [formatCounted(mcpServers.length, MCP_SERVER)]),
   ];
   return `Trusted · ${trusted.join(", ")}`;
 }
