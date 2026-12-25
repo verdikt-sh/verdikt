@@ -5,7 +5,10 @@ import {
   settingsMatching,
 } from "~/features/settings/lib/settings-search";
 
-const SETTINGS = searchableSettings("darwin");
+const SETTINGS = searchableSettings({
+  platform: "darwin",
+  organization: "Northwind",
+});
 
 function titles(query: string): string[] {
   return settingsMatching(SETTINGS, query).map(({ title }) => title);
@@ -20,6 +23,10 @@ it.each([
   ["theme", "Appearance"],
   ["default editor", "Open in"],
   ["invite", "Organization"],
+  ["northwind", "Organization"],
+  ["join", "Organization"],
+  ["sync", "Organization"],
+  ["licence", "General"],
 ])("finds %s as %s first", (query, title) => {
   expect(titles(query)[0]).toBe(title);
 });
@@ -35,13 +42,14 @@ it("finds nothing for what no setting is about", () => {
   expect(titles("zzgl")).toEqual([]);
 });
 
-function shortcutsOn(platform: string) {
-  return searchableSettings(platform).filter(
-    ({ section, id }) => section === "shortcuts" && id !== "page-shortcuts",
+function titlesOn(platform: string): string[] {
+  return searchableSettings({ platform, organization: "Northwind" }).map(
+    ({ title }) => title,
   );
 }
 
 it("leaves out the shortcuts the platform does not have", () => {
-  expect(shortcutsOn("darwin")).toHaveLength(26);
-  expect(shortcutsOn("linux")).toHaveLength(28);
+  expect(titlesOn("linux")).toContain("Paste in the terminal");
+  expect(titlesOn("darwin")).not.toContain("Paste in the terminal");
+  expect(titlesOn("darwin")).toContain("Command menu");
 });

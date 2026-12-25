@@ -13,23 +13,34 @@ import {
   SETTINGS_SECTIONS,
 } from "~/lib/settings-section";
 
-const PAGES: readonly Setting[] = SETTINGS_SECTIONS.map((section) => ({
-  id: `page-${section}`,
-  section,
-  title: SETTINGS_SECTION_LABELS[section],
-  words: SETTINGS_SECTION_WORDS[section],
-}));
+export type SearchScope = {
+  platform: string | null;
+  organization: string;
+};
 
-export function searchableSettings(
-  platform: string | null,
-): readonly Setting[] {
+function pages(organization: string): Setting[] {
+  return SETTINGS_SECTIONS.map((section) => ({
+    id: `page-${section}`,
+    section,
+    title: SETTINGS_SECTION_LABELS[section],
+    words:
+      section === "organization"
+        ? `${organization} ${SETTINGS_SECTION_WORDS[section]}`
+        : SETTINGS_SECTION_WORDS[section],
+  }));
+}
+
+export function searchableSettings({
+  platform,
+  organization,
+}: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
     ...Object.values(NOTIFICATION_SETTINGS),
     ...shortcutSettings(platform),
     ...Object.values(AGENT_SETTINGS),
     ...Object.values(ADDITION_SETTINGS),
-    ...PAGES,
+    ...pages(organization),
   ];
 }
 

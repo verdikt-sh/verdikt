@@ -15,6 +15,7 @@ import { type Setting, settingsOf } from "~/features/settings/lib/setting";
 const SETTINGS = settingsOf("notifications", {
   sound: { title: "Play a sound" },
   test: { title: "Test notification" },
+  size: { title: "Size" },
 });
 
 const SIZES = [
@@ -71,7 +72,7 @@ function Sizes() {
   const [size, setSize] = useState<"small" | "large">("small");
   return (
     <SettingChoice
-      title="Size"
+      setting={SETTINGS.size}
       value={size}
       options={SIZES}
       onValueChange={setSize}

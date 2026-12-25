@@ -14,15 +14,16 @@ export const FoundSettingContext = createContext<FoundSetting | null>(null);
 
 const HIGHLIGHT_MS = 1400;
 
+function bleeding(color: string): Keyframe {
+  return { background: color, boxShadow: `-8px 0 ${color}, 8px 0 ${color}` };
+}
+
 function highlight(row: HTMLElement): void {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  row.animate(
-    [{ background: "var(--accent)" }, { background: "transparent" }],
-    {
-      duration: HIGHLIGHT_MS,
-      easing: still ? "steps(1, end)" : "ease-in",
-    },
-  );
+  row.animate([bleeding("var(--accent)"), bleeding("transparent")], {
+    duration: HIGHLIGHT_MS,
+    easing: still ? "steps(1, end)" : "ease-in",
+  });
 }
 
 export function useFoundSetting(

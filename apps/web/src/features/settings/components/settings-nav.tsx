@@ -104,7 +104,7 @@ export function SettingsNav({
         aria-label="Settings"
         className="flex min-h-0 flex-col overflow-y-auto px-2 pb-3"
       >
-        <SettingsSearch platform={platform} onFind={onFind}>
+        <SettingsSearch scope={{ platform, organization }} onFind={onFind}>
           {GROUPS.map((group) => (
             <div
               key={group.label}

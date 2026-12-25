@@ -25,7 +25,7 @@ export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
 };
 
 export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
-  general: "about version updates reports",
+  general: "about version licence license updates reports",
   appearance: "theme system light dark mode",
   notifications: "alerts test",
   shortcuts: "keyboard keys",
@@ -34,7 +34,7 @@ export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
   scripts: "launch teardown trust port worktree",
   secrets: "token key environment keychain",
   organization:
-    "members invite devices server connect disconnect export account",
+    "members invite join devices server sync connect disconnect export account",
 };
 
 const MOVED_SECTIONS: ReadonlyMap<string, SettingsSection> = new Map([

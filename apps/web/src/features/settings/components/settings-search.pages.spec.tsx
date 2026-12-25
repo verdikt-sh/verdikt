@@ -45,7 +45,10 @@ const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
   agents: AgentsContainer,
 };
 
-const EVERYTHING = searchableSettings("darwin");
+const EVERYTHING = searchableSettings({
+  platform: "darwin",
+  organization: "Northwind",
+});
 
 const ROWS = EVERYTHING.filter(({ id }) => !id.startsWith("page-"));
 

@@ -174,6 +174,33 @@ it("clears the search on Esc before Esc can close Settings", async () => {
   expect(reached.slice(-2)).toEqual([true, false]);
 });
 
+it("leaves the keys alone while a word is being composed", async () => {
+  renderAt("/settings/general");
+  const field = await searchFor("flow");
+
+  fireEvent.keyDown(field, { key: "ArrowDown", isComposing: true });
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+  expect(field).toHaveValue("flow");
+});
+
+it("tells a screen reader how many settings match, then which one it shows, the focus still in the field", async () => {
+  renderAt("/settings/general");
+  const status = await screen.findByRole("status");
+  expect(status).toBeEmptyDOMElement();
+
+  const field = await searchFor("play a sound");
+  expect(status).toHaveTextContent("1 result");
+  await userEvent.keyboard("{Enter}");
+  expect(status).toHaveTextContent("Play a sound shown in Notifications");
+  expect(field).toHaveFocus();
+
+  await userEvent.clear(field);
+  expect(status).toBeEmptyDOMElement();
+  await userEvent.type(field, "report");
+  expect(status).toHaveTextContent(/^\d+ results$/u);
+});
+
 it("says so when no setting matches, and Enter then goes nowhere", async () => {
   const { pathname } = renderAt("/settings/general");
   await searchFor("zzgl{Enter}");

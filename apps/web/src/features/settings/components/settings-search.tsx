@@ -5,21 +5,36 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import type { Setting } from "~/features/settings/lib/setting";
 import {
+  type SearchScope,
   searchableSettings,
   settingsMatching,
 } from "~/features/settings/lib/settings-search";
+import { useClose } from "~/hooks/use-close";
 import { SETTINGS_SECTION_LABELS, settingsPath } from "~/lib/settings-section";
 
 type SettingsSearchProps = {
-  platform: string | null;
+  scope: SearchScope;
   onFind: (setting: Setting) => void;
   children: ReactNode;
 };
 
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
+function announcement(count: number, opened: Setting | null): string {
+  if (opened !== null) {
+    const page = SETTINGS_SECTION_LABELS[opened.section];
+    return opened.title === page
+      ? `${page} shown`
+      : `${opened.title} shown in ${page}`;
+  }
+  if (count === 0) {
+    return "No setting matches.";
+  }
+  return count === 1 ? "1 result" : `${String(count)} results`;
+}
+
 export function SettingsSearch({
-  platform,
+  scope,
   onFind,
   children,
 }: SettingsSearchProps) {
@@ -27,10 +42,35 @@ export function SettingsSearch({
   const field = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [opened, setOpened] = useState<Setting | null>(null);
   const searching = query.trim() !== "";
   const found = searching
-    ? settingsMatching(searchableSettings(platform), query)
+    ? settingsMatching(searchableSettings(scope), query)
     : [];
+
+  function search(text: string): void {
+    setQuery(text);
+    setOpened(null);
+  }
+
+  useClose(
+    (event) => {
+      if (query === "") {
+        return;
+      }
+      event.preventDefault();
+      if (results.current?.contains(document.activeElement) === true) {
+        field.current?.focus();
+      }
+      search("");
+    },
+    { layer: true },
+  );
+
+  function open(setting: Setting): void {
+    setOpened(setting);
+    onFind(setting);
+  }
 
   function moveFocus(event: KeyboardEvent, step: number): void {
     const stops = [
@@ -47,11 +87,10 @@ export function SettingsSearch({
 
   function onKeyDown(event: KeyboardEvent): void {
     const step = STEPS[event.key];
-    if (event.key === "Escape" && query !== "") {
-      event.preventDefault();
-      setQuery("");
-      field.current?.focus();
-    } else if (searching && step !== undefined) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+    if (searching && step !== undefined) {
       moveFocus(event, step);
     }
   }
@@ -66,7 +105,7 @@ export function SettingsSearch({
       return;
     }
     event.preventDefault();
-    onFind(first);
+    open(first);
     void navigate({ to: settingsPath(first.section) });
   }
 
@@ -80,13 +119,23 @@ export function SettingsSearch({
         className="mt-3 h-7 shrink-0"
         value={query}
         onChange={(event) => {
-          setQuery(event.target.value);
+          search(event.target.value);
         }}
         onKeyDown={(event) => {
           openFirst(event);
           onKeyDown(event);
         }}
       />
+      <p
+        role="status"
+        className={
+          searching && found.length === 0
+            ? "mt-3 px-2 py-1 text-item-detail-muted"
+            : "sr-only"
+        }
+      >
+        {searching ? announcement(found.length, opened) : ""}
+      </p>
       {searching ? (
         <div
           ref={results}
@@ -106,7 +155,7 @@ export function SettingsSearch({
                 onKeyDown={onKeyDown}
                 data-selected={index === 0}
                 onClick={() => {
-                  onFind(setting);
+                  open(setting);
                 }}
               >
                 <span className="min-w-0 flex-1 truncate">{setting.title}</span>
@@ -118,11 +167,6 @@ export function SettingsSearch({
               </Link>
             </Button>
           ))}
-          {found.length === 0 && (
-            <p role="status" className="px-2 py-1 text-item-detail-muted">
-              No setting matches.
-            </p>
-          )}
         </div>
       ) : (
         children

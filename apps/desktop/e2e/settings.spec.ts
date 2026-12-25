@@ -254,6 +254,30 @@ test("Esc and Back to app go back to the screen Settings was opened from, whatev
   );
 });
 
+test("after a search, Esc from the page clears it first, then goes back to the screen behind", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    const main = page.getByRole("navigation", { name: "Main" });
+    await main.getByRole("link", { name: "Flows" }).click();
+    await expect(page).toHaveURL(`${APP_URL}flows`);
+    await openSettingsKeys(app);
+    const field = page.getByRole("searchbox", { name: "Search settings" });
+    await field.fill("who writes");
+    await page.keyboard.press("Enter");
+    await expect(field).toBeFocused();
+    await expect(
+      page.getByRole("status").filter({ hasText: "shown in General" }),
+    ).toHaveText("Who writes the issue shown in General");
+
+    await page.getByRole("radio", { name: "Me", exact: true }).focus();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue("");
+    await expect(heading(page)).toHaveText("General");
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(`${APP_URL}flows`);
+  });
+});
+
 async function openWithoutFlow(page: Page): Promise<void> {
   await flowOption(page, "No flow").click();
   await continueWithoutFlow(page).click();

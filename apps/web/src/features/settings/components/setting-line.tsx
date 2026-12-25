@@ -5,24 +5,25 @@ import { Switch } from "~/components/ui/switch";
 import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
 import type { Setting } from "~/features/settings/lib/setting";
 
-type SettingName<Title extends ReactNode = string> =
+type SettingLineProps = (
   | { setting: Setting; title?: undefined }
-  | { setting?: undefined; title: Title };
-
-type SettingLineProps = SettingName<ReactNode> & {
+  | { setting?: undefined; title: ReactNode }
+) & {
   detail?: ReactNode;
   titleId?: string;
   detailId?: string;
   children?: ReactNode;
 };
 
-type SettingSwitchProps = SettingName & {
+type SettingSwitchProps = {
+  setting: Setting;
   detail?: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 };
 
-type SettingChoiceProps<Value extends string> = SettingName & {
+type SettingChoiceProps<Value extends string> = {
+  setting: Setting;
   detail?: ReactNode;
   value: Value;
   options: readonly { value: Value; label: string }[];
