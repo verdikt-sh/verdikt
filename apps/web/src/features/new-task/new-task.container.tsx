@@ -33,7 +33,6 @@ import type { NewTask } from "~/lib/task-cache";
 
 type Started = {
   start: NewTask;
-  flow: boolean;
   onSent: () => void;
   onRefused: () => void;
 };
@@ -66,23 +65,21 @@ function useLaunch(back: () => void): Launch {
   return {
     starting,
     dialog,
-    launch: ({ start, flow, onSent, onRefused }) => {
+    launch: ({ start, onSent, onRefused }) => {
       arrive({
         at: { taskId: start.id, sessionId: start.session.id },
-        flow: flow
-          ? {
-              repoId: start.repoId,
-              prompt: start.prompt,
-              inputs: start.inputs,
-              from: start.from,
-              startRef: start.startRef,
-              taskId: null,
-              model: start.session.model,
-              effort: start.session.effort,
-              permissionMode: start.session.permissionMode,
-              fastMode: start.session.fastMode,
-            }
-          : null,
+        asks: {
+          repoId: start.repoId,
+          prompt: start.prompt,
+          inputs: start.inputs,
+          from: start.from,
+          startRef: start.startRef,
+          taskId: null,
+          model: start.session.model,
+          effort: start.session.effort,
+          permissionMode: start.session.permissionMode,
+          fastMode: start.session.fastMode,
+        },
         send: async () => {
           const created = await createTask.mutateAsync(start);
           onSent();
@@ -151,7 +148,11 @@ function ChoiceScreen({ pick, shown }: { pick: string; shown: ShownView }) {
           });
         }}
         onLaunch={(start) => {
-          launch({ start, flow: true, onSent: ignored, onRefused: ignored });
+          launch({
+            start,
+            onSent: ignored,
+            onRefused: ignored,
+          });
         }}
       />
       {dialog}
@@ -205,7 +206,6 @@ function FlowFormScreen({
         onLaunch={(start) => {
           launch({
             start,
-            flow: true,
             onSent: () => {
               clear(id);
             },
@@ -247,11 +247,10 @@ function PromptScreen({
       <PromptForm
         back={back}
         chosenEffort={chosenEffort}
-        onLaunch={(start, startsFlow) => {
+        onLaunch={(start) => {
           draft.clear();
           launch({
             start,
-            flow: startsFlow,
             onSent: ignored,
             onRefused: () => {
               draft.restore(start.prompt);

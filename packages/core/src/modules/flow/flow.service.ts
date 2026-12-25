@@ -119,6 +119,7 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -212,6 +213,7 @@ export class FlowService implements OnApplicationBootstrap {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly launches: FlowLaunchService,
+    private readonly launchScripts: LaunchScriptService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
@@ -319,7 +321,10 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
-    return this.startCheck.prepare(await this.expand(input));
+    const launch = await this.expand(input);
+    return launch === null
+      ? this.startCheck.prepareTask(await this.launchScripts.of(input))
+      : this.startCheck.prepare(launch);
   }
 
   public async signIn({
@@ -339,7 +344,13 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
-    return launch === null ? 0 : this.startCheck.trust({ launch, questions });
+    if (launch !== null) {
+      return this.startCheck.trust({ launch, questions });
+    }
+    const script = await this.launchScripts.of(input);
+    return script === null
+      ? 0
+      : this.startCheck.trustScript({ script, questions });
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {

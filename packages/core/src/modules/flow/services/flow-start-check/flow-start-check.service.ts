@@ -99,20 +99,23 @@ export class FlowStartCheckService {
     private readonly agents: StepAgentDomainService,
   ) {}
 
-  public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
-    if (launch !== null) {
-      this.refuseUnread(launch.unread);
-    }
-    if (launch === null) {
-      return {
-        flow: null,
-        refused: null,
-        missing: [],
-        questions: [],
-        secrets: [],
-        signIns: [],
-      };
-    }
+  public async prepareTask(
+    launchScript: FrozenScript | null,
+  ): Promise<StartCheck> {
+    return {
+      flow: null,
+      refused: null,
+      missing: [],
+      questions: await this.questionsOf(
+        this.asked.unique(launchScript === null ? [] : [launchScript]),
+      ),
+      secrets: [],
+      signIns: [],
+    };
+  }
+
+  public async prepare(launch: FlowLaunch): Promise<StartCheck> {
+    this.refuseUnread(launch.unread);
     const [missing, questions, secrets, signIns] = await Promise.all([
       this.shell.missing([
         ...launch.requires,
@@ -277,6 +280,7 @@ export class FlowStartCheckService {
 
   private askedOf(launch: FlowLaunch): AskedScript[] {
     return this.asked.unique([
+      ...(launch.launchScript === null ? [] : [launch.launchScript]),
       ...this.asked.scriptsOf(launch.flow.steps),
       ...launch.serverScripts,
       ...launch.suggestScripts,

@@ -9,7 +9,7 @@ import type {
   Flow,
   FlowChoices,
   FlowDefinition,
-  FlowLaunch,
+  ExpandedLaunch,
   FlowSnapshot,
   ItemValue,
   SnapshotSkillStep,
@@ -79,11 +79,6 @@ export interface FlowExpansionInput
   filled: Readonly<Record<string, string>> | null;
   skills: readonly string[];
 }
-
-export type ExpandedLaunch = Omit<
-  FlowLaunch,
-  "source" | "serverScripts" | "suggestScripts" | "skills" | "unread"
->;
 
 @Injectable()
 export class FlowExpansionDomainService {

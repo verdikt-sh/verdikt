@@ -174,6 +174,7 @@ beforeEach(() => {
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
   host.prepare.mockResolvedValue({
+    flow: null,
     refused: null,
     missing: [],
     secrets: [],
@@ -546,7 +547,6 @@ it("opens the first step of a flow the host started though the loaded flow list 
   await vi.waitFor(() => {
     expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
   });
-  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -590,7 +590,102 @@ it("starts a skill typed while the flow list still loads, once the host says it 
   expect(host.create).toHaveBeenCalledOnce();
 });
 
-it("opens the session of a plain prompt at once while the flow list still loads", async () => {
+const LAUNCH_QUESTION = {
+  ...CHECK_QUESTION,
+  script: ".verdikt/launch.sh",
+  fingerprint: "def",
+  content: "#!/bin/sh\npnpm install\n",
+} as const;
+const ASKS_LAUNCH = {
+  flow: null,
+  refused: null,
+  missing: [],
+  secrets: [],
+  signIns: [],
+  questions: [LAUNCH_QUESTION],
+};
+const ASKS_NOTHING = { ...ASKS_LAUNCH, questions: [] };
+
+it("asks about launch.sh before it creates the task of a plain prompt, whose text Cancel keeps", async () => {
+  host.prepare.mockResolvedValue(ASKS_LAUNCH);
+  const { prompt, pathname } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the script of this task?");
+  expect(dialog).toHaveTextContent("project, new · prepares the worktree");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
+    "Fix the logout",
+  );
+  expect(pathname()).toBe("/new-task");
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("creates the task of a plain prompt and opens its session once launch.sh is trusted", async () => {
+  host.prepare.mockResolvedValue(ASKS_LAUNCH);
+  host.trust.mockResolvedValue({ trusted: 1 });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt, pathname } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and start/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.trust).toHaveBeenCalledWith(
+    expect.objectContaining({ questions: [LAUNCH_QUESTION] }),
+  );
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("asks again when launch.sh changed while the question was read, and creates nothing before the new answer", async () => {
+  host.prepare.mockResolvedValueOnce(ASKS_LAUNCH).mockResolvedValueOnce({
+    ...ASKS_LAUNCH,
+    questions: [{ ...LAUNCH_QUESTION, content: "#!/bin/sh\npnpm ci\n" }],
+  });
+  host.trust.mockResolvedValue({ trusted: 0 });
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and start/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("asks again when the host refuses a flow whose script changed after the check", async () => {
+  host.prepare
+    .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
+    .mockResolvedValueOnce({ ...ASKS_LAUNCH, flow: "checked" });
+  host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("opens the session of a plain prompt while the flow list still loads, before the host created the task", async () => {
   host.listFlows.mockReturnValue(new Promise(() => undefined));
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt, pathname } = await openNewTask();
@@ -600,7 +695,6 @@ it("opens the session of a plain prompt at once while the flow list still loads"
   await vi.waitFor(() => {
     expect(pathname()).toMatch(/\/sessions\//u);
   });
-  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it("creates nothing and gives the prompt back when the question of a flow is cancelled", async () => {

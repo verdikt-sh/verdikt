@@ -86,6 +86,7 @@ function TaskSession({ task }: { task: Task }) {
       standalone={standalone}
       repo={repo}
       flowTaskId={task.id}
+      newWorktree={false}
       note={<TaskSessionNote task={task} standalone={standalone} />}
       send={(session) => createSession.mutateAsync(session)}
     />
@@ -93,7 +94,9 @@ function TaskSession({ task }: { task: Task }) {
 }
 
 function MemberTaskSession({ view: { task, member } }: { view: MemberTask }) {
-  const { repo, unknown, ask, menu } = useMemberRepository(task.taskId);
+  const { repo, unknown, newWorktree, ask, menu } = useMemberRepository(
+    task.taskId,
+  );
   const startSession = useStartMemberSession();
   return (
     <SessionComposer
@@ -102,6 +105,7 @@ function MemberTaskSession({ view: { task, member } }: { view: MemberTask }) {
       standalone
       repo={repo}
       flowTaskId={null}
+      newWorktree={newWorktree}
       repositoryMenu={menu}
       onRepositoryMissing={unknown ? ask : null}
       note={

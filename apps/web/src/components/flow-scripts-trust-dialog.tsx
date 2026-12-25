@@ -24,6 +24,8 @@ import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
 import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
 
+const LAUNCH_SCRIPT_PATH = ".verdikt/launch.sh";
+
 type About = "start" | "test";
 
 type FlowScriptsTrustDialogProps = {
@@ -62,6 +64,17 @@ const PLACES = {
   Record<StartQuestion["reason"], string>
 >;
 
+function preparesWorktree({ level, script }: StartQuestion): boolean {
+  return level === "project" && script === LAUNCH_SCRIPT_PATH;
+}
+
+function placeOf(question: StartQuestion): string {
+  const place = PLACES[question.level][question.reason];
+  return preparesWorktree(question)
+    ? `${place} · prepares the worktree`
+    : place;
+}
+
 function flowLabel(flow: string | null): string {
   return flow === null ? "This flow" : `/${flow}`;
 }
@@ -95,9 +108,10 @@ function titleOf(check: StartCheck, about: About): string {
   if (about === "test") {
     return MESSAGES["FLOW_START.TEST_QUESTION"].text;
   }
+  const owner = questions.some(preparesWorktree) ? "task" : "flow";
   return questions.length === 1
-    ? "Run the script of this flow?"
-    : `Run the ${formatCount(questions.length)} scripts of this flow?`;
+    ? `Run the script of this ${owner}?`
+    : `Run the ${formatCount(questions.length)} scripts of this ${owner}?`;
 }
 
 function descriptionOf(check: StartCheck, about: About): string {
@@ -222,7 +236,7 @@ function QuestionCard({ question }: { question: StartQuestion }) {
     <Card tone="code" size="list" className="max-h-56 min-h-0 shrink-0">
       <ScriptCardHead
         name={question.script}
-        place={PLACES[question.level][question.reason]}
+        place={placeOf(question)}
         diff={question.diff}
       />
       <ScriptLines

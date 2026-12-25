@@ -126,6 +126,22 @@ it("lists every script of the flow it has not run yet, with its place and its wh
   ).toHaveLength(2);
 });
 
+it("says launch.sh prepares the worktree, first among the scripts of the task", async () => {
+  await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [question({ script: ".verdikt/launch.sh" }), question()],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the 2 scripts of this task?");
+  expect(dialog).toHaveTextContent(
+    /launch\.sh\s*project, new · prepares the worktree.*scripts\/check\.sh/su,
+  );
+});
+
 it("shows what changed in a new version of an organisation script", async () => {
   await open({
     flow: "ship-compare",

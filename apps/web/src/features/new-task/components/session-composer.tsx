@@ -49,6 +49,7 @@ type SessionComposerProps = {
   standalone: boolean;
   repo: Pick<Repo, "id"> | null;
   flowTaskId: string | null;
+  newWorktree: boolean;
   repositoryMenu?: React.ReactNode;
   onRepositoryMissing?: (() => void) | null;
   note: React.ReactNode;
@@ -63,6 +64,7 @@ export function SessionComposer({
   standalone,
   repo,
   flowTaskId,
+  newWorktree,
   repositoryMenu,
   onRepositoryMissing = null,
   note,
@@ -102,8 +104,8 @@ export function SessionComposer({
     };
     arrive({
       at: { taskId, sessionId },
-      flow:
-        repo !== null && mayStartAFlow(prompt, flows)
+      asks:
+        repo !== null && (newWorktree || mayStartAFlow(prompt, flows))
           ? {
               repoId: repo.id,
               prompt,
