@@ -97,9 +97,12 @@ it("reads the run once, then writes what changes into it, keeping the last 5000 
     ),
   );
 
-  const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper,
+    },
+  );
 
   await vi.waitFor(() => {
     expect(result.current.data?.state.status).toBe("passed");
@@ -157,9 +160,12 @@ it("takes the port a change brings, and keeps the one it knows otherwise", async
     ),
   );
 
-  const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper,
+    },
+  );
 
   await vi.waitFor(() => {
     expect(result.current.data?.state.status).toBe("passed");
@@ -186,9 +192,12 @@ it("reads the run again, and follows it from there, when its stream breaks", asy
     }),
   );
 
-  const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper,
+    },
+  );
 
   await vi.waitFor(() => {
     expect(result.current.data?.state.status).toBe("passed");
@@ -216,9 +225,12 @@ it("follows nothing for a run that is not under way", async () => {
     }),
   );
 
-  const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper,
+    },
+  );
 
   await vi.waitFor(() => {
     expect(result.current.data?.state.status).toBe("declined");
@@ -236,16 +248,22 @@ it("reads the run once when the screen showing it gives way to another while the
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 
-  const { unmount } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper: shared,
-  });
+  const { unmount } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper: shared,
+    },
+  );
   await vi.waitFor(() => {
     expect(host.get).toHaveBeenCalledTimes(1);
   });
   unmount();
-  const { result } = renderHook(() => useScriptRun(TASK_ID, "launch"), {
-    wrapper: shared,
-  });
+  const { result } = renderHook(
+    () => useScriptRun({ taskId: TASK_ID, script: "launch" }),
+    {
+      wrapper: shared,
+    },
+  );
   read.resolve(
     run({
       state: {
