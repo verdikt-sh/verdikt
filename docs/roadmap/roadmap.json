@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "version": "0.8.0",
   "tracks": [
     {
@@ -102,7 +102,8 @@
             [202, "Current skill in the sidebar"],
             [257, "Read flows from the base branch"],
             [261, "Stop hook failed at end of step"],
-            [262, "Titles of step sessions"]
+            [262, "Titles of step sessions"],
+            [474, "Freeze the skills a run uses"]
           ],
           "needs": ["F0", "S2"]
         },
@@ -111,7 +112,10 @@
           "h": "next",
           "title": "Outcomes & branches",
           "why": "A step declares its outcomes (A, B, C…); its output or a small judge model picks one. A fallback branch and a loop limit keep it deterministic.",
-          "issues": [[215, "Evaluate, branch, loop"]],
+          "issues": [
+            [215, "Evaluate, branch, loop"],
+            [514, "Keep lists the artifacts of the variants set aside"]
+          ],
           "needs": ["F1"]
         },
         {
@@ -433,7 +437,7 @@
     },
     {
       "name": "Sessions & tasks fixes",
-      "issues": [201, 213, 260, 115]
+      "issues": [201, 213, 260, 115, 455]
     },
     {
       "name": "Sync, server & terminal fixes",
