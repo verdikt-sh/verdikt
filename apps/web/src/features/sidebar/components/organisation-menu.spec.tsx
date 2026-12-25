@@ -209,7 +209,6 @@ it.each([
 it.each([
   ["Join another organization", "Connect form"],
   ["Manage Northwind", "Organization settings"],
-  [/^Settings/u, "General settings"],
 ])("leads from %s to its page", async (item, page) => {
   await renderMenu();
 
@@ -234,10 +233,8 @@ it("offers to join a first organisation and to export a copy when there is none"
   await renderMenu({ organisations: [], current: null, onExport });
 
   expect(
-    screen
-      .getAllByRole("menuitem")
-      .map((item) => item.textContent.replace(/⌘,$/u, "")),
-  ).toEqual(["Settings", "Export a copy", "Join an organization"]);
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual(["Export a copy", "Join an organization"]);
   fireEvent.click(screen.getByRole("menuitem", { name: "Export a copy" }));
   expect(onExport).toHaveBeenCalledOnce();
 });

@@ -183,10 +183,6 @@ export function sessionAdditionsQuery() {
   return orpc.session.additions.queryOptions({ staleTime: Infinity });
 }
 
-export function agentFilesQuery(repoId: string) {
-  return orpc.repo.agentFiles.queryOptions({ input: { repoId } });
-}
-
 export function sessionScreenQuery(sessionId: string) {
   return orpc.session.lastScreen.queryOptions({
     input: { sessionId },

@@ -1,6 +1,3 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 import { alive, hardKill, reportedArgv } from "@repo/host/test/process-probe";
 
@@ -11,11 +8,7 @@ import {
   openNewTask,
   submitSession,
 } from "./new-task-screen.js";
-import {
-  commitAll,
-  repoWithoutLaunch,
-  type ScriptRepo,
-} from "./script-tasks.js";
+import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import { openApp } from "./server-screen.js";
 import {
   argumentAfter,
@@ -58,16 +51,9 @@ function instructionIn(args: readonly string[]): string {
   return argumentAfter(args, FLAG);
 }
 
-function withAgentFiles(root: string): void {
-  writeFileSync(join(root, "AGENTS.md"), "# Platform\n\nRun pnpm check.\n");
-  writeFileSync(join(root, "CLAUDE.md"), "@AGENTS.md\n");
-  commitAll(root, "add agent files");
-}
-
-test("claude starts and resumes with the agent instruction, and Settings shows that same text and the files the project gives its agents", async () => {
+test("claude starts and resumes with the agent instruction, and Settings shows that same text", async () => {
   const platform = repoWithoutLaunch();
   scratch.push(platform);
-  withAgentFiles(platform.root);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await openNewTask(app, page);
@@ -115,20 +101,6 @@ test("claude starts and resumes with the agent instruction, and Settings shows t
     });
     await expect(shown).toBeVisible();
     expect(await shown.textContent()).toBe(instruction);
-
-    const project = settings.getByRole("region", { name: "From the project" });
-    await expect(project.getByRole("combobox", { name: "Repo" })).toHaveText(
-      "platform",
-    );
-    await expect(project.getByRole("listitem")).toHaveText([
-      /^AGENTS\.md3 lines/u,
-      /^CLAUDE\.md1 line/u,
-    ]);
-    await expect(
-      project.getByText(
-        "Read only. To change what agents read in this project, edit these files.",
-      ),
-    ).toBeVisible();
   });
 });
 

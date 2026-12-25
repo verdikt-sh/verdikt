@@ -3,7 +3,6 @@ import { ChartColumn, HardDrive } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
-import { ShortcutHint } from "~/components/shortcut-hint";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,12 +76,6 @@ export function OrganisationDropdown({
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/settings/general">
-            <span className="flex-1">Settings</span>
-            <ShortcutHint id="settings" />
-          </Link>
-        </DropdownMenuItem>
         {insightsOf !== null && (
           <DropdownMenuItem asChild>
             <Link to="/insights">
