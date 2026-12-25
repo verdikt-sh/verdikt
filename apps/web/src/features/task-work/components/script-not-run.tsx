@@ -10,8 +10,14 @@ import { scriptMessages } from "~/features/task-work/lib/script-end";
 import { MESSAGES } from "~/lib/messages";
 import { scriptFileName } from "~/lib/script-file";
 
+export type DeclinedCode =
+  | "SCRIPT.LAUNCH_DECLINED"
+  | "SCRIPT.LAUNCH_DECLINED_STEP"
+  | "SCRIPT.TEARDOWN_DECLINED";
+
 type ScriptNotRunProps = {
   run: ScriptRun;
+  declined?: DeclinedCode | undefined;
   waiting: boolean;
   reviewing: boolean;
   onReview: () => void;
@@ -34,11 +40,12 @@ function withPaths(text: string, paths: Record<string, string>) {
 
 export function ScriptNotRun({
   run,
+  declined: code,
   waiting,
   reviewing,
   onReview,
 }: ScriptNotRunProps) {
-  const declined = MESSAGES[scriptMessages(run.script).declined];
+  const declined = MESSAGES[code ?? scriptMessages(run.script).declined];
   return (
     <section
       aria-label="Scripts not run"

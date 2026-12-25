@@ -37,6 +37,7 @@ export function StepLaunch({
         run={run}
         readAt={launch.dataUpdatedAt}
         actions={actions}
+        declined="SCRIPT.LAUNCH_DECLINED_STEP"
       />
     );
   }

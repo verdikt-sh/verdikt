@@ -576,7 +576,7 @@ it("says nothing ran once launch.sh is refused on a step, and offers to review i
   fireEvent.click(await screen.findByRole("button", { name: /Don't run/u }));
 
   expect(
-    await screen.findByText("launch did not run, so the agent has not started"),
+    await screen.findByText("launch did not run, so the step has not started"),
   ).toBeInTheDocument();
   expect(screen.queryByText(/^running ·/u)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Review the script" }));
