@@ -99,3 +99,16 @@ test("the gate names every job that did not pass", () => {
 
   assert.deepEqual(gateProblems(needs), ["unit: failure", "e2e: cancelled"]);
 });
+
+test("a gate over other jobs refuses each one that did not pass, a skip included", () => {
+  const needs = {
+    suites: { result: "success", outputs: {} },
+    apps: { result: "skipped", outputs: {} },
+    e2e: { result: "failure", outputs: {} },
+  };
+
+  assert.deepEqual(gateProblems(needs, Object.keys(needs)), [
+    "apps: skipped, though the plan does not leave it out",
+    "e2e: failure",
+  ]);
+});

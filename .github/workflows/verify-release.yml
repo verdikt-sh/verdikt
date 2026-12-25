@@ -1,0 +1,211 @@
+# Verifies a stable release before it exists (ADR-0262). Started by hand, it runs
+# everything on the last commit of the release pull request: every suite of the
+# CI, macOS included, the whole end-to-end suite, and the apps a release offers,
+# packaged and started. `ci-ok` refuses the release pull request until this
+# passed on its current commit, and is run again when this ends.
+# It never uses the `release` environment: the apps are signed ad hoc, so code
+# that is not on main yet never meets the signing secrets. A job no runner takes
+# fails in the end, and never passes. docs/releasing.md says when to start it. It
+# runs only once the repository is public (ADR-0116).
+name: Verify the release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The Actions tab offers main first: from any branch but the release pull
+  # request's, this starts the workflow again on that one, and stops there.
+  start:
+    name: find the release
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.find.outputs.go }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ "$GITHUB_REF_NAME" != release-please--* ]]; then
+            branch="$(gh pr list --state open --label "autorelease: pending" --json headRefName --jq '.[0].headRefName // empty')"
+            if [ -z "$branch" ]; then
+              echo "::error::No release pull request is open, so there is nothing to verify."
+              exit 1
+            fi
+            gh workflow run verify-release.yml --ref "$branch"
+            echo "::notice::Started on $branch, the release pull request's branch: follow that run."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          behind="$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA?per_page=1" --jq .behind_by)"
+          if [ "$behind" != 0 ]; then
+            echo "::error::$GITHUB_REF_NAME is behind main by $behind commit(s): wait for release-please to update it, then start this again."
+            exit 1
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  # A called workflow's jobs cannot ask for more than the caller grants, even
+  # those that are skipped here, such as the performance record.
+  suites:
+    name: suites
+    needs: [start]
+    if: ${{ needs.start.outputs.go == 'true' }}
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      verifying: true
+    secrets:
+      VERDIKT_PERSONAL_INFO: ${{ secrets.VERDIKT_PERSONAL_INFO }}
+
+  # On macOS, where the whole suite is kept green (docs/agents/testing.md).
+  e2e:
+    name: whole end-to-end suite (${{ matrix.part }}/${{ strategy.job-total }})
+    needs: [start]
+    if: ${{ needs.start.outputs.go == 'true' }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: verify-e2e-${{ matrix.part }}
+      - uses: ./.github/actions/postgres
+      - name: Restore Playwright's browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install chromium
+      - run: pnpm test:e2e:all -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - name: Keep what the failed tests left
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-e2e-results-${{ matrix.part }}
+          path: |
+            apps/desktop/test-results/
+            apps/web/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The same apps, on the same runners, as release.yml.
+  apps:
+    name: ${{ matrix.target.platform }} ${{ matrix.channel }} app (${{ matrix.target.arch }})
+    needs: [start]
+    if: ${{ needs.start.outputs.go == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+        target:
+          - platform: macOS
+            arch: arm64
+            runner: macos-15
+          - platform: macOS
+            arch: x64
+            runner: macos-15-intel
+          - platform: Linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - platform: Linux
+            arch: x64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 60
+    env:
+      VERDIKT_TARGET_ARCH: ${{ matrix.target.arch }}
+      VERDIKT_CHANNEL: ${{ matrix.channel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: verify-${{ matrix.channel }}-${{ matrix.target.platform }}-${{ matrix.target.arch }}
+      - run: pnpm --filter desktop build:release
+      - run: pnpm --filter desktop pack:release
+      - name: Start the app
+        uses: ./.github/actions/start-app
+        with:
+          channel: ${{ matrix.channel }}
+          folder: apps/desktop/release${{ matrix.channel != 'stable' && format('/{0}', matrix.channel) || '' }}
+
+  # The check ci-ok looks for on the release pull request's commit.
+  release-ok:
+    name: release-ok
+    needs: [start, suites, e2e, apps]
+    if: ${{ always() && needs.start.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci/ci-ok.mts --every-need
+
+  # GitHub reruns a job only once its whole run has ended, so this waits for the
+  # pull request's CI first. It runs none of the branch's code.
+  unblock:
+    name: run the pull request's ci-ok again
+    needs: [start, release-ok]
+    if: ${{ !cancelled() && needs.start.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: write
+    steps:
+      - id: rerun
+        env:
+          GH_TOKEN: ${{ github.token }}
+          POLL_SECONDS: 30
+        run: |
+          while true; do
+            if ! found="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=pull_request&per_page=1" \
+              --jq '.workflow_runs[] | "\(.id) \(.status)"')"; then
+              echo "GitHub did not answer: asking again"
+              sleep "$POLL_SECONDS"
+              continue
+            fi
+            if [ -z "$found" ]; then
+              echo "::error::The release pull request has no CI run on $GITHUB_SHA: a newer commit replaced it, or its CI did not start."
+              exit 1
+            fi
+            read -r run status <<< "$found"
+            [ "$status" != completed ] || break
+            echo "waiting for the CI run $run"
+            sleep "$POLL_SECONDS"
+          done
+          job="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "ci-ok") | .id')"
+          [ -n "$job" ] || { echo "::error::The CI run $run has no ci-ok job."; exit 1; }
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/jobs/$job/rerun"
+          echo "ci-ok runs again in the CI run $run"

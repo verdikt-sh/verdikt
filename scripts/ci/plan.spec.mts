@@ -66,19 +66,22 @@ test("a pull request whose files are unknown skips no Linux suite", () => {
   assert.deepEqual(skippedFor(), [MACOS_JOB]);
 });
 
-test("a push, a run by hand and the release pull request skip nothing", () => {
+test("a push and a run by hand skip nothing", () => {
   const files = ["docs/roadmap.md"];
 
   for (const event of ["push", "workflow_dispatch", ""]) {
     assert.deepEqual(skippedJobs({ event, headBranch: "", files }), []);
   }
+});
+
+test("the release pull request leaves only macOS to its verification", () => {
   assert.deepEqual(
     skippedJobs({
       event: "pull_request",
       headBranch: "release-please--branches--main--components--verdikt",
-      files,
+      files: ["docs/roadmap.md"],
     }),
-    [],
+    [MACOS_JOB],
   );
 });
 

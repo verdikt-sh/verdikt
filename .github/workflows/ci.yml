@@ -5,7 +5,9 @@
 # main only, never on a pull request nor by hand (ADR-0177). The unit tests and
 # the end-to-end core run in parts, side by side (ADR-0260). A pull request
 # skips the suites its files cannot reach, and on main the macOS jobs run for
-# the newest commit only (ADR-0261).
+# the newest commit only (ADR-0261). verify-release.yml calls it to run every
+# suite on the commit about to be released, and until that passed, `ci-ok`
+# refuses the release pull request (ADR-0262).
 # docs/agents/testing.md says how to turn it on and what it needs.
 name: CI
 
@@ -14,9 +16,22 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      verifying:
+        description: The call is the release's verification, so ci-ok does not ask for one
+        type: boolean
+        default: false
+    secrets:
+      VERDIKT_PERSONAL_INFO:
+        required: false
+      ADR_BOT_APP_ID:
+        required: false
+      ADR_BOT_PRIVATE_KEY:
+        required: false
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  group: ci-${{ inputs.verifying && 'verify-' || '' }}${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -200,10 +215,9 @@ jobs:
   # What only macOS has: the specs of its own code paths, tagged @macos, the
   # packaged app's layout and signature (ADR-0150), and the unit tests of the two
   # packages with code of its own, core and the desktop app (ADR-0151, ADR-0261).
-  # macOS runners are scarce, so a pull request runs it only when it is
-  # release-please's, the gate before a version; main and a run started by hand
-  # run it too (ADR-0176). On main, a job that got its runner after a newer
-  # merge stops there.
+  # macOS runners are scarce, so no pull request runs it: main, a run started by
+  # hand and the release's verification do (ADR-0262). On main, a job that got
+  # its runner after a newer merge stops there.
   e2e-macos:
     name: end-to-end macOS
     needs: [plan]
@@ -465,6 +479,9 @@ jobs:
       && !(github.event_name == 'push' && needs.e2e-macos.outputs.replaced == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -479,3 +496,14 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci/ci-ok.mts
+      # The verdict hangs on the exact commit, so an older pass never counts. A
+      # CI started by hand on the release branch posts a ci-ok on that commit
+      # too, so it asks the same. verify-release.yml runs this job again when it
+      # ends (ADR-0262).
+      - name: The release was verified on this exact commit
+        if: ${{ !cancelled() && !inputs.verifying && startsWith(github.head_ref || github.ref_name, 'release-please--') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: node scripts/ci/release-verdict.mts
