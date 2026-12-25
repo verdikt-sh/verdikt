@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from "vitest";
 interface RemoteOptions {
   head: string | null;
   branches: string[];
+  locals?: string[];
 }
 
 interface World {
@@ -43,13 +44,20 @@ function git(cwd: string, ...args: string[]): void {
   }
 }
 
-async function onDisk({ head, branches }: RemoteOptions): Promise<World> {
+async function onDisk({
+  head,
+  branches,
+  locals = [],
+}: RemoteOptions): Promise<World> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "verdikt-base-")));
   const bed = await bootRealProcessService();
   git(root, "init", "--quiet", "--initial-branch=feature");
   git(root, "commit", "--quiet", "--allow-empty", "-m", "first");
   for (const branch of branches) {
     git(root, "update-ref", `refs/remotes/origin/${branch}`, "HEAD");
+  }
+  for (const branch of locals) {
+    git(root, "branch", branch);
   }
   if (head !== null) {
     git(
@@ -79,12 +87,17 @@ async function onDisk({ head, branches }: RemoteOptions): Promise<World> {
   };
 }
 
-function inMemory({ head, branches }: RemoteOptions): Promise<World> {
+function inMemory({
+  head,
+  branches,
+  locals = [],
+}: RemoteOptions): Promise<World> {
   const port = new FakeGitAdapter();
   const root = "/fake/repo";
   port.addRepository({
     root,
     current: "feature",
+    branches: ["feature", ...locals],
     originHead: head === null ? null : `origin/${head}`,
     remotes: { origin: branches },
   });
@@ -157,5 +170,70 @@ describe.each([
     await expect(
       world.port.remoteRefsFolder({ git: world.git, root: world.root }),
     ).resolves.toBe(`${world.root}/.git/refs/remotes/origin`);
+  });
+
+  it("lists the branches of the remote and of this device, without origin/HEAD", async () => {
+    world = await create({
+      head: "main",
+      branches: ["main", "feat/one"],
+      locals: ["fix/two"],
+    });
+
+    const listed = await world.port.branchRefs({
+      git: world.git,
+      root: world.root,
+    });
+
+    expect(
+      listed.toSorted((left, right) => left.ref.localeCompare(right.ref)),
+    ).toEqual([
+      { ref: "refs/heads/feature", name: "feature", place: "local" },
+      { ref: "refs/heads/fix/two", name: "fix/two", place: "local" },
+      {
+        ref: "refs/remotes/origin/feat/one",
+        name: "origin/feat/one",
+        place: "remote",
+      },
+      {
+        ref: "refs/remotes/origin/main",
+        name: "origin/main",
+        place: "remote",
+      },
+    ]);
+  });
+
+  it.each([
+    { ref: "refs/remotes/origin/feat/one", name: "origin/feat/one" },
+    { ref: "refs/heads/fix/two", name: "fix/two" },
+  ])("reads the commit $ref points at", async ({ ref, name }) => {
+    world = await create({
+      head: null,
+      branches: ["feat/one"],
+      locals: ["fix/two"],
+    });
+
+    const read = await world.port.refAt({
+      git: world.git,
+      root: world.root,
+      ref,
+    });
+
+    expect(read).toEqual({
+      name,
+      commit: expect.stringMatching(/^[0-9a-f]{40}$/u),
+      refFile: `${world.root}/.git/${ref}`,
+    });
+  });
+
+  it("reads no commit of a branch that is gone", async () => {
+    world = await create({ head: null, branches: ["main"] });
+
+    await expect(
+      world.port.refAt({
+        git: world.git,
+        root: world.root,
+        ref: "refs/remotes/origin/gone",
+      }),
+    ).resolves.toBeNull();
   });
 });

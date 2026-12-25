@@ -11,6 +11,7 @@ import {
   type GitBetweenInput,
   type GitBranchInput,
   type GitBranchPlace,
+  type GitBranchRef,
   type GitChange,
   type GitCommitTreeInput,
   type GitFailure,
@@ -45,6 +46,7 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 export type {
   GitBaseRef,
   GitBranchPlace,
+  GitBranchRef,
   GitChange,
   GitFailure,
   GitMerge,
@@ -183,6 +185,14 @@ export class GitService {
 
   public async baseRef(root: string): Promise<GitBaseRef | null> {
     return this.port.baseRef({ git: await this.probe(), root });
+  }
+
+  public async refAt(root: string, ref: string): Promise<GitBaseRef | null> {
+    return this.port.refAt({ git: await this.probe(), root, ref });
+  }
+
+  public async branchRefs(root: string): Promise<GitBranchRef[]> {
+    return this.port.branchRefs({ git: await this.probe(), root });
   }
 
   public async mergeBase(input: GitCommitsInput): Promise<string | null> {

@@ -8,9 +8,11 @@ import type {
   AddWorktreeInput,
   GitBaseRef,
   GitBranchPlace,
+  GitBranchRef,
   GitFailure,
   GitRemoval,
   GitRemoveInput,
+  GitUncommitted,
   GitWorktreeEntry,
   UncommittedFile,
 } from "@repo/core/modules/git/adapters/git/git.port";
@@ -21,6 +23,8 @@ export const MODIFIED: UncommittedFile = {
   added: 1,
   removed: 1,
 };
+
+const LISTED_FILES = 200;
 
 export interface FakeGitRepositoryInput {
   root: string;
@@ -58,6 +62,7 @@ export interface FakeRepository {
   fork: FakeCommit | null;
   fetched: FakeCommit | null;
   head: FakeTree | null;
+  branchCommits: Record<string, FakeCommit>;
 }
 
 export type FakeCommit = Omit<FakeCommitInput, "root">;
@@ -80,6 +85,7 @@ export function fakeRepositoryOf(
     fork: null,
     fetched: null,
     head: null,
+    branchCommits: {},
   };
 }
 
@@ -126,11 +132,50 @@ export function baseRefOf(repository: FakeRepository): GitBaseRef | null {
       };
 }
 
+export function branchRefsIn({
+  branches,
+  remotes,
+}: FakeRepository): GitBranchRef[] {
+  return [
+    ...branches.map((name): GitBranchRef => ({
+      ref: `refs/heads/${name}`,
+      name,
+      place: "local",
+    })),
+    ...Object.entries(remotes).flatMap(([remote, names]) =>
+      names.map((name): GitBranchRef => ({
+        ref: `refs/remotes/${remote}/${name}`,
+        name: `${remote}/${name}`,
+        place: "remote",
+      })),
+    ),
+  ];
+}
+
+export function refIn(
+  repository: FakeRepository,
+  ref: string,
+): GitBaseRef | null {
+  const base = baseRefOf(repository);
+  if (base !== null && ref === `refs/remotes/${base.name}`) {
+    return base;
+  }
+  const found = branchRefsIn(repository).find((branch) => branch.ref === ref);
+  return found === undefined
+    ? null
+    : {
+        name: found.name,
+        commit: repository.branchCommits[ref]?.commit ?? FAKE_HEAD,
+        refFile: `${repository.root}/.git/${ref}`,
+      };
+}
+
 function basesOf(repository: FakeRepository): string[] {
   const main = originMainOf(repository);
   return [
     ...repository.branches,
     ...(main === null ? [] : [main]),
+    ...branchRefsIn(repository).map(({ ref }) => ref),
     ...(repository.branches.length > 0 ? ["HEAD"] : []),
   ];
 }
@@ -228,6 +273,42 @@ export function linkedIn(
 ): RegisteredWorktree | null {
   const worktrees = repositories.get(root)?.worktrees ?? [];
   return worktrees.find((worktree) => worktree.path === path) ?? null;
+}
+
+export function lockIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  { reason, ...at }: { root: string; path: string; reason: string },
+): boolean {
+  const found = linkedIn(repositories, at);
+  if (found?.lockReason !== null) {
+    return false;
+  }
+  found.lockReason = reason;
+  return true;
+}
+
+export function unlockIn(
+  repositories: ReadonlyMap<string, FakeRepository>,
+  at: { root: string; path: string },
+): boolean {
+  const found = linkedIn(repositories, at);
+  const wasLocked = typeof found?.lockReason === "string";
+  if (found !== null) {
+    found.lockReason = null;
+  }
+  return wasLocked;
+}
+
+export function uncommittedIn(
+  worktree: RegisteredWorktree | null,
+): GitUncommitted {
+  return worktree?.folder === true
+    ? {
+        kind: "listed",
+        files: worktree.files.slice(0, LISTED_FILES),
+        total: worktree.files.length,
+      }
+    : { kind: "unreadable" };
 }
 
 export function registeredIn(

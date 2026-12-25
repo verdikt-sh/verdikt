@@ -6,7 +6,12 @@ import {
   text,
   unreadError,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
-import { branchRefsOf } from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
+import {
+  branchRefOf,
+  branchRefsOf,
+  REMOTES_PREFIX,
+  shortNameOf,
+} from "@repo/core/modules/git/adapters/git/git-remotes.mapper";
 import {
   BASE_BRANCHES,
   baseBranchOf,
@@ -18,6 +23,8 @@ import type {
   GitBetweenInput,
   GitBranchInput,
   GitBranchPlace,
+  GitBranchRef,
+  GitRefInput,
   GitRepositoryInput,
 } from "@repo/core/modules/git/adapters/git/git.port";
 import type { RunOutput } from "@repo/core/modules/process/process.service";
@@ -26,7 +33,6 @@ export interface GitBaseReads {
   read(invocation: GitReadInvocation): Promise<RunOutput>;
 }
 
-const REMOTES_PREFIX = "refs/remotes/";
 const ORIGIN = `${REMOTES_PREFIX}origin`;
 const ORIGIN_HEAD = `${ORIGIN}/HEAD`;
 
@@ -36,7 +42,7 @@ export class GitBaseClient {
   public async baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null> {
     const pointed = await this.pointedBy(input, ["--quiet", ORIGIN_HEAD]);
     const found = pointed?.startsWith(REMOTES_PREFIX)
-      ? await this.refAt(input, pointed)
+      ? await this.refAt({ ...input, ref: pointed })
       : null;
     if (found !== null) {
       return found;
@@ -47,12 +53,16 @@ export class GitBaseClient {
         BASE_BRANCHES.map((name) => `${ORIGIN}/${name}`),
       ),
     );
-    return branch === null ? null : this.refAt(input, `${ORIGIN}/${branch}`);
+    return branch === null
+      ? null
+      : this.refAt({ ...input, ref: `${ORIGIN}/${branch}` });
   }
 
   public async defaultBase(input: GitRepositoryInput): Promise<string | null> {
     return (
-      (await this.baseRef(input))?.name ?? (await this.currentBranch(input))
+      (await this.baseRef(input))?.name ??
+      (await this.currentBranch(input)) ??
+      ((await this.head(input)) === null ? null : "HEAD")
     );
   }
 
@@ -130,10 +140,42 @@ export class GitBaseClient {
     return succeeded(ran) ? text(ran.output) : null;
   }
 
-  private async refAt(
-    { git, root }: GitRepositoryInput,
-    ref: string,
-  ): Promise<GitBaseRef | null> {
+  public async branches({ git, root }: GitRepositoryInput): Promise<string[]> {
+    const ran = await this.reads.read({
+      git,
+      args: ["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+      cwd: root,
+    });
+    return succeeded(ran) ? lines(ran) : [];
+  }
+
+  public async branchRefs({
+    git,
+    root,
+  }: GitRepositoryInput): Promise<GitBranchRef[]> {
+    const ran = await this.reads.read({
+      git,
+      args: [
+        "for-each-ref",
+        "--sort=refname",
+        "--sort=-committerdate",
+        "--format=%(refname)%09%(symref)",
+        "refs/heads",
+        "refs/remotes",
+      ],
+      cwd: root,
+    });
+    if (!succeeded(ran)) {
+      throw unreadError("git could not list the branches", ran);
+    }
+    return lines(ran).flatMap(branchRefOf);
+  }
+
+  public async refAt({
+    git,
+    root,
+    ref,
+  }: GitRefInput): Promise<GitBaseRef | null> {
     const ran = await this.reads.read({
       git,
       args: [
@@ -149,7 +191,7 @@ export class GitBaseClient {
       return null;
     }
     return {
-      name: ref.slice(REMOTES_PREFIX.length),
+      name: shortNameOf(ref),
       commit,
       refFile: join(commonDir, ref),
     };
