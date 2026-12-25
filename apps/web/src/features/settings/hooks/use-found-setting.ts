@@ -39,7 +39,8 @@ export function useFoundSetting(
     if (!isFound || row.current === null) {
       return;
     }
-    row.current.scrollIntoView({ block: "center" });
+    const tall = row.current.offsetHeight > window.innerHeight / 2;
+    row.current.scrollIntoView({ block: tall ? "start" : "center" });
     highlight(row.current);
     onShown();
   }, [isFound, row]);

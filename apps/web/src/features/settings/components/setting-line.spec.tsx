@@ -118,3 +118,13 @@ it("scrolls to the setting found, highlights it and says it showed it", () => {
   expect(animate).toHaveBeenCalledOnce();
   expect(onShown).toHaveBeenCalledOnce();
 });
+
+it("shows the top of a found setting taller than half the window", () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(
+    window.innerHeight,
+  );
+
+  render(lines(SETTINGS.test, vi.fn()));
+
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+});

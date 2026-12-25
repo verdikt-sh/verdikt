@@ -32,6 +32,7 @@ const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  scrollToTopSelectors: ["[data-opens-at-top]"],
   defaultPendingComponent: LoadingIndicator,
   defaultStructuralSharing: true,
   defaultErrorComponent: RouteError,

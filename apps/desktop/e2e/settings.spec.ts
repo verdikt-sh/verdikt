@@ -154,6 +154,28 @@ test("each section has its link and its address, and ⌘, reopens the last one v
   });
 });
 
+test("each section opens at its top, however far the last one was scrolled", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await page.setViewportSize({ width: 1000, height: 400 });
+    await openSettings(app, page, "general");
+    const nav = page.getByRole("navigation", { name: "Settings" });
+    await nav.getByRole("link", { name: "Shortcuts" }).click();
+    await expect(heading(page)).toHaveText("Shortcuts");
+    await page.getByRole("listitem").last().scrollIntoViewIfNeeded();
+    await expect(heading(page)).not.toBeInViewport();
+
+    await nav.getByRole("link", { name: "Notifications" }).click();
+
+    await expect(heading(page)).toHaveText("Notifications");
+    await expect(heading(page)).toBeInViewport();
+
+    await page.goBack();
+    await expect(heading(page)).toHaveText("Shortcuts");
+    await expect(page.getByRole("listitem").last()).toBeInViewport();
+  });
+});
+
 test("an old address of a section leads to where it went", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);

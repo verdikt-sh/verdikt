@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import type { Setting } from "~/features/settings/lib/setting";
 import {
+  opensAtTop,
   type SearchScope,
   searchableSettings,
   settingsMatching,
@@ -106,7 +107,10 @@ export function SettingsSearch({
     }
     event.preventDefault();
     open(first);
-    void navigate({ to: settingsPath(first.section) });
+    void navigate({
+      to: settingsPath(first.section),
+      resetScroll: opensAtTop(first),
+    });
   }
 
   return (
@@ -152,6 +156,7 @@ export function SettingsSearch({
             >
               <Link
                 to={settingsPath(setting.section)}
+                resetScroll={opensAtTop(setting)}
                 onKeyDown={onKeyDown}
                 data-selected={index === 0}
                 onClick={() => {

@@ -48,6 +48,7 @@ export function SettingsContainer() {
         role="region"
         aria-label="Settings"
         tabIndex={0}
+        data-opens-at-top=""
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
       >
         <div className="app-drag h-4 shrink-0 sm:h-11" />

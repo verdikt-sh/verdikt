@@ -18,9 +18,17 @@ export type SearchScope = {
   organization: string;
 };
 
+function pageId(section: Setting["section"]): string {
+  return `page-${section}`;
+}
+
+export function opensAtTop({ id, section }: Setting): boolean {
+  return id === pageId(section);
+}
+
 function pages(organization: string): Setting[] {
   return SETTINGS_SECTIONS.map((section) => ({
-    id: `page-${section}`,
+    id: pageId(section),
     section,
     title: SETTINGS_SECTION_LABELS[section],
     words:
