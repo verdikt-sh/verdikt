@@ -70,7 +70,7 @@ export function ChoiceButton({
       <span className="truncate text-foreground">{name}</span>
       {detail !== null && (
         <span className="min-w-0 shrink-9999 truncate font-mono text-muted-foreground">
-          {detail}
+          {` ${detail}`}
         </span>
       )}
       <ChevronDown

@@ -17,6 +17,7 @@ export function StartFromItem({ start }: { start: StartFrom }) {
     <DropdownMenuSub open={open} onOpenChange={setOpen}>
       <DropdownMenuSubTrigger
         variant="choice"
+        aria-haspopup="dialog"
         onPointerMove={(event) => {
           if (open) {
             event.preventDefault();
@@ -24,12 +25,17 @@ export function StartFromItem({ start }: { start: StartFrom }) {
         }}
       >
         <span className="shrink-0">Start from</span>
-        <span className="ml-auto min-w-0 truncate font-mono text-muted-foreground">
+        <span className="ml-auto min-w-0 truncate font-mono text-note-muted">
           {start.name}
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuSubContent size="branches">
+        <DropdownMenuSubContent
+          size="branches"
+          role="dialog"
+          aria-label="Start from"
+          aria-orientation={undefined}
+        >
           <BranchList start={start} onChosen={close} />
         </DropdownMenuSubContent>
       </DropdownMenuPortal>

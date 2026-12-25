@@ -67,7 +67,10 @@ function BranchOption({
       onClick={onPick}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <span title={branch.name} className="min-w-0 truncate font-mono">
+        <span
+          title={branch.name}
+          className="min-w-0 truncate font-mono text-item"
+        >
           {branch.name}
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-2 text-note-muted">
@@ -203,7 +206,12 @@ export function BranchList({
           }}
         >
           {groups.map(({ label, branches }) => (
-            <div key={label} role="group" aria-label={label}>
+            <div
+              key={label}
+              role="group"
+              aria-label={label}
+              className="not-first:mt-1.5"
+            >
               <PickListLabel>{label}</PickListLabel>
               {branches.map((branch) => (
                 <BranchOption
