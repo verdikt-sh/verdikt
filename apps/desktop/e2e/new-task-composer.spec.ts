@@ -240,6 +240,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "flow.groups",
             "skill.list",
             "flow.list",
+            "flow.findLaunchScript",
             "document.list",
             "comment.countOpen",
             "openIn.list",

@@ -73,7 +73,7 @@ test("⌘N, a prompt and ⌘↵ create the task at the top of Tasks with its fir
       await expect(
         page.getByRole("button", { name: "Repository: platform" }),
       ).toBeVisible();
-      await expect(page.getByText("verdikt/…")).toBeVisible();
+      await expect(page.getByText("Runs in its own worktree.")).toBeVisible();
       const taskId = await launch(page, PROMPT);
 
       await expect(tree(page).getByRole("treeitem").first()).toHaveAttribute(
@@ -121,6 +121,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
             "claudeCode.find",
             "claudeCode.models",
             "flow.groups",
+            "flow.findLaunchScript",
             "document.list",
             "comment.countOpen",
             "openIn.list",
@@ -140,6 +141,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
         "Permissions: Default",
       );
       await expect(menuButton(page, "Repository")).toBeVisible();
+      await expect(page.getByText("Setup script")).toBeVisible();
       await menuButton(page, "Model").click();
       await expect(page.getByRole("menuitemradio")).toHaveText([
         "FableFor the hardest tasks",

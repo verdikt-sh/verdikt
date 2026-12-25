@@ -67,15 +67,25 @@ function ScriptButton({
   empty,
   onWrite,
   field,
+  reread,
 }: Writing & {
   start: StartFrom;
   found: boolean;
+  reread: () => void;
   field: LaunchScriptRowProps["field"];
 }) {
   const [open, setOpen] = useState(false);
   const wrote = useRef(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          reread();
+        }
+      }}
+    >
       <PopoverTrigger asChild>
         <ChoiceButton
           type="button"
@@ -159,7 +169,7 @@ export function LaunchScriptRow({
     <SettingRow label={LABEL}>
       {failed && <NotRead onRetry={reread} />}
       {start !== null && found !== null && (
-        <ScriptButton start={start} found={found} {...rest} />
+        <ScriptButton start={start} found={found} reread={reread} {...rest} />
       )}
     </SettingRow>
   );

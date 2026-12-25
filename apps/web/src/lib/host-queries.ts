@@ -325,7 +325,11 @@ export function flowListQuery(
 }
 
 export function launchScriptQuery(input: FindLaunchScriptInput | null) {
-  return orpc.flow.findLaunchScript.queryOptions({ input: input ?? skipToken });
+  return orpc.flow.findLaunchScript.queryOptions({
+    input: input ?? skipToken,
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
+  });
 }
 
 export function flowRunQuery(sessionId: string) {

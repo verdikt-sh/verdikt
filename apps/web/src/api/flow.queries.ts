@@ -101,7 +101,7 @@ export function useLaunchScript(at: FindLaunchScriptInput | null): {
   failed: boolean;
   reread: () => void;
 } {
-  const query = useQuery(launchScriptQuery(at));
+  const query = useQuery({ ...launchScriptQuery(at), retryOnMount: false });
   return {
     found: query.isError ? null : (query.data?.found ?? null),
     failed:

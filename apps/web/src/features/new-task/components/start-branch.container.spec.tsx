@@ -553,6 +553,20 @@ describe("the setup script of a session without a flow", () => {
     expect(await setupScript("launch.sh")).toBeVisible();
   });
 
+  it("learns as it opens of a script committed since it was read", async () => {
+    const user = await openNoFlow();
+    const button = await setupScript("Add one");
+    host.findLaunchScript.mockResolvedValue({ found: true });
+
+    await user.click(button);
+
+    expect(
+      await screen.findByText(
+        "Runs once in each new worktree, before Claude starts.",
+      ),
+    ).toBeVisible();
+  });
+
   it("says when launch.sh runs", async () => {
     host.findLaunchScript.mockResolvedValue({ found: true });
     const user = await openNoFlow();
