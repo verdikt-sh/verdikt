@@ -291,6 +291,7 @@ function openNewTask({
               repoPath: null,
               label: "Northwind",
               path: "northwind/flows",
+              baseRefMissing: false,
               flows: shared.map((flow) => ({
                 ...flow,
                 inputCount: 0,
@@ -304,6 +305,7 @@ function openNewTask({
         repoPath: null,
         label: "Personal",
         path: "~/.verdikt/flows",
+        baseRefMissing: false,
         flows: [
           {
             ...MY_SHIP_SUMMARY,

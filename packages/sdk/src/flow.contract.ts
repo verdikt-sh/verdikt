@@ -271,6 +271,7 @@ export const flowGroupSchema = z.strictObject({
   repoPath: z.string().nullable(),
   label: z.string(),
   path: z.string(),
+  baseRefMissing: z.boolean(),
   flows: z.array(flowEntrySchema),
 });
 

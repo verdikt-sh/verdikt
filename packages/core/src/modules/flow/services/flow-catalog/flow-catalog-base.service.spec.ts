@@ -551,6 +551,56 @@ describe("the project flows of a repo read at its base ref", () => {
   });
 
   it.each([
+    {
+      why: "the remote has branches and none is known as its main one",
+      repository: { originHead: null, remotes: { origin: ["trunk", "fix"] } },
+      missing: true,
+    },
+    {
+      why: "origin/HEAD names it",
+      repository: {
+        originHead: "origin/trunk",
+        remotes: { origin: ["trunk"] },
+      },
+      missing: false,
+    },
+    {
+      why: "the repo has no remote",
+      repository: { originHead: null, current: "trunk" },
+      missing: false,
+    },
+    {
+      why: "only another remote than origin was fetched",
+      repository: { originHead: null, remotes: { fork: ["trunk"] } },
+      missing: false,
+    },
+  ])(
+    "says that the base ref of a repo is missing: $missing, when $why",
+    async ({ repository, missing }) => {
+      bed.git.addRepository({ root: FLOW_BED_ROOT, ...repository });
+
+      const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+      expect(
+        groups.map(({ kind, baseRefMissing }) => ({ kind, baseRefMissing })),
+      ).toEqual([{ kind: "project", baseRefMissing: missing }]);
+    },
+  );
+
+  it("does not say the base ref is missing when git could not read it", async () => {
+    bed.git.addRepository({
+      root: FLOW_BED_ROOT,
+      originHead: "origin/trunk",
+      remotes: { origin: ["trunk"] },
+    });
+    vi.spyOn(bed.git, "baseRef").mockRejectedValue(new Error("git broke"));
+
+    const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
+
+    expect(groups).toMatchObject([{ kind: "project", baseRefMissing: false }]);
+  });
+
+  it.each([
     { why: "the commit the checkout is on", at: "head" },
     { why: "the commit its branch left the base ref at", at: "fork" },
   ])(

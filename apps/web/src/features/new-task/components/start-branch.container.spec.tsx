@@ -181,7 +181,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function openNewTask(at = "/new-task") {
+function openNewTask(at = "/new-task", { baseRefMissing = false } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -211,7 +211,18 @@ function openNewTask(at = "/new-task") {
       },
     ],
   });
-  queryClient.setQueryData(flowGroupsQuery().queryKey, { groups: [] });
+  queryClient.setQueryData(flowGroupsQuery().queryKey, {
+    groups: [
+      {
+        kind: "project",
+        repoPath: PLATFORM.root,
+        label: "platform",
+        path: ".verdikt/flows/",
+        baseRefMissing,
+        flows: [],
+      },
+    ],
+  });
   const rootRoute = createRootRoute({
     component: () => (
       <TooltipProvider>
@@ -453,6 +464,46 @@ it("says the branch is gone, lists no flow of another one, and lets pick again",
   expect(screen.getByRole("option", { name: /^No flow/u })).toBeVisible();
   await openBranchesFrom(/^Flows from: platform origin\/old/u);
   expect(await branchRows()).toHaveLength(4);
+});
+
+it("says when the main branch of the remote was not found, until a branch or another source is chosen", async () => {
+  openNewTask("/new-task", { baseRefMissing: true });
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("note")).toHaveTextContent(
+    "The main branch of the remote was not found Verdikt shows the flows of your checkout instead. Pick a branch under Start from.",
+  );
+  expect(await screen.findByRole("option", { name: /^\/ship/u })).toBeVisible();
+
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Flows from: platform",
+    }),
+  );
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: /^Personal/u }),
+  );
+  await waitFor(() => {
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  await user.click(screen.getByRole("button", { name: /^Flows from/u }));
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: /^platform/u }),
+  );
+  expect(await screen.findByRole("note")).toBeVisible();
+
+  await openBranchesFrom(/^Flows from/u);
+  await user.click(await screen.findByRole("option", { name: "origin/next" }));
+  await screen.findByRole("option", { name: /^\/next-flow/u });
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+});
+
+it("says nothing of the main branch when it was found", async () => {
+  openNewTask();
+
+  await screen.findByRole("option", { name: /^\/ship/u });
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
 });
 
 it("puts the branch back when it could not be kept", async () => {
