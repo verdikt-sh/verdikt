@@ -649,9 +649,73 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]).toEqual([elsewhere.orgId, elsewhere.owner, elsewhere.owner]);
     });
 
+    it.each([
+      { to: "their organisation, and queues them there once", open: true },
+      { to: "Personal, and queues nothing", open: false },
+    ])(
+      "brings the threads left behind by their task, a deleted one included, back to $to",
+      async ({ open }) => {
+        const left = { orgId: nextId(), owner: nextId() };
+        const live = CommentThreadAggregate.open(opening({ author: left }));
+        const gone = CommentThreadAggregate.open(opening({ author: left }));
+        await threads.save([live, gone]);
+        await db
+          .updateTable("comment_thread")
+          .set({ deleted_at: REPLIED })
+          .where("id", "=", gone.id)
+          .execute();
+        if (open) {
+          await outboxOpened();
+        }
+
+        await threads.followTasks([{ taskId: TASK_ID, ...AUTHOR }]);
+        const queued = await entries();
+        await threads.followTasks([{ taskId: TASK_ID, ...AUTHOR }]);
+
+        const rows = await Promise.all([
+          db.selectFrom("comment_thread").select(["org_id", "owner"]).execute(),
+          db.selectFrom("comment").select(["org_id", "owner"]).execute(),
+        ]);
+        expect(rows.flat()).toEqual(
+          Array.from({ length: 4 }, () => ({
+            org_id: AUTHOR.orgId,
+            owner: AUTHOR.owner,
+          })),
+        );
+        expect(queued).toHaveLength(open ? 4 : 0);
+        await expect(entries()).resolves.toEqual(queued);
+      },
+    );
+
     describe("keeping the threads of another member apart", () => {
       const GRACE = { orgId: OUTBOX_ORG_ID, owner: "grace" };
       const ME = { orgId: OUTBOX_ORG_ID, owner: AUTHOR.owner };
+
+      it("has my reply in their thread follow its task, and queues it once", async () => {
+        const pulled = await theirThread();
+        const found = await threads.getByIdOrThrow(pulled.id);
+        const replyId = nextId();
+        found.reply({
+          id: replyId,
+          body: "Done.",
+          author: { orgId: nextId(), owner: nextId() },
+          at: REPLIED,
+        });
+        await threads.save(found);
+        await db.deleteFrom("comment_outbox").execute();
+
+        await threads.followTasks([{ taskId: TASK_ID, ...ME }]);
+        await threads.followTasks([{ taskId: TASK_ID, ...ME }]);
+
+        await expect(
+          db.selectFrom("comment").select(["id", "org_id", "owner"]).execute(),
+        ).resolves.toEqual([
+          { id: replyId, org_id: ME.orgId, owner: ME.owner },
+        ]);
+        await expect(entries()).resolves.toEqual([
+          { org_id: ME.orgId, kind: "comment", row_id: replyId, revision: 1 },
+        ]);
+      });
 
       async function theirThread(): Promise<CommentThreadAggregate> {
         await outboxOpened();
