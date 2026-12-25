@@ -126,6 +126,27 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(stored?.log).toEqual(started.log);
     });
 
+    it("gives back the runs of a list that are stored, however long the list is", async () => {
+      const waiting = run(1);
+      const started = run(2);
+      started.start({ fingerprint: "abc", at: STARTED });
+      await runs.save([waiting, started, run(3)]);
+      const unknown = Array.from(
+        { length: 40_000 },
+        (_, index) => `unknown-${String(index)}`,
+      );
+
+      const found = await runs.findByIds([started.id, ...unknown, waiting.id]);
+
+      expect(new Map(found.map(({ id, status }) => [id, status]))).toEqual(
+        new Map([
+          [waiting.id, "waiting"],
+          [started.id, "running"],
+        ]),
+      );
+      await expect(runs.findByIds([])).resolves.toEqual([]);
+    });
+
     it("keeps a declined run, and deletes it", async () => {
       const declined = run(1);
       declined.decline(STARTED);

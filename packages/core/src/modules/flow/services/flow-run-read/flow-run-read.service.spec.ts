@@ -10,6 +10,7 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -155,6 +156,64 @@ describe("FlowRunReadService", () => {
         },
       },
     ]);
+  });
+
+  it("asks the lanes once for the runs of many tasks", async () => {
+    const { parentId } = await playingChild();
+    const others = Array.from(
+      { length: 20 },
+      (_, index) =>
+        `0190a3c2-7b1e-7c00-8000-${String(index).padStart(12, "9")}`,
+    );
+
+    let runs: string[] = [];
+    const queries = await queriesOn("lane_worktree", async () => {
+      runs = (await reads.taskRuns([...others, TASK_ID])).map(
+        ({ runId }) => runId,
+      );
+    });
+
+    expect(runs).toEqual([parentId]);
+    expect(queries).toHaveLength(1);
+  });
+
+  it("tells what many sessions play in as many queries as for one, as the run of each tells it", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+    const played = await vi.waitFor(async () => {
+      const [run] = await reads.taskRuns([TASK_ID]);
+      const ids = (run?.steps ?? []).flatMap(({ target }) =>
+        target.kind === "session" ? [target.sessionId] : [],
+      );
+      expect(ids.length).toBeGreaterThan(0);
+      return ids;
+    });
+    const others = Array.from({ length: 20 }, (_, index) => `other-${index}`);
+
+    const one = await queriesOn(["flow_run", "flow_run_step"], () =>
+      reads.playsOf(played.slice(0, 1)),
+    );
+    let plays: Awaited<ReturnType<typeof reads.playsOf>> = new Map();
+    const many = await queriesOn(["flow_run", "flow_run_step"], async () => {
+      plays = await reads.playsOf([...others, ...played]);
+    });
+
+    expect(many).toHaveLength(one.length);
+    expect([...plays.keys()]).toEqual(played);
+    for (const sessionId of played) {
+      const run = await reads.run(sessionId);
+      expect(plays.get(sessionId)).toEqual({
+        flowName: "try",
+        skill: "implement",
+        done: run?.done,
+        next: run?.next,
+      });
+    }
   });
 
   it("tells the detail of a sub-step the flow: step it plays in, and none for a step of the parent", async () => {

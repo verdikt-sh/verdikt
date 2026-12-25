@@ -3,9 +3,15 @@ import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import type { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
-import type { FlowRunView } from "@repo/core/modules/flow/flow.service";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { GitService } from "@repo/core/modules/git/git.service";
+import {
+  type FlowRunView,
+  FlowService,
+  type SessionPlayView,
+} from "@repo/core/modules/flow/flow.service";
+import {
+  GitService,
+  type GitWorktreeEntry,
+} from "@repo/core/modules/git/git.service";
 import { CONTAINER_PORT } from "@repo/core/modules/load/adapters/container/container.port";
 import { FakeContainerAdapter } from "@repo/core/modules/load/adapters/container/fake-container.adapter";
 import { FakeProcessUsageAdapter } from "@repo/core/modules/load/adapters/process-usage/fake-process-usage.adapter";
@@ -87,13 +93,45 @@ export class FakeLoadContext {
 export class FakeLoadSources {
   public readonly heads = new Map<string, string>();
   public readonly flows = new Map<string, FlowRunView>();
+  public readonly listed = new Map<string, GitWorktreeEntry[]>();
+  public readonly asked: string[] = [];
+  public readonly playsAsked: string[][] = [];
 
   public head(path: string): Promise<string | null> {
+    this.asked.push(`head ${path}`);
     return Promise.resolve(this.heads.get(path) ?? null);
   }
 
-  public run(sessionId: string): Promise<FlowRunView | null> {
-    return Promise.resolve(this.flows.get(sessionId) ?? null);
+  public worktrees(root: string): Promise<GitWorktreeEntry[] | null> {
+    this.asked.push(`worktrees ${root}`);
+    return Promise.resolve(this.listed.get(root) ?? null);
+  }
+
+  public playsOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, SessionPlayView>> {
+    this.playsAsked.push([...sessionIds]);
+    return Promise.resolve(
+      new Map(
+        sessionIds.flatMap((sessionId): [string, SessionPlayView][] => {
+          const run = this.flows.get(sessionId);
+          const step = run?.steps[run.stepIndex];
+          return run === undefined
+            ? []
+            : [
+                [
+                  sessionId,
+                  {
+                    flowName: run.flowName,
+                    skill: step?.kind === "skill" ? step.skill : null,
+                    done: run.done,
+                    next: run.next,
+                  },
+                ],
+              ];
+        }),
+      ),
+    );
   }
 }
 

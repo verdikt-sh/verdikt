@@ -79,6 +79,26 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       );
     });
 
+    it("finds the ranges of a list of tasks, those they have, however long the list is", async () => {
+      await ranges.claim({ taskId: taskId(1), at: AT });
+      await ranges.claim({ taskId: taskId(2), at: AT });
+      await ranges.claim({ taskId: taskId(3), at: AT });
+
+      const found = await ranges.findByIds([
+        taskId(3),
+        ...Array.from({ length: 40_000 }, (_, index) => taskId(index + 10)),
+        taskId(1),
+      ]);
+
+      expect(new Map(found.map((range) => [range.taskId, range.base]))).toEqual(
+        new Map([
+          [taskId(1), 4300],
+          [taskId(3), 4320],
+        ]),
+      );
+      await expect(ranges.findByIds([])).resolves.toEqual([]);
+    });
+
     it("fills the lowest hole a deleted range left", async () => {
       await ranges.save([
         PortRangeAggregate.claim({ taskId: taskId(1), base: 4300, at: AT }),

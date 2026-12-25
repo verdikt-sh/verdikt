@@ -9,3 +9,4 @@ export { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environmen
 export { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 export { InMemorySecretStoreAdapter } from "@repo/core/modules/secret-store/adapters/secret-store/in-memory-secret-store.adapter";
 export { SECRET_STORE_PORT } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
+export { FakeSystemAdapter } from "@repo/core/modules/system/adapters/system/fake-system.adapter";

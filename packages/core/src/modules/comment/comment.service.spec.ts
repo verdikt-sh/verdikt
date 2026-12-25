@@ -5,7 +5,10 @@ import {
 } from "@repo/core/libs/sync/sync-outbox";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
-import { CommentService } from "@repo/core/modules/comment/comment.service";
+import {
+  CommentService,
+  type RemoteCommentRows,
+} from "@repo/core/modules/comment/comment.service";
 import {
   COMMENT_DB,
   type CommentDb,
@@ -20,6 +23,7 @@ import {
   sharedTasks,
   writeCommentThread,
 } from "@repo/core/test-utils/comment-testing";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -342,6 +346,24 @@ describe("CommentService", () => {
   });
 
   describe("applyRemote", () => {
+    it("asks the database as many times for a page of thirty threads as for a page of one", async () => {
+      await outbox("comment.save").open("org");
+      await comments.applyRemote(pageOf(30));
+
+      const one = await queriesOn("comment", () =>
+        comments.applyRemote(pageOf(1)),
+      );
+      const thirty = await queriesOn("comment", () =>
+        comments.applyRemote(pageOf(30)),
+      );
+
+      expect(one.length).toBeGreaterThan(0);
+      expect(thirty).toHaveLength(one.length);
+      await expect(comments.threadsOf(COMMENT_TASK_ID)).resolves.toHaveLength(
+        30,
+      );
+    });
+
     it("writes the threads of the tasks here with their comments, and skips the others and the rows it cannot read", async () => {
       await expect(
         comments.applyRemote({
@@ -530,5 +552,26 @@ function pulledComment({
     threadId,
     body: "Written on the other Mac",
     editedAt: null,
+  };
+}
+
+function pageOf(size: number): RemoteCommentRows {
+  const indexes = Array.from({ length: size }, (_, index) => index);
+  return {
+    orgId: "org",
+    owner: "someone",
+    reached: 0,
+    cursor: 0,
+    threads: indexes.map((index) =>
+      pulledThread({ threadId: id(100 + index), taskId: COMMENT_TASK_ID }),
+    ),
+    comments: indexes.map((index) => ({
+      seq: index + 1,
+      row: pulledComment({
+        commentId: id(200 + index),
+        threadId: id(100 + index),
+      }),
+    })),
+    places: sharedTasks([COMMENT_TASK_ID]),
   };
 }

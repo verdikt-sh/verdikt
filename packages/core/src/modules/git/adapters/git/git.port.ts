@@ -63,6 +63,7 @@ export interface GitBranchInput extends GitRepositoryInput {
 export interface GitWorktreeEntry {
   path: string;
   branch: string | null;
+  head: string | null;
   main: boolean;
   locked: string | null;
   prunable: boolean;

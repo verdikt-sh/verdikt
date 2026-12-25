@@ -229,7 +229,13 @@ describe("WorktreeService", () => {
     const repoId = await addRepo(bed);
     const real = "/private/fake/home/Verdikt/worktrees/platform";
     vi.spyOn(bed.disk, "realPath").mockResolvedValue(real);
-    const entry = { branch: "x", main: false, locked: null, prunable: false };
+    const entry = {
+      branch: "x",
+      head: "1111",
+      main: false,
+      locked: null,
+      prunable: false,
+    };
     vi.spyOn(bed.git, "worktrees").mockResolvedValue([
       { ...entry, path: `${real}/fix-the-login` },
       { ...entry, path: "/elsewhere/platform/fix-the-login-2" },

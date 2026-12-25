@@ -6,6 +6,8 @@ import type {
 
 const RECORD_END = "\0\0";
 const PATH_FIELD = "worktree ";
+const HEAD_FIELD = "HEAD";
+const NO_COMMIT = /^0+$/u;
 const BRANCH_FIELD = "branch refs/heads/";
 const DETACHED_BRANCH_FIELD = "branch ";
 const LOCKED_FIELD = "locked";
@@ -40,6 +42,11 @@ function branchOf(fields: string[]): string | null {
     : field.slice(DETACHED_BRANCH_FIELD.length);
 }
 
+function headOf(fields: string[]): string | null {
+  const head = valueOf(fields, HEAD_FIELD);
+  return head === null || NO_COMMIT.test(head) ? null : head;
+}
+
 function entryOf(record: string, index: number): GitWorktreeEntry | null {
   const fields = record.split("\0");
   const [first] = fields;
@@ -49,6 +56,7 @@ function entryOf(record: string, index: number): GitWorktreeEntry | null {
   return {
     path: first.slice(PATH_FIELD.length),
     branch: branchOf(fields),
+    head: headOf(fields),
     main: index === 0,
     locked: valueOf(fields, LOCKED_FIELD),
     prunable: valueOf(fields, PRUNABLE_FIELD) !== null,

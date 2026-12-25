@@ -34,6 +34,7 @@ export const COMMENT_THREAD_REPOSITORY = Symbol("COMMENT_THREAD_REPOSITORY");
 
 export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThreadAggregate> {
   getByIdOrThrow(id: AggregateID): Promise<CommentThreadAggregate>;
+  findByIds(ids: readonly AggregateID[]): Promise<CommentThreadAggregate[]>;
   findByDocument(
     taskId: string,
     path: string,

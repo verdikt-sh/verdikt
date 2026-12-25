@@ -56,16 +56,17 @@ export class FlowRunLaneViewService {
   ) {}
 
   public async ofTasks(taskIds: readonly string[]): Promise<RunLanes> {
-    const lanes = await this.worktrees.lanesOfTasks([...new Set(taskIds)]);
+    const lanes = await this.worktrees.lanesOfTasks(taskIds);
+    const ports = await this.ports.findEachLane(
+      lanes.map(({ laneId }) => laneId),
+    );
     return new RunLanes(
-      await Promise.all(
-        lanes.map(async (lane) => ({
-          runId: lane.runId,
-          seq: lane.seq,
-          worktree: lane.name,
-          port: (await this.ports.findLane(lane.laneId))?.base ?? null,
-        })),
-      ),
+      lanes.map(({ laneId, runId, seq, name }) => ({
+        runId,
+        seq,
+        worktree: name,
+        port: ports.get(laneId)?.base ?? null,
+      })),
     );
   }
 }

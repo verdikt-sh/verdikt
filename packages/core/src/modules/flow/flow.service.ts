@@ -63,6 +63,7 @@ import type {
   PlayedStep,
   RunningStep,
   RunStepInput,
+  SessionPlayView,
   StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
@@ -170,6 +171,7 @@ export type {
   FlowStepOf,
   OpenAskView,
   OutputRefresher,
+  SessionPlayView,
   TaskRunStepView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
@@ -356,6 +358,12 @@ export class FlowService implements OnApplicationBootstrap {
 
   public run(sessionId: string): Promise<FlowRunView | null> {
     return this.reads.run(sessionId);
+  }
+
+  public playsOf(
+    sessionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, SessionPlayView>> {
+    return this.reads.playsOf(sessionIds);
   }
 
   public flowNamesOf(

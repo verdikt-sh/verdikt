@@ -1,3 +1,4 @@
+import type { LoadTask } from "@repo/core/modules/load/domain/services/load-group/load-group.domain-service";
 import { ScriptRunStartedEvent } from "@repo/core/modules/script/domain/script-run/script-run-started.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import {
@@ -11,6 +12,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const TASK = "task-a";
 const SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const TOKEN = `ghp_${"a1B2".repeat(9)}`;
+
+const LINKED = { branch: null, main: false, locked: null, prunable: false };
+
+function placed(name: string, repoId: string): LoadTask {
+  return {
+    taskId: name,
+    repoId,
+    worktreePath: `/work/${name}`,
+    branch: null,
+    ports: null,
+  };
+}
 
 describe("LoadAnnotationService", () => {
   let bed: LoadBed;
@@ -201,6 +214,68 @@ describe("LoadAnnotationService", () => {
       { task_id: TASK, kind: "commit", value: `${SHA} ada/login` },
       { task_id: TASK, kind: "flow", value: "review, rpi" },
       { task_id: TASK, kind: "skill", value: "code-review, outline" },
+    ]);
+  });
+
+  it("asks git once for the commits of every worktree of a repo, and alone for a repo of one or a worktree its list leaves out", async () => {
+    bed.context.current = {
+      tasks: [
+        placed("a", "repo-1"),
+        placed("b", "repo-1"),
+        placed("c", "repo-1"),
+        placed("gone", "repo-1"),
+        placed("other", "repo-2"),
+      ],
+      lanes: [],
+      sessionTask: new Map(),
+      appRootPid: LOAD_APP_ROOT,
+    };
+    bed.sources.listed.set("/work/a", [
+      { ...LINKED, path: "/work/a", head: "aaa" },
+      { ...LINKED, path: "/work/b", head: "bbb" },
+      { ...LINKED, path: "/work/gone", head: "ddd", prunable: true },
+    ]);
+    bed.sources.heads.set("/work/c", "ccc");
+    bed.sources.heads.set("/work/other", "eee");
+
+    await bed.history.flush();
+
+    expect(bed.sources.asked.toSorted()).toEqual([
+      "head /work/c",
+      "head /work/gone",
+      "head /work/other",
+      "worktrees /work/a",
+    ]);
+    const commits = await ofKinds("commit");
+    expect(
+      new Map(commits.map(({ task_id, value }) => [task_id, value])),
+    ).toEqual(
+      new Map([
+        ["a", "aaa"],
+        ["b", "bbb"],
+        ["c", "ccc"],
+        ["other", "eee"],
+      ]),
+    );
+  });
+
+  it("asks once what the sessions of every task that is on play, and nothing of a task that is off", async () => {
+    bed.context.current = {
+      tasks: [placed("a", "repo-1"), placed("b", "repo-2")],
+      lanes: [],
+      sessionTask: new Map([
+        ["session-a", "a"],
+        ["session-off", "off"],
+        ["session-b", "b"],
+        ["session-b2", "b"],
+      ]),
+      appRootPid: LOAD_APP_ROOT,
+    };
+
+    await bed.history.flush();
+
+    expect(bed.sources.playsAsked).toEqual([
+      ["session-a", "session-b", "session-b2"],
     ]);
   });
 

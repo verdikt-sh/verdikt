@@ -145,12 +145,16 @@ export class DocumentScanService
     if (!this.settings.follow(orgId, settings)) {
       return;
     }
-    const owned = [];
-    for (const taskId of await this.files.refusedTaskIds()) {
-      if ((await this.tasks.ownerOf(taskId))?.orgId === orgId) {
-        owned.push(taskId);
-      }
+    const refused = await this.files.refusedTaskIds();
+    if (refused.length === 0) {
+      return;
     }
+    const ofOrg = new Set(
+      (await this.tasks.owners())
+        .filter((task) => task.orgId === orgId)
+        .map(({ taskId }) => taskId),
+    );
+    const owned = refused.filter((taskId) => ofOrg.has(taskId));
     await this.files.forgetRefused(owned);
     for (const taskId of owned) {
       await this.rescan(taskId);

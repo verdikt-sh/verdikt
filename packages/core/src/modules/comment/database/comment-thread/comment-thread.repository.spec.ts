@@ -448,6 +448,42 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       );
     });
 
+    it("gives back the threads of a list that are here, mine and theirs, however long the list is", async () => {
+      await outboxOpened();
+      const mine = CommentThreadAggregate.open(opening());
+      const gone = CommentThreadAggregate.open(opening());
+      await threads.save([mine, gone]);
+      await db
+        .updateTable("comment_thread")
+        .set({ deleted_at: REPLIED })
+        .where("id", "=", gone.id)
+        .execute();
+      const theirs = CommentThreadAggregate.open(
+        opening({ author: { ...AUTHOR, owner: nextId() } }),
+      );
+      await threads.applyRemote(pulledRows([theirs], AUTHOR.owner));
+      const unknown = Array.from({ length: 40_000 }, () => nextId());
+
+      const found = await threads.findByIds([
+        theirs.id,
+        ...unknown,
+        gone.id,
+        mine.id,
+        mine.id,
+      ]);
+
+      expect(
+        new Map(found.map(({ id, comments }) => [id, comments.length])),
+      ).toEqual(
+        new Map([
+          [mine.id, 1],
+          [theirs.id, 1],
+        ]),
+      );
+      expect(found).toHaveLength(2);
+      await expect(threads.findByIds([])).resolves.toEqual([]);
+    });
+
     it("refuses to delete a thread that is not deleted", async () => {
       const thread = CommentThreadAggregate.open(opening());
 

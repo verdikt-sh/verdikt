@@ -280,7 +280,7 @@ export function detachedIn(
 
 export function entriesIn(
   repositories: ReadonlyMap<string, FakeRepository>,
-  root: string,
+  { root, headOf }: { root: string; headOf: (path: string) => string | null },
 ): GitWorktreeEntry[] | null {
   const repository = repositoryIn(repositories, root);
   if (repository === null) {
@@ -290,6 +290,7 @@ export function entriesIn(
     .map((worktree) => ({
       path: worktree.path,
       branch: worktree.branch,
+      head: headOf(worktree.path),
       main: false,
       locked: worktree.lockReason,
       prunable: !worktree.folder && worktree.lockReason === null,
@@ -299,6 +300,7 @@ export function entriesIn(
     {
       path: repository.root,
       branch: repository.current,
+      head: headOf(repository.root),
       main: true,
       locked: null,
       prunable: false,

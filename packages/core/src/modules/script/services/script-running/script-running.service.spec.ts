@@ -9,6 +9,7 @@ import {
 } from "@repo/core/modules/script/services/script-running/script-running.service";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { queriesOn } from "@repo/core/test-utils/query-count";
 import {
   SCRIPT_TEST_WORKTREES,
   scriptTaskId,
@@ -124,6 +125,35 @@ describe("ScriptRunningService", () => {
     stop.abort();
 
     expect(seen).toEqual([{ changes: [{ taskId: TASK, running: "ready" }] }]);
+  });
+
+  it("asks the runs once for all the tasks that are on", async () => {
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await launchStatus(["absent"]);
+    const repo = await bed.addRepo({ root: "/code/website", userName: "Ada" });
+    for (const index of [2, 3, 4, 5, 6]) {
+      await pickUpATask(bed, { taskId: scriptTaskId(index), repoId: repo.id });
+    }
+    const runs = bed.module.get<ScriptRunRepositoryPort>(SCRIPT_RUN_REPOSITORY);
+    await vi.waitFor(async () => {
+      const statuses = (await runs.findAll()).map(({ status }) => status);
+      expect(statuses).toEqual(Array.from({ length: 6 }, () => "absent"));
+    });
+    const stop = new AbortController();
+    const feed = running().changes({ signal: stop.signal });
+
+    let tasks: string[] = [];
+    const queries = await queriesOn("script_run", async () => {
+      const first = await feed.next();
+      tasks =
+        first.done === true
+          ? []
+          : first.value.changes.map(({ taskId }) => taskId);
+    });
+    stop.abort();
+
+    expect(tasks).toEqual([1, 2, 3, 4, 5, 6].map(scriptTaskId));
+    expect(queries).toHaveLength(1);
   });
 
   it("pushes the tasks I picked up that are on, and none that is off, put down or ended, nor a task of mine archived", async () => {

@@ -47,7 +47,14 @@ function kept(): Promise<void> {
 }
 
 function mainEntry(path: string): GitWorktreeEntry {
-  return { path, branch: "main", main: true, locked: null, prunable: false };
+  return {
+    path,
+    branch: "main",
+    head: "1111",
+    main: true,
+    locked: null,
+    prunable: false,
+  };
 }
 
 describe("WorktreeService.remove", () => {

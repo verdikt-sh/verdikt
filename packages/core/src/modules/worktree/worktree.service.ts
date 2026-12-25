@@ -82,6 +82,7 @@ import {
   type WorktreeRetryPlan,
   type WorktreeRetryRead,
 } from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
+import { WorktreePlaceService } from "@repo/core/modules/worktree/services/worktree-place/worktree-place.service";
 import {
   type RecreateWorktreeInput,
   type WorktreeBranch,
@@ -168,11 +169,7 @@ export type {
   WorktreeFileTarget,
   WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
-export type {
-  RepoPlace,
-  WorktreePlace,
-  WorktreeSettled,
-} from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+export type { RepoPlace, WorktreePlace, WorktreeSettled };
 
 @Injectable()
 export class WorktreeService implements OnApplicationBootstrap {
@@ -194,6 +191,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly uncommitted: WorktreeUncommittedService,
     private readonly lockedCopies: WorktreeLockedCopiesService,
     private readonly waits: WorktreeWaitService,
+    private readonly places: WorktreePlaceService,
     private readonly lanes: LaneWorktreeService,
     private readonly brought: BroughtFilesService,
     logging: LoggingService,
@@ -486,18 +484,17 @@ export class WorktreeService implements OnApplicationBootstrap {
     return (await this.worktrees.getById(taskId))?.repoId ?? null;
   }
 
-  public async placeOf(taskId: string): Promise<WorktreePlace | null> {
-    const worktree = await this.worktrees.getById(taskId);
-    return worktree?.isReady() === true
-      ? { path: worktree.path, repoId: worktree.repoId }
-      : null;
+  public placeOf(taskId: string): Promise<WorktreePlace | null> {
+    return this.places.placeOf(taskId);
+  }
+
+  public placesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, WorktreePlace>> {
+    return this.places.placesOf(taskIds);
   }
 
   public async repoPlaceOf(taskId: string): Promise<RepoPlace | null> {
-    const place = await this.placeOf(taskId);
-    const repoId = place?.repoId ?? null;
-    return place === null || repoId === null
-      ? null
-      : { path: place.path, repoId };
+    return this.places.inRepo(await this.placeOf(taskId));
   }
 }

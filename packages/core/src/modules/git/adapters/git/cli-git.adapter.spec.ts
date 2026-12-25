@@ -411,6 +411,7 @@ describe("CliGitAdapter's worktree commands", () => {
       {
         path: "/work/repo",
         branch: "main",
+        head: "1111",
         main: true,
         locked: null,
         prunable: false,
