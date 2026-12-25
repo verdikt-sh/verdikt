@@ -209,6 +209,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
 
   function pairMade(): Promise<unknown> {
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

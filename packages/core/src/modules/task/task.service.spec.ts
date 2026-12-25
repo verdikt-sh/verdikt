@@ -560,6 +560,7 @@ describe("TaskService", () => {
         id: id(2),
         prompt: "Add dark mode",
         repoId: repo.id,
+        startRef: null,
         inputs: null,
         from: "base",
         session: firstSessionOf(id(2)),

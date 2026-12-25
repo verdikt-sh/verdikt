@@ -169,12 +169,11 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public locate(searchPath: string): Promise<string | null> {
-    const found =
-      searchPath
-        .split(":")
-        .map((folder) => join(folder, "git"))
-        .find((path) => this.executables.has(path)) ?? null;
-    return Promise.resolve(found);
+    const found = searchPath
+      .split(":")
+      .map((folder) => join(folder, "git"))
+      .find((path) => this.executables.has(path));
+    return Promise.resolve(found ?? null);
   }
 
   public developerToolsInstalled(): Promise<boolean> {
@@ -225,9 +224,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public branches({ root }: GitRepositoryInput): Promise<string[]> {
-    return Promise.resolve(
-      [...(this.repositories.get(root)?.branches ?? [])].toSorted(),
-    );
+    const { branches = [] } = this.repositories.get(root) ?? {};
+    return Promise.resolve(branches.toSorted());
   }
 
   public addWorktree(input: AddWorktreeInput): Promise<GitFailure | null> {

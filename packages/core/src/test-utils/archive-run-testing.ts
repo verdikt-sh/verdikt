@@ -68,12 +68,15 @@ export interface ArchiveBed extends ScriptBed, ArchiveSteps {}
 
 export interface ArchiveReopenedBed extends TaskCreationBed, ArchiveSteps {}
 
+interface CreateRealTaskInput {
+  index: number;
+  title: string;
+  repoId: string;
+  startRef?: string;
+}
+
 export interface RealArchiveBed extends TaskCreationBed, ArchiveSteps {
-  createTask: (input: {
-    index: number;
-    title: string;
-    repoId: string;
-  }) => Promise<void>;
+  createTask: (input: CreateRealTaskInput) => Promise<void>;
 }
 
 export interface ArchiveBedOptions {
@@ -132,10 +135,10 @@ export async function bootRealArchives(
   return {
     ...bed,
     ...archiveStepsOf(bed),
-    createTask: async ({ index, title, repoId }) => {
+    createTask: async ({ index, title, repoId, startRef }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
-          startRef: null,
+          startRef: startRef ?? null,
           inputs: null,
           from: "base",
           orgId: null,
