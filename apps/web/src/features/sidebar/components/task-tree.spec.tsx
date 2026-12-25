@@ -17,6 +17,7 @@ import { withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import { sessionRowKey, taskRowKey } from "~/features/sidebar/lib/row-keys";
 import { toTreeRows } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
+import { orpc } from "~/lib/host";
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
@@ -232,6 +233,7 @@ async function renderTree(
   if (renamingAtStart === null) tree.focus();
   return {
     unmount,
+    queryClient,
     onOpen,
     onRename,
     onSessionFocus,
@@ -626,6 +628,28 @@ it("shows a paused sub-flow on its step and on its run", async () => {
       }),
     ).toBeInTheDocument();
   }
+});
+
+it("shows a run pausing in its row as soon as Pause is asked", async () => {
+  withRoomForRows();
+  const { queryClient } = await renderTree(null, [subFlowRun()]);
+
+  act(() => {
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: orpc.flow.pauseRun.mutationKey(),
+        mutationFn: () => new Promise(() => undefined),
+      })
+      .execute({ runId: subFlowRun().runId });
+  });
+
+  expect(
+    within(await screen.findByRole("treeitem", { name: /\/ship/u })).getByRole(
+      "img",
+      { name: "Pausing" },
+    ),
+  ).toBeInTheDocument();
 });
 
 it("folds a flow: step on a click on its chevron, and unfolds it on the next", async () => {

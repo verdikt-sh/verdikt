@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { CommentSurfaceProvider } from "~/components/app-shell/comment-surface";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { DocumentComments } from "~/features/comments/components/thread/document-comments";
@@ -154,6 +155,9 @@ function selected(): string | null {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(70);
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -174,6 +178,8 @@ afterEach(() => {
     result.current.select(KEY, null);
   });
   menu.remove();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("draws the menu in the host the reader published", () => {

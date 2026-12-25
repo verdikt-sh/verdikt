@@ -11,6 +11,7 @@ import {
   type QueryClient,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQueryClient,
 } from "@tanstack/react-query";
 
@@ -121,7 +122,7 @@ export function useTurnSession() {
   const write = optimisticMutation(queryClient, {
     queryKey,
     mutationKey: orpc.session.turn.mutationKey(),
-    serialized: true,
+    serializedBy: ({ sessionId }) => sessionId,
     call: ({ sessionId, state }: SessionTurn) =>
       orpc.session.turn.call({ sessionId, state }),
     apply: turned,
@@ -236,13 +237,13 @@ export function useRestoreSession() {
   });
 }
 
-function restoresSession(variables: unknown, sessionId: string): boolean {
-  return (
-    typeof variables === "object" &&
+function sessionIdOf(variables: unknown): string | null {
+  return typeof variables === "object" &&
     variables !== null &&
     "sessionId" in variables &&
-    variables.sessionId === sessionId
-  );
+    typeof variables.sessionId === "string"
+    ? variables.sessionId
+    : null;
 }
 
 export function useSessionRestoring(): (sessionId: string) => boolean {
@@ -250,12 +251,27 @@ export function useSessionRestoring(): (sessionId: string) => boolean {
   return (sessionId) =>
     queryClient.isMutating({
       mutationKey: orpc.session.restore.mutationKey(),
-      predicate: ({ state }) => restoresSession(state.variables, sessionId),
+      predicate: ({ state }) => sessionIdOf(state.variables) === sessionId,
     }) > 0;
 }
 
-export function useSessionTurning(): boolean {
-  return useIsMutating({ mutationKey: orpc.session.turn.mutationKey() }) > 0;
+export function useSessionsBeingRestored(): readonly string[] {
+  return useMutationState({
+    filters: {
+      mutationKey: orpc.session.restore.mutationKey(),
+      status: "pending",
+    },
+    select: ({ state }) => sessionIdOf(state.variables),
+  }).filter((id) => id !== null);
+}
+
+export function useSessionTurning(sessionId: string): boolean {
+  return (
+    useIsMutating({
+      mutationKey: orpc.session.turn.mutationKey(),
+      predicate: ({ state }) => sessionIdOf(state.variables) === sessionId,
+    }) > 0
+  );
 }
 
 function idOf(value: unknown): unknown {

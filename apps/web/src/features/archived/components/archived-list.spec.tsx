@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 it("lists the tasks then the sessions, each under a labelled heading with its count", () => {
-  show({ blockReason: null, onRestore: () => undefined });
+  show({ blockReason: null, underWay: [], onRestore: () => undefined });
 
   const list = screen.getByRole("list", { name: "Archived" });
   expect(
@@ -73,7 +73,7 @@ it("lists the tasks then the sessions, each under a labelled heading with its co
 
 it("restores the row whose Restore is clicked", () => {
   const onRestore = vi.fn<RowRestore["onRestore"]>();
-  show({ blockReason: null, onRestore });
+  show({ blockReason: null, underWay: [], onRestore });
 
   const [task, session] = screen.getAllByRole("button", { name: "Restore" });
   if (task === undefined || session === undefined) {

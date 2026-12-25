@@ -153,6 +153,7 @@ function ReadyWork({
         <section aria-label="Task" className="flex min-h-0 flex-1 flex-col">
           <ScriptLog source={scriptRunLogSource(run)} />
           <LaunchBar
+            runningAgain={actions.runningAgain}
             run={run}
             onRunAgain={actions.runAgain}
             onStop={actions.stop}
@@ -179,6 +180,7 @@ export function OffWork({ task }: { task: Task }) {
       <OffScript run={run} readAt={teardown.dataUpdatedAt} actions={actions} />
       {run.state.status === "failed" && (
         <LaunchBar
+          runningAgain={actions.runningAgain}
           run={run}
           onRunAgain={actions.runAgain}
           onStop={actions.stop}

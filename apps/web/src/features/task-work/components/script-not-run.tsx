@@ -1,5 +1,5 @@
 import type { ScriptRun } from "@repo/sdk";
-import { FileTerminal } from "lucide-react";
+import { FileTerminal, LoaderCircle } from "lucide-react";
 import { Fragment } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -13,6 +13,7 @@ import { scriptFileName } from "~/lib/script-file";
 type ScriptNotRunProps = {
   run: ScriptRun;
   waiting: boolean;
+  reviewing: boolean;
   onReview: () => void;
 };
 
@@ -31,7 +32,12 @@ function withPaths(text: string, paths: Record<string, string>) {
   });
 }
 
-export function ScriptNotRun({ run, waiting, onReview }: ScriptNotRunProps) {
+export function ScriptNotRun({
+  run,
+  waiting,
+  reviewing,
+  onReview,
+}: ScriptNotRunProps) {
   const declined = MESSAGES[scriptMessages(run.script).declined];
   return (
     <section
@@ -66,7 +72,20 @@ export function ScriptNotRun({ run, waiting, onReview }: ScriptNotRunProps) {
           </p>
           {!waiting && (
             <div className="mt-5 flex items-center gap-3">
-              <Button size="sm" variant="outline" onClick={onReview}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={reviewing}
+                aria-busy={reviewing ? true : undefined}
+                onClick={onReview}
+              >
+                {reviewing && (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    data-icon="inline-start"
+                    className="animate-spin motion-reduce:animate-pulse!"
+                  />
+                )}
                 Review the script
               </Button>
               <HowScriptsWork />

@@ -4,6 +4,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useDeferredValue, useEffect } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
+import { useSessionsBeingRestored } from "~/api/session.mutations";
+import { useTasksBeingRestored } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -40,6 +42,7 @@ function ArchivedBody({
   const restoreConversation = useRestoreFlowConversation();
   const rowRestore: RowRestore = {
     blockReason: useAgentLaunchBlock(),
+    underWay: [...useTasksBeingRestored(), ...useSessionsBeingRestored()],
     onRestore: (row) => {
       if (row.kind === "task") {
         restore({ kind: "task", taskId: row.task.id, title: row.task.title });

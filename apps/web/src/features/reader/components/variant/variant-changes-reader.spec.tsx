@@ -11,7 +11,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -273,4 +273,59 @@ it("shows the diff of a long file as hunks under their @@ line, without the far 
   expect(diff).toHaveTextContent("new ten");
   expect(diff).not.toHaveTextContent("line 2");
   expect(diff).not.toHaveTextContent("line 18");
+});
+
+function manyFiles(count: number): VariantChanges {
+  return {
+    ...CHANGES,
+    files: Array.from({ length: count }, (_, index) => ({
+      path: `src/file-${String(index)}.ts`,
+      change: "M" as const,
+      added: 1,
+      removed: 1,
+    })),
+  };
+}
+
+function scrollTo(top: number): void {
+  const scroller = screen.getByTestId("variant-scroll");
+  scroller.scrollTop = top;
+  fireEvent.scroll(scroller);
+}
+
+it("mounts only the changed files near the screen, and still reaches the last one", async () => {
+  host.changes.mockResolvedValue(manyFiles(2000));
+  show();
+
+  const files = await screen.findByRole("region", { name: "Changed files" });
+  expect(files).toHaveTextContent("Changed files 2,000");
+  expect(within(files).getAllByRole("button").length).toBeLessThan(60);
+  scrollTo(2000 * 28);
+
+  fireEvent.click(
+    within(files).getByRole("button", { name: /src\/file-1999\.ts/ }),
+  );
+  expect(screen.getByRole("group", { name: "Shown file" })).toHaveTextContent(
+    "2,000 of 2,000",
+  );
+});
+
+it("keeps the file that has the focus and the one shown while the list scrolls away from them", async () => {
+  host.changes.mockResolvedValue(manyFiles(2000));
+  show();
+  const files = await screen.findByRole("region", { name: "Changed files" });
+  const third = within(files).getByRole("button", { name: /src\/file-3\.ts/ });
+  act(() => {
+    third.focus();
+  });
+
+  scrollTo(28_000);
+
+  expect(third).toHaveFocus();
+  expect(
+    within(files).getByRole("button", { name: /src\/file-0\.ts/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(
+    within(files).queryByRole("button", { name: /src\/file-20\.ts/ }),
+  ).not.toBeInTheDocument();
 });

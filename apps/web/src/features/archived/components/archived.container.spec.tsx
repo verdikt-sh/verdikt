@@ -187,6 +187,22 @@ async function typeInto(input: HTMLInputElement, text: string): Promise<void> {
 }
 
 describe("ArchivedContainer", () => {
+  it("shows which row is being restored as soon as Restore is clicked, and leaves the others free", async () => {
+    renderAt("/archived");
+    const rows = within(
+      await screen.findByRole("list", { name: "Archived" }),
+    ).getAllByRole("button", { name: "Restore" });
+
+    fireEvent.click(rows[0] as HTMLElement);
+    fireEvent.click(rows[2] as HTMLElement);
+
+    await vi.waitFor(() => {
+      expect(rows[0]).toHaveAttribute("aria-busy", "true");
+      expect(rows[2]).toHaveAttribute("aria-busy", "true");
+    });
+    expect(rows[1]).not.toHaveAttribute("aria-busy");
+  });
+
   it("lists every archived task and session under a header with their total", async () => {
     renderAt("/archived");
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MeasuredVirtualList,
   type MeasuredVirtualListHandle,
+  VirtualList,
   type VirtualWindow,
 } from "~/components/virtual-list";
 
@@ -475,5 +476,112 @@ describe("MeasuredVirtualList", () => {
     fireEvent.keyDown(list, { key: "End" });
     fireEvent.pointerDown(list);
     expect(seen).toEqual(["wheel", "touch", "key", "pointer"]);
+  });
+});
+
+function endOf(list: HTMLElement): number {
+  return list.scrollHeight - VIEWPORT;
+}
+
+function Measured({ rows }: { rows: readonly Row[] }) {
+  return (
+    <VirtualList
+      aria-label="Measured rows"
+      role="list"
+      measured
+      rows={rows}
+      rowKey={rowKeyOf}
+      rowHeight={() => 50}
+      keepMounted={[]}
+      keepVisible={null}
+      overscan={1}
+      renderRow={(row) => <div role="listitem">{row.key}</div>}
+    />
+  );
+}
+
+function openMeasured(): {
+  list: HTMLElement;
+  show: (rows: readonly Row[]) => void;
+} {
+  listRows = rowsOf(100);
+  const { rerender } = render(<Measured rows={listRows} />);
+  return {
+    list: screen.getByRole("list", { name: "Measured rows" }),
+    show: (rows) => {
+      listRows = [...rows];
+      rerender(<Measured rows={rows} />);
+    },
+  };
+}
+
+function scrollListTo(list: HTMLElement, top: number): void {
+  list.scrollTop = top;
+  fireEvent.scroll(list);
+}
+
+describe("VirtualList with measured rows", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
+      function scrollHeight(this: HTMLElement) {
+        const height = /--list-height: ([\d.]+)px/u.exec(this.innerHTML)?.[1];
+        return Number(height ?? 0);
+      },
+    );
+  });
+
+  it("stays at the end while the last rows turn out taller than expected", () => {
+    const { list } = openMeasured();
+
+    scrollListTo(list, endOf(list));
+
+    expect(screen.getByText("row-99")).toBeInTheDocument();
+    expect(list.scrollTop).toBe(endOf(list));
+  });
+
+  it("reaches the end when the End key sends a slow scroll there and the list grows on the way", () => {
+    const { list } = openMeasured();
+
+    fireEvent.keyDown(document.body, { key: "End" });
+    scrollListTo(list, 600);
+
+    expect(screen.getByText("row-99")).toBeInTheDocument();
+    expect(list.scrollTop).toBe(endOf(list));
+  });
+
+  it("reaches the top when the Home key sends a slow scroll there", () => {
+    const { list } = openMeasured();
+    scrollListTo(list, endOf(list));
+
+    fireEvent.keyDown(document.body, { key: "Home" });
+    scrollListTo(list, 2000);
+
+    expect(list.scrollTop).toBe(0);
+    expect(screen.getByText("row-0")).toBeInTheDocument();
+  });
+
+  it("lets the user scroll back up from the end", () => {
+    const { list } = openMeasured();
+    fireEvent.keyDown(document.body, { key: "End" });
+    scrollListTo(list, 600);
+    const { scrollTop } = list;
+
+    fireEvent.wheel(list);
+    scrollListTo(list, scrollTop - 900);
+
+    expect(list.scrollTop).toBeLessThan(endOf(list) - VIEWPORT);
+    expect(screen.queryByText("row-99")).not.toBeInTheDocument();
+  });
+
+  it("leaves a scroll that stops elsewhere, and does not follow rows added after the end", () => {
+    const { list, show } = openMeasured();
+    scrollListTo(list, 1000);
+    expect(list.scrollTop).toBeLessThan(endOf(list) - VIEWPORT);
+
+    scrollListTo(list, endOf(list));
+    const { scrollTop } = list;
+    show(rowsOf(120));
+
+    expect(list.scrollTop).toBe(scrollTop);
   });
 });

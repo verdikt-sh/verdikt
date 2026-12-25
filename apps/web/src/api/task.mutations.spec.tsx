@@ -8,11 +8,13 @@ import {
   useMoveTaskToOrganisation,
   usePinTask,
   useRestoreFlowConversationTask,
+  useTurnTask,
 } from "~/api/task.mutations";
 import { taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
+  turn: vi.fn<(input: unknown) => Promise<unknown>>(),
   pin: vi.fn<(input: unknown) => Promise<unknown>>(),
   unpin: vi.fn<(input: unknown) => Promise<unknown>>(),
   moveToOrganisation: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -24,6 +26,7 @@ vi.mock("~/lib/host", async () => {
   const client = {
     task: {
       list: () => host.list(),
+      turn: (input: unknown) => host.turn(input),
       pin: (input: unknown) => host.pin(input),
       unpin: (input: unknown) => host.unpin(input),
       moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
@@ -260,5 +263,52 @@ describe("useRestoreFlowConversationTask", () => {
     });
 
     expect(queryClient.getQueryData(taskListQuery().queryKey)).toEqual(list);
+  });
+});
+
+describe("two tasks", () => {
+  it("pins a task while the pin of another waits for its answer", async () => {
+    host.pin.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => usePinTask(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, pinned: true });
+      result.current.mutate({ taskId: THIRD_ID, pinned: true });
+    });
+
+    await vi.waitFor(() => {
+      expect(host.pin.mock.calls).toEqual([
+        [{ taskId: SECOND_ID }],
+        [{ taskId: THIRD_ID }],
+      ]);
+    });
+  });
+
+  it("turns a task on while another is slow to turn off, and keeps the turns of one task in order", async () => {
+    const stopped = Promise.withResolvers<null>();
+    host.turn.mockReturnValueOnce(stopped.promise).mockResolvedValue(null);
+    const { result } = renderHook(() => useTurnTask(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ taskId: FIRST_ID, state: "off" });
+      result.current.mutate({ taskId: FIRST_ID, state: "on" });
+      result.current.mutate({ taskId: SECOND_ID, state: "off" });
+    });
+    await vi.waitFor(() => {
+      expect(host.turn.mock.calls).toEqual([
+        [{ taskId: FIRST_ID, state: "off" }],
+        [{ taskId: SECOND_ID, state: "off" }],
+      ]);
+    });
+    act(() => {
+      stopped.resolve(null);
+    });
+
+    await vi.waitFor(() => {
+      expect(host.turn).toHaveBeenLastCalledWith({
+        taskId: FIRST_ID,
+        state: "on",
+      });
+    });
   });
 });

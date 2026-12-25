@@ -6,6 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { UploadingSpinner } from "~/components/uploading-spinner";
 import {
   type ArchivedRow as ListRow,
   flowToName,
@@ -20,6 +21,7 @@ type ItemRow = Exclude<ListRow, { kind: "label" }>;
 
 export type RowRestore = {
   blockReason: string | null;
+  underWay: readonly string[];
   onRestore: (row: ItemRow) => void;
 };
 
@@ -122,6 +124,17 @@ function hintOf(row: ItemRow): string {
     : RESTORE_HINTS[row.kind];
 }
 
+function idOf(row: ItemRow): string {
+  switch (row.kind) {
+    case "task":
+      return row.task.id;
+    case "conversation":
+      return row.conversation.id;
+    case "session":
+      return row.session.id;
+  }
+}
+
 function RestoreButton({
   row,
   restore,
@@ -130,20 +143,22 @@ function RestoreButton({
   restore: RowRestore;
 }) {
   const blocked = restore.blockReason !== null;
+  const underWay = restore.underWay.includes(idOf(row));
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           size="xs"
           variant="outline"
-          aria-disabled={blocked || undefined}
+          aria-disabled={blocked || underWay || undefined}
+          aria-busy={underWay || undefined}
           onClick={() => {
-            if (!blocked) {
+            if (!blocked && !underWay) {
               restore.onRestore(row);
             }
           }}
         >
-          <RotateCcw aria-hidden="true" />
+          {underWay ? <UploadingSpinner /> : <RotateCcw aria-hidden="true" />}
           Restore
         </Button>
       </TooltipTrigger>

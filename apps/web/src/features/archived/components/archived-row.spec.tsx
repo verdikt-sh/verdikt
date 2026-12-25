@@ -31,7 +31,11 @@ const SESSION: ArchivedSession = {
   archivedAt: "2026-10-01T12:00:00.000Z",
 };
 
-const RESTORE: RowRestore = { blockReason: null, onRestore: () => undefined };
+const RESTORE: RowRestore = {
+  blockReason: null,
+  underWay: [],
+  onRestore: () => undefined,
+};
 
 const NO_CLAUDE = "Needs Claude Code, which is not installed on this device.";
 
@@ -163,7 +167,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
-        restore={{ blockReason: null, onRestore }}
+        restore={{ blockReason: null, underWay: [], onRestore }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
@@ -189,7 +193,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
-        restore={{ blockReason: NO_CLAUDE, onRestore }}
+        restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
@@ -215,7 +219,12 @@ describe("ArchivedRow", () => {
       nameMarks: [],
       contextMarks: [],
     } as const;
-    show(<ArchivedRow restore={{ blockReason: null, onRestore }} row={row} />);
+    show(
+      <ArchivedRow
+        restore={{ blockReason: null, underWay: [], onRestore }}
+        row={row}
+      />,
+    );
     const button = screen.getByRole("button", { name: "Restore" });
 
     act(() => {
@@ -233,7 +242,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
-        restore={{ blockReason: NO_CLAUDE, onRestore }}
+        restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
         row={{
           kind: "session",
           session: SESSION,

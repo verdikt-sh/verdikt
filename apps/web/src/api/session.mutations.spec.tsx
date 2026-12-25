@@ -118,7 +118,11 @@ it("shows the session on at once and tells it is turning, then forgets nothing o
   const answer = Promise.withResolvers<null>();
   host.turn.mockReturnValue(answer.promise);
   const { result } = renderHook(
-    () => ({ turn: useTurnSession(), turning: useSessionTurning() }),
+    () => ({
+      turn: useTurnSession(),
+      turning: useSessionTurning(SESSION_ID),
+      otherTurning: useSessionTurning(OTHER_ID),
+    }),
     { wrapper },
   );
 
@@ -137,6 +141,7 @@ it("shows the session on at once and tells it is turning, then forgets nothing o
     ]);
   });
   expect(result.current.turning).toBe(true);
+  expect(result.current.otherTurning).toBe(false);
   expect(host.turn).toHaveBeenCalledWith({
     sessionId: SESSION_ID,
     state: "on",
@@ -537,5 +542,82 @@ describe("useCreateSession", () => {
     });
 
     expect(shown()).toEqual(list("on"));
+  });
+});
+
+it("sends a turn of one session while the stop of another is slow, and keeps the turns of one session in order", async () => {
+  queryClient.setQueryData(
+    taskListQuery().queryKey,
+    list("on", [session(SESSION_ID, "on"), session(OTHER_ID, "off")]),
+  );
+  const stopped = Promise.withResolvers<null>();
+  host.turn.mockReturnValueOnce(stopped.promise).mockResolvedValue(null);
+  const { result } = renderHook(() => useTurnSession(), { wrapper });
+  const turn = (sessionId: string, state: Session["state"]) =>
+    result.current.mutateAsync({ taskId: TASK_ID, sessionId, state });
+
+  let turns: Promise<unknown> = Promise.resolve();
+  act(() => {
+    turns = Promise.all([
+      turn(SESSION_ID, "off"),
+      turn(SESSION_ID, "on"),
+      turn(OTHER_ID, "on"),
+    ]);
+  });
+
+  await vi.waitFor(() => {
+    expect(host.turn.mock.calls).toEqual([
+      [{ sessionId: SESSION_ID, state: "off" }],
+      [{ sessionId: OTHER_ID, state: "on" }],
+    ]);
+  });
+  await act(async () => {
+    stopped.resolve(null);
+    await turns;
+  });
+  expect(host.turn).toHaveBeenLastCalledWith({
+    sessionId: SESSION_ID,
+    state: "on",
+  });
+  expect(host.turn).toHaveBeenCalledTimes(3);
+});
+
+it("reads the list again only once the last turn has ended, so no answer hides the turn of another session", async () => {
+  queryClient.setQueryData(
+    taskListQuery().queryKey,
+    list("on", [session(SESSION_ID, "on"), session(OTHER_ID, "off")]),
+  );
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  const stopped = Promise.withResolvers<null>();
+  host.turn.mockReturnValueOnce(stopped.promise).mockResolvedValue(null);
+  const { result } = renderHook(() => useTurnSession(), { wrapper });
+  let stopping: Promise<unknown> = Promise.resolve();
+  act(() => {
+    stopping = result.current.mutateAsync({
+      taskId: TASK_ID,
+      sessionId: SESSION_ID,
+      state: "off",
+    });
+  });
+
+  await act(async () => {
+    await result.current.mutateAsync({
+      taskId: TASK_ID,
+      sessionId: OTHER_ID,
+      state: "on",
+    });
+  });
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(shown()?.tasks[0]?.sessions.map((one) => one.state)).toEqual([
+    "off",
+    "on",
+  ]);
+
+  await act(async () => {
+    stopped.resolve(null);
+    await stopping;
+  });
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({
+    queryKey: taskListQuery().queryKey,
   });
 });

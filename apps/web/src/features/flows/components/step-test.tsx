@@ -23,8 +23,10 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { VirtualList } from "~/components/virtual-list";
 import { useStepTestRun } from "~/features/flows/hooks/use-step-test-run";
 import { useClose } from "~/hooks/use-close";
+import { useSelectedRows } from "~/hooks/use-selected-rows";
 import { cn } from "~/lib/cn";
 import { formatDayTime } from "~/lib/date-format";
 import { formatSeconds } from "~/lib/format";
@@ -36,6 +38,12 @@ type ShownFailure = Exclude<StepTestFailure, { kind: "untrusted" | "changed" }>;
 
 const BEFORE_FIRST_RUN =
   "Runs the script for real, with the input of the last run or an example. You can change the input after.";
+
+type LogLine = StepTest["log"]["lines"][number];
+
+const LINE_HEIGHT = 16;
+
+const CHARACTERS_PER_LINE = 90;
 
 const STATUSES = {
   running: { label: "Running", variant: "caution" },
@@ -98,34 +106,56 @@ function FailureBox({ failure }: { failure: ShownFailure }) {
   );
 }
 
+function lineKey(line: LogLine): string {
+  return String(line.n);
+}
+
+function lineHeight(line: LogLine): number {
+  return Math.ceil(line.text.length / CHARACTERS_PER_LINE || 1) * LINE_HEIGHT;
+}
+
 function TestLog({ test }: { test: StepTest }) {
+  const [log, setLog] = useState<HTMLElement | null>(null);
+  const selected = useSelectedRows(log, {
+    rows: test.log.lines,
+    rowKey: lineKey,
+  });
   if (test.log.lines.length === 0 && test.status !== "running") {
     return null;
   }
   return (
     <div
+      ref={setLog}
       role="log"
       aria-label={`${test.stepId} test log`}
       className="max-h-64 overflow-auto rounded-md bg-code py-2 font-mono text-detail"
     >
       {test.log.dropped > 0 && (
-        <p className="px-3 text-muted-foreground">
+        <div className="px-3 text-muted-foreground">
           {`… ${String(test.log.dropped)} earlier lines`}
-        </p>
+        </div>
       )}
-      {test.log.lines.map((line) => (
-        <p
-          key={line.n}
-          className={cn(
-            "px-3 whitespace-pre-wrap",
-            line.stream === "err" &&
-              test.status === "failed" &&
-              "text-destructive",
-          )}
-        >
-          {line.text || " "}
-        </p>
-      ))}
+      <VirtualList
+        measured
+        scrollParent={log}
+        rows={test.log.lines}
+        rowKey={lineKey}
+        rowHeight={lineHeight}
+        keepMounted={selected}
+        keepVisible={null}
+        renderRow={(line) => (
+          <div
+            className={cn(
+              "px-3 whitespace-pre-wrap",
+              line.stream === "err" &&
+                test.status === "failed" &&
+                "text-destructive",
+            )}
+          >
+            {line.text || " "}
+          </div>
+        )}
+      />
     </div>
   );
 }

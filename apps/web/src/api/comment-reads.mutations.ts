@@ -5,7 +5,7 @@ import { orpc } from "~/lib/host";
 import { unreadCommentsQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
-type ReadUpTo = { threadId: string; upTo: string };
+type ReadUpTo = { taskId: string; threadId: string; upTo: string };
 
 type UnreadFrom = { threadId: string; commentId: string };
 
@@ -24,6 +24,29 @@ function without(
   return { threads: unread.threads.filter((thread) => !read(thread)) };
 }
 
+function withBack(
+  unread: UnreadComments,
+  {
+    before,
+    read,
+  }: { before: UnreadComments; read: (thread: UnreadCommentThread) => boolean },
+): UnreadComments {
+  const shown = new Set(unread.threads.map(({ threadId }) => threadId));
+  return {
+    threads: [
+      ...unread.threads,
+      ...before.threads.filter(
+        (thread) => read(thread) && !shown.has(thread.threadId),
+      ),
+    ],
+  };
+}
+
+function readUpTo({ threadId, upTo }: ReadUpTo) {
+  return (thread: UnreadCommentThread): boolean =>
+    thread.threadId === threadId && thread.firstUnreadId <= upTo;
+}
+
 function inScope({ taskId, path }: ReadScope) {
   return (thread: UnreadCommentThread): boolean =>
     thread.taskId === taskId && (path === null || thread.path === path);
@@ -36,25 +59,24 @@ export function useCommentReads(): CommentReads {
     optimisticMutation(queryClient, {
       queryKey,
       mutationKey: queryKey,
-      serialized: true,
-      call: (input: ReadUpTo) => orpc.comment.markRead.call(input),
-      apply: (unread: UnreadComments, { threadId, upTo }) =>
-        without(
-          unread,
-          (thread) =>
-            thread.threadId === threadId && thread.firstUnreadId <= upTo,
-        ),
-      revert: (_unread, { before }) => before,
+      serializedBy: ({ taskId }) => taskId,
+      call: ({ threadId, upTo }: ReadUpTo) =>
+        orpc.comment.markRead.call({ threadId, upTo }),
+      apply: (unread: UnreadComments, input) =>
+        without(unread, readUpTo(input)),
+      revert: (unread, { input, before }) =>
+        withBack(unread, { before, read: readUpTo(input) }),
     }),
   );
   const { mutate: markAllRead } = useMutation(
     optimisticMutation(queryClient, {
       queryKey,
       mutationKey: queryKey,
-      serialized: true,
+      serializedBy: ({ taskId }) => taskId,
       call: (input: ReadScope) => orpc.comment.markAllRead.call(input),
       apply: (unread: UnreadComments, scope) => without(unread, inScope(scope)),
-      revert: (_unread, { before }) => before,
+      revert: (unread, { input, before }) =>
+        withBack(unread, { before, read: inScope(input) }),
     }),
   );
   const { mutate: markUnread } = useMutation({

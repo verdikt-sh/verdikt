@@ -20,7 +20,12 @@ import type {
   TrustStepInput,
   TrustStepTestInput,
 } from "@repo/sdk";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import {
@@ -243,11 +248,50 @@ export function useRunFlowAgain() {
   });
 }
 
+async function rereadRuns(queryClient: QueryClient): Promise<void> {
+  await Promise.all(
+    [
+      orpc.flow.run.key(),
+      orpc.flow.runStep.key(),
+      orpc.flow.taskRuns.key(),
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  );
+}
+
 export function usePauseRun() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.pauseRun.mutationKey(),
     mutationFn: (input: RunInput) => orpc.flow.pauseRun.call(input),
+    onSuccess: () => rereadRuns(queryClient),
   });
+}
+
+function isOfRun(variables: unknown, runId: string): boolean {
+  return (
+    typeof variables === "object" &&
+    variables !== null &&
+    "runId" in variables &&
+    variables.runId === runId
+  );
+}
+
+export function useRunPausing(runId: string): boolean {
+  return (
+    useIsMutating({
+      mutationKey: orpc.flow.pauseRun.mutationKey(),
+      predicate: ({ state }) => isOfRun(state.variables, runId),
+    }) > 0
+  );
+}
+
+export function useRunResuming(runId: string): boolean {
+  return (
+    useIsMutating({
+      mutationKey: orpc.flow.resumeRun.mutationKey(),
+      predicate: ({ state }) => isOfRun(state.variables, runId),
+    }) > 0
+  );
 }
 
 export function useResumeRun() {

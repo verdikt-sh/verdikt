@@ -2115,6 +2115,77 @@ it("pauses the flow from its menu, then says it is paused and resumes it", async
   });
 });
 
+it("shows the flow paused as soon as Pause is picked, before the host answers, and takes it back on a refusal", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  const answer = Promise.withResolvers<{ handled: boolean }>();
+  host.pauseRun.mockReturnValue(answer.promise);
+  renderStrip();
+  await openFlowActions();
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Pause flow" }));
+
+  expect(
+    await screen.findByText("The flow pauses before its next step"),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
+  await act(async () => {
+    answer.resolve({ handled: false });
+    await answer.promise;
+  });
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByText("The flow pauses before its next step"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+it("shows Resume under way when it was picked in the menu", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "waiting",
+    paused: true,
+    stop: { kind: "paused" },
+  });
+  host.resumeRun.mockReturnValue(new Promise(() => undefined));
+  renderStrip();
+  await openFlowActions();
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Resume flow" }));
+
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("button", { name: "Resume", hidden: true }),
+    ).toHaveAttribute("aria-busy", "true");
+  });
+});
+
+function awaitingApproval(runId: string): FlowRun {
+  return {
+    ...runAt({ stepIndex: 0 }),
+    runId,
+    status: "suspended",
+    suspension: { kind: "approval", payload: "echo hi", notify: null },
+  };
+}
+
+it("leaves the approval of a run free while the approval of another one waits for the host", async () => {
+  host.run.mockResolvedValue(awaitingApproval("run-1"));
+  host.approveStep.mockReturnValue(new Promise(() => undefined));
+  const { queryClient } = renderStrip();
+  const approve = await screen.findByRole("button", { name: "Approve" });
+  fireEvent.click(approve);
+  await vi.waitFor(() => {
+    expect(approve).toBeDisabled();
+  });
+
+  host.run.mockResolvedValue(awaitingApproval("run-2"));
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+});
+
 const LANES_CLOSED =
   "The lane worktrees are deleted; their uncommitted work is kept until the task is archived.";
 

@@ -1,5 +1,7 @@
 import type { CommentThread } from "@repo/sdk";
+import { useState } from "react";
 
+import { VirtualList } from "~/components/virtual-list";
 import { CopyAllButton } from "~/features/comments/components/menu/copy-all-button";
 import { MarkAllReadButton } from "~/features/comments/components/menu/mark-all-read-button";
 import { ResolvedRow } from "~/features/comments/components/menu/resolved-row";
@@ -27,6 +29,18 @@ type GroupProps = {
   children: React.ReactNode;
 };
 
+type ThreadListProps = {
+  label: string;
+  threads: readonly CommentThread[];
+  rowHeight: () => number;
+  scrollParent: HTMLElement | null;
+  renderRow: (thread: CommentThread) => React.ReactNode;
+};
+
+const THREAD_ROW_HEIGHT = 70;
+
+const RESOLVED_ROW_HEIGHT = 66;
+
 function firstNotMine(
   thread: CommentThread,
   authorId: string | null,
@@ -38,6 +52,51 @@ function firstNotMine(
   );
 }
 
+function threadRowHeight(): number {
+  return THREAD_ROW_HEIGHT;
+}
+
+function resolvedRowHeight(): number {
+  return RESOLVED_ROW_HEIGHT;
+}
+
+function threadKey(thread: CommentThread): string {
+  return thread.id;
+}
+
+function ThreadList({
+  label,
+  threads,
+  rowHeight,
+  scrollParent,
+  renderRow,
+}: ThreadListProps) {
+  const [focused, setFocused] = useState<string | null>(null);
+  return (
+    <VirtualList
+      measured
+      gap={1}
+      role="list"
+      aria-label={label}
+      scrollParent={scrollParent}
+      rows={threads}
+      rowKey={threadKey}
+      rowHeight={rowHeight}
+      keepMounted={focused === null ? [] : [focused]}
+      keepVisible={null}
+      renderRow={(thread) => (
+        <div
+          onFocus={() => {
+            setFocused(thread.id);
+          }}
+        >
+          {renderRow(thread)}
+        </div>
+      )}
+    />
+  );
+}
+
 function Group({ title, count, detail, children }: GroupProps) {
   return (
     <>
@@ -46,9 +105,7 @@ function Group({ title, count, detail, children }: GroupProps) {
         <span className="tabular-nums">{count}</span>
         {detail === undefined ? null : <span>{detail}</span>}
       </div>
-      <ul aria-label={`${title} comments`} className="flex flex-col gap-px">
-        {children}
-      </ul>
+      {children}
     </>
   );
 }
@@ -67,12 +124,12 @@ export function CommentsMenu({
   onReopen,
   onCopyAll,
 }: CommentsMenuProps) {
+  const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const count = open.length + outdated.length;
   const row = (thread: CommentThread, stale: boolean) => {
     const from = firstNotMine(thread, authorId);
     return (
       <ThreadRow
-        key={thread.id}
         thread={thread}
         outdated={stale}
         selected={thread.id === selected}
@@ -105,33 +162,54 @@ export function CommentsMenu({
           No comments yet. Select a passage in the document, then Comment.
         </p>
       ) : (
-        <div className="max-h-[min(72vh,600px)] overflow-y-auto p-1">
-          <ul aria-label="Open comments" className="flex flex-col gap-px">
-            {open.map((thread) => row(thread, false))}
-          </ul>
-          {outdated.length > 0 ? (
-            <Group
-              title="Outdated"
-              count={outdated.length}
-              detail="· the quoted text changed"
-            >
-              {outdated.map((thread) => row(thread, true))}
-            </Group>
-          ) : null}
-          {resolved.length > 0 ? (
-            <Group title="Resolved" count={resolved.length}>
-              {resolved.map((thread) => (
-                <ResolvedRow
-                  key={thread.id}
-                  thread={thread}
-                  now={now}
-                  onReopen={() => {
-                    onReopen(thread);
-                  }}
+        <div
+          ref={setScroll}
+          data-testid="comments-scroll"
+          className="max-h-[min(72vh,600px)] overflow-y-auto p-1"
+        >
+          <div>
+            <ThreadList
+              label="Open comments"
+              threads={open}
+              rowHeight={threadRowHeight}
+              scrollParent={scroll}
+              renderRow={(thread) => row(thread, false)}
+            />
+            {outdated.length > 0 ? (
+              <Group
+                title="Outdated"
+                count={outdated.length}
+                detail="· the quoted text changed"
+              >
+                <ThreadList
+                  label="Outdated comments"
+                  threads={outdated}
+                  rowHeight={threadRowHeight}
+                  scrollParent={scroll}
+                  renderRow={(thread) => row(thread, true)}
                 />
-              ))}
-            </Group>
-          ) : null}
+              </Group>
+            ) : null}
+            {resolved.length > 0 ? (
+              <Group title="Resolved" count={resolved.length}>
+                <ThreadList
+                  label="Resolved comments"
+                  threads={resolved}
+                  rowHeight={resolvedRowHeight}
+                  scrollParent={scroll}
+                  renderRow={(thread) => (
+                    <ResolvedRow
+                      thread={thread}
+                      now={now}
+                      onReopen={() => {
+                        onReopen(thread);
+                      }}
+                    />
+                  )}
+                />
+              </Group>
+            ) : null}
+          </div>
         </div>
       )}
     </>

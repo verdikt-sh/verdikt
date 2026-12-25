@@ -371,6 +371,37 @@ it("opens its claude while another session is still being created", async () => 
   expect(host.open).toHaveBeenCalledExactlyOnceWith(CLAUDE);
 });
 
+it("opens its claude while another session is slow to turn off, and waits for its own turn", async () => {
+  host.open.mockResolvedValue(fakeHandle("t1"));
+  const { orpc } = await import("~/lib/host");
+  const turned = Promise.withResolvers<null>();
+  const turning = (queryClient: QueryClient, sessionId: string) =>
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: orpc.session.turn.mutationKey(),
+        mutationFn: async () =>
+          sessionId === SESSION_ID
+            ? turned.promise
+            : new Promise<null>(() => undefined),
+      })
+      .execute({ sessionId, taskId: TASK_ID });
+
+  await openSessionRoute("on", (queryClient) => {
+    turning(queryClient, SESSION_ID);
+    turning(queryClient, "0190a4c0-0000-7000-9000-000000000002");
+  });
+  await act(() => Promise.resolve());
+  expect(host.open).not.toHaveBeenCalled();
+  await act(async () => {
+    turned.resolve(null);
+    await turned.promise;
+  });
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledExactlyOnceWith(CLAUDE);
+});
+
 it("leaves the last screen of a session that is off in place, dimmed and out of reach", async () => {
   kept.show.mockReturnValue(() => undefined);
   await openSessionRoute("off");

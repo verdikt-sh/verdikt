@@ -7,6 +7,7 @@ import { useTaskList } from "~/api/task.queries";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Button } from "~/components/ui/button";
 import { UploadingSpinner } from "~/components/uploading-spinner";
+import { VirtualList } from "~/components/virtual-list";
 import {
   readConversationsFolded,
   writeConversationsFolded,
@@ -23,22 +24,36 @@ import { SESSION_STATUS_LOOK } from "~/lib/session-status";
 import { askWake } from "~/lib/session-wake";
 import { askTerminalOf } from "~/lib/terminal-focus";
 
+const ROW_HEIGHT = 28;
+
+const ROW_GAP = 1;
+
 type ConversationRowProps = {
   conversation: FlowConversation;
   selected: boolean;
   onOpen: () => void;
+  onFocus: () => void;
 };
+
+function conversationKey({ task }: FlowConversation): string {
+  return task.id;
+}
+
+function conversationHeight(): number {
+  return ROW_HEIGHT;
+}
 
 function ConversationRow({
   conversation,
   selected,
   onOpen,
+  onFocus,
 }: ConversationRowProps) {
   const { task, flowId, flowName, request } = conversation;
   const status = useFlowConversationStatus(conversation);
   const archive = useArchiveFlowConversation();
   return (
-    <li className="group/row relative">
+    <div role="listitem" className="group/row relative">
       <Link
         to="/flows/$flowId/edit"
         params={{ flowId }}
@@ -48,6 +63,7 @@ function ConversationRow({
         data-bold={SESSION_STATUS_LOOK[status].title === "bold" || undefined}
         className="group/link flex h-7 items-center gap-1.5 rounded-md px-1.5 group-focus-within/row:pr-7 group-hover/row:pr-7 text-row outline-none group-hover/row:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
         onClick={onOpen}
+        onFocus={onFocus}
       >
         <span className="flex size-4 shrink-0 items-center justify-center">
           <StatusGlyph status={status} />
@@ -63,6 +79,7 @@ function ConversationRow({
           size="icon-xs"
           aria-label={`Archive the conversation on /${flowName}`}
           title="Archive"
+          onFocus={onFocus}
           onClick={() => {
             archive(conversation);
           }}
@@ -70,7 +87,7 @@ function ConversationRow({
           <Archive aria-hidden="true" />
         </Button>
       </span>
-    </li>
+    </div>
   );
 }
 
@@ -103,6 +120,7 @@ function FoldedNeed({
 export function FlowConversations() {
   const conversations = useTaskList().data?.flowConversations ?? [];
   const shown = useShownConversationId();
+  const [focused, setFocused] = useState<string | null>(null);
   const [folded, setFolded] = useState(readConversationsFolded);
   if (conversations.length === 0) {
     return null;
@@ -134,13 +152,18 @@ export function FlowConversations() {
         {folded && <FoldedNeed conversations={conversations} />}
       </Button>
       {!folded && (
-        <ul
+        <VirtualList
+          role="list"
           aria-label="Flow conversations"
-          className="flex max-h-49 flex-col gap-px overflow-y-auto"
-        >
-          {conversations.map((conversation) => (
+          className="max-h-49 overflow-y-auto"
+          rows={conversations}
+          rowKey={conversationKey}
+          rowHeight={conversationHeight}
+          gap={ROW_GAP}
+          keepMounted={[shown, focused].filter((id) => id !== null)}
+          keepVisible={null}
+          renderRow={(conversation) => (
             <ConversationRow
-              key={conversation.task.id}
               conversation={conversation}
               selected={conversation.task.id === shown}
               onOpen={() => {
@@ -148,9 +171,12 @@ export function FlowConversations() {
                 openSessionAgain(conversation.sessionId);
                 askWake(conversation.sessionId);
               }}
+              onFocus={() => {
+                setFocused(conversation.task.id);
+              }}
             />
-          ))}
-        </ul>
+          )}
+        />
       )}
     </section>
   );

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Pause, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useRunResuming } from "~/api/flow.mutations";
 import { useTaskRuns } from "~/api/flow.queries";
 import { Banner } from "~/components/ui/banner";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
@@ -39,6 +40,7 @@ function PausedSubFlow({
   kind: "paused" | "pausing";
 }) {
   const resumeFlow = useResumeFlow(taskId);
+  const resuming = useRunResuming(sub.runId);
   return (
     <Banner
       tone="muted"
@@ -53,7 +55,7 @@ function PausedSubFlow({
       actions={[
         {
           label: "Resume",
-          busy: resumeFlow.resuming,
+          busy: resuming,
           onClick: () => {
             resumeFlow.resume(sub.runId);
           },

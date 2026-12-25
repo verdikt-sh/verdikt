@@ -938,9 +938,8 @@ it("says who removed a picked-up task under its old session, even when its conve
 
 const OTHER_ID = "0190a4c0-0000-7000-9000-000000000002";
 
-it("wakes a session whose wake was asked while another session was still being turned on, once that turn ends", async () => {
-  const first = Promise.withResolvers<null>();
-  host.turnSession.mockReturnValueOnce(first.promise);
+async function resumeThenShowOther(sent: Promise<unknown>) {
+  host.turnSession.mockReturnValueOnce(sent);
   const sessions = [session("off"), { ...session("off"), id: OTHER_ID }];
   const { router } = openSessionRoute({
     tasks: [task({ sessions })],
@@ -950,22 +949,23 @@ it("wakes a session whose wake was asked while another session was still being t
   await vi.waitFor(() => {
     expect(host.turnSession).toHaveBeenCalledExactlyOnceWith(TURN_ON);
   });
-  await act(() =>
-    router.navigate({
-      to: "/tasks/$taskId/sessions/$sessionId",
-      params: { taskId: TASK_ID, sessionId: OTHER_ID },
-    }),
-  );
+  const show = (sessionId: string) =>
+    act(() =>
+      router.navigate({
+        to: "/tasks/$taskId/sessions/$sessionId",
+        params: { taskId: TASK_ID, sessionId },
+      }),
+    );
+  await show(OTHER_ID);
+  return { show };
+}
+
+it("wakes a session at once when its wake is asked while another session is still being turned on", async () => {
+  await resumeThenShowOther(new Promise(() => undefined));
   await resumeButton();
 
   act(() => {
     askWake(OTHER_ID);
-  });
-  await act(() => Promise.resolve());
-  expect(host.turnSession).toHaveBeenCalledOnce();
-  await act(async () => {
-    first.resolve(null);
-    await first.promise;
   });
 
   await vi.waitFor(() => {
@@ -974,7 +974,42 @@ it("wakes a session whose wake was asked while another session was still being t
       state: "on",
     });
   });
-  takeWake(OTHER_ID);
+});
+
+it("resumes a session from its bar while another session is still being turned on", async () => {
+  await resumeThenShowOther(new Promise(() => undefined));
+
+  const button = await resumeButton();
+  expect(button).toBeEnabled();
+  expect(button).not.toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(button);
+
+  await vi.waitFor(() => {
+    expect(host.turnSession).toHaveBeenLastCalledWith({
+      sessionId: OTHER_ID,
+      state: "on",
+    });
+  });
+});
+
+it("still says why a session was not resumed when another was resumed before the refusal came", async () => {
+  const refused = Promise.withResolvers<null>();
+  const { show } = await resumeThenShowOther(refused.promise);
+  fireEvent.click(await resumeButton());
+  await vi.waitFor(() => {
+    expect(host.turnSession).toHaveBeenCalledTimes(2);
+  });
+
+  await act(async () => {
+    refused.reject(new Error("lost"));
+    await refused.promise.catch(() => null);
+  });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await show(SESSION_ID);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The session could not be resumed.",
+  );
 });
 
 it("forgets a wake asked for a session that is on, so it stays off when it goes off a moment later", async () => {
