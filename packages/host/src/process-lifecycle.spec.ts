@@ -22,6 +22,7 @@ import {
   alive,
   fakeAgent,
   hardKill,
+  HOST_EXEC_ARGV,
   hostEnv,
   registeredPids,
   reportedAgents,
@@ -86,7 +87,7 @@ function startHost(cases: string[] | null, scripts: string[] = []): Host {
   ];
   const child = fork(entry, [], {
     cwd: packageRoot,
-    execArgv: ["--import", "tsx"],
+    execArgv: [...HOST_EXEC_ARGV],
     env: {
       ...hostEnv(directory),
       [HOST_ENV.testAgents]: JSON.stringify(agents),
