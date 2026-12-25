@@ -1,6 +1,12 @@
 import { ORPCError } from "@orpc/client";
 import type { TrustedRepos } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -39,6 +45,8 @@ const WIDGET = "0190a4c0-0000-7000-8000-0000000000a2";
 const NONE_YET =
   "None yet. Verdikt asks before it first runs a repository's scripts.";
 
+const NOT_READ = "The repositories you trust could not be read.";
+
 const LAUNCH = { script: "launch", file: ".verdikt/launch.sh" } as const;
 const TEARDOWN = { script: "teardown", file: ".verdikt/teardown.sh" } as const;
 
@@ -68,21 +76,29 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
   for (const call of Object.values(host)) call.mockReset();
   host.trusted.mockResolvedValue(TRUSTED);
 });
 
-function openScripts(): QueryClient {
-  return visitScripts().queryClient;
+function openScripts(address?: string): QueryClient {
+  return visitScripts(address).queryClient;
 }
 
-function visitScripts(): { queryClient: QueryClient; leave: () => void } {
+function visitScripts(address = "/settings/scripts"): {
+  queryClient: QueryClient;
+  leave: () => void;
+} {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const router = createRouter({
+    routeTree: createRootRoute({ component: ScriptsContainer }),
+    history: createMemoryHistory({ initialEntries: [address] }),
+  });
   const { unmount } = render(
     <QueryClientProvider client={queryClient}>
-      <ScriptsContainer />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
   return { queryClient, leave: unmount };
@@ -236,11 +252,13 @@ it("lists the MCP servers only the user declares under the repos, and puts them 
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
 });
 
-it("shows that the trusted repositories are loading", () => {
+it("shows that the trusted repositories are loading", async () => {
   host.trusted.mockReturnValue(new Promise(() => undefined));
   openScripts();
 
-  expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("status", { name: "Loading" }),
+  ).toBeInTheDocument();
 });
 
 it("revokes a repo at once, reads the list and the questions of its scripts again, and moves the focus to the next row", async () => {
@@ -301,7 +319,6 @@ it("keeps the focus in the section once the last trusted repo is revoked", async
 
   expect(await screen.findByText(NONE_YET)).toBeInTheDocument();
   expect(document.body).not.toHaveFocus();
-  expect(showHelp()).toBeInTheDocument();
 });
 
 it("tells why the host refused to revoke", async () => {
@@ -334,25 +351,142 @@ it("still tells why the host refused to revoke once the page is left", async () 
   });
 });
 
-it("reads the trusted repositories again when asked after a failure", async () => {
+it("keeps the failure, the help and the focus in place while it reads again, then moves the focus to the list", async () => {
   host.trusted.mockRejectedValueOnce(new Error("down"));
   openScripts();
+  const again = await screen.findByRole("button", { name: "Try again" });
+  const answer = Promise.withResolvers<TrustedRepos>();
+  host.trusted.mockReturnValue(answer.promise);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  again.focus();
+  fireEvent.click(again);
+
+  await vi.waitFor(() => {
+    expect(again).toHaveAttribute("aria-disabled", "true");
+  });
+  expect(again).toHaveFocus();
+  expect(screen.getByText(NOT_READ)).toBeInTheDocument();
+  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+  fireEvent.click(again);
+  expect(host.trusted).toHaveBeenCalledTimes(2);
+
+  answer.resolve(TRUSTED);
 
   expect(await screen.findByText("platform")).toBeInTheDocument();
-  expect(
-    screen.queryByText("The repositories you trust could not be read."),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText(NOT_READ)).not.toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole("heading", { name: "Repositories you trust" }),
+    ).toHaveFocus();
+  });
 });
+
+it("leaves the focus where the user moved it while it read again", async () => {
+  host.trusted.mockRejectedValueOnce(new Error("down"));
+  openScripts();
+  const again = await screen.findByRole("button", { name: "Try again" });
+  const answer = Promise.withResolvers<TrustedRepos>();
+  host.trusted.mockReturnValue(answer.promise);
+  again.focus();
+  fireEvent.click(again);
+  const hide = screen.getByRole("button", { name: "Hide how scripts work" });
+  fireEvent.click(hide);
+  const show = showHelp();
+  show.focus();
+
+  answer.resolve(TRUSTED);
+
+  await screen.findByText("platform");
+  await answer.promise;
+  expect(show).toHaveFocus();
+});
+
+it("says a later read failed above the list it read before", async () => {
+  const queryClient = openScripts();
+  await screen.findByText("platform");
+  host.trusted.mockRejectedValue(new Error("down"));
+
+  await queryClient.invalidateQueries();
+
+  expect(await screen.findByText(NOT_READ)).toBeInTheDocument();
+  expect(screen.getByText("platform")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+it("explains the scripts to who asks how they work, even with a repo trusted, until they hide it", async () => {
+  openScripts("/settings/scripts#how-scripts-work");
+  await screen.findByText("platform");
+  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Hide how scripts work" }),
+  );
+
+  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
+});
+
+it("folds the explanation once a repository turns out to be trusted, unless the user opened it", async () => {
+  host.trusted.mockResolvedValue({ ...TRUSTED, repos: [] });
+  const queryClient = openScripts();
+  await screen.findByText(NONE_YET);
+  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+  host.trusted.mockResolvedValue(TRUSTED);
+
+  await queryClient.invalidateQueries();
+
+  await screen.findByText("platform");
+  expect(screen.queryByText(".verdikt/launch.sh")).not.toBeInTheDocument();
+  fireEvent.click(showHelp());
+  await queryClient.invalidateQueries();
+  expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
+});
+
+it.each([
+  { order: "as asked", first: PLATFORM, second: WIDGET },
+  { order: "the other way round", first: WIDGET, second: PLATFORM },
+])(
+  "puts back both repos in their place when the host refuses two revokes at once, $order",
+  async ({ first, second }) => {
+    const answers = new Map([
+      [PLATFORM, Promise.withResolvers<null>()],
+      [WIDGET, Promise.withResolvers<null>()],
+    ]);
+    host.revoke.mockImplementation((input) =>
+      input === null || typeof input !== "object"
+        ? Promise.resolve(null)
+        : (answers.get(String(Reflect.get(input, "repoId")))?.promise ??
+          Promise.resolve(null)),
+    );
+    openScripts();
+    await screen.findByText("platform");
+    fireEvent.click(screen.getByRole("button", { name: "Revoke platform" }));
+    await vi.waitFor(() => {
+      expect(screen.queryByText("platform")).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Revoke widget" }));
+    await screen.findByText(NONE_YET);
+    host.trusted.mockReturnValue(new Promise(() => undefined));
+
+    answers.get(first)?.reject(new ORPCError("REPO.GONE"));
+    await vi.waitFor(() => {
+      expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    });
+    answers.get(second)?.reject(new ORPCError("REPO.GONE"));
+
+    await vi.waitFor(() => {
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    });
+    const [top, bottom] = screen.getAllByRole("listitem");
+    expect(top).toHaveTextContent("platform");
+    expect(bottom).toHaveTextContent("widget");
+  },
+);
 
 it("says the trusted repositories could not be read, and still explains the scripts", async () => {
   host.trusted.mockRejectedValue(new Error("down"));
   openScripts();
 
-  expect(
-    await screen.findByText("The repositories you trust could not be read."),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(NOT_READ)).toBeInTheDocument();
   expect(screen.getByText(".verdikt/launch.sh")).toBeInTheDocument();
 });
 

@@ -461,6 +461,7 @@ test("Settings › Scripts lists the repo once trusted, Revoke drops it and make
     await expect(trusted.getByRole("listitem")).toHaveText(
       /^platform\s*launch\.sh\s*Revoke$/u,
     );
+    await expect(page.getByText(".verdikt/launch.sh")).toBeInViewport();
     await scanBothThemes(page);
     await page.getByRole("button", { name: "Revoke platform" }).click();
     await expect(trusted).toBeHidden();

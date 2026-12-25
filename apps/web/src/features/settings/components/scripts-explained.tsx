@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SettingGroup } from "~/features/settings/components/setting-group";
@@ -17,7 +17,8 @@ const TEMPLATE = [
 
 type ScriptsExplainedProps = {
   portRangeSize: number | undefined;
-  startsOpen: boolean;
+  needed: boolean;
+  askedFor: boolean;
   onNotCopied: () => void;
 };
 
@@ -47,7 +48,7 @@ function CopyTemplate({ onNotCopied }: { onNotCopied: () => void }) {
 function Explanation({
   portRangeSize,
   onNotCopied,
-}: Omit<ScriptsExplainedProps, "startsOpen">) {
+}: Pick<ScriptsExplainedProps, "portRangeSize" | "onNotCopied">) {
   return (
     <>
       <SettingLine
@@ -76,12 +77,18 @@ function Explanation({
 }
 
 export function ScriptsExplained({
-  startsOpen,
+  needed,
+  askedFor,
   ...explanation
 }: ScriptsExplainedProps) {
-  const [open, setOpen] = useState(startsOpen);
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const shown = useRef<HTMLDivElement>(null);
+  const open = picked ?? (askedFor || needed);
   const explanationId = useId();
   const action = open ? "Hide" : "Show";
+  useEffect(() => {
+    if (askedFor) shown.current?.scrollIntoView({ block: "nearest" });
+  }, [askedFor]);
   return (
     <SettingGroup
       setting={SCRIPT_SETTINGS["write-scripts"]}
@@ -93,14 +100,14 @@ export function ScriptsExplained({
           aria-controls={explanationId}
           aria-label={`${action} how scripts work`}
           onClick={() => {
-            setOpen(!open);
+            setPicked(!open);
           }}
         >
           {action}
         </Button>
       }
     >
-      <div id={explanationId} className="divide-y divide-border/60">
+      <div ref={shown} id={explanationId} className="divide-y divide-border/60">
         {open && <Explanation {...explanation} />}
       </div>
     </SettingGroup>
