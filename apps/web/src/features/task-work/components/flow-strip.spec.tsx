@@ -2437,6 +2437,66 @@ it("restarts the run from a step it played, with that step's input changed", asy
   });
 });
 
+it("offers no restart and no new run on a child run that is over, whose main flow alone plays it again", async () => {
+  const parent = {
+    runId: "run-parent",
+    seq: 3,
+    flowName: "ship-compare",
+    stepId: "final",
+    stepIndex: 3,
+    stepCount: 4,
+  };
+  host.run.mockResolvedValue({ ...overRun(), parent });
+  renderStrip();
+
+  await openFlowActions();
+
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual([expect.stringContaining("Open flow graph")]);
+  expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+  expect(host.runAgainView).not.toHaveBeenCalled();
+});
+
+it("says to relaunch from the main flow when the child run ended before its restart was confirmed", async () => {
+  const waiting = runAt({ stepIndex: 0 });
+  host.run.mockResolvedValue({
+    ...waiting,
+    status: "waiting",
+    steps: waiting.steps.map((step, index) => ({
+      ...step,
+      status: index === 0 ? "failed" : null,
+    })),
+    stop: { kind: "failed" },
+    parent: {
+      runId: "run-parent",
+      seq: 3,
+      flowName: "ship-compare",
+      stepId: "final",
+      stepIndex: 3,
+      stepCount: 4,
+    },
+  });
+  host.restartRun.mockRejectedValue(new ORPCError("FLOW.CHILD_RUN_OVER"));
+  renderStrip();
+
+  await openFlowActions();
+  fireEvent.keyDown(
+    screen.getByRole("menuitem", { name: "Restart from step…" }),
+    { key: "ArrowRight" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "1. research" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Restart from research",
+    }),
+  );
+
+  expect(
+    await screen.findByText(/Relaunch it from the main flow/u),
+  ).toBeInTheDocument();
+});
+
 const AGAIN: RunAgainView = {
   runId: "run-1",
   flowId: "project:/code:ship",

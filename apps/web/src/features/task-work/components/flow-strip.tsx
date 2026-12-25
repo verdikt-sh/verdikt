@@ -205,7 +205,7 @@ function FlowRunMenu({
   const pause = usePauseFlow();
   const pausing = useRunPausing(run.runId);
   const resumeFlow = useResumeFlow(taskId);
-  const played = restartOffered(run.status) ? playedSteps(run) : [];
+  const played = restartOffered(run) ? playedSteps(run) : [];
   const [again, setAgain] = useState<"ab" | "modified" | null>(null);
   const runAgain = useRunAgainFrom(taskId);
   const over = againOffered(run);
@@ -228,7 +228,9 @@ function FlowRunMenu({
         </Tooltip>
         <DropdownMenuContent align="end" className="w-56">
           <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
-          <DropdownMenuSeparator />
+          {stopOffered(run) || played.length > 0 || over ? (
+            <DropdownMenuSeparator />
+          ) : null}
           {pauseOffered(run) ? (
             <DropdownMenuItem
               onSelect={() => {

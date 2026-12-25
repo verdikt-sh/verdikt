@@ -2,6 +2,7 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import {
+  FlowChildRunOverException,
   FlowStepEndedWellException,
   FlowStepInConflictException,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
@@ -2046,6 +2047,12 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     nextSessionId,
     at,
   }: RestartInput): GoneOn | null {
+    if (this.isOver() && this.props.parent !== null) {
+      throw new FlowChildRunOverException(
+        "a child run that is over is played again by its parent's flow step",
+        { metadata: { runId: this.id, parentRunId: this.props.parent.runId } },
+      );
+    }
     if (
       this.props.status === "running" ||
       !this.props.steps.some(

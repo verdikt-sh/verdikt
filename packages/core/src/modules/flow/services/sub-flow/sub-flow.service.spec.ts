@@ -1,6 +1,16 @@
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
+import { AnswerStepCommand } from "@repo/core/modules/flow/commands/answer-step/answer-step.command";
+import { ApproveStepCommand } from "@repo/core/modules/flow/commands/approve-step/approve-step.command";
+import { EnterStepOutputCommand } from "@repo/core/modules/flow/commands/enter-step-output/enter-step-output.command";
+import { OneMoreRoundCommand } from "@repo/core/modules/flow/commands/one-more-round/one-more-round.command";
+import { PauseRunCommand } from "@repo/core/modules/flow/commands/pause-run/pause-run.command";
 import { RejectStepCommand } from "@repo/core/modules/flow/commands/reject-step/reject-step.command";
+import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
+import { RestartRunCommand } from "@repo/core/modules/flow/commands/restart-run/restart-run.command";
+import { ResumeRunCommand } from "@repo/core/modules/flow/commands/resume-run/resume-run.command";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
+import { SkipStepCommand } from "@repo/core/modules/flow/commands/skip-step/skip-step.command";
+import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -12,6 +22,7 @@ import {
 import { ChildRunDueEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-due.event";
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
+import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
@@ -558,11 +569,237 @@ steps:
     ).rejects.toThrow("a child run runs again through its parent's flow: step");
     await expect(
       bed.module
+        .get(QueryBus)
+        .execute(new GetRunAgainQuery({ runId: childId, from: "base" })),
+    ).rejects.toThrow(FlowChildRunOverException);
+    await expect(
+      bed.module
         .get(CommandBus)
         .execute(
           new RunFlowAgainCommand({ runId: childId, from: "base", ab: null }),
         ),
     ).rejects.toThrow("a child run runs again through its parent's flow: step");
+  });
+
+  const CHILD_ENDS: Readonly<
+    Record<string, (parentId: string, childId: string) => Promise<unknown>>
+  > = {
+    success: (_parentId, childId) =>
+      flows.scriptStepEnded({
+        runId: childId,
+        seq: 0,
+        status: "success",
+        outputs: {},
+      }),
+    canceled: (_parentId, childId) =>
+      bed.module.get(FlowRunControlService).stop(childId),
+    failed: childFails,
+  };
+
+  const PARENT_MOVED: Readonly<Record<string, string>> = {
+    success: "running",
+    canceled: "canceled",
+    failed: "waiting",
+  };
+
+  async function childOver(
+    status: string,
+  ): Promise<{ parentId: string; childId: string }> {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    await CHILD_ENDS[status]?.(parentId, childId);
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toEqual([
+        expect.objectContaining({ id: parentId, status: PARENT_MOVED[status] }),
+        expect.objectContaining({ id: childId, status }),
+      ]);
+    });
+    if (status === "success") await scriptStarted("scripts/check.sh", 2);
+    return { parentId, childId };
+  }
+
+  it.each(["success", "canceled", "failed"])(
+    "refuses to restart on its own a child run that is over, %s, and plays nothing",
+    async (status) => {
+      const { childId } = await childOver(status);
+      const runs = await runsOf();
+      const played = started.length;
+
+      await expect(
+        bed.module
+          .get(CommandBus)
+          .execute(
+            new RestartRunCommand({ runId: childId, index: 0, args: null }),
+          ),
+      ).rejects.toThrow(FlowChildRunOverException);
+
+      await expect(runsOf()).resolves.toEqual(runs);
+      expect(started).toHaveLength(played);
+    },
+  );
+
+  it.each(["success", "canceled", "failed"])(
+    "plays nothing of a child run that is over, %s, on any other command",
+    async (status) => {
+      const { childId } = await childOver(status);
+      const runs = await runsOf();
+      const played = started.length;
+      const commands = bed.module.get(CommandBus);
+      const at = { runId: childId, seq: 0 };
+
+      await expect(
+        Promise.all([
+          commands.execute(new RerunStepCommand(at)),
+          commands.execute(new ResumeRunCommand({ runId: childId })),
+          commands.execute(new OneMoreRoundCommand(at)),
+          commands.execute(new SkipStepCommand({ ...at, to: null })),
+          commands.execute(new ApproveStepCommand(at)),
+        ]),
+      ).resolves.toEqual([null, null, null, null, null]);
+      await expect(
+        Promise.all([
+          commands.execute(new PauseRunCommand({ runId: childId })),
+          commands.execute(new StopRunCommand({ runId: childId })),
+          commands.execute(new RejectStepCommand(at)),
+          commands.execute(
+            new AnswerStepCommand({ ...at, answer: "go", fields: {} }),
+          ),
+          commands.execute(
+            new EnterStepOutputCommand({ ...at, key: "tag", value: "v2" }),
+          ),
+        ]),
+      ).resolves.toEqual([false, false, false, false, false]);
+
+      await expect(runsOf()).resolves.toEqual(runs);
+      expect(started).toHaveLength(played);
+    },
+  );
+
+  it("restarts a child run still under way that waits on its failed step", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
+    });
+
+    await expect(
+      bed.module
+        .get(CommandBus)
+        .execute(
+          new RestartRunCommand({ runId: childId, index: 0, args: null }),
+        ),
+    ).resolves.toEqual({ kind: "step", runId: childId, seq: 1 });
+
+    await expect(scriptStarted("scripts/tag.sh", 2)).resolves.toMatchObject({
+      runId: childId,
+      seq: 1,
+    });
+  });
+
+  it.each(["success", "canceled", "failed"])(
+    "plays the sub-flow again in a new child run when its parent restarts from the flow: step, its child over as %s",
+    async (status) => {
+      const { parentId, childId } = await childOver(status);
+      if (status === "success") {
+        await flows.scriptStepEnded({
+          runId: parentId,
+          seq: 2,
+          status: "success",
+          outputs: {},
+        });
+      }
+      bed.clock.advance(1000);
+
+      await bed.module
+        .get(CommandBus)
+        .execute(
+          new RestartRunCommand({ runId: parentId, index: 1, args: null }),
+        );
+
+      const { runId: againId } = await scriptStarted("scripts/tag.sh", 2);
+      expect(againId).not.toBe(childId);
+      await expect(runsOf()).resolves.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: parentId, status: "running" }),
+          expect.objectContaining({ id: childId, status }),
+          expect.objectContaining({ id: againId, parent_run_id: parentId }),
+        ]),
+      );
+    },
+  );
+
+  it("plays the sub-flow of a later pass again through its parent only, each pass keeping its own child run", async () => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      {
+        name: "ship",
+        text: `version: 2
+steps:
+  - run: ./scripts/check.sh
+    id: check
+  - flow: /final
+    id: final
+  - ask: Once more?
+    id: again
+    next: { more: final, done: end }
+    max: 3
+`,
+      },
+      { name: "final", text: FINAL },
+    ]);
+    const parentId = await launched();
+    const passes = [await onChild(parentId)];
+    const answers = bed.module.get(FlowStepAnswerService);
+    const runs = bed.module.get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+    const asks = async (childId: string, seq: number): Promise<void> => {
+      await flows.scriptStepEnded({
+        runId: childId,
+        seq: 0,
+        status: "success",
+        outputs: {},
+      });
+      await vi.waitFor(async () => {
+        const run = await runs.getById(parentId);
+        expect(run?.status).toBe("suspended");
+        expect(run?.currentStep()?.seq).toBe(seq);
+      });
+    };
+    await asks(passes[0] ?? "", 2);
+    await answers.answered({
+      runId: parentId,
+      seq: 2,
+      answer: "more",
+      fields: {},
+      answerer: IN_APP,
+    });
+    passes.push((await scriptStarted("scripts/tag.sh", 2)).runId);
+    await asks(passes[1] ?? "", 4);
+    const commands = bed.module.get(CommandBus);
+
+    for (const runId of passes) {
+      await expect(
+        commands.execute(
+          new RestartRunCommand({ runId, index: 0, args: null }),
+        ),
+      ).rejects.toThrow(FlowChildRunOverException);
+    }
+    await commands.execute(
+      new RestartRunCommand({ runId: parentId, index: 1, args: null }),
+    );
+
+    passes.push((await scriptStarted("scripts/tag.sh", 3)).runId);
+    const children = (await runs.childrenOf([parentId])).toSorted(
+      (one, other) => (one.parent()?.seq ?? 0) - (other.parent()?.seq ?? 0),
+    );
+    expect(
+      children.map((run) => [run.id, run.parent()?.seq, run.status]),
+    ).toEqual([
+      [passes[0], 1, "success"],
+      [passes[1], 3, "success"],
+      [passes[2], 5, "running"],
+    ]);
   });
 
   it("fails the flow: step and says why when its child run cannot start", async () => {
@@ -762,7 +999,7 @@ steps:
     );
   });
 
-  it("leaves the parent waiting on a stopped child run that was restarted before the parent heard of its end", async () => {
+  it("leaves the parent waiting when it hears of the end of a child run still under way", async () => {
     const parentId = await launched();
     const childId = await onChild(parentId);
 
@@ -1050,6 +1287,38 @@ steps:
         .rerun({ runId: first.runId, seq: 0 });
       const again = await scriptStarted("scripts/tag.sh", 2);
       expect(again.runId).toBe(first.runId);
+    });
+
+    it("plays the sub-flow of every item again through its parent only", async () => {
+      const parentId = await compared();
+      const over = (await runsOf()).filter(({ id }) => id !== parentId);
+      const commands = bed.module.get(CommandBus);
+
+      for (const { id: runId } of over) {
+        await expect(
+          commands.execute(
+            new RestartRunCommand({ runId, index: 0, args: null }),
+          ),
+        ).rejects.toThrow(FlowChildRunOverException);
+      }
+      await commands.execute(
+        new RestartRunCommand({ runId: parentId, index: 0, args: null }),
+      );
+
+      const careful = await scriptStarted("scripts/tag.sh", 3);
+      await flows.scriptStepEnded({
+        runId: careful.runId,
+        seq: 0,
+        status: "success",
+        outputs: { tag: "careful-again" },
+      });
+      const terse = await scriptStarted("scripts/tag.sh", 4);
+      expect([careful, terse].map(({ inputs }) => inputs[0]?.value)).toEqual([
+        "careful",
+        "terse",
+      ]);
+      expect(over.map(({ id }) => id)).not.toContain(careful.runId);
+      expect(over.map(({ id }) => id)).not.toContain(terse.runId);
     });
 
     it("runs another A/B with the variants checked again only, keeping the others", async () => {
