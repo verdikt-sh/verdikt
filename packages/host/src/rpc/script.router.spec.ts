@@ -129,11 +129,36 @@ describe("the scripts of a task over the host router", () => {
     return run;
   }
 
+  function startedPids(): number[] {
+    return fakes.processes.rows.flatMap(({ pid }) =>
+      pid >= 5000 ? [pid] : [],
+    );
+  }
+
+  async function launched(): Promise<void> {
+    const asked = await waiting();
+    await client.script.trust({
+      taskId: TASK_ID,
+      script: "launch",
+      fingerprint: asked.state.question?.fingerprint ?? "",
+    });
+    const [pid = 0] = startedPids();
+    fakes.processes.exit(pid, { code: 0, signal: null, error: null });
+    await vi.waitFor(async () => {
+      const run = await client.script.get({
+        taskId: TASK_ID,
+        script: "launch",
+      });
+      expect(run.state.status).toBe("passed");
+    });
+  }
+
   it("reads the script of a flow step and streams its log until it ends", async () => {
     const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
     const PERSONAL = "/fake/home/.verdikt";
     const CHECK = "#!/bin/sh\necho checked\n";
-    await waiting();
+    await launched();
+    const before = startedPids();
     await seedFlowRun(app, { runId: RUN_ID, taskId: TASK_ID });
     vi.spyOn(app.get(FlowService), "scriptStepEnded").mockResolvedValue();
     fakes.scripts.write(`${PERSONAL}/scripts/check.sh`, CHECK);
@@ -174,7 +199,7 @@ describe("the scripts of a task over the host router", () => {
     );
     let pid = 0;
     await vi.waitFor(() => {
-      pid = fakes.processes.rows.find((row) => row.pid >= 5000)?.pid ?? 0;
+      pid = startedPids().find((started) => !before.includes(started)) ?? 0;
       expect(pid).toBeGreaterThan(0);
     });
     const changes = await client.script.watchStep({
