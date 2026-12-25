@@ -5,7 +5,7 @@ import { orpc } from "~/lib/host";
 import { trustedReposQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
-export function useRevokeTrust() {
+export function useRevokeTrust(onFailed: (error: unknown) => void) {
   const queryClient = useQueryClient();
   const write = optimisticMutation(queryClient, {
     queryKey: trustedReposQuery().queryKey,
@@ -32,6 +32,7 @@ export function useRevokeTrust() {
   });
   return useMutation({
     ...write,
+    onError: onFailed,
     onSettled: () => {
       write.onSettled();
       return queryClient.invalidateQueries({

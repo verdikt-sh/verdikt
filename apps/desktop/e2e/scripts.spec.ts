@@ -449,7 +449,7 @@ test("Settings › Scripts lists the repo once trusted, Revoke drops it and make
     await page.getByRole("link", { name: "How scripts work" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Scripts");
     const trusted = page.getByRole("list", { name: "Repositories you trust" });
-    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+    await expect(page.getByText("None yet.")).toBeVisible();
     await page.goBack();
     await page.getByRole("button", { name: "Review the script" }).click();
     await expect(trustDialog(page)).toBeVisible();
@@ -459,12 +459,12 @@ test("Settings › Scripts lists the repo once trusted, Revoke drops it and make
     await page.goForward();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Scripts");
     await expect(trusted.getByRole("listitem")).toHaveText(
-      /platform\s*Trusted · launch\.sh/u,
+      /^platform\s*launch\.sh\s*Revoke$/u,
     );
     await scanBothThemes(page);
     await page.getByRole("button", { name: "Revoke platform" }).click();
     await expect(trusted).toBeHidden();
-    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+    await expect(page.getByText("None yet.")).toBeVisible();
 
     await page.keyboard.press("Escape");
     await openNewTask(app, page);

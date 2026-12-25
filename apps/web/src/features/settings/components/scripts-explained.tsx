@@ -1,78 +1,108 @@
-import { Card } from "~/components/ui/card";
+import { type ReactNode, useId, useState } from "react";
+
+import { Button } from "~/components/ui/button";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
+import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
+import { useCopied } from "~/hooks/use-copied";
+import { writeClipboard } from "~/lib/clipboard";
 import { formatCount } from "~/lib/format";
 
-const PORTS_EXAMPLE = [
+const TEMPLATE = [
   "#!/usr/bin/env bash",
   "pnpm install --frozen-lockfile",
   "cp ../.env.local .env.local",
   "PORT=$VERDIKT_PORT docker compose up -d",
 ].join("\n");
 
-function Explained({
-  title,
-  children,
-}: {
-  title: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2 p-4">
-      <div className="text-body font-medium">{title}</div>
-      {children}
-    </div>
-  );
-}
+type ScriptsExplainedProps = {
+  portRangeSize: number | undefined;
+  startsOpen: boolean;
+  onNotCopied: () => void;
+};
 
-function Code({ children }: { children: string }) {
+function Code({ children }: { children: ReactNode }) {
   return <code className="font-mono text-command">{children}</code>;
 }
 
-export function ScriptsExplained({
-  portRangeSize,
-}: {
-  portRangeSize: number | undefined;
-}) {
+function CopyTemplate({ onNotCopied }: { onNotCopied: () => void }) {
+  const { copied, markCopied } = useCopied();
   return (
-    <Card size="list">
-      <Explained
-        title={
-          <code className="font-mono text-row font-medium">
-            .verdikt/launch.sh
-          </code>
-        }
+    <Button
+      size="sm"
+      variant="outline"
+      className="min-w-28"
+      onClick={() => {
+        void writeClipboard({ text: TEMPLATE, html: null }).then((done) => {
+          if (done) markCopied();
+          else onNotCopied();
+        });
+      }}
+    >
+      {copied ? "Copied" : "Copy template"}
+    </Button>
+  );
+}
+
+function Explanation({
+  portRangeSize,
+  onNotCopied,
+}: Omit<ScriptsExplainedProps, "startsOpen">) {
+  return (
+    <>
+      <SettingLine
+        title={<Code>.verdikt/launch.sh</Code>}
+        detail="Runs once, before the agent starts. If it fails, the agent does not start."
       >
-        <p className="text-body-muted">
-          Runs once in the new worktree, before the agent starts: install
-          dependencies, copy <Code>.env</Code>, start Docker. If it fails, the
-          agent does not start and its log shows instead.
-        </p>
-      </Explained>
-      <Explained
-        title={
-          <code className="font-mono text-row font-medium">
-            .verdikt/teardown.sh
-          </code>
+        <CopyTemplate onNotCopied={onNotCopied} />
+      </SettingLine>
+      <pre className="py-3 font-mono text-note-muted wrap-anywhere whitespace-pre-wrap">
+        {TEMPLATE}
+      </pre>
+      <SettingLine
+        title={<Code>.verdikt/teardown.sh</Code>}
+        detail="Runs when the task is turned off or archived."
+      />
+      <SettingLine
+        title={<Code>$VERDIKT_PORT</Code>}
+        detail={
+          portRangeSize === undefined
+            ? "The first port of a range kept for the task."
+            : `The first of ${formatCount(portRangeSize)} ports kept for the task.`
         }
-      >
-        <p className="text-body-muted">
-          Runs when the task is turned off or archived: stop containers, free
-          ports.
-        </p>
-      </Explained>
-      <Explained title="Ports">
-        <p className="text-body-muted">
-          Each task receives in <Code>VERDIKT_PORT</Code>{" "}
-          {portRangeSize === undefined
-            ? "the first port of a range"
-            : `the first of ${formatCount(portRangeSize)} ports`}{" "}
-          of its own, so two worktrees of a repo never fight over a port.
-        </p>
-        <Card tone="code" size="snippet">
-          <pre className="overflow-x-auto px-3 py-2.5 font-mono text-command text-code-foreground">
-            {PORTS_EXAMPLE}
-          </pre>
-        </Card>
-      </Explained>
-    </Card>
+      />
+    </>
+  );
+}
+
+export function ScriptsExplained({
+  startsOpen,
+  ...explanation
+}: ScriptsExplainedProps) {
+  const [open, setOpen] = useState(startsOpen);
+  const explanationId = useId();
+  const action = open ? "Hide" : "Show";
+  return (
+    <SettingGroup
+      setting={SCRIPT_SETTINGS["write-scripts"]}
+      action={
+        <Button
+          size="sm"
+          variant="ghost-muted"
+          aria-expanded={open}
+          aria-controls={explanationId}
+          aria-label={`${action} how scripts work`}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {action}
+        </Button>
+      }
+    >
+      <div id={explanationId} className="divide-y divide-border/60">
+        {open && <Explanation {...explanation} />}
+      </div>
+    </SettingGroup>
   );
 }

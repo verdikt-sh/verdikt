@@ -1,13 +1,14 @@
 import type { TrustedRepo, TrustedRepos as Trusted } from "@repo/sdk";
+import { useRef } from "react";
 
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
+import { SettingNote } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
+import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
 import { formatCounted } from "~/lib/format";
 import { scriptFileName } from "~/lib/script-file";
 
 type TrustedRow = Omit<TrustedRepo, "repoId"> & { repoId: string | null };
-
-type OnRevoke = (repoId: string | null) => void;
 
 const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
 const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
@@ -27,10 +28,8 @@ function rowsOf({ repos, personalMcpServers }: Trusted): TrustedRow[] {
       ];
 }
 
-function trustOf(repo: TrustedRow): string {
-  const { flowScripts, mcpServers } = repo;
-  const trusted = [
-    ...repo.scripts.map(scriptFileName),
+function countsOf({ flowScripts, mcpServers }: TrustedRow): string[] {
+  return [
     ...(flowScripts.length === 0
       ? []
       : [formatCounted(flowScripts.length, FLOW_SCRIPT)]),
@@ -38,16 +37,25 @@ function trustOf(repo: TrustedRow): string {
       ? []
       : [formatCounted(mcpServers.length, MCP_SERVER)]),
   ];
-  return `Trusted · ${trusted.join(", ")}`;
 }
 
-function focusAfterRevoke(button: HTMLElement): void {
-  const row = button.closest<HTMLElement>('[role="listitem"]');
-  const next =
-    row?.nextElementSibling ??
-    row?.previousElementSibling ??
-    button.closest("[data-trusted-repos]");
-  if (next instanceof HTMLElement) next.focus();
+function TrustedDetail({ row }: { row: TrustedRow }) {
+  const names = row.scripts.map(scriptFileName).join(", ");
+  const counts = countsOf(row).join(", ");
+  return (
+    <>
+      <div>
+        <span className="font-mono text-command">{names}</span>
+        {names !== "" && counts !== "" && ", "}
+        {counts}
+      </div>
+      {[...row.flowScripts, ...row.mcpServers].map((path) => (
+        <div key={path} className="mt-0.5 font-mono text-command wrap-anywhere">
+          {path}
+        </div>
+      ))}
+    </>
+  );
 }
 
 export function TrustedRepos({
@@ -55,64 +63,51 @@ export function TrustedRepos({
   onRevoke,
 }: {
   trusted: Trusted;
-  onRevoke: OnRevoke;
+  onRevoke: (repoId: string | null) => void;
 }) {
+  const section = useRef<HTMLDivElement>(null);
   const rows = rowsOf(trusted);
+  const focusAfter = (row: HTMLElement | null) => {
+    const next = row?.nextElementSibling ?? row?.previousElementSibling;
+    (next instanceof HTMLElement ? next : section.current)?.focus();
+  };
   return (
-    <div data-trusted-repos tabIndex={-1}>
+    <div ref={section} tabIndex={-1} className="outline-none">
       {rows.length === 0 ? (
-        <p className="text-row-muted">No repository trusted yet.</p>
+        <SettingNote>
+          None yet. Verdikt asks before it first runs a repository's scripts.
+        </SettingNote>
       ) : (
-        <TrustedRepoList rows={rows} onRevoke={onRevoke} />
+        <ul
+          aria-label={SCRIPT_SETTINGS["trusted-repos"].title}
+          className="divide-y divide-border/60"
+        >
+          {rows.map((row) => (
+            <li
+              key={row.repoId ?? "personal"}
+              tabIndex={-1}
+              className="relative outline-none before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:rounded-md focus-visible:before:ring-2 focus-visible:before:ring-ring/50"
+            >
+              <SettingLine
+                title={<span className="wrap-anywhere">{row.name}</span>}
+                detail={<TrustedDetail row={row} />}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Revoke ${row.name}`}
+                  onClick={(event) => {
+                    focusAfter(event.currentTarget.closest("li"));
+                    onRevoke(row.repoId);
+                  }}
+                >
+                  Revoke
+                </Button>
+              </SettingLine>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
-  );
-}
-
-function TrustedRepoList({
-  rows,
-  onRevoke,
-}: {
-  rows: TrustedRow[];
-  onRevoke: OnRevoke;
-}) {
-  return (
-    <Card size="list" role="list" aria-label="Repositories you trust">
-      {rows.map((repo) => (
-        <div
-          role="listitem"
-          tabIndex={-1}
-          key={repo.repoId ?? "personal"}
-          className="flex min-h-16 items-center gap-4 px-4 py-2.5"
-        >
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-mono text-row font-medium">
-              {repo.name}
-            </div>
-            <div className="mt-0.5 text-item-detail-muted">{trustOf(repo)}</div>
-            {[...repo.flowScripts, ...repo.mcpServers].map((path) => (
-              <div
-                key={path}
-                className="mt-1.5 truncate font-mono text-note-muted"
-                title={path}
-              >
-                {path}
-              </div>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Revoke ${repo.name}`}
-            onClick={(event) => {
-              focusAfterRevoke(event.currentTarget);
-              onRevoke(repo.repoId);
-            }}
-          >
-            Revoke
-          </Button>
-        </div>
-      ))}
-    </Card>
   );
 }

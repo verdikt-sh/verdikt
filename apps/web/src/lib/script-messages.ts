@@ -64,6 +64,11 @@ export const SCRIPT_MESSAGES = {
   "SCRIPT.PATH_SEEN": { text: "PATH seen by {file}:" },
   "SCRIPT.TRUSTED_NOT_LOADED": {
     text: "The repositories you trust could not be read.",
+    action: "Try again",
+  },
+  "SCRIPT.TEMPLATE_NOT_COPIED": {
+    text: "Couldn't copy the template",
+    detail: "Try again in a moment.",
   },
   "SCRIPT.NOT_PREPARED": {
     text: "{file} could not be prepared to run",

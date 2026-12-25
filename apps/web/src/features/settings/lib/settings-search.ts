@@ -8,6 +8,7 @@ import {
   NOTIFICATION_SETTINGS,
   ORGANISATION_NOTIFICATION_SETTINGS,
 } from "~/features/settings/lib/notification-settings";
+import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
 import type { Setting } from "~/features/settings/lib/setting";
 import { shortcutSettings } from "~/features/settings/lib/shortcut-settings";
 import { search } from "~/lib/match";
@@ -58,6 +59,7 @@ export function searchableSettings({
     ...shortcutSettings(platform),
     ...Object.values(AGENT_SETTINGS),
     ...Object.values(ADDITION_SETTINGS),
+    ...Object.values(SCRIPT_SETTINGS),
     ...pages(organization),
   ];
 }

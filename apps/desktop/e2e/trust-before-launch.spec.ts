@@ -294,7 +294,7 @@ test("Settings lists launch.sh and each flow script of a trusted repository, and
     await openFlows(app, page, platform);
     await pressWithCommand(app, ",");
     await page.getByRole("link", { name: "Scripts", exact: true }).click();
-    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+    await expect(page.getByText("None yet.")).toBeVisible();
 
     await launchShipAgain(app, page);
     await trustAndStart(page);
@@ -303,12 +303,12 @@ test("Settings lists launch.sh and each flow script of a trusted repository, and
     await page.getByRole("link", { name: "Scripts", exact: true }).click();
     const trusted = page.getByRole("list", { name: "Repositories you trust" });
     await expect(trusted.getByRole("listitem")).toHaveText(
-      /^platform\s*Trusted · launch\.sh, 1 flow script\s*\.verdikt\/scripts\/say\.sh\s*Revoke$/u,
+      /^platform\s*launch\.sh, 1 flow script\s*\.verdikt\/scripts\/say\.sh\s*Revoke$/u,
     );
     await scanBothThemes(page);
 
     await page.getByRole("button", { name: "Revoke platform" }).click();
-    await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+    await expect(page.getByText("None yet.")).toBeVisible();
     await launchShipAgain(app, page);
     await expect(startQuestion(page)).toContainText(
       "Run the 2 scripts of this task?",
