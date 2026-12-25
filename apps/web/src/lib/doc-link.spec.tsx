@@ -19,7 +19,6 @@ const CONNECTION: ServerConnection = {
   account: { email: "ada@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
-  copiesConversations: false,
 };
 
 describe("refusalOf", () => {

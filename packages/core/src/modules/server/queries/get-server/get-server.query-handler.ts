@@ -9,10 +9,7 @@ import {
   type ServerConnection,
   ServerService,
 } from "@repo/core/modules/server/server.service";
-import {
-  CONVERSATIONS_FEATURE,
-  MEMBER_NAMES_FEATURE,
-} from "@repo/server-contract/protocol";
+import { MEMBER_NAMES_FEATURE } from "@repo/server-contract/protocol";
 
 @QueryHandler(GetServerQuery)
 @Injectable()
@@ -51,7 +48,6 @@ export class GetServerQueryHandler implements IQueryHandler<GetServerQuery> {
       },
       link,
       incompatibility,
-      copiesConversations: this.server.offers(orgId, CONVERSATIONS_FEATURE),
     };
   }
 }

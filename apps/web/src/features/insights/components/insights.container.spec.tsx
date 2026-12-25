@@ -103,7 +103,6 @@ const NORTHWIND: Connection = {
   account: { email: "alex@northwind.dev", role: "admin", name: "Alex Martin" },
   link: "reachable",
   incompatibility: null,
-  copiesConversations: false,
 };
 
 const LEA = "0193f5a0-7c1e-7a00-8000-0000000000a1";

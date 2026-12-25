@@ -11,7 +11,6 @@ export interface ServerConnectionDto {
   account: { email: string; role: ServerRole; name: string | null };
   link: ServerLink;
   incompatibility: ServerIncompatibility | null;
-  copiesConversations: boolean;
 }
 
 export interface GetServerResponseDto {

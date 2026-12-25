@@ -248,7 +248,7 @@ test("Continue solo leaves a used link for the app", async () => {
   });
 });
 
-test("Join and Settings say that conversations are copied to the server, only when the server keeps them", async () => {
+test("Join says that conversations are copied to the server, only when the server keeps them", async () => {
   await withNorthwind(async (app, server) => {
     const page = await openApp(app, "light");
     await open(app, page, LINKS.open.token);
@@ -265,16 +265,6 @@ test("Join and Settings say that conversations are copied to the server, only wh
       joinScreen(page).getByText(CONVERSATIONS_COPIED),
     ).toBeVisible();
     await expectNoAccessibilityViolations(page, { electron: true });
-    await createPassword(page, {
-      email: "sam@northwind.dev",
-      password: PASSWORD,
-    });
-
-    await expect(newTaskHeading(page)).toBeVisible();
-    await openOrganization(app, page);
-    await expect(
-      organizationCard(page).getByText(CONVERSATIONS_COPIED),
-    ).toBeVisible();
   });
 });
 

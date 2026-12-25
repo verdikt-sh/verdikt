@@ -49,7 +49,6 @@ it("passes each organisation, its server and its account through", () => {
     },
     link: "unreachable" as const,
     incompatibility: null,
-    copiesConversations: true,
   };
 
   expect(

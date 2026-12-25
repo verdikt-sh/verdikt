@@ -798,30 +798,6 @@ describe("connected", () => {
     ).toBeInTheDocument();
   });
 
-  it("says that conversations are copied while the server keeps a copy (ADR-0112)", async () => {
-    host.get.mockResolvedValue(
-      serverWith({ ...CONNECTION, copiesConversations: true }),
-    );
-    renderOrganization();
-
-    expect(
-      await screen.findByRole("region", { name: "Connection" }),
-    ).toHaveTextContent(
-      "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.",
-    );
-  });
-
-  it("names no copy of the conversations once the server reports it off", async () => {
-    host.get.mockResolvedValue(
-      serverWith({ ...CONNECTION, copiesConversations: false }),
-    );
-    renderOrganization();
-
-    expect(
-      await screen.findByRole("region", { name: "Connection" }),
-    ).not.toHaveTextContent(/conversations/u);
-  });
-
   it("links to the page that joins another organization", async () => {
     renderOrganization();
 

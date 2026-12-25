@@ -30,10 +30,7 @@ import {
   OrganizationConfirmation,
 } from "~/features/settings/components/organization-confirmation";
 import { ServerLine } from "~/features/settings/components/server-line";
-import {
-  SettingGroup,
-  SettingNote,
-} from "~/features/settings/components/setting-group";
+import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { ConnectContainer } from "~/features/settings/connect.container";
 import {
@@ -54,7 +51,6 @@ import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
-import { MESSAGES } from "~/lib/messages";
 import { notify, notifyFailure } from "~/lib/notify";
 import { ROLE_LABELS } from "~/lib/role-labels";
 
@@ -282,11 +278,6 @@ export function OrganizationContainer({ upload }: { upload: ReactNode }) {
             onRetry={check}
           />
           <AccountLine connection={connection} />
-          {connection.copiesConversations && (
-            <SettingNote>
-              {MESSAGES["CONVERSATIONS.COPIED_TO_SERVER"].text}
-            </SettingNote>
-          )}
         </SettingGroup>
         {(devices.data !== undefined || !paused) && (
           <DevicesSection
