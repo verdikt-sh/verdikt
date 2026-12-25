@@ -6,6 +6,7 @@ export type HostCall = {
   procedure: string;
   sentAt: number;
   answeredAt: number | null;
+  abandoned: boolean;
 };
 
 export type WatchHostCallsOptions = {
@@ -22,6 +23,7 @@ type Recording = {
 const RECORD = "__verdiktHostCalls";
 
 function recordHostCalls({ record, held, slowed }: Recording): void {
+  const abortFrame = 4;
   const calls = new Map<string, HostCall>();
   const watched = new WeakSet<MessagePort>();
   Reflect.set(window, record, calls);
@@ -62,6 +64,11 @@ function recordHostCalls({ record, held, slowed }: Recording): void {
   ) => void;
   function postMessage(this: MessagePort, ...args: unknown[]): void {
     const frame = frames.of(args[0]);
+    const abandoned =
+      typeof frame?.i === "string" && frame.t === abortFrame
+        ? calls.get(frame.i)
+        : undefined;
+    if (abandoned !== undefined) abandoned.abandoned = true;
     const payload: unknown = frame?.p;
     const url: unknown =
       typeof payload === "object" && payload !== null
@@ -74,6 +81,7 @@ function recordHostCalls({ record, held, slowed }: Recording): void {
         procedure,
         sentAt: performance.now(),
         answeredAt: null,
+        abandoned: false,
       });
       if (held.includes(procedure)) {
         return;
