@@ -152,7 +152,7 @@ export function ShortcutRow({
   };
 
   return (
-    <li className="flex min-h-9 items-center gap-3 py-1 text-item">
+    <li className="relative flex min-h-9 items-center gap-3 py-1 text-item">
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {note !== null && <span className="block text-note-muted">{note}</span>}
@@ -162,7 +162,7 @@ export function ShortcutRow({
       </span>
       <span
         role="alert"
-        className="flex min-w-0 items-center gap-2 text-command text-warning empty:hidden"
+        className="relative z-1 flex min-w-0 items-center gap-2 text-command text-warning empty:hidden"
       >
         {edit?.refusal}
         {taken !== null && (
@@ -175,9 +175,6 @@ export function ShortcutRow({
           />
         )}
       </span>
-      {changed && edit === null && (
-        <ResetButton label={label} onReset={backToRow(onReset)} />
-      )}
       {editable ? (
         <Button
           ref={button}
@@ -191,7 +188,6 @@ export function ShortcutRow({
           onBlur={() => {
             if (recording) onCancel();
           }}
-          className="-mr-1.5"
         >
           <span id={keysId} className="flex items-center gap-1.5">
             {recording && taken === null && (
@@ -213,6 +209,11 @@ export function ShortcutRow({
         <span className="flex h-7 shrink-0 items-center gap-1.5">
           <span className="mr-1.5 text-note-muted">Fixed</span>
           {chords}
+        </span>
+      )}
+      {changed && edit === null && (
+        <span className="absolute left-full ml-2">
+          <ResetButton label={label} onReset={backToRow(onReset)} />
         </span>
       )}
     </li>

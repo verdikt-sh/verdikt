@@ -83,6 +83,16 @@ async function openShortcuts(
   await expect(shortcutOf(page, "Command menu")).toBeVisible();
 }
 
+async function clickRow(page: Page, label: string): Promise<void> {
+  const row = page
+    .getByRole("listitem")
+    .filter({ has: shortcutOf(page, label) });
+  await row.scrollIntoViewIfNeeded();
+  const box = await row.boundingBox();
+  if (box === null) throw new Error(`no row for ${label}`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 async function startRecording(
   app: ElectronApplication,
   page: Page,
@@ -100,7 +110,7 @@ async function startRecording(
     });
     return { recording };
   }, SHORTCUT_RECORDING_MESSAGE);
-  await shortcutOf(page, label).click();
+  await clickRow(page, label);
   await expect(shortcutOf(page, label)).toHaveText("Press keys…");
   await heard.evaluate(({ recording }) => recording);
 }
