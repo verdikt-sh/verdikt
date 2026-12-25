@@ -741,6 +741,57 @@ it("opens a session that was woken though its claude had left cleanly while no s
   expect(host.open).toHaveBeenCalledTimes(2);
 });
 
+it.each([
+  { title: "is stopped", exit: { code: null, signal: "SIGHUP" } },
+  { title: "leaves cleanly", exit: { code: 0, signal: null } },
+])(
+  "keeps a session woken while its former claude still ends Waking, and opens it once that one $title",
+  async ({ exit }) => {
+    const former = fakeHandle("t1");
+    host.open.mockResolvedValueOnce(former);
+    host.open.mockResolvedValueOnce(fakeHandle("t2"));
+    await openSessionRoute("on");
+    await screen.findByText("terminal");
+    leaveSessionRoute();
+
+    await woken();
+    await openSessionRoute("on");
+    expect(await screen.findByText("Waking…")).toBeInTheDocument();
+    expect(screen.queryByText("terminal")).not.toBeInTheDocument();
+    expect(host.open).toHaveBeenCalledOnce();
+    act(() => {
+      former.exit(exit);
+    });
+
+    expect(await screen.findByText("terminal")).toBeInTheDocument();
+    expect(host.open).toHaveBeenCalledTimes(2);
+  },
+);
+
+it("waits for the former claude too when the screen stayed mounted while the session was off", async () => {
+  const former = fakeHandle("t1");
+  host.open.mockResolvedValueOnce(former);
+  host.open.mockResolvedValueOnce(fakeHandle("t2"));
+  const queryClient = await openSessionRoute("on");
+  await screen.findByText("terminal");
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, listWith("off"));
+  });
+
+  await act(async () => {
+    await woken();
+    queryClient.setQueryData(taskListQuery().queryKey, listWith("on"));
+  });
+  expect(await screen.findByText("Waking…")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledOnce();
+  act(() => {
+    former.exit({ code: null, signal: "SIGTERM" });
+  });
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledTimes(2);
+});
+
 it("opens no second claude for the same wake once the claude it started left by itself", async () => {
   const first = fakeHandle("t1");
   host.open.mockResolvedValue(first);
