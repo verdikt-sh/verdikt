@@ -53,6 +53,7 @@ function connected(
         account: { email: "ada@northwind.dev", role: "member", name: null },
         link: "reachable",
         incompatibility,
+        copiesConversations: false,
       },
     ],
     shown: NORTHWIND,

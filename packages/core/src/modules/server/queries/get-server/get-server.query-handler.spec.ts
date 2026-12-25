@@ -17,7 +17,10 @@ import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
-import { MEMBER_NAMES_FEATURE } from "@repo/server-contract/protocol";
+import {
+  CONVERSATIONS_FEATURE,
+  MEMBER_NAMES_FEATURE,
+} from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = FAKE_ORGANISATION_ID;
@@ -93,11 +96,28 @@ describe("GetServerQueryHandler", () => {
           account: { email: "alex@northwind.dev", role: "admin", name: null },
           link: "reachable",
           incompatibility: null,
+          copiesConversations: false,
         },
       ],
       shown: ORG,
     });
   });
+
+  it.each([
+    { copy: "on", features: [CONVERSATIONS_FEATURE], copies: true },
+    { copy: "off", features: [], copies: false },
+  ])(
+    "says whether conversations are copied while the server has the copy $copy (ADR-0112)",
+    async ({ features, copies }) => {
+      await connectedThenScripted({ features });
+
+      await expect(
+        module.get(QueryBus).execute(new GetServerQuery()),
+      ).resolves.toMatchObject({
+        connections: [{ copiesConversations: copies }],
+      });
+    },
+  );
 
   it("names the account as the member directory of the organisation does", async () => {
     await writeFile(

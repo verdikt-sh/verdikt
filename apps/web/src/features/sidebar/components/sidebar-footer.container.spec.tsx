@@ -39,6 +39,7 @@ const CONNECTION = {
   account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: false,
 } as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({

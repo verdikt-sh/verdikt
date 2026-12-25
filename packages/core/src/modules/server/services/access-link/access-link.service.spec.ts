@@ -33,6 +33,7 @@ import { AccessLinkService } from "@repo/core/modules/server/services/access-lin
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapters";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SERVER = "https://verdikt.northwind.dev";
@@ -206,6 +207,7 @@ describe("AccessLinkService", () => {
       origin: SERVER,
       invitedBy: "Léa Moreau",
       email: null,
+      copiesConversations: false,
     };
     await expect(
       Promise.all([links.current(), links.current()]),
@@ -257,8 +259,19 @@ describe("AccessLinkService", () => {
       origin: null,
       invitedBy: null,
       email: null,
+      copiesConversations: false,
     });
     expect(api.inspections).toBe(0);
+  });
+
+  it("says that the server of the link copies conversations, once it names the feature (ADR-0112)", async () => {
+    await script({ features: [CONVERSATIONS_FEATURE] });
+    open("invitation");
+
+    await expect(links.current()).resolves.toMatchObject({
+      state: "valid",
+      copiesConversations: true,
+    });
   });
 
   it("knows a token the server does not know as an unknown link", async () => {
@@ -673,6 +686,7 @@ describe("AccessLinkService", () => {
         host: "verdikt.northwind.dev",
         invitedBy: null,
         email: null,
+        copiesConversations: false,
       });
     },
   );

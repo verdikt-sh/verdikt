@@ -24,6 +24,7 @@ function connectionTo(orgId: string, name: string): ServerConnection {
     account: { email: "alex@northwind.dev", role: "member", name: null },
     link: "reachable",
     incompatibility: null,
+    copiesConversations: false,
   };
 }
 

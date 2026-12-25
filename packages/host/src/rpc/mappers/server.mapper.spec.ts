@@ -49,6 +49,7 @@ it("passes each organisation, its server and its account through", () => {
     },
     link: "unreachable" as const,
     incompatibility: null,
+    copiesConversations: true,
   };
 
   expect(
@@ -74,6 +75,7 @@ it.each([
     },
     link: "reachable" as const,
     incompatibility,
+    copiesConversations: false,
   };
 
   expect(
@@ -127,6 +129,7 @@ it("passes an access link through, with its organisation and its server's host a
     origin: "https://verdikt.northwind.dev",
     invitedBy: "Léa Moreau",
     email: null,
+    copiesConversations: true,
   };
 
   expect(toPendingAccessLink({ link, suggestedName: "Sam Rivera" })).toEqual({
@@ -141,6 +144,7 @@ it("passes an access link through, with its organisation and its server's host a
       },
       invitedBy: "Léa Moreau",
       email: null,
+      copiesConversations: true,
     },
   });
 });
@@ -162,6 +166,7 @@ it("passes an access link the app knows no organisation of through", () => {
         origin: null,
         invitedBy: null,
         email: null,
+        copiesConversations: true,
       },
       suggestedName: null,
     }),

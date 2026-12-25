@@ -35,6 +35,7 @@ import type {
   Joined,
   OpenedAccessLink,
 } from "@repo/core/modules/server/services/access-link/access-link.types";
+import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 interface Pending {
   opened: OpenedAccessLink;
@@ -145,7 +146,15 @@ export class AccessLinkService {
     const inspected: AccessLink =
       found === null
         ? this.settled(pending, "unknown")
-        : { ...found, host: pending.host, origin };
+        : {
+            ...found,
+            host: pending.host,
+            origin,
+            copiesConversations: this.server.offersAt(
+              origin,
+              CONVERSATIONS_FEATURE,
+            ),
+          };
     pending.inspected = inspected;
     return inspected;
   }
@@ -223,6 +232,7 @@ export class AccessLinkService {
       origin: pending.origin,
       invitedBy: null,
       email: null,
+      copiesConversations: false,
     };
   }
 
