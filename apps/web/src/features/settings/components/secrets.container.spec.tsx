@@ -173,7 +173,7 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add a secret" }));
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent(
-    "Kept on this Mac, encrypted by the Keychain. Shorter than 8 characters is refused: it could not be masked.",
+    "Kept on this Mac, encrypted by the Keychain. Use at least 8 characters: Verdikt could not hide a shorter value in logs.",
   );
   fireEvent.change(within(dialog).getByLabelText("Name"), {
     target: { value: "SENTRY_TOKEN" },
@@ -273,7 +273,7 @@ it("says why a value is refused, and keeps the dialog open", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: /Save/u }));
 
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-    "Shorter than 8 characters is refused: it could not be masked.",
+    "Use at least 8 characters: Verdikt could not hide a shorter value in logs.",
   );
   expect(screen.getByRole("dialog")).toBeInTheDocument();
 });

@@ -24,7 +24,7 @@ export const SECRET_MESSAGES = {
     text: "A name holds capital letters, digits and _, and does not start with a digit.",
   },
   "SECRET.SHORT": {
-    text: "Shorter than {shortest} characters is refused: it could not be masked.",
+    text: "Use at least {shortest} characters: Verdikt could not hide a shorter value in logs.",
   },
   "SECRET.ASKED": {
     text: "Paste it once: next runs find it. Change it any time in Settings › Secrets.",
