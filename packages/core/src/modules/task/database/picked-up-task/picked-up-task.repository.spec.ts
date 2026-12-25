@@ -142,6 +142,25 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       });
     });
 
+    it("turns off the tasks of a list that are on, and says which", async () => {
+      const [first, second, third] = [1, 2, 3].map((index) =>
+        pickedUp(index, "2026-11-20T10:00:00.000Z"),
+      ) as [
+        PickedUpTaskAggregate,
+        PickedUpTaskAggregate,
+        PickedUpTaskAggregate,
+      ];
+      second.turn("off", new Date("2026-11-21T10:00:00.000Z"));
+      await tasks.save([first, second, third]);
+
+      await expect(
+        tasks.turnOff([first.taskId, second.taskId]),
+      ).resolves.toMatchObject([{ taskId: first.taskId, state: "off" }]);
+
+      const all = await tasks.findAll();
+      expect(all.map(({ state }) => state)).toEqual(["off", "off", "on"]);
+    });
+
     it("lists the tasks picked up from the oldest", async () => {
       await tasks.save([
         pickedUp(2, "2026-11-21T10:00:00.000Z"),

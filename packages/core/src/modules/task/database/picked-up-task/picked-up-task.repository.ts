@@ -63,6 +63,23 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
     });
   }
 
+  public async turnOff(
+    ids: readonly AggregateID[],
+  ): Promise<PickedUpTaskAggregate[]> {
+    const rows = await this.db
+      .transaction()
+      .execute(async (trx) =>
+        trx
+          .updateTable("picked_up_task")
+          .set({ state: "off" })
+          .where("task_id", "in", ids)
+          .where("state", "=", "on")
+          .returningAll()
+          .execute(),
+      );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async delete(task: PickedUpTaskAggregate): Promise<boolean> {
     const result = await this.db
       .transaction()

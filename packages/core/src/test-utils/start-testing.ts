@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+
+import type { DynamicModule } from "@nestjs/common";
+import { Test, type TestingModule } from "@nestjs/testing";
+import { DATABASE_DIALECT } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { SqliteDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/sqlite-database-dialect.adapter";
+import Database from "better-sqlite3";
+import { vi } from "vitest";
+
+const QUIET_MS = 1000;
+const POLL_MS = 50;
+const AT = "2026-12-01T09:00:00.000Z";
+
+export interface StartOptions {
+  module: DynamicModule;
+  filename: string;
+}
+
+export interface StartedOn {
+  ready: Map<string, number>;
+  settled: Map<string, number>;
+}
+
+export interface SeedStartInput {
+  tasks: number;
+  leftOn?: boolean;
+}
+
+function shapeOf(text: string): string {
+  return text
+    .replaceAll(/\((?:\?|null)(?:, (?:\?|null))*\)/gu, "(?)")
+    .replaceAll(/\(\?\)(?:, \(\?\))+/gu, "(?)");
+}
+
+function countsOf(texts: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const text of texts) {
+    const shape = shapeOf(text);
+    counts.set(shape, (counts.get(shape) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export async function startOn({
+  module,
+  filename,
+}: StartOptions): Promise<TestingModule> {
+  const app = await Test.createTestingModule({ imports: [module] })
+    .overrideProvider(DATABASE_DIALECT)
+    .useValue(new SqliteDatabaseDialectAdapter({ filename }))
+    .compile();
+  return app.init();
+}
+
+export async function queriesOfStart(
+  options: StartOptions,
+): Promise<StartedOn> {
+  const prepared = vi.spyOn(Database.prototype, "prepare");
+  const texts = (): string[] => prepared.mock.calls.map(([text]) => text);
+  try {
+    const app = await startOn(options);
+    const ready = countsOf(texts());
+    let seen = -1;
+    let quietSince = performance.now();
+    while (performance.now() - quietSince < QUIET_MS) {
+      if (prepared.mock.calls.length !== seen) {
+        seen = prepared.mock.calls.length;
+        quietSince = performance.now();
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, POLL_MS);
+      });
+    }
+    const settled = countsOf(texts());
+    await app.close();
+    return { ready, settled };
+  } finally {
+    prepared.mockRestore();
+  }
+}
+
+export function seedStart(
+  filename: string,
+  { tasks, leftOn = false }: SeedStartInput,
+): void {
+  const database = new Database(filename);
+  const orgId = randomUUID();
+  const owner = randomUUID();
+  const repoId = randomUUID();
+  const shared = { org_id: orgId, owner, created_at: AT, updated_at: AT };
+  const dated = { created_at: AT, updated_at: AT };
+  const insert = (table: string, row: Record<string, unknown>): void => {
+    const columns = Object.keys(row);
+    database
+      .prepare(
+        `insert into ${table} (${columns.join(", ")}) values (${columns.map(() => "?").join(", ")})`,
+      )
+      .run(...Object.values(row));
+  };
+  database.exec("begin");
+  try {
+    database
+      .prepare("delete from preference where name = 'localIdentity'")
+      .run();
+    insert("preference", {
+      name: "localIdentity",
+      value: JSON.stringify({ v: 1, value: { orgId, owner } }),
+      ...dated,
+    });
+    insert("repo", {
+      id: repoId,
+      root: "/code/widget",
+      name: "widget",
+      ...dated,
+    });
+    for (let index = 0; index < tasks * 2; index += 1) {
+      const archived = index >= tasks;
+      const taskId = randomUUID();
+      const threadId = randomUUID();
+      insert("task", {
+        id: taskId,
+        ...shared,
+        title: `Task ${String(index)}`,
+        repo_name: "widget",
+        branch: `task-${String(index)}`,
+        position: index,
+        state: archived ? "archived" : leftOn ? "on" : "off",
+        archived_at: archived ? AT : null,
+      });
+      insert("session", {
+        id: randomUUID(),
+        task_id: taskId,
+        conversation_id: randomUUID(),
+        title: "Write the plan",
+        prompt: "Write the plan",
+        state: "off",
+        started: 1,
+        model: "default",
+        effort: "high",
+        permission_mode: "own",
+        fast_mode: 0,
+        last_active_at: AT,
+        ...dated,
+      });
+      insert("comment_thread", {
+        id: threadId,
+        ...shared,
+        task_id: taskId,
+        path: "docs/plan.md",
+        anchor_json: "{}",
+      });
+      insert("comment", {
+        id: randomUUID(),
+        ...shared,
+        thread_id: threadId,
+        body: "Why this one?",
+      });
+      insert("document", {
+        id: randomUUID(),
+        ...shared,
+        task_id: taskId,
+        path: `docs/${String(index)}/plan.md`,
+        content_hash: "0".repeat(64),
+        size: 1,
+      });
+      insert("worktree", {
+        task_id: taskId,
+        repo_id: repoId,
+        path: `/code/worktrees/${String(index)}`,
+        branch: `task-${String(index)}`,
+        status: "ready",
+        ...dated,
+      });
+    }
+    database.exec("commit");
+  } finally {
+    database.close();
+  }
+}
+
+export function activitiesIn(filename: string): unknown[] {
+  const database = new Database(filename, { readonly: true });
+  try {
+    return database
+      .prepare(
+        "select sessions, deleted_at is not null as deleted from task_activity",
+      )
+      .all();
+  } finally {
+    database.close();
+  }
+}
+
+export function refuseOneActivity(filename: string): void {
+  const database = new Database(filename);
+  database.exec(
+    "create trigger refuse_one before insert on task_activity when new.id = (select min(id) from task) begin select raise(abort, 'refused'); end",
+  );
+  database.close();
+}

@@ -265,14 +265,13 @@ describe("TaskService", () => {
       .where("id", "=", TASK_ID)
       .executeTakeFirstOrThrow();
 
-    await expect(tasks.sharingOf(TASK_ID)).resolves.toEqual({
-      orgId: identity.orgId,
-      owner: identity.owner,
-      visibility,
-    });
     await expect(
-      tasks.sharingOf("0190a3c2-7b1e-7c00-8000-0000000000ff"),
-    ).resolves.toBeNull();
+      tasks.sharingsOf([TASK_ID, "0190a3c2-7b1e-7c00-8000-0000000000ff"]),
+    ).resolves.toEqual(
+      new Map([
+        [TASK_ID, { orgId: identity.orgId, owner: identity.owner, visibility }],
+      ]),
+    );
   });
 
   it("sums up every live task, then every archived one", async () => {
@@ -595,7 +594,7 @@ describe("TaskService", () => {
     const saved: string[] = [];
     bed.events
       .pipe(ofType(TaskSavedEvent))
-      .subscribe(({ taskId }) => saved.push(taskId));
+      .subscribe(({ taskIds }) => saved.push(...taskIds));
 
     await tasks.onApplicationBootstrap();
 

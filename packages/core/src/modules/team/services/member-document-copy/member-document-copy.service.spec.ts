@@ -695,7 +695,7 @@ describe("MemberDocumentCopyService, copying the documents in the background", (
     );
     const events = bed.module.get(EventBus);
 
-    events.publish(new TaskSavedEvent(theirTaskId(1)));
+    events.publish(new TaskSavedEvent([theirTaskId(1)]));
     events.publish(new DocumentSavedEvent(theirTaskId(1)));
     events.publish(new CommentThreadSavedEvent(randomUUID()));
 

@@ -127,7 +127,7 @@ describe("StoredTaskListService", () => {
     const saved: string[] = [];
     bed.events
       .pipe(ofType(TaskSavedEvent))
-      .subscribe(({ taskId }) => saved.push(taskId));
+      .subscribe(({ taskIds }) => saved.push(...taskIds));
 
     await moveToTheTop();
 

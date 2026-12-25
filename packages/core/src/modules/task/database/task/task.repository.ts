@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
@@ -13,9 +14,44 @@ import type {
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
-import { sql } from "kysely";
+import {
+  type InsertQueryBuilder,
+  type InsertResult,
+  type Kysely,
+  sql,
+} from "kysely";
 
 const ROWS_AT_ONCE = 500;
+
+type TaskTables = TaskDb extends Kysely<infer Tables> ? Tables : never;
+
+function enqueued(taskIds: readonly string[]) {
+  return (
+    insert: InsertQueryBuilder<TaskTables, "task_outbox", InsertResult>,
+  ) =>
+    insert
+      .columns(["org_id", "task_id", "revision"])
+      .expression((builder) =>
+        builder
+          .selectFrom("task")
+          .innerJoin(
+            "task_outbox_target",
+            "task_outbox_target.org_id",
+            "task.org_id",
+          )
+          .select([
+            "task_outbox_target.org_id",
+            "task.id",
+            sql.lit(1).as("revision"),
+          ])
+          .where("task.id", "in", taskIds),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "task_id"]).doUpdateSet({
+          revision: sql`task_outbox.revision + 1`,
+        }),
+      );
+}
 
 @Injectable()
 export class TaskRepository implements TaskRepositoryPort {
@@ -60,6 +96,58 @@ export class TaskRepository implements TaskRepositoryPort {
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<TaskAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("task")
+        .selectAll()
+        .where("id", "in", asked)
+        .where("deleted_at", "is", null)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findTurnedOn(): Promise<TaskAggregate[]> {
+    const rows = await this.db
+      .selectFrom("task")
+      .selectAll()
+      .where("state", "=", "on")
+      .where("deleted_at", "is", null)
+      .where("archived_at", "is", null)
+      .orderBy("position")
+      .orderBy("id")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async turnOff(
+    ids: readonly AggregateID[],
+    at: Date,
+  ): Promise<TaskAggregate[]> {
+    const turned: TaskAggregate[] = [];
+    await this.db.transaction().execute(async (trx) => {
+      const rows = await trx
+        .updateTable("task")
+        .set({ state: "off", updated_at: at })
+        .where("id", "in", ids)
+        .where("state", "=", "on")
+        .where("deleted_at", "is", null)
+        .where("archived_at", "is", null)
+        .returningAll()
+        .execute();
+      await trx
+        .insertInto("task_outbox")
+        .$call(enqueued(rows.map(({ id }) => id)))
+        .execute();
+      turned.push(...rows.map((row) => this.#mapper.toDomain(row)));
+    });
+    this.announce(turned.map(({ id }) => id));
+    return turned;
+  }
+
   public async save(
     tasks: TaskAggregate | readonly TaskAggregate[],
   ): Promise<void> {
@@ -93,31 +181,7 @@ export class TaskRepository implements TaskRepositoryPort {
           .execute();
         await trx
           .insertInto("task_outbox")
-          .columns(["org_id", "task_id", "revision"])
-          .expression(
-            trx
-              .selectFrom("task")
-              .innerJoin(
-                "task_outbox_target",
-                "task_outbox_target.org_id",
-                "task.org_id",
-              )
-              .select([
-                "task_outbox_target.org_id",
-                "task.id",
-                sql.lit(1).as("revision"),
-              ])
-              .where(
-                "task.id",
-                "in",
-                written.map((row) => row.id),
-              ),
-          )
-          .onConflict((conflict) =>
-            conflict.columns(["org_id", "task_id"]).doUpdateSet({
-              revision: sql`task_outbox.revision + 1`,
-            }),
-          )
+          .$call(enqueued(written.map((row) => row.id)))
           .execute();
       }
     });
@@ -278,6 +342,8 @@ export class TaskRepository implements TaskRepositoryPort {
   }
 
   private announce(ids: readonly string[]): void {
-    this.events.publishAll(ids.map((id) => new TaskSavedEvent(id)));
+    if (ids.length > 0) {
+      this.events.publish(new TaskSavedEvent(ids));
+    }
   }
 }
