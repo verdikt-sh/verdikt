@@ -19,7 +19,7 @@ import {
   sendKeys,
   shortcut,
 } from "./key-events.js";
-import { MACOS_TAG, withApp } from "./launch-app.js";
+import { LINUX_TAG, MACOS_TAG, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
 import { tab, taskDocumentRow, writeTaskDocument } from "./reader-screen.js";
 
@@ -125,195 +125,222 @@ function closeWindowAccelerator(app: ElectronApplication): Promise<string> {
   });
 }
 
-test("a recorded shortcut acts everywhere at once, the terminal included, and is still there after a restart", async () => {
-  const userData = test.info().outputPath("user-data");
-  await withApp(
-    userData,
-    async (app) => {
-      const page = await openApp(app);
-      await openTaskShell(app, page);
-      const work = page.url();
-      await openShortcuts(app, page);
+test(
+  "a recorded shortcut acts everywhere at once, the terminal included, and is still there after a restart",
+  { tag: LINUX_TAG },
+  async () => {
+    const userData = test.info().outputPath("user-data");
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await openApp(app);
+        await openTaskShell(app, page);
+        const work = page.url();
+        await openShortcuts(app, page);
 
-      await startRecording(app, page, "Command menu");
-      await sendKeys(app, letter("j"));
-      await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
+        await startRecording(app, page, "Command menu");
+        await sendKeys(app, letter("j"));
+        await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
 
-      await sendKeys(app, shortcut("command-menu"));
-      await expect(commandMenu(page)).toHaveCount(0);
-      await sendKeys(app, letter("j"));
-      await expect(commandMenu(page)).toBeVisible();
-      await sendKeys(app, letter("j"));
-      await expect(commandMenu(page)).toHaveCount(0);
+        await sendKeys(app, shortcut("command-menu"));
+        await expect(commandMenu(page)).toHaveCount(0);
+        await sendKeys(app, letter("j"));
+        await expect(commandMenu(page)).toBeVisible();
+        await sendKeys(app, letter("j"));
+        await expect(commandMenu(page)).toHaveCount(0);
 
-      await goBackTo(page, work);
-      const terminal = page.locator(".xterm-helper-textarea");
-      await expect(terminal).toBeAttached();
-      await terminal.focus();
-      await countPageKeys(page);
-      await sendKeys(app, letter("j"));
-      await expect(commandMenu(page)).toBeVisible();
-      expect(await pageKeys(page)).not.toContainEqual(
-        expect.stringContaining("KeyJ"),
-      );
-    },
-    { env: fakeShell() },
-  );
-
-  await withApp(userData, async (app) => {
-    const page = await app.firstWindow();
-    await expect(page.locator("#sidebar")).toBeVisible();
-    await openShortcuts(app, page);
-    await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
-    await sendKeys(app, letter("j"));
-    await expect(commandMenu(page)).toBeVisible();
-  });
-});
-
-test("while a shortcut is recorded no key reaches a command, the page or Settings, and a held Esc only cancels", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    await openShortcuts(app, page);
-    await countPageKeys(page);
-
-    await startRecording(app, page, "Back");
-    await sendKeys(app, shortcut("command-menu"));
-    await expect(page.getByText("Used by “Command menu”")).toBeVisible();
-    await sendKeys(app, shortcut("go-to-task"));
-    await expect(
-      page.getByText("Reserved for “Go to task 1 to 9”"),
-    ).toBeVisible();
-    await sendKeys(app, chord("a", []));
-    await expect(
-      page.getByText(ON_MAC ? "Add ⌘" : "Add Ctrl", { exact: true }),
-    ).toBeVisible();
-    await sendKeys(app, held(ESCAPE));
-
-    await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
-    await expect(commandMenu(page)).toHaveCount(0);
-    await expect(page).toHaveURL(SHORTCUTS_PAGE);
-    expect(await pageKeys(page)).toEqual([]);
-
-    await sendKeys(app, ESCAPE);
-    await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
-  });
-});
-
-test("a chord in use moves on Enter, the other command stays in the command menu, and resets never share a chord", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    await openShortcuts(app, page);
-    const sidebar = shortcutOf(page, "Show or hide the sidebar");
-
-    await startRecording(app, page, "Back");
-    await sendKeys(app, [...shortcut("toggle-sidebar"), ...chord("Enter", [])]);
-    await expect(shortcutOf(page, "Back")).toHaveText(keys("B"));
-    await expect(sidebar).toHaveText("Not set");
-
-    await sendKeys(app, shortcut("command-menu"));
-    await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
-    await expect(
-      commandMenu(page).getByRole("option", {
-        name: "Show or hide the sidebar",
-      }),
-    ).toBeVisible();
-    await sendKeys(app, ESCAPE);
-    await expect(commandMenu(page)).toHaveCount(0);
-
-    await page
-      .getByRole("button", { name: "Reset Show or hide the sidebar" })
-      .click();
-    await expect(page.getByText("Used by “Back”")).toBeVisible();
-    await page.getByRole("button", { name: "Replace" }).click();
-    await expect(sidebar).toHaveText(keys("B"));
-    await expect(shortcutOf(page, "Back")).toHaveText("Not set");
-
-    await page.getByRole("button", { name: "Reset all" }).click();
-    await expect(shortcutOf(page, "Back")).not.toHaveText("Not set");
-    await sendKeys(app, shortcut("back"));
-    await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
-  });
-});
-
-test("a command without a shortcut runs from the command menu", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    await openShortcuts(app, page);
-    await startRecording(app, page, "Show or hide the sidebar");
-    await sendKeys(app, chord("Backspace", []));
-    await expect(shortcutOf(page, "Show or hide the sidebar")).toHaveText(
-      "Not set",
+        await goBackTo(page, work);
+        const terminal = page.locator(".xterm-helper-textarea");
+        await expect(terminal).toBeAttached();
+        await terminal.focus();
+        await countPageKeys(page);
+        await sendKeys(app, letter("j"));
+        await expect(commandMenu(page)).toBeVisible();
+        expect(await pageKeys(page)).not.toContainEqual(
+          expect.stringContaining("KeyJ"),
+        );
+      },
+      { env: fakeShell() },
     );
-    await sendKeys(app, ESCAPE);
-    await expect(heading(page)).toBeVisible();
-    const sidebar = page.locator("#sidebar");
-    const width = () =>
-      sidebar.evaluate((element) => element.getBoundingClientRect().width);
-    await expect.poll(width).toBeGreaterThan(0);
 
-    await sendKeys(app, shortcut("command-menu"));
-    await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
-    await commandMenu(page)
-      .getByRole("option", { name: "Show or hide the sidebar" })
-      .click();
-
-    await expect.poll(width).toBe(0);
-  });
-});
-
-test("Close the tab without a shortcut closes it from the command menu opened in the terminal", async () => {
-  await withApp(
-    test.info().outputPath("user-data"),
-    async (app) => {
-      const page = await openApp(app);
-      const { taskFolder } = await openTaskShell(app, page);
-      writeTaskDocument(taskFolder, "plan.md", "# The plan\n");
-      await taskDocumentRow(page, "plan.md").getByRole("link").click();
-      await expect(tab(page, "plan.md")).toBeVisible();
-      const work = page.url();
+    await withApp(userData, async (app) => {
+      const page = await app.firstWindow();
+      await expect(page.locator("#sidebar")).toBeVisible();
       await openShortcuts(app, page);
-      await startRecording(app, page, "Close the tab");
-      await sendKeys(app, chord("Backspace", []));
-      await expect(shortcutOf(page, "Close the tab")).toHaveText("Not set");
-      await goBackTo(page, work);
-      await expect(tab(page, "plan.md")).toBeVisible();
-      const terminal = page.locator(".xterm-helper-textarea");
-      await terminal.focus();
+      await expect(shortcutOf(page, "Command menu")).toHaveText(keys("J"));
+      await sendKeys(app, letter("j"));
+      await expect(commandMenu(page)).toBeVisible();
+    });
+  },
+);
+
+test(
+  "while a shortcut is recorded no key reaches a command, the page or Settings, and a held Esc only cancels",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      await openShortcuts(app, page);
+      await countPageKeys(page);
+
+      await startRecording(app, page, "Back");
+      await sendKeys(app, shortcut("command-menu"));
+      await expect(page.getByText("Used by “Command menu”")).toBeVisible();
+      await sendKeys(app, shortcut("go-to-task"));
+      await expect(
+        page.getByText("Reserved for “Go to task 1 to 9”"),
+      ).toBeVisible();
+      await sendKeys(app, chord("a", []));
+      await expect(
+        page.getByText(ON_MAC ? "Add ⌘" : "Add Ctrl", { exact: true }),
+      ).toBeVisible();
+      await sendKeys(app, held(ESCAPE));
+
+      await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
+      await expect(commandMenu(page)).toHaveCount(0);
+      await expect(page).toHaveURL(SHORTCUTS_PAGE);
+      expect(await pageKeys(page)).toEqual([]);
+
+      await sendKeys(app, ESCAPE);
+      await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
+    });
+  },
+);
+
+test(
+  "a chord in use moves on Enter, the other command stays in the command menu, and resets never share a chord",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      await openShortcuts(app, page);
+      const sidebar = shortcutOf(page, "Show or hide the sidebar");
+
+      await startRecording(app, page, "Back");
+      await sendKeys(app, [
+        ...shortcut("toggle-sidebar"),
+        ...chord("Enter", []),
+      ]);
+      await expect(shortcutOf(page, "Back")).toHaveText(keys("B"));
+      await expect(sidebar).toHaveText("Not set");
 
       await sendKeys(app, shortcut("command-menu"));
-      await commandMenu(page).getByRole("combobox").fill("close the tab");
+      await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
+      await expect(
+        commandMenu(page).getByRole("option", {
+          name: "Show or hide the sidebar",
+        }),
+      ).toBeVisible();
+      await sendKeys(app, ESCAPE);
+      await expect(commandMenu(page)).toHaveCount(0);
+
+      await page
+        .getByRole("button", { name: "Reset Show or hide the sidebar" })
+        .click();
+      await expect(page.getByText("Used by “Back”")).toBeVisible();
+      await page.getByRole("button", { name: "Replace" }).click();
+      await expect(sidebar).toHaveText(keys("B"));
+      await expect(shortcutOf(page, "Back")).toHaveText("Not set");
+
+      await page.getByRole("button", { name: "Reset all" }).click();
+      await expect(shortcutOf(page, "Back")).not.toHaveText("Not set");
+      await sendKeys(app, shortcut("back"));
+      await expect(page).not.toHaveURL(SHORTCUTS_PAGE);
+    });
+  },
+);
+
+test(
+  "a command without a shortcut runs from the command menu",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      await openShortcuts(app, page);
+      await startRecording(app, page, "Show or hide the sidebar");
+      await sendKeys(app, chord("Backspace", []));
+      await expect(shortcutOf(page, "Show or hide the sidebar")).toHaveText(
+        "Not set",
+      );
+      await sendKeys(app, ESCAPE);
+      await expect(heading(page)).toBeVisible();
+      const sidebar = page.locator("#sidebar");
+      const width = () =>
+        sidebar.evaluate((element) => element.getBoundingClientRect().width);
+      await expect.poll(width).toBeGreaterThan(0);
+
+      await sendKeys(app, shortcut("command-menu"));
+      await commandMenu(page).getByRole("combobox").fill("hide the sidebar");
       await commandMenu(page)
-        .getByRole("option", { name: "Close the tab" })
+        .getByRole("option", { name: "Show or hide the sidebar" })
         .click();
 
-      await expect(tab(page, "plan.md")).toHaveCount(0);
-      await expect(terminal).toBeFocused();
-    },
-    { env: fakeShell() },
-  );
-});
-
-test("the recording ends when the window loses the focus and when the page reloads", async () => {
-  await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openApp(app);
-    await openShortcuts(app, page);
-
-    await startRecording(app, page, "Back");
-    await app.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.webContents.emit("blur");
+      await expect.poll(width).toBe(0);
     });
-    await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
-    await sendKeys(app, shortcut("command-menu"));
-    await expect(commandMenu(page)).toBeVisible();
-    await sendKeys(app, shortcut("command-menu"));
+  },
+);
 
-    await startRecording(app, page, "Back");
-    await page.reload();
-    await expect(shortcutOf(page, "Back")).toBeVisible();
-    await sendKeys(app, shortcut("command-menu"));
-    await expect(commandMenu(page)).toBeVisible();
-  });
-});
+test(
+  "Close the tab without a shortcut closes it from the command menu opened in the terminal",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await openApp(app);
+        const { taskFolder } = await openTaskShell(app, page);
+        writeTaskDocument(taskFolder, "plan.md", "# The plan\n");
+        await taskDocumentRow(page, "plan.md").getByRole("link").click();
+        await expect(tab(page, "plan.md")).toBeVisible();
+        const work = page.url();
+        await openShortcuts(app, page);
+        await startRecording(app, page, "Close the tab");
+        await sendKeys(app, chord("Backspace", []));
+        await expect(shortcutOf(page, "Close the tab")).toHaveText("Not set");
+        await goBackTo(page, work);
+        await expect(tab(page, "plan.md")).toBeVisible();
+        const terminal = page.locator(".xterm-helper-textarea");
+        await terminal.focus();
+
+        await sendKeys(app, shortcut("command-menu"));
+        await commandMenu(page).getByRole("combobox").fill("close the tab");
+        await commandMenu(page)
+          .getByRole("option", { name: "Close the tab" })
+          .click();
+
+        await expect(tab(page, "plan.md")).toHaveCount(0);
+        await expect(terminal).toBeFocused();
+      },
+      { env: fakeShell() },
+    );
+  },
+);
+
+test(
+  "the recording ends when the window loses the focus and when the page reloads",
+  { tag: LINUX_TAG },
+  async () => {
+    await withApp(test.info().outputPath("user-data"), async (app) => {
+      const page = await openApp(app);
+      await openShortcuts(app, page);
+
+      await startRecording(app, page, "Back");
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0]?.webContents.emit("blur");
+      });
+      await expect(shortcutOf(page, "Back")).not.toHaveText("Press keys…");
+      await sendKeys(app, shortcut("command-menu"));
+      await expect(commandMenu(page)).toBeVisible();
+      await sendKeys(app, shortcut("command-menu"));
+
+      await startRecording(app, page, "Back");
+      await page.reload();
+      await expect(shortcutOf(page, "Back")).toBeVisible();
+      await sendKeys(app, shortcut("command-menu"));
+      await expect(commandMenu(page)).toBeVisible();
+    });
+  },
+);
 
 test(
   "Close Window takes ⌘W back once Close the tab leaves it",
