@@ -144,7 +144,9 @@ export function FlowList({ list }: { list: FlowPick }) {
     >
       {read.baseRefMissing && (
         <div className="p-2 pb-0">
-          <BaseRefMissing>Pick a branch under Start from.</BaseRefMissing>
+          <BaseRefMissing>
+            {MESSAGES["FLOWS.PICK_START_BRANCH"].text}
+          </BaseRefMissing>
         </div>
       )}
       <PickList

@@ -15,8 +15,7 @@ import {
 export function SettingsContainer() {
   const navigate = useNavigate();
   const paused = useSharingPause() !== null;
-  const inOrganisation = useShownSpace().current !== null;
-  const back = lastAppScreen({ inOrganisation });
+  const back = lastAppScreen(useShownSpace().current);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
   });

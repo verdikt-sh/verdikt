@@ -23,7 +23,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -806,6 +806,9 @@ it("folds a long prompt of a step behind Show more, in the list and in the graph
   const user = userEvent.setup();
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
   height.mockReturnValue(200);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
   openNewTask({
     detail: {
       ...READY_SHIP,
@@ -832,7 +835,6 @@ it("folds a long prompt of a step behind Show more, in the list and in the graph
   await user.click(steps.getByRole("button", { name: /build/u }));
   expect(promptOf("build")).toHaveClass("line-clamp-6");
   expect(steps.getByRole("button", { name: "Show more" })).toBeVisible();
-  height.mockRestore();
 });
 
 it("offers no Show more on a prompt that fits", async () => {

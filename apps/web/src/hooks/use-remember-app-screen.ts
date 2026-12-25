@@ -1,22 +1,23 @@
-import { useMatches } from "@tanstack/react-router";
+import { type ParsedLocation, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { rememberAppScreen } from "~/lib/app-screen";
 
 export function useRememberAppScreen(): void {
-  const screen = useMatches({
-    structuralSharing: false,
-    select: (matches) => {
-      const shown = matches.at(-1);
-      return shown === undefined
-        ? null
-        : { to: shown.pathname, search: shown.search };
-    },
-  });
+  const router = useRouter();
+  const space = useShownSpace().current;
 
   useEffect(() => {
-    if (screen !== null) {
-      rememberAppScreen(screen);
-    }
-  }, [screen]);
+    const remember = ({ pathname, search }: ParsedLocation): void => {
+      const [routes] = router.getMatchedRoutes(pathname);
+      if (routes.some(({ id }) => id === "/_app")) {
+        rememberAppScreen({ to: pathname, search }, space);
+      }
+    };
+    remember(router.state.location);
+    return router.subscribe("onBeforeLoad", ({ toLocation }) => {
+      remember(toLocation);
+    });
+  }, [router, space]);
 }

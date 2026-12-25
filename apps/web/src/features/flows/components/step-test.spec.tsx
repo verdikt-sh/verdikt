@@ -22,7 +22,7 @@ import {
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
@@ -461,6 +461,9 @@ it("folds a long value of what was sent behind Show more", async () => {
   });
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
   height.mockReturnValue(300);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
   const card = await openTest();
   const sent = await within(card).findByLabelText("What was sent");
   const more = within(sent).getByRole("button", { name: "Show more" });
@@ -473,7 +476,6 @@ it("folds a long value of what was sent behind Show more", async () => {
     within(sent).getByRole("button", { name: "Show less" }),
   );
   expect(value).toHaveClass("line-clamp-6");
-  height.mockRestore();
 });
 
 it("offers Test on a script step only", async () => {

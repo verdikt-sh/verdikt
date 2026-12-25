@@ -1331,7 +1331,7 @@ it("lists a connected repository without a flow, with a link to write the first 
   expect(view.search()).toEqual({ repo: PLATFORM.id });
 });
 
-it("says when the main branch of the remote was not found, and how to set it, in the group of that repository alone", async () => {
+it("says when the base ref of a repo is missing, and how to set it, in the group of that repository alone", async () => {
   host.groups.mockResolvedValue({
     groups: [
       { ...groupOf("billing"), flows: [SHIP_ENTRY] },

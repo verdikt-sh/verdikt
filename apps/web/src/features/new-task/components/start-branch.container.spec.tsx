@@ -466,7 +466,7 @@ it("says the branch is gone, lists no flow of another one, and lets pick again",
   expect(await branchRows()).toHaveLength(4);
 });
 
-it("says when the main branch of the remote was not found, until a branch or another source is chosen", async () => {
+it("says when the base ref of the repo is missing, until a branch or another source is chosen", async () => {
   openNewTask("/new-task", { baseRefMissing: true });
   const user = userEvent.setup();
 
@@ -499,7 +499,7 @@ it("says when the main branch of the remote was not found, until a branch or ano
   expect(screen.queryByRole("note")).not.toBeInTheDocument();
 });
 
-it("says nothing of the main branch when it was found", async () => {
+it("says nothing of the base ref when the repo has one", async () => {
   openNewTask();
 
   await screen.findByRole("option", { name: /^\/ship/u });

@@ -154,7 +154,7 @@ export class FlowPlaceService {
     return { base, uncommitted, skills, servers };
   }
 
-  public async groupHeadOf({
+  public async groupWithoutFlowsOf({
     level,
     repoPath,
     label,

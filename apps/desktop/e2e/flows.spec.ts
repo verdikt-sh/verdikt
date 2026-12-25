@@ -409,7 +409,7 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
   });
 });
 
-test("a repo whose main branch is trunk says it was not found, in Flows and in New task, until the remote names it", async () => {
+test("a repo on trunk says its base ref is missing, in Flows and in New task, until the remote names it", async () => {
   const platform = repoWithShipFlow();
   scratch.push(platform);
   const { root } = platform;

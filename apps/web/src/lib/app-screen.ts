@@ -1,19 +1,18 @@
+import type { Space } from "~/lib/in-space";
+
 export type AppScreen = { to: string; search: object };
 
 const HOME: AppScreen = { to: "/", search: {} };
 
-const ORGANISATION_SCREENS = /^\/board(?:\/|$)/u;
+const SCREENS_OF_A_SPACE = /^\/(?:tasks|board|insights)(?:\/|$)/u;
 
-let last = HOME;
+let last: { screen: AppScreen; space: Space } = { screen: HOME, space: null };
 
-export function rememberAppScreen(screen: AppScreen): void {
-  last = screen;
+export function rememberAppScreen(screen: AppScreen, space: Space): void {
+  last = { screen, space };
 }
 
-export function lastAppScreen({
-  inOrganisation,
-}: {
-  inOrganisation: boolean;
-}): AppScreen {
-  return !inOrganisation && ORGANISATION_SCREENS.test(last.to) ? HOME : last;
+export function lastAppScreen(shown: Space): AppScreen {
+  const { screen, space } = last;
+  return space !== shown && SCREENS_OF_A_SPACE.test(screen.to) ? HOME : screen;
 }

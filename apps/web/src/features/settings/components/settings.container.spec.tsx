@@ -45,7 +45,7 @@ const WAYS = {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
-  rememberAppScreen({ to: "/", search: {} });
+  rememberAppScreen({ to: "/", search: {} }, null);
   return () => {
     vi.unstubAllGlobals();
   };
@@ -78,8 +78,13 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
-      appRoute.addChildren(
-        [
+      appRoute.addChildren([
+        createRoute({
+          getParentRoute: () => appRoute,
+          path: "/insights",
+          loader: () => new Promise<never>(() => undefined),
+        }),
+        ...[
           "/",
           "/tasks/$taskId",
           "/tasks/$taskId/sessions/$sessionId",
@@ -95,7 +100,7 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
             component: () => <p>The app</p>,
           }),
         ),
-      ),
+      ]),
       settingsRoute.addChildren([
         createRoute({
           getParentRoute: () => settingsRoute,
@@ -112,6 +117,11 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
     </QueryClientProvider>,
   );
   return {
+    start: (to: string) => {
+      act(() => {
+        void router.navigate({ to });
+      });
+    },
     href: () => router.state.location.href,
     openSettings: async () => {
       await act(() => router.navigate({ to: "/settings/about" }));
@@ -162,6 +172,18 @@ it("goes back to the last screen, not to the one Settings was closed on before",
   );
 });
 
+it("goes back to a screen still loading when Settings was opened over it", async () => {
+  const app = openAt("/flows");
+  await screen.findByText("The app");
+  app.start("/insights");
+  await app.openSettings();
+
+  expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute(
+    "href",
+    "/insights",
+  );
+});
+
 it("goes home when Settings is the first screen shown", async () => {
   const app = openAt("/settings/about");
   await screen.findByText("A section");
@@ -172,17 +194,25 @@ it("goes home when Settings is the first screen shown", async () => {
   expect(app.href()).toBe("/");
 });
 
-it("goes back to the Board, and home once its organisation was disconnected in Settings", async () => {
-  const connected = { ...SOLO, shown: "org-1" };
-  const app = openAt("/board", { server: connected });
-  await screen.findByText("The app");
-  await app.openSettings();
-  const back = screen.getByRole("link", { name: "Back to app" });
-  expect(back).toHaveAttribute("href", "/board");
+it.each([
+  { at: "/tasks/t1", from: null, to: "org-1", back: "/" },
+  { at: "/board", from: "org-1", to: null, back: "/" },
+  { at: "/board", from: "org-1", to: "org-2", back: "/" },
+  { at: "/new-task?flow=none", from: null, to: "org-1" },
+  { at: "/flows", from: "org-1", to: null },
+])(
+  "goes back to $back from $at once Settings shows the space $to instead of $from",
+  async ({ at, from, to, back = at }) => {
+    const app = openAt(at, { server: { ...SOLO, shown: from } });
+    await screen.findByText("The app");
+    await app.openSettings();
+    const link = screen.getByRole("link", { name: "Back to app" });
+    expect(link).toHaveAttribute("href", at);
 
-  app.show(SOLO);
+    app.show({ ...SOLO, shown: to });
 
-  await vi.waitFor(() => {
-    expect(back).toHaveAttribute("href", "/");
-  });
-});
+    await vi.waitFor(() => {
+      expect(link).toHaveAttribute("href", back);
+    });
+  },
+);
