@@ -267,7 +267,7 @@ The run status of a flow run, and of its step run, stopped on an ask step, on a 
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off during an agent step or a variant (ADR-0247); such a run is not over, and waits until the user continues, reruns or skips the step. A script step is never started again by itself.
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off (ADR-0247, ADR-0266); such a run is not over, and waits until the user continues, reruns or skips the step. A script step is never started again by itself.
 _Avoid_: crashed, stale, orphaned
 
 **Hand-over**:

@@ -1994,7 +1994,7 @@ it("warns that an interrupted script step may already have acted before it is re
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
   const banner = await screen.findByRole("alert");
-  expect(banner).toHaveTextContent("Step 2 was interrupted");
+  expect(banner).toHaveTextContent("Step 2 was stopped");
   expect(banner).toHaveTextContent("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
