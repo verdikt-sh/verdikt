@@ -14,6 +14,7 @@ import { AccountRepository } from "~/accounts/database/account.repository";
 import { ACCOUNTS_DB } from "~/accounts/database/accounts.tables";
 import { MemberRepository } from "~/accounts/database/member.repository";
 import { OrganizationRepository } from "~/accounts/database/organization.repository";
+import { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
 import { DevicesService } from "~/accounts/devices.service";
 import { FirstAdminService } from "~/accounts/first-admin.service";
 import { MembersService } from "~/accounts/members.service";
@@ -31,6 +32,7 @@ import { AuthModule } from "~/auth/auth.module";
     AccountRepository,
     MemberRepository,
     OrganizationRepository,
+    ResetLinkRepository,
     AccountsService,
     FirstAdminService,
     MembersService,

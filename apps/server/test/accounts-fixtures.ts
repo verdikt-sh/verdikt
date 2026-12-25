@@ -44,6 +44,16 @@ export class AccountsFixtures {
     return new LockedSessions(client);
   }
 
+  public async lockMember(memberId: string): Promise<LockedMember> {
+    const client = new Client({ connectionString: this.databaseUrl });
+    await client.connect();
+    await client.query("begin");
+    await client.query("select id from auth_user where id = $1 for update", [
+      memberId,
+    ]);
+    return new LockedMember(client);
+  }
+
   public async seedLink(link: SeededLink): Promise<string> {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
@@ -137,6 +147,32 @@ export class LockedSessions {
       await this.client.query("rollback");
       this.#open = false;
     }
+    await this.client.end();
+  }
+}
+
+export class LockedMember {
+  public constructor(private readonly client: Client) {}
+
+  public async waitForBlocked(count: number): Promise<void> {
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    while (Date.now() < deadline) {
+      await this.client.query("select pg_stat_clear_snapshot()");
+      const { rows } = await this.client.query(
+        "select pid from pg_stat_activity where pid <> pg_backend_pid() and datname = current_database() and wait_event_type = 'Lock'",
+      );
+      if (rows.length >= count) {
+        return;
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, LOCK_POLL_MS);
+      });
+    }
+    throw new Error(`fewer than ${count} queries waited on the member`);
+  }
+
+  public async release(): Promise<void> {
+    await this.client.query("rollback");
     await this.client.end();
   }
 }
