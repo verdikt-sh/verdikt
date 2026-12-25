@@ -8,6 +8,7 @@ import type {
   SnapshotStep,
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { nullWhenEndedWell } from "@repo/core/test-utils/ended-well-refusal";
 import { runsForNothing } from "@repo/core/test-utils/fork-run-testing";
 import {
   dispatch,
@@ -108,9 +109,9 @@ const LAWS: Law[] = [
   {
     id: "a-rerun-plays-the-same-step-run",
     statement:
-      "a rerun opens a new attempt of the step a still run waits on, in the same step run and round, and keeps the attempts before it with their session and how they ended, a new session for a step with one and the question again for an ask, and never a step that reads an output of a skipped step",
+      "a rerun opens a new attempt of the step a still run waits on, in the same step run and round, and keeps the attempts before it with their session and how they ended, a new session for a step with one and the question again for an ask, never a step that reads an output of a skipped step, and refuses the step that ended well before a pause",
     authority:
-      'ADR-0207: "Rerunning it plays the same step run again, at the same round, in a new session for a skill step"; ADR-0247: "Retry stays the same step run at the same round [...] and opens a new attempt"; ADR-0216: "a step that reads an output of a skipped step does not start, and the run waits on a needs stop that only Skip or a restart ends"; ADR-0215: "Entering either step sets the run and the step run `suspended`"',
+      'ADR-0207: "Rerunning it plays the same step run again, at the same round, in a new session for a skill step"; ADR-0247: "Retry stays the same step run at the same round [...] and opens a new attempt"; ADR-0216: "a step that reads an output of a skipped step does not start, and the run waits on a needs stop that only Skip or a restart ends"; ADR-0215: "Entering either step sets the run and the step run `suspended`"; flow GLOSSARY "Rerun the step": "Refused on a step that ended well when its run only waits because it is **Paused**"',
   },
   {
     id: "a-skip-follows-the-next",
@@ -619,6 +620,10 @@ const MODEL: Handlers<Action, World, number | null> = {
     const isStill =
       world.status === "waiting" || world.status === "interrupted";
     if (!isStill || readsSkipped(world, row)) return null;
+    if (stopOf(world) === "paused" && row.status === "success") {
+      world.states.push("refused after a step that ended well");
+      return null;
+    }
     const spec = specOf(world, row);
     const parent = parentOf(world, row);
     if (parent !== null) {
@@ -1052,13 +1057,17 @@ const DRIVE: Handlers<Action, Play, number | null> = {
   },
   rerun: ({ run, seq, session }) => {
     const kind = run.path().snapshotStep(seq)?.kind;
-    return startedStep(
-      run.rerun({
-        seq,
-        sessionId: kind === "skill" ? session : null,
-        at: AT,
-      }),
-    );
+    try {
+      return startedStep(
+        run.rerun({
+          seq,
+          sessionId: kind === "skill" ? session : null,
+          at: AT,
+        }),
+      );
+    } catch (error) {
+      return nullWhenEndedWell(error);
+    }
   },
   skipped: ({ run, seq, session }, { to }) =>
     startedBy(
@@ -1395,7 +1404,7 @@ const ORACLE: Oracle<History> = {
         "answered ok",
       ),
     },
-    "a step to approve, then a question asked again": {
+    "a step to approve, then a question answered while paused": {
       steps: [flowStep("confirmed"), flowStep("ask"), flowStep("waits")],
       actions: actionsOf(
         "approved",
@@ -1423,6 +1432,7 @@ const ORACLE: Oracle<History> = {
       "answered",
       "approved",
       "rerun",
+      "refused after a step that ended well",
       "skipped",
       "a skip that names no way on",
       "skipped back to the first step",

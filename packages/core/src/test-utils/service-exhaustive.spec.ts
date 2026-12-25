@@ -313,6 +313,33 @@ describe("a fault at every port call", () => {
     expect(met).toEqual(["abx", "", "a", "ab"]);
   });
 
+  it("tells the scenario each answer it gave in place of a port", async () => {
+    const met: unknown[] = [];
+    const subject = scenario(
+      { careful },
+      {
+        failures: [
+          { name: "answers no", verdict: { kind: "answer", value: "no" } },
+          { name: "refuses", verdict: REFUSED },
+        ],
+      },
+    );
+    await explored(
+      {
+        ...subject,
+        observe: async (shelf, { answers, startAgain }) => {
+          met.push(answers);
+          await startAgain();
+          return shelf;
+        },
+      },
+      { mode: "faults", depth: 1 },
+    );
+
+    const no = { call: "SHELF.note", value: "no" };
+    expect(met).toEqual([[], [no], [], [no], []]);
+  });
+
   it("finds the one call whose failure breaks a law", async () => {
     const result = await explored(
       scenario(

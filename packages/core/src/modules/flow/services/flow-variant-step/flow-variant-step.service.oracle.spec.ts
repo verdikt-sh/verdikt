@@ -1,8 +1,9 @@
-import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { nullWhenEndedWell } from "@repo/core/test-utils/ended-well-refusal";
 import {
   forgetRuns,
   launchedFlow,
@@ -172,6 +173,7 @@ const RUNS_FOR = "a-running-run-always-has-something-it-waits-for";
 const SESSIONS = "a-live-step-names-a-session-that-exists";
 const KEPT = "a-variant-set-aside-is-never-played-again";
 const WRITTEN = "what-the-user-wrote-is-never-lost";
+const UNSKIPPED = "no-unresolved-marker-is-left-by-a-skip";
 const PART = "part-2.ts";
 
 const LAWS: Law[] = [
@@ -203,6 +205,13 @@ const LAWS: Law[] = [
     authority:
       'ADR-0226: "merges them in file order, with no agent, into the task\'s worktree as uncommitted changes", "A merge git or the documents failed on starts, on Retry, from the files as they are at that moment, so what the user wrote since is kept"',
   },
+  {
+    id: UNSKIPPED,
+    statement:
+      "a Skip never takes a run past a merge step while a conflict marker is in the task's files",
+    authority:
+      'ADR-0226: "Skip is refused while the conflict of a lane is written in the task\'s files and not resolved"',
+  },
 ];
 
 const LIMITS = [
@@ -210,7 +219,7 @@ const LIMITS = [
   "What a run becomes is not foretold here: the aggregate oracles do; this one says only what must be true of every run at rest.",
 ].join(" ");
 
-const CHECKED = [RUNS_FOR, SESSIONS, KEPT, WRITTEN];
+const CHECKED = [RUNS_FOR, SESSIONS, KEPT, WRITTEN, UNSKIPPED];
 
 const MARKER = /^(?:<<<<<<<|=======|>>>>>>>)/u;
 
@@ -393,10 +402,9 @@ const DRIVE: Handlers<Action, Stage, Promise<unknown>> = {
   },
   retry: async ({ bed, runs }) => {
     const run = playedIn(runs);
-    await bed.service.rerunStep({
-      runId: run.id,
-      seq: run.currentStep()?.seq ?? 0,
-    });
+    await bed.service
+      .rerunStep({ runId: run.id, seq: run.currentStep()?.seq ?? 0 })
+      .catch(nullWhenEndedWell);
   },
   skip: async ({ bed, runs }) => {
     const run = playedIn(runs);
@@ -521,6 +529,28 @@ async function lostTexts(stage: Stage): Promise<string[]> {
   return stage.written.filter((line) => !text.includes(line));
 }
 
+async function markedMerge(stage: Stage): Promise<string | null> {
+  const run = playedIn(stage.runs);
+  const play = run.currentPlay();
+  const isMerge =
+    play !== null &&
+    !run.isOver() &&
+    run.path().snapshotStep(play.seq)?.kind === "merge";
+  if (!isMerge) return null;
+  const files = await taskFiles(stage);
+  return [...files.values()].some((text) => text.includes("<<<<<<<"))
+    ? `${run.id} ${String(play.seq)}`
+    : null;
+}
+
+function skippedPlays(runs: readonly FlowRunAggregate[]): string[] {
+  return runs.flatMap((run) =>
+    run.steps
+      .filter(({ skippedAt }) => skippedAt !== null)
+      .map(({ seq }) => `${run.id} ${String(seq)}`),
+  );
+}
+
 type Deaf = (action: Action) => boolean;
 
 type Hidden = (stage: Stage) => Promise<Stage>;
@@ -537,8 +567,9 @@ function driverWith(deaf: Deaf, hidden: Hidden): Driver<History> {
       for (const action of actions) {
         bed.flows.clock.advance(1000);
         const before = succeededItems(runs);
+        const stage = { bed, taskId, runs, troubles, written };
+        const marked = action.kind === "skip" ? await markedMerge(stage) : null;
         if (!deaf(action)) {
-          const stage = { bed, taskId, runs, troubles, written };
           await dispatch(DRIVE, { subject: stage, action }).catch(() => null);
         }
         runs = await settledRuns(bed);
@@ -547,6 +578,10 @@ function driverWith(deaf: Deaf, hidden: Hidden): Driver<History> {
         observe(SESSIONS, await lostSessions(seen));
         observe(KEPT, replayedItems(before, seen.runs));
         observe(WRITTEN, await lostTexts(seen));
+        observe(
+          UNSKIPPED,
+          skippedPlays(seen.runs).filter((play) => play === marked),
+        );
       }
     } finally {
       await forgetRuns(bed);
@@ -650,6 +685,28 @@ const ORACLE: Oracle<History> = {
         "the conflict is solved",
         "the reply of the last session ends",
         "the script ends well",
+      ),
+    },
+    "a conflict cut off, then a check git refuses, each skipped": {
+      flow: "lanes",
+      actions: actionsOf(
+        ...PLAYED_TO_A_CONFLICT,
+        "the app starts again",
+        "Skip",
+        "Retry",
+        "git refuses its next snapshot",
+        "the reply of the last session ends",
+        "Skip",
+      ),
+    },
+    "a merge that failed once it wrote its conflict, skipped": {
+      flow: "lanes",
+      actions: actionsOf(
+        "Next step in the first session",
+        "Next step in the first session",
+        "git fails once it wrote",
+        "Next step in the first session",
+        "Skip",
       ),
     },
     "a check git refuses, asked again": {
@@ -764,6 +821,20 @@ const ORACLE: Oracle<History> = {
     classify: ({ flow }) => [flow],
   },
   calibrations: [
+    {
+      name: "a conflict nobody sees",
+      laws: [UNSKIPPED],
+      driver: async (history, observe) => {
+        const blind = vi
+          .spyOn(FlowRunAggregate.prototype, "unresolvedConflict")
+          .mockReturnValue(null);
+        try {
+          await driverWith(heardAll, shown)(history, observe);
+        } finally {
+          blind.mockRestore();
+        }
+      },
+    },
     {
       name: "a git answer that never comes",
       laws: [RUNS_FOR],

@@ -1,4 +1,5 @@
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowStepInConflictException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type { VariantRequest } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -6,6 +7,7 @@ import type {
   LaneMergeOutcome,
   MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import { nullWhenEndedWell } from "@repo/core/test-utils/ended-well-refusal";
 import {
   forkMerge,
   forkScript,
@@ -29,7 +31,8 @@ type Git =
   | { says: "clean" }
   | { says: "conflict"; item: number }
   | { says: "markers" }
-  | { says: "failure" };
+  | { says: "failure" }
+  | { says: "failure while it wrote"; item: number };
 
 type Action =
   | { kind: "git"; git: Git }
@@ -76,6 +79,8 @@ interface World {
   status: string;
   paused: boolean;
   work: Work;
+  marked: number | null;
+  refused: boolean;
   states: string[];
 }
 
@@ -100,9 +105,16 @@ const LAWS: Law[] = [
   {
     id: "a-person-finishes-or-leaves-the-lane-out",
     statement:
-      "a prompt in the session of a held lane plays it again, and only the held lane can be left out, which merges the next ones without it, whatever is typed in its session after",
+      "a prompt in the session of a held lane plays it again, and only the lane in conflict the run waits on, held, failed or interrupted, can be left out, which merges the next ones without it, whatever is typed in its session after",
     authority:
-      'ADR-0226: "Resolve in a session lets a person finish in that session, and Leave out puts the task\'s files back as they were before that lane and merges the next ones without it"',
+      'ADR-0226: "Resolve in a session lets a person finish in that session, and Leave out puts the task\'s files back as they were before that lane and merges the next ones without it", "Leave out is offered whenever the run waits on a lane in conflict"',
+  },
+  {
+    id: "no-unresolved-marker-is-left-by-a-skip",
+    statement:
+      "Skip is refused, and changes nothing, while the conflict of a lane is in the task's files and not checked clean or left out, a restart of the merge included",
+    authority:
+      'ADR-0226: "Skip is refused while the conflict of a lane is written in the task\'s files and not resolved"',
   },
   {
     id: "a-review-follows-the-merge-once",
@@ -114,7 +126,7 @@ const LAWS: Law[] = [
   {
     id: "a-retry-plays-the-same-step-run",
     statement:
-      "Retry plays the resolve session the run waits on again, in the same row, on the same lane and in a new session; when git failed it asks git for the same work again, and it plays nothing for a lane already merged or left out",
+      "Retry plays the resolve session the run waits on again, in the same row, on the same lane and in a new session; when git failed it asks git for the same work again, and it plays nothing for a lane already merged or left out, nor for a merge step that ended well before a pause",
     authority:
       'ADR-0216: "Retry reruns the same step run at the same round"; ADR-0224: "Retry starts the Keep again"; flow GLOSSARY "Rerun the step"',
   },
@@ -135,7 +147,7 @@ const LAWS: Law[] = [
   {
     id: "skip-stop-and-pause-as-for-any-step",
     statement:
-      "Skip ends a failed or interrupted merge and goes below, Stop cancels every step run not ended, a pause holds the step after the merge, and a restart merges in a new round",
+      "Skip ends a failed or interrupted merge with no conflict in the task's files and goes below, Stop cancels every step run not ended, a pause holds the step after the merge, and a restart merges in a new round",
     authority:
       'ADR-0216: "Skip ends the step run as skipped", "Stop cancels the unfinished step runs"; flow GLOSSARY "Paused": "its current step ends as it would, and no next step starts until it is resumed"',
   },
@@ -250,10 +262,20 @@ function opens(world: World, target: number | "review"): void {
   world.status = "running";
 }
 
-function gitFails(world: World): void {
+function gitFails(world: World, wroteOn: number | null): void {
   const play = playOf(world);
   const child = agentOf(world);
-  if (world.work === "merging") play.report = [];
+  if (world.work === "merging") {
+    const known = play.report?.includes("conflict") === true;
+    play.report =
+      wroteOn === null
+        ? known
+          ? play.report
+          : []
+        : [...LABELS.slice(0, wroteOn).map(() => "merged"), "conflict"];
+    world.marked = wroteOn ?? world.marked;
+    if (wroteOn !== null) world.states.push("git failed while it wrote");
+  }
   if (world.work === "checking" && child !== null) ends(child, "failed");
   play.held = "git";
   play.explained = true;
@@ -292,6 +314,8 @@ function lanesMerge(world: World, conflict: number | null): void {
     ...(stopsAt === null ? [] : ["conflict"]),
   ];
   world.work = null;
+  world.marked = stopsAt;
+  play.held = null;
   if (stopsAt !== null) {
     if (child !== null) world.states.push("a second lane in conflict");
     opens(world, stopsAt);
@@ -329,6 +353,23 @@ function asksCheck(world: World, child: Row): void {
   world.work = "checking";
 }
 
+function conflictOf(world: World): number | null {
+  const play = playOf(world);
+  const isMerging = play.step === "merge" && play.status !== "success";
+  return isMerging && !isOver(world) ? world.marked : null;
+}
+
+function isLeavable(world: World): boolean {
+  const child = agentOf(world);
+  const isStill = world.status === "waiting" || world.status === "interrupted";
+  return (
+    child !== null &&
+    isStill &&
+    child.status !== "canceled" &&
+    child.target === conflictOf(world)
+  );
+}
+
 function endsUnfinished(world: World): void {
   for (const row of new Set([currentOf(world), playOf(world)])) {
     if (!row.ended || row.status === "waiting") ends(row, "canceled");
@@ -339,7 +380,8 @@ function endsUnfinished(world: World): void {
 const PLAYED: Handlers<Action, World, void> = {
   git: (world, { git }) => {
     if (world.work === null) return;
-    if (git.says === "failure") gitFails(world);
+    if (git.says === "failure") gitFails(world, null);
+    else if (git.says === "failure while it wrote") gitFails(world, git.item);
     else if (git.says !== "markers") {
       lanesMerge(world, git.says === "conflict" ? git.item : null);
     } else if (world.work === "checking") holds(world, "markers");
@@ -375,10 +417,16 @@ const PLAYED: Handlers<Action, World, void> = {
   },
   "leave out": (world, { item }) => {
     const child = agentOf(world);
-    const isHeld = child?.ended === true && child.status === "waiting";
-    if (!isHeld || child.target !== item || isOver(world)) return;
+    if (child === null || child.target !== item || !isLeavable(world)) return;
+    if (child.status !== "waiting") {
+      world.states.push(`left out once ${child.status}`);
+    }
     ends(child, "canceled");
-    playOf(world).status = "running";
+    const play = playOf(world);
+    play.status = "running";
+    play.ended = false;
+    play.held = null;
+    play.explained = false;
     world.status = "running";
     world.work = "leaving";
     world.states.push("left out");
@@ -427,11 +475,13 @@ const PLAYED: Handlers<Action, World, void> = {
       return;
     }
     if (child?.status === "success" || child?.status === "canceled") return;
+    if (stopOf(world) === "paused" && play.status === "success") return;
     marks(world, "running");
     if (child === null) {
-      play.held = null;
+      const known = play.report?.includes("conflict") === true;
+      play.held = known ? play.held : null;
       play.explained = false;
-      play.report = null;
+      play.report = known ? play.report : null;
       world.work = play.step === "merge" ? "merging" : null;
     } else {
       child.held = null;
@@ -441,6 +491,11 @@ const PLAYED: Handlers<Action, World, void> = {
     }
   },
   skip: (world) => {
+    if (conflictOf(world) !== null) {
+      world.refused = true;
+      world.states.push(`skip refused once ${world.status}`);
+      return;
+    }
     if (world.status !== "interrupted" && stopOf(world) !== "failed") return;
     for (const row of new Set([currentOf(world), playOf(world)])) {
       ends(row, "canceled");
@@ -487,6 +542,11 @@ function shownWorld(world: World): object {
     paused: world.paused,
     idle: false,
     stop: stopOf(world),
+    refused: world.refused,
+    conflict:
+      conflictOf(world) === null
+        ? null
+        : { lane: conflictOf(world), leavable: isLeavable(world) },
     request:
       world.work === null
         ? null
@@ -508,6 +568,8 @@ function simulate({ always, actions }: History): {
     status: "running",
     paused: false,
     work: null,
+    marked: null,
+    refused: false,
     states: [],
   };
   const parts = added(world, { step: "parts" });
@@ -520,6 +582,7 @@ function simulate({ always, actions }: History): {
     { checkpoint: "launched", value: structuredClone(shownWorld(world)) },
   ];
   for (const action of actions) {
+    world.refused = false;
     dispatch(PLAYED, { subject: world, action });
     if (isOver(world)) world.paused = false;
     observations.push({
@@ -566,8 +629,17 @@ function requestOf(request: VariantRequest | null): object | null {
     : { kind: request.kind, lane: null };
 }
 
-function shownRun(run: FlowRunAggregate): object {
+function shownRun({ run, refused }: Pick<Play, "run" | "refused">): object {
+  const conflict = run.unresolvedConflict();
   return {
+    refused,
+    conflict:
+      conflict === null
+        ? null
+        : {
+            lane: LABELS.indexOf(conflict.lane),
+            leavable: conflict.leavable,
+          },
     status: run.status,
     paused: run.isPaused(),
     idle: runsForNothing(run),
@@ -601,6 +673,23 @@ function reportOf(
   if (git.says === "failure") {
     return { checked: [], commit: null, failure: "git" };
   }
+  if (git.says === "failure while it wrote") {
+    return {
+      checked: [
+        ...LABELS.slice(0, git.item).map(
+          (lane) => ({ lane, outcome: "merged", conflict: null }) as const,
+        ),
+        {
+          lane: LABELS[git.item] ?? "",
+          outcome: "conflict",
+          before: "c1",
+          ...PATHS,
+        },
+      ],
+      commit: null,
+      failure: "git",
+    };
+  }
   if (git.says === "markers") {
     return request?.kind === "checking" && !request.leaves
       ? request.report
@@ -625,6 +714,7 @@ function reportOf(
 interface Play {
   run: FlowRunAggregate;
   turn: number;
+  refused: boolean;
 }
 
 function agentSeq({ run }: Play): number | null {
@@ -700,15 +790,24 @@ const DRIVE: Handlers<Action, Play, void> = {
   retry: (play) => {
     const { run, turn } = play;
     const isAgent = agentSeq(play) !== null;
-    run.rerun({
-      seq: run.currentStep()?.seq ?? 0,
-      sessionId: isAgent ? `s-${String(turn)}` : null,
-      at: AT,
-    });
+    try {
+      run.rerun({
+        seq: run.currentStep()?.seq ?? 0,
+        sessionId: isAgent ? `s-${String(turn)}` : null,
+        at: AT,
+      });
+    } catch (error) {
+      nullWhenEndedWell(error);
+    }
   },
   skip: (play) => {
     const seq = play.run.currentStep()?.seq ?? 0;
-    play.run.skip({ seq, ...nextOf(play) });
+    try {
+      play.run.skip({ seq, ...nextOf(play) });
+    } catch (error) {
+      if (!(error instanceof FlowStepInConflictException)) throw error;
+      play.refused = true;
+    }
   },
   stop: ({ run }) => {
     run.cancel(AT);
@@ -757,13 +856,14 @@ function mergingRun(always: boolean): FlowRunAggregate {
 function driverWith(heard: (action: Action) => Action | null): Driver<History> {
   return ({ always, actions }, observe) => {
     const run = mergingRun(always);
-    observe("launched", shownRun(run));
+    observe("launched", shownRun({ run, refused: false }));
     for (const [turn, action] of actions.entries()) {
       const played = heard(action);
+      const play: Play = { run, turn, refused: false };
       if (played !== null) {
-        dispatch(DRIVE, { subject: { run, turn }, action: played });
+        dispatch(DRIVE, { subject: play, action: played });
       }
-      observe(action.kind, shownRun(run));
+      observe(action.kind, shownRun(play));
     }
   };
 }
@@ -774,6 +874,10 @@ const EVERY: Record<string, Action> = {
   "the second conflicts": { kind: "git", git: { says: "conflict", item: 1 } },
   "markers stay": { kind: "git", git: { says: "markers" } },
   "git fails": { kind: "git", git: { says: "failure" } },
+  "git fails while it writes the second": {
+    kind: "git",
+    git: { says: "failure while it wrote", item: 1 },
+  },
   "reply ends": { kind: "reply ends" },
   "reply fails": { kind: "reply fails" },
   "next step": { kind: "next step" },
@@ -822,7 +926,7 @@ const ORACLE: Oracle<History> = {
     "session not created": "a-session-not-created-leaves-its-lane",
     "ship ends": "git-merges-the-lanes-in-file-order",
     retry: "a-retry-plays-the-same-step-run",
-    skip: "skip-stop-and-pause-as-for-any-step",
+    skip: "no-unresolved-marker-is-left-by-a-skip",
     stop: "skip-stop-and-pause-as-for-any-step",
     pause: "skip-stop-and-pause-as-for-any-step",
     resume: "skip-stop-and-pause-as-for-any-step",
@@ -883,6 +987,43 @@ const ORACLE: Oracle<History> = {
         "resume",
       ),
     },
+    "a skip refused in every state of a conflict, then a lane left out": {
+      always: false,
+      actions: asked(
+        "the first conflicts",
+        "skip",
+        "not started",
+        "skip",
+        "retry",
+        "reply ends",
+        "skip",
+        "git fails",
+        "skip",
+        "leave the first out",
+        "skip",
+        "git fails",
+        "skip",
+        "restart",
+        "git fails",
+        "skip",
+        "retry",
+        "git fails while it writes the second",
+        "skip",
+        "retry",
+        "clean",
+      ),
+    },
+    "a review skipped, and a merge git refused": {
+      always: true,
+      actions: asked(
+        "git fails",
+        "skip",
+        "restart",
+        "clean",
+        "the app starts again",
+        "skip",
+      ),
+    },
     "git fails, an agent cut off, a skip": {
       always: false,
       actions: asked(
@@ -900,6 +1041,11 @@ const ORACLE: Oracle<History> = {
         "the second conflicts",
         "the app starts again",
         "skip",
+        "leave the second out",
+        "git fails",
+        "skip",
+        "retry",
+        "clean",
         "ship fails",
         "restart",
         "the first conflicts",
@@ -921,6 +1067,12 @@ const ORACLE: Oracle<History> = {
       "reviewed",
       "a prompt while checking",
       "left out",
+      "left out once failed",
+      "left out once interrupted",
+      "skip refused once running",
+      "skip refused once waiting",
+      "skip refused once interrupted",
+      "git failed while it wrote",
       "no session",
       "a resolve step not started",
       "git asked again",
@@ -936,6 +1088,11 @@ const ORACLE: Oracle<History> = {
     classify: (history) => simulate(history).world.states,
   },
   calibrations: [
+    {
+      name: "a skip nobody refuses",
+      laws: ["no-unresolved-marker-is-left-by-a-skip"],
+      driver: driverWith((action) => (action.kind === "skip" ? null : action)),
+    },
     {
       name: "a reply end nobody checks",
       laws: ["the-files-are-checked-at-each-reply"],

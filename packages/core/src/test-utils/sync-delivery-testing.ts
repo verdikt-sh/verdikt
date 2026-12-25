@@ -24,6 +24,7 @@ import {
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import { SyncEngineService } from "@repo/core/modules/sync/services/sync-engine/sync-engine.service";
+import { SyncLeaveService } from "@repo/core/modules/sync/services/sync-leave/sync-leave.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import type { OrganisationPull } from "@repo/core/modules/sync/services/sync-session/sync-session.types";
 import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
@@ -86,6 +87,7 @@ export class SyncDeliveryBed {
   private meanwhile: (() => Promise<void>) | null = null;
   private pulling: Pulling | null = null;
   private readonly ledger = new FakeMutationLedger();
+  private resumedLeave: Promise<void> = Promise.resolve();
   private savesToFail = 0;
   private failsAfterPush = false;
   private inFlight = 0;
@@ -95,7 +97,7 @@ export class SyncDeliveryBed {
     private readonly outside: Outside,
     private app: DocumentBed,
   ) {
-    this.wire();
+    this.wire(app.module);
   }
 
   public get core(): DocumentBed {
@@ -131,14 +133,17 @@ export class SyncDeliveryBed {
     whileStopped: () => Promise<void> = () => Promise.resolve(),
   ): Promise<void> {
     const stopped = this.app.clock.now().getTime();
-    const script = join(this.outside.directory, SCRIPT_FILE);
     await this.app.module.close();
     await whileStopped();
-    await writeFile(script, answering("unreachable"));
-    this.app = await openDeliveryApp(this.outside, true);
-    this.app.clock.advance(stopped - this.app.clock.now().getTime() + 1000);
-    this.wire();
-    await writeFile(script, answering("ok", this.outside.features));
+    this.app = await openDeliveryApp(this.outside, {
+      onDisk: true,
+      beforeInit: ({ module, clock }) => {
+        clock.advance(stopped - clock.now().getTime() + 1000);
+        this.wire(module);
+        this.followResumedLeave(module.get(SyncLeaveService));
+      },
+    });
+    await this.resumedLeave;
   }
 
   public connect(): Promise<WriteIdentity> {
@@ -413,21 +418,29 @@ export class SyncDeliveryBed {
     }
   }
 
-  private wire(): void {
-    const organisations = this.app.module.get<
-      symbol,
-      SyncOrganisationRepositoryPort
-    >(SYNC_ORGANISATION_REPOSITORY);
+  private followResumedLeave(leaves: SyncLeaveService): void {
+    const resume = leaves.resume.bind(leaves);
+    vi.spyOn(leaves, "resume").mockImplementation(() => {
+      this.resumedLeave = resume();
+      return this.resumedLeave;
+    });
+  }
+
+  private wire(module: DocumentBed["module"]): void {
+    const server = module.get(ServerService);
+    const organisations = module.get<symbol, SyncOrganisationRepositoryPort>(
+      SYNC_ORGANISATION_REPOSITORY,
+    );
     const save = organisations.save.bind(organisations);
     vi.spyOn(organisations, "save").mockImplementation((saved) => {
       if (this.savesToFail === 0) return save(saved);
       this.savesToFail -= 1;
       return Promise.reject(new Error("the disk is full"));
     });
-    vi.spyOn(this.server, "pushMutations").mockImplementation(
-      ({ orgId, batch }) => this.carry(orgId, batch),
+    vi.spyOn(server, "pushMutations").mockImplementation(({ orgId, batch }) =>
+      this.carry(orgId, batch),
     );
-    vi.spyOn(this.server, "pullChanges").mockImplementation((input) =>
+    vi.spyOn(server, "pullChanges").mockImplementation((input) =>
       this.pull(input),
     );
   }
@@ -465,7 +478,7 @@ export async function bootSyncDelivery({
     features,
     machine: null,
   };
-  const app = await openDeliveryApp(outside, restarts);
+  const app = await openDeliveryApp(outside, { onDisk: restarts });
   if (keepsDisk) {
     outside.machine = {
       git: app.git,
