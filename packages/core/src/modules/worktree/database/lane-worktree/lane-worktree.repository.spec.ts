@@ -100,6 +100,23 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(lanes.getById("unknown")).resolves.toBeNull();
     });
 
+    it("lists the lane worktrees of several tasks at once, and none for no task", async () => {
+      await lanes.save([lane(3), lane(2, OTHER_TASK)]);
+
+      expect(
+        (await lanes.ofTasks([TASK, OTHER_TASK])).map(({ taskId, seq }) => [
+          taskId,
+          seq,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [TASK, 3],
+          [OTHER_TASK, 2],
+        ]),
+      );
+      await expect(lanes.ofTasks([])).resolves.toEqual([]);
+    });
+
     it("lists the lane worktrees of a task by run and step, and deletes one", async () => {
       await lanes.save([lane(3), lane(2), lane(2, OTHER_TASK)]);
 

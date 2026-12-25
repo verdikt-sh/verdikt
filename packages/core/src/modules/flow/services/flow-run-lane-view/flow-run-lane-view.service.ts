@@ -56,12 +56,10 @@ export class FlowRunLaneViewService {
   ) {}
 
   public async ofTasks(taskIds: readonly string[]): Promise<RunLanes> {
-    const lanes = await Promise.all(
-      [...new Set(taskIds)].map((taskId) => this.worktrees.lanesOfTask(taskId)),
-    );
+    const lanes = await this.worktrees.lanesOfTasks([...new Set(taskIds)]);
     return new RunLanes(
       await Promise.all(
-        lanes.flat().map(async (lane) => ({
+        lanes.map(async (lane) => ({
           runId: lane.runId,
           seq: lane.seq,
           worktree: lane.name,

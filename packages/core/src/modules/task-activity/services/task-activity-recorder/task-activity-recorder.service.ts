@@ -20,6 +20,7 @@ import { TaskActivityDomainService } from "@repo/core/modules/task-activity/doma
 import { TaskActivityChangedEvent } from "@repo/core/modules/task-activity/domain/task-activity/task-activity-changed.event";
 import { TaskActivitySavedEvent } from "@repo/core/modules/task-activity/domain/task-activity/task-activity-saved.event";
 import {
+  type ActivityRecord,
   sameActivity,
   TaskActivityAggregate,
 } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.aggregate";
@@ -35,6 +36,12 @@ type ActivityTrigger =
   | TaskRunChangedEvent
   | FlowStepStartedEvent
   | FlowRunChangedEvent;
+
+interface Reading {
+  taskId: string;
+  stored: TaskActivityAggregate | null;
+  record: ActivityRecord;
+}
 
 interface Slot {
   timer: ReturnType<typeof setTimeout>;
@@ -120,11 +127,21 @@ export class TaskActivityRecorderService
     timer.unref();
     this.slots.set(taskId, { timer, again: false });
     const before = this.recordings.get(taskId) ?? Promise.resolve();
-    const recording = before.then(() => this.recordLogged(taskId));
-    this.recordings.set(taskId, recording);
+    this.track(
+      [taskId],
+      before.then(() => this.recordLogged(taskId)),
+    );
+  }
+
+  private track(taskIds: readonly string[], recording: Promise<void>): void {
+    for (const taskId of taskIds) {
+      this.recordings.set(taskId, recording);
+    }
     void recording.then(() => {
-      if (this.recordings.get(taskId) === recording) {
-        this.recordings.delete(taskId);
+      for (const taskId of taskIds) {
+        if (this.recordings.get(taskId) === recording) {
+          this.recordings.delete(taskId);
+        }
       }
     });
   }
@@ -150,9 +167,14 @@ export class TaskActivityRecorderService
 
   private async follow(): Promise<void> {
     await this.learnSessions();
-    for (const taskId of new Set(this.sessionTasks.values())) {
-      this.schedule(taskId);
-    }
+    const taskIds = [...new Set(this.sessionTasks.values())];
+    const before = taskIds.flatMap(
+      (taskId) => this.recordings.get(taskId) ?? [],
+    );
+    this.track(
+      taskIds,
+      Promise.all(before).then(() => this.recordEveryLogged(taskIds)),
+    );
     for await (const { changes } of this.sessions.watchStatuses({
       signal: this.stop.signal,
     })) {
@@ -184,6 +206,65 @@ export class TaskActivityRecorderService
     this.sessionTasks = learnt;
   }
 
+  private async recordEveryLogged(taskIds: readonly string[]): Promise<void> {
+    try {
+      await this.recordEvery(taskIds);
+    } catch (error: unknown) {
+      if (!this.closed) {
+        this.logger.warn("the activity of tasks could not be recorded", {
+          err: error,
+        });
+      }
+    }
+  }
+
+  private async recordEvery(taskIds: readonly string[]): Promise<void> {
+    const lives = await this.reader.liveOf(taskIds);
+    const gone = await this.writeEvery(taskIds, lives);
+    for (const taskId of gone) {
+      await this.record(taskId);
+    }
+  }
+
+  private async writeEvery(
+    taskIds: readonly string[],
+    lives: ReadonlyMap<string, TaskActivity>,
+  ): Promise<string[]> {
+    const [sharings, kept] = await Promise.all([
+      this.tasks.sharings(),
+      this.activities.findAll(),
+    ]);
+    const stored = new Map(kept.map((activity) => [activity.id, activity]));
+    const changed = taskIds.flatMap((taskId) => {
+      const sharing = sharings.get(taskId) ?? null;
+      const live = lives.get(taskId) ?? null;
+      return sharing === null || live === null
+        ? []
+        : (this.changedBy({
+            taskId,
+            stored: stored.get(taskId) ?? null,
+            record: { ...sharing, shared: this.rule.shared(live) },
+          }) ?? []);
+    });
+    await this.activities.save(changed);
+    for (const { id, orgId } of changed) {
+      this.events.publish(new TaskActivitySavedEvent(id, orgId));
+    }
+    return taskIds.filter((taskId) => !sharings.has(taskId));
+  }
+
+  private changedBy({
+    taskId,
+    stored,
+    record,
+  }: Reading): TaskActivityAggregate | null {
+    const at = this.clock.now();
+    if (stored === null) {
+      return TaskActivityAggregate.record({ taskId, ...record, at });
+    }
+    return stored.update(record, at) ? stored : null;
+  }
+
   private async record(taskId: string): Promise<void> {
     const sharing = await this.tasks.sharingOf(taskId);
     const stored = await this.activities.getById(taskId);
@@ -201,17 +282,17 @@ export class TaskActivityRecorderService
       return;
     }
     const before = this.shown.get(taskId) ?? null;
-    const record = { ...sharing, shared: this.rule.shared(live) };
-    const at = this.clock.now();
-    const activity =
-      stored ?? TaskActivityAggregate.record({ taskId, ...record, at });
-    const changed = stored === null || stored.update(record, at);
-    if (changed) {
-      await this.activities.save(activity);
+    const changed = this.changedBy({
+      taskId,
+      stored,
+      record: { ...sharing, shared: this.rule.shared(live) },
+    });
+    if (changed !== null) {
+      await this.activities.save(changed);
       this.events.publish(new TaskActivitySavedEvent(taskId, sharing.orgId));
     }
     this.shown.set(taskId, live);
-    if (changed || before === null || !sameActivity(before, live)) {
+    if (changed !== null || before === null || !sameActivity(before, live)) {
       this.events.publish(new TaskActivityChangedEvent(taskId));
     }
   }

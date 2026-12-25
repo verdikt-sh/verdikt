@@ -46,11 +46,12 @@ export class TaskActivityReadService {
       this.flows.taskRuns(taskIds),
       this.sessions.forTasks(taskIds),
     ]);
+    const runsByTask = Map.groupBy(runs, ({ taskId }) => taskId);
     return new Map(
       taskIds.map((taskId) => [
         taskId,
         this.rule.of({
-          runs: runs.filter((run) => run.taskId === taskId).map(runOf),
+          runs: (runsByTask.get(taskId) ?? []).map(runOf),
           sessions: (sessions.get(taskId) ?? []).map(
             ({ status, markedUnread }) => ({ status, markedUnread }),
           ),

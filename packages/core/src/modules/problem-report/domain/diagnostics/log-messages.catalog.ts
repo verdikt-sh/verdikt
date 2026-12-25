@@ -232,6 +232,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "terminals could not all be closed",
   "the account name could not be read",
   "the activity of a task could not be recorded",
+  "the activity of tasks could not be recorded",
   "the activity of tasks stopped following sessions",
   "the agent plugin could not be written",
   "the apps of the catalog could not be detected",
