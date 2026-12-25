@@ -53,7 +53,7 @@ export function OpenInForm({ command, onSubmit, onCancel }: OpenInFormProps) {
       aria-label={
         command === null ? "Add a custom command" : "Edit the custom command"
       }
-      className="flex flex-col gap-2.5 bg-muted/40 px-4 py-3"
+      className="flex flex-col gap-2.5 py-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (draft !== null) {

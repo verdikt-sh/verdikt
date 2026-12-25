@@ -39,7 +39,6 @@ function renderRow(
         <OpenInRow
           shortcut={null}
           isDefaultEditor={false}
-          detected
           platform="darwin"
           dragging={false}
           handle={HANDLE}
@@ -60,7 +59,7 @@ it("shows a detected app with its shortcut, the default editor badge and an eye 
   });
   const row = screen.getByRole("listitem");
 
-  expect(row).toHaveTextContent("Detected on this device");
+  expect(row).not.toHaveTextContent("Not in the menu");
   expect(within(row).getByText("Default editor")).toBeVisible();
   expect(within(row).getByText("⌘")).toBeVisible();
   expect(within(row).getByText("O")).toBeVisible();
@@ -80,25 +79,10 @@ it("shows a detected app with its shortcut, the default editor badge and an eye 
 it("says a hidden app is not in the menu", () => {
   renderRow({ item: { ...ZED, hidden: true } });
 
-  expect(screen.getByRole("listitem")).toHaveTextContent(
-    "Detected, not in the menu",
-  );
+  expect(screen.getByRole("listitem")).toHaveTextContent("Not in the menu");
   expect(
     screen.getByRole("button", { name: "Show Zed in the menu" }),
   ).toHaveAttribute("aria-pressed", "false");
-});
-
-it("claims no detection for an app when the detection failed", () => {
-  renderRow({ item: ZED, detected: false });
-
-  expect(screen.getByRole("listitem")).not.toHaveTextContent("Detected");
-});
-
-it("says a hidden app is not in the menu, even when the detection failed", () => {
-  renderRow({ item: { ...ZED, hidden: true }, detected: false });
-
-  expect(screen.getByRole("listitem")).toHaveTextContent("Not in the menu");
-  expect(screen.getByRole("listitem")).not.toHaveTextContent("Detected");
 });
 
 it("shows a custom command with its command, to edit or remove, and no eye", () => {

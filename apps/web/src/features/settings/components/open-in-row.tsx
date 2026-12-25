@@ -1,4 +1,4 @@
-import type { OpenInAppItem, OpenInItem } from "@repo/sdk";
+import type { OpenInItem } from "@repo/sdk";
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import {
   AppWindow,
@@ -25,7 +25,6 @@ type OpenInRowProps = {
   item: OpenInItem;
   shortcut: ShortcutId | null;
   isDefaultEditor: boolean;
-  detected: boolean;
   platform: string | null;
   dragging: boolean;
   handle: ReorderHandleProps;
@@ -65,14 +64,7 @@ function IconButton({ label, tooltip, children, ...props }: IconButtonProps) {
   );
 }
 
-function appDetail(item: OpenInAppItem, detected: boolean): string {
-  if (!detected) {
-    return item.hidden ? "Not in the menu" : "";
-  }
-  return item.hidden ? "Detected, not in the menu" : "Detected on this device";
-}
-
-function Detail({ item, detected }: { item: OpenInItem; detected: boolean }) {
+function Detail({ item }: { item: OpenInItem }) {
   if (item.kind === "command") {
     return (
       <code
@@ -85,7 +77,7 @@ function Detail({ item, detected }: { item: OpenInItem; detected: boolean }) {
   }
   return (
     <span className="min-w-0 flex-1 truncate text-note-muted">
-      {appDetail(item, detected)}
+      {item.hidden ? "Not in the menu" : null}
     </span>
   );
 }
@@ -133,7 +125,6 @@ export function OpenInRow({
   item,
   shortcut,
   isDefaultEditor,
-  detected,
   platform,
   dragging,
   handle,
@@ -167,11 +158,12 @@ export function OpenInRow({
       </span>
       <span
         data-hidden={hidden}
-        className="shrink-0 font-medium data-[hidden=true]:text-muted-foreground"
+        title={item.name}
+        className="max-w-3/5 min-w-0 truncate font-medium data-[hidden=true]:text-muted-foreground"
       >
         {item.name}
       </span>
-      <Detail item={item} detected={detected} />
+      <Detail item={item} />
       {isDefaultEditor && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -181,7 +173,11 @@ export function OpenInRow({
         </Tooltip>
       )}
       {shortcut !== null && (
-        <ShortcutHint id={shortcut} platform={platform} className="shrink-0" />
+        <ShortcutHint
+          id={shortcut}
+          platform={platform}
+          className="shrink-0 max-sm:hidden"
+        />
       )}
       <Actions
         item={item}

@@ -29,7 +29,7 @@ test.afterEach(() => {
   cleanCreatedTasks();
 });
 
-async function openDefaultEditor(app: ElectronApplication): Promise<Page> {
+async function openOpenInSettings(app: ElectronApplication): Promise<Page> {
   const page = await app.firstWindow();
   await expect(heading(page)).toBeVisible();
   await expect(async () => {
@@ -126,7 +126,7 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
   let rest: string[] = [];
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await addCommand(page, { name: "tmux window", line: "tmux -c {path}" });
 
@@ -150,7 +150,7 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
   });
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
 
     const order = await names(page);
     expect(order[0]).toBe("Lazygit tab");
@@ -159,7 +159,7 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
     expect(await keysOf(row(page, "Lazygit tab"))).toEqual(
       process.platform === "darwin" ? ["⌘", "O"] : ["Ctrl", "Shift", "O"],
     );
-    await expect(page.getByText(/list below: Lazygit tab\./)).toBeVisible();
+    await expect(row(page, "Lazygit tab")).toContainText("Default editor");
 
     const neighbour = besideOf(await names(page), "tmux window");
     await row(page, "tmux window")
@@ -176,7 +176,7 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
   });
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
 
     await expect.poll(() => names(page)).toEqual(rest);
     expect(rest).not.toContain("tmux window");
@@ -188,7 +188,7 @@ test("one custom command added, renamed, dragged first then removed leaves the r
   let rest: string[] = [];
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await row(page, "Lazygit")
       .getByRole("button", { name: "Edit Lazygit" })
@@ -210,7 +210,7 @@ test("one custom command added, renamed, dragged first then removed leaves the r
   });
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
 
     await expect.poll(() => names(page)).toEqual(rest);
   });
@@ -221,7 +221,7 @@ test("Undo in the toast puts a removed custom command back at its place, and it 
   let before: string[] = [];
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await addCommand(page, { name: "tmux window", line: "tmux -c {path}" });
     await moveFirstWithKeys(page, "Lazygit");
@@ -245,11 +245,11 @@ test("Undo in the toast puts a removed custom command back at its place, and it 
         exact: true,
       }),
     ).toBeFocused();
-    await expect(page.getByText(/list below: Lazygit\./)).toBeVisible();
+    await expect(row(page, "Lazygit")).toContainText("Default editor");
   });
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
 
     await expect.poll(() => names(page)).toEqual(before);
   });
@@ -257,7 +257,7 @@ test("Undo in the toast puts a removed custom command back at its place, and it 
 
 test("the arrow keys move a row from its handle, and the focus follows it", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     const before = await names(page);
     const handle = row(page, "Lazygit").getByRole("button", {
@@ -282,7 +282,7 @@ test("hiding Finder greys it out and takes ⇧ ⌘ O from it, across a relaunch"
   const userData = test.info().outputPath("user-data");
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     await moveFirstWithKeys(page, "Lazygit");
     expect(await keysOf(row(page, FILE_MANAGER))).toEqual(
@@ -300,7 +300,7 @@ test("hiding Finder greys it out and takes ⇧ ⌘ O from it, across a relaunch"
   });
 
   await withApp(userData, async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
 
     await expect(row(page, FILE_MANAGER)).toContainText(/not in the menu/i);
     expect(await keysOf(row(page, FILE_MANAGER))).toEqual([]);
@@ -309,7 +309,7 @@ test("hiding Finder greys it out and takes ⇧ ⌘ O from it, across a relaunch"
 
 test("Add stays inactive while a field is empty, and Escape closes the form without leaving Settings", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     const before = await names(page);
     await page.getByRole("button", { name: "Add a custom command" }).click();
     await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
@@ -336,7 +336,7 @@ test("Add stays inactive while a field is empty, and Escape closes the form with
 
 test("Escape during a drag puts the order back and stays in Settings", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
-    const page = await openDefaultEditor(app);
+    const page = await openOpenInSettings(app);
     await addCommand(page, { name: "Lazygit", line: "lazygit -p {path}" });
     const before = await names(page);
     const handle = row(page, "Lazygit").getByRole("button", {
@@ -365,10 +365,30 @@ test("Escape during a drag puts the order back and stays in Settings", async () 
   });
 });
 
+test("a long name leaves the buttons of its row in reach at 360 px", async () => {
+  const name = "A custom command whose name goes on and on";
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openOpenInSettings(app);
+    await addCommand(page, { name, line: "tmux new-window -c {path}" });
+    await page.setViewportSize({ width: 360, height: 720 });
+
+    const remove = row(page, name).getByRole("button", {
+      name: `Remove ${name}`,
+    });
+    await remove.scrollIntoViewIfNeeded();
+    await expect(remove).toBeInViewport({ ratio: 1 });
+    expect(
+      await page
+        .getByRole("region", { name: "Settings" })
+        .evaluate((main) => main.scrollWidth - main.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`the Open in list and its form meet WCAG 2.2 AA in the ${theme} theme`, async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
-      const page = await openDefaultEditor(app);
+      const page = await openOpenInSettings(app);
       await page.emulateMedia({ colorScheme: theme });
       await expect(page.locator("html")).toHaveClass(
         theme === "dark" ? /dark/ : /^(?!.*dark)/,
