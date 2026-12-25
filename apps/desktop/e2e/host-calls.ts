@@ -6,8 +6,9 @@ export type HostCall = {
   procedure: string;
   sentAt: number;
   answeredAt: number | null;
-  abandoned: boolean;
 };
+
+type RecordedCall = HostCall & { abandoned: boolean };
 
 export type WatchHostCallsOptions = {
   hold?: readonly string[];
@@ -24,7 +25,7 @@ const RECORD = "__verdiktHostCalls";
 
 function recordHostCalls({ record, held, slowed }: Recording): void {
   const abortFrame = 4;
-  const calls = new Map<string, HostCall>();
+  const calls = new Map<string, RecordedCall>();
   const watched = new WeakSet<MessagePort>();
   Reflect.set(window, record, calls);
 
@@ -118,13 +119,25 @@ export async function watchHostCalls(
   });
 }
 
-export function hostCalls(page: Page): Promise<HostCall[]> {
+function recordedCalls(page: Page): Promise<RecordedCall[]> {
   return page.evaluate(
     (record) => [
-      ...(Reflect.get(window, record) as Map<string, HostCall>).values(),
+      ...(Reflect.get(window, record) as Map<string, RecordedCall>).values(),
     ],
     RECORD,
   );
+}
+
+export async function hostCalls(page: Page): Promise<HostCall[]> {
+  return (await recordedCalls(page)).map(
+    ({ procedure, sentAt, answeredAt }) => ({ procedure, sentAt, answeredAt }),
+  );
+}
+
+export async function awaitedProcedures(page: Page): Promise<string[]> {
+  return (await recordedCalls(page))
+    .filter(({ answeredAt, abandoned }) => answeredAt === null && !abandoned)
+    .map(({ procedure }) => procedure);
 }
 
 const ANSWERS_AT_LOAD: Readonly<Record<string, number>> = {

@@ -5,7 +5,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { type HostCall, hostCalls, watchHostCalls } from "./host-calls.js";
+import {
+  awaitedProcedures,
+  type HostCall,
+  hostCalls,
+  watchHostCalls,
+} from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { countCallbacks, rest } from "./rest-budget.js";
@@ -13,6 +18,7 @@ import { countCallbacks, rest } from "./rest-budget.js";
 const PROMPT = "Rate limit the public API";
 const ADDED = 199;
 const LAST = "note-199.md";
+const WORKTREE_CHECK = "task.worktreePresence";
 
 const OVERSCAN = { grid: 2, list: 5 } as const;
 
@@ -42,7 +48,7 @@ function writeDocuments(folder: string): void {
 
 async function callsBeyondTheWorktreeCheck(page: Page): Promise<HostCall[]> {
   return (await hostCalls(page)).filter(
-    ({ procedure }) => procedure !== "task.worktreePresence",
+    ({ procedure }) => procedure !== WORKTREE_CHECK,
   );
 }
 
@@ -134,11 +140,9 @@ test("the view of a task with 200 documents mounts only the rows it shows, asks 
       await expect(section.getByText("200", { exact: true })).toBeVisible();
       await expect
         .poll(async () =>
-          (await callsBeyondTheWorktreeCheck(page))
-            .filter(
-              ({ answeredAt, abandoned }) => answeredAt === null && !abandoned,
-            )
-            .map(({ procedure }) => procedure),
+          (await awaitedProcedures(page)).filter(
+            (procedure) => procedure !== WORKTREE_CHECK,
+          ),
         )
         .toEqual([]);
       const asked = (await callsBeyondTheWorktreeCheck(page)).length;
