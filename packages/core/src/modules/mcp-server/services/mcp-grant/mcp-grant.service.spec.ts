@@ -200,6 +200,25 @@ describe("McpGrantService", () => {
     await expect(remote.bearer()).resolves.toBe("oauth-access");
   });
 
+  it("still starts, for a run under way, the approved server an organisation's file declared", async () => {
+    const { gateway, grants, approve } = await boot();
+    const frozen: LocalMcpServer = {
+      ...LOCAL,
+      origin: "organisation",
+      root: "/data/organisation-plugins/northwind",
+      file: "mcp.yaml",
+    };
+    await approve(frozen, "/");
+
+    const { env } = openIn(
+      await grants.grant({ ...REQUEST, servers: [frozen] }),
+    );
+
+    expect(gateway.routeOf(tokenOf({ env }), "linear")).toMatchObject({
+      kind: "local",
+    });
+  });
+
   it("starts no local server whose code changed since the user approved it, and gives the step no way to it", async () => {
     const { gateway, grants, disk, approve } = await boot();
     const sentry: LocalMcpServer = {

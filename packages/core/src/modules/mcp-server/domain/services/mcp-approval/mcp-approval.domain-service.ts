@@ -68,14 +68,21 @@ export class McpApprovalDomainService {
       ...args.flatMap((arg) => this.namesIn(arg)),
       ...[...environment].map((name): Written => ({ name, by: "word" })),
     ];
+    const folders = written
+      .filter(({ name, by }) => by !== "command" && posix.isAbsolute(name))
+      .map(({ name }) => name);
     const paths = new Map<string, McpCodePath>();
     for (const one of written) {
-      const path =
-        this.pathOf(one, { checkout, environment }) ??
-        (origin === "personal"
-          ? this.devicePathOf(one, { home: root, environment })
-          : null);
-      if (path !== null) {
+      const inRepo = this.pathOf(one, { checkout, environment });
+      const onDevice =
+        origin === "personal"
+          ? this.devicePathsOf(one, { home: root, environment, folders })
+          : [];
+      for (const path of inRepo === null
+        ? onDevice
+        : inRepo.place === "checkout"
+          ? [inRepo]
+          : [inRepo, ...onDevice]) {
         const key = `${path.place}\n${path.path}`;
         paths.set(key, {
           ...path,
@@ -92,10 +99,6 @@ export class McpApprovalDomainService {
       : code.kind === "file" ||
           code.kind === "hidden" ||
           code.kind === "unreadable";
-  }
-
-  public isCode(path: string): boolean {
-    return CODE_ENDING.test(path);
   }
 
   public unreadableIn(files: readonly McpCodeFile[]): string[] {
@@ -196,22 +199,59 @@ export class McpApprovalDomainService {
     });
   }
 
-  private devicePathOf(
+  private devicePathsOf(
     { name, by }: Written,
-    { home, environment }: { home: string; environment: ReadonlySet<string> },
-  ): McpCodePath | null {
-    if (!posix.isAbsolute(name) || name.includes("\0")) {
-      return null;
+    {
+      home,
+      environment,
+      folders,
+    }: {
+      home: string;
+      environment: ReadonlySet<string>;
+      folders: readonly string[];
+    },
+  ): McpCodePath[] {
+    if (name.includes("\0") || name.includes("://")) {
+      return [];
     }
-    const path = posix.normalize(name);
-    const isScript =
-      posix.extname(path) === "" && path.startsWith(posix.join(home, "/"));
+    const named = name.startsWith("~/")
+      ? posix.join(home, name.slice(1))
+      : name;
+    if (!posix.isAbsolute(named)) {
+      return CODE_ENDING.test(named) && !named.startsWith("-")
+        ? folders.map((folder) => ({
+            path: posix.join(folder, named),
+            place: "device",
+            isEnvironment: false,
+            isExact: true,
+            loadedAs: [],
+          }))
+        : [];
+    }
+    const path = posix.normalize(named).replace(/(?<=.)\/$/u, "");
+    if (path === "/") {
+      return [];
+    }
     const isEnvironment =
       by !== "command" &&
       (environment.has(name) || this.isEnvironmentName(path));
-    return isEnvironment || isScript || CODE_ENDING.test(path)
-      ? { path, place: "device", isEnvironment, isExact: true, loadedAs: [] }
-      : null;
+    return [
+      {
+        path,
+        place: "device",
+        isEnvironment,
+        isExact:
+          isEnvironment ||
+          by === "command" ||
+          posix.extname(path) === "" ||
+          CODE_ENDING.test(path),
+        loadedAs: by === "command" || isEnvironment ? [] : this.loadedFor(path),
+      },
+    ];
+  }
+
+  private loadedFor(path: string): string[] {
+    return LOADED_ENDINGS.map((ending) => posix.normalize(`${path}${ending}`));
   }
 
   private pathOf(
@@ -245,10 +285,7 @@ export class McpApprovalDomainService {
         by !== "option" ||
         posix.extname(path) === "" ||
         CODE_ENDING.test(path),
-      loadedAs:
-        by === "command" || isEnvironment
-          ? []
-          : LOADED_ENDINGS.map((ending) => posix.normalize(`${path}${ending}`)),
+      loadedAs: by === "command" || isEnvironment ? [] : this.loadedFor(path),
     };
   }
 }

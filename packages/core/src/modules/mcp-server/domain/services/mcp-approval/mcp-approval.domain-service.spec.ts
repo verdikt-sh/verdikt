@@ -48,7 +48,7 @@ describe("McpApprovalDomainService", () => {
     ).toEqual(["node"]);
   });
 
-  it("names the code a personal server runs outside the repo, and the scripts of the home folder that have no ending", () => {
+  it("names every path of the device a personal server's command and args hold, the data ones only for what an interpreter loads", () => {
     const paths = approvals.codePathsOf(
       {
         command: "/opt/homebrew/bin/node",
@@ -57,7 +57,6 @@ describe("McpApprovalDomainService", () => {
           "/home/ada/bin/notes",
           "/home/ada/notes.json",
           "/home/ada/.env",
-          "../mcp.js",
           `${CHECKOUT}/tools/run.mjs`,
         ],
         ...PERSONAL,
@@ -66,16 +65,18 @@ describe("McpApprovalDomainService", () => {
     );
 
     expect(
-      paths.map(({ path, place, isEnvironment }) => ({
+      paths.map(({ path, isEnvironment, isExact }) => ({
         path,
-        place,
         isEnvironment,
+        isExact,
       })),
     ).toEqual([
-      { path: "/opt/mcp.js", place: "device", isEnvironment: false },
-      { path: "/home/ada/bin/notes", place: "device", isEnvironment: false },
-      { path: "/home/ada/.env", place: "device", isEnvironment: true },
-      { path: "tools/run.mjs", place: "checkout", isEnvironment: false },
+      { path: "/opt/homebrew/bin/node", isEnvironment: false, isExact: true },
+      { path: "/opt/mcp.js", isEnvironment: false, isExact: true },
+      { path: "/home/ada/bin/notes", isEnvironment: false, isExact: true },
+      { path: "/home/ada/notes.json", isEnvironment: false, isExact: false },
+      { path: "/home/ada/.env", isEnvironment: true, isExact: true },
+      { path: "tools/run.mjs", isEnvironment: false, isExact: true },
     ]);
   });
 

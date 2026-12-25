@@ -77,17 +77,13 @@ export class McpApprovalService {
   ): Promise<McpCodeFile[]> {
     const at = async (one: string): Promise<McpCodeFile> => {
       if (place === "device") {
-        const code = await this.disk.code({
-          root: "/",
-          path: posix.relative("/", one),
-        });
         return {
           path: one,
           isEnvironment,
-          code:
-            code.kind === "unreadable" && !this.approvals.isCode(one)
-              ? { kind: "missing" }
-              : code,
+          code: await this.disk.code({
+            root: "/",
+            path: posix.relative("/", one),
+          }),
         };
       }
       if (place === "checkout") {
