@@ -39,7 +39,7 @@ describe("ChooseStartBranchCommandHandler", () => {
       ({ name, startBranch }) => ({ name, startBranch }),
     );
 
-  it("starts from the default branch until another is chosen", async () => {
+  it("starts from the base ref until another is chosen", async () => {
     await expect(chosen()).resolves.toEqual([
       { name: "platform", startBranch: null },
     ]);
@@ -59,7 +59,7 @@ describe("ChooseStartBranchCommandHandler", () => {
     ]);
   });
 
-  it("goes back to the default branch, which it then follows wherever it moves", async () => {
+  it("goes back to the base ref, which it then follows wherever it moves", async () => {
     await choose("refs/heads/fix/typo");
 
     await choose("refs/remotes/origin/main");

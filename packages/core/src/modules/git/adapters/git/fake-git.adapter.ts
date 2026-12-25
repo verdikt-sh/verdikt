@@ -5,6 +5,7 @@ import {
   addTo,
   baseRefOf,
   branchRefsIn,
+  readIn,
   detachedIn,
   entriesIn,
   type FakeGitRepositoryInput,
@@ -334,15 +335,11 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public refAt({ root, ref }: GitRefInput): Promise<GitBaseRef | null> {
-    const repository = this.repositories.get(root);
-    return Promise.resolve(repository ? refIn(repository, ref) : null);
+    return readIn(this.repositories.get(root), (found) => refIn(found, ref));
   }
 
   public branchRefs({ root }: GitRepositoryInput): Promise<GitBranchRef[]> {
-    const repository = this.repositories.get(root);
-    return repository === undefined
-      ? Promise.reject(new Error("git could not list the branches"))
-      : Promise.resolve(branchRefsIn(repository));
+    return readIn(this.repositories.get(root), branchRefsIn);
   }
 
   public mergeBase(input: GitBetweenInput): Promise<string | null> {

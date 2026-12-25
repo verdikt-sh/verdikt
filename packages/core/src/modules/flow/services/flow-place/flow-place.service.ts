@@ -14,6 +14,8 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type McpDeclarations,
   McpServerService,
@@ -22,6 +24,7 @@ import {
   PROJECT_MCP_FILE,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
+import { BranchGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import {
   type RepoBase,
   RepoService,
@@ -63,13 +66,18 @@ function projectShelf(root: string, commit: string | null): SkillShelf {
 
 @Injectable()
 export class FlowPlaceService {
+  private readonly logger: LoggerPort;
+
   public constructor(
     @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
     private readonly plugins: OrganisationPluginService,
-  ) {}
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "flow" });
+  }
 
   public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
     const { level, folder } = place;
@@ -154,7 +162,16 @@ export class FlowPlaceService {
       repo.startRef === null ? [] : [{ repo, startRef: repo.startRef }],
     );
     const places = await Promise.all(
-      starts.map((start) => this.startingAt([start]).catch(() => [])),
+      starts.map((start) =>
+        this.startingAt([start]).catch((error: unknown): Place[] => {
+          if (!(error instanceof BranchGoneException)) {
+            this.logger.warn("the flows of a start branch could not be read", {
+              err: error,
+            });
+          }
+          return [];
+        }),
+      ),
     );
     return places.flat().filter(({ level }) => level === "project");
   }

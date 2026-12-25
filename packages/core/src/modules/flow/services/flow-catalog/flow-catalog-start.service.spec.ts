@@ -138,9 +138,9 @@ describe("the project flows of a repo read at the branch its tasks start from", 
   );
 
   it.each([
-    { why: "the default branch", ref: null, own: "main" },
+    { why: "the base ref", ref: null, own: "main" },
     {
-      why: "the default branch, named",
+      why: "the base ref, named",
       ref: "refs/remotes/origin/main",
       own: "main",
     },
@@ -196,7 +196,7 @@ describe("the project flows of a repo read at the branch its tasks start from", 
     await expect(taskTitles(bed)).resolves.toEqual([]);
   });
 
-  it("keeps the flows and scripts of the branch a task started from, then takes the default branch's once it is gone", async () => {
+  it("keeps the flows and scripts of the branch a task started from, then takes the base ref's once it is gone", async () => {
     await createAt(LOCAL);
     await vi.waitFor(async () => {
       await expect(
@@ -232,7 +232,7 @@ describe("the project flows of a repo read at the branch its tasks start from", 
     ).rejects.toBeInstanceOf(FlowNotFoundException);
   });
 
-  it("leaves the groups of the Flows page on the default branch", async () => {
+  it("leaves the groups of the Flows page on the base ref", async () => {
     await chooseStartBranch(bed, { repoId: bed.repoId, ref: REMOTE });
 
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());

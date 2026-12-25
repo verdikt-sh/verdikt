@@ -1,30 +1,24 @@
-import type { Repo, RepoBranch } from "@repo/sdk";
+import type { Repo, RepoBranch, StartBranch } from "@repo/sdk";
 
 import { useChooseStartBranch } from "~/api/repo.mutations";
 import { useBranches } from "~/api/repo.queries";
 import { notifyFailure } from "~/lib/notify";
+import { defaultOf } from "~/lib/start-branches";
 
 export type StartFrom = {
   repoId: string;
-  name: string | null;
-  other: string | null;
-  ref: string | null;
+  chosen: StartBranch | null;
   choose: (branch: RepoBranch) => void;
 };
 
 export function useStartBranch(repo: Repo | null): StartFrom | null {
-  const { data } = useBranches(repo?.id ?? null);
   const { mutate } = useChooseStartBranch();
   if (repo === null) {
     return null;
   }
-  const chosen = repo.startBranch;
-  const standard = data?.branches.find(({ isDefault }) => isDefault) ?? null;
   return {
     repoId: repo.id,
-    name: chosen?.name ?? standard?.name ?? null,
-    other: chosen?.name ?? null,
-    ref: chosen?.ref ?? standard?.ref ?? null,
+    chosen: repo.startBranch,
     choose: (branch) => {
       mutate(
         { repoId: repo.id, branch },
@@ -36,4 +30,9 @@ export function useStartBranch(repo: Repo | null): StartFrom | null {
       );
     },
   };
+}
+
+export function useStartName({ repoId, chosen }: StartFrom): string | null {
+  const { data } = useBranches(chosen === null ? repoId : null);
+  return chosen?.name ?? defaultOf(data?.branches ?? [])?.name ?? null;
 }

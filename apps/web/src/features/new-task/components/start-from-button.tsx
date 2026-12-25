@@ -8,7 +8,10 @@ import {
   PopoverTrigger,
 } from "~/components/ui/popover";
 import { BranchList } from "~/features/new-task/components/branch-list";
-import type { StartFrom } from "~/features/new-task/hooks/use-start-branch";
+import {
+  type StartFrom,
+  useStartName,
+} from "~/features/new-task/hooks/use-start-branch";
 
 export function StartFromButton({
   repoName,
@@ -17,6 +20,7 @@ export function StartFromButton({
   repoName: string;
   start: StartFrom;
 }) {
+  const name = useStartName(start);
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -26,7 +30,7 @@ export function StartFromButton({
           label="Start from"
           icon={<FolderGit2 aria-hidden="true" />}
           name={repoName}
-          detail={start.name}
+          detail={name}
         />
       </PopoverTrigger>
       <PopoverContent align="start" size="branches" aria-label="Start from">

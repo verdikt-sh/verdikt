@@ -132,6 +132,15 @@ export function baseRefOf(repository: FakeRepository): GitBaseRef | null {
       };
 }
 
+export function readIn<T>(
+  repository: FakeRepository | undefined,
+  of: (repository: FakeRepository) => T,
+): Promise<T> {
+  return repository === undefined
+    ? Promise.reject(new Error("git could not read the repository"))
+    : Promise.resolve(of(repository));
+}
+
 export function branchRefsIn({
   branches,
   remotes,

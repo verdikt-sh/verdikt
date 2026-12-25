@@ -32,6 +32,7 @@ import {
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FlowDetailContainer } from "~/features/flows/flow-detail.container";
 import { FlowsListContainer } from "~/features/flows/flows-list.container";
+import { validateFlowSearch } from "~/lib/flow-search";
 
 const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
@@ -396,6 +397,7 @@ function renderAt(path: string) {
         createRoute({
           getParentRoute: () => appRoute,
           path: "/flows/$flowId",
+          validateSearch: validateFlowSearch,
           component: FlowDetailContainer,
         }),
         createRoute({
@@ -633,6 +635,29 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
       .getAllByRole("button")
       .map((button) => button.textContent),
   ).toEqual(["Open in Zed"]);
+});
+
+it("shows a flow opened from New task at its start branch, and offers no change to it there", async () => {
+  const startRef = "refs/remotes/origin/next";
+  host.get.mockResolvedValue({
+    ...SHIP,
+    source: { kind: "base", ref: "origin/next", commit: "08d546c" },
+    steps: SHIP.steps.map((step) => ({
+      ...step,
+      kind: "script",
+      skill: "./scripts/test.sh",
+    })),
+  });
+  renderAt(`${detailOf(SHIP_ID)}?startRef=${encodeURIComponent(startRef)}`);
+
+  expect(
+    await screen.findByText(
+      "platform · .verdikt/flows/ship.yaml · origin/next",
+    ),
+  ).toBeVisible();
+  expect(host.get).toHaveBeenCalledWith(expect.objectContaining({ startRef }));
+  expect(screen.getAllByText("Script").length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
 it("marks a flow not launched yet New beside its title", async () => {

@@ -305,7 +305,7 @@ it("names the branch in the menu of the flows, and lists the branches by place, 
   expect(screen.getByRole("option", { name: /^origin\/main/u })).toBeChecked();
 });
 
-it("shows the flows of the chosen branch, closes the menu, and names the branch beside the repository", async () => {
+it("shows the flows of the start branch, closes the menu, and names the branch beside the repository", async () => {
   openNewTask();
   const user = userEvent.setup();
   await screen.findByRole("option", { name: /^\/ship/u });
@@ -428,6 +428,11 @@ it("chooses the branch from the form of a flow, and reads that flow at the branc
       expect.objectContaining({ startRef: NEXT }),
     );
   });
+  expect(
+    new URL(
+      screen.getByRole<HTMLAnchorElement>("link", { name: /^Open/u }).href,
+    ).searchParams.get("startRef"),
+  ).toBe(NEXT);
 });
 
 it("says the branch is gone, lists no flow of another one, and lets pick again", async () => {
@@ -468,15 +473,27 @@ it("puts the branch back when it could not be kept", async () => {
   ).toBeVisible();
 });
 
-it("opens the kept branches at once and reads them again, since one may have come or gone", async () => {
+it("reads no branch until a menu shows one, then opens the kept ones at once while it reads them again", async () => {
   openNewTask();
-  await waitFor(() => {
-    expect(host.branches).toHaveBeenCalledOnce();
-  });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /^Flows from/u }));
+  expect(await screen.findByText("origin/main")).toBeVisible();
+  const read = host.branches.mock.calls.length;
+  await user.keyboard("{Escape}");
   host.branches.mockReturnValue(host.pending());
 
   await openBranchesFrom(/^Flows from/u);
 
   expect(await branchRows()).toHaveLength(4);
-  expect(host.branches).toHaveBeenCalledTimes(2);
+  expect(host.branches.mock.calls.length).toBeGreaterThan(read);
+});
+
+it("opens New task without asking for the branches", async () => {
+  openNewTask();
+
+  expect(
+    await screen.findByRole("button", { name: /^Flows from/u }),
+  ).toBeVisible();
+  expect(await screen.findByRole("option", { name: /ship/u })).toBeVisible();
+  expect(host.branches).not.toHaveBeenCalled();
 });

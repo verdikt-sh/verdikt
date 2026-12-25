@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import {
@@ -235,5 +235,17 @@ describe.each([
         ref: "refs/remotes/origin/gone",
       }),
     ).resolves.toBeNull();
+  });
+
+  it("does not take a repository it cannot read for one without the branch", async () => {
+    world = await create({ head: null, branches: ["main"] });
+
+    await expect(
+      world.port.refAt({
+        git: world.git,
+        root: dirname(world.root),
+        ref: "refs/heads/main",
+      }),
+    ).rejects.toThrow("git could not read");
   });
 });

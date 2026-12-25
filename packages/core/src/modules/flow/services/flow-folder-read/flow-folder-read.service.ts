@@ -201,7 +201,10 @@ export class FlowFolderReadService {
     { root, base }: { root: string; base: RepoBase },
   ): Promise<FlowsRead> {
     const at = { root, commit: base.commit };
-    const files = (await this.filesAt(at)) ?? [];
+    const files = await this.filesAt(at);
+    if (files === null) {
+      throw new Error("the flows of a branch could not be read");
+    }
     return {
       flows: this.resolution.inFolder({
         level,

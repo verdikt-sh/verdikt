@@ -31,11 +31,13 @@ import {
   type PreviewedFlow,
   useFlowPick,
 } from "~/features/new-task/hooks/use-flow-pick";
+import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
 import { useConfirm } from "~/hooks/use-confirm";
 import { continuesWith, launchProblemOf } from "~/lib/flow-launch-from";
 import { launchesFromList } from "~/lib/launch-ask";
 import { MESSAGES } from "~/lib/messages";
 import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
+import { AT_DEFAULT } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowChoiceProps = {
@@ -182,6 +184,7 @@ function FlowPreview({
   opening: Opening;
   launching: Launching;
 }) {
+  const start = useFlowStartAsk(summary.id) ?? AT_DEFAULT;
   return (
     <LaunchPane
       label="Preview"
@@ -191,7 +194,12 @@ function FlowPreview({
           shown={shown}
           runFrom={
             flow !== null && (
-              <RunFrom flow={flow} from={from} onChange={onFrom} />
+              <RunFrom
+                flow={flow}
+                from={from}
+                start={start}
+                onChange={onFrom}
+              />
             )
           }
         />

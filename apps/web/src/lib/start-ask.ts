@@ -12,6 +12,10 @@ export function startRefOf(
   return repo?.startBranch?.ref ?? null;
 }
 
+export function startAskAt(startRef: string | null): StartAsk {
+  return { startRef, taskId: null };
+}
+
 export function startAskOf(repo: Pick<Repo, "startBranch"> | null): StartAsk {
-  return { startRef: startRefOf(repo), taskId: null };
+  return startAskAt(startRefOf(repo));
 }

@@ -8,10 +8,14 @@ import {
   DropdownMenuSubTrigger,
 } from "~/components/ui/dropdown-menu";
 import { BranchList } from "~/features/new-task/components/branch-list";
-import type { StartFrom } from "~/features/new-task/hooks/use-start-branch";
+import {
+  type StartFrom,
+  useStartName,
+} from "~/features/new-task/hooks/use-start-branch";
 
 export function StartFromItem({ start }: { start: StartFrom }) {
   const close = useCloseChoiceMenu();
+  const name = useStartName(start);
   const [open, setOpen] = useState(false);
   return (
     <DropdownMenuSub open={open} onOpenChange={setOpen}>
@@ -26,7 +30,7 @@ export function StartFromItem({ start }: { start: StartFrom }) {
       >
         <span className="shrink-0">Start from</span>
         <span className="ml-auto min-w-0 truncate font-mono text-note-muted">
-          {start.name}
+          {name}
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>

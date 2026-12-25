@@ -17,7 +17,7 @@ import {
 import type { StartFrom } from "~/features/new-task/hooks/use-start-branch";
 import { formatCounted } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
-import { foundBranches } from "~/lib/start-branches";
+import { defaultOf, foundBranches } from "~/lib/start-branches";
 
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
@@ -34,10 +34,10 @@ function leavesToMenu(event: KeyboardEvent<HTMLInputElement>): boolean {
 }
 
 function markOf({ isDefault, checkedOut }: RepoBranch): string | null {
-  if (isDefault) {
-    return "Default";
-  }
-  return checkedOut ? "Checked out" : null;
+  const marks = [isDefault && "Default", checkedOut && "Checked out"].filter(
+    (mark) => mark !== false,
+  );
+  return marks.length === 0 ? null : marks.join(" · ");
 }
 
 function BranchOption({
@@ -92,7 +92,11 @@ function BranchNotes({
   hidden: number;
 }) {
   if (isPending) {
-    return <p className="px-3 pt-1 pb-3 text-note-muted">Loading branches…</p>;
+    return (
+      <p className="px-3 pt-1 pb-3 text-note-muted">
+        {MESSAGES["BRANCHES.LOADING"].text}
+      </p>
+    );
   }
   if (isError && data === undefined) {
     return (
@@ -115,7 +119,7 @@ function BranchNotes({
 }
 
 export function BranchList({
-  start: { repoId, ref: chosen, choose },
+  start: { repoId, chosen: kept, choose },
   onChosen,
 }: {
   start: StartFrom;
@@ -127,8 +131,10 @@ export function BranchList({
   const [pointed, setPointed] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const { groups, hidden } = foundBranches(read.data?.branches ?? [], typed);
-  const rows = groups.flatMap(({ branches }) => branches);
+  const branches = read.data?.branches ?? [];
+  const chosen = kept?.ref ?? defaultOf(branches)?.ref ?? null;
+  const { groups, hidden } = foundBranches(branches, typed);
+  const rows = groups.flatMap((group) => group.branches);
   const preferred = typed.trim() === "" ? chosen : null;
   const active =
     rows.find(({ ref }) => ref === pointed) ??
@@ -205,7 +211,7 @@ export function BranchList({
             event.preventDefault();
           }}
         >
-          {groups.map(({ label, branches }) => (
+          {groups.map(({ label, branches: listed }) => (
             <div
               key={label}
               role="group"
@@ -213,7 +219,7 @@ export function BranchList({
               className="not-first:mt-1.5"
             >
               <PickListLabel>{label}</PickListLabel>
-              {branches.map((branch) => (
+              {listed.map((branch) => (
                 <BranchOption
                   key={branch.ref}
                   id={optionIdOf(branch)}

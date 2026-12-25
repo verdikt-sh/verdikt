@@ -20,7 +20,7 @@ function names(branches: readonly RepoBranch[], typed: string): string[][] {
   );
 }
 
-it("puts the remote first, and the default branch first in its place", () => {
+it("puts the remote first, and the one marked Default first in its place", () => {
   expect(
     names(
       [

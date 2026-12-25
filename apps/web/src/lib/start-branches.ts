@@ -13,6 +13,10 @@ const PLACES = [
   { place: "local", label: "On this computer, committed work only" },
 ] as const;
 
+export function defaultOf(branches: readonly RepoBranch[]): RepoBranch | null {
+  return branches.find(({ isDefault }) => isDefault) ?? null;
+}
+
 export function foundBranches(
   branches: readonly RepoBranch[],
   typed: string,

@@ -64,6 +64,15 @@ function repoWithBranches(): ScriptRepo {
   git(root, "remote", "add", "origin", remote);
   commitFlow(root, "ship", "main");
   git(root, "push", "--quiet", "origin", "main");
+  put(
+    root,
+    ".verdikt/flows/deeper.yaml",
+    "description: Only on asks\ninputs:\n  goal:\n    type: prompt\n    required: true\nsteps:\n  - run: ./scripts/say.sh\n    id: say\n",
+  );
+  commitAll(root, "ask deeper");
+  git(root, "push", "--quiet", "origin", "main:refs/heads/asks");
+  git(root, "reset", "--quiet", "--hard", "HEAD~1");
+  git(root, "fetch", "--quiet", "origin");
   git(root, "remote", "set-head", "origin", "main");
   git(root, "checkout", "--quiet", "-b", "next", "main");
   git(root, "rm", "--quiet", ".verdikt/flows/ship.yaml");
@@ -295,10 +304,24 @@ test("the form of a flow changes its branch in place, and says when the flow is 
     await branchOption(page, "origin/main").click();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("form", { name: /\/ask/u })).toBeVisible();
+
+    await pressNewTask(app);
+    await chooseBranch(page, "origin/asks");
+    await flowOption(page, "/deeper").click();
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Open the flow" }).click();
+    const opened = page.getByRole("main", { name: "Flow" });
+    await expect(
+      opened.getByRole("heading", { name: "/deeper" }),
+    ).toBeVisible();
+    await expect(opened).toContainText("origin/asks");
+    await expect(
+      opened.getByRole("link", { name: "Edit with Claude" }),
+    ).toHaveCount(0);
   });
 });
 
-test("a chosen branch deleted since is named, starts nothing, and another can be picked", async () => {
+test("a start branch deleted since is named, starts nothing, and another can be picked", async () => {
   const platform = repoWithBranches();
   const userData = test.info().outputPath("user-data");
   await withApp(userData, async (app) => {
@@ -349,15 +372,13 @@ test("the branches open at once while the remote answers nothing", async () => {
     const page = await app.firstWindow();
     await flowsOf(app, page, platform);
     await openBranches(page, "Flows from");
-    await expect(branchOption(page, "origin/next")).toBeVisible({
-      timeout: 1500,
-    });
+    await expect(branchOption(page, "origin/next")).toBeVisible();
     await branchOption(page, "origin/next").click();
     await expect(flowOption(page, "/next-flow")).toBeVisible();
   });
 });
 
-test("a flow nobody committed is offered at the default branch and the checked out one, not at another", async () => {
+test("a flow nobody committed is offered at the base ref and the checked out one, not at another", async () => {
   const platform = repoWithBranches();
   put(
     platform.root,

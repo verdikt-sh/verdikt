@@ -188,13 +188,25 @@ export class GitBaseClient {
     });
     const [commonDir, commit] = succeeded(ran) ? lines(ran) : [];
     if (commonDir === undefined || commit === undefined) {
-      return null;
+      return this.missing({ git, root, ref });
     }
     return {
       name: shortNameOf(ref),
       commit,
       refFile: join(commonDir, ref),
     };
+  }
+
+  private async missing({ git, root, ref }: GitRefInput): Promise<null> {
+    const ran = await this.reads.read({
+      git,
+      args: ["for-each-ref", "--format=%(refname)", ref],
+      cwd: root,
+    });
+    if (!succeeded(ran) || lines(ran).includes(ref)) {
+      throw unreadError("git could not read the commit of a branch", ran);
+    }
+    return null;
   }
 
   private async originBranches(

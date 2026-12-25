@@ -8,6 +8,7 @@ import type { StartAsk } from "~/lib/start-ask";
 export type PickedVersion = {
   flow: FlowDetail | null;
   from: LaunchFrom;
+  start: StartAsk;
   choose: (from: LaunchFrom) => void;
 };
 
@@ -23,6 +24,7 @@ export function useFlowVersion(
   return {
     flow,
     from: flow !== null && chosen?.id === id ? chosen.from : "base",
+    start,
     choose: (from) => {
       setChosen(id === null ? null : { id, from });
     },

@@ -67,7 +67,7 @@ export function FlowsFromMenu({
     <ChoiceMenu
       label="Flows from"
       focusOnceChosen={filter}
-      detail={start?.other ?? null}
+      detail={start?.chosen?.name ?? null}
       submenu={start === null ? null : <StartFromItem start={start} />}
       icon={<Icon aria-hidden="true" />}
       placeholder={

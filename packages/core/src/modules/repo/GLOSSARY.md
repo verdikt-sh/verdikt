@@ -25,7 +25,7 @@ The repository a repo's `origin` points to, the same for every clone of that rep
 _Avoid_: remote URL, origin URL, upstream
 
 **Base ref**:
-The remote branch a repo's work starts from unless the user chose another **Start branch**, the one `origin/HEAD` points to or else `origin/main`, then `origin/master` (ADR-0190, ADR-0253). The Flows page reads project flows and project skills at its commit.
+The remote branch a repo's work starts from unless the user chose another **Start branch**: the one `origin/HEAD` points to, or else `origin/main`, then `origin/master` (ADR-0190, ADR-0253).
 _Avoid_: default branch, main branch
 
 **Start branch**:

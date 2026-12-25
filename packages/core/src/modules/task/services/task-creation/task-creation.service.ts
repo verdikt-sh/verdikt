@@ -347,7 +347,10 @@ export class TaskCreationService {
         repoName: repo.name,
         title: task.title,
         prompt: prompt ?? task.title,
-        startRef: written === null ? repo.startRef : written.startRef,
+        startRef:
+          written === null
+            ? repo.startRef
+            : await this.repos.startRefOf(repo, { startRef: null, taskId }),
         brought: await this.flows.broughtOf(taskId),
       },
     };

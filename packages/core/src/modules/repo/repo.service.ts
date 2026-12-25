@@ -154,13 +154,7 @@ export class RepoService implements OnApplicationBootstrap {
       return startRef;
     }
     const { startRef: started } = await this.worktrees.startOf(taskId);
-    const found =
-      started === null
-        ? null
-        : await this.unlessGitFails(
-            "the branch a task started from could not be read",
-            () => this.git.refAt(root, started),
-          );
+    const found = started === null ? null : await this.git.refAt(root, started);
     return found === null ? null : started;
   }
 

@@ -52,7 +52,7 @@ export function RepositoryMenu({
       }))}
       chosen={chosen}
       onChoose={onChoose}
-      detail={start?.other ?? null}
+      detail={start?.chosen?.name ?? null}
       submenu={start === null ? null : <StartFromItem start={start} />}
       {...(opened !== undefined && { opened })}
       extras={[

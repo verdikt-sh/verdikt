@@ -163,9 +163,8 @@ export function AgainComparedWith({
   from: LaunchFrom | null;
   onChange: (from: LaunchFrom) => void;
 }) {
-  const { flow } = useFlow(view.flowId, {
-    start: { startRef: null, taskId: view.taskId },
-  });
+  const start = { startRef: null, taskId: view.taskId };
+  const { flow } = useFlow(view.flowId, { start });
   if (view.flowGone) return null;
   return (
     <div className="flex flex-col gap-1.5">
@@ -174,7 +173,12 @@ export function AgainComparedWith({
         <span className="font-mono">{comparedVersionOf(view)}</span>
       </p>
       {flow === null ? null : (
-        <RunFrom flow={flow} from={from ?? view.from} onChange={onChange} />
+        <RunFrom
+          flow={flow}
+          from={from ?? view.from}
+          start={start}
+          onChange={onChange}
+        />
       )}
     </div>
   );

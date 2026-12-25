@@ -3,6 +3,7 @@ export type RepoCode =
   | "REPO.NOT_DISCONNECTED"
   | "REPO.BRANCH_NOT_CHOSEN"
   | "REPO.NAMED_BRANCH_GONE"
+  | "BRANCHES.LOADING"
   | "BRANCHES.NOT_LOADED"
   | "REPOS.LOADING"
   | "REPOS.NOT_LOADED";
@@ -16,6 +17,7 @@ export const REPO_MESSAGES = {
   "REPO.NAMED_BRANCH_GONE": {
     text: "{branch} no longer exists. Pick another branch under Start from.",
   },
+  "BRANCHES.LOADING": { text: "Loading branches…" },
   "BRANCHES.NOT_LOADED": { text: "The branches could not be loaded." },
   "REPOS.LOADING": { text: "Loading repositories…" },
   "REPOS.NOT_LOADED": {
