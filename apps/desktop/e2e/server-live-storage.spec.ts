@@ -25,7 +25,6 @@ import {
 } from "./reader-screen.js";
 import {
   connectTo,
-  ORGANIZATION,
   type RealServer,
   useRealPostgres,
   withRealServer,
@@ -33,7 +32,7 @@ import {
 import {
   openApp,
   openOrganization,
-  openSpaceMenu,
+  insightsRow,
   organizationCard,
 } from "./server-screen.js";
 import { openSessionView, sessionRow } from "./session-screen.js";
@@ -158,8 +157,7 @@ async function stopKeeping(
 }
 
 async function openStorage(page: Page): Promise<void> {
-  const menu = await openSpaceMenu(page, ORGANIZATION);
-  await menu.getByRole("menuitem", { name: /^Insights/u }).click();
+  await insightsRow(page).click();
   await page
     .getByRole("main", { name: "Insights" })
     .getByRole("tab", { name: "Storage" })

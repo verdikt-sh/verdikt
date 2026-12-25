@@ -1,8 +1,8 @@
 import type { SyncStatus } from "@repo/sdk";
 
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
+import { useExportRunning } from "~/api/export.mutations";
 import { useServer } from "~/api/server.queries";
-import { useStorageStatus } from "~/api/storage-status.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -11,11 +11,9 @@ import {
   type SidebarFooterStatus,
 } from "~/features/sidebar/components/sidebar-footer";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
-import { useExport } from "~/hooks/use-export";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
-import { readsInsights } from "~/lib/insights-access";
 import { askProblemReport } from "~/lib/problem-report-ask";
 
 const SYNCING: SidebarFooterStatus = { state: "syncing" };
@@ -48,10 +46,9 @@ function useUnreadSpaces(): ReadonlySet<string | null> {
 export function SidebarFooterContainer() {
   const space = useCurrentOrganisation();
   const connections = useServer().data?.connections;
-  const storage = useStorageStatus(space.current);
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
-  const work = useExport();
+  const exporting = useExportRunning();
   const status = useSyncStatus(footerStatus).data ?? null;
   const offline = useShownUnreachable(
     status?.state === "offline" ? "unreachable" : "reachable",
@@ -64,12 +61,7 @@ export function SidebarFooterContainer() {
   }
   if (connections.length === 0) {
     return (
-      <SidebarFooter
-        mode="solo"
-        onReport={reportFrom}
-        exporting={work.pending}
-        onExport={work.run}
-      />
+      <SidebarFooter mode="solo" onReport={reportFrom} exporting={exporting} />
     );
   }
   const shown = connections.find(({ orgId }) => orgId === space.current);
@@ -90,8 +82,6 @@ export function SidebarFooterContainer() {
               orgId: shown.orgId,
               name: shown.organisation.name,
               server: shown.server.host,
-              readsInsights: readsInsights(shown),
-              storageAlert: storage?.runningOut === true,
               status: shownStatus,
             }
       }

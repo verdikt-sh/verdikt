@@ -355,7 +355,13 @@ function inPersonalWithNorthwind(): void {
 
 function connected(shown: string | null): void {
   host.server.mockResolvedValue({
-    connections: [{ orgId: NORTHWIND, organisation: { name: "Northwind" } }],
+    connections: [
+      {
+        orgId: NORTHWIND,
+        organisation: { name: "Northwind" },
+        account: { role: "admin" },
+      },
+    ],
     shown,
   });
 }

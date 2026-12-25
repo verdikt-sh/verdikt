@@ -23,6 +23,7 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
+import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
   heldRowKey,
@@ -281,6 +282,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     if (target !== null) runRowAction(target, "mark-unread");
   };
 
+  const insights = useInsightsEntry();
+
   useSelectedSessionKeptAwake(rows.find((row) => row.key === selected));
 
   return (
@@ -288,6 +291,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       <SidebarNav
         newTaskDisabledReason={agentLaunchBlock}
         showBoard={space !== null}
+        insights={insights}
       />
       {rows.length > 0 ? (
         <TaskTree
