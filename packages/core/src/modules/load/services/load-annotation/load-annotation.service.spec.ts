@@ -226,6 +226,7 @@ describe("LoadAnnotationService", () => {
         placed("gone", "repo-1"),
         placed("other", "repo-2"),
       ],
+      lanes: [],
       sessionTask: new Map(),
       appRootPid: LOAD_APP_ROOT,
     };
@@ -261,6 +262,7 @@ describe("LoadAnnotationService", () => {
   it("asks once what the sessions of every task that is on play, and nothing of a task that is off", async () => {
     bed.context.current = {
       tasks: [placed("a", "repo-1"), placed("b", "repo-2")],
+      lanes: [],
       sessionTask: new Map([
         ["session-a", "a"],
         ["session-off", "off"],

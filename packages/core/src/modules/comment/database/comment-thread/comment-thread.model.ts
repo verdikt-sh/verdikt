@@ -236,6 +236,19 @@ export function liveThreadEntry(
 
 type ThreadPlace = Pick<Selectable<CommentThreadTable>, "task_id" | "org_id">;
 
+export function placesOfComments(
+  eb: ExpressionBuilder<CommentTables, never>,
+): SelectQueryBuilder<
+  CommentTables,
+  "comment" | "comment_thread",
+  ThreadPlace
+> {
+  return eb
+    .selectFrom("comment")
+    .innerJoin("comment_thread", "comment_thread.id", "comment.thread_id")
+    .select(["comment_thread.task_id", "comment.org_id"]);
+}
+
 export function tasksToMove(
   tasks: readonly TaskWriter[],
   placed: readonly ThreadPlace[],

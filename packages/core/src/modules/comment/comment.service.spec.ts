@@ -561,6 +561,7 @@ function pageOf(size: number): RemoteCommentRows {
     orgId: "org",
     owner: "someone",
     reached: 0,
+    cursor: 0,
     threads: indexes.map((index) =>
       pulledThread({ threadId: id(100 + index), taskId: COMMENT_TASK_ID }),
     ),
