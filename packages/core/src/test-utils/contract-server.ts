@@ -114,9 +114,6 @@ function routerOf(api: ServerApiPort) {
               ? {}
               : { id: identity.organisationId }),
             name: identity.organisation,
-            ...(identity.pluginRepository === null
-              ? {}
-              : { pluginRepository: identity.pluginRepository }),
             ...(identity.documents === null
               ? {}
               : {

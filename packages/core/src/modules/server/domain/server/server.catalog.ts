@@ -37,8 +37,11 @@ const documentSettingsSchema = z.object({
 
 const organisationSessionSchema = judgedSessionSchema.extend({
   organisationId: z.string().nullable(),
-  pluginRepository: z.string().nullable(),
   memberId: z.string().nullable(),
+});
+
+const pluginSessionSchema = organisationSessionSchema.extend({
+  pluginRepository: z.string().nullable(),
 });
 
 export const SESSION_JSON = versionedJson(keptSessionSchema)
@@ -46,18 +49,16 @@ export const SESSION_JSON = versionedJson(keptSessionSchema)
     ...session,
     incompatibility: null,
   }))
-  .nextVersion(
-    judgedSessionSchema.extend({
-      organisationId: z.string().nullable(),
-      memberId: z.string().nullable(),
-    }),
-    (session) => ({ ...session, organisationId: null, memberId: null }),
-  )
   .nextVersion(organisationSessionSchema, (session) => ({
+    ...session,
+    organisationId: null,
+    memberId: null,
+  }))
+  .nextVersion(pluginSessionSchema, (session) => ({
     ...session,
     pluginRepository: null,
   }))
-  .nextVersion(z.record(z.string(), organisationSessionSchema), (session) =>
+  .nextVersion(z.record(z.string(), pluginSessionSchema), (session) =>
     session.organisationId === null
       ? {}
       : { [session.organisationId]: session },
@@ -65,7 +66,7 @@ export const SESSION_JSON = versionedJson(keptSessionSchema)
   .nextVersion(
     z.record(
       z.string(),
-      organisationSessionSchema.extend({
+      pluginSessionSchema.extend({
         documents: documentSettingsSchema.nullable(),
       }),
     ),
@@ -76,12 +77,28 @@ export const SESSION_JSON = versionedJson(keptSessionSchema)
           { ...session, documents: null },
         ]),
       ),
+  )
+  .nextVersion(
+    z.record(
+      z.string(),
+      organisationSessionSchema.extend({
+        documents: documentSettingsSchema.nullable(),
+      }),
+    ),
+    (sessions) =>
+      Object.fromEntries(
+        Object.entries(sessions).map(
+          ([orgId, { pluginRepository: _pluginRepository, ...session }]) => [
+            orgId,
+            session,
+          ],
+        ),
+      ),
   );
 
 const IDENTITY_FIELDS = [
   "organisation",
   "organisationId",
-  "pluginRepository",
   "memberId",
   "email",
   "role",

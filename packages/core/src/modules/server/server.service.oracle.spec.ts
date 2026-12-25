@@ -594,7 +594,6 @@ class ScriptedServers extends FakeServerApiAdapter {
     return this.authorised(session, {
       organisation: nameOf(org, server.names),
       organisationId: ORGS[org] ?? null,
-      pluginRepository: null,
       memberId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
       email: "alex@example.com",
       role: "member",

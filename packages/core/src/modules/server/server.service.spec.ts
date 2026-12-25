@@ -699,7 +699,6 @@ describe("ServerService", () => {
         value: {
           organisation: "Northwind",
           organisationId: ORG,
-          pluginRepository: null,
           documents: null,
           memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",
@@ -1077,31 +1076,6 @@ describe("ServerService", () => {
     await expect(service.membership(ORG)).resolves.toEqual(membership);
   });
 
-  it("learns at the next check that the server now publishes an organisation plugin repository", async () => {
-    await script();
-    await (await boot()).service.connect(CONNECT_INPUT);
-    await script({ pluginRepository: "northwind/agent-skills" });
-    const { service } = await boot();
-    await expect(
-      service.connection(ORG).then(sessionOf),
-    ).resolves.toMatchObject({
-      pluginRepository: null,
-    });
-
-    await service.check(ORG);
-
-    await expect(
-      service.connection(ORG).then(sessionOf),
-    ).resolves.toMatchObject({
-      pluginRepository: "northwind/agent-skills",
-    });
-    await expect(
-      (await boot()).service.connection(ORG).then(sessionOf),
-    ).resolves.toMatchObject({
-      pluginRepository: "northwind/agent-skills",
-    });
-  });
-
   describe("an answer that comes back after the session changed", () => {
     it("leaves the new session in the keychain when the old check is told it is no longer authorized", async () => {
       const { service, inFlight, answer } = await revokedThenReconnectedWhile(
@@ -1132,7 +1106,6 @@ describe("ServerService", () => {
         value: {
           organisation: "Northwind",
           organisationId: ORG,
-          pluginRepository: null,
           documents: null,
           memberId: memberIdOf("alex@northwind.dev"),
           email: "alex@northwind.dev",

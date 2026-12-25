@@ -59,7 +59,6 @@ const CONNECTION: ServerConnection = {
     organisationId: "org-1",
     memberId: "member-1",
     role: "member",
-    pluginRepository: null,
     documents: null,
   },
   link: "unreachable",
