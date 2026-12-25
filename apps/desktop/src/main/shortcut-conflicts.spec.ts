@@ -777,6 +777,10 @@ describe.each(PLATFORM_CASES)(
         ) === index,
     );
 
+    const pressesOfOthers = everyLayout.filter((press) =>
+      shortcutsMatching(press, defaults).some((id) => id !== "command-menu"),
+    );
+
     function recordable(characters: Characters): Press[] {
       return everyPress(characters, main).filter(
         (press) =>
@@ -840,7 +844,7 @@ describe.each(PLATFORM_CASES)(
             { press: recorded, characters },
             platform,
           );
-          for (const press of everyLayout) {
+          for (const press of pressesOfOthers) {
             const matching = shortcutsMatching(press, keymap);
             if (matching.length > 1) {
               shared.push(JSON.stringify([recorded, press, matching]));
