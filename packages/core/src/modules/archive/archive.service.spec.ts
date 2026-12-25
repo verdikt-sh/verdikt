@@ -486,10 +486,7 @@ describe("ArchiveService", () => {
     await boot();
     await readyTask();
     const worktrees = bed.module.get(WorktreeService);
-    vi.spyOn(worktrees, "lanesOfTask")
-      .mockResolvedValueOnce([LANE])
-      .mockResolvedValueOnce([LANE])
-      .mockResolvedValue([]);
+    const lanes = vi.spyOn(worktrees, "lanesOfTask").mockResolvedValue([LANE]);
     const removed = vi.spyOn(worktrees, "remove");
 
     await archive();
@@ -500,6 +497,7 @@ describe("ArchiveService", () => {
       failure: "lanes",
       step: "removal",
     });
+    lanes.mockResolvedValue([]);
 
     await bed.module.get(ArchiveRunService).resume(
       (await bed.runs.getById(TASK)) ??

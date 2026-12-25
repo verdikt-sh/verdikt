@@ -179,6 +179,9 @@ export class ScriptRunAggregate extends Entity<ScriptRunProps> {
     log = null,
     at,
   }: FailScriptRunInput): void {
+    if (this.props.status !== "running") {
+      this.reset("failed", at);
+    }
     this.props.status = "failed";
     this.props.failure = failure;
     this.props.exitCode = exitCode;

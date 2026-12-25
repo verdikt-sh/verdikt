@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  ProcessIntent,
   ProcessRegistryState,
   RegisteredProcess,
   SuspectProcess,
@@ -17,7 +18,11 @@ import { ProcessReaperService } from "@repo/core/modules/process/services/proces
 
 @Injectable()
 export class ProcessLeftoverService {
-  private kept: CleanupResult = { unconfirmed: [], suspects: [] };
+  private kept: CleanupResult = {
+    unconfirmed: [],
+    intents: [],
+    suspects: [],
+  };
 
   public constructor(
     private readonly cleanup: ProcessCleanupService,
@@ -31,8 +36,20 @@ export class ProcessLeftoverService {
     return this.kept.unconfirmed;
   }
 
+  public get intents(): readonly ProcessIntent[] {
+    return this.kept.intents;
+  }
+
   public get suspects(): readonly SuspectProcess[] {
     return this.kept.suspects;
+  }
+
+  public get unfinished(): readonly (
+    | RegisteredProcess
+    | ProcessIntent
+    | SuspectProcess
+  )[] {
+    return [...this.processes, ...this.intents, ...this.suspects];
   }
 
   public has(id: string): boolean {
@@ -47,7 +64,7 @@ export class ProcessLeftoverService {
     { processes, intents, suspects }: ProcessRegistryState,
     isStopping: () => boolean,
   ): Promise<boolean> {
-    this.kept = { unconfirmed: processes, suspects };
+    this.kept = { unconfirmed: processes, intents, suspects };
     const result = await this.cleanup.clean({
       processes,
       intents,
@@ -65,13 +82,14 @@ export class ProcessLeftoverService {
     const isIn = ({ cwd }: { cwd: string }): boolean =>
       this.launcher.isInside(cwd, folders);
     const processes = this.processes.filter(isIn);
+    const intents = this.intents.filter(isIn);
     const suspects = this.suspects.filter(isIn);
-    if (processes.length + suspects.length === 0) {
+    if (processes.length + intents.length + suspects.length === 0) {
       return false;
     }
     const still = await this.cleanup.clean({
       processes,
-      intents: [],
+      intents,
       suspects,
       reap: this.reaper.optionsOf(this.timings.cleanupGraceMs),
     });
@@ -79,6 +97,10 @@ export class ProcessLeftoverService {
       unconfirmed: [
         ...this.processes.filter((entry) => !processes.includes(entry)),
         ...still.unconfirmed,
+      ],
+      intents: [
+        ...this.intents.filter((entry) => !intents.includes(entry)),
+        ...still.intents,
       ],
       suspects: [
         ...this.suspects.filter((entry) => !suspects.includes(entry)),

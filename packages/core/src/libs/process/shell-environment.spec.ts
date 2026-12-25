@@ -41,6 +41,18 @@ describe("cleanLaunchEnvironment", () => {
   });
 });
 
+it.each([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_PREFIX",
+])("never lets %s point git at the repo that launched the app", (name) => {
+  expect(cleanLaunchEnvironment({ [name]: "/other/.git" })).toEqual({});
+});
+
 describe("withoutAgentSession", () => {
   it("drops the markers of a parent session", () => {
     expect(
@@ -93,5 +105,24 @@ describe("cleanShellEnvironment", () => {
         (path) => path === "/file",
       ).PATH,
     ).toBe("/ok");
+  });
+
+  it("drops what belongs to the shell that was read, and what names a process of Verdikt", () => {
+    expect(
+      cleanShellEnvironment(
+        {
+          SHLVL: "2",
+          PWD: "/",
+          OLDPWD: "/",
+          _: "/usr/bin/env",
+          XDG_RUNTIME_DIR: "/run/user/0",
+          DISABLE_AUTO_UPDATE: "true",
+          VERDIKT_PROCESS_ID: "another",
+          ELECTRON_RUN_AS_NODE: "1",
+          EDITOR: "vim",
+        },
+        noFile,
+      ),
+    ).toEqual({ EDITOR: "vim" });
   });
 });

@@ -119,6 +119,7 @@ export type Spawner<T extends SpawnedProcess> = (
 ) => Promise<T>;
 
 export interface ProcessRecord extends RegisteredProcess {
+  groups: number[];
   rootExited: boolean;
   beforeStop: (() => Promise<void>) | null;
   reaping: Promise<ReapOutcome> | null;

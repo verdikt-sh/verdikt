@@ -95,6 +95,39 @@ describe("ShellEnvironmentService", () => {
     },
   );
 
+  it("starts the read as the host starts, before anyone asks", () => {
+    port.results.push(deferred().promise);
+
+    service().onApplicationBootstrap();
+
+    expect(port.reads.map((read) => read.mode)).toEqual(["interactive"]);
+  });
+
+  it("starts the read for whoever asks its state first", () => {
+    port.results.push(deferred().promise);
+
+    expect(service().state().status).toBe("reading");
+    expect(port.reads).toHaveLength(1);
+  });
+
+  it("does not make agents wait during a retry once an answer is known", async () => {
+    port.results.push(
+      Promise.resolve({ ok: true, env: { PATH: "/first/bin" } }),
+    );
+    const target = service();
+    await target.whenUsable();
+    const answer = deferred();
+    port.results.push(answer.promise);
+
+    const retrying = target.retry();
+    await target.whenUsable();
+
+    expect(target.state().status).toBe("reading");
+    expect(target.agentEnvironment({}).PATH).toContain("/first/bin");
+    answer.resolve(TIMED_OUT);
+    await retrying;
+  });
+
   it("makes agents wait for the first read", async () => {
     const answer = deferred();
     port.results.push(answer.promise);
@@ -262,6 +295,27 @@ describe("ShellEnvironmentService", () => {
   });
 
   describe("stopping", () => {
+    it("is over only once the shell being read is gone", async () => {
+      const gone = deferred();
+      const target = service({
+        target: {
+          context: () => port.context(),
+          read: () => gone.promise,
+          runnable: () => Promise.resolve(false),
+        },
+      });
+      target.onApplicationBootstrap();
+      const ended: string[] = [];
+
+      const stopping = target.stop().then(() => ended.push("stop"));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(ended).toEqual([]);
+
+      gone.resolve({ ok: false, reason: "stopped", detail: "", stderr: "" });
+      await stopping;
+      expect(ended).toEqual(["stop"]);
+    });
+
     it("cancels the read, frees waiting agents and does not read again", async () => {
       port.results.push(deferred().promise);
       const target = service();

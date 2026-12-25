@@ -165,7 +165,7 @@ export class NodeShellEnvironmentAdapter implements ShellEnvironmentPort {
     child.stdout.destroy();
     child.stderr.destroy();
     child.unref();
-    if (result.ok && !run.hasExited && child.pid !== undefined) {
+    if (!run.hasExited && child.pid !== undefined) {
       const { pid } = child;
       setTimeout(() => {
         if (!run.hasExited) sendSignal({ pid }, "SIGKILL");

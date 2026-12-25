@@ -7,6 +7,7 @@ const PS_ARGS = ["-A", "-o", "pid=,ppid=,pgid=,stat=,lstart="];
 const PS_ROW =
   /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})\s*$/;
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const TIMEOUT_MS = 5000;
 
 export class PsProcessTableClient {
   public read(): Promise<ProcessRow[]> {
@@ -17,6 +18,8 @@ export class PsProcessTableClient {
         {
           encoding: "utf8",
           maxBuffer: MAX_OUTPUT_BYTES,
+          timeout: TIMEOUT_MS,
+          killSignal: "SIGKILL",
           env: { LC_ALL: "C", TZ: "UTC" },
         },
         (error, stdout) => {

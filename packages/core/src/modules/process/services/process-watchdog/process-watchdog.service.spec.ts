@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const RESTART_MS = 1000;
 const options = { trees: () => [], restartMs: RESTART_MS };
 
+const TREE = { root: { pid: 5000, startedAtSeconds: 1 }, members: [] };
+
 function serviceOn(port: WatchdogPort): {
   service: ProcessWatchdogService;
   logger: FakeLoggerAdapter;
@@ -53,6 +55,22 @@ describe("ProcessWatchdogService", () => {
     vi.advanceTimersByTime(RESTART_MS);
 
     expect(port.starts).toBe(1);
+  });
+
+  it("gives the trees on record to the watchdog it starts, then every new list, and none while there is no watchdog", () => {
+    const port = new FakeWatchdogAdapter();
+    const { service } = serviceOn(port);
+    service.send([TREE]);
+
+    service.ensureRunning({ ...options, trees: () => [TREE] });
+    expect(port.lastTrees).toEqual([TREE]);
+
+    service.send([]);
+    expect(port.lastTrees).toEqual([]);
+
+    port.die();
+    service.send([TREE]);
+    expect(port.lastTrees).toEqual([]);
   });
 
   it("ignores the exit of a watchdog it already replaced", () => {

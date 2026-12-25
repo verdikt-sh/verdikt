@@ -31,6 +31,10 @@ function signalsOf(port: FakeProcessAdapter): string[] {
   );
 }
 
+function reaperOf(port: FakeProcessAdapter): ProcessReaperService {
+  return new ProcessReaperService(port, DEFAULT_PROCESS_TIMINGS);
+}
+
 describe("ProcessReaperService", () => {
   it("hangs up the whole tree first, and stops there when the tree obeys", async () => {
     const { port, tree } = started();
@@ -98,6 +102,136 @@ describe("ProcessReaperService", () => {
       "SIGTERM group 7000",
       "SIGKILL group 7000",
     ]);
+  });
+
+  it("does not kill a process that ends within its grace", async () => {
+    const { port, tree } = started();
+    port.stubborn.add(7000);
+    port.remove(7001);
+    setTimeout(() => {
+      port.remove(7000);
+    }, 10);
+
+    const { outcome } = await reaperOf(port).reap(tree, {
+      ...NOT_HANGING_UP,
+      graceMs: 5000,
+    });
+
+    expect(outcome).toBe("killed");
+    expect(signalsOf(port)).toEqual(["SIGTERM group 7000"]);
+  });
+
+  it("kills the only process left once its grace is over, and not before", async () => {
+    const { port, tree } = started();
+    port.stubborn.add(7001);
+    const startedAt = performance.now();
+    const killedAfter: number[] = [];
+    const signal = port.signal.bind(port);
+    port.signal = (target, sent) => {
+      if (sent === "SIGKILL") killedAfter.push(performance.now() - startedAt);
+      return signal(target, sent);
+    };
+
+    const { outcome } = await reaperOf(port).reap(tree, HANGING_UP);
+
+    expect(outcome).toBe("killed");
+    expect(signalsOf(port)).toEqual([
+      "SIGHUP group 7000",
+      "SIGTERM group 7000",
+      "SIGKILL group 7000",
+    ]);
+    expect(killedAfter[0]).toBeGreaterThanOrEqual(
+      TIMES.graceMs + (HANGING_UP.hangupMs ?? 0),
+    );
+  });
+
+  it("gives back a tree it could not confirm gone, with every process it found", async () => {
+    const { port, tree } = started();
+    port.unkillable.add(7000);
+    port.unkillable.add(7001);
+
+    await expect(
+      reaperOf(port).reap({ root: tree.root, members: [] }, NOT_HANGING_UP),
+    ).resolves.toEqual({ outcome: "unconfirmed", tree });
+  });
+
+  it.each([
+    { title: "after the first read", reads: 1, options: NOT_HANGING_UP },
+    { title: "during the hang-up", reads: 2, options: HANGING_UP },
+  ])(
+    "confirms nothing when the table goes away $title, and gives back what it found",
+    async ({ reads, options }) => {
+      const { port, tree } = started();
+      port.unkillable.add(7000);
+      port.unkillable.add(7001);
+      const readTable = port.readTable.bind(port);
+      let left = reads;
+      port.readTable = () => {
+        left -= 1;
+        return left < 0 ? Promise.reject(new Error("no table")) : readTable();
+      };
+
+      await expect(
+        reaperOf(port).reap({ root: tree.root, members: [] }, options),
+      ).resolves.toEqual({ outcome: "unconfirmed", tree });
+    },
+  );
+
+  it.each(["SIGHUP", "SIGTERM", "SIGKILL"])(
+    "gives back a child born after %s, even when the table goes away at the next step",
+    async (last) => {
+      const { port, tree } = started();
+      for (const pid of [7000, 7001, 7002]) port.unkillable.add(pid);
+      const signal = port.signal.bind(port);
+      let isBorn = false;
+      port.signal = (target, sent) => {
+        if (isBorn) port.tableFailure = "no table";
+        if (sent === last && !isBorn) {
+          port.addRow({ pid: 7002, ppid: 7000, pgid: 7002 });
+          isBorn = true;
+        }
+        return signal(target, sent);
+      };
+
+      const { outcome, tree: left } = await reaperOf(port).reap(
+        tree,
+        HANGING_UP,
+      );
+
+      expect(outcome).toBe("unconfirmed");
+      expect(left.members.map((member) => member.pid)).toEqual([7001, 7002]);
+    },
+  );
+
+  it("stops what a process leaves in its group as it obeys, but not a group another program took", async () => {
+    const { port, tree } = started();
+    port.remove(7001);
+    const signal = port.signal.bind(port);
+    port.signal = (target, sent) => {
+      const outcome = signal(target, sent);
+      if (port.signals.length === 1) {
+        port.addRow({ pid: 7002, ppid: 1, pgid: 7000 });
+      }
+      if (port.signals.length === 2) {
+        port.addRow({ pid: 7000, startedAtSeconds: port.now + 1 });
+        port.addRow({
+          pid: 7003,
+          ppid: 7000,
+          pgid: 7000,
+          startedAtSeconds: port.now + 1,
+        });
+      }
+      return outcome;
+    };
+
+    const { outcome } = await reaperOf(port).reap(tree, NOT_HANGING_UP);
+
+    expect(outcome).toBe("killed");
+    expect(signalsOf(port)).toEqual([
+      "SIGTERM group 7000",
+      "SIGKILL group 7000",
+    ]);
+    expect(port.rows.map((row) => row.pid)).toEqual([4242, 7000, 7003]);
   });
 
   it("signals nothing of a pid whose start time changed", async () => {

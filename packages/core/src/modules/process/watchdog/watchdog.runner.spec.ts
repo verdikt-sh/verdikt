@@ -49,6 +49,7 @@ function harness({
   const input = new PassThrough();
   const logs: string[] = [];
   const exited = Promise.withResolvers<number>();
+  const afterSignals = new Map<number, () => void>();
   let parent = 77;
   let failuresLeft = tableFailures;
   const runner = new WatchdogRunner(
@@ -60,7 +61,11 @@ function harness({
         }
         return fake.readTable();
       },
-      signal: (target, signal) => fake.signal(target, signal),
+      signal: (target, signal) => {
+        const outcome = fake.signal(target, signal);
+        afterSignals.get(fake.signals.length)?.();
+        return outcome;
+      },
       selfPid: () => fake.selfPid(),
     },
     {
@@ -85,6 +90,13 @@ function harness({
     exited: exited.promise,
     table: () => fake.rows,
     self: fake.selfPid(),
+    add: (added: RowInput) => fake.addRow(added),
+    remove: (pid: number) => {
+      fake.remove(pid);
+    },
+    afterSignal: (count: number, act: () => void) => {
+      afterSignals.set(count, act);
+    },
     loseParent() {
       parent = 1;
     },
@@ -168,6 +180,93 @@ describe("WatchdogRunner", () => {
     await test.exited;
 
     expect(test.sent).toEqual([]);
+  });
+
+  it("reads a list that arrives in pieces", async () => {
+    const test = harness({ rows: [row(10)] });
+    const message = `${JSON.stringify({ trees: [tree(10)] })}\n`;
+    test.input.write(message.slice(0, 20));
+    test.input.write(message.slice(20));
+
+    test.input.end();
+    await test.exited;
+
+    expect(test.logs.filter((line) => line.includes("unreadable"))).toEqual([]);
+    expect(test.sent).toEqual([{ target: { pgid: 10 }, signal: "SIGTERM" }]);
+  });
+
+  it("also stops them when the link breaks without ending", async () => {
+    const test = harness({ rows: [row(10)] });
+    test.send([tree(10)]);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    test.input.destroy(new Error("broken pipe"));
+
+    await expect(test.exited).resolves.toBe(0);
+    expect(test.table().map((entry) => entry.pid)).toEqual([test.self]);
+  });
+
+  it("does not kill a process that ends within its grace", async () => {
+    const test = harness({ rows: [row(10)], stubborn: [10] });
+    test.send([tree(10)]);
+    setTimeout(() => {
+      test.remove(10);
+    }, 12);
+
+    test.input.end();
+
+    await expect(test.exited).resolves.toBe(0);
+    expect(test.sent.map((entry) => entry.signal)).toEqual(["SIGTERM"]);
+  });
+
+  it("kills a child it found under a root that obeyed", async () => {
+    const test = harness({
+      rows: [row(10), row(11, { ppid: 10, pgid: 11 })],
+      stubborn: [11],
+    });
+    test.send([tree(10)]);
+
+    test.input.end();
+    await test.exited;
+
+    expect(test.table().map((entry) => entry.pid)).toEqual([test.self]);
+    expect(test.logs).toEqual(["link closed: stopping 1 process trees"]);
+  });
+
+  it("stops what a root leaves in its group as it obeys", async () => {
+    const test = harness({ rows: [row(10)] });
+    test.send([tree(10)]);
+    test.afterSignal(1, () => {
+      test.add(row(12, { ppid: 1, pgid: 10 }));
+    });
+
+    test.input.end();
+    await test.exited;
+
+    expect(test.table().map((entry) => entry.pid)).toEqual([test.self]);
+  });
+
+  it.each([
+    "null",
+    "7",
+    "{}",
+    '{"trees":7}',
+    '{"trees":[null]}',
+    '{"trees":[{"root":null,"members":[]}]}',
+    '{"trees":[{"root":{"pid":10},"members":[]}]}',
+    '{"trees":[{"root":{"startedAtSeconds":100},"members":[]}]}',
+    '{"trees":[{"root":{"pid":10,"startedAtSeconds":100}}]}',
+    '{"trees":[{"root":{"pid":10,"startedAtSeconds":100},"members":[7]}]}',
+    '{"trees":[{"root":{"pid":20,"startedAtSeconds":100},"members":[]},{}]}',
+  ])("keeps the previous list over %s", async (line) => {
+    const test = harness({ rows: [row(10), row(20)] });
+    test.send([tree(10)]);
+    test.input.write(`${line}\n`);
+
+    test.input.end();
+
+    await expect(test.exited).resolves.toBe(0);
+    expect(test.sent).toEqual([{ target: { pgid: 10 }, signal: "SIGTERM" }]);
   });
 
   it("ignores a message it cannot read and keeps the previous list", async () => {

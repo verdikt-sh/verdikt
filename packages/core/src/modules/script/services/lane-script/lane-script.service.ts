@@ -13,6 +13,7 @@ import type { ScriptName } from "@repo/core/modules/script/domain/script-run/scr
 import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain/services/script-interpreter/script-interpreter.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type LanePlace,
@@ -22,15 +23,22 @@ import {
 const TEARDOWN_TIMEOUT_MS = 5 * 60_000;
 const TEARDOWN_MAX_BYTES = 64 * 1024;
 
+interface LaneLaunch {
+  stopped: boolean;
+  ended: Promise<void>;
+}
+
 @Injectable()
 export class LaneScriptService implements OnModuleInit {
   private readonly logger: LoggerPort;
-  private readonly launches = new Map<string, Promise<void>>();
+  private readonly launches = new Map<string, LaneLaunch>();
+  private readonly tearing = new Set<string>();
   private readonly closed = new Set<string>();
 
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly repos: RepoService,
+    private readonly tasks: TaskService,
     private readonly ports: PortService,
     private readonly trust: TrustService,
     private readonly processes: ProcessService,
@@ -49,7 +57,8 @@ export class LaneScriptService implements OnModuleInit {
 
   public async launched(lane: LanePlace, repoId: string): Promise<void> {
     this.refuseClosed(lane.laneId);
-    await (this.launches.get(lane.laneId) ?? this.launchOf(lane, repoId));
+    await (this.launches.get(lane.laneId)?.ended ??
+      this.launchOf(lane, repoId));
     this.refuseClosed(lane.laneId);
   }
 
@@ -80,19 +89,59 @@ export class LaneScriptService implements OnModuleInit {
   }
 
   private launchOf(lane: LanePlace, repoId: string): Promise<void> {
-    const launch = this.launch(lane, repoId).catch((error: unknown) => {
-      if (this.launches.get(lane.laneId) === launch) {
-        this.launches.delete(lane.laneId);
-      }
-      throw error;
-    });
+    const launch: LaneLaunch = { stopped: false, ended: Promise.resolve() };
     this.launches.set(lane.laneId, launch);
+    launch.ended = this.launch(lane, { repoId, launch }).catch(
+      (error: unknown) => {
+        if (this.launches.get(lane.laneId) === launch) {
+          this.launches.delete(lane.laneId);
+        }
+        throw error;
+      },
+    );
+    return launch.ended;
+  }
+
+  public async stopOf(taskId: string): Promise<void> {
+    const lanes = await this.worktrees.lanesOfTask(taskId);
+    await Promise.all(
+      lanes
+        .filter(({ laneId }) => !this.tearing.has(laneId))
+        .map(({ laneId }) => this.ended(laneId, this.dropped(laneId))),
+    );
+  }
+
+  private dropped(laneId: string): LaneLaunch | null {
+    const launch = this.launches.get(laneId) ?? null;
+    this.launches.delete(laneId);
+    if (launch !== null) {
+      launch.stopped = true;
+    }
     return launch;
   }
 
-  private async launch(lane: LanePlace, repoId: string): Promise<void> {
+  private async ended(
+    laneId: string,
+    launch: LaneLaunch | null,
+  ): Promise<void> {
+    await this.processes.reapOwner({ kind: "lane-worktree", id: laneId });
+    await launch?.ended.catch(() => null);
+  }
+
+  private async launch(
+    lane: LanePlace,
+    { repoId, launch }: { repoId: string; launch: LaneLaunch },
+  ): Promise<void> {
+    const stopped = (): boolean =>
+      launch.stopped || this.closed.has(lane.laneId);
+    if ((await this.tasks.stateOf(lane.taskId)) === "off") {
+      if (!stopped()) {
+        this.dropped(lane.laneId);
+      }
+      return;
+    }
     const command = await this.commandOf({ lane, script: "launch", repoId });
-    if (command === null || this.closed.has(lane.laneId)) {
+    if (command === null || stopped()) {
       return;
     }
     const started = await this.processes.start({
@@ -101,15 +150,15 @@ export class LaneScriptService implements OnModuleInit {
       afterExit: "keep",
     });
     this.live.started({
-      id: lane.laneId,
+      id: started.id,
       taskId: lane.taskId,
       script: this.interpreters.pathOf("launch"),
     });
-    if (this.closed.has(lane.laneId)) {
+    if (stopped()) {
       await this.processes.reap(started.id);
     }
     const { error } = await started.exited.finally(() => {
-      this.live.ended(lane.laneId);
+      this.live.ended(started.id);
     });
     if (error !== null) {
       throw new Error(`The launch of the lane did not start: ${error}`);
@@ -117,7 +166,18 @@ export class LaneScriptService implements OnModuleInit {
   }
 
   private async tornDown(lane: LanePlace): Promise<void> {
-    this.launches.delete(lane.laneId);
+    this.tearing.add(lane.laneId);
+    const launch = this.dropped(lane.laneId);
+    try {
+      await this.teardown(lane);
+    } finally {
+      await this.ended(lane.laneId, launch).finally(() =>
+        this.tearing.delete(lane.laneId),
+      );
+    }
+  }
+
+  private async teardown(lane: LanePlace): Promise<void> {
     const place = await this.worktrees.repoPlaceOf(lane.taskId);
     const command =
       place === null
@@ -135,7 +195,6 @@ export class LaneScriptService implements OnModuleInit {
         maxBytes: TEARDOWN_MAX_BYTES,
       });
     }
-    await this.processes.reapOwner({ kind: "lane-worktree", id: lane.laneId });
   }
 
   private async commandOf({

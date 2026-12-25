@@ -7,6 +7,7 @@ import {
   type ProcessSignal,
   type ProcessTree,
 } from "@repo/core/libs/process/process-tree";
+import { withGroupMembers } from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import {
   PROCESS_PORT,
   type ProcessPort,
@@ -56,7 +57,7 @@ export class ProcessReaperService {
   ): Promise<ReapResult> {
     let current = tree;
     try {
-      const first = await this.expand(current);
+      const first = await this.expand({ tree, groups: [] });
       current = first.tree;
       if (first.rows.length === 0) {
         return { outcome: "dead", tree: current };
@@ -64,7 +65,7 @@ export class ProcessReaperService {
       let beforeTerm = first;
       if (options.hangupMs !== null) {
         this.signal(first, "SIGHUP");
-        beforeTerm = await this.waitUntilGone(current, {
+        beforeTerm = await this.waitUntilGone(first, {
           ...options,
           timeoutMs: options.hangupMs,
         });
@@ -74,7 +75,7 @@ export class ProcessReaperService {
         }
       }
       this.signal(beforeTerm, "SIGTERM");
-      const afterTerm = await this.waitUntilGone(current, {
+      const afterTerm = await this.waitUntilGone(beforeTerm, {
         ...options,
         timeoutMs: options.graceMs,
       });
@@ -83,7 +84,7 @@ export class ProcessReaperService {
         return { outcome: "killed", tree: current };
       }
       this.signal(afterTerm, "SIGKILL");
-      const afterKill = await this.waitUntilGone(current, {
+      const afterKill = await this.waitUntilGone(afterTerm, {
         ...options,
         timeoutMs: options.killWaitMs,
       });
@@ -97,26 +98,29 @@ export class ProcessReaperService {
     }
   }
 
-  private async expand(tree: ProcessTree): Promise<ExpandedTree> {
+  private async expand({
+    tree,
+    groups,
+  }: Pick<ExpandedTree, "tree" | "groups">): Promise<ExpandedTree> {
     const rows = await this.port.readTable();
     return expandTree({
       rows,
-      tree,
+      tree: withGroupMembers({ rows, tree, groups }),
       protection: protectedProcesses(rows, this.port.selfPid()),
     });
   }
 
   private async waitUntilGone(
-    tree: ProcessTree,
+    signalled: ExpandedTree,
     { timeoutMs, pollMs }: ReapOptions & { timeoutMs: number },
   ): Promise<ExpandedTree> {
     const deadline = performance.now() + timeoutMs;
-    let expanded = await this.expand(tree);
+    let expanded = await this.expand(signalled);
     while (expanded.rows.length > 0 && performance.now() < deadline) {
       await new Promise((resolve) => {
         setTimeout(resolve, pollMs);
       });
-      expanded = await this.expand(expanded.tree);
+      expanded = await this.expand(expanded);
     }
     return expanded;
   }

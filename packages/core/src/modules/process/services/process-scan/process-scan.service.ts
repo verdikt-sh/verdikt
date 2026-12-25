@@ -2,23 +2,24 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   expandTree,
   protectedProcesses,
-  type ProcessIdentity,
   type ProcessTree,
 } from "@repo/core/libs/process/process-tree";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { RegisteredProcess } from "@repo/core/modules/process/adapters/process-registry/process-registry.port";
+import { withGroupMembers } from "@repo/core/modules/process/adapters/process/process-table.mapper";
 import {
   PROCESS_PORT,
   type ProcessPort,
 } from "@repo/core/modules/process/adapters/process/process.port";
+import { ProcessCleanupService } from "@repo/core/modules/process/services/process-cleanup/process-cleanup.service";
 import type {
   ProcessRecord,
   ProcessSnapshot,
 } from "@repo/core/modules/process/services/process-launch/process-launch.types";
 import type { ReapOutcome } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 
-export interface ScannedProcess {
-  id: string;
-  tree: ProcessTree;
+export interface ScannedProcess extends RegisteredProcess {
+  groups: number[];
   rootExited: boolean;
   adoptedAt: number | null;
   reaping: Promise<ReapOutcome> | null;
@@ -48,6 +49,7 @@ export class ProcessScanService {
 
   public constructor(
     @Inject(PROCESS_PORT) private readonly port: ProcessPort,
+    private readonly cleanup: ProcessCleanupService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -76,9 +78,21 @@ export class ProcessScanService {
         ) {
           continue;
         }
-        const expanded = expandTree({ rows, tree: record.tree, protection });
+        const expanded = expandTree({
+          rows,
+          tree: withGroupMembers({ rows, ...record }),
+          protection,
+        });
+        record.groups = record.rootExited
+          ? expanded.groups
+          : [...new Set([record.tree.root.pid, ...expanded.groups])];
         if (expanded.rows.length === 0 && record.rootExited) {
-          result.gone.push(record.id);
+          const { tree } = this.cleanup.adoptMarked(record, rows);
+          if (tree.members.length > record.tree.members.length) {
+            record.tree = tree;
+          } else {
+            result.gone.push(record.id);
+          }
           result.changed = true;
         } else if (!isSameMembers(record.tree, expanded.tree)) {
           record.tree = expanded.tree;
@@ -88,6 +102,11 @@ export class ProcessScanService {
       return result;
     } catch (error) {
       this.logger.warn("process scan failed", { err: error });
+      for (const record of records()) {
+        if (record.reaping === null) {
+          record.groups = record.rootExited ? [] : [record.tree.root.pid];
+        }
+      }
       return NOTHING_CHANGED;
     }
   }
@@ -138,35 +157,20 @@ export class ProcessScanService {
     if (record.reaping !== null) {
       return false;
     }
-    const { root } = record.tree;
-    const group = await this.groupOf(root);
-    const known = new Set(record.tree.members.map((member) => member.pid));
-    const stayed = group.filter((member) => !known.has(member.pid));
-    if (stayed.length === 0) {
-      return false;
-    }
-    record.tree = { root, members: [...record.tree.members, ...stayed] };
-    return true;
-  }
-
-  private async groupOf(root: ProcessIdentity): Promise<ProcessIdentity[]> {
     try {
-      const rows = await this.port.readTable();
-      return rows
-        .filter(
-          (row) =>
-            row.pgid === root.pid &&
-            row.pid !== root.pid &&
-            !row.isZombie &&
-            row.startedAtSeconds >= root.startedAtSeconds,
-        )
-        .map((row) => ({
-          pid: row.pid,
-          startedAtSeconds: row.startedAtSeconds,
-        }));
+      const tree = withGroupMembers({
+        rows: await this.port.readTable(),
+        tree: record.tree,
+        groups: [record.tree.root.pid],
+      });
+      if (tree.members.length === record.tree.members.length) {
+        return false;
+      }
+      record.tree = tree;
+      return true;
     } catch (error) {
       this.logger.warn("process scan failed", { err: error });
-      return [];
+      return false;
     }
   }
 }

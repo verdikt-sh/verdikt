@@ -151,6 +151,12 @@ describe("FlowControl keeping surrogate pairs whole", () => {
     expect(sentIn(flows.enqueue("t", `ab${HIGH}`), "t")).toBe(`ab${HIGH}`);
   });
 
+  it("sends a lone high surrogate that ends the window exactly, when nothing follows", () => {
+    const text = `${"a".repeat(WINDOW - 1)}${HIGH}`;
+
+    expect(sentIn(opened("t").enqueue("t", text), "t")).toBe(text);
+  });
+
   it("sends nothing while the window holds only half a pair", () => {
     const flows = opened("t");
     flows.enqueue("t", "a".repeat(WINDOW - 1));
@@ -169,6 +175,21 @@ describe("FlowControl keeping surrogate pairs whole", () => {
     }
 
     expect(sent).toBe("0123456789".repeat(300));
+  });
+
+  it("neither loses nor repeats a piece of a long queue it reads part of", () => {
+    const numbers = Array.from({ length: 5000 }, (_, index) =>
+      String.fromCodePoint(0x4e_00 + index),
+    );
+    const flows = waitingBehindAFullWindow(...numbers);
+    let sent = "";
+    for (let read = 700; read <= 4900; read += 700) {
+      sent += sentIn(flows.acknowledge("t", read), "t");
+    }
+    flows.enqueue("t", "last");
+    sent += sentIn(flows.acknowledge("t", 7000), "t");
+
+    expect(sent).toBe(`${numbers.join("")}last`);
   });
 });
 
@@ -455,6 +476,31 @@ describe("FlowControl with a screen that reads the output too", () => {
 });
 
 describe("FlowControl for a hidden terminal", () => {
+  it("sends what is printed once shown again, after a queue it had read part of was dropped", () => {
+    const flows = waitingBehindAFullWindow("one", "two", "three");
+    flows.acknowledge("t", 6);
+    flows.hide("t");
+    flows.show("t");
+
+    expect(sentIn(flows.enqueue("t", "a".repeat(WINDOW)), "t")).toHaveLength(
+      WINDOW,
+    );
+    flows.enqueue("t", "four");
+    expect(sentIn(flows.acknowledge("t", WINDOW * 2 + 6), "t")).toBe("four");
+  });
+
+  it("frees only what the page had not read when a terminal it read part of is hidden", () => {
+    const flows = opened();
+    const [first] = fillTheTotal(flows);
+    flows.acknowledge(first ?? "", WINDOW - 10);
+    flows.hide(first ?? "");
+    flows.open("next");
+    flows.enqueue("next", "b".repeat(WINDOW));
+    flows.open("last");
+
+    expect(flows.enqueue("last", "waits")).toEqual([]);
+  });
+
   it("drops what waited, frees the terminal's share for the others, and resumes its producer", () => {
     const flows = opened();
     const [first] = fillTheTotal(flows);

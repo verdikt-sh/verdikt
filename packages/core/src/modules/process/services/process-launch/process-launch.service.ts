@@ -214,6 +214,7 @@ export class ProcessLaunchService {
       record: {
         ...intent,
         tree: { root: { pid: spawned.pid, startedAtSeconds }, members: [] },
+        groups: [spawned.pid],
         rootExited: false,
         beforeStop,
         reaping: null,
