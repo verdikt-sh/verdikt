@@ -23,7 +23,7 @@ function keysOn(label: string): string[] {
 }
 
 it("lists every shortcut of the registry, in its order", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
+  render(<ShortcutsTable platform="darwin" />);
 
   expect(rows()).toHaveLength(26);
   expect(rows()[0]).toHaveTextContent(/^Command menu/);
@@ -31,7 +31,7 @@ it("lists every shortcut of the registry, in its order", () => {
 });
 
 it("lists the two shortcuts of a task's flow, next to each other", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
+  render(<ShortcutsTable platform="darwin" />);
 
   const labels = rows().map((item) => item.textContent);
   const next = labels.findIndex((text) =>
@@ -43,7 +43,7 @@ it("lists the two shortcuts of a task's flow, next to each other", () => {
 });
 
 it("shows each chord one key per key cap, and a run of digits as a range", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
+  render(<ShortcutsTable platform="darwin" />);
 
   expect(keysOn("Show or hide the right panel")).toEqual(["⌥", "⌘", "B"]);
   expect(keysOn("Go to task 1 to 9")).toEqual(["⌘", "1–9"]);
@@ -53,14 +53,14 @@ it("shows each chord one key per key cap, and a run of digits as a range", () =>
 });
 
 it("shows no keys where the platform is not known", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform={null} />);
+  render(<ShortcutsTable platform={null} />);
 
   expect(rows()).toHaveLength(SHORTCUTS.length);
   expect(screen.queryByText("⌘")).not.toBeInTheDocument();
 });
 
 it("lists on Linux the terminal's copy and paste, which macOS leaves to its Edit menu", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="linux" />);
+  render(<ShortcutsTable platform="linux" />);
 
   expect(rows()).toHaveLength(SHORTCUTS.length);
   expect(keysOn("Command menu")).toEqual(["Ctrl", "Shift", "K"]);
@@ -73,18 +73,16 @@ it("lists on Linux the terminal's copy and paste, which macOS leaves to its Edit
 });
 
 it("shows every chord of a shortcut that has several", () => {
-  render(<ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />);
+  render(<ShortcutsTable platform="darwin" />);
 
   expect(keysOn("Next tab")).toEqual(["⌃", "Tab", "⇧", "⌘", "]"]);
   expect(row("Next tab")).toHaveTextContent("⌃Tabor⇧⌘]");
 });
 
 it("says on macOS alone that the system may keep the keys that go to a tab", () => {
-  const { rerender } = render(
-    <ShortcutsTable shortcuts={SHORTCUTS} platform="darwin" />,
-  );
+  const { rerender } = render(<ShortcutsTable platform="darwin" />);
   expect(row("Go to tab 1 to 8")).toHaveTextContent(/Mission Control/);
 
-  rerender(<ShortcutsTable shortcuts={SHORTCUTS} platform="linux" />);
+  rerender(<ShortcutsTable platform="linux" />);
   expect(row("Go to tab 1 to 8")).not.toHaveTextContent(/Mission Control/);
 });

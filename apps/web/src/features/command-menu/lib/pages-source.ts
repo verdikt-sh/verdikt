@@ -8,6 +8,7 @@ import {
 } from "~/features/command-menu/lib/sources";
 import {
   SETTINGS_SECTION_LABELS,
+  SETTINGS_SECTION_WORDS,
   SETTINGS_SECTIONS,
   type SettingsSection,
   settingsPath,
@@ -17,6 +18,7 @@ type PageRow = {
   id: string;
   title: string;
   context: string | null;
+  words?: string;
   icon: LucideIcon;
   to: "/archived" | "/flows" | "/settings" | `/settings/${SettingsSection}`;
   shortcut: ShortcutId | null;
@@ -61,6 +63,7 @@ const PAGE_ROWS: readonly PageRow[] = [
     id: `page:settings/${section}`,
     title: SETTINGS_SECTION_LABELS[section],
     context: "Settings",
+    words: SETTINGS_SECTION_WORDS[section],
     icon: Settings,
     to: settingsPath(section),
     shortcut: null,
@@ -72,7 +75,10 @@ export const pagesSource: Source<PageRow> = fixedSource({
   cap: 4,
   rows: PAGE_ROWS,
   resting: RESTING_PAGES,
-  candidate: (row) => ({ name: row.title, context: row.context }),
+  candidate: ({ title, context, words }) => ({
+    name: title,
+    context: words === undefined ? context : `${context ?? ""} ${words}`,
+  }),
   present: ({ row, nameMarks }) => ({
     id: row.id,
     icon: row.icon,

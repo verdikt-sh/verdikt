@@ -1,0 +1,50 @@
+import {
+  ADDITION_SETTINGS,
+  AGENT_SETTINGS,
+} from "~/features/settings/lib/agent-settings";
+import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
+import { NOTIFICATION_SETTINGS } from "~/features/settings/lib/notification-settings";
+import type { Setting } from "~/features/settings/lib/setting";
+import { shortcutSettings } from "~/features/settings/lib/shortcut-settings";
+import { search } from "~/lib/match";
+import {
+  SETTINGS_SECTION_LABELS,
+  SETTINGS_SECTION_WORDS,
+  SETTINGS_SECTIONS,
+} from "~/lib/settings-section";
+
+const PAGES: readonly Setting[] = SETTINGS_SECTIONS.map((section) => ({
+  id: `page-${section}`,
+  section,
+  title: SETTINGS_SECTION_LABELS[section],
+  words: SETTINGS_SECTION_WORDS[section],
+}));
+
+export function searchableSettings(
+  platform: string | null,
+): readonly Setting[] {
+  return [
+    ...Object.values(GENERAL_SETTINGS),
+    ...Object.values(NOTIFICATION_SETTINGS),
+    ...shortcutSettings(platform),
+    ...Object.values(AGENT_SETTINGS),
+    ...Object.values(ADDITION_SETTINGS),
+    ...PAGES,
+  ];
+}
+
+export function settingsMatching(
+  settings: readonly Setting[],
+  query: string,
+): Setting[] {
+  return search(
+    {
+      cap: settings.length,
+      rows: settings,
+      candidate: ({ title, words }) => ({ name: title, context: words }),
+      favoured: () => false,
+      activity: () => 0,
+    },
+    query,
+  ).hits.map(({ row }) => row);
+}

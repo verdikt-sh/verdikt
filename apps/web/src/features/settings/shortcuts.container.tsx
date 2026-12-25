@@ -1,5 +1,3 @@
-import { SHORTCUTS } from "@repo/sdk/electron-bridge";
-
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { ShortcutsTable } from "~/features/settings/components/shortcuts-table";
 import { hostPlatform } from "~/lib/host";
@@ -19,7 +17,7 @@ export function ShortcutsContainer() {
         title="Shortcuts"
         description={describeShortcuts(hostPlatform ?? "darwin")}
       />
-      <ShortcutsTable shortcuts={SHORTCUTS} platform={hostPlatform} />
+      <ShortcutsTable platform={hostPlatform} />
     </Page>
   );
 }

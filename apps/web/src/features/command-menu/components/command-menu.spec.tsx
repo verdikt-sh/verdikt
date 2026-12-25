@@ -464,16 +464,16 @@ it("finds the sections of the settings, four at most, the typed letters in bold"
 
   expect(rows()).toEqual([
     "Settings",
+    "GeneralSettings",
     "AppearanceSettings",
-    "Default editorSettings",
-    "ShortcutsSettings",
+    "NotificationsSettings",
   ]);
-  const [settings, appearance] = screen.getAllByRole("option");
+  const [settings, general] = screen.getAllByRole("option");
   expect(
     within(settings ?? document.body).getByText("Sett", { selector: "mark" }),
   ).toBeInTheDocument();
   expect(
-    within(appearance ?? document.body).queryAllByText(
+    within(general ?? document.body).queryAllByText(
       (_, element) => element?.tagName === "MARK",
     ),
   ).toEqual([]);
@@ -505,13 +505,13 @@ it("selects the first row again at each keystroke, and wraps from the first to t
   const { field } = await renderMenu();
   type(field, "sett");
   fireEvent.keyDown(field, { key: "ArrowDown" });
-  expect(selected()).toBe("AppearanceSettings");
+  expect(selected()).toBe("GeneralSettings");
 
   type(field, "setti");
   expect(selected()).toBe("Settings");
 
   fireEvent.keyDown(field, { key: "ArrowUp" });
-  expect(selected()).toBe("ShortcutsSettings");
+  expect(selected()).toBe("NotificationsSettings");
 });
 
 it("opens the selected page on Enter and closes", async () => {

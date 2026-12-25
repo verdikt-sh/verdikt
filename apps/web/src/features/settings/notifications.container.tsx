@@ -12,6 +12,7 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { NotificationsBlockedNotice } from "~/features/settings/components/notifications-blocked-notice";
 import { SwitchRow } from "~/features/settings/components/switch-row";
+import { NOTIFICATION_SETTINGS } from "~/features/settings/lib/notification-settings";
 import { hostPlatform } from "~/lib/host";
 import { NOTIFICATION_KIND_ICONS } from "~/lib/notification-kind";
 import { notifyFailure, notifySaveRefused } from "~/lib/notify";
@@ -20,32 +21,27 @@ const KIND_ROWS = [
   {
     name: "notifyReplyFinished",
     icon: NOTIFICATION_KIND_ICONS["reply-finished"],
-    title: "A session finished answering",
     description: "Its agent is done and waits for your next prompt.",
   },
   {
     name: "notifyNeedsYou",
     icon: NOTIFICATION_KIND_ICONS["needs-you"],
-    title: "A session needs you",
     description:
       "Its agent asks for a permission or an answer, a flow step waits for your answer or approval, or a variant reached its budget.",
   },
   {
     name: "notifyFlows",
     icon: { glyph: Workflow, className: "text-muted-foreground" },
-    title: "A flow fails or finishes",
     description: "One of its steps failed and waits for you, or its run ended.",
   },
   {
     name: "notifyComments",
     icon: NOTIFICATION_KIND_ICONS.comment,
-    title: "Someone comments",
     description: "On one of your documents, or in a thread you wrote in.",
   },
   {
     name: "notifyStorage",
     icon: NOTIFICATION_KIND_ICONS.storage,
-    title: "An organization runs out of storage",
     description: "One you own or administer, when it nears a limit.",
   },
 ] as const;
@@ -117,7 +113,7 @@ export function NotificationsContainer({
             {KIND_ROWS.map((row) => (
               <SwitchRow
                 key={row.name}
-                title={row.title}
+                setting={NOTIFICATION_SETTINGS[row.name]}
                 description={row.description}
                 icon={row.icon}
                 checked={preferences.data[row.name]}
@@ -131,7 +127,7 @@ export function NotificationsContainer({
         <PageSection title="Sound">
           <Card size="list">
             <SwitchRow
-              title="Play a sound"
+              setting={NOTIFICATION_SETTINGS.notificationSound}
               description={system.sound}
               checked={preferences.data.notificationSound}
               onCheckedChange={(value) => {

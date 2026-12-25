@@ -1,17 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import {
+  AppWindow,
   ArrowLeft,
   Bell,
-  Bug,
+  Bot,
   BuildingComplex,
-  CodeXml,
   FileTerminal,
-  Info,
   Keyboard,
   KeyRound,
-  MessageSquareText,
-  Sparkles,
-  SunMoon,
+  Palette,
+  Settings2,
 } from "lucide-react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -21,7 +19,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { SettingsSearch } from "~/features/settings/components/settings-search";
+import type { Setting } from "~/features/settings/lib/setting";
 import type { AppScreen } from "~/lib/app-screen";
+import { hostPlatform } from "~/lib/host";
 import {
   SETTINGS_SECTION_LABELS,
   type SettingsSection,
@@ -33,45 +34,46 @@ type NavItem = {
   icon: React.ComponentType<{ "aria-hidden": "true" }>;
 };
 
-type NavGroup = { label: string; items: NavItem[] };
-
-const GROUPS: NavGroup[] = [
+const GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Preferences",
+    label: "You",
     items: [
-      { section: "appearance", icon: SunMoon },
-      { section: "editor", icon: CodeXml },
-      { section: "shortcuts", icon: Keyboard },
+      { section: "general", icon: Settings2 },
+      { section: "appearance", icon: Palette },
       { section: "notifications", icon: Bell },
-      { section: "reports", icon: Bug },
+      { section: "shortcuts", icon: Keyboard },
     ],
   },
   {
-    label: "Agents",
+    label: "Work",
     items: [
+      { section: "agents", icon: Bot },
+      { section: "open-in", icon: AppWindow },
       { section: "scripts", icon: FileTerminal },
       { section: "secrets", icon: KeyRound },
-      { section: "claude-code", icon: Sparkles },
-      { section: "agents", icon: MessageSquareText },
     ],
   },
   {
-    label: "Workspace",
-    items: [
-      { section: "organization", icon: BuildingComplex },
-      { section: "about", icon: Info },
-    ],
+    label: "Organization",
+    items: [{ section: "organization", icon: BuildingComplex }],
   },
 ];
+
+type SettingsNavProps = {
+  back: AppScreen;
+  organization: string;
+  platform?: string | null;
+  onFind: (setting: Setting) => void;
+};
 
 function BackToApp({ back }: { back: AppScreen }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button asChild variant="sidebar-nav-muted" size="nav-row">
-          <Link to={back.to} search={back.search}>
+          <Link to={back.to} search={back.search} aria-label="Back to app">
             <ArrowLeft aria-hidden="true" />
-            Back to app
+            Back
           </Link>
         </Button>
       </TooltipTrigger>
@@ -83,45 +85,59 @@ function BackToApp({ back }: { back: AppScreen }) {
   );
 }
 
-export function SettingsNav({ back }: { back: AppScreen }) {
+export function SettingsNav({
+  back,
+  organization,
+  platform = hostPlatform,
+  onFind,
+}: SettingsNavProps) {
   return (
     <aside
       aria-label="Settings sections"
-      className="flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground sm:h-full sm:w-60 sm:border-r sm:border-b-0"
+      className="flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground sm:h-full sm:w-56 sm:border-r sm:border-b-0"
     >
       <div className="app-drag h-11 shrink-0" />
       <div className="flex px-2">
         <BackToApp back={back} />
       </div>
-      <nav aria-label="Settings" className="flex flex-col px-2 pb-3">
-        {GROUPS.map((group) => (
-          <div
-            key={group.label}
-            role="group"
-            aria-label={group.label}
-            className="flex flex-col"
-          >
+      <nav
+        aria-label="Settings"
+        className="flex min-h-0 flex-col overflow-y-auto px-2 pb-3"
+      >
+        <SettingsSearch platform={platform} onFind={onFind}>
+          {GROUPS.map((group) => (
             <div
-              aria-hidden="true"
-              className="px-2 pt-4 pb-1 text-menu-label-muted"
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+              className="flex flex-col"
             >
-              {group.label}
-            </div>
-            {group.items.map(({ section, icon: Icon }) => (
-              <Button
-                key={section}
-                asChild
-                variant="sidebar-nav"
-                size="nav-row"
+              <div
+                aria-hidden="true"
+                className="px-2 pt-5 pb-1 text-menu-label-muted"
               >
-                <Link to={settingsPath(section)}>
-                  <Icon aria-hidden="true" />
-                  {SETTINGS_SECTION_LABELS[section]}
-                </Link>
-              </Button>
-            ))}
-          </div>
-        ))}
+                {group.label}
+              </div>
+              {group.items.map(({ section, icon: Icon }) => (
+                <Button
+                  key={section}
+                  asChild
+                  variant="sidebar-nav"
+                  size="nav-row"
+                >
+                  <Link to={settingsPath(section)}>
+                    <Icon aria-hidden="true" />
+                    <span className="truncate">
+                      {section === "organization"
+                        ? organization
+                        : SETTINGS_SECTION_LABELS[section]}
+                    </span>
+                  </Link>
+                </Button>
+              ))}
+            </div>
+          ))}
+        </SettingsSearch>
       </nav>
     </aside>
   );

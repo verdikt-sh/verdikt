@@ -1,10 +1,13 @@
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
+import { useServer } from "~/api/server.queries";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { SettingsNav } from "~/features/settings/components/settings-nav";
+import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
+import type { Setting } from "~/features/settings/lib/setting";
 import { useClose } from "~/hooks/use-close";
-import { useShownSpace } from "~/hooks/use-current-organisation";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
@@ -12,10 +15,18 @@ import {
   settingsSectionAt,
 } from "~/lib/settings-section";
 
+function useOrganizationLabel(name: string | undefined): string {
+  const connections = useServer().data?.connections.length ?? 0;
+  return name ?? (connections > 0 ? "Organizations" : "Connect…");
+}
+
 export function SettingsContainer() {
   const navigate = useNavigate();
   const paused = useSharingPause() !== null;
-  const back = lastAppScreen(useShownSpace().current);
+  const { orgId, connection } = useCurrentConnection();
+  const back = lastAppScreen(orgId);
+  const organization = useOrganizationLabel(connection?.organisation.name);
+  const [found, setFound] = useState<Setting | null>(null);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
   });
@@ -32,7 +43,7 @@ export function SettingsContainer() {
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row">
-      <SettingsNav back={back} />
+      <SettingsNav back={back} organization={organization} onFind={setFound} />
       <main
         role="region"
         aria-label="Settings"
@@ -43,7 +54,20 @@ export function SettingsContainer() {
         <div className={paused ? "-my-2 mb-6" : undefined}>
           <BannerSlot />
         </div>
-        <Outlet />
+        <FoundSettingContext
+          value={
+            found === null
+              ? null
+              : {
+                  setting: found,
+                  onShown: () => {
+                    setFound(null);
+                  },
+                }
+          }
+        >
+          <Outlet />
+        </FoundSettingContext>
       </main>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Repo, RepoList } from "@repo/sdk";
+import type { Preferences, Repo, RepoList } from "@repo/sdk";
 import type {
   AgentFileOpened,
   AgentFiles,
@@ -10,9 +10,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { AgentInstructionContainer } from "~/features/settings/agent-instruction.container";
+import { preferencesShowing } from "~/__tests__/server-state";
+import { ToasterMount } from "~/components/app-shell/toaster-mount";
+import { AgentsContainer } from "~/features/settings/agents.container";
 
 const host = vi.hoisted(() => ({
+  preferences: vi.fn<() => Promise<Preferences>>(),
+  save: vi.fn<(choice: unknown) => Promise<null>>(),
   agentInstruction: vi.fn<() => Promise<{ text: string; lines: number }>>(),
   additions: vi.fn<() => Promise<SessionAdditions>>(),
   repos: vi.fn<() => Promise<RepoList>>(),
@@ -24,6 +28,10 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
+    preference: {
+      get: () => host.preferences(),
+      set: (choice) => host.save(choice),
+    },
     session: {
       agentInstruction: () => host.agentInstruction(),
       additions: () => host.additions(),
@@ -97,6 +105,11 @@ const REPOS: RepoList = {
 };
 
 beforeEach(() => {
+  host.preferences.mockReset().mockResolvedValue({
+    ...preferencesShowing(null),
+    effort: "high",
+  });
+  host.save.mockReset().mockResolvedValue(null);
   host.agentInstruction.mockReset();
   host.agentInstruction.mockResolvedValue({ text: TEXT, lines: 3 });
   host.additions.mockReset();
@@ -125,71 +138,81 @@ function openAgents(): void {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <AgentInstructionContainer />
+      <AgentsContainer />
+      <ToasterMount />
     </QueryClientProvider>,
   );
 }
 
-it("says what Verdikt adds and in which order a session reads it", async () => {
+it("offers the five efforts, checks the default one and keeps the one picked", async () => {
   openAgents();
 
+  expect(await screen.findByRole("radio", { name: "High" })).toBeChecked();
   expect(
-    screen.getByRole("heading", { level: 1, name: "Text given to agents" }),
-  ).toBeInTheDocument();
+    screen.getAllByRole("radio").map((radio) => radio.getAttribute("value")),
+  ).toEqual(["low", "medium", "high", "xhigh", "max"]);
+  await userEvent.click(screen.getByRole("radio", { name: "Extra high" }));
+
+  await waitFor(() => {
+    expect(host.save).toHaveBeenCalledWith({ name: "effort", value: "xhigh" });
+  });
   expect(
     screen.getByText(
-      "Verdikt adds text to the sessions it starts. It survives compaction, and your skills and settings stay untouched.",
+      "How long Claude thinks. You can change it for each session.",
     ),
-  ).toBeInTheDocument();
-  expect(
-    await screen.findByText(
-      "A session reads, in this order: the common text, then the addition for its type, then the project's files.",
-    ),
-  ).toBeInTheDocument();
+  ).toBeVisible();
 });
 
-it("folds the common text under its line count, and shows it whole on demand", async () => {
+it("says a refused effort was not saved, and puts the default one back", async () => {
+  host.save.mockRejectedValueOnce(new Error("refused"));
+  openAgents();
+
+  await userEvent.click(await screen.findByRole("radio", { name: "Max" }));
+
+  expect(await screen.findByText("Couldn't save your change")).toBeVisible();
+  expect(screen.getByRole("radio", { name: "High" })).toBeChecked();
+});
+
+it("folds the text of every session under its line count, and shows it whole on demand", async () => {
   const user = userEvent.setup();
   openAgents();
 
-  const common = await screen.findByRole("region", {
-    name: "Common to every session",
-  });
-  expect(within(common).getByText("from Verdikt · 3 lines")).toBeVisible();
+  const instructions = screen.getByRole("region", { name: "Instructions" });
   expect(
-    screen.queryByRole("region", { name: "Text given to agents" }),
+    await within(instructions).findByText(
+      "3 lines, added to the system prompt",
+    ),
+  ).toBeVisible();
+  const read = within(instructions).getByRole("button", {
+    name: "Read Every session",
+  });
+  expect(read).toHaveAttribute("aria-expanded", "false");
+  expect(
+    screen.queryByRole("region", { name: "Text given to every session" }),
   ).not.toBeInTheDocument();
 
-  await user.click(within(common).getByRole("button", { name: "Show" }));
+  await user.click(read);
 
-  const text = screen.getByRole("region", { name: "Text given to agents" });
+  const text = screen.getByRole("region", {
+    name: "Text given to every session",
+  });
   expect(text.tagName).toBe("PRE");
   expect(text).toHaveTextContent(TEXT, { normalizeWhitespace: false });
-  expect(within(common).getByRole("button", { name: "Hide" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  expect(
+    within(instructions).getByRole("button", { name: "Hide Every session" }),
+  ).toHaveAttribute("aria-expanded", "true");
   expect(host.agentInstruction).toHaveBeenCalledTimes(1);
 });
 
-it("shows the addition of one type of session at a time, its fields marked", async () => {
+it("lists the text added for each type of session, and shows it with its fields marked", async () => {
   const user = userEvent.setup();
   openAgents();
 
-  const section = await screen.findByRole("region", {
-    name: "Added for one type of session",
-  });
-  expect(
-    within(section)
-      .getAllByRole("tab")
-      .map((tab) => tab.textContent),
-  ).toEqual(["Flow step", "Change this flow", "New flow"]);
-  expect(within(section).getByText("Added for Flow step")).toBeVisible();
-  expect(
-    within(section).getByText("Appended to the system prompt"),
-  ).toBeVisible();
-  expect(within(section).getByText("Sent as the first message")).toBeVisible();
-  const prompt = within(section).getByRole("region", {
+  await user.click(
+    await screen.findByRole("button", { name: "Read Flow step" }),
+  );
+  expect(screen.getByText("Added to the system prompt")).toBeVisible();
+  const prompt = screen.getByRole("region", {
     name: "Flow step, sent as the first message",
   });
   expect(prompt).toHaveTextContent("/{skill} {arguments}");
@@ -200,19 +223,17 @@ it("shows the addition of one type of session at a time, its fields marked", asy
   ).toEqual(["{skill}", "{arguments}"]);
 
   await user.click(
-    within(section).getByRole("tab", { name: "Change this flow" }),
+    screen.getByRole("button", { name: "Read Changing a flow" }),
   );
 
-  expect(within(section).getByText("Added for Change this flow")).toBeVisible();
   expect(
-    within(section).queryByText("Appended to the system prompt"),
-  ).not.toBeInTheDocument();
-  expect(
-    within(section).getByRole("region", {
-      name: "Change this flow, sent as the first message",
+    screen.getByRole("region", {
+      name: "Changing a flow, sent as the first message",
     }),
   ).toHaveTextContent("You are changing the Verdikt flow /{flow}.");
-  expect(screen.getByText("from Verdikt · 3 lines")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Read Writing a new flow" }),
+  ).toBeVisible();
 });
 
 it("lists the files the agent reads in the first repo, with their lines", async () => {
@@ -298,7 +319,7 @@ it("shows it is loading until the host answers", () => {
 
   expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
   expect(
-    screen.queryByRole("region", { name: "Common to every session" }),
+    screen.queryByRole("button", { name: /Every session$/u }),
   ).not.toBeInTheDocument();
 });
 
@@ -310,7 +331,9 @@ it("says the additions could not be loaded when the host refuses them", async ()
   expect(
     await screen.findByText("The additions could not be loaded."),
   ).toBeInTheDocument();
-  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Flow step$/u }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText(/down/u)).not.toBeInTheDocument();
 });
 
@@ -323,7 +346,7 @@ it("says the text could not be loaded when the host refuses", async () => {
     await screen.findByText("The text could not be loaded."),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("region", { name: "Common to every session" }),
+    screen.queryByRole("button", { name: /Every session$/u }),
   ).not.toBeInTheDocument();
   expect(screen.queryByText(/down/u)).not.toBeInTheDocument();
 });

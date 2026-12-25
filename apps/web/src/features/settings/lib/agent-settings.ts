@@ -1,0 +1,32 @@
+import type { SessionAdditionKind } from "@repo/sdk/session";
+
+import { type Setting, settingsOf } from "~/features/settings/lib/setting";
+
+export const AGENT_SETTINGS = settingsOf("agents", {
+  "default-effort": {
+    title: "Default effort",
+    words: "thinking model claude low medium high max",
+  },
+  "claude-code": { title: "Claude Code", words: "version path cli install" },
+  "every-session": {
+    title: "Every session",
+    words: "instructions system prompt text",
+  },
+  "project-files": {
+    title: "From the project",
+    words: "AGENTS.md CLAUDE.md repository files instructions",
+  },
+});
+
+export const ADDITION_SETTINGS: Record<SessionAdditionKind, Setting> =
+  settingsOf("agents", {
+    "flow-step": { title: "Flow step", words: "instructions prompt text" },
+    "flow-change": {
+      title: "Changing a flow",
+      words: "instructions prompt text",
+    },
+    "flow-new": {
+      title: "Writing a new flow",
+      words: "instructions prompt text",
+    },
+  });

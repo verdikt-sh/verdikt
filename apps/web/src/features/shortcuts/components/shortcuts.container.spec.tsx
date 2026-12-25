@@ -133,7 +133,7 @@ async function mount(path: string, { cached = true } = {}) {
       ["/tasks/$taskId/sessions/$sessionId", "Session"],
       ["/new-task", "New task"],
       ["/settings", "Settings"],
-      ["/settings/editor", "Default editor"],
+      ["/settings/open-in", "Open in"],
     ] as const
   ).map(([routePath, text]) =>
     createRoute({
@@ -256,7 +256,7 @@ describe("ShortcutsContainer", () => {
 
     it("read the task list first when it is not read yet", async () => {
       host.taskList.mockResolvedValue(TASKS);
-      await mount("/settings/editor", { cached: false });
+      await mount("/settings/open-in", { cached: false });
 
       fire("go-to-task", 0);
 
@@ -295,7 +295,7 @@ describe("ShortcutsContainer", () => {
     });
 
     it("work from Settings too", async () => {
-      await mount("/settings/editor");
+      await mount("/settings/open-in");
 
       fire("go-to-task", 0);
 
@@ -342,14 +342,14 @@ describe("ShortcutsContainer", () => {
 
     it("leave New task closed while Claude Code is missing, and stay in a section of Settings", async () => {
       host.installation = null;
-      await mount("/settings/editor");
+      await mount("/settings/open-in");
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
       fire("new-task");
       fire("settings");
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
-      expect(pathname()).toBe("/settings/editor");
+      expect(pathname()).toBe("/settings/open-in");
     });
   });
 });

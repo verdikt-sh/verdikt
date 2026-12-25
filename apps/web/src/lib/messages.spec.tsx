@@ -219,7 +219,7 @@ it("says an Open in item could not open, or stopped with an error, by its name",
   });
   expect(messageOf("OPEN_IN.COMMAND_FAILED", { name: "tmux" })).toEqual({
     text: "tmux stopped with an error",
-    detail: "Check its command in Settings › Default editor.",
+    detail: "Check its command in Settings › Open in.",
   });
 });
 

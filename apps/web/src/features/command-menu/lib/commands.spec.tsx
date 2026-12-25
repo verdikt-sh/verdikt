@@ -186,7 +186,7 @@ it("offers Archived, Settings and Flows under Go to and New task under Create wh
 
 it("searches the pages once something is typed", () => {
   expect(rowsFor("about")).toEqual([
-    ["Go to", ["About (Settings) → /settings/about"]],
+    ["Go to", ["General (Settings) → /settings/general"]],
   ]);
 });
 
@@ -201,9 +201,9 @@ it("finds the sections by their context, Settings first, and marks only their ow
     ]),
   ).toEqual([
     ["Settings", [[0, 4]], undefined],
+    ["General", [], []],
     ["Appearance", [], []],
-    ["Default editor", [], []],
-    ["Shortcuts", [], []],
+    ["Notifications", [], []],
   ]);
 });
 
@@ -725,9 +725,9 @@ it.each(["report", "report a prob"])(
   },
 );
 
-it("keeps Settings > Reports right after the ways to report", () => {
+it("keeps Settings > General right after the ways to report", () => {
   expect(rowsFor("report").slice(1)).toEqual([
-    ["Go to", ["Reports (Settings) → /settings/reports"]],
+    ["Go to", ["General (Settings) → /settings/general"]],
   ]);
 });
 

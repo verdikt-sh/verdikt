@@ -1,6 +1,7 @@
 import { Button } from "~/components/ui/button";
-import { SettingsRow } from "~/features/settings/components/settings-row";
+import { SettingLine } from "~/features/settings/components/setting-line";
 import type { UpdateState } from "~/features/settings/hooks/use-update-state";
+import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
 import { type Message, messageOf } from "~/lib/messages";
 import { openOutside } from "~/lib/open-outside";
 
@@ -80,7 +81,7 @@ export function UpdatesRow({
   const { text } = updateMessage(update);
   const notes = "url" in update ? update.url : RELEASES_URL;
   return (
-    <SettingsRow title="Updates" description={text}>
+    <SettingLine setting={GENERAL_SETTINGS.updates} detail={text}>
       <UpdateAction update={update} onInstall={onInstall} onMove={onMove} />
       <Button
         size="sm"
@@ -99,6 +100,6 @@ export function UpdatesRow({
       >
         Release notes
       </Button>
-    </SettingsRow>
+    </SettingLine>
   );
 }

@@ -102,7 +102,7 @@ export function OpenInButton({
         })}
         {items.length > 0 ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem asChild variant="muted">
-          <Link to="/settings/editor">
+          <Link to="/settings/open-in">
             <Settings2 aria-hidden="true" />
             Edit this list…
           </Link>

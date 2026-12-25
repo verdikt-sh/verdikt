@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { preferencesShowing } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
-import { ReportsContainer } from "~/features/settings/reports.container";
+import { GeneralContainer } from "~/features/settings/general.container";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<Preferences>>(),
@@ -14,7 +14,20 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ preference: { get: host.get, set: host.set } });
+  return fakeHost({
+    system: {
+      info: () =>
+        Promise.resolve({
+          version: "0.4.2",
+          channel: "beta" as const,
+          platform: "darwin",
+          pid: 1,
+          startedAt: "2026-11-11T09:00:00.000Z",
+          bootMs: null,
+        }),
+    },
+    preference: { get: host.get, set: host.set },
+  });
 });
 
 beforeEach(() => {
@@ -26,11 +39,11 @@ beforeEach(() => {
 async function shown() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReportsContainer />
+      <GeneralContainer />
       <ToasterMount />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { name: "Reports" });
+  await screen.findByRole("region", { name: "Problem reports" });
 }
 
 async function saved(): Promise<unknown> {
@@ -109,4 +122,12 @@ it("never attaches the prompts, and offers no switch for it", async () => {
     screen.getByText("Their names only. Your prompts are never attached."),
   ).toBeInTheDocument();
   expect(screen.getAllByRole("switch")).toHaveLength(2);
+});
+
+it("names the version of the app, its release channel and its licence", async () => {
+  await shown();
+
+  expect(
+    await screen.findByText("Verdikt 0.4.2 · beta channel · MIT licence"),
+  ).toBeInTheDocument();
 });

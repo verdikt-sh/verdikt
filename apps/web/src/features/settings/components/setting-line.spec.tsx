@@ -9,11 +9,8 @@ import {
   SettingLine,
   SettingSwitch,
 } from "~/features/settings/components/setting-line";
-import {
-  type FoundSetting,
-  FoundSettingContext,
-} from "~/features/settings/hooks/use-found-setting";
-import { settingsOf } from "~/features/settings/lib/setting";
+import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
+import { type Setting, settingsOf } from "~/features/settings/lib/setting";
 
 const SETTINGS = settingsOf("notifications", {
   sound: { title: "Play a sound" },
@@ -97,26 +94,26 @@ it("moves a choice with the arrows, one stop for Tab", async () => {
   expect(screen.getByRole("radio", { name: "Large" })).toBeChecked();
 });
 
-function lines(found: FoundSetting | null) {
+function lines(setting: Setting | null, onShown: () => void) {
   return (
-    <FoundSettingContext value={found}>
+    <FoundSettingContext value={setting === null ? null : { setting, onShown }}>
       <SettingLine setting={SETTINGS.sound} />
       <SettingLine setting={SETTINGS.test} />
     </FoundSettingContext>
   );
 }
 
-it("scrolls to the setting found and highlights it, again each time it is found", () => {
-  const { rerender } = render(lines(null));
+it("scrolls to the setting found, highlights it and says it showed it", () => {
+  const onShown = vi.fn();
+  const { rerender } = render(lines(null, onShown));
   expect(animate).not.toHaveBeenCalled();
 
-  rerender(lines({ id: "test", key: "1" }));
+  rerender(lines(SETTINGS.test, onShown));
+
   expect(scrollIntoView).toHaveBeenCalledOnce();
   expect(scrollIntoView.mock.contexts[0]).toHaveTextContent(
     "Test notification",
   );
   expect(animate).toHaveBeenCalledOnce();
-
-  rerender(lines({ id: "test", key: "2" }));
-  expect(animate).toHaveBeenCalledTimes(2);
+  expect(onShown).toHaveBeenCalledOnce();
 });

@@ -1,6 +1,14 @@
-import { createContext, type RefObject, use, useEffect } from "react";
+import {
+  createContext,
+  type RefObject,
+  use,
+  useEffect,
+  useEffectEvent,
+} from "react";
 
-export type FoundSetting = { id: string; key: string };
+import type { Setting } from "~/features/settings/lib/setting";
+
+type FoundSetting = { setting: Setting; onShown: () => void };
 
 export const FoundSettingContext = createContext<FoundSetting | null>(null);
 
@@ -22,12 +30,16 @@ export function useFoundSetting(
   id: string | undefined,
 ): void {
   const found = use(FoundSettingContext);
-  const key = found !== null && found.id === id ? found.key : null;
+  const isFound = found !== null && found.setting.id === id;
+  const onShown = useEffectEvent(() => {
+    found?.onShown();
+  });
   useEffect(() => {
-    if (key === null || row.current === null) {
+    if (!isFound || row.current === null) {
       return;
     }
     row.current.scrollIntoView({ block: "center" });
     highlight(row.current);
-  }, [key, row]);
+    onShown();
+  }, [isFound, row]);
 }

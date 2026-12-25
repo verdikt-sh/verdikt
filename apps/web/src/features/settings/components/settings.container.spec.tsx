@@ -1,4 +1,4 @@
-import type { Server } from "@repo/sdk";
+import type { Server, ServerConnection } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SettingsContainer } from "~/features/settings/settings.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
@@ -24,6 +25,18 @@ vi.mock("~/lib/host", async () =>
 );
 
 const SOLO: Server = { shown: null, connections: [] };
+
+const NORTHWIND: ServerConnection = {
+  orgId: NORTHWIND_ID,
+  organisation: { name: "Northwind" },
+  server: {
+    origin: "https://verdikt.northwind.dev",
+    host: "verdikt.northwind.dev",
+  },
+  account: { email: "alex@northwind.dev", role: "member", name: null },
+  link: "reachable",
+  incompatibility: null,
+};
 
 const SCREENS = [
   { name: "a task", at: "/tasks/t1" },
@@ -124,7 +137,7 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
     },
     href: () => router.state.location.href,
     openSettings: async () => {
-      await act(() => router.navigate({ to: "/settings/about" }));
+      await act(() => router.navigate({ to: "/settings/general" }));
       await screen.findByText("A section");
     },
     show: (next: Server) => {
@@ -185,7 +198,7 @@ it("goes back to a screen still loading when Settings was opened over it", async
 });
 
 it("goes home when Settings is the first screen shown", async () => {
-  const app = openAt("/settings/about");
+  const app = openAt("/settings/general");
   await screen.findByText("A section");
 
   await WAYS.Esc();
@@ -214,5 +227,21 @@ it.each([
     await vi.waitFor(() => {
       expect(link).toHaveAttribute("href", back);
     });
+  },
+);
+
+it.each([
+  { shown: null, connections: [], label: "Connect…" },
+  { shown: null, connections: [NORTHWIND], label: "Organizations" },
+  { shown: NORTHWIND_ID, connections: [NORTHWIND], label: "Northwind" },
+])(
+  "names the organisation section $label",
+  async ({ shown, connections, label }) => {
+    openAt("/settings/general", { server: { shown, connections } });
+
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      "/settings/organization",
+    );
   },
 );
