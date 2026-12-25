@@ -32,6 +32,8 @@ vi.mock("~/lib/host", async () => {
 
 const STORED: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",

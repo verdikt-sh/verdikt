@@ -4,13 +4,16 @@ import {
   render,
   screen,
   waitForElementToBeRemoved,
+  within,
 } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { AppearanceContainer } from "~/features/settings/appearance.container";
 
 const host = vi.hoisted(() => ({
+  theme: "system" as "system" | "light",
   set: vi.fn<(choice: unknown) => Promise<null>>(),
 }));
 
@@ -20,7 +23,9 @@ vi.mock("~/lib/host", async () => {
     preference: {
       get: () =>
         Promise.resolve({
-          theme: "system",
+          theme: host.theme,
+          lightTheme: "light",
+          darkTheme: "dark",
           firstLaunch: "done",
           lastRepo: null,
           model: "opus",
@@ -45,6 +50,7 @@ vi.mock("~/lib/host", async () => {
 
 beforeEach(() => {
   host.set.mockReset();
+  host.theme = "system";
 });
 
 function renderAppearance() {
@@ -94,4 +100,76 @@ it("says nothing when the theme is saved", async () => {
   expect(
     screen.queryByText("Couldn't save your change"),
   ).not.toBeInTheDocument();
+});
+
+function sampleTheme(attribute: string) {
+  return screen
+    .getByTestId("theme-sample")
+    .innerHTML.match(new RegExp(`${attribute}="([^"]+)"`, "u"))?.[1];
+}
+
+it("offers the mode as one group of radios, moved with the arrows", async () => {
+  host.set.mockResolvedValue(null);
+  renderAppearance();
+  const group = await screen.findByRole("radiogroup", { name: "Mode" });
+  const system = within(group).getByRole("radio", { name: "System" });
+  expect(system).toBeChecked();
+  system.focus();
+
+  fireEvent.keyDown(system, { key: "ArrowRight" });
+
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledWith({ name: "theme", value: "light" });
+  });
+  expect(within(group).getByRole("radio", { name: "Light" })).toHaveFocus();
+});
+
+it("saves a dark theme alone while the mode follows the system, and shows it in use at once", async () => {
+  host.set.mockReturnValue(new Promise(() => undefined));
+  renderAppearance();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Nord" }));
+
+  expect(
+    await screen.findByRole("button", { name: "Nord", pressed: true }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Light", pressed: true }),
+  ).toBeVisible();
+  expect(host.set.mock.calls).toEqual([[{ name: "darkTheme", value: "nord" }]]);
+});
+
+it("moves to the mode of a theme the current mode never shows", async () => {
+  host.theme = "light";
+  host.set.mockResolvedValue(null);
+  renderAppearance();
+  const nord = await screen.findByRole("button", { name: "Nord" });
+  expect(
+    screen.getByRole("button", { name: "Dark", pressed: false }),
+  ).toBeVisible();
+
+  fireEvent.click(nord);
+
+  await vi.waitFor(() => {
+    expect(host.set.mock.calls).toEqual([
+      [{ name: "darkTheme", value: "nord" }],
+      [{ name: "theme", value: "dark" }],
+    ]);
+  });
+});
+
+it("previews a theme in the sample alone, with the group of the theme shown first", async () => {
+  renderAppearance();
+  const nord = await screen.findByRole("button", { name: "Nord" });
+  expect(
+    screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+  ).toEqual(["Light theme", "Dark theme"]);
+  expect(sampleTheme("data-light-theme")).toBe("light");
+
+  await userEvent.hover(nord);
+
+  expect(sampleTheme("data-dark-theme")).toBe("nord");
+  expect(document.documentElement).not.toHaveAttribute("data-dark-theme");
+  await userEvent.unhover(nord);
+  expect(sampleTheme("data-light-theme")).toBe("light");
 });
