@@ -23,7 +23,9 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { WorktreeRemovalDomainService } from "@repo/core/modules/worktree/domain/services/worktree-removal/worktree-removal.domain-service";
+import type { WorktreeAggregate } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import type { NotRemovable } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
+import { WorktreeHeadService } from "@repo/core/modules/worktree/services/worktree-head/worktree-head.service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
 export interface RemoveWorktreeInput {
@@ -50,6 +52,7 @@ export interface WorktreeRemoval {
 
 interface RemovalInLine extends RemoveWorktreeInput {
   path: string;
+  worktree: WorktreeAggregate;
 }
 
 interface RemovalTarget extends RemovalInLine {
@@ -84,6 +87,7 @@ export class WorktreeRemovalService {
     private readonly git: GitService,
     private readonly guard: WorktreeRemovalDomainService,
     private readonly line: WorktreeLineService,
+    private readonly heads: WorktreeHeadService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -100,8 +104,8 @@ export class WorktreeRemovalService {
         return NO_WORKTREE;
       }
       const { path } = worktree;
-      return this.removeInLine({ ...input, path }).catch((error: unknown) =>
-        this.failed(path, error),
+      return this.removeInLine({ ...input, path, worktree }).catch(
+        (error: unknown) => this.failed(path, error),
       );
     });
   }
@@ -127,6 +131,7 @@ export class WorktreeRemovalService {
           taskId,
           repoRoot,
           path,
+          worktree: failed,
           discardUncommitted: true,
         });
       }
@@ -198,8 +203,12 @@ export class WorktreeRemovalService {
   }
 
   private async removeEntry(target: RemovalTarget): Promise<WorktreeRemoval> {
-    const { taskId, repoRoot, path, real, entry } = target;
+    const { taskId, repoRoot, path, worktree, real, entry } = target;
     const at = { root: repoRoot, path: real };
+    if (!(await this.heads.held({ taskId, repoRoot, entry }))) {
+      return this.stopped(path, "unknown");
+    }
+    await this.heads.remember(worktree, entry);
     if (entry.locked !== null && !(await this.git.unlockWorktree(at))) {
       return this.stopped(path, "unknown");
     }

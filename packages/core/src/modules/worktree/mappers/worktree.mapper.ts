@@ -37,6 +37,7 @@ export class WorktreeMapper implements PersistenceMapper<
         repoId: row.repo_id,
         path: folderOf(row),
         branch: row.branch,
+        detachedCommit: row.detached_commit,
         status: row.status,
         kind: row.kind,
         failure:
@@ -53,6 +54,7 @@ export class WorktreeMapper implements PersistenceMapper<
       repo_id: worktree.repoId,
       path: storedPathOf(worktree),
       branch: worktree.branch,
+      detached_commit: worktree.detachedCommit,
       status: worktree.status,
       kind: worktree.kind,
       failure: worktree.failure,

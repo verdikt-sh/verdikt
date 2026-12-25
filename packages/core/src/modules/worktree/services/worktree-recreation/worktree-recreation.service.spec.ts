@@ -254,6 +254,48 @@ describe("WorktreeService.recreate", () => {
     ]);
   });
 
+  it("comes back on its detached commit all the same when the detached ref stays", async () => {
+    await made();
+    bed.git.switchTo(PATH, null);
+    bed.git.commitWorktree(PATH);
+    const commit = bed.git.headOf(PATH);
+    await bed.module.get(WorktreeService).remove({
+      taskId: taskIdOf(1),
+      repoRoot: ROOT,
+      discardUncommitted: false,
+    });
+    bed.disk.dropFolder(PATH);
+    vi.spyOn(bed.git, "deleteRefs").mockResolvedValueOnce(false);
+
+    await expect(recreate()).resolves.toEqual({
+      kind: "recreated",
+      from: "commit",
+    });
+
+    expect(bed.git.worktreesOf(ROOT)).toEqual([
+      { path: PATH, branch: null, lockReason: lockOf(1) },
+    ]);
+    expect(bed.git.headOf(PATH)).toBe(commit);
+    expect(bed.git.refsOf(ROOT)).toEqual([
+      `refs/verdikt/detached/${taskIdOf(1)}/${commit ?? ""}`,
+    ]);
+  });
+
+  it("leaves a stale detached entry as it is when its commit cannot be kept", async () => {
+    await made();
+    bed.git.switchTo(PATH, null);
+    stale();
+    vi.spyOn(bed.git, "setRef").mockResolvedValueOnce(false);
+    const add = vi.spyOn(bed.git, "addWorktree");
+
+    await expect(recreate()).resolves.toEqual({ kind: "unknown" });
+
+    expect(add).not.toHaveBeenCalled();
+    expect(bed.git.worktreesOf(ROOT)).toEqual([
+      { path: PATH, branch: null, lockReason: lockOf(1) },
+    ]);
+  });
+
   it("leaves alone a stale entry someone else locked", async () => {
     await made();
     stale();

@@ -70,6 +70,7 @@ import * as copyFlowConversationsAndWorktrees from "@repo/db/sqlite/migrations/0
 import * as replaceFlowChangeNewFlowAndWorktree from "@repo/db/sqlite/migrations/0069-replace-flow-change-new-flow-and-worktree";
 import * as addRepoDisconnectedAt from "@repo/db/sqlite/migrations/0070-add-repo-disconnected-at";
 import * as createSyncWithdrawal from "@repo/db/sqlite/migrations/0071-create-sync-withdrawal";
+import * as addWorktreeDetachedCommit from "@repo/db/sqlite/migrations/0072-add-worktree-detached-commit";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -146,4 +147,5 @@ export const sqliteMigrations: Migrations = {
     replaceFlowChangeNewFlowAndWorktree,
   "0070-add-repo-disconnected-at": addRepoDisconnectedAt,
   "0071-create-sync-withdrawal": createSyncWithdrawal,
+  "0072-add-worktree-detached-commit": addWorktreeDetachedCommit,
 };

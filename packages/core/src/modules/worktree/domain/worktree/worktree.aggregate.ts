@@ -1,4 +1,5 @@
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import type { WorktreeHead } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 export const WORKTREE_FAILURES = [
   "repo-missing",
@@ -23,6 +24,7 @@ export interface WorktreeProps {
   repoId: string | null;
   path: string;
   branch: string;
+  detachedCommit: string | null;
   status: WorktreeStatus;
   kind: WorktreeKind;
   failure: WorktreeFailure | null;
@@ -52,6 +54,7 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
         repoId: input.repoId,
         path: input.path,
         branch: input.branch,
+        detachedCommit: null,
         status: "creating",
         kind: "worktree",
         failure: null,
@@ -68,6 +71,7 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
         repoId: input.repoId,
         path: input.path,
         branch: input.branch,
+        detachedCommit: null,
         status: "ready",
         kind: "checkout",
         failure: null,
@@ -93,6 +97,10 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
     return this.props.branch;
   }
 
+  public get detachedCommit(): string | null {
+    return this.props.detachedCommit;
+  }
+
   public get status(): WorktreeStatus {
     return this.props.status;
   }
@@ -115,6 +123,27 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
 
   public isReady(): boolean {
     return this.props.status === "ready";
+  }
+
+  public leavesOn({ branch, head }: WorktreeHead, at: Date): boolean {
+    const isDetached = branch === null;
+    const left = isDetached || head === null ? this.props.branch : branch;
+    const detachedCommit = isDetached ? head : null;
+    if (
+      left === this.props.branch &&
+      detachedCommit === this.props.detachedCommit
+    ) {
+      return false;
+    }
+    this.props.branch = left;
+    this.props.detachedCommit = detachedCommit;
+    this.touch(at);
+    return true;
+  }
+
+  public comesBack(at: Date): void {
+    this.props.detachedCommit = null;
+    this.touch(at);
   }
 
   public ready(at: Date): void {

@@ -2,13 +2,15 @@ import { join } from "node:path";
 
 import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-commit.mapper";
 import {
+  addTo,
   baseRefOf,
   detachedIn,
+  entriesIn,
   type FakeGitRepositoryInput,
   type FakeRepository,
   type FakeWorktree,
-  entriesIn,
   failureOf,
+  fetchInto,
   fakeRepositoryOf,
   mergeBaseIn,
   originMainOf,
@@ -18,6 +20,7 @@ import {
   registeredIn,
   removalIn,
   repositoryIn,
+  switchedIn,
 } from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
 import {
   type FakeCommitInput,
@@ -140,6 +143,10 @@ export class FakeGitAdapter implements GitPort {
     this.registered(path)?.files.push(file);
   }
 
+  public switchTo(path: string, branch: string | null): void {
+    switchedIn(this.repositories, { path, branch });
+  }
+
   public dropBranch(root: string, branch: string): void {
     const branches = this.repositories.get(root)?.branches ?? [];
     this.change(root, { branches: branches.filter((name) => name !== branch) });
@@ -213,21 +220,13 @@ export class FakeGitAdapter implements GitPort {
       input,
       taken: this.takenPaths.has(input.path),
       stale: linkedIn(this.repositories, input),
+      known: this.known(input.root, input.base),
     });
     if (repository !== null && failure === null) {
-      if (!repository.branches.includes(input.branch)) {
-        repository.branches.push(input.branch);
+      if (input.branch === null) {
+        this.heads.set(input.path, input.base);
       }
-      repository.worktrees = repository.worktrees.filter(
-        (worktree) => worktree.path !== input.path,
-      );
-      repository.worktrees.push({
-        path: input.path,
-        branch: input.branch,
-        lockReason: input.lockReason,
-        folder: true,
-        files: [],
-      });
+      addTo(repository, input);
       this.takenPaths.add(input.path);
     }
     return Promise.resolve(failure);
@@ -254,8 +253,12 @@ export class FakeGitAdapter implements GitPort {
   public worktrees({
     root,
   }: GitRepositoryInput): Promise<GitWorktreeEntry[] | null> {
-    const headOf = (path: string) => this.headOf(path);
-    return Promise.resolve(entriesIn(this.repositories, { root, headOf }));
+    return Promise.resolve(
+      entriesIn(this.repositories, {
+        root,
+        headOf: (path) => this.headOf(path),
+      }),
+    );
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {
@@ -387,10 +390,7 @@ export class FakeGitAdapter implements GitPort {
       return Promise.resolve(false);
     }
     this.fetches.set(root, this.fetchesOf(root) + 1);
-    if (repository.fetched !== null) {
-      repository.base = repository.fetched;
-      repository.fetched = null;
-    }
+    fetchInto(repository);
     return Promise.resolve(true);
   }
 

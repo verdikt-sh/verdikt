@@ -10,6 +10,11 @@ export interface RemovalFacts {
   sameDevice: boolean | null;
 }
 
+export interface WorktreeHead {
+  branch: string | null;
+  head: string | null;
+}
+
 export type NotRemovable =
   | "outside-worktrees"
   | "repo-root"

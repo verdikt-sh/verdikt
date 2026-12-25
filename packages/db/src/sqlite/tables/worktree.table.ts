@@ -13,6 +13,7 @@ export interface WorktreeTable {
   repo_id: string | null;
   path: string;
   branch: string;
+  detached_commit: string | null;
   status: WorktreeStatus;
   kind: WorktreeKind;
   failure: string | null;
@@ -25,6 +26,7 @@ export const WORKTREE_COLUMNS = {
   repo_id: { kind: "text", nullable: true, optional: true },
   path: { kind: "text", nullable: false, optional: false },
   branch: { kind: "text", nullable: false, optional: false },
+  detached_commit: { kind: "text", nullable: true, optional: true },
   status: { kind: "text", nullable: false, optional: false },
   kind: { kind: "text", nullable: false, optional: false },
   failure: { kind: "text", nullable: true, optional: true },

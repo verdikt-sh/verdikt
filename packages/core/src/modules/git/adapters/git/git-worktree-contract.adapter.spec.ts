@@ -407,6 +407,57 @@ describe.each([
     });
   });
 
+  it("adds a worktree on a commit and no branch, locked, over a stale entry only when forced", async () => {
+    await begin();
+    const path = await added("detached");
+    const commit = await world.port.head({ ...repository, root: path });
+    await world.port.unlockWorktree({ ...repository, path });
+    await world.dropFolder(path);
+    const detached = {
+      ...repository,
+      path,
+      branch: null,
+      base: commit ?? "",
+      lockReason: "verdikt:detached",
+      create: false,
+    };
+
+    await expect(
+      world.port.addWorktree({ ...detached, force: false }),
+    ).resolves.toBe("unknown");
+    await expect(
+      world.port.addWorktree({ ...detached, force: true }),
+    ).resolves.toBeNull();
+
+    const entries = await world.port.worktrees(repository);
+    expect(entries?.slice(1)).toEqual([
+      {
+        path,
+        branch: null,
+        head: commit,
+        main: false,
+        locked: "verdikt:detached",
+        prunable: false,
+      },
+    ]);
+  });
+
+  it("says the base is missing when the commit of a worktree without a branch is gone", async () => {
+    await begin();
+
+    await expect(
+      world.port.addWorktree({
+        ...repository,
+        path: world.place("gone"),
+        branch: null,
+        base: "f".repeat(40),
+        lockReason: "verdikt:gone",
+        create: false,
+        force: false,
+      }),
+    ).resolves.toBe("base-missing");
+  });
+
   it("adds over a stale entry only when forced", async () => {
     await begin();
     const path = await added("stale");

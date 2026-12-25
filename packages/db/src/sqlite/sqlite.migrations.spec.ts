@@ -802,7 +802,7 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
     ).rejects.toThrow("CHECK constraint failed");
   });
 
-  it("gives every worktree made before the update the kind of a task's worktree", async () => {
+  it("gives every worktree made before the update the kind of a task's worktree, on its branch", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0061")).migrateToLatest();
     await db
       .insertInto("repo")
@@ -830,8 +830,18 @@ describe("the SQLite migrations, for the sessions and worktrees of a flow", () =
     await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 
     await expect(
-      db.selectFrom("worktree").select(["task_id", "kind"]).execute(),
-    ).resolves.toEqual([{ task_id: TASK, kind: "worktree" }]);
+      db
+        .selectFrom("worktree")
+        .select(["task_id", "kind", "branch", "detached_commit"])
+        .execute(),
+    ).resolves.toEqual([
+      {
+        task_id: TASK,
+        kind: "worktree",
+        branch: "task",
+        detached_commit: null,
+      },
+    ]);
   });
 });
 
@@ -1534,7 +1544,10 @@ describe("the SQLite migrations, for the flow conversations", () => {
       await rebuildRuns();
       const before = await runState();
 
-      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      await new DatabaseMigrator(
+        db,
+        migrationsBefore("0072"),
+      ).migrateToLatest();
 
       await expect(runState()).resolves.toEqual(before);
       await expect(strayRuns()).resolves.toEqual([]);
@@ -1562,7 +1575,10 @@ describe("the SQLite migrations, for the flow conversations", () => {
       await rebuildRuns();
       const before = await runState();
 
-      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      await new DatabaseMigrator(
+        db,
+        migrationsBefore("0072"),
+      ).migrateToLatest();
 
       await expect(runState()).resolves.toEqual(before);
       await expect(strayRuns()).resolves.toEqual([]);
@@ -1589,7 +1605,10 @@ describe("the SQLite migrations, for the flow conversations", () => {
       await rebuildRuns();
       const before = await runState();
 
-      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      await new DatabaseMigrator(
+        db,
+        migrationsBefore("0072"),
+      ).migrateToLatest();
 
       await expect(runState()).resolves.toEqual(before);
       await expect(conversations()).resolves.toEqual([]);
