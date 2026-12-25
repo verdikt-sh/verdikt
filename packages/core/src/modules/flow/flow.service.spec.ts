@@ -548,6 +548,7 @@ describe("FlowService", () => {
         round: 0,
         stop: null,
         paused: false,
+        conflict: null,
         suspension: null,
         answer: null,
         done: false,

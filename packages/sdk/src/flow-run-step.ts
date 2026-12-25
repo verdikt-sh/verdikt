@@ -178,6 +178,12 @@ export const laneMergeSchema = z.strictObject({
   hunks: z.number().int().nonnegative(),
 });
 
+export const mergeConflictSchema = z.strictObject({
+  seq: z.number().int().nonnegative(),
+  lane: z.string(),
+  leavable: z.boolean(),
+});
+
 export const mergeAgentSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   sessionId: z.string().nullable(),
@@ -291,6 +297,7 @@ export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
 export type FlowRunMergeStep = z.infer<typeof flowRunMergeStepSchema>;
 export type FlowRunFlowStep = z.infer<typeof flowRunFlowStepSchema>;
 export type LaneMerge = z.infer<typeof laneMergeSchema>;
+export type MergeConflict = z.infer<typeof mergeConflictSchema>;
 export type RunMerge = z.infer<typeof runMergeSchema>;
 export type MergeAgent = z.infer<typeof mergeAgentSchema>;
 export type StepAgent = z.infer<typeof stepAgentSchema>;

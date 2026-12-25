@@ -196,6 +196,7 @@ export class FlowRunViewService {
       missing: run.heldFor(seq),
       stop: run.stopAt(seq),
       paused: run.isPaused(),
+      conflict: run.unresolvedConflict(),
       suspension: this.suspensionOf(run, seq),
       answer: this.answerOf(run, seq),
       done: after?.kind === "end",

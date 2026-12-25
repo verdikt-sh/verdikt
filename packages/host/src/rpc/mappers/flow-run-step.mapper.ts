@@ -14,6 +14,7 @@ import type {
   FlowRunSkillStep,
   FlowRunChooseStep,
   FlowRunMergeStep,
+  MergeConflict,
   FlowRunFlowStep,
   FlowRunWorkflowStep,
   RunStepInput,
@@ -141,6 +142,16 @@ export function toFlowRunMergeStep(
     transition: step.transition,
     status: step.status,
     round: step.round,
+  };
+}
+
+export function toMergeConflict(
+  conflict: NonNullable<FlowRunResponseDto["conflict"]>,
+): MergeConflict {
+  return {
+    seq: conflict.seq,
+    lane: conflict.lane,
+    leavable: conflict.leavable,
   };
 }
 

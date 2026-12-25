@@ -57,6 +57,13 @@ describe("MergePhaseVO", () => {
     expect(phaseOf({ status: "canceled", report: CONFLICT })).toBeNull();
   });
 
+  it("checks again while a merge git failed on is retried, its conflict still told", () => {
+    const report: MergeReport = { ...CONFLICT, failure: "git" };
+
+    expect(phaseOf({ status: "failed", report })).toBe("held");
+    expect(phaseOf({ status: "running", report })).toBe("checking");
+  });
+
   it("is resolving while the agent works on a conflict or reviews, and merging again between two lanes", () => {
     expect(
       phaseOf({

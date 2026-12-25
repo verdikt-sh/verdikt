@@ -646,6 +646,42 @@ describe("LaneMergeService", () => {
     });
     expect(taskFiles().has("api.ts")).toBe(false);
   });
+
+  it("writes no conflict it could not read, so a git failure on a first merge leaves no marker", async () => {
+    const start = await lanesEnded([
+      { files: { "app.ts": "careful\n" } },
+      { files: { "web.ts": "web\n" } },
+      { files: { "app.ts": "brief\n" } },
+    ]);
+    vi.spyOn(
+      variants.bed.module.get(GitService),
+      "treeFile",
+    ).mockRejectedValueOnce(new Error("git went away"));
+
+    const answer = await merged(start);
+
+    expect(answer?.outcome).toStrictEqual(GIT_FAILED);
+    expect(taskFiles().get("app.ts") ?? "").not.toContain("<<<<<<<");
+  });
+
+  it("names the lane in conflict when git failed while it wrote it, since its markers may be in the files", async () => {
+    vi.spyOn(
+      variants.bed.module.get(GitService),
+      "writeTree",
+    ).mockResolvedValueOnce(false);
+
+    const outcome = await conflicted();
+
+    expect(outcome).toMatchObject({
+      checked: [
+        { lane: "careful", outcome: "merged" },
+        { lane: "terse", outcome: "merged" },
+        { lane: "brief", outcome: "conflict" },
+      ],
+      commit: null,
+      failure: "git",
+    });
+  });
 });
 
 const SETUP_ENV = {

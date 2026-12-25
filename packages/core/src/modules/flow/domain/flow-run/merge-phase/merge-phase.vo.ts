@@ -23,14 +23,15 @@ export class MergePhaseVO extends ValueObject<MergePhaseProps> {
     if (status === "canceled") {
       return null;
     }
+    const isFailed = (report?.failure ?? null) !== null;
     if (
       status === "failed" ||
-      (report?.failure ?? null) !== null ||
+      (isFailed && status !== "running") ||
       agent?.held === true
     ) {
       return "held";
     }
-    if (report === null) {
+    if (report === null || isFailed) {
       return "checking";
     }
     if (agent?.status === "running" || agent?.status === "waiting") {

@@ -20,6 +20,7 @@ import type {
   LaneMerge,
   MergeFailure,
   MergePhase,
+  UnresolvedConflict,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   Budget,
@@ -197,6 +198,7 @@ export interface FlowRunView {
   missing: string[];
   stop: RouteStop | null;
   paused: boolean;
+  conflict: UnresolvedConflict | null;
   suspension: SuspensionView | null;
   answer: RecordedAnswerView | null;
   done: boolean;

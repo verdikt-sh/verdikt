@@ -1,5 +1,8 @@
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
-import { FlowStepEndedWellException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
+import {
+  FlowStepEndedWellException,
+  FlowStepInConflictException,
+} from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import type {
   FlowSnapshot,
   SnapshotScriptStep,
@@ -644,5 +647,269 @@ describe("FlowRunAggregate, a merge: all step", () => {
     expect(run.workStarted({ seq: 5, at: LATER })).toBe(false);
 
     expect(run.stepAt(4)?.status).toBe("success");
+  });
+});
+
+const GIT_FAILED: MergeReport = { checked: [], commit: null, failure: "git" };
+
+function interruptedSession(): FlowRunAggregate {
+  const run = conflicted();
+  run.interrupt(LATER);
+  return run;
+}
+
+function withNoSession(): FlowRunAggregate {
+  const run = conflicted();
+  run.sessionNotCreated(5, LATER);
+  return run;
+}
+
+function notStarted(): FlowRunAggregate {
+  const run = conflicted();
+  run.startFailed({ seq: 5, reason: "No session.", at: LATER });
+  return run;
+}
+
+function heldOnAgent(): FlowRunAggregate {
+  const run = conflicted();
+  run.resolveFailed({ seq: 5, at: LATER });
+  return run;
+}
+
+function checkFailed(): FlowRunAggregate {
+  const run = conflicted();
+  run.replyEnded({ seq: 5, marker: false, at: LATER });
+  merged(run, { report: GIT_FAILED });
+  return run;
+}
+
+function leaving(): FlowRunAggregate {
+  const run = heldOnMarkers();
+  run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER });
+  return run;
+}
+
+function leaveFailed(): FlowRunAggregate {
+  const run = leaving();
+  merged(run, { report: GIT_FAILED });
+  return run;
+}
+
+function pausedOn(made: () => FlowRunAggregate): () => FlowRunAggregate {
+  return () => {
+    const run = made();
+    run.pause(LATER);
+    return run;
+  };
+}
+
+const STOPPED_ON_A_CONFLICT: [string, () => FlowRunAggregate][] = [
+  ["held on markers", heldOnMarkers],
+  ["held on an agent that failed", heldOnAgent],
+  ["interrupted by a restart of the app", interruptedSession],
+  ["interrupted before its session was created", withNoSession],
+  ["whose session could not start", notStarted],
+  ["whose check git failed on", checkFailed],
+];
+
+describe("FlowRunAggregate, a lane in conflict nobody resolved", () => {
+  it.each([
+    ...STOPPED_ON_A_CONFLICT,
+    ["under way", conflicted] as const,
+    ["being left out", leaving] as const,
+    ["whose Leave out git failed on", leaveFailed] as const,
+    ["interrupted on a paused run", pausedOn(interruptedSession)] as const,
+  ])("refuses Skip on a resolve session %s", (_, made) => {
+    const run = made();
+    const { status } = run;
+
+    for (const seq of [4, 5]) {
+      for (const to of [null, "ship"]) {
+        expect(() =>
+          run.skip({ seq, to, nextSessionId: null, at: LATER }),
+        ).toThrow(FlowStepInConflictException);
+      }
+      expect(run.skipTargetsAt(seq)).toBeNull();
+    }
+
+    expect(run.status).toBe(status);
+    expect(run.currentStep()?.seq).toBe(5);
+    expect(run.stepAt(4)?.skippedAt).toBeNull();
+    expect(run.unresolvedConflict()).toMatchObject({ seq: 4, lane: "docs" });
+  });
+
+  it.each(STOPPED_ON_A_CONFLICT)(
+    "leaves the lane out of a resolve session %s, then goes on",
+    (_, made) => {
+      const run = made();
+      expect(run.unresolvedConflict()?.leavable).toBe(true);
+
+      expect(run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER })).toBe(true);
+
+      expect(run.status).toBe("running");
+      expect(run.unresolvedConflict()?.leavable).toBe(false);
+      expect(checkOf(run)).toStrictEqual({
+        seq: 4,
+        lane: "docs",
+        leaves: true,
+      });
+      expect(merged(run, { report: LEFT_OUT })).toMatchObject({
+        kind: "next",
+        step: { stepId: "ship" },
+      });
+      expect(run.unresolvedConflict()).toBeNull();
+    },
+  );
+
+  it("leaves the lane out from the files as they are now when git failed on the check before", () => {
+    const run = checkFailed();
+    const before = attemptOf(run);
+
+    run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER });
+
+    expect(attemptOf(run)).not.toBe(before);
+    expect(run.stepAt(4)).toMatchObject({ status: "running", failure: null });
+  });
+
+  it("goes on resolving in the same session on Continue, then merges the lane", () => {
+    const run = interruptedSession();
+
+    expect(run.continues({ seq: 5, at: LATER })).toMatchObject([{ seq: 5 }]);
+
+    expect(run.status).toBe("running");
+    expect(run.stepAt(4)?.status).toBe("running");
+    expect(run.unresolvedConflict()).toMatchObject({ leavable: false });
+    run.replyEnded({ seq: 5, marker: false, at: LATER });
+    expect(merged(run, { report: RESOLVED })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+    expect(run.unresolvedConflict()).toBeNull();
+  });
+
+  it("does not leave a lane out while its session works, nor twice", () => {
+    for (const run of [conflicted(), leaving(), leaveFailed()]) {
+      expect(run.unresolvedConflict()?.leavable).toBe(false);
+      expect(run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER })).toBe(false);
+    }
+  });
+
+  it.each([
+    ["interrupted by a restart of the app", interruptedSession],
+    ["whose session could not start", notStarted],
+  ])(
+    "plays a resolve session %s again on a Retry asked of its merge step",
+    (_, made) => {
+      const run = made();
+
+      expect(
+        run.rerun({ seq: 4, sessionId: "s-again", at: LATER }),
+      ).toMatchObject({ seq: 5, sessionId: "s-again", status: "running" });
+    },
+  );
+
+  it("shows the merge step the stop of its resolve session", () => {
+    expect(notStarted().stopAt(4)).toStrictEqual({ kind: "failed" });
+  });
+
+  it("still stops on a conflict", () => {
+    for (const [, made] of STOPPED_ON_A_CONFLICT) {
+      const run = made();
+
+      expect(run.cancel(LATER)).toBe(true);
+      expect(run.unresolvedConflict()).toBeNull();
+      expect(run.skip({ seq: 5, nextSessionId: null, at: LATER })).toBeNull();
+    }
+  });
+
+  it("skips a merge whose documents could not be brought back, its conflict resolved", () => {
+    const run = conflicted();
+    run.replyEnded({ seq: 5, marker: false, at: LATER });
+    merged(run, { report: { ...RESOLVED, failure: "documents" } });
+
+    expect(run.unresolvedConflict()).toBeNull();
+    expect(run.skip({ seq: 5, nextSessionId: null, at: LATER })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("refuses Skip on a first merge git failed on while it wrote a conflict, and Retry merges again", () => {
+    const run = lanesEnded();
+    merged(run, { report: { ...CONFLICT, failure: "git" } });
+
+    expect(run.unresolvedConflict()).toStrictEqual({
+      seq: 4,
+      lane: "docs",
+      leavable: false,
+    });
+    expect(() => run.skip({ seq: 4, nextSessionId: null, at: LATER })).toThrow(
+      FlowStepInConflictException,
+    );
+    run.rerun({ seq: 4, sessionId: null, at: LATER });
+    expect(run.variantPhase()).toStrictEqual({ kind: "merging", seq: 4 });
+
+    merged(run, { report: GIT_FAILED });
+
+    expect(() => run.skip({ seq: 4, nextSessionId: null, at: LATER })).toThrow(
+      FlowStepInConflictException,
+    );
+    run.rerun({ seq: 4, sessionId: null, at: LATER });
+    expect(merged(run, { report: MERGED })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("skips a merge git failed on again after it wrote every lane without its documents", () => {
+    const run = heldOnMarkers();
+    run.restart({ index: 1, args: null, nextSessionId: null, at: LATER });
+    const seq = run.currentStep()?.seq ?? 0;
+    merged(run, { report: { ...MERGED, failure: "documents" }, seq });
+    run.rerun({ seq, sessionId: null, at: LATER });
+    merged(run, { report: GIT_FAILED, seq });
+
+    expect(run.unresolvedConflict()).toBeNull();
+    expect(run.skip({ seq, nextSessionId: null, at: LATER })?.kind).toBe(
+      "next",
+    );
+  });
+
+  it("skips a merge that stopped on a conflict it wrote nowhere", () => {
+    const run = lanesEnded();
+    merged(run, { report: { ...CONFLICT, failure: "conflict" } });
+
+    expect(run.skip({ seq: 4, nextSessionId: null, at: LATER })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("skips an interrupted review, whose lanes are all merged", () => {
+    const run = lanesEnded(["success", "success", "success"], true);
+    merged(run, { report: MERGED });
+    run.interrupt(LATER);
+
+    expect(run.skip({ seq: 5, nextSessionId: null, at: LATER })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("refuses Skip when a restarted merge failed before it wrote anything over the conflict of the round before", () => {
+    const run = heldOnMarkers();
+    run.restart({ index: 1, args: null, nextSessionId: null, at: LATER });
+    const seq = run.currentStep()?.seq ?? 0;
+    merged(run, { report: GIT_FAILED, seq });
+
+    expect(run.unresolvedConflict()).toStrictEqual({
+      seq,
+      lane: "docs",
+      leavable: false,
+    });
+    expect(() => run.skip({ seq, nextSessionId: null, at: LATER })).toThrow(
+      FlowStepInConflictException,
+    );
+    expect(run.rerun({ seq, sessionId: null, at: LATER })?.seq).toBe(seq);
   });
 });

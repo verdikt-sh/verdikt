@@ -219,6 +219,7 @@ describe("the flow routes", () => {
       round: 0,
       stop: null,
       paused: false,
+      conflict: null,
       suspension: null,
       done: false,
       upcoming: 1,

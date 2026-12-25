@@ -110,6 +110,7 @@ const RUN = {
   round: 0,
   missing: [],
   stop: null,
+  conflict: null,
   suspension: null,
   answer: null,
   paused: false,

@@ -61,6 +61,7 @@ function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -123,6 +124,19 @@ describe("the controls of a run", () => {
     expect(skipOffered(needs)).toBe(true);
     expect(skipOffered(flowRun({ stop: { kind: "failed" } }))).toBe(true);
     expect(skipOffered(flowRun())).toBe(false);
+  });
+
+  it("does not skip a merge with a conflict left to resolve, whatever stopped it, and still retries it", () => {
+    const conflict = { seq: 4, lane: "docs", leavable: true };
+    for (const stopped of [
+      { ...interruptedRun("interrupted"), conflict, skipTo: null },
+      flowRun({ status: "waiting", stop: { kind: "failed" }, conflict }),
+    ]) {
+      expect(skipOffered(stopped)).toBe(false);
+      expect(retryOffered(stopped)).toBe(true);
+      expect(pauseOffered(stopped)).toBe(false);
+      expect(stopOffered(stopped)).toBe(true);
+    }
   });
 
   it("pauses a run that has not ended, resumes a paused one, and stops any run not over", () => {

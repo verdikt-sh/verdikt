@@ -61,6 +61,7 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the end of a step script could not be kept",
   "the lanes of a step stayed out",
   "the lanes of a step could not be merged",
+  "the conflict of a lane may be half written",
   "the lanes of a merged step stayed",
   "a document of a merged lane stayed in its lane",
   "the run refs of a removed worktree stayed",

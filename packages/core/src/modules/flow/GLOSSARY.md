@@ -175,7 +175,7 @@ The route stop of a flow run whose next step reads a step output of a step that 
 _Avoid_: missing dependency, dependency stop
 
 **Skip the step**:
-Ending the step a flow run waits on as skipped, with no step outputs, and going on where its next: leads, the user picking where when that depends on its answer; without a next:, to the step below it in the flow's file, the run ending after the last (ADR-0216, ADR-0247).
+Ending the step a flow run waits on as skipped, with no step outputs, and going on where its next: leads, the user picking where when that depends on its answer; without a next:, to the step below it in the flow's file, the run ending after the last (ADR-0216, ADR-0247). Refused on a merge step with an **Unresolved conflict** (ADR-0226).
 _Avoid_: ignore, bypass, continue on error
 
 **Restart from a step**:
@@ -314,8 +314,12 @@ _Avoid_: merge result, merge log
 The session in which an agent of a merge step resolves the conflicts one lane brings into the task's worktree, or reviews the whole merge under `resolve: always`; when the agent fails, a person finishes in it (ADR-0226).
 _Avoid_: conflict agent, fixer session
 
+**Unresolved conflict**:
+The conflict of a lane a merge step wrote in the task's files, markers included, until a check finds none left or the lane is left out; the step cannot be skipped meanwhile (ADR-0226).
+_Avoid_: open conflict, pending conflict, dirty merge
+
 **Leave out**:
-To go on with a merge step without a lane in conflict, the task's files put back as they were before that lane; a lane that failed or was skipped is left out from the start (ADR-0226).
+To go on with a merge step without a lane in conflict, the task's files put back as they were before that lane, whenever the run waits on that lane; a lane that failed or was skipped is left out from the start (ADR-0226).
 _Avoid_: drop the lane, discard the lane, abandon
 
 **Item override**:
