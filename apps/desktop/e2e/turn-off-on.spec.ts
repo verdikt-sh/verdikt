@@ -24,7 +24,6 @@ import {
 import {
   homeOf,
   launchLog,
-  portIn,
   repoWithScripts,
   type ScriptRepo,
   taskShell,
@@ -127,9 +126,8 @@ async function startTask(
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
   await submitTask(page, TASK, { trusting: true });
-  const log = launchLog(page);
-  await expect(log).toContainText("port=");
-  return { worktree, port: await portIn(log) };
+  await expect.poll(() => marker(worktree, "launches")).toMatch(/^\d+$/u);
+  return { worktree, port: Number(marker(worktree, "launches")) };
 }
 
 async function turnOffFromView(page: Page): Promise<void> {
