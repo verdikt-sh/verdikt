@@ -75,6 +75,28 @@ export class MergeNoteService {
     });
   }
 
+  public async asWritten(
+    { step, seq }: MergeAt,
+    paths: readonly string[],
+  ): Promise<ReadonlySet<string>> {
+    const root = step.worktree;
+    const noted = await this.of({ step, seq });
+    const now =
+      noted === null
+        ? null
+        : await this.git.snapshot({
+            root,
+            parent: noted,
+            message: "Verdikt lane merge: the files as they are",
+            fromIndex: true,
+          });
+    if (noted === null || now === null) {
+      return new Set();
+    }
+    const changed = await this.pathsBetween(root, { from: noted, to: now });
+    return new Set(paths.filter((path) => !changed.includes(path)));
+  }
+
   public async dropped({ step, seq, runId, lanes }: MergeOver): Promise<void> {
     for (const ref of this.places.mergeRefs(step, { seq, lanes })) {
       if (!(await this.git.deleteRefs({ root: step.worktree, prefix: ref }))) {

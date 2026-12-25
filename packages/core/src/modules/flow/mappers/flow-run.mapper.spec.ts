@@ -322,13 +322,20 @@ describe("FlowRunMapper", () => {
           {
             lane: "api",
             outcome: "merged",
-            conflict: { paths: ["src/app.ts"], hunks: 2 },
+            conflict: {
+              paths: ["src/app.ts"],
+              hunks: 2,
+              marked: null,
+              unmarked: [],
+            },
           },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
+            marked: null,
+            unmarked: [],
             before: "c2",
           },
           { lane: "web", outcome: "left-out", conflict: null },
@@ -350,19 +357,64 @@ describe("FlowRunMapper", () => {
           {
             lane: "api",
             outcome: "merged",
-            conflict: { paths: ["src/app.ts"], hunks: 2 },
+            conflict: {
+              paths: ["src/app.ts"],
+              hunks: 2,
+              marked: null,
+              unmarked: [],
+            },
           },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
+            marked: null,
+            unmarked: [],
             before: "c2",
           },
           { lane: "web", outcome: "left-out", conflict: null },
         ],
         commit: null,
         failure: "markers",
+      },
+    ]);
+  });
+
+  it("reads a merge report saved before the versions to choose as one with nothing to choose", () => {
+    const run = mapper.toDomain(storedWith(SAVED));
+    const rows = mapper.toPersistence(run);
+    const old = JSON.stringify({
+      v: 1,
+      value: {
+        checked: [
+          {
+            lane: "docs",
+            outcome: "conflict",
+            paths: ["logo.svg"],
+            hunks: 0,
+            before: "c2",
+          },
+        ],
+        commit: null,
+        failure: null,
+      },
+    });
+
+    const again = mapper.toDomain({
+      ...rows,
+      steps: rows.steps.map((step) => ({ ...step, merge_json: old })),
+    });
+
+    expect(again.steps[0]?.merge?.checked).toEqual([
+      {
+        lane: "docs",
+        outcome: "conflict",
+        paths: ["logo.svg"],
+        hunks: 0,
+        marked: null,
+        unmarked: [],
+        before: "c2",
       },
     ]);
   });

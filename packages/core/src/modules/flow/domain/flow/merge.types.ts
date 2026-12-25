@@ -38,20 +38,38 @@ export interface SnapshotMergeStep {
   notify: null;
 }
 
+export type VersionState = "changed" | "deleted";
+
+export const CHOSEN_VERSIONS = ["before", "lane", "as-is"] as const;
+
+export type ChosenVersion = (typeof CHOSEN_VERSIONS)[number];
+
+export type MergedSide = { kind: "task" } | { kind: "lane"; lane: string };
+
+export interface UnmarkedConflict {
+  path: string;
+  paths: string[];
+  names: string[];
+  versions: { before: VersionState; lane: VersionState } | null;
+  from: MergedSide | null;
+  edited: boolean;
+  chosen: ChosenVersion | null;
+}
+
 export interface LaneConflict {
   paths: string[];
   hunks: number;
+  marked: string[] | null;
+  unmarked: UnmarkedConflict[];
 }
 
 export type LaneMergeOutcome =
   | { lane: string; outcome: "merged"; conflict: LaneConflict | null }
-  | {
+  | (LaneConflict & {
       lane: string;
       outcome: "conflict";
-      paths: string[];
-      hunks: number;
       before: string;
-    }
+    })
   | { lane: string; outcome: "left-out"; conflict: LaneConflict | null };
 
 export const MERGE_FAILURES = [
@@ -60,6 +78,7 @@ export const MERGE_FAILURES = [
   "markers",
   "agent",
   "documents",
+  "choice",
 ] as const;
 
 export type MergeFailure = (typeof MERGE_FAILURES)[number];
@@ -85,6 +104,16 @@ export interface LaneMerge {
   outcome: LaneMergeOutcome["outcome"];
   paths: string[];
   hunks: number;
+  unmarked: Omit<UnmarkedConflict, "paths">[];
+}
+
+export interface OpenVersionChoice {
+  taskId: string;
+  seq: number;
+  place: VariantPlace;
+  lane: string;
+  before: string;
+  conflict: UnmarkedConflict;
 }
 
 export interface UnresolvedConflict {
@@ -96,6 +125,7 @@ export interface UnresolvedConflict {
 export interface LeftConflict {
   seq: number;
   paths: string[];
+  unmarked: Pick<UnmarkedConflict, "paths" | "names">[];
   lanes: string[];
   place: VariantPlace | null;
   playedSince: boolean;

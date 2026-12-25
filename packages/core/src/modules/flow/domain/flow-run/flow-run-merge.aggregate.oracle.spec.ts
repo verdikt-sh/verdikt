@@ -577,7 +577,7 @@ function shownRun(run: FlowRunAggregate): object {
   };
 }
 
-const PATHS = { paths: ["app.ts"], hunks: 1 };
+const PATHS = { paths: ["app.ts"], hunks: 1, marked: null, unmarked: [] };
 
 function decidedBy(request: VariantRequest | null): LaneMergeOutcome[] {
   if (request?.kind !== "checking") return [];

@@ -51,6 +51,8 @@ const CONFLICT: MergeReport = {
       outcome: "conflict",
       paths: ["docs/api.md", "README.md"],
       hunks: 2,
+      marked: null,
+      unmarked: [],
       before: "c8",
     },
   ],

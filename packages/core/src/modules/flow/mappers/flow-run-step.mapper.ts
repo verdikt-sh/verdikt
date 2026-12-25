@@ -10,6 +10,7 @@ import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.typ
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
+  CHOSEN_VERSIONS,
   MERGE_FAILURES,
   type MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
@@ -82,13 +83,35 @@ export const RECORDED_ANSWER_JSON = versionedJson<RecordedAnswer>(
   }),
 );
 
-const LANE_CONFLICT = z
-  .object({
-    paths: z.array(z.string()),
-    hunks: z.number().int().nonnegative(),
-  })
-  .nullable()
-  .default(null);
+const VERSION_STATE = z.enum(["changed", "deleted"]);
+
+const CONFLICT_SHAPE = {
+  paths: z.array(z.string()),
+  hunks: z.number().int().nonnegative(),
+  marked: z.array(z.string()).nullable().default(null),
+  unmarked: z
+    .array(
+      z.object({
+        path: z.string(),
+        paths: z.array(z.string()),
+        names: z.array(z.string()),
+        versions: z
+          .object({ before: VERSION_STATE, lane: VERSION_STATE })
+          .nullable(),
+        from: z
+          .discriminatedUnion("kind", [
+            z.object({ kind: z.literal("task") }),
+            z.object({ kind: z.literal("lane"), lane: z.string() }),
+          ])
+          .nullable(),
+        edited: z.boolean(),
+        chosen: z.enum(CHOSEN_VERSIONS).nullable(),
+      }),
+    )
+    .default([]),
+};
+
+const LANE_CONFLICT = z.object(CONFLICT_SHAPE).nullable().default(null);
 
 interface StoredMerge extends MergeReport {
   reopened: number;
@@ -106,8 +129,7 @@ const MERGE_JSON = versionedJson<StoredMerge>(
         z.object({
           lane: z.string(),
           outcome: z.literal("conflict"),
-          paths: z.array(z.string()),
-          hunks: z.number().int().nonnegative(),
+          ...CONFLICT_SHAPE,
           before: z.string(),
         }),
         z.object({
