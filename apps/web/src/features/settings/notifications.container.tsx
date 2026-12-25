@@ -140,7 +140,7 @@ export function NotificationsContainer({
         />
         <SettingLine
           setting={NOTIFICATION_SETTINGS.notificationTest}
-          detail="Shows here when Verdikt is in front, through the system otherwise."
+          detail="Goes through the system, even when Verdikt is in front."
         >
           <Button
             size="sm"

@@ -20,6 +20,7 @@ import {
 } from "~/features/settings/components/secret-rows";
 import { SettingGroup } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
+import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
 import { useNow } from "~/hooks/use-now";
 import { secretsQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -41,15 +42,36 @@ const PLACES = {
   },
 } as const satisfies Record<SecretPlace, { note: string; kept: string }>;
 
+function notifyRefusal(error: unknown): void {
+  notifyFailure(error, "UNEXPECTED");
+}
+
+function notifyNotDeleted(error: unknown, name: string): void {
+  notifyFailure(error, {
+    code: "SECRET.NOT_DELETED",
+    values: { name, device: THIS_DEVICE.device },
+  });
+}
+
 export function SecretsContainer() {
   const secrets = useQuery(secretsQuery());
   const save = useSetSecret();
-  const remove = useDeleteSecret();
-  const keepInFile = useKeepSecretsInFile();
+  const remove = useDeleteSecret(notifyNotDeleted);
+  const keepInFile = useKeepSecretsInFile(notifyRefusal);
   const now = useNow();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
+  const tryAgain = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const shellTitle = useRef<HTMLHeadingElement>(null);
+  const followFocus = useFocusAfterRead(
+    Math.max(secrets.dataUpdatedAt, secrets.errorUpdatedAt),
+    [tryAgain, addButton, shellTitle],
+  );
+  const readAgain = (): void => {
+    followFocus();
+    void secrets.refetch();
+  };
   const list = secrets.data;
   const place = list?.place ?? null;
 
@@ -66,9 +88,8 @@ export function SecretsContainer() {
             size="sm"
             variant="outline"
             disabled={secrets.isFetching}
-            onClick={() => {
-              void secrets.refetch();
-            }}
+            ref={tryAgain}
+            onClick={readAgain}
           >
             Try again
           </Button>
@@ -79,18 +100,13 @@ export function SecretsContainer() {
           list={list}
           reading={secrets.isFetching}
           keeping={keepInFile.isPending}
-          onReadAgain={() => {
-            void secrets.refetch();
-          }}
+          onReadAgain={readAgain}
           onEnterAgain={() => {
             setEditing({ secret: null, opener: null });
           }}
           onKeepInFile={() => {
-            keepInFile.mutate(undefined, {
-              onError: (error) => {
-                notifyFailure(error, "UNEXPECTED");
-              },
-            });
+            followFocus();
+            keepInFile.mutate();
           }}
         />
       )}
@@ -128,6 +144,7 @@ export function SecretsContainer() {
       {list !== undefined && (
         <SettingGroup
           title="From your shell"
+          titleRef={shellTitle}
           note="read, not kept. Agents see these"
         >
           <ShellSecretRows secrets={list.shell} />
@@ -147,7 +164,7 @@ export function SecretsContainer() {
           pending={save.isPending}
           onSave={(input) =>
             save.mutateAsync(input).catch((error: unknown) => {
-              notifyFailure(error, "UNEXPECTED");
+              notifyRefusal(error);
               throw error;
             })
           }
@@ -173,17 +190,7 @@ export function SecretsContainer() {
             setDeleting(null);
           }}
           onConfirm={() => {
-            remove.mutate(deleting.secret.name, {
-              onError: (error) => {
-                notifyFailure(error, {
-                  code: "SECRET.NOT_DELETED",
-                  values: {
-                    name: deleting.secret.name,
-                    device: THIS_DEVICE.device,
-                  },
-                });
-              },
-            });
+            remove.mutate(deleting.secret.name);
           }}
         />
       )}

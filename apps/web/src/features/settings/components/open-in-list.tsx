@@ -111,7 +111,7 @@ export function OpenInList({
         description={`Where your tasks and files open. ${
           menu.defaultEditorId === null
             ? `With no editor in the menu, files open in ${menu.defaultEditorName}.`
-            : "The first editor is the default."
+            : "The first editor or command is the default."
         }`}
       />
       <SettingGroup title="Apps and commands" note="in the order of the menu">

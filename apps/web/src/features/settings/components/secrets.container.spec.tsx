@@ -83,15 +83,22 @@ beforeEach(() => {
   host.list.mockResolvedValue(KEPT);
 });
 
-function openSecrets(): void {
+function openSecrets() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const screenWith = (page: boolean) => (
     <QueryClientProvider client={queryClient}>
-      <SecretsContainer />
-    </QueryClientProvider>,
+      {page && <SecretsContainer />}
+    </QueryClientProvider>
   );
+  const { rerender } = render(screenWith(true));
+  return {
+    queryClient,
+    leave: () => {
+      rerender(screenWith(false));
+    },
+  };
 }
 
 function rowOf(name: string): HTMLElement {
@@ -147,9 +154,12 @@ it("says the secrets could not be loaded, and loads them on Try again", async ()
   expect(
     await screen.findByText("Your secrets could not be loaded."),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  const tryAgain = screen.getByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
 
   expect(await screen.findByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
   expect(
     screen.queryByText("Your secrets could not be loaded."),
   ).not.toBeInTheDocument();
@@ -157,7 +167,7 @@ it("says the secrets could not be loaded, and loads them on Try again", async ()
 
 it("adds a secret for every flow, and closes once it is kept", async () => {
   host.set.mockResolvedValue({ state: "set", refusal: null });
-  openSecrets();
+  const { queryClient } = openSecrets();
   await screen.findByText("SLACK_BOT_TOKEN");
 
   fireEvent.click(screen.getByRole("button", { name: "Add a secret" }));
@@ -180,6 +190,22 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
     name: "SENTRY_TOKEN",
     value: "sntrys-planted-0001",
     flows: null,
+  });
+  await vi.waitFor(() => {
+    expect(queryClient.getMutationCache().getAll()).toEqual([]);
+  });
+});
+
+it("keeps the focus on Try again when the secrets still cannot be loaded", async () => {
+  host.list.mockRejectedValue(new Error("unread"));
+  openSecrets();
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  await vi.waitFor(() => {
+    expect(host.list).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
 });
 
@@ -296,6 +322,51 @@ it.each([
     ).toEqual(["Replace SLACK_BOT_TOKEN", "Replace NPM_TOKEN"]);
   },
 );
+
+it("says a secret was not deleted even once the page is left", async () => {
+  const answer = Promise.withResolvers<unknown>();
+  host.delete.mockReturnValue(answer.promise);
+  const { leave } = openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+  await vi.waitFor(() => {
+    expect(host.delete).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  answer.reject(new Error("refused"));
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("SECRET.NOT_DELETED", {
+      name: "SLACK_BOT_TOKEN",
+      device: "this Mac",
+    });
+  });
+});
+
+it("says the first of two secrets was not deleted when only the second was", async () => {
+  const first = Promise.withResolvers<unknown>();
+  host.delete
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValue({ deleted: true });
+  openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  await confirmDeletion("NPM_TOKEN");
+  await vi.waitFor(() => {
+    expect(host.delete).toHaveBeenCalledTimes(2);
+  });
+
+  first.reject(new Error("refused"));
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("SECRET.NOT_DELETED", {
+      name: "SLACK_BOT_TOKEN",
+      device: "this Mac",
+    });
+  });
+});
 
 it("keeps nothing on a computer without a keyring until the user agrees to the plain-text file", async () => {
   host.list.mockResolvedValue(NO_KEYRING);
