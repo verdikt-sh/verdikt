@@ -14,6 +14,7 @@ import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import { TerminalPreloadContainer } from "~/features/terminal/terminal-preload.container";
+import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
@@ -46,6 +47,7 @@ function AppLayout() {
     select: (matches) => matches.at(-1)?.staticData,
   });
   useRememberLastPlace();
+  useRememberAppScreen();
 
   return (
     <>
