@@ -32,6 +32,7 @@ export interface FlowInputResponseDto {
 
 export interface NotReadyInResponseDto {
   repo: string;
+  repoPath: string;
   problem: string;
 }
 

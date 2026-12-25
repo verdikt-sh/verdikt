@@ -1064,8 +1064,8 @@ it("names the repositories a personal flow is not ready in, on its row and with 
   const problem =
     "Step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares.";
   const notReadyIn = [
-    { repo: "billing", problem },
-    { repo: "docs", problem },
+    { repo: "billing", repoPath: "/code/billing", problem },
+    { repo: "docs", repoPath: "/code/docs", problem },
   ];
   host.groups.mockResolvedValue({
     groups: GROUPS.groups.map((group) => ({

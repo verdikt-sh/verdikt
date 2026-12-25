@@ -68,10 +68,21 @@ export class FlowCheckService implements OnModuleInit {
     if (name === conversation.flowName) {
       await this.conversations.fileSeen(conversation.taskId);
     }
-    const { flow, shown } = found;
+    const { flow, notReadyIn, shown } = found;
     const { problem } = flow;
     return problem === null
-      ? { passed: true, text: `/${name} passes the check: it can be launched.` }
+      ? {
+          passed: true,
+          text:
+            notReadyIn.length === 0
+              ? `/${name} passes the check: it can be launched.`
+              : [
+                  `/${name} passes the check, but is not ready in every repo:`,
+                  ...notReadyIn.map(
+                    ({ repo, problem: lacking }) => `${repo}: ${lacking}`,
+                  ),
+                ].join("\n"),
+        }
       : {
           passed: false,
           text: [

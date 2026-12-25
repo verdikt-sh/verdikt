@@ -9,8 +9,8 @@ export function FlowNotReady({ repos }: { repos: readonly NotReadyIn[] }) {
     <PageSection title="Not ready everywhere">
       <Card edge="border" size="snippet">
         <ul aria-label="Not ready in" className="flex flex-col divide-y">
-          {repos.map(({ repo, problem }) => (
-            <li key={repo} className="flex gap-2 px-3 py-2.5">
+          {repos.map(({ repo, repoPath, problem }) => (
+            <li key={repoPath} className="flex gap-2 px-3 py-2.5">
               <CircleAlert
                 aria-hidden="true"
                 className="mt-0.5 size-3.5 shrink-0 text-warning"

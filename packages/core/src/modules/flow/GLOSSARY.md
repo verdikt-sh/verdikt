@@ -371,7 +371,7 @@ The flow as it was when its run began, with each step's step id, its args as wri
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
-A flow an organisation shared through a plugin repository an earlier Verdikt cloned, named `<namespace>:<name>`. No flow is offered from there any more, only its past runs show it (ADR-0268).
+A flow named `<namespace>:<name>` that a past run played from an organisation's plugin repository (ADR-0268).
 _Avoid_: team flow, shared flow, plugin flow
 
 **Project flow**:

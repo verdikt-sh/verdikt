@@ -217,9 +217,10 @@ export function toDeleteFlowCommand(
 
 function toNotReadyIn({
   repo,
+  repoPath,
   problem,
 }: FlowDetailResponseDto["notReadyIn"][number]): NotReadyIn {
-  return { repo, problem };
+  return { repo, repoPath, problem };
 }
 
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {

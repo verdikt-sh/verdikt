@@ -60,7 +60,9 @@ describe("whether a personal flow is ready in each repo", () => {
   it("names the repos that do not declare the MCP server a step needs, in the list and on the page of the flow", async () => {
     await declareIn(FLOW_BED_ROOT);
 
-    const notReadyIn = [{ repo: "billing", problem: NO_NOTES }];
+    const notReadyIn = [
+      { repo: "billing", repoPath: BILLING, problem: NO_NOTES },
+    ];
 
     await expect(personal("read")).resolves.toMatchObject({
       launchable: true,

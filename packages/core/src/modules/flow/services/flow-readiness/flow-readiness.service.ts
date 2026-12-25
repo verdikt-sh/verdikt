@@ -22,6 +22,7 @@ export interface JudgedFlow {
 
 interface RepoProblem {
   repo: string;
+  repoPath: string;
   problem: FlowProblem;
 }
 
@@ -33,11 +34,10 @@ export class FlowReadinessService {
   ) {}
 
   public checked(flows: Flow[], offered: readonly Flow[] = flows): Flow[] {
-    return flows.map((flow) =>
-      flow.problem === null
-        ? { ...flow, problem: this.subFlows.problemOf({ flow, offered }) }
-        : flow,
-    );
+    return flows.map((flow) => ({
+      ...flow,
+      problem: this.problemOf(flow, offered),
+    }));
   }
 
   public judged(
@@ -70,6 +70,7 @@ export class FlowReadinessService {
   ): JudgedFlow[] {
     const repos = byRepo.map((repo) => ({
       label: repo.label,
+      repoPath: repo.repoPath,
       flows: new Map(repo.flows.map((flow) => [flow.ref.name, flow])),
       offered: this.resolution.offered([
         ...beside
@@ -88,12 +89,12 @@ export class FlowReadinessService {
       }));
     }
     return flows.map((flow) => {
-      const lacking = repos.flatMap(({ label, offered, ...repo }) => {
+      const lacking = repos.flatMap(({ label, repoPath, offered, ...repo }) => {
         const problem = this.problemOf(
           repo.flows.get(flow.ref.name) ?? flow,
           offered,
         );
-        return problem === null ? [] : [{ repo: label, problem }];
+        return problem === null ? [] : [{ repo: label, repoPath, problem }];
       });
       return this.judgedAmong(flow, { lacking, repoCount: repos.length });
     });
@@ -115,8 +116,9 @@ export class FlowReadinessService {
     }
     return {
       flow: { ...flow, problem: null },
-      notReadyIn: lacking.map(({ repo, problem }) => ({
+      notReadyIn: lacking.map(({ repo, repoPath, problem }) => ({
         repo,
+        repoPath,
         problem: new FlowProblemVO(problem).summary(),
       })),
     };

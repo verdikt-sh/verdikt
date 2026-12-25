@@ -238,6 +238,7 @@ export type SourceLine = z.infer<typeof sourceLineSchema>;
 
 export const notReadyInSchema = z.strictObject({
   repo: z.string(),
+  repoPath: z.string(),
   problem: z.string(),
 });
 

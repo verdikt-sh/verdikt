@@ -308,18 +308,17 @@ export class FlowCatalogService implements IEventHandler<
 
   public async workingTreeFlowOf(
     id: string,
-  ): Promise<{ flow: Flow; shown: string } | null> {
+  ): Promise<(JudgedFlow & { shown: string }) | null> {
     const found = await this.find(id);
     if (found === null) {
       return null;
     }
     const { place, locals } = found;
     const flow = locals.get(found.flow.ref.name)?.flow ?? found.flow;
-    const [checked = flow] = this.readiness.checked(
-      [flow],
-      await this.offeredBeside(place),
-    );
-    return { flow: checked, shown: `${place.shown}${flow.file}` };
+    return {
+      ...(await this.judgedAlone({ ...found, flow }, AT_BASE)),
+      shown: `${place.shown}${flow.file}`,
+    };
   }
 
   public async fileOf(id: string): Promise<string | null> {
@@ -407,16 +406,6 @@ export class FlowCatalogService implements IEventHandler<
       reads,
     );
     return judged ?? { flow, notReadyIn: [] };
-  }
-
-  private async offeredBeside(
-    place: Place,
-    start: StartRefAsk = AT_BASE,
-  ): Promise<Flow[]> {
-    return this.readiness.offeredAmong(
-      place,
-      await this.readEach(await this.placesBeside(place, start)),
-    );
   }
 
   private async placesBeside(
