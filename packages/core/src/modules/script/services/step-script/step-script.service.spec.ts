@@ -40,6 +40,7 @@ import {
   seedFlowRun,
   settledScript,
 } from "@repo/core/test-utils/script-testing";
+import { pause } from "@repo/core/test-utils/terminal-testing";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 const CHECK = "#!/usr/bin/env bash\nset -euo pipefail\npnpm test\n";
@@ -179,6 +180,48 @@ describe("StepScriptService", () => {
     await vi.waitFor(() => {
       expect(bed.processes.spawned).toHaveLength(1);
     });
+  }
+
+  async function bootAsking(): Promise<void> {
+    bed = await bootScripts();
+    ended = vi.fn((_input: ScriptStepEndInput) => Promise.resolve());
+    vi.spyOn(bed.module.get(FlowService), "scriptStepEnded").mockImplementation(
+      ended,
+    );
+    bed.scripts.write(`${WORKTREE}/.verdikt/launch.sh`, LAUNCH);
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await launchIs("waiting");
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: scriptTaskId(1) });
+    await trusted(frozen());
+  }
+
+  async function launchIs(status: string): Promise<void> {
+    await vi.waitFor(async () => {
+      const { state } = await bed.service.run(scriptTaskId(1), "launch");
+      expect(state.status).toBe(status);
+    });
+  }
+
+  async function approveLaunch(): Promise<void> {
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint: bed.module.get(TrustService).fingerprintOf(LAUNCH),
+    });
+  }
+
+  async function waits(spawns: number): Promise<void> {
+    await pause(30);
+    expect(bed.processes.spawned).toHaveLength(spawns);
+    expect(await view()).toMatchObject({ status: "running", starting: true });
+  }
+
+  async function commandAt(spawns: number): Promise<string[] | undefined> {
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(spawns);
+    });
+    return bed.processes.spawned.at(-1)?.args;
   }
 
   it("runs a trusted project script from the worktree, with its stdin and its variables, and goes on when it exits 0", async () => {
@@ -627,6 +670,157 @@ describe("StepScriptService", () => {
 
     await expect(settled()).resolves.toMatchObject({ status: "success" });
     expect(bed.processes.spawned[0]).toMatchObject({ cwd: WORKTREE });
+  });
+
+  describe("in a task whose worktree is already there", () => {
+    const passed = { code: 0, signal: null, error: null };
+
+    it("waits while launch asks, then runs once launch was approved and passed", async () => {
+      await bootAsking();
+
+      start(frozen());
+      await waits(0);
+      await approveLaunch();
+      await waits(1);
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("waits after launch was declined, and runs once it was reviewed and passed", async () => {
+      await bootAsking();
+      await bed.service.decline({ taskId: scriptTaskId(1), script: "launch" });
+
+      start(frozen());
+      await waits(0);
+      await launchIs("waiting");
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("waits for a launch that still runs", async () => {
+      await bootAsking();
+      await approveLaunch();
+
+      start(frozen());
+      await waits(1);
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it.each([0, 3])(
+      "runs at once after a launch that exited %i",
+      async (code) => {
+        await bootAsking();
+        await approveLaunch();
+        bed.processes.exit(FIRST_PID, { ...passed, code });
+        await settledScript(bed.module, {
+          taskId: scriptTaskId(1),
+          script: "launch",
+          statuses: [code === 0 ? "passed" : "failed"],
+        });
+
+        start(frozen());
+
+        expect(await commandAt(2)).toEqual(["bash", COPY]);
+      },
+    );
+
+    it("runs after a launch already under way fails, as it did", async () => {
+      await bootAsking();
+      await approveLaunch();
+
+      start(frozen());
+      await waits(1);
+      bed.processes.exit(FIRST_PID, { ...passed, code: 3 });
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("keeps waiting when the launch it asked about fails, until a run again passes", async () => {
+      await bootAsking();
+      start(frozen());
+      await waits(0);
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, { ...passed, code: 3 });
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["failed"],
+      });
+      await waits(1);
+
+      await bed.service.run(scriptTaskId(1), "launch");
+      await waits(2);
+      bed.processes.exit(FIRST_PID + 1, passed);
+
+      expect(await commandAt(3)).toEqual(["bash", COPY]);
+    });
+
+    it("runs the script of a variant in its own worktree once the task's launch passed", async () => {
+      await bootAsking();
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["passed"],
+      });
+      const [lane] = await bed.module.get(WorktreeService).addLanes([
+        {
+          state: [],
+          parentSeq: 0,
+          taskId: scriptTaskId(1),
+          runId: RUN_ID,
+          seq: 1,
+          name: "try-careful",
+          commit: "HEAD",
+        },
+      ]);
+      const path = lane?.place.path ?? "";
+      bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
+
+      start(frozen(), { lane: true });
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+      expect(bed.processes.spawned.at(-1)?.cwd).toBe(path);
+    });
+
+    it("waits for the launch a turn on runs again", async () => {
+      await bootAsking();
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["passed"],
+      });
+      await bed.turnTask({ index: 1, state: "off" });
+      await bed.turnTask({ index: 1, state: "on" });
+
+      start(frozen());
+      await vi.waitFor(() => {
+        expect(bed.processes.spawned).toHaveLength(2);
+      });
+      await waits(2);
+      bed.processes.exit(FIRST_PID + 1, passed);
+
+      expect(await commandAt(3)).toEqual(["bash", COPY]);
+    });
+
+    it("ends as stopped and runs nothing when the task turns off while launch asks", async () => {
+      await bootAsking();
+      start(frozen());
+      await waits(0);
+
+      await bed.turnTask({ index: 1, state: "off" });
+
+      expect(await settled()).toMatchObject({ ending: "stopped" });
+      expect(bed.processes.spawned).toHaveLength(0);
+    });
   });
 
   it("ends a first step script in an error, as one whose worktree failed, when the worktree it waits for cannot be created", async () => {

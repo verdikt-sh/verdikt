@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -9,6 +9,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import {
@@ -23,6 +24,7 @@ import {
   prompt,
   scanBothThemes,
   startQuestion,
+  submitSession,
   trustAndStart,
 } from "./new-task-screen.js";
 import {
@@ -35,6 +37,7 @@ import {
   trustDialog,
   writeLaunch,
 } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 
 const STEP_URL = /\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/0$/u;
 const SESSION_URL = /\/tasks\/[\w-]+\/sessions\/[\w-]+$/u;
@@ -102,6 +105,10 @@ async function launchShipAgain(
 
 function step(page: Page): Locator {
   return page.getByRole("region", { name: "Step" });
+}
+
+function notRun(page: Page): Locator {
+  return page.getByRole("region", { name: "Scripts not run" });
 }
 
 function taskRows(page: Page): Locator {
@@ -249,9 +256,8 @@ test("a script step whose launch.sh is not the one trusted before the launch ask
     );
     await expect(trustDialog(page)).toContainText("version 2");
     await page.getByRole("button", { name: "Don't run" }).click();
-    const notRun = page.getByRole("region", { name: "Scripts not run" });
-    await expect(notRun).toContainText(
-      "launch did not run, so the agent has not started",
+    await expect(notRun(page)).toContainText(
+      "launch did not run, so the step has not started",
     );
     await scanBothThemes(page);
     expect(existsSync(launched)).toBe(false);
@@ -308,4 +314,72 @@ test("Settings lists launch.sh and each flow script of a trusted repository, and
       "Run the 2 scripts of this task?",
     );
   });
+});
+
+test("a flow started in a task whose launch.sh was refused waits for it, across a restart of the app, and runs once it is trusted", async () => {
+  const platform = withFlow(repoAskingInItsTask(launchSaying("version 1")));
+  const userData = test.info().outputPath("user-data");
+  const home = prepareTestHome();
+  const options = { env: fakeClaude(), home };
+  try {
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await app.firstWindow();
+        await openNewTask(app, page);
+        await addGitRepository(app, page, platform.root);
+        await submitSession(page, "Fix the login");
+        await page.getByRole("button", { name: "Don't run" }).click();
+        await expect(notRun(page)).toContainText(
+          "launch did not run, so the agent has not started",
+        );
+
+        await page
+          .getByRole("tree", { name: "Tasks" })
+          .getByRole("treeitem", { level: 2, name: "New session" })
+          .click();
+        await prompt(page).fill("/ship");
+        await page.keyboard.press("ControlOrMeta+Enter");
+        await page.getByRole("button", { name: "Trust and start" }).click();
+        await expect(page).toHaveURL(STEP_URL);
+
+        await expect(trustDialog(page)).toContainText(
+          "Run launch.sh from platform?",
+        );
+        await page.getByRole("button", { name: "Don't run" }).click();
+        await expect(notRun(page)).toContainText(
+          "launch did not run, so the step has not started",
+        );
+        await expect(step(page)).not.toContainText("the step ran");
+      },
+      options,
+    );
+
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await reopenApp(app);
+        await page.getByRole("link", { name: "Open step" }).click();
+        await expect(step(page)).toContainText(
+          "Verdikt stopped while this step ran.",
+        );
+        await page.getByRole("button", { name: "Retry" }).click();
+
+        await expect(trustDialog(page)).toContainText(
+          "Run launch.sh from platform?",
+        );
+        await expect(step(page)).toHaveCount(0);
+        await page.getByRole("button", { name: /Trust and run/u }).click();
+        await expect(step(page)).toContainText("the step ran");
+        expect(
+          existsSync(
+            join(await worktrees(app), "fix-the-login", ".verdikt", "launched"),
+          ),
+        ).toBe(true);
+      },
+      options,
+    );
+  } finally {
+    rmSync(home.home, { recursive: true, force: true });
+  }
 });
