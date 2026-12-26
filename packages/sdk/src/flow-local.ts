@@ -10,6 +10,23 @@ import { startRefSchema } from "./repo.contract.js";
 import { scriptDiffSchema } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+  "skill",
+]);
+
 export const sourceLineSchema = z.strictObject({
   number: z.number().int().positive(),
   text: z.string(),
@@ -40,13 +57,18 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
     commit: z.string(),
   }),
   z.strictObject({ kind: z.literal("working-tree") }),
+  z.strictObject({ kind: z.literal("worktree") }),
 ]);
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
+export const offeredFlowLevelSchema = flowLevelSchema.exclude(["organisation"]);
+
 const flowVersionSchema = z.enum(["base", "local"]);
 
 export const launchFromSchema = flowVersionSchema.default("base");
+
+const runAgainFromSchema = z.enum([...flowVersionSchema.options, "worktree"]);
 
 export const localCopySchema = z.strictObject({
   files: z.number().int().positive(),
@@ -128,12 +150,12 @@ export const prepareFlowInputSchema = z.object({
 
 const runAgainTargetSchema = z.object({
   runId: z.string().min(1),
-  from: launchFromSchema,
+  from: runAgainFromSchema.default("base"),
 });
 
 export const runAgainPreviewSchema = z.object({
   runId: z.string().min(1),
-  from: flowVersionSchema.nullable().default(null),
+  from: runAgainFromSchema.nullable().default(null),
 });
 
 const itemValueSchema = z.union([
@@ -191,13 +213,21 @@ export const abAgainViewSchema = z.strictObject({
   goal: z.string(),
 });
 
+export const runAgainCodeSchema = z.strictObject({
+  current: z.string().nullable(),
+  branch: z.string(),
+  start: z.enum(["stays", "before", "left", "now"]),
+  checkpoints: z.array(z.string()),
+  blocked: z.string().nullable(),
+});
+
 export const runAgainViewSchema = z.strictObject({
   runId: z.string(),
   taskId: z.string(),
   flowId: z.string(),
   flowName: z.string(),
   number: z.number().int().positive(),
-  from: flowVersionSchema,
+  from: runAgainFromSchema,
   level: flowLevelSchema,
   source: flowSourceSchema.nullable(),
   commitBefore: z.string().nullable(),
@@ -206,9 +236,21 @@ export const runAgainViewSchema = z.strictObject({
   rows: z.array(againRowSchema),
   flowGone: z.boolean(),
   unchanged: z.boolean(),
+  changed: z.boolean(),
+  inWorktree: z.boolean(),
+  code: runAgainCodeSchema.nullable(),
   ab: abAgainViewSchema.nullable(),
 });
 
+export const findLaunchScriptInputSchema = z.object({
+  repoId: z.uuid(),
+  startRef: startRefSchema,
+});
+
+export const launchScriptFoundSchema = z.strictObject({ found: z.boolean() });
+
+export type FindLaunchScriptInput = z.infer<typeof findLaunchScriptInputSchema>;
+export type LaunchScriptFound = z.infer<typeof launchScriptFoundSchema>;
 export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;
 export type FilledInputs = z.infer<typeof filledInputsSchema>;
 export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
@@ -217,6 +259,7 @@ export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowSource = z.infer<typeof flowSourceSchema>;
 export type DiscardFlowFilesInput = z.infer<typeof discardFlowFilesInputSchema>;
 export type ListedLocalFile = z.infer<typeof listedLocalFileSchema>;
+export type RunAgainFrom = z.infer<typeof runAgainFromSchema>;
 export type LaunchFrom = z.infer<typeof launchFromSchema>;
 export type LocalChanges = z.infer<typeof localChangesSchema>;
 export type LocalCopy = z.infer<typeof localCopySchema>;
@@ -230,6 +273,30 @@ export type AbAgainView = z.infer<typeof abAgainViewSchema>;
 export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
 export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
 export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
+export type RunAgainCode = z.infer<typeof runAgainCodeSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;
+
+export const notReadyInSchema = z.strictObject({
+  repo: z.string(),
+  repoPath: z.string(),
+  problem: z.string(),
+});
+
+export type NotReadyIn = z.infer<typeof notReadyInSchema>;
+
+export const flowIdInputSchema = z.object({ id: z.string().min(1) });
+
+export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+
+export const flowCatalogChangeSchema = z.strictObject({});
+
+export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
+
+export const flowTrustedSchema = z.strictObject({
+  trusted: z.number().int().nonnegative(),
+});
+
+export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
+export type InputType = z.infer<typeof inputTypeSchema>;

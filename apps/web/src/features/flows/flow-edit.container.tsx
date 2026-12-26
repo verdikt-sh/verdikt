@@ -10,7 +10,6 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { Stage } from "~/components/ui/stage";
 import { AskChange } from "~/features/flows/components/ask-change";
 import { FlowBeingEdited } from "~/features/flows/components/flow-being-edited";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
@@ -139,15 +138,6 @@ function FirstRequest({
           text={MESSAGES[failed ? "FLOWS.NOT_LOADED" : "FLOW.NOT_FOUND"].text}
         />
       </div>
-    );
-  }
-  if (flow.level === "organisation") {
-    return (
-      <Stage>
-        <p className="px-8 text-center text-body-muted">
-          {MESSAGES["FLOW.READ_ONLY"].text}
-        </p>
-      </Stage>
     );
   }
   return <AskChange key={flow.id} flow={flow} />;

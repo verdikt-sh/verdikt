@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { createGitRepo, git, installSlowGit } from "./git-repo.js";
-import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
+import { settledAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import {
@@ -73,7 +73,7 @@ test("⌘N, a prompt and ⌘↵ create the task at the top of Tasks with its fir
       await expect(
         page.getByRole("button", { name: "Repository: platform" }),
       ).toBeVisible();
-      await expect(page.getByText("verdikt/…")).toBeVisible();
+      await expect(page.getByText("Runs in its own worktree.")).toBeVisible();
       const taskId = await launch(page, PROMPT);
 
       await expect(tree(page).getByRole("treeitem").first()).toHaveAttribute(
@@ -114,14 +114,16 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
       await expect(page).toHaveURL(TASK_VIEW);
       await expect
         .poll(() =>
-          answeredAtLoad(page, [
+          settledAtLoad(page, [
             "task.list",
             "repo.list",
             "preference.get",
             "claudeCode.find",
             "claudeCode.models",
             "flow.groups",
+            "flow.findLaunchScript",
             "document.list",
+            "document.listFiles",
             "comment.countOpen",
             "openIn.list",
           ]),
@@ -140,6 +142,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
         "Permissions: Default",
       );
       await expect(menuButton(page, "Repository")).toBeVisible();
+      await expect(page.getByText("Setup script")).toBeVisible();
       await menuButton(page, "Model").click();
       await expect(page.getByRole("menuitemradio")).toHaveText([
         "FableFor the hardest tasks",

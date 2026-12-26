@@ -47,6 +47,9 @@ export type FlowFormCode =
   | "FLOW_FORM.PROMPT_MISSING"
   | "FLOW_FORM.NOT_URL"
   | "FLOW_FORM.UNREADABLE"
+  | "FLOW_FORM.SKILL_GONE"
+  | "FLOW_FORM.SKILLS_LOADING"
+  | "FLOW_FORM.SKILLS_NOT_LOADED"
   | "FLOW_SUGGEST.UNTRUSTED"
   | "FLOW_SUGGEST.FAILED"
   | OutputCode;
@@ -72,6 +75,11 @@ export const FLOW_FORM_MESSAGES = {
     text: "A web address, such as https://example.com.",
   },
   "FLOW_FORM.UNREADABLE": { text: "Finish this value, or empty it." },
+  "FLOW_FORM.SKILL_GONE": {
+    text: "/{skill} is not offered here any more. Choose another skill.",
+  },
+  "FLOW_FORM.SKILLS_LOADING": { text: "Loading skills…" },
+  "FLOW_FORM.SKILLS_NOT_LOADED": { text: "The skills could not be loaded." },
   "FLOW_SUGGEST.UNTRUSTED": {
     text: "Values are proposed once you approve the scripts of this flow.",
   },

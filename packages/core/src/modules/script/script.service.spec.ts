@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { ofType } from "@nestjs/cqrs";
 import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/database-dialect/database-dialect.port";
+import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { PortNoneFreeException } from "@repo/core/modules/port/domain/port-range/port-range.exceptions";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -872,6 +873,78 @@ describe("ScriptService", () => {
     ]);
     expect((await trust.trusted()).repos).toEqual([]);
     expect(await approvals.trusted()).toEqual([]);
+  });
+
+  it("lists the MCP servers only the user declares apart from the repos, and revokes them without touching a repo", async () => {
+    bed = await bootScripts();
+    await bed.addRepo({ root: SCRIPT_TEST_ROOT, userName: "Ada Lovelace" });
+    const approvals = bed.module.get(TrustService);
+    const servers = bed.module.get(McpServerService);
+    const own = {
+      root: servers.personalRoot(),
+      script: "~/.verdikt/mcp.yaml#notes",
+      content: LAUNCH,
+    };
+    for (const approved of [
+      own,
+      { ...own, script: ".verdikt/scripts/mine.sh" },
+      { ...own, root: SCRIPT_TEST_ROOT, script: ".verdikt/mcp.yaml#issues" },
+    ]) {
+      await approvals.approve({
+        ...approved,
+        fingerprint: approvals.fingerprintOf(LAUNCH),
+      });
+    }
+    const trust = bed.module.get(ScriptTrustService);
+
+    const before = await trust.trusted();
+    await trust.revoke(null);
+    const after = await trust.trusted();
+
+    expect(before.personalMcpServers).toEqual(["~/.verdikt/mcp.yaml#notes"]);
+    expect(before.repos).toHaveLength(1);
+    expect(after.personalMcpServers).toEqual([]);
+    expect(after.repos).toEqual(before.repos);
+    expect(await approvals.check(own)).toMatchObject({
+      trusted: null,
+      question: { kind: "new" },
+    });
+  });
+
+  it("keeps the user's own MCP servers apart from a repo that sits at their home folder, listed and revoked", async () => {
+    bed = await bootScripts();
+    const root = bed.module.get(McpServerService).personalRoot();
+    await bed.addRepo({ root, userName: "Ada Lovelace" });
+    const approvals = bed.module.get(TrustService);
+    const approve = async (script: string): Promise<void> => {
+      await approvals.approve({
+        root,
+        script,
+        content: LAUNCH,
+        fingerprint: approvals.fingerprintOf(LAUNCH),
+      });
+    };
+    const trust = bed.module.get(ScriptTrustService);
+    await approve("~/.verdikt/mcp.yaml#notes");
+    expect(await trust.trusted()).toMatchObject({
+      repos: [],
+      personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
+    });
+
+    await approve("launch");
+    const [repo] = (await trust.trusted()).repos;
+    await trust.revoke(repo?.repoId ?? "");
+    expect(await trust.trusted()).toMatchObject({
+      repos: [],
+      personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
+    });
+
+    await approve("launch");
+    await trust.revoke(null);
+    expect(await trust.trusted()).toMatchObject({
+      repos: [{ repoId: repo?.repoId }],
+      personalMcpServers: [],
+    });
   });
 
   it("asks about a changed script with its diff from the version last trusted", async () => {

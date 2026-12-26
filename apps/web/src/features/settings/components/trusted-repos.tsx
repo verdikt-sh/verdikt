@@ -1,19 +1,33 @@
-import type { TrustedRepo } from "@repo/sdk";
+import type { TrustedRepo, TrustedRepos as Trusted } from "@repo/sdk";
 
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { formatCounted } from "~/lib/format";
 import { scriptFileName } from "~/lib/script-file";
 
-type TrustedReposProps = {
-  repos: TrustedRepo[];
-  onRevoke: (repoId: string) => void;
-};
+type TrustedRow = Omit<TrustedRepo, "repoId"> & { repoId: string | null };
+
+type OnRevoke = (repoId: string | null) => void;
 
 const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
 const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
 
-function trustOf(repo: TrustedRepo): string {
+function rowsOf({ repos, personalMcpServers }: Trusted): TrustedRow[] {
+  return personalMcpServers.length === 0
+    ? repos
+    : [
+        ...repos,
+        {
+          repoId: null,
+          name: "Personal",
+          scripts: [],
+          flowScripts: [],
+          mcpServers: personalMcpServers,
+        },
+      ];
+}
+
+function trustOf(repo: TrustedRow): string {
   const { flowScripts, mcpServers } = repo;
   const trusted = [
     ...repo.scripts.map(scriptFileName),
@@ -36,26 +50,39 @@ function focusAfterRevoke(button: HTMLElement): void {
   if (next instanceof HTMLElement) next.focus();
 }
 
-export function TrustedRepos({ repos, onRevoke }: TrustedReposProps) {
+export function TrustedRepos({
+  trusted,
+  onRevoke,
+}: {
+  trusted: Trusted;
+  onRevoke: OnRevoke;
+}) {
+  const rows = rowsOf(trusted);
   return (
     <div data-trusted-repos tabIndex={-1}>
-      {repos.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-row-muted">No repository trusted yet.</p>
       ) : (
-        <TrustedRepoList repos={repos} onRevoke={onRevoke} />
+        <TrustedRepoList rows={rows} onRevoke={onRevoke} />
       )}
     </div>
   );
 }
 
-function TrustedRepoList({ repos, onRevoke }: TrustedReposProps) {
+function TrustedRepoList({
+  rows,
+  onRevoke,
+}: {
+  rows: TrustedRow[];
+  onRevoke: OnRevoke;
+}) {
   return (
     <Card size="list" role="list" aria-label="Repositories you trust">
-      {repos.map((repo) => (
+      {rows.map((repo) => (
         <div
           role="listitem"
           tabIndex={-1}
-          key={repo.repoId}
+          key={repo.repoId ?? "personal"}
           className="flex min-h-16 items-center gap-4 px-4 py-2.5"
         >
           <div className="min-w-0 flex-1">

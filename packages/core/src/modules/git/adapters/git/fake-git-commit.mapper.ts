@@ -15,6 +15,8 @@ type FakeFiles = Map<string, string>;
 const IGNORE_FILE = ".gitignore";
 const BINARY_BYTE = "\0";
 
+const PARENT = /^(.+)\^1?$/u;
+
 function linesIn(text: string | undefined): string[] {
   return text === undefined || text === ""
     ? []
@@ -157,8 +159,9 @@ export class FakeGitCommits {
   }
 
   public commitOf(repository: string, revision: string): string | null {
-    if (revision.endsWith("^")) {
-      const child = this.commitOf(repository, revision.slice(0, -1));
+    const asked = PARENT.exec(revision);
+    if (asked !== null) {
+      const child = this.commitOf(repository, asked[1] ?? "");
       return child === null ? null : (this.parents.get(child) ?? null);
     }
     const ref = this.refs.get(repository)?.get(revision);
@@ -265,7 +268,12 @@ export class FakeGitCommits {
     return { kind: "merged", tree: this.stored(merged) };
   }
 
-  public takePaths({ tree, from, paths }: GitTakePathsInput): string | null {
+  public takePaths({
+    tree,
+    from,
+    paths,
+    renamed = new Map(),
+  }: GitTakePathsInput): string | null {
     const files = this.treeOf(tree);
     const source = this.treeOf(from);
     if (files === null || source === null) {
@@ -278,6 +286,12 @@ export class FakeGitCommits {
         taken.delete(path);
       } else {
         taken.set(path, text);
+      }
+    }
+    for (const [path, to] of renamed) {
+      const text = source.get(path);
+      if (text !== undefined) {
+        taken.set(to, text);
       }
     }
     return this.stored(taken);

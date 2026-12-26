@@ -3,22 +3,30 @@ import { z } from "zod";
 
 import {
   createFlowFileInputSchema,
+  flowCatalogChangeSchema,
   flowFileCreatedSchema,
+  flowIdInputSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
+  flowTrustedSchema,
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
   discardFlowFilesInputSchema,
   flowDeletionReadSchema,
   localDiscardedSchema,
+  findLaunchScriptInputSchema,
+  launchScriptFoundSchema,
   prepareFlowInputSchema,
   flowLevelSchema,
+  notReadyInSchema,
+  offeredFlowLevelSchema,
   runAgainInputSchema,
   runAgainPreviewSchema,
   runAgainViewSchema,
   launchFromSchema,
+  inputTypeSchema,
 } from "./flow-local.js";
 import {
   agentNameSchema,
@@ -54,8 +62,6 @@ import {
 } from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
 import {
-  type changedEdgeSchema,
-  type changedStepSchema,
   type flowComparisonSchema,
   flowChangesReadSchema,
   type flowChangesSchema,
@@ -90,22 +96,6 @@ export const flowPermissionSchema = z.enum([
   "full-access",
 ]);
 
-export const inputTypeSchema = z.enum([
-  "prompt",
-  "text",
-  "number",
-  "choice",
-  "path",
-  "member",
-  "model",
-  "date",
-  "url",
-  "list",
-  "switch",
-  "file",
-  "branch",
-]);
-
 export const flowInputSchema = z.strictObject({
   name: z.string(),
   types: z.array(inputTypeSchema),
@@ -133,7 +123,7 @@ export const flowSummarySchema = z.strictObject({
   token: z.string(),
   name: z.string(),
   description: z.string().nullable(),
-  level: flowLevelSchema,
+  level: offeredFlowLevelSchema,
   repoPath: z.string().nullable(),
   stepCount: z.number().int().nonnegative(),
   launchAsk: launchAskSchema,
@@ -264,10 +254,11 @@ export const flowEntrySchema = flowSummarySchema.extend({
     z.strictObject({ label: z.string(), path: z.string().nullable() }),
   ),
   extension: flowFileExtensionSchema,
+  notReadyIn: z.array(notReadyInSchema),
 });
 
 export const flowGroupSchema = z.strictObject({
-  kind: flowLevelSchema,
+  kind: offeredFlowLevelSchema,
   repoPath: z.string().nullable(),
   label: z.string(),
   path: z.string(),
@@ -278,8 +269,6 @@ export const flowGroupSchema = z.strictObject({
 export const flowGroupsSchema = z.strictObject({
   groups: z.array(flowGroupSchema),
 });
-
-export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
 export const getFlowInputSchema = startAskSchema.extend({
   id: z.string().min(1),
@@ -296,6 +285,7 @@ export const flowDetailSchema = flowSummarySchema.extend({
   source: flowSourceSchema.nullable(),
   localChanges: localChangesSchema.nullable(),
   deletable: z.boolean(),
+  notReadyIn: z.array(notReadyInSchema),
   label: z.string(),
   path: z.string(),
   defaults: flowDefaultsSchema,
@@ -305,11 +295,9 @@ export const flowDetailSchema = flowSummarySchema.extend({
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
 
-export const flowCatalogChangeSchema = z.strictObject({});
-
 export const startQuestionSchema = z.strictObject({
   role: z.enum(["launch", "flow"]),
-  level: flowLevelSchema.exclude(["personal"]),
+  level: flowLevelSchema,
   root: z.string(),
   script: z.string(),
   reason: z.enum(["new", "changed"]),
@@ -361,10 +349,6 @@ export const stepRerunSchema = z.strictObject({
   target: stepTargetSchema.nullable(),
 });
 
-export const flowTrustedSchema = z.strictObject({
-  trusted: z.number().int().nonnegative(),
-});
-
 export const flowContract = {
   list: oc.input(listFlowsInputSchema).output(flowListSchema),
   run: oc.input(flowRunInputSchema).output(flowRunReadSchema),
@@ -402,6 +386,9 @@ export const flowContract = {
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
+  findLaunchScript: oc
+    .input(findLaunchScriptInputSchema)
+    .output(launchScriptFoundSchema),
   discardLocal: oc
     .input(discardFlowFilesInputSchema)
     .output(localDiscardedSchema),
@@ -469,7 +456,6 @@ export type FlowRunChange = z.infer<typeof flowRunChangeSchema>;
 export type FlowEntry = z.infer<typeof flowEntrySchema>;
 export type FlowGroups = z.infer<typeof flowGroupsSchema>;
 export type FlowGroup = z.infer<typeof flowGroupSchema>;
-export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
 export type GetFlowInput = z.infer<typeof getFlowInputSchema>;
 export type FlowPermission = z.infer<typeof flowPermissionSchema>;
 export type FlowDefaults = z.infer<typeof flowDefaultsSchema>;
@@ -478,9 +464,7 @@ export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
 export type FlowInput = z.infer<typeof flowInputSchema>;
-export type InputType = z.infer<typeof inputTypeSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
-export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
@@ -489,12 +473,9 @@ export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
 export type StepTestPrepared = z.infer<typeof stepTestPreparedSchema>;
 export type StepTestPreparedRead = z.infer<typeof stepTestPreparedReadSchema>;
 export type TrustStepTestInput = z.infer<typeof trustStepTestInputSchema>;
-export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
 export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;
-export type ChangedStep = z.infer<typeof changedStepSchema>;
-export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

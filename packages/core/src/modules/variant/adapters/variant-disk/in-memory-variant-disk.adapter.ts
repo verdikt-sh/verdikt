@@ -14,7 +14,7 @@ export class InMemoryVariantDiskAdapter implements VariantDiskPort {
 
   private readonly times = new Map<string, string>();
 
-  private readonly folders = new Set<string>();
+  private readonly made = new Set<string>();
 
   public put(path: string, text: string): void {
     this.set(path, text);
@@ -34,13 +34,13 @@ export class InMemoryVariantDiskAdapter implements VariantDiskPort {
   public exists(path: string): Promise<boolean> {
     return Promise.resolve(
       this.texts.has(path) ||
-        this.folders.has(path) ||
+        this.made.has(path) ||
         this.pathsUnder(path).length > 0,
     );
   }
 
   public createFolder(path: string): Promise<boolean> {
-    this.folders.add(path);
+    this.made.add(path);
     return Promise.resolve(true);
   }
 
@@ -80,10 +80,28 @@ export class InMemoryVariantDiskAdapter implements VariantDiskPort {
     return Promise.resolve(true);
   }
 
-  public files(folder: string): Promise<string[]> {
+  public files(
+    folder: string,
+    except: readonly string[] = [],
+  ): Promise<string[]> {
     return Promise.resolve(
-      this.pathsUnder(folder).filter((path) => !path.includes("/")),
+      this.pathsUnder(folder).filter(
+        (path) => !except.some((name) => path.startsWith(`${name}/`)),
+      ),
     );
+  }
+
+  public folders(folder: string): Promise<string[]> {
+    const paths = [...this.texts.keys(), ...this.made].flatMap((path) =>
+      path.startsWith(`${folder}/`) ? [path.slice(folder.length + 1)] : [],
+    );
+    const names = paths.flatMap((path) => {
+      const [name = "", ...rest] = path.split("/");
+      return rest.length > 0 || this.made.has(`${folder}/${name}`)
+        ? [name]
+        : [];
+    });
+    return Promise.resolve([...new Set(names)].toSorted());
   }
 
   public bytesOf(path: string): Promise<Uint8Array | null> {
@@ -124,9 +142,9 @@ export class InMemoryVariantDiskAdapter implements VariantDiskPort {
   }
 
   private drop(path: string): void {
-    for (const folder of this.folders) {
+    for (const folder of this.made) {
       if (folder === path || folder.startsWith(`${path}/`)) {
-        this.folders.delete(folder);
+        this.made.delete(folder);
       }
     }
     for (const known of this.texts.keys()) {

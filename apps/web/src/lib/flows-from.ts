@@ -2,12 +2,11 @@ import type { FlowSummary } from "@repo/sdk";
 
 import { matching } from "~/lib/name-matching";
 
-export type FlowsFrom = "repository" | "personal" | "organisation";
+export type FlowsFrom = "repository" | "personal";
 
 const LEVELS = {
   repository: "project",
   personal: "personal",
-  organisation: "organisation",
 } as const satisfies Record<FlowsFrom, FlowSummary["level"]>;
 
 export function flowsFromOf(flowId: string): FlowsFrom | null {
@@ -15,7 +14,7 @@ export function flowsFromOf(flowId: string): FlowsFrom | null {
   if (level === "project") {
     return "repository";
   }
-  return level === "personal" || level === "organisation" ? level : null;
+  return level === "personal" ? level : null;
 }
 
 export function offeredFrom<

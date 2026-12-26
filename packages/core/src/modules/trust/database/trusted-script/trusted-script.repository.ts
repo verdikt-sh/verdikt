@@ -106,11 +106,21 @@ export class TrustedScriptRepository implements TrustedScriptRepositoryPort {
     });
   }
 
-  public async deleteByRoot(root: string): Promise<void> {
+  public async deleteScripts(
+    root: string,
+    scripts: readonly string[],
+  ): Promise<void> {
+    if (scripts.length === 0) {
+      return;
+    }
     await this.db
       .transaction()
       .execute(async (trx) =>
-        trx.deleteFrom("trusted_script").where("root", "=", root).execute(),
+        trx
+          .deleteFrom("trusted_script")
+          .where("root", "=", root)
+          .where("script", "in", scripts)
+          .execute(),
       );
   }
 

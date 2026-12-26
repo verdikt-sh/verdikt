@@ -13,8 +13,10 @@ export type FlowStepCode =
   | "FLOW_STEP.STOPPED"
   | "FLOW_STEP.BUDGET"
   | "FLOW_STEP.BUDGET_REACHED"
-  | "FLOW_STEP.VARIANT_GONE"
+  | "FLOW_STEP.VARIANT_LEFT"
+  | "FLOW_STEP.WORKTREE_HOLDS"
   | "FLOW_STEP.VARIANT_DOCUMENTS"
+  | "FLOW_STEP.VARIANT_NO_DOCUMENTS"
   | "FLOW_STEP.READ_ONLY"
   | "FLOW_STEP.NOT_LOADED"
   | "FLOW_STEP.RUNS_NOT_LOADED"
@@ -22,13 +24,14 @@ export type FlowStepCode =
   | "FLOW_STEP.LIMIT"
   | "FLOW_STEP.NO_ANSWER"
   | "FLOW_STEP.UNLISTED_ANSWER"
-  | "FLOW_STEP.ASKED"
+  | "FLOW_STEP.OVER"
   | "FLOW_STEP.NOT_ASKED"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
   | "FLOW_STEP.NOTIFY_FAILED"
   | "FLOW_STEP.LOG_NOT_KEPT"
   | "FLOW_STEP.NEVER_RAN"
+  | "FLOW_STEP.STOPPED_BEFORE"
   | "FLOW_STEP.NO_SESSION"
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
@@ -115,11 +118,15 @@ export const FLOW_STEP_MESSAGES = {
     text: "Stopped when this variant reached its budget; the run went on.",
   },
   "FLOW_STEP.BUDGET_REACHED": { text: "budget reached" },
-  "FLOW_STEP.VARIANT_GONE": {
-    text: "Its worktree and its code are gone. What is left:",
+  "FLOW_STEP.VARIANT_LEFT": { text: "{variant} was not kept" },
+  "FLOW_STEP.WORKTREE_HOLDS": {
+    text: "The worktree holds {kept}’s version.",
   },
   "FLOW_STEP.VARIANT_DOCUMENTS": {
     text: "The artifacts are documents of the task: on this device, and on the organization's server when it syncs.",
+  },
+  "FLOW_STEP.VARIANT_NO_DOCUMENTS": {
+    text: "None of its artifacts were added to the task.",
   },
   "FLOW_STEP.READ_ONLY": {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
@@ -131,7 +138,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.END_NOT_KEPT": { text: "how it ended was not kept" },
   "FLOW_STEP.VARIANT_FAILED": { text: "failed, set aside" },
   "FLOW_STEP.VARIANT_SKIPPED": { text: "skipped, set aside" },
-  "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
+  "FLOW_STEP.OVER": { text: "This step is over." },
   "FLOW_STEP.NOT_ASKED": {
     text: "This step has not asked its question yet.",
   },
@@ -145,6 +152,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.NEVER_RAN": {
     text: "This step ended its run before it ran.",
   },
+  "FLOW_STEP.STOPPED_BEFORE": { text: "This step was stopped before it ran." },
   "FLOW_STEP.LOG_NOT_KEPT": { text: "The log of this run was not kept." },
   "FLOW_STEP.NO_SESSION": { text: "This step has no session to open." },
   "FLOW_STEP.RUNS_NOT_LOADED": {

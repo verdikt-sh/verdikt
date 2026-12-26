@@ -4,19 +4,27 @@ import { useQuery } from "@tanstack/react-query";
 import { skillListQuery } from "~/lib/host-queries";
 import { AT_DEFAULT, type StartAsk } from "~/lib/start-ask";
 
+export type OfferedSkills = {
+  skills: readonly Skill[];
+  outranked: readonly Skill[];
+  loading: boolean;
+  failed: boolean;
+  reread: () => void;
+};
+
 export function useSkills(
   repoId: string | null,
   start: StartAsk = AT_DEFAULT,
-): {
-  skills: Skill[];
-  reread: () => void;
-} {
+): OfferedSkills {
   const query = useQuery({
     ...skillListQuery(repoId, start),
     retryOnMount: false,
   });
   return {
     skills: query.data?.skills ?? [],
+    outranked: query.data?.outranked ?? [],
+    loading: repoId !== null && query.isPending,
+    failed: query.isError && query.data === undefined,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();

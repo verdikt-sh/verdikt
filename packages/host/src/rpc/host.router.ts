@@ -9,6 +9,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
@@ -116,13 +117,14 @@ import {
 import {
   toAttachTerminalCommand,
   toCloseTerminalCommand,
+  toForegroundCommands,
+  toListForegroundCommandsQuery,
   toOpenTerminalCommand,
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
 import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
-import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { repoRouter } from "@repo/host/rpc/repo.router";
@@ -186,6 +188,12 @@ export const hostRouter = os.router({
       toTerminalDone(
         await context.commandBus.execute(toCloseTerminalCommand(input)),
       ),
+    ),
+    foregroundCommands: os.terminal.foregroundCommands.handler(
+      async ({ context, input }) =>
+        toForegroundCommands(
+          await context.queryBus.execute(toListForegroundCommandsQuery(input)),
+        ),
     ),
   },
   task: {
@@ -451,10 +459,10 @@ export const hostRouter = os.router({
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,
-  organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
   variant: variantRouter,
+  checkpoint: checkpointRouter,
   problemReport: problemReportRouter,
 });
 

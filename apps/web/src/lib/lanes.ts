@@ -22,9 +22,6 @@ export const LANE_OUTCOMES = {
   "left-out": "left out",
 } as const satisfies Record<LaneMerge["outcome"], string>;
 
-export const LANES_LOST =
-  "The lane worktrees are deleted, with their uncommitted work.";
-
 export const LANES_CLOSED =
   "The lane worktrees are deleted; their uncommitted work is kept until the task is archived.";
 

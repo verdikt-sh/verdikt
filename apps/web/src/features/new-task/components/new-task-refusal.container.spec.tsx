@@ -112,7 +112,10 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
   });
   queryClient.setQueryData(repoListQuery().queryKey, { repos: [REPO] });
   queryClient.setQueryData(preferencesQuery().queryKey, PREFERENCES);
-  queryClient.setQueryData(skillListQuery(REPO.id).queryKey, { skills: [] });
+  queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
+    skills: [],
+    outranked: [],
+  });
   queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
   queryClient.setQueryData(taskListQuery().queryKey, {

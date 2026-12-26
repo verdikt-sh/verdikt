@@ -164,9 +164,10 @@ const MODELS: ClaudeModels = {
 };
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 const CHECKED: FlowSummary = {
   id: "project:/code/widget:checked",
@@ -923,6 +924,7 @@ it("opens the session of a skill at once, asking the host nothing, once the flow
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
   deletable: false,
+  notReadyIn: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: null,
   label: "widget",

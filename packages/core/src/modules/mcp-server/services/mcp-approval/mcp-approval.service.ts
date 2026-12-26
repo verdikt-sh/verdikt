@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
@@ -20,6 +21,12 @@ export interface McpApproval {
   script: string;
   content: string;
   unreadable: string[];
+  code: McpCodeVersion[];
+}
+
+export interface McpCodeVersion {
+  path: string;
+  fingerprint: string;
 }
 
 export interface McpCodePlace {
@@ -53,7 +60,27 @@ export class McpApprovalService {
       script: this.approvals.scriptOf(server),
       content: this.approvals.textOf(server, files),
       unreadable: this.approvals.unreadableIn(files),
+      code: files.flatMap((file) => this.versionInWorktree(file)),
     };
+  }
+
+  private versionInWorktree({
+    path,
+    code,
+    isEnvironment,
+  }: McpCodeFile): McpCodeVersion[] {
+    if (isEnvironment || posix.isAbsolute(path)) {
+      return [];
+    }
+    if (code.kind === "file") {
+      const fingerprint = createHash("sha256")
+        .update(code.content)
+        .digest("hex");
+      return [{ path, fingerprint }];
+    }
+    return code.kind === "hidden" && code.sha256 !== null
+      ? [{ path, fingerprint: code.sha256 }]
+      : [];
   }
 
   public async approved(
@@ -80,6 +107,16 @@ export class McpApprovalService {
     { checkout, worktree }: McpCodePlace,
   ): Promise<McpCodeFile[]> {
     const at = async (one: string): Promise<McpCodeFile> => {
+      if (place === "device") {
+        return {
+          path: one,
+          isEnvironment,
+          code: await this.disk.code({
+            root: "/",
+            path: posix.relative("/", one),
+          }),
+        };
+      }
       if (place === "checkout") {
         return {
           path: posix.join(checkout, one),

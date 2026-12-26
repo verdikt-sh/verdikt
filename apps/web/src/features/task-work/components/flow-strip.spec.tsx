@@ -7,12 +7,17 @@ import type {
   ServerSignIn,
   TaskRun,
   StartCheck,
+  StepScriptRun,
   StepsOfRun,
   StepTarget,
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
-import type { LeftConflictRead } from "@repo/sdk/variant";
+import type {
+  LeftConflictRead,
+  VariantStepInput,
+  VariantStepRead,
+} from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -178,6 +183,8 @@ const host = vi.hoisted(() => ({
   >(),
   taskRuns:
     vi.fn<(input: { taskIds: string[] }) => Promise<{ runs: TaskRun[] }>>(),
+  variantStep: vi.fn<(input: VariantStepInput) => Promise<VariantStepRead>>(),
+  step: vi.fn<(input: unknown) => Promise<StepScriptRun | null>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -213,8 +220,8 @@ vi.mock("~/lib/host", async () => {
         signInAgain: host.signIn,
         signInSettledAgain: host.signInSettled,
       },
-      script: { runs: () => Promise.resolve({ runs: [] }) },
-      variant: { leftConflict: host.leftConflict },
+      script: { runs: () => Promise.resolve({ runs: [] }), step: host.step },
+      variant: { leftConflict: host.leftConflict, step: host.variantStep },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -300,6 +307,8 @@ function runAt({
 }
 
 beforeEach(() => {
+  host.step.mockReset();
+  host.step.mockResolvedValue(SCRIPT_RAN);
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   host.run.mockReset();
   host.stepsOfRun.mockReset();
@@ -999,6 +1008,24 @@ it("follows a rerun step to its new session once the old session's strip has lef
   });
 });
 
+it("stays where the user went while the step was rerun", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
+  const answer = Promise.withResolvers<{ target: StepTarget }>();
+  host.rerunStep.mockReturnValue(answer.promise);
+  const { router } = renderStrip();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Rerun the step" }),
+  );
+  await act(() => router.navigate({ to: "/" }));
+
+  await act(async () => {
+    answer.resolve({ target: { kind: "session", sessionId: NEXT_ID } });
+    await answer.promise;
+  });
+
+  expect(router.state.location.pathname).toBe("/");
+});
+
 it("reruns a held step and follows it to its new session", async () => {
   host.run.mockResolvedValue(runAt({ stepIndex: 0, missing: ["pr_url"] }));
   host.rerunStep.mockResolvedValue({
@@ -1543,6 +1570,7 @@ function choiceRun(suspension: FlowRun["suspension"]): FlowRun {
             kind: "choose",
             id: "pick",
             question: "Which one ships?",
+            variants: "try",
             transition: "goes-on",
             status: "suspended",
             round: 0,
@@ -1563,7 +1591,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
 
   const card = await screen.findByRole("group", { name: "Choose a variant" });
   expect(card).toHaveTextContent("Which one ships?");
-  expect(card).toHaveTextContent("Step pick of /ship, run 1");
+  expect(card).toHaveTextContent("Step pick of /ship");
   const rows = within(card).getAllByRole("radio");
   expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
     "careful",
@@ -1571,7 +1599,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
   ]);
   expect(rows[0]).toBeChecked();
   expect(card).toHaveTextContent("#1 careful");
-  expect(card).toHaveTextContent("Session · Claude · 12m");
+  expect(card).toHaveTextContent("Claude · 12m");
   expect(card).toHaveTextContent("suggested");
   expect(card).toHaveTextContent("0.82");
   expect(card).toHaveTextContent("Smallest diff");
@@ -1607,36 +1635,6 @@ it("says that keeping a variant played from the same start applies it, and what 
   );
 });
 
-it("opens the changes of a variant played from the same start in a reader tab, without leaving the choice", async () => {
-  const dir = ".verdikt/runs/ship-1/pick/careful";
-  host.runStep.mockResolvedValue({
-    run: choiceRun({
-      ...CHOICE,
-      variantStep: true,
-      variants: [{ ...CHOICE.variants[0], dir }, CHOICE.variants[1]],
-    }),
-    seq: 1,
-    taskId: TASK_ID,
-  });
-  const { router } = renderStrip({ kind: "step", runId: "run-1", seq: 1 });
-
-  const card = await screen.findByRole("group", { name: "Choose a variant" });
-  expect(
-    within(card).queryByRole("button", { name: "Changes of fast" }),
-  ).not.toBeInTheDocument();
-  fireEvent.click(
-    within(card).getByRole("button", { name: "Changes of careful" }),
-  );
-
-  await vi.waitFor(() => {
-    expect(router.state.location.search).toMatchObject({
-      tabs: [`${dir}/`],
-    });
-  });
-  expect(card).toBeInTheDocument();
-  expect(within(card).getByRole("radio", { name: "careful" })).toBeChecked();
-});
-
 it("names the agent that played each skill variant of a choose: step, and none for a script variant", async () => {
   const [careful, fast] = CHOICE.variants;
   host.runStep.mockResolvedValue({
@@ -1653,7 +1651,7 @@ it("names the agent that played each skill variant of a choose: step, and none f
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
   const card = await screen.findByRole("group", { name: "Choose a variant" });
-  expect(card).toHaveTextContent("Session · Codex · 12m");
+  expect(card).toHaveTextContent("Codex · 12m");
   expect(card).toHaveTextContent("Script · 3m");
 });
 
@@ -1724,34 +1722,6 @@ it("says when the notify script of a choice failed, and ends the run from the ca
   });
 });
 
-it("shows who answered a step, through what, when, and their note", async () => {
-  host.runStep.mockResolvedValue({
-    run: {
-      ...choiceRun(null),
-      status: "running",
-      answer: {
-        kind: "script",
-        by: "Ada",
-        via: "Slack",
-        note: "ship the careful one",
-        script: "scripts/ask-slack.sh",
-        choice: "careful",
-        at: "2026-12-19T10:00:00.000Z",
-      },
-    },
-    seq: 1,
-    taskId: TASK_ID,
-  });
-  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
-
-  const line = await screen.findByLabelText("Answered");
-  expect(line).toHaveTextContent("Kept careful");
-  expect(line).toHaveTextContent("by Ada");
-  expect(line).toHaveTextContent("through Slack");
-  expect(line).toHaveTextContent("“ship the careful one”");
-  expect(within(line).getByText(/19 Dec/)).toBeInTheDocument();
-});
-
 const ANSWERED_IN_APP = {
   kind: "person",
   by: null,
@@ -1761,7 +1731,113 @@ const ANSWERED_IN_APP = {
   at: "2026-12-19T10:00:00.000Z",
 } as const;
 
-it("says which button answered an ask step, rather than that a variant was kept", async () => {
+const LEFT_DIR = ".verdikt/runs/ship-1/try";
+
+function variantsKept(kept: boolean): TaskRun {
+  const variants = ["careful", "terse"].map((label, at) => ({
+    rank: at + 1,
+    label,
+    skill: "implement",
+    model: null,
+    status: "success" as const,
+    kept: kept ? (at === 0 ? ("kept" as const) : ("not-kept" as const)) : null,
+    seq: at,
+    failure: null,
+    budget: null,
+    budgetReached: false,
+    worktree: null,
+    dir: `${LEFT_DIR}/${label}`,
+    documents: null,
+  }));
+  return {
+    taskId: TASK_ID,
+    runId: "run-1",
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "success",
+    stop: null,
+    paused: false,
+    stepIndex: 2,
+    stepCount: 2,
+    outputs: [],
+    agent: "claude",
+    steps: variants.map(({ label }, seq) => ({
+      ...PLAYED,
+      seq,
+      stepId: "try",
+      status: "success",
+      variants,
+      item: { index: seq, count: 2, label },
+      target: { kind: "session", sessionId: seq === 0 ? NEXT_ID : SESSION_ID },
+      sub: null,
+    })),
+  };
+}
+
+it("says over the conversation of a variant that was not kept which one the worktree holds, with its changes and its documents", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.taskRuns.mockResolvedValue({ runs: [variantsKept(true)] });
+  host.variantStep.mockResolvedValue({
+    fromStart: true,
+    variants: [
+      {
+        slug: "terse",
+        added: 1,
+        removed: 1,
+        files: [{ path: "src/a.ts", change: "M", added: 1, removed: 1 }],
+        artifacts: [
+          {
+            name: "plan.md",
+            path: `${LEFT_DIR}/terse/plan.md`,
+            bytes: 10,
+            at: "2026-12-20T08:00:00.000Z",
+          },
+        ],
+      },
+    ],
+    documents: [],
+  });
+  const { router } = renderStrip();
+
+  const banner = await screen.findByRole("region", {
+    name: "Variant not kept",
+  });
+  expect(banner).toHaveTextContent(
+    "terse was not kept The worktree holds careful’s version.",
+  );
+  expect(
+    await within(banner).findByRole("button", { name: /plan\.md/u }),
+  ).toBeVisible();
+  fireEvent.click(
+    within(banner).getByRole("button", { name: /^Changes of terse/u }),
+  );
+  await vi.waitFor(() => {
+    expect(router.state.location.search).toMatchObject({
+      tabs: [`${LEFT_DIR}/terse/`],
+    });
+  });
+});
+
+it.each([
+  ["the variant that was kept", true, NEXT_ID],
+  ["a variant while nothing is chosen", false, SESSION_ID],
+])("says nothing over the conversation of %s", async (_, kept, sessionId) => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.taskRuns.mockResolvedValue({ runs: [variantsKept(kept)] });
+  renderStrip({ kind: "session", sessionId });
+
+  await screen.findByRole("region", { name: "Flow" });
+  await vi.waitFor(() => {
+    expect(host.taskRuns).toHaveBeenCalled();
+  });
+  expect(
+    screen.queryByRole("region", { name: "Variant not kept" }),
+  ).not.toBeInTheDocument();
+});
+
+it("leaves the answer of an ask and of a choice to the page of the step", async () => {
   host.runStep.mockResolvedValue({
     run: {
       ...suspendedRun(null),
@@ -1773,9 +1849,8 @@ it("says which button answered an ask step, rather than that a variant was kept"
   });
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
-  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
-    "Answered draft",
-  );
+  await screen.findByLabelText("Flow");
+  expect(screen.queryByLabelText("Answered")).not.toBeInTheDocument();
 });
 
 it("says a step waiting for approval was rejected, rather than that a variant was kept", async () => {
@@ -2001,9 +2076,28 @@ it("warns that an interrupted script step may already have acted before it is re
 
   const banner = await screen.findByRole("alert");
   expect(banner).toHaveTextContent("Step 2 was stopped");
-  expect(banner).toHaveTextContent("This step may already have acted.");
+  await expect
+    .poll(() => banner.textContent)
+    .toContain("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
+});
+
+it("does not say that an interrupted script step may have acted when its script never ran", async () => {
+  host.step.mockResolvedValue(null);
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ status: "interrupted" }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  const banner = await screen.findByRole("alert");
+  await vi.waitFor(() => {
+    expect(host.step).toHaveBeenCalled();
+  });
+  expect(banner).toHaveTextContent("Step 2 was stopped");
+  expect(banner).not.toHaveTextContent("may already have acted");
 });
 
 it("says which variants Retry runs again on an interrupted variant that others stand beside", async () => {
@@ -2017,9 +2111,12 @@ it("says which variants Retry runs again on an interrupted variant that others s
   });
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This step may already have acted. Retry runs bad, left and right again.",
-  );
+  const banner = await screen.findByRole("alert");
+  await expect
+    .poll(() => banner.textContent)
+    .toContain(
+      "This step may already have acted. Retry runs bad, left and right again.",
+    );
   expect(screen.getByText(/Retry runs bad/u)).not.toHaveClass("hidden");
 });
 
@@ -2443,6 +2540,41 @@ it("restarts the run from a step it played, with that step's input changed", asy
   });
 });
 
+it("stays where the user went while the run restarted", async () => {
+  const played = runAt({ stepIndex: 1 });
+  host.run.mockResolvedValue({
+    ...played,
+    status: "waiting",
+    steps: played.steps.map((step, index) => ({
+      ...step,
+      status: (["success", "success", null] as const)[index] ?? null,
+    })),
+  });
+  const answer = Promise.withResolvers<{ target: StepTarget }>();
+  host.restartRun.mockReturnValue(answer.promise);
+  const { router } = renderStrip();
+  await openFlowActions();
+  fireEvent.keyDown(
+    screen.getByRole("menuitem", { name: "Restart from step…" }),
+    { key: "ArrowRight" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "1. research" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Restart from research" }),
+  );
+  await vi.waitFor(() => {
+    expect(host.restartRun).toHaveBeenCalledOnce();
+  });
+  await act(() => router.navigate({ to: "/" }));
+
+  await act(async () => {
+    answer.resolve({ target: { kind: "session", sessionId: NEXT_ID } });
+    await answer.promise;
+  });
+
+  expect(router.state.location.pathname).toBe("/");
+});
+
 it("offers no restart and no new run on a child run that is over, whose main flow alone plays it again", async () => {
   const parent = {
     runId: "run-parent",
@@ -2522,7 +2654,39 @@ const AGAIN: RunAgainView = {
   ],
   flowGone: false,
   unchanged: false,
+  changed: true,
+  inWorktree: false,
+  code: null,
   ab: null,
+};
+
+const MODIFIED: RunAgainView = {
+  ...AGAIN,
+  from: "worktree",
+  source: { kind: "worktree" },
+  commitAfter: null,
+  inWorktree: true,
+};
+
+const SCRIPT_RAN: StepScriptRun = {
+  id: "script-run-1",
+  runId: "run-1",
+  seq: 1,
+  attempt: 0,
+  script: "lint",
+  status: "failed",
+  starting: false,
+  ending: null,
+  exitCode: null,
+  signal: null,
+  pathSeen: null,
+  missingCommand: null,
+  log: { lines: [], dropped: 0, next: 0 },
+  diff: null,
+  startedAt: "2026-07-14T08:00:00.000Z",
+  endedAt: null,
+  worktree: null,
+  port: null,
 };
 
 function overRun(): FlowRun {
@@ -2684,7 +2848,7 @@ async function openMenu(): Promise<void> {
 
 it("offers to run again only once the run is over, and an A/B only when it has variants", async () => {
   host.run.mockResolvedValue(overRun());
-  host.runAgainView.mockResolvedValue(AGAIN);
+  host.runAgainView.mockResolvedValue(MODIFIED);
   renderStrip();
   await openMenu();
 
@@ -2698,10 +2862,85 @@ it("offers to run again only once the run is over, and an A/B only when it has v
   ).not.toBeInTheDocument();
 });
 
-it("shows which steps a run again keeps and runs again, and starts it from the base", async () => {
+it.each([
+  [
+    { changed: false, unchanged: true },
+    "The flow has not changed since this run",
+  ],
+  [{ unchanged: true }, "This run ended before the steps that changed"],
+])(
+  "greys the run again with nothing to run, and says why",
+  async (over, reason) => {
+    host.run.mockResolvedValue(overRun());
+    host.runAgainView.mockResolvedValue({ ...MODIFIED, ...over });
+    renderStrip();
+    await openMenu();
+
+    const item = screen.getByRole("menuitem", {
+      name: /^Run again with the modified flow/u,
+    });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(await within(item).findByText(reason)).toBeInTheDocument();
+    fireEvent.click(item);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  },
+);
+
+it("keeps the run again clickable when the changed flow cannot launch, so its window says why", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
-  host.runAgainView.mockResolvedValue(AGAIN);
+  host.runAgainView.mockResolvedValue({
+    ...MODIFIED,
+    refused: "/ship cannot run: Line 2",
+    rows: [],
+  });
+  renderStrip();
+  await openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", {
+      name: "Run again with the modified flow…",
+    }),
+  );
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("/ship cannot run: Line 2");
+  expect(
+    within(dialog).getByRole("button", { name: "Start run 2" }),
+  ).toBeDisabled();
+});
+
+it("stays where the user went while the run again started", async () => {
+  host.run.mockResolvedValue(overRun());
+  listsOverRun();
+  host.runAgainView.mockResolvedValue(MODIFIED);
+  const started =
+    Promise.withResolvers<Awaited<ReturnType<typeof host.runAgain>>>();
+  host.runAgain.mockReturnValue(started.promise);
+  const { router } = renderStrip();
+  await openMenu();
+  fireEvent.click(
+    await screen.findByRole("menuitem", {
+      name: "Run again with the modified flow…",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Start run 2" }));
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledOnce();
+  });
+  await act(() => router.navigate({ to: "/" }));
+
+  await act(async () => {
+    started.resolve({ target: { kind: "session", sessionId: NEXT_ID } });
+    await started.promise;
+  });
+
+  expect(router.state.location.pathname).toBe("/");
+});
+
+it("shows which steps a run again keeps and runs again, and starts the version of the task's worktree", async () => {
+  host.run.mockResolvedValue(overRun());
+  listsOverRun();
+  host.runAgainView.mockResolvedValue(MODIFIED);
   host.runAgain.mockResolvedValue({
     target: { kind: "session", sessionId: NEXT_ID },
   });
@@ -2729,17 +2968,18 @@ it("shows which steps a run again keeps and runs again, and starts it from the b
   ).toBeInTheDocument();
   expect(host.runAgainView).toHaveBeenCalledWith({
     runId: "run-1",
-    from: null,
+    from: "worktree",
   });
-  expect(within(dialog).getByText(/^Compared with/u)).toHaveTextContent(
-    "Compared with origin/main · a1b2c3d",
+  expect(within(dialog).getByText(/^New version read/u)).toHaveTextContent(
+    /^New version read from the worktree of this task$/u,
   );
+  expect(within(dialog).queryByText("Run from")).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "Start run 2" }));
 
   await vi.waitFor(() => {
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
       runId: "run-1",
-      from: "base",
+      from: "worktree",
       ab: null,
     });
   });
@@ -2778,7 +3018,7 @@ async function startsAgain(
 ) {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
-  host.runAgainView.mockResolvedValue(AGAIN);
+  host.runAgainView.mockResolvedValue(MODIFIED);
   host.prepare.mockResolvedValue({ ...NOTHING_ASKED, ...asked });
   host.runAgain.mockResolvedValue({
     target: { kind: "session", sessionId: NEXT_ID },
@@ -2806,7 +3046,7 @@ it("asks before a run again about a script that changed, with its diff, then tru
     within(question).getByRole("button", { name: /^Trust and start/u }),
   );
 
-  const again = { runId: "run-1", from: "base", ab: null };
+  const again = { runId: "run-1", from: "worktree", ab: null };
   await vi.waitFor(() => {
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
   });
@@ -2830,7 +3070,7 @@ it("signs in to a server from the question of a run again, then starts it", asyn
     within(question).getByRole("button", { name: "Sign in to linear" }),
   );
 
-  const again = { runId: "run-1", from: "base", ab: null };
+  const again = { runId: "run-1", from: "worktree", ab: null };
   await vi.waitFor(() => {
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
   });
@@ -2910,31 +3150,6 @@ it("goes back to the steps of the run again when its script is not trusted", asy
   ).toBeInTheDocument();
   expect(host.trust).not.toHaveBeenCalled();
   expect(host.runAgain).not.toHaveBeenCalled();
-});
-
-it("offers no start when nothing changed since the earlier run", async () => {
-  host.run.mockResolvedValue(overRun());
-  listsOverRun();
-  host.runAgainView.mockResolvedValue({
-    ...AGAIN,
-    unchanged: true,
-    rows: [{ stepId: "research", kept: true, reason: "unchanged" }],
-  });
-  renderStrip();
-  await openMenu();
-  fireEvent.click(
-    await screen.findByRole("menuitem", {
-      name: "Run again with the modified flow…",
-    }),
-  );
-
-  const dialog = await screen.findByRole("dialog");
-  expect(
-    await within(dialog).findByText("Nothing changed since run 1."),
-  ).toBeInTheDocument();
-  expect(
-    within(dialog).getByRole("button", { name: "Start run 2" }),
-  ).toBeDisabled();
 });
 
 it("runs another A/B with only the checked variants and the one typed but not added, keeping the results of the others", async () => {

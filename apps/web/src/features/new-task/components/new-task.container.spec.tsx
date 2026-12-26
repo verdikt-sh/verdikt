@@ -46,7 +46,6 @@ const host = vi.hoisted(() => ({
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
-  refreshPlugin: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
   signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -73,13 +72,15 @@ vi.mock("~/lib/host", async () => {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
-    organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
       list: () => host.listFlows(),
       get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
+      runStep: () => Promise.resolve(null),
+      taskRuns: () => Promise.resolve({ runs: [] }),
     },
+    script: { step: () => Promise.resolve(null) },
     mcpServer: {
       signIn: (input: unknown) => host.signIn(input),
       signInSettled: (input: unknown) => host.signInSettled(input),
@@ -189,7 +190,6 @@ beforeEach(() => {
   host.getFlow.mockResolvedValue(null);
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
-  host.refreshPlugin.mockResolvedValue(null);
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
@@ -203,10 +203,15 @@ afterEach(() => {
 
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "create-plan", description: "Write a phased plan." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    {
+      name: "create-plan",
+      description: "Write a phased plan.",
+      level: "project",
+    },
+    { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 
 type Opening = {
@@ -275,6 +280,11 @@ async function openNewTask({
       ]),
       createRoute({
         getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId",
+        component: () => <p>Task</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
         component: () => <p>Session</p>,
       }),
@@ -303,6 +313,7 @@ async function openNewTask({
   return {
     prompt,
     leave: view.unmount,
+    goHome: () => act(() => router.navigate({ to: "/" })),
     search: () => router.state.location.search,
     pathname: () => router.state.location.pathname,
     tasks: () => queryClient.getQueryData<TaskList>(taskListQuery().queryKey),
@@ -355,14 +366,8 @@ it("asks what we are working on, with the prompt focused and the first repo chos
   expect(
     screen.getByRole("button", { name: "Repository: platform" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("ada/…")).toBeInTheDocument();
-});
-
-it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
-  const { prompt } = await openNewTask();
-
-  expect(prompt).toHaveFocus();
-  expect(host.refreshPlugin).not.toHaveBeenCalled();
+  expect(screen.getByText("Runs in its own worktree.")).toBeInTheDocument();
+  expect(screen.queryByText(/launch\.sh/u)).not.toBeInTheDocument();
 });
 
 it("warns that a local draft may be missing from the task's worktree, and still launches it", async () => {
@@ -416,9 +421,21 @@ const CHECKED: FlowSummary = {
   deletedLocally: false,
 };
 
+it("says a prompt that starts a flow of the checkout runs there, not in a worktree", async () => {
+  const { prompt } = await openNewTask({
+    flows: { flows: [{ ...CHECKED, onCheckout: true }] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    screen.getByText("Runs in your checkout, with no worktree."),
+  ).toBeInTheDocument();
+});
+
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
   deletable: false,
+  notReadyIn: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
@@ -681,20 +698,25 @@ it("gives the prompt back when the screen is left while the host is asked again 
     .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
     .mockReturnValueOnce(again.promise);
   host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
-  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
     expect(host.prepare).toHaveBeenCalledTimes(2);
   });
 
-  leave();
-  again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
-  await again.promise;
+  pressEscape(await screen.findByRole("textbox", { name: "Prompt" }));
+  await screen.findByRole("listbox", { name: "Flows" });
+  await act(async () => {
+    again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
+    await again.promise;
+  });
 
-  const back = await openNewTask({ draft: "kept" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await vi.waitFor(() => {
-    expect(back.prompt).toHaveValue("/checked the logout");
+    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+      "/checked the logout",
+    );
   });
 });
 
@@ -897,15 +919,14 @@ it("says a flow could not be launched even once the screen was left while it was
     questions: [],
   });
   host.create.mockReturnValue(sent.promise);
-  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt, goHome } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
     expect(host.create).toHaveBeenCalledOnce();
   });
 
-  pressEscape(prompt);
-  await screen.findByRole("listbox", { name: "Flows" });
+  await goHome();
   sent.reject(new ORPCError("REPO.GONE", { message: "REPO.GONE" }));
 
   expect(
@@ -1175,7 +1196,6 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     "platform",
     "widget",
   ]);
-  expect(screen.getByText("grace/…")).toBeInTheDocument();
   expect(host.setPreference).toHaveBeenCalledWith({
     name: "lastRepo",
     value: docs.id,

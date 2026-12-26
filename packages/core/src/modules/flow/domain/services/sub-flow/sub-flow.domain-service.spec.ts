@@ -1,7 +1,7 @@
 import type {
   Flow,
   FlowDefinition,
-  FlowLevel,
+  NewFlowLevel,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
@@ -88,7 +88,7 @@ function flowOf(
     description = null,
   }: {
     steps: Step[];
-    level?: FlowLevel;
+    level?: NewFlowLevel;
     description?: string | null;
   },
 ): Flow {

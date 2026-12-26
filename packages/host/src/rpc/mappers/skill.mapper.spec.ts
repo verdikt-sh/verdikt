@@ -32,14 +32,24 @@ it("passes each skill through, described or not", () => {
   expect(
     toSkillList({
       skills: [
-        { name: "create-plan", description: "Write a phased plan." },
-        { name: "tdd", description: null },
+        {
+          name: "create-plan",
+          description: "Write a phased plan.",
+          level: "project",
+        },
+        { name: "tdd", description: null, level: "personal" },
       ],
+      outranked: [{ name: "tdd", description: "Red.", level: "project" }],
     }),
   ).toEqual({
     skills: [
-      { name: "create-plan", description: "Write a phased plan." },
-      { name: "tdd", description: null },
+      {
+        name: "create-plan",
+        description: "Write a phased plan.",
+        level: "project",
+      },
+      { name: "tdd", description: null, level: "personal" },
     ],
+    outranked: [{ name: "tdd", description: "Red.", level: "project" }],
   });
 });

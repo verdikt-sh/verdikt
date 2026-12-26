@@ -10,6 +10,7 @@ import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
+import { SkillReferenceVO } from "@repo/core/modules/flow/domain/skill-reference/skill-reference.vo";
 
 export interface LocalSources {
   base: readonly FlowFile[];
@@ -96,7 +97,9 @@ export class LocalCopyDomainService {
         (definition?.steps ?? []).flatMap((step) =>
           step.kind === "skill"
             ? [
-                step.skill,
+                ...(new SkillReferenceVO({ skill: step.skill }).isWritten()
+                  ? [step.skill]
+                  : []),
                 ...(step.foreach === null
                   ? []
                   : this.references
@@ -114,8 +117,9 @@ export class LocalCopyDomainService {
     return (definition?.steps ?? []).some(
       (step) =>
         step.kind === "skill" &&
-        step.foreach !== null &&
-        this.references.referencesOf(step.foreach).length > 0,
+        (!new SkillReferenceVO({ skill: step.skill }).isWritten() ||
+          (step.foreach !== null &&
+            this.references.referencesOf(step.foreach).length > 0)),
     );
   }
 

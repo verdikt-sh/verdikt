@@ -286,6 +286,38 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
+  it("reads a source saved at version 1, and saves one read in a worktree at the next version", () => {
+    const launched = {
+      kind: "base",
+      ref: "origin/main",
+      commit: "abc123",
+    } as const;
+    const stored = storedWith(SAVED_BEFORE_IDS);
+    const before = mapper.toDomain({
+      ...stored,
+      run: {
+        ...stored.run,
+        flow_source: JSON.stringify({ v: 1, value: launched }),
+      },
+    });
+    expect(before.source).toEqual(launched);
+
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      parent: null,
+      sessionId: "session-0",
+      ref: before.ref,
+      source: { kind: "worktree", launched },
+      snapshot: before.snapshot,
+      at: AT,
+    });
+    const rows = mapper.toPersistence(run);
+
+    expect(JSON.parse(rows.run.flow_source ?? "")).toMatchObject({ v: 2 });
+    expect(mapper.toDomain(rows).source).toEqual(run.source);
+  });
+
   it("keeps why a step failed and the commit its variants start from through a save and a read", () => {
     const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
     run.steps[0]?.fails("Git could not snapshot the worktree.", LATER);
@@ -568,7 +600,13 @@ describe("FlowRunMapper", () => {
             secrets: ["SLACK_BOT_TOKEN"],
           },
         ],
-        launch: { permissionMode: "accept-edits", fastMode: true },
+        launch: {
+          permissionMode: "accept-edits",
+          fastMode: true,
+          model: null,
+          effort: null,
+          serverCode: [],
+        },
         skills: null,
         brought: [],
         skillVersions: [],

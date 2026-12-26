@@ -7,6 +7,7 @@ import {
   FlowService,
   type StartQuestion,
 } from "@repo/core/modules/flow/flow.service";
+import { BranchGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
@@ -245,6 +246,43 @@ describe("LaunchScriptService, through FlowService", () => {
     );
 
     expect(questions).toEqual([]);
+  });
+
+  function isThereAt(startRef: string | null): Promise<boolean> {
+    return flows.hasLaunchScript({ repoId: bed.repoId, startRef });
+  }
+
+  it("tells whether launch.sh is there at the branch the task starts from, not at another one", async () => {
+    const root = FLOW_BED_ROOT;
+    await expect(isThereAt(null)).resolves.toBe(true);
+    bed.git.commitBase({
+      root,
+      commit: "c".repeat(40),
+      tree: { "scripts/check.sh": CHECK },
+    });
+
+    await expect(isThereAt(null)).resolves.toBe(false);
+    await expect(isThereAt(BRANCH)).resolves.toBe(true);
+  });
+
+  it("tells a launch.sh too big to ask about is there, since the worktree has it", async () => {
+    vi.spyOn(bed.git, "treeFile").mockResolvedValue({
+      mode: "file",
+      bytes: null,
+    });
+
+    await expect(isThereAt(null)).resolves.toBe(true);
+  });
+
+  it("does not say launch.sh is missing when git cannot read the commit, or the branch is gone", async () => {
+    await expect(isThereAt("refs/heads/gone")).rejects.toThrow(
+      BranchGoneException,
+    );
+    vi.spyOn(bed.git, "treeFile").mockRejectedValue(new Error("git died"));
+
+    await expect(isThereAt(null)).rejects.toThrow(
+      FlowScriptUnreadableException,
+    );
   });
 
   it("asks nothing about launch.sh for a flow that runs in the checkout", async () => {

@@ -243,6 +243,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "flow-not-back",
   "interrupted",
   "unknown",
 ]);

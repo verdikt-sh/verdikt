@@ -1,6 +1,8 @@
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import type { Role } from "@repo/server-contract/access";
+import { accountSchema } from "@repo/server-contract/account.contract";
+import { DEFAULT_DOCUMENT_SETTINGS } from "@repo/server-contract/document-path";
 import { describe, expect, it, vi } from "vitest";
 
 import { type Acceptance, AccountsService } from "~/accounts/accounts.service";
@@ -19,6 +21,7 @@ import { MembersService } from "~/accounts/members.service";
 import type { AuthService, SessionRequest } from "~/auth/auth.service";
 import { PasswordCredential } from "~/auth/password-credential";
 import { SessionGrant } from "~/auth/session-grant";
+import { toAccount } from "~/rpc/mappers/account.mapper";
 
 const KEPT_ID = "0194f6a2-6c1e-7cc0-8f2a-3b7d9e1c4a55";
 
@@ -96,28 +99,36 @@ describe("AccountsService.findOrganizationId", () => {
 });
 
 describe("AccountsService.account", () => {
-  const viewer = { memberId: MEMBER.id, sessionId: "device-1" };
-
-  it("publishes no organisation plugin repository when the server sets none", async () => {
-    const accounts = accountsService();
-    await accounts.ensureOrganization();
-
-    expect(await accounts.account(viewer)).toMatchObject({
-      organizationName: "Northwind",
-      pluginRepository: null,
-    });
-  });
-
-  it("publishes the organisation plugin repository the server sets", async () => {
+  it("names the organisation to an app of any version, and no plugin repository, on a server still given one", async () => {
     const accounts = accountsService({
       ...SERVER_ENVIRONMENT,
       VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: "northwind/agent-skills",
     });
     await accounts.ensureOrganization();
 
-    expect(await accounts.account(viewer)).toMatchObject({
-      organizationName: "Northwind",
-      pluginRepository: "northwind/agent-skills",
+    const account = await accounts.account({
+      memberId: MEMBER.id,
+      sessionId: "device-1",
+    });
+    const read = accountSchema.parse(
+      toAccount(
+        {
+          ...account,
+          member: {
+            id: MEMBER.id,
+            name: "Marie",
+            email: "marie@northwind.dev",
+            role: "member",
+          },
+        },
+        DEFAULT_DOCUMENT_SETTINGS,
+      ),
+    );
+
+    expect(read.organization).toEqual({
+      id: KEPT_ID,
+      name: "Northwind",
+      documents: DEFAULT_DOCUMENT_SETTINGS,
     });
   });
 });

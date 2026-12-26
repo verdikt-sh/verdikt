@@ -1987,6 +1987,22 @@ describe.each([
         ].join("\n"),
       },
       {
+        name: "mixed",
+        text: [
+          "inputs:",
+          "  skill: { type: [skill, text] }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
+        name: "hidden",
+        text: [
+          "inputs:",
+          "  skill: { type: skill, secret: true }",
+          ...afterPlan([]).split("\n"),
+        ].join("\n"),
+      },
+      {
         name: "reserved",
         text: [
           "inputs:",
@@ -2044,6 +2060,10 @@ describe.each([
       ),
       choice:
         "The flow is not valid at inputs.kind.options: a choice input lists its options:.",
+      mixed:
+        "The flow is not valid at inputs.skill.type: a skill input takes no other type.",
+      hidden:
+        "The flow is not valid at inputs.skill.secret: a skill input is not secret: the run shows the skill it runs.",
       reserved:
         "The flow is not valid at inputs.arguments: arguments is the text after /name, not an input.",
       key: "Unknown key `requird`. Did you mean `required`?",

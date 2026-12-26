@@ -3,16 +3,18 @@ import { describe, expect, it } from "vitest";
 
 const approvals = new McpApprovalDomainService();
 const CHECKOUT = "/code/platform";
+const PROJECT = { origin: "project", root: CHECKOUT } as const;
+const PERSONAL = { origin: "personal", root: "/home/ada" } as const;
 
 function pathsOf(command: string, args: string[]): string[] {
   return approvals
-    .codePathsOf({ command, args }, CHECKOUT)
+    .codePathsOf({ command, args, ...PROJECT }, CHECKOUT)
     .map(({ path }) => path);
 }
 
 function loadedFor(command: string, args: string[]): string[] {
   return approvals
-    .codePathsOf({ command, args }, CHECKOUT)
+    .codePathsOf({ command, args, ...PROJECT }, CHECKOUT)
     .flatMap(({ loadedAs }) => loadedAs);
 }
 
@@ -46,6 +48,38 @@ describe("McpApprovalDomainService", () => {
     ).toEqual(["node"]);
   });
 
+  it("names every path of the device a personal server's command and args hold, the data ones only for what an interpreter loads", () => {
+    const paths = approvals.codePathsOf(
+      {
+        command: "/opt/homebrew/bin/node",
+        args: [
+          "/opt/mcp.js",
+          "/home/ada/bin/notes",
+          "/home/ada/notes.json",
+          "/home/ada/.env",
+          `${CHECKOUT}/tools/run.mjs`,
+        ],
+        ...PERSONAL,
+      },
+      CHECKOUT,
+    );
+
+    expect(
+      paths.map(({ path, isEnvironment, isExact }) => ({
+        path,
+        isEnvironment,
+        isExact,
+      })),
+    ).toEqual([
+      { path: "/opt/homebrew/bin/node", isEnvironment: false, isExact: true },
+      { path: "/opt/mcp.js", isEnvironment: false, isExact: true },
+      { path: "/home/ada/bin/notes", isEnvironment: false, isExact: true },
+      { path: "/home/ada/notes.json", isEnvironment: false, isExact: false },
+      { path: "/home/ada/.env", isEnvironment: true, isExact: true },
+      { path: "tools/run.mjs", isEnvironment: false, isExact: true },
+    ]);
+  });
+
   it("names the paths inside a shell line or a code text", () => {
     expect(
       pathsOf("bash", ["-c", 'node "./tools/issues.mjs" && ./tools/end.sh']),
@@ -67,6 +101,7 @@ describe("McpApprovalDomainService", () => {
         {
           command: "node",
           args: ["./tools/issues", `${CHECKOUT}/tools/run.mjs`],
+          ...PROJECT,
         },
         CHECKOUT,
       ),

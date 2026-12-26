@@ -167,6 +167,7 @@ function taskTab(path: string, kind: DocumentKind) {
     defaultOptions: { queries: { retry: false } },
   });
   client.setQueryData(documentListQuery(TASK_ID).queryKey, {
+    variantDocuments: [],
     documents: [
       {
         name: path,
@@ -176,6 +177,7 @@ function taskTab(path: string, kind: DocumentKind) {
         excerpt: "",
         modifiedAt: "2026-11-15T09:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
     ],
   });
@@ -190,13 +192,14 @@ function tabOf(
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <TabReader
+          document={null}
           taskId={TASK_ID}
           path={path}
           source={source}
           shown
           live
           focusOnShow={false}
-          place={{ view: "rendered", lines: null, at: null, compare: null }}
+          place={{ view: "rendered", lines: null, at: null }}
           links={LINKS}
           actions={{
             leaveOut: () => undefined,
@@ -205,7 +208,6 @@ function tabOf(
             clearLines: () => undefined,
             followAnchor: () => undefined,
             swap: () => undefined,
-            compare: () => undefined,
           }}
         />
       </TooltipProvider>

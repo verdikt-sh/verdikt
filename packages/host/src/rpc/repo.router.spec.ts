@@ -404,6 +404,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "Reproduce on Safari first.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
       {
         name: "notes.html",
@@ -413,6 +414,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "Cookies",
         modifiedAt: "2098-01-01T00:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
       {
         name: "task.md",
@@ -422,6 +424,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "It fails on Safari.",
         modifiedAt: expect.any(String),
         initialPrompt: true,
+        fingerprint: null,
       },
     ]);
   });
@@ -429,6 +432,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("lists no document for a task it does not know, and refuses an id that is not one", async () => {
     await expect(client.document.list({ taskId: TASK_ID })).resolves.toEqual({
       documents: [],
+      variantDocuments: [],
     });
 
     const malformed = await safe(
@@ -453,9 +457,14 @@ describe("the repos and the real tasks over the host router", () => {
       client.skill.list({ repoId: repo?.id ?? "" }),
     ).resolves.toEqual({
       skills: [
-        { name: "create-plan", description: "Write a plan." },
-        { name: "tdd", description: "Red, then green." },
+        { name: "tdd", description: "Red, then green.", level: "project" },
+        {
+          name: "create-plan",
+          description: "Write a plan.",
+          level: "personal",
+        },
       ],
+      outranked: [],
     });
   });
 

@@ -36,7 +36,7 @@ export interface McpCodeFile {
 
 export interface McpCodePath {
   path: string;
-  place: "worktree" | "checkout";
+  place: "worktree" | "checkout" | "device";
   isEnvironment: boolean;
   isExact: boolean;
   loadedAs: string[];
@@ -61,7 +61,12 @@ export class McpApprovalDomainService {
   }
 
   public codePathsOf(
-    { command, args }: Pick<LocalMcpServer, "command" | "args">,
+    {
+      command,
+      args,
+      origin,
+      root,
+    }: Pick<LocalMcpServer, "command" | "args" | "origin" | "root">,
     checkout: string,
   ): McpCodePath[] {
     const environment = this.environmentFilesOf(args);
@@ -70,10 +75,21 @@ export class McpApprovalDomainService {
       ...args.flatMap((arg) => this.namesIn(arg)),
       ...[...environment].map((name): Written => ({ name, by: "word" })),
     ];
+    const folders = written
+      .filter(({ name, by }) => by !== "command" && posix.isAbsolute(name))
+      .map(({ name }) => name);
     const paths = new Map<string, McpCodePath>();
     for (const one of written) {
-      const path = this.pathOf(one, { checkout, environment });
-      if (path !== null) {
+      const inRepo = this.pathOf(one, { checkout, environment });
+      const onDevice =
+        origin === "personal"
+          ? this.devicePathsOf(one, { home: root, environment, folders })
+          : [];
+      for (const path of inRepo === null
+        ? onDevice
+        : inRepo.place === "checkout"
+          ? [inRepo]
+          : [inRepo, ...onDevice]) {
         const key = `${path.place}\n${path.path}`;
         paths.set(key, {
           ...path,
@@ -190,6 +206,61 @@ export class McpApprovalDomainService {
     });
   }
 
+  private devicePathsOf(
+    { name, by }: Written,
+    {
+      home,
+      environment,
+      folders,
+    }: {
+      home: string;
+      environment: ReadonlySet<string>;
+      folders: readonly string[];
+    },
+  ): McpCodePath[] {
+    if (name.includes("\0") || name.includes("://")) {
+      return [];
+    }
+    const named = name.startsWith("~/")
+      ? posix.join(home, name.slice(1))
+      : name;
+    if (!posix.isAbsolute(named)) {
+      return CODE_ENDING.test(named) && !named.startsWith("-")
+        ? folders.map((folder) => ({
+            path: posix.join(folder, named),
+            place: "device",
+            isEnvironment: false,
+            isExact: true,
+            loadedAs: [],
+          }))
+        : [];
+    }
+    const path = posix.normalize(named).replace(/(?<=.)\/$/u, "");
+    if (path === "/") {
+      return [];
+    }
+    const isEnvironment =
+      by !== "command" &&
+      (environment.has(name) || this.isEnvironmentName(path));
+    return [
+      {
+        path,
+        place: "device",
+        isEnvironment,
+        isExact:
+          isEnvironment ||
+          by === "command" ||
+          posix.extname(path) === "" ||
+          CODE_ENDING.test(path),
+        loadedAs: by === "command" || isEnvironment ? [] : this.loadedFor(path),
+      },
+    ];
+  }
+
+  private loadedFor(path: string): string[] {
+    return LOADED_ENDINGS.map((ending) => posix.normalize(`${path}${ending}`));
+  }
+
   private pathOf(
     { name, by }: Written,
     {
@@ -221,10 +292,7 @@ export class McpApprovalDomainService {
         by !== "option" ||
         posix.extname(path) === "" ||
         CODE_ENDING.test(path),
-      loadedAs:
-        by === "command" || isEnvironment
-          ? []
-          : LOADED_ENDINGS.map((ending) => posix.normalize(`${path}${ending}`)),
+      loadedAs: by === "command" || isEnvironment ? [] : this.loadedFor(path),
     };
   }
 }

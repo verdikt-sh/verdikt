@@ -32,7 +32,6 @@ import {
 import {
   joinOf,
   lastRoundOf,
-  type RunVariant,
   variantCountOf,
   type VariantLine,
   variantLines,
@@ -80,8 +79,6 @@ export type StepRunsAt = {
   stepRuns: StepRunLine[];
 };
 
-export type LeftVariant = { variant: RunVariant; target: StepTarget };
-
 type Joined = {
   stepRuns: readonly StepRun[];
   scripts: readonly StepScriptRunRow[];
@@ -91,7 +88,7 @@ type Joined = {
 type Placed = { step: StepWithRuns; played: PlayedAttempt };
 
 const ITEM: Noun = { one: "item", other: "items" };
-const RUN: Noun = { one: "run", other: "runs" };
+const ATTEMPT: Noun = { one: "attempt", other: "attempts" };
 const ROUND: Noun = { one: "round", other: "rounds" };
 
 export function subFlowAt(
@@ -177,21 +174,6 @@ function sessionNote(
   return taker === undefined ? null : `same session as ${taker.id}`;
 }
 
-export function leftVariantAt(
-  runs: readonly TaskRun[],
-  { runId, seq }: { runId: string; seq: number },
-): LeftVariant | null {
-  const step = runs
-    .find((run) => run.runId === runId)
-    ?.steps.find((candidate) => candidate.seq === seq);
-  const variant = step?.variants?.find(
-    (candidate) => candidate.seq === seq && candidate.kept === "not-kept",
-  );
-  return step === undefined || variant === undefined
-    ? null
-    : { variant, target: step.target };
-}
-
 export function mergeAt(
   runs: readonly TaskRun[],
   { runId, seq }: { runId: string; seq: number },
@@ -217,7 +199,7 @@ function playsAVariant(step: TaskRunStep | undefined): boolean {
   return step?.variants?.some((variant) => variant.seq === step.seq) ?? false;
 }
 
-function sameTarget(one: StepTarget, other: StepTarget): boolean {
+export function sameTarget(one: StepTarget, other: StepTarget): boolean {
   return one.kind === "session"
     ? other.kind === "session" && one.sessionId === other.sessionId
     : other.kind === "step" &&
@@ -262,9 +244,8 @@ function pillOf(step: StepWithRuns): string | null {
     return formatCounted(step.stepRuns.length, ITEM);
   }
   if (count < 2) return null;
-  if (step.session === null || hasEarlierAttempts(step)) {
-    return formatCounted(count, RUN);
-  }
+  if (hasEarlierAttempts(step)) return formatCounted(count, ATTEMPT);
+  if (step.session === null) return formatCounted(count, ROUND);
   const sessions = sessionCount(step);
   return sessions > 1 ? formatSessions(sessions) : formatCounted(count, ROUND);
 }
@@ -317,13 +298,13 @@ function stepRunNote({ step, played }: Placed, joined: Joined): string {
 
 function placeLabel({ step, played }: Placed): string {
   const { stepRun, number } = played;
-  const run = `run ${formatCount(number)}`;
+  const attempt = `attempt ${formatCount(number)}`;
   if (stepRun.item !== null) {
     const label = stepLabel(step.id, stepRun);
-    return stepRun.attempts.length > 1 ? `${label} · ${run}` : label;
+    return stepRun.attempts.length > 1 ? `${label} · ${attempt}` : label;
   }
-  return step.session === null || hasEarlierAttempts(step)
-    ? capitalized(run)
+  return hasEarlierAttempts(step)
+    ? capitalized(attempt)
     : `Round ${formatCount(number)}`;
 }
 

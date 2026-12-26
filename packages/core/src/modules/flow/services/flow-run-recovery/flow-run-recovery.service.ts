@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
@@ -14,6 +15,7 @@ import {
   FlowStepFailureService,
   type StepFailure,
 } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -37,6 +39,8 @@ export class FlowRunRecoveryService {
     private readonly notice: FlowRunNoticeService,
     private readonly failures: FlowStepFailureService,
     private readonly keptRuns: FlowKeptRunService,
+    private readonly checkpoints: CheckpointService,
+    private readonly turns: FlowTaskTurnService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -61,10 +65,14 @@ export class FlowRunRecoveryService {
     for (const run of await this.runs.ofTasks([taskId])) {
       await this.runs.delete(run);
     }
+    await this.checkpoints.drop(taskId);
   }
 
   public async recovered(runId: string): Promise<void> {
     try {
+      if (await this.isAway(runId)) {
+        return;
+      }
       const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
       for (const failure of failed) {
         await this.failures.failed(failure);
@@ -76,6 +84,11 @@ export class FlowRunRecoveryService {
         err: error,
       });
     }
+  }
+
+  private async isAway(runId: string): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    return run !== null && (await this.turns.isAway(run.taskId));
   }
 
   private async pickedUp(runId: string): Promise<StepFailure[]> {

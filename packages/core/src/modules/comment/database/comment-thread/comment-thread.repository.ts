@@ -7,12 +7,18 @@ import {
   bumpResolution,
   bumpRevision,
   byPathThenId,
+  changedAmong,
   commentsIn,
+  entriesOf,
   leftBehind,
   liveThreadEntry,
+  movedEntries,
   myThreadsMatching,
+  onDocument,
+  outboxEntryOf,
   placesOfComments,
   replyEntry,
+  resolutionEntryOf,
   tasksToMove,
   theirThreadsMatching,
   type ThreadFilter,
@@ -24,6 +30,7 @@ import {
 import type {
   CommentThreadRepositoryPort,
   CommentWriter,
+  DocumentMove,
   PulledCommentThreads,
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
@@ -63,8 +70,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   public async getById(
     id: AggregateID,
   ): Promise<CommentThreadAggregate | null> {
-    const [found] = await this.findByIds([id]);
-    return found ?? null;
+    return (await this.findByIds([id])).at(0) ?? null;
   }
 
   public async findByIds(
@@ -140,7 +146,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           .insertInto("comment_thread")
           .values(mine)
           .onConflict((conflict) =>
-            updateThread(conflict).where(
+            updateThread(conflict, { moves: false }).where(
               "comment_thread.deleted_at",
               "is",
               null,
@@ -178,15 +184,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       if (resolved.length > 0) {
         await trx
           .insertInto("comment_resolution_outbox")
-          .values(
-            resolved.map((row) => ({
-              org_id: row.org_id,
-              thread_id: row.id,
-              resolved_at: row.resolved_at,
-              updated_at: row.updated_at,
-              revision: 1,
-            })),
-          )
+          .values(resolved.map(resolutionEntryOf))
           .onConflict(bumpResolution)
           .execute();
       }
@@ -197,23 +195,12 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       if (entries.length > 0) {
         await trx
           .insertInto("comment_outbox")
-          .values(
-            entries.map(({ kind, row }) => ({
-              org_id: row.org_id,
-              kind,
-              row_id: row.id,
-              revision: 1,
-            })),
-          )
+          .values(entries.map(outboxEntryOf))
           .onConflict(bumpRevision)
           .execute();
       }
     });
-    this.announce(
-      stored
-        .filter(({ changed }) => changed.size > 0)
-        .map(({ thread }) => thread.id),
-    );
+    this.announce(changedAmong(stored));
   }
 
   public async applyRemote({
@@ -252,7 +239,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           .insertInto("comment_thread")
           .values(freeThreads)
           .onConflict((conflict) =>
-            updateThread(conflict).whereRef(
+            updateThread(conflict, { moves: true }).whereRef(
               "comment_thread.updated_at",
               "<>",
               "excluded.updated_at",
@@ -350,11 +337,8 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           .where("org_id", "=", orgId)
           .executeTakeFirst();
         const rows = [
-          ...threads.map(({ id }) => ({ kind: "thread" as const, row_id: id })),
-          ...comments.map(({ id }) => ({
-            kind: "comment" as const,
-            row_id: id,
-          })),
+          ...entriesOf("thread", threads),
+          ...entriesOf("comment", comments),
         ];
         if (target !== undefined && rows.length > 0) {
           await trx
@@ -399,6 +383,24 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       }
     });
     this.announce([...new Set(moved)]);
+  }
+
+  public async moveDocument(move: DocumentMove): Promise<void> {
+    const moved = await this.db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("comment_outbox")
+        .columns(["org_id", "kind", "row_id", "revision"])
+        .expression(movedEntries(trx, move))
+        .onConflict(bumpRevision)
+        .execute();
+      return trx
+        .updateTable("comment_thread")
+        .set({ path: move.to, updated_at: move.at })
+        .where(onDocument(move))
+        .returning("id")
+        .execute();
+    });
+    this.announce(moved.map(({ id }) => id));
   }
 
   public async leaveOrganisation(

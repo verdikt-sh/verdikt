@@ -144,6 +144,8 @@ it("does not read the tasks again while the page itself is creating one", async 
       inputs: null,
       repoId: "0190a4c0-0000-7000-8000-0000000000aa",
       repoName: "platform",
+      title: "Fix",
+      worktreeKind: "worktree",
       orgId: null,
       from: "base",
       startRef: null,

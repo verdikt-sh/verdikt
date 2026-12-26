@@ -24,6 +24,7 @@ import {
   claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
+  launchScriptQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
@@ -35,7 +36,7 @@ import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
-import { startAskOf } from "~/lib/start-ask";
+import { startAskOf, startRefOf } from "~/lib/start-ask";
 import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
 
 function paramOf(params: object, name: string): string | null {
@@ -126,6 +127,12 @@ export const Route = createFileRoute("/_app")({
               ),
               context.queryClient.query(
                 flowListQuery(repo.id, startAskOf(repo)),
+              ),
+              context.queryClient.query(
+                launchScriptQuery({
+                  repoId: repo.id,
+                  startRef: startRefOf(repo),
+                }),
               ),
             ]);
       })

@@ -14,8 +14,7 @@ import { roundText, runStepNameOf, withRound } from "~/lib/step-runs";
 export type RunSummary = {
   text: string;
   place: string | null;
-  open: StepTarget | null;
-  answers: boolean;
+  answers: StepTarget | null;
 };
 
 export function stepToOpen(sub: SubFlowRun): SubStep | null {
@@ -28,7 +27,7 @@ export function stepToOpen(sub: SubFlowRun): SubStep | null {
 
 export function runSummary(run: TaskRun, steps: StepsOfRun | null): RunSummary {
   if (run.status === "success")
-    return { text: "Done", place: null, open: null, answers: false };
+    return { text: "Done", place: null, answers: null };
   const look = runLook(run);
   const row = steps?.steps[run.stepIndex] ?? null;
   const stepId = row?.id ?? null;
@@ -38,11 +37,11 @@ export function runSummary(run: TaskRun, steps: StepsOfRun | null): RunSummary {
     null;
   const waiting = waitingSubFlowOf(run.steps);
   const opened = waiting === null ? stepRun : stepToOpen(waiting.sub);
-  const open = opened?.target ?? null;
-  const answers = !look.over && opened?.status === "suspended";
+  const answers =
+    !look.over && opened?.status === "suspended" ? opened.target : null;
   const name = row === null ? (stepRun?.stepId ?? "") : runStepNameOf(row);
   if (look.stopped) {
-    return { text: `${look.label} at ${name}`, place: null, open, answers };
+    return { text: `${look.label} at ${name}`, place: null, answers };
   }
   const round = row === null || stepRun === null ? "" : roundText(row, stepRun);
   return {
@@ -51,7 +50,6 @@ export function runSummary(run: TaskRun, steps: StepsOfRun | null): RunSummary {
       waiting === null ? round : waiting.look.label.toLowerCase(),
     ),
     place: capitalized(stepPlace(run.stepIndex, run.stepCount)),
-    open,
     answers,
   };
 }

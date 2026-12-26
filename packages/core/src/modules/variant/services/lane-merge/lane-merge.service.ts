@@ -24,7 +24,7 @@ import {
   VariantWorkService,
 } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDocumentsOf } from "@repo/sdk/variant-path";
 
 type MergeRequest = FlowMergeRequestedEvent["props"];
 
@@ -126,6 +126,7 @@ export class LaneMergeService implements IEventHandler<
     if (work === null || props.start === null) {
       return GIT_FAILED;
     }
+    await this.flows.codeKept(props);
     const { worktree } = work.workspace;
     const head =
       (await this.git.head(worktree)) ??
@@ -279,7 +280,7 @@ export class LaneMergeService implements IEventHandler<
     from: MergeFrom,
   ): Promise<MergeReport> {
     const root = work.workspace.worktree;
-    const { props, start, now } = from;
+    const { props, now } = from;
     const checked = [...from.checked];
     let commit = from.commit;
     for (const { place, merges } of props.lanes.slice(checked.length)) {
@@ -294,6 +295,7 @@ export class LaneMergeService implements IEventHandler<
         checked.push({ lane, outcome: "left-out", conflict: null });
         continue;
       }
+      const start = await this.work.startOf(root, theirs);
       const merge = await this.git.mergeTrees({
         root,
         base: start,
@@ -424,7 +426,7 @@ export class LaneMergeService implements IEventHandler<
         lane,
       )) {
         const to = taken.has(name)
-          ? `${taskFolder}/${variantDocumentsOf(lane)}/${name}`
+          ? `${taskFolder}/${variantDocumentsOf({ key: work.step.key, slug: lane })}/${name}`
           : `${taskFolder}/${name}`;
         taken.add(name);
         if (!(await this.disk.copyFile({ from: path, to }))) {

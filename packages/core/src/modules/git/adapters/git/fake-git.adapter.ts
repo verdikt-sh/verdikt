@@ -337,7 +337,7 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public branchRefs({ root }: GitRepositoryInput): Promise<GitBranchRef[]> {
-    return readIn(this.repositories.get(root), branchRefsIn);
+    return readIn(repositoryIn(this.repositories, root), branchRefsIn);
   }
 
   public mergeBase(input: GitBetweenInput): Promise<string | null> {

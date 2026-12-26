@@ -5,6 +5,8 @@ export type RepoCode =
   | "REPO.NAMED_BRANCH_GONE"
   | "BRANCHES.LOADING"
   | "BRANCHES.NOT_LOADED"
+  | "LAUNCH_SCRIPT.NOT_READ"
+  | "LAUNCH_SCRIPT.NOT_USED"
   | "REPOS.LOADING"
   | "REPOS.NOT_LOADED";
 
@@ -19,6 +21,11 @@ export const REPO_MESSAGES = {
   },
   "BRANCHES.LOADING": { text: "Loading branches…" },
   "BRANCHES.NOT_LOADED": { text: "The branches could not be loaded." },
+  "LAUNCH_SCRIPT.NOT_READ": {
+    text: "Could not be read",
+    action: "Try again",
+  },
+  "LAUNCH_SCRIPT.NOT_USED": { text: "Not used in your checkout" },
   "REPOS.LOADING": { text: "Loading repositories…" },
   "REPOS.NOT_LOADED": {
     text: "Repositories could not be loaded",

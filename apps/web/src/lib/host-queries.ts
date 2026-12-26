@@ -1,6 +1,7 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
-  LaunchFrom,
+  RunAgainFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
@@ -254,6 +255,10 @@ export function leftConflictQuery(taskId: string) {
   });
 }
 
+export function putBackQuery(taskId: string) {
+  return orpc.checkpoint.putBack.queryOptions({ input: { taskId } });
+}
+
 export async function invalidatePresence(
   queryClient: QueryClient,
   taskId: string,
@@ -330,6 +335,14 @@ export function flowListQuery(
   });
 }
 
+export function launchScriptQuery(input: FindLaunchScriptInput | null) {
+  return orpc.flow.findLaunchScript.queryOptions({
+    input: input ?? skipToken,
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
+  });
+}
+
 export function flowRunQuery(sessionId: string) {
   return queryOptions({
     queryKey: orpc.flow.run.queryKey({ input: { sessionId } }),
@@ -356,7 +369,7 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom | null) {
+export function runAgainQuery(runId: string, from: RunAgainFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),

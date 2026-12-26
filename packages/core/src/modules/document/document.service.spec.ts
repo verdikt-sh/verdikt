@@ -558,6 +558,7 @@ describe("DocumentService and a file outside the task folder", () => {
     const changes = open();
     expect(await take(changes)).toEqual({
       documents: [expect.objectContaining({ name: "task.md" })],
+      variantDocuments: [],
       next: expect.any(Number),
     });
 
@@ -572,6 +573,22 @@ describe("DocumentService and a file outside the task folder", () => {
 
   it("counts the documents of the task folder to archive", async () => {
     await expect(bed.documents.archivableCount(TASK_ID)).resolves.toBe(1);
+  });
+
+  it("counts a document once, whatever its versions", async () => {
+    for (const name of [
+      "plan.md",
+      "variants/terse/plan.md",
+      "variants/terse@r2/plan.md",
+      "variants/terse/notes.md",
+    ]) {
+      bed.disk.writeFile({
+        path: `${bed.taskFolderOf(SLUG)}/${name}`,
+        content: "# Written",
+      });
+    }
+
+    await expect(bed.documents.archivableCount(TASK_ID)).resolves.toBe(3);
   });
 
   it("gives no count when the list cannot be read", async () => {

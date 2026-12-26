@@ -42,6 +42,7 @@ export interface CreateWorktreeInput {
   repoName: string;
   title: string;
   prompt: string;
+  launchNote?: string | null;
   startRef?: string | null;
   brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
@@ -156,6 +157,7 @@ export class WorktreeCreationService {
       path,
       branch,
       startRef: input.startRef ?? null,
+      launchNote: input.launchNote ?? null,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);
@@ -167,7 +169,11 @@ export class WorktreeCreationService {
         path,
         base: input.startRef ?? facts.base,
       })) ??
-      (await this.writeTaskFile({ path, slug, prompt: input.prompt })) ??
+      (await this.writeTaskFile({
+        path,
+        slug,
+        prompt: input.launchNote ?? input.prompt,
+      })) ??
       (await this.bringFiles(path, input.brought ?? []));
     if (failure === null && shared !== null) {
       await this.lockedCopies.writeAtCreation({
@@ -289,7 +295,7 @@ export class WorktreeCreationService {
     files: readonly BroughtFile[],
   ): Promise<WorktreeFailure | null> {
     try {
-      await this.brought.bring(worktree, files);
+      await this.brought.bringInto(worktree, files);
       return null;
     } catch (error) {
       this.logger.error("the scripts of a flow could not be brought", {

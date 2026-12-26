@@ -34,7 +34,6 @@ import {
   putOnBranch,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -79,21 +78,18 @@ describe("FlowStartCheckService, through FlowService", () => {
   let shell: FakeShellEnvironmentAdapter;
 
   beforeEach(async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
+    bed = await bootFlows();
     flows = bed.module.get(FlowService);
     const port = bed.module.get<symbol, unknown>(SHELL_ENVIRONMENT_PORT);
     if (!(port instanceof FakeShellEnvironmentAdapter)) {
       throw new TypeError("the bed does not run the fake shell environment");
     }
     shell = port;
-    for (const place of [FLOW_BED_ROOT, FAKE_HOME, PLUGIN_CLONE]) {
+    for (const place of [FLOW_BED_ROOT, FAKE_HOME]) {
       bed.skillDisk.put(`${place}/.claude/skills`, [
         { folder: "implement", text: "" },
       ]);
     }
-    bed.skillDisk.put(`${PLUGIN_CLONE}/skills`, [
-      { folder: "implement", text: "" },
-    ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "checked", text: CHECKED_FIRST },
     ]);
@@ -303,29 +299,22 @@ steps:
     });
   });
 
-  it("asks about a new version of an organisation script, with what changed since the one approved", async () => {
+  it("asks about a new version of a script, with what changed since the one approved", async () => {
     shell.runnables.add("/fake/bin/jq");
     const trust = bed.module.get(TrustService);
     await trust.approve({
-      root: PLUGIN_CLONE,
+      root: FLOW_BED_ROOT,
       script: "scripts/check.sh",
       content: CHECK_BEFORE,
       fingerprint: trust.fingerprintOf(CHECK_BEFORE),
     });
-    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [
-      {
-        name: "ship",
-        text: CHECKED_FIRST.replace("implement", "northwind:implement"),
-      },
-    ]);
-    bed.flowDisk.putScripts(PLUGIN_CLONE, { "scripts/check.sh": CHECK });
 
-    const { questions } = await prepared("/northwind:ship");
+    const { questions } = await prepared("/checked");
 
     expect(questions).toEqual([
       expect.objectContaining({
-        level: "organisation",
-        root: PLUGIN_CLONE,
+        level: "project",
+        root: FLOW_BED_ROOT,
         script: "scripts/check.sh",
         reason: "changed",
         diff: trust.diffBetween(CHECK_BEFORE, CHECK),

@@ -1,7 +1,14 @@
-import type { LaunchFrom, RunAgainView } from "@repo/sdk";
+import type {
+  LaunchFrom,
+  RunAgainCode,
+  RunAgainFrom,
+  RunAgainView,
+} from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useFlow, useRunAgainView } from "~/api/flow.queries";
+import { RunAgainCodeNote } from "~/components/app-shell/run-again-code";
+import { RunningCommandNote } from "~/components/app-shell/running-command-note";
 import { RunFrom } from "~/components/run-from";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -15,24 +22,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
-import { comparedVersionOf } from "~/lib/flow-launch-from";
-import { formatCount } from "~/lib/format";
+import { comparedVersionOf, newVersionOf } from "~/lib/flow-launch-from";
 import { messageOf } from "~/lib/messages";
 import {
   againNoteOf,
-  againSummaryOf,
   launchRefusalOf,
+  modifiedRefusalOf,
   runNumberLabel,
+  startsOf,
 } from "~/lib/run-again";
-
-export const WORKTREE_STAYS =
-  "The worktree stays as it is, and kept steps are not redone. A script you changed in this task keeps your change.";
 
 type RunAgainDialogProps = {
   runId: string;
   earlier: number;
   starting: boolean;
-  onStart: (from: LaunchFrom) => void;
+  onStart: () => void;
   onClose: () => void;
 };
 
@@ -49,9 +53,10 @@ export function RunAgainDialog({
       ? document.activeElement
       : null,
   );
-  const [from, setFrom] = useState<LaunchFrom | null>(null);
-  const { view } = useRunAgainView(runId, from);
-  const refusal = startRefusalOf(view, earlier);
+  const { view } = useRunAgainView(runId, "worktree");
+  const refusal =
+    view === null ? null : (launchRefusalOf(view) ?? modifiedRefusalOf(view));
+  const offered = view !== null && startsOf(view, refusal);
   return (
     <Dialog
       open
@@ -72,16 +77,24 @@ export function RunAgainDialog({
           <DialogTitle scale="dialog">
             Run again with the modified flow
           </DialogTitle>
-          <DialogDescription scale="dialog">
-            {view === null
-              ? `Comparing the flow with ${runNumberLabel(earlier)}…`
-              : againSummaryOf(view, earlier)}
+          <DialogDescription className="sr-only">
+            What changed since {runNumberLabel(earlier)}, and the steps that run
+            again
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="min-h-0 overflow-y-auto">
           <div className="flex flex-col gap-4">
-            {view === null ? null : (
-              <AgainComparedWith view={view} from={from} onChange={setFrom} />
+            {view?.flowGone === true ? null : (
+              <p className="text-note-muted">
+                {view === null ? (
+                  messageOf("FLOW.RUN_AGAIN_COMPARING").text
+                ) : (
+                  <>
+                    New version read from{" "}
+                    <span className="font-mono">{newVersionOf(view)}</span>
+                  </>
+                )}
+              </p>
             )}
             {view === null ? null : (
               <ol aria-label="Steps of run" className="flex flex-col">
@@ -104,7 +117,15 @@ export function RunAgainDialog({
                 ))}
               </ol>
             )}
-            <p className="text-muted-foreground">{WORKTREE_STAYS}</p>
+            {view === null || refusal !== null ? null : (
+              <>
+                <ModifiedCodeNote view={view} earlier={earlier} />
+                <AgainCommandNote
+                  view={view}
+                  start={view.code?.start ?? null}
+                />
+              </>
+            )}
             {refusal === null ? null : (
               <p role="status" className="text-warning">
                 {refusal}
@@ -120,11 +141,11 @@ export function RunAgainDialog({
           </DialogClose>
           <Button
             size="sm"
-            disabled={view === null || refusal !== null}
+            disabled={!offered}
             aria-disabled={starting ? true : undefined}
             onClick={() => {
-              if (view !== null && refusal === null && !starting) {
-                onStart(from ?? view.from);
+              if (offered && !starting) {
+                onStart();
               }
             }}
           >
@@ -136,22 +157,37 @@ export function RunAgainDialog({
   );
 }
 
-function startRefusalOf(
-  view: RunAgainView | null,
-  earlier: number,
-): string | null {
-  if (view === null) return null;
-  const refusal = launchRefusalOf(view);
-  if (refusal !== null) return refusal;
-  if (!view.unchanged) return null;
-  return view.rows.some(
-    ({ reason }) => reason === "changed" || reason === "new",
-  )
-    ? messageOf("FLOW.RUN_AGAIN_NOT_REACHED", {
-        run: `Run ${formatCount(earlier)}`,
-      }).text
-    : messageOf("FLOW.RUN_AGAIN_UNCHANGED", { run: runNumberLabel(earlier) })
-        .text;
+function ModifiedCodeNote({
+  view: { code, rows },
+  earlier,
+}: {
+  view: RunAgainView;
+  earlier: number;
+}) {
+  return (
+    <RunAgainCodeNote
+      code={code}
+      start={code?.start ?? "stays"}
+      after={rows.findLast(({ kept }) => kept)?.stepId ?? null}
+      earlier={earlier}
+    >
+      {" "}
+      The modified flow comes along, not committed.
+    </RunAgainCodeNote>
+  );
+}
+
+export function AgainCommandNote({
+  view: { code, taskId },
+  start,
+}: {
+  view: RunAgainView;
+  start: RunAgainCode["start"] | null;
+}) {
+  const goesBack = start === "before" || start === "left";
+  return code?.blocked === null && goesBack ? (
+    <RunningCommandNote taskId={taskId} />
+  ) : null;
 }
 
 export function AgainComparedWith({
@@ -160,11 +196,12 @@ export function AgainComparedWith({
   onChange,
 }: {
   view: RunAgainView;
-  from: LaunchFrom | null;
+  from: RunAgainFrom | null;
   onChange: (from: LaunchFrom) => void;
 }) {
   const start = { startRef: null, taskId: view.taskId };
   const { flow } = useFlow(view.flowId, { start });
+  const compared = from ?? view.from;
   if (view.flowGone) return null;
   return (
     <div className="flex flex-col gap-1.5">
@@ -172,10 +209,10 @@ export function AgainComparedWith({
         Compared with{" "}
         <span className="font-mono">{comparedVersionOf(view)}</span>
       </p>
-      {flow === null ? null : (
+      {flow === null || compared === "worktree" ? null : (
         <RunFrom
           flow={flow}
-          from={from ?? view.from}
+          from={compared}
           start={start}
           onChange={onChange}
         />

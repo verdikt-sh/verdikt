@@ -1,4 +1,4 @@
-import { BuildingComplex, FolderGit2, User } from "lucide-react";
+import { FolderGit2, User } from "lucide-react";
 import type { RefObject } from "react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
@@ -19,28 +19,16 @@ const PERSONAL: Choice<string> = {
   description: "Your own flows, for any repository",
 };
 
-const ORGANISATION = "organisation";
-
 const ICONS = {
   repository: FolderGit2,
   personal: User,
-  organisation: BuildingComplex,
 } as const;
 
 export function flowsFromName({
   from,
   chosen,
-  organisation,
-}: Pick<
-  ReturnType<typeof useFlowsFrom>,
-  "from" | "chosen" | "organisation"
->): string {
-  const names = {
-    repository: chosen.repo?.name ?? "",
-    personal: PERSONAL.label,
-    organisation: organisation ?? "Organisation",
-  };
-  return names[from];
+}: Pick<ReturnType<typeof useFlowsFrom>, "from" | "chosen">): string {
+  return from === "personal" ? PERSONAL.label : (chosen.repo?.name ?? "");
 }
 
 export function FlowsFromMenu({
@@ -50,7 +38,7 @@ export function FlowsFromMenu({
   read: ReturnType<typeof useFlowsFrom>;
   filter: RefObject<HTMLInputElement | null>;
 }) {
-  const { from, chosen, organisation, choose, chooseRepo } = read;
+  const { from, chosen, choose, chooseRepo } = read;
   const { repos, repo } = chosen;
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
@@ -58,11 +46,6 @@ export function FlowsFromMenu({
   });
   const start = useStartBranch(from === "repository" ? repo : null);
   const Icon = ICONS[from];
-  const shared: Choice<string> = {
-    value: ORGANISATION,
-    label: flowsFromName({ ...read, from: "organisation" }),
-    description: "Shared by your organisation, for any repository",
-  };
   return (
     <ChoiceMenu
       label="Flows from"
@@ -82,11 +65,10 @@ export function FlowsFromMenu({
           description: null,
         })),
         PERSONAL,
-        ...(organisation === null && from !== "organisation" ? [] : [shared]),
       ]}
       chosen={from === "repository" ? (repo?.id ?? null) : from}
       onChoose={(value) => {
-        if (value === "personal" || value === "organisation") {
+        if (value === "personal") {
           choose(value);
         } else {
           chooseRepo(value);

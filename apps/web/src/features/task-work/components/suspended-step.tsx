@@ -46,11 +46,12 @@ const CONTINUE_LABEL = "Continue";
 type Filled = Readonly<Record<string, string>>;
 
 export function AnsweredStep({ run }: { run: FlowRun }) {
-  return run.suspension !== null || run.answer === null ? null : (
-    <AnsweredLine
-      answer={run.answer}
-      asked={run.steps[run.stepIndex]?.kind ?? null}
-    />
+  const asked = run.steps[run.stepIndex]?.kind;
+  return run.suspension !== null ||
+    run.answer === null ||
+    asked === "ask" ||
+    asked === "choose" ? null : (
+    <AnsweredLine answer={run.answer} />
   );
 }
 

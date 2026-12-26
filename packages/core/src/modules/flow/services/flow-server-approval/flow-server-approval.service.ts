@@ -6,9 +6,12 @@ import {
   SCRIPT_MAX_BYTES,
   strictUtf8,
 } from "@repo/core/libs/fs/script-file";
-import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ServerCode } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
+import type {
+  FrozenScript,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
-import type { AskedScript } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import {
   type LocalMcpServer,
   type McpCode,
@@ -34,11 +37,12 @@ export interface StepServersInput {
 }
 
 export interface ServerApprovals {
-  scripts: AskedScript[];
+  scripts: FrozenScript[];
   unread: UnreadScript[];
+  code: ServerCode[];
 }
 
-const NOTHING_ASKED: ServerApprovals = { scripts: [], unread: [] };
+const NOTHING_ASKED: ServerApprovals = { scripts: [], unread: [], code: [] };
 
 function codeOf(bytes: Uint8Array): McpCode {
   const content = bytes.length > SCRIPT_MAX_BYTES ? null : strictUtf8(bytes);
@@ -123,6 +127,9 @@ export class FlowServerApprovalService {
       })),
       unread: approvals.flatMap(({ approval }) =>
         approval.unreadable.map((path) => ({ path, missing: false })),
+      ),
+      code: approvals.flatMap(({ server, approval }) =>
+        approval.code.map((code) => ({ server: server.name, ...code })),
       ),
     };
   }

@@ -1,4 +1,5 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
@@ -8,6 +9,7 @@ import type {
   FlowSummary,
   LaunchFrom,
   ListedLocalFile,
+  RunAgainFrom,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -41,6 +43,7 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
+  launchScriptQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -90,6 +93,22 @@ export function useFlows(
       if (repoId !== null) {
         void query.refetch();
       }
+    },
+  };
+}
+
+export function useLaunchScript(at: FindLaunchScriptInput | null): {
+  found: boolean | null;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery({ ...launchScriptQuery(at), retryOnMount: false });
+  return {
+    found: query.isError ? null : (query.data?.found ?? null),
+    failed:
+      query.isError && exceptionCodeOf(query.error) !== "REPO.BRANCH_GONE",
+    reread: () => {
+      void query.refetch();
     },
   };
 }
@@ -184,10 +203,21 @@ export function useFlowChanges(input: FlowChangesInput): {
   };
 }
 
-export function useSuggestions(
+export function useSuggestions(input: SuggestInput | null): {
+  answer: SuggestAnswer | null;
+  loading: boolean;
+} {
+  const query = useQuery(flowSuggestQuery(input));
+  return { answer: query.data?.answer ?? null, loading: query.isFetching };
+}
+
+export function useKeptSuggestions(
   input: SuggestInput | null,
 ): SuggestAnswer | null {
-  return useQuery(flowSuggestQuery(input)).data?.answer ?? null;
+  return (
+    useQuery({ ...flowSuggestQuery(input), enabled: false }).data?.answer ??
+    null
+  );
 }
 
 export function useFlowRun(sessionId: string | null): FlowRun | null {
@@ -214,7 +244,7 @@ export function useFlowRunStep({
 
 export function useRunAgainView(
   runId: string,
-  from: LaunchFrom | null,
+  from: RunAgainFrom | null,
 ): { view: RunAgainView | null; failed: boolean } {
   const query = useQuery({
     ...runAgainQuery(runId, from),
@@ -352,6 +382,12 @@ async function follow(
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.script.step.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodes.key(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodeCounts.key(),
+    });
   }
 }
 
@@ -390,6 +426,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.changes.key(),
     orpc.flow.deletion.key(),
     orpc.flow.list.key(),
+    orpc.flow.findLaunchScript.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {

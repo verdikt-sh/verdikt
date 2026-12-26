@@ -13,9 +13,7 @@ import {
   createFlowTask,
   FLOW_BED_ROOT,
   type FlowBed,
-  type FlowBedOptions,
 } from "@repo/core/test-utils/flow-testing";
-import { PLUGIN_REPOSITORY } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   enableClaudePlugins,
   installClaudePlugins,
@@ -40,11 +38,8 @@ describe("SkillUseService", () => {
   let bed: FlowBed;
   let file: InMemorySkillUseFileAdapter;
 
-  async function boot(
-    options: Pick<FlowBedOptions, "plugin"> = {},
-  ): Promise<void> {
+  async function boot(): Promise<void> {
     bed = await bootFlows({
-      ...options,
       imports: [
         CoreSkillUseModule,
         CoreSyncModule.forRoot({ scriptFile: null }),
@@ -259,21 +254,17 @@ describe("SkillUseService", () => {
     ]);
   });
 
-  it("writes the level of an installed plugin's skill: organisation from the server's plugin repository, project when the repo enables it", async () => {
-    await bed.module.close();
-    await boot({ plugin: { namespace: "northwind" } });
+  it("writes the level of an installed plugin's skill: project when the repo enables it, personal otherwise", async () => {
     installClaudePlugins(bed.claudePlugins, {
       plugins: [
         {
           key: "nw-tools@northwind",
           name: "northwind-tools",
-          githubRepository: PLUGIN_REPOSITORY,
           skills: ["release"],
         },
         {
           key: "lab@local",
           name: "lab",
-          githubRepository: null,
           skills: ["probe"],
         },
       ],
@@ -295,7 +286,7 @@ describe("SkillUseService", () => {
       expect.arrayContaining([
         expect.objectContaining({
           skill: "northwind-tools:release",
-          level: "organisation",
+          level: "personal",
         }),
         expect.objectContaining({ skill: "lab:probe", level: "project" }),
       ]),

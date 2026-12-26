@@ -141,6 +141,17 @@ async function followStep({
   }
 }
 
+export function useStepMayHaveRun(
+  { runId, seq }: Pick<StepScriptInput, "runId" | "seq">,
+  { isScript }: { isScript: boolean },
+): boolean {
+  const query = useQuery({
+    ...stepScriptRunQuery({ runId, seq, attempt: null }),
+    enabled: isScript,
+  });
+  return isScript && (query.isError || (query.data ?? null) !== null);
+}
+
 export function useStepScriptRun(
   { runId, seq, attempt }: StepScriptInput,
   { stepRuns }: { stepRuns: boolean },

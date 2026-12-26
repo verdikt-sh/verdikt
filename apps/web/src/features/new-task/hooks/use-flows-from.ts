@@ -13,7 +13,6 @@ const DEFAULT: FlowsFrom = "repository";
 type FlowsFromRead = {
   from: FlowsFrom;
   chosen: ReturnType<typeof useTaskRepo>;
-  organisation: string | null;
   flows: FlowSummary[];
   loading: boolean;
   failed: boolean;
@@ -24,8 +23,9 @@ type FlowsFromRead = {
 
 function readFlowsFrom(): FlowsFrom {
   try {
-    const kept = localStorage.getItem(STORAGE_KEY);
-    return kept === "personal" || kept === "organisation" ? kept : DEFAULT;
+    return localStorage.getItem(STORAGE_KEY) === "personal"
+      ? "personal"
+      : DEFAULT;
   } catch {
     return DEFAULT;
   }
@@ -48,7 +48,6 @@ export function useFlowsFrom(pick: string): FlowsFromRead {
     setFrom(next);
     writeFlowsFrom(next);
   };
-  const shared = groups?.find(({ kind }) => kind === "organisation") ?? null;
   const read =
     from === "repository"
       ? chosen.flows
@@ -60,7 +59,6 @@ export function useFlowsFrom(pick: string): FlowsFromRead {
   return {
     from,
     chosen,
-    organisation: shared?.label ?? null,
     flows: offeredFrom(read.flows, from),
     loading: read.loading || chosen.repos.data === undefined,
     failed: read.failed,

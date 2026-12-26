@@ -7,24 +7,21 @@ import {
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import {
   FLOWS_FOLDER,
-  ORGANISATION_FLOWS_FOLDER,
   PERSONAL_FLOWS_SHOWN,
   PERSONAL_LABEL,
   PROJECT_FLOWS_SHOWN,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
-import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
+import type { RepoSources } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type McpDeclarations,
   McpServerService,
-  NO_MCP_SERVERS,
-  ORGANISATION_MCP_FILE,
   PROJECT_MCP_FILE,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { BranchGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import {
   type RepoBase,
@@ -38,17 +35,18 @@ import {
 } from "@repo/core/modules/skill/skill.service";
 
 export interface Place {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
+  root: string | null;
   label: string;
   folder: string;
   heading: string;
   shown: string;
   skills: Skill[];
   servers: McpDeclarations;
-  plugin: PlacePlugin | null;
   base: RepoBase | null;
   uncommitted: boolean;
+  repos: readonly RepoSources[];
 }
 
 export interface RepoStart {
@@ -56,13 +54,22 @@ export interface RepoStart {
   startRef: string | null;
 }
 
-interface PlacePlugin {
-  namespace: string;
-  repository: string;
+export type RepoReading =
+  | { kind: "commit"; base: RepoBase }
+  | { kind: "local"; base: RepoBase }
+  | { kind: "folder"; root: string };
+
+interface RepoRead {
+  repo: RepoView;
+  root: string;
+  base: RepoBase | null;
+  uncommitted: boolean;
+  skills: Skill[];
+  servers: McpDeclarations;
 }
 
 function projectShelf(root: string, commit: string | null): SkillShelf {
-  return { level: "project", root, commit };
+  return { level: "project", root, commit, only: null };
 }
 
 @Injectable()
@@ -74,51 +81,41 @@ export class FlowPlaceService {
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
-    private readonly plugins: OrganisationPluginService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
   }
 
   public async watchTargetsOf(place: Place): Promise<FlowWatchTarget[]> {
-    const { level, folder } = place;
+    const { folder } = place;
     const flows: FlowWatchTarget = { folder, files: "flows" };
-    if (level === "personal") {
-      return [flows];
-    }
     const servers: FlowWatchTarget = {
       folder: dirname(folder),
-      files: [
-        basename(
-          level === "project" ? PROJECT_MCP_FILE : ORGANISATION_MCP_FILE,
-        ),
-      ],
+      files: [basename(PROJECT_MCP_FILE)],
     };
     return [flows, servers, ...(await this.refTargetsOf(place))];
   }
 
   public shelvesOf(
-    { level, repoPath, base }: Place,
+    { level, root: ownRoot, base }: Place,
     { draft, repo }: { draft: boolean; repo: Place | null },
   ): SkillShelf[] {
     if (level === "personal") {
-      const root = repo?.repoPath ?? null;
+      const root = repo?.root ?? null;
       return [
         { level: "personal" },
-        { level: "organisation" },
         ...(root === null
           ? []
           : [projectShelf(root, repo?.base?.commit ?? null)]),
       ];
     }
     return [
-      ...(repoPath === null || (!draft && base !== null)
+      ...(ownRoot === null || (!draft && base !== null)
         ? []
-        : [projectShelf(repoPath, null)]),
-      ...(repoPath === null || base === null
+        : [projectShelf(ownRoot, null)]),
+      ...(ownRoot === null || base === null
         ? []
-        : [projectShelf(repoPath, base.commit)]),
-      { level: "organisation" },
+        : [projectShelf(ownRoot, base.commit)]),
     ];
   }
 
@@ -138,12 +135,8 @@ export class FlowPlaceService {
     return folder === null ? [] : [{ folder, files: "any" }];
   }
 
-  private async atStartOf({ repo: { root }, startRef }: RepoStart): Promise<{
-    base: RepoBase | null;
-    uncommitted: boolean;
-    skills: Skill[];
-    servers: McpDeclarations;
-  }> {
+  private async atStartOf({ repo, startRef }: RepoStart): Promise<RepoRead> {
+    const { root } = repo;
     const base = await this.repos.startAt({ root, ref: startRef });
     const at = { root, commit: base?.commit ?? null };
     const [uncommitted, skills, servers] = await Promise.all([
@@ -151,7 +144,25 @@ export class FlowPlaceService {
       this.skills.projectAt(at),
       this.mcp.projectAt(at),
     ]);
-    return { base, uncommitted, skills, servers };
+    return { repo, root, base, uncommitted, skills, servers };
+  }
+
+  private async readAt(repo: RepoView, at: RepoReading): Promise<RepoRead> {
+    const root = at.kind === "folder" ? at.root : repo.root;
+    const base = at.kind === "folder" ? null : at.base;
+    const from = { root, commit: base?.commit ?? null };
+    const [skills, servers] = await Promise.all([
+      this.skills.projectAt(from),
+      this.mcp.projectAt({ ...from, declaredIn: repo.root }),
+    ]);
+    return {
+      repo,
+      root,
+      base,
+      uncommitted: at.kind !== "commit",
+      skills,
+      servers,
+    };
   }
 
   public async groupWithoutFlowsOf({
@@ -204,74 +215,68 @@ export class FlowPlaceService {
     const sorted = starts.toSorted((a, b) =>
       a.repo.name.localeCompare(b.repo.name, "en"),
     );
-    const repos = sorted.map(({ repo }) => repo);
-    const [plugin, organisation, personal, organisationServers, read] =
-      await Promise.all([
-        this.plugins.currentFolder(),
-        this.skills.organisation(),
-        this.skills.personal(),
-        this.mcp.organisation(),
-        Promise.all(sorted.map((start) => this.atStartOf(start))),
-      ]);
-    const bases = read.map(({ base }) => base);
-    const byRepo = read.map(({ skills }) => skills);
-    const serversByRepo = read.map(({ servers }) => servers);
-    const projects = repos.map((repo, index): Place => ({
-      level: "project",
-      repoPath: repo.root,
-      label: repo.name,
-      folder: join(repo.root, FLOWS_FOLDER),
-      heading: PROJECT_FLOWS_SHOWN,
-      shown: PROJECT_FLOWS_SHOWN,
-      skills: this.skills.unique([...(byRepo[index] ?? []), ...organisation]),
-      servers: this.mcp.merged([
-        organisationServers,
-        serversByRepo[index] ?? NO_MCP_SERVERS,
-      ]),
-      plugin: null,
-      base: bases[index] ?? null,
-      uncommitted: read[index]?.uncommitted ?? true,
-    }));
-    const organisationPlace: Place[] =
-      plugin === null
-        ? []
-        : [
-            {
-              level: "organisation",
-              repoPath: null,
-              label: plugin.organisation,
-              folder: join(plugin.path, ORGANISATION_FLOWS_FOLDER),
-              heading: plugin.repository,
-              shown: `${ORGANISATION_FLOWS_FOLDER}/`,
-              skills: this.skills.unique(organisation),
-              servers: organisationServers,
-              plugin: {
-                namespace: plugin.namespace,
-                repository: plugin.repository,
-              },
-              base: null,
-              uncommitted: true,
-            },
-          ];
+    return this.placesOf(
+      await Promise.all(sorted.map((start) => this.atStartOf(start))),
+    );
+  }
+
+  public async reading(repo: RepoView, at: RepoReading): Promise<Place[]> {
+    return this.placesOf([await this.readAt(repo, at)]);
+  }
+
+  private async placesOf(read: readonly RepoRead[]): Promise<Place[]> {
+    const [personal, personalServers] = await Promise.all([
+      this.skills.personal(),
+      this.mcp.personal(),
+    ]);
+    const projects = read.map(
+      ({ repo, root, base, uncommitted, skills, servers }): Place => ({
+        level: "project",
+        repoPath: repo.root,
+        root,
+        label: repo.name,
+        folder: join(root, FLOWS_FOLDER),
+        heading: PROJECT_FLOWS_SHOWN,
+        shown: PROJECT_FLOWS_SHOWN,
+        skills: this.skills.unique(skills),
+        servers: this.mcp.merged([personalServers, servers]),
+        base,
+        uncommitted,
+        repos: [],
+      }),
+    );
     return [
-      ...organisationPlace,
       ...projects,
       {
         level: "personal",
         repoPath: null,
+        root: null,
         label: PERSONAL_LABEL,
         folder: join(this.disk.home(), FLOWS_FOLDER),
         heading: PERSONAL_FLOWS_SHOWN,
         shown: PERSONAL_FLOWS_SHOWN,
         skills: this.skills.unique([
-          ...byRepo.flat(),
-          ...organisation,
+          ...read.flatMap(({ skills }) => skills),
           ...personal,
         ]),
-        servers: this.mcp.merged([organisationServers, ...serversByRepo]),
-        plugin: null,
+        servers: this.mcp.merged([
+          personalServers,
+          ...read.map(({ servers }) => servers),
+        ]),
         base: null,
         uncommitted: true,
+        repos: projects.flatMap(({ repoPath, label, skills, servers }) =>
+          repoPath === null
+            ? []
+            : [
+                {
+                  repoPath,
+                  label,
+                  skills: this.skills.unique([...skills, ...personal]),
+                  servers,
+                },
+              ],
+        ),
       },
     ];
   }

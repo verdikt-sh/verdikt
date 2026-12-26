@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -39,8 +40,10 @@ import {
   initialValuesOf,
   unmetOf,
   refusedOf,
+  offersSkills,
   waitsForSource,
 } from "~/features/new-task/lib/flow-form";
+import { goneSkillsOf } from "~/features/new-task/lib/skill-picks";
 import {
   branchGoneOf,
   flowMissingOf,
@@ -57,6 +60,7 @@ import {
   LOCAL_COPY,
 } from "~/lib/flow-launch-from";
 import { messageOf } from "~/lib/messages";
+import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 const FIRST_CONTROL =
@@ -188,7 +192,7 @@ function shownFillOf(
 
 function wrongValuesOf(
   known: FlowDetail | FlowSummary,
-  { values }: FlowFill,
+  { values, skills }: Pick<FlowFill, "values"> & { skills: OfferedSkills },
 ): FormValues {
   const inputs =
     "source" in known
@@ -197,6 +201,7 @@ function wrongValuesOf(
   return {
     ...unmetOf({ token: known.token, inputs }, values),
     ...refusedOf(inputs, values),
+    ...goneSkillsOf(inputs, { values, skills }),
   };
 }
 
@@ -213,6 +218,12 @@ function problemOf({
 }): string | null {
   if (known === null) {
     return null;
+  }
+  if (known.level === "personal") {
+    const here = chosen.flows.flows.find(({ id }) => id === known.id);
+    if (here !== undefined) {
+      return here.problem;
+    }
   }
   const own = flow === null ? known.problem : launchProblemOf(flow, from);
   return own ?? repoProblemOf(known, chosen);
@@ -239,6 +250,7 @@ function LaunchLabel({
 function FormBody({
   form: { flow, known, chosen, kept, tried, unfinished },
   ids: { idOf, textId },
+  skills,
   onEdited,
   onChange,
 }: {
@@ -251,6 +263,7 @@ function FormBody({
     unfinished: readonly string[];
   };
   ids: { idOf: (input: string) => string; textId: string };
+  skills: OfferedSkills;
   onEdited: () => void;
   onChange: (fill: FlowFill) => void;
 }) {
@@ -266,6 +279,7 @@ function FormBody({
           id={textId}
           value={kept.text}
           error={error ?? undefined}
+          skills={skills}
           onChange={(text) => {
             onChange({ ...kept, text });
           }}
@@ -287,9 +301,10 @@ function FormBody({
           values={fill.values}
           errors={
             tried
-              ? { ...wrongValuesOf(known, fill), ...unread }
+              ? { ...wrongValuesOf(known, { ...fill, skills }), ...unread }
               : refusedOf(known.inputs, fill.values)
           }
+          skills={skills}
           idOf={idOf}
           onEdited={onEdited}
           onChange={(input, value) => {
@@ -316,6 +331,10 @@ export function FlowForm({
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
+  const skills = useSkills(
+    offersSkills(known) ? (chosen.repo?.id ?? null) : null,
+    startAskOf(chosen.repo),
+  );
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
@@ -357,7 +376,10 @@ export function FlowForm({
     setTried(true);
     const unread = unreadNames();
     setUnfinished(unread);
-    const wrongValues = wrongValuesOf(known, shownFillOf(known, given));
+    const wrongValues = wrongValuesOf(known, {
+      ...shownFillOf(known, given),
+      skills,
+    });
     const wrong =
       unread[0] ?? known.inputs.find(({ name }) => name in wrongValues)?.name;
     if (wrong !== undefined) {
@@ -447,6 +469,7 @@ export function FlowForm({
                 <FormBody
                   form={{ flow, known, chosen, kept, tried, unfinished }}
                   ids={{ idOf, textId }}
+                  skills={skills}
                   onEdited={forgetFinished}
                   onChange={(fill) => {
                     change(id, fill);

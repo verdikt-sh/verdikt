@@ -16,6 +16,8 @@ import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/d
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import { FakeFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/fake-file-watcher.adapter";
 import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
+import { GIT_SWITCH_PORT } from "@repo/core/modules/git/adapters/git-switch/git-switch.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import {
@@ -25,7 +27,6 @@ import {
 } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
 import { GIT_PORT } from "@repo/core/modules/git/adapters/git/git.port";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { FakeProcessAdapter } from "@repo/core/modules/process/adapters/process/fake-process.adapter";
 import { PROCESS_PORT } from "@repo/core/modules/process/adapters/process/process.port";
@@ -80,10 +81,6 @@ import {
   type CoreTestingModule,
   createCoreTestingModule,
 } from "@repo/core/test-utils/core-testing";
-import {
-  organisationPluginOverrides,
-  type PluginBedOptions,
-} from "@repo/core/test-utils/organisation-plugin-testing";
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { vi } from "vitest";
@@ -122,7 +119,6 @@ export interface TaskCreationBedOptions {
   beforeInit?: (app: Pick<CoreTestingModule, "module" | "clock">) => void;
   imports?: (Type | DynamicModule)[];
   overrides?: { provide: InjectionToken; useValue: unknown }[];
-  plugin?: PluginBedOptions;
 }
 
 export interface RealGitAndDiskInput {
@@ -142,17 +138,22 @@ export function realGitAndDisk({
 }: RealGitAndDiskInput): Override[] {
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: path };
-  const git = new CliGitAdapter({
+  const options = {
     processes,
     shell: {
       whenUsable: () => Promise.resolve(),
-      agentEnvironment: (extra) => ({ PATH: path, ...env, ...extra }),
+      agentEnvironment: (extra: Record<string, string>) => ({
+        PATH: path,
+        ...env,
+        ...extra,
+      }),
     },
     logger: new FakeLoggerAdapter(),
     needsDeveloperTools: false,
-  });
+  };
   return [
-    { provide: GIT_PORT, useValue: git },
+    { provide: GIT_PORT, useValue: new CliGitAdapter(options) },
+    { provide: GIT_SWITCH_PORT, useValue: new CliGitSwitchAdapter(options) },
     { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
     ...realDisks(keptDocuments),
   ];
@@ -203,11 +204,10 @@ export async function bootTaskCreation(
   const files = new FakeWorktreeFilesAdapter();
   const picker = new FakeFolderPickerAdapter();
   const claudeCode = new FakeClaudeCodeAdapter([FAKE_CLAUDE]);
-  const plugin = organisationPluginOverrides(options.plugin);
   const { module, clock, logger } = await createCoreTestingModule({
     dialect: options.dialect ?? new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
-    env: { VERDIKT_HOST_ADAPTERS: "fake", ...plugin.env, ...options.env },
+    env: { VERDIKT_HOST_ADAPTERS: "fake", ...options.env },
     imports: [
       CqrsModule.forRoot(),
       CoreProcessModule.forRoot({ watchdogArgs: [] }),
@@ -225,14 +225,12 @@ export async function bootTaskCreation(
       { provide: WORKTREE_FILES_PORT, useValue: files },
       { provide: FOLDER_PICKER_PORT, useValue: picker },
       { provide: CLAUDE_CODE_PORT, useValue: claudeCode },
-      ...plugin.overrides,
       ...(options.overrides ?? []),
     ],
   });
   if (options.init !== false) {
     options.beforeInit?.({ module, clock });
     await module.init();
-    await module.get(OrganisationPluginService).refresh();
   }
   const commands = module.get(CommandBus);
   return {

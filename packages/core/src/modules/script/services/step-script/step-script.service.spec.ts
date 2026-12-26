@@ -13,7 +13,6 @@ import {
   type ScriptStepEndInput,
   type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { IN_MEMORY_COPIES } from "@repo/core/modules/script/adapters/script-disk/in-memory-script-disk.adapter";
@@ -1161,48 +1160,40 @@ describe("StepScriptService", () => {
     expect(bed.scripts.scratchFolders()).toEqual([]);
   });
 
-  it("says the plugin left with the organisation when the script of an organisation flow is gone", async () => {
-    await boot();
-    const script = frozen({ level: "organisation", root: "/data/plugin" });
-    await trusted(script);
+  describe("of a run launched from an organisation flow by an earlier Verdikt", () => {
+    const SCRIPT = {
+      level: "organisation",
+      root: "/data/organisation-plugins/northwind/agent-skills",
+    } as const;
 
-    start(script);
-    const step = await settled();
+    it("runs the approved bytes, whether or not the plugin's folder is still on the device", async () => {
+      await boot();
+      const script = frozen(SCRIPT);
+      await trusted(script);
 
-    expect(step).toMatchObject({ status: "failed", ending: "changed" });
-    expect(ended).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: "error",
-        failure:
-          "The script of this step is in the organisation plugin, which this device does not have now. Connect to the organisation, then retry the step.",
-      }),
-    );
-    expect(bed.processes.spawned).toEqual([]);
-  });
+      start(script);
+      await spawned();
+      const copy = await bed.scripts.read({
+        worktree: `${IN_MEMORY_COPIES}1`,
+        path: "check.sh",
+      });
+      bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
 
-  it("says the plugin no longer has the script while the plugin is still there", async () => {
-    await boot();
-    vi.spyOn(
-      bed.module.get(OrganisationPluginService),
-      "currentFolder",
-    ).mockResolvedValue({
-      path: "/data/plugin",
-      namespace: "northwind",
-      repository: "northwind/plugin",
-      organisation: "Northwind",
+      await expect(settled()).resolves.toMatchObject({ status: "success" });
+      expect(copy).toEqual({ kind: "found", content: CHECK });
     });
-    const script = frozen({ level: "organisation", root: "/data/plugin" });
-    await trusted(script);
 
-    start(script);
-    await settled();
+    it("runs nothing the user has not approved", async () => {
+      await boot();
 
-    expect(ended).toHaveBeenCalledWith(
-      expect.objectContaining({
-        failure:
-          "The organisation plugin no longer has the script of this step. Put the script back in the plugin, then retry the step.",
-      }),
-    );
+      start(frozen(SCRIPT));
+
+      await expect(settled()).resolves.toMatchObject({
+        status: "failed",
+        ending: "untrusted",
+      });
+      expect(bed.processes.spawned).toEqual([]);
+    });
   });
 
   it("runs nothing from a project whose script is not trusted", async () => {
@@ -1250,7 +1241,7 @@ describe("StepScriptService", () => {
     });
   });
 
-  it("stops the script when its flow run is stopped", async () => {
+  it("stops the script when the runs of its task are put away", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -1263,7 +1254,10 @@ describe("StepScriptService", () => {
         .get(ProcessService)
         .isOwnerLive({ kind: "flow-step", id: `${RUN_ID}/1/0` });
     expect(live()).toBe(true);
-    await bed.module.get(FlowService).stopRunsOf(scriptTaskId(1));
+    await bed.module.get(FlowService).putRunsAway(scriptTaskId(1), {
+      resumed: false,
+      signal: new AbortController().signal,
+    });
 
     expect(live()).toBe(false);
     expect(await settled()).toMatchObject({

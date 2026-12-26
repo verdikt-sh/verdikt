@@ -28,7 +28,6 @@ export interface ServerIncompatibility {
 export interface ServerIdentity {
   organisation: string;
   organisationId: string | null;
-  pluginRepository: string | null;
   memberId: string | null;
   email: string;
   role: ServerRole;

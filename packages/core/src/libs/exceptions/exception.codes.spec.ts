@@ -13,6 +13,7 @@ describe("EXCEPTION_TO_STATUS_MAP", () => {
 
   it("maps each known code to the status that says it over HTTP", () => {
     expect(EXCEPTION_TO_STATUS_MAP).toEqual({
+      "CHECKPOINT.CODE_STAYS": 409,
       "GENERIC.ARGUMENT_INVALID": 400,
       "GENERIC.ARGUMENT_NOT_PROVIDED": 400,
       "GENERIC.ARGUMENT_OUT_OF_RANGE": 400,
@@ -72,6 +73,7 @@ describe("EXCEPTION_TO_STATUS_MAP", () => {
       "FLOW.STEP_ENDED_WELL": 409,
       "FLOW.STEP_IN_CONFLICT": 409,
       "FLOW.CHILD_RUN_OVER": 409,
+      "FLOW.WORKTREE_NOT_BACK": 409,
       "FLOW.LOCAL_NOT_DISCARDED": 422,
       "FLOW.FILE_NOT_DELETED": 500,
       "FLOW.FOLDER_NOT_MADE": 500,

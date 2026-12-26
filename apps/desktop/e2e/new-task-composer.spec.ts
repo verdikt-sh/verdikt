@@ -11,7 +11,7 @@ import {
 
 import { boxOf, dragFileOver } from "./file-drop.js";
 import { createGitRepo } from "./git-repo.js";
-import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
+import { settledAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import {
@@ -92,15 +92,20 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
 
       await expect(skillList(page)).toBeVisible();
       await expect(skillList(page)).toContainText(
-        "Skills.claude/skills/↵ or Tab to insert",
+        "This repository .claude/skills/↵ or Tab to insert",
       );
       await expect(skillNames(page)).toHaveText([
         "/create-plan",
+        "/write-docs",
         "/research-codebase",
         "/tdd",
-        "/write-docs",
       ]);
-      await expect(skillList(page).getByRole("option").nth(2)).toContainText(
+      await expect(
+        skillList(page)
+          .getByRole("group", { name: "Your skills ~/.claude/skills/" })
+          .getByRole("option"),
+      ).toHaveCount(2);
+      await expect(skillList(page).getByRole("option").nth(3)).toContainText(
         "Red, then green.",
       );
       await expect(
@@ -112,10 +117,14 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
 
       await page.keyboard.type("re");
       await expect(skillNames(page)).toHaveText([
-        "/research-codebase",
         "/create-plan",
+        "/research-codebase",
       ]);
       await page.keyboard.press("ArrowDown");
+      await expect(
+        skillList(page).getByRole("option", { selected: true }),
+      ).toHaveText(/^\/research-codebase/u);
+      await page.keyboard.press("ArrowUp");
       await expect(
         skillList(page).getByRole("option", { selected: true }),
       ).toHaveText(/^\/create-plan/u);
@@ -231,7 +240,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/u);
       await expect
         .poll(() =>
-          answeredAtLoad(page, [
+          settledAtLoad(page, [
             "task.list",
             "repo.list",
             "preference.get",
@@ -240,7 +249,9 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "flow.groups",
             "skill.list",
             "flow.list",
+            "flow.findLaunchScript",
             "document.list",
+            "document.listFiles",
             "comment.countOpen",
             "openIn.list",
           ]),
@@ -254,7 +265,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
 
       await page.keyboard.type("/");
 
-      await expect(skillNames(page)).toHaveText(["/deploy", "/tdd"]);
+      await expect(skillNames(page)).toHaveText(["/tdd", "/deploy"]);
       const added = (await hostCalls(page)).slice(before.length);
       expect(added.length).toBeGreaterThan(0);
       expect(

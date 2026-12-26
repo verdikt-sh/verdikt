@@ -25,20 +25,21 @@ import {
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
-import type {
-  FirstStart,
-  SessionConversation,
-  SessionExit,
-  SessionState,
-  SessionStatus,
-  SessionWording,
-  StatusReportState,
-  StepSessionInput,
-  StepStart,
-  TurnedSession,
-  WorkflowEnd,
-  WorkflowEndInput,
-  WorkflowPhasesOf,
+import {
+  type FirstStart,
+  isBusy,
+  type SessionConversation,
+  type SessionExit,
+  type SessionState,
+  type SessionStatus,
+  type SessionWording,
+  type StatusReportState,
+  type StepSessionInput,
+  type StepStart,
+  type TurnedSession,
+  type WorkflowEnd,
+  type WorkflowEndInput,
+  type WorkflowPhasesOf,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SessionAgentService,
@@ -231,6 +232,11 @@ export class SessionService implements OnApplicationBootstrap {
     taskIds: readonly string[],
   ): Promise<Map<string, SessionView[]>> {
     return this.views.forTasks(taskIds);
+  }
+
+  public async busyIn(taskId: string): Promise<SessionView | null> {
+    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
+    return sessions.find(({ status }) => isBusy(status)) ?? null;
   }
 
   public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {

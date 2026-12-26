@@ -22,6 +22,7 @@ import {
   openFiles,
   reader,
   tab,
+  taskDocumentList,
   taskDocumentRow,
   taskPanel,
   writeTaskDocument,
@@ -336,7 +337,7 @@ test("the full page comes back with its task, and Esc leaves it for good within 
       await expectPanelAt(page, { x: SIDEBAR, width: WINDOW.width - SIDEBAR });
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       expect(search(page)).not.toHaveProperty("full");
       await taskRow(page, "Read full page").click();
       await expect(reader(page, "plan.md")).toBeVisible();
@@ -349,7 +350,7 @@ test("the full page comes back with its task, and Esc leaves it for good within 
         width: READING,
       });
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       await taskRow(page, "Read full page").click();
       await expect(reader(page, "plan.md")).toBeVisible();
       await expectPanelAt(page, {

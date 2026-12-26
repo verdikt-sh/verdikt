@@ -264,7 +264,7 @@ describe("FlowStepToolsService", () => {
         token: "/unknown",
         launchable: false,
         problem:
-          "Line 2: step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor the organisation plugin's mcp.yaml declares.",
+          "Line 2: step 1 gives the agent the MCP server jira, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.",
       },
     ]);
   });
