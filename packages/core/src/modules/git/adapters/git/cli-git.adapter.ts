@@ -43,6 +43,7 @@ import type {
   GitBaseRef,
   GitBranchPlace,
   GitBranchRef,
+  GitFetchInput,
   GitRefInput,
   GitFailure,
   GitLockInput,
@@ -74,7 +75,7 @@ export interface CliGitAdapterOptions {
 }
 
 const ADD_TIMEOUT_MS = 120_000;
-const FETCH_TIMEOUT_MS = 60_000;
+const FETCH_TIMEOUT_MS = 120_000;
 const REMOVE_TIMEOUT_MS = 300_000;
 const LIST_MAX_BYTES = 16 * MAX_BYTES;
 
@@ -422,19 +423,20 @@ export class CliGitAdapter implements GitPort {
     return this.trees.file(input);
   }
 
-  public async fetch({ git, root }: GitRepositoryInput): Promise<boolean> {
+  public async fetch({ git, root, remote }: GitFetchInput): Promise<boolean> {
     const ran = await this.executable.launched(
       this.executable.user({
         invocation: {
           git,
-          args: ["fetch", "--quiet", "--no-tags", "origin"],
+          args: ["fetch", "--quiet", "--no-tags", remote],
           cwd: root,
         },
         timeoutMs: FETCH_TIMEOUT_MS,
       }),
     );
     if (ran === null || !succeeded(ran)) {
-      this.options.logger.warn("git could not fetch origin", {
+      this.options.logger.warn("git could not fetch a remote", {
+        remote,
         code: ran?.exit.code ?? null,
         timedOut: ran?.timedOut ?? false,
         stderr: ran === null ? "" : text(ran.stderr),

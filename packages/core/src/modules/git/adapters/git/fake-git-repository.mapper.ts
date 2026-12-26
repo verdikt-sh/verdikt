@@ -392,11 +392,17 @@ export function addTo(
   ];
 }
 
-export function fetchInto(repository: FakeRepository): void {
+export function fetchInto(repository: FakeRepository, remote: string): boolean {
+  if (remote !== "origin") {
+    return repository.remotes[remote] !== undefined;
+  }
   if (repository.fetched !== null) {
     repository.base = repository.fetched;
     repository.fetched = null;
   }
+  return (
+    originMainOf(repository) !== null || repository.remotes.origin !== undefined
+  );
 }
 
 export function switchedIn(
