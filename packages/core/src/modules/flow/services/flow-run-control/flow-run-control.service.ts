@@ -122,9 +122,13 @@ export class FlowRunControlService {
     seq,
     lane,
   }: LeaveLaneOutRequest): Promise<boolean> {
-    return this.applied(runId, (run, at) =>
-      run.leaveLaneOut({ seq, lane, at }),
-    );
+    return this.applied(runId, (run, at) => {
+      const isLeft = run.leaveLaneOut({ seq, lane, at });
+      if (isLeft) {
+        this.notice.askClosed(run, seq);
+      }
+      return isLeft;
+    });
   }
 
   public async replyFailed(

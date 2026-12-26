@@ -6,6 +6,7 @@ import type {
   OutputsByStep,
   StepStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   KeptItem,
@@ -214,9 +215,19 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     if (step === null) {
       return null;
     }
+    if (step.parentSeq !== null && MergeChoiceVO.of(step).hasNoSession()) {
+      return this.targetAt(step.parentSeq);
+    }
     return step.sessionId === null
       ? { kind: "step", runId: this.id, seq }
       : { kind: "session", sessionId: step.sessionId };
+  }
+
+  public targetAfter(seq: number): StepTarget | null {
+    const next = this.stepAt(seq + 1);
+    return next !== null && MergeChoiceVO.of(next).hasNoSession()
+      ? this.targetAfter(seq + 1)
+      : this.targetAt(seq + 1);
   }
 
   public parentOf(step: StepRunEntity): StepRunEntity | null {

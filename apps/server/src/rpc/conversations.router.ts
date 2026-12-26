@@ -6,6 +6,7 @@ import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import {
   toAppendConversationChunkCommand,
   toChunkStored,
+  toDeleteConversationCopiesCommand,
 } from "~/rpc/mappers/conversations.mapper";
 import type { ServerContext } from "~/rpc/server.context";
 
@@ -24,4 +25,12 @@ export const conversationsRouter = {
         ),
       ),
     ),
+  deleteCopies: os.deleteCopies
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) => {
+      await context.commandBus.execute(
+        toDeleteConversationCopiesCommand(input, context.viewer),
+      );
+      return {};
+    }),
 };

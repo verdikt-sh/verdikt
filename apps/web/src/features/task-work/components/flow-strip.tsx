@@ -39,6 +39,7 @@ import {
 import { ShownWithRoom } from "~/features/task-work/components/shown-with-room";
 import { SubStepHeading } from "~/features/task-work/components/sub-step-heading";
 import { AnsweredStep } from "~/features/task-work/components/suspended-step";
+import { VersionChoiceBanner } from "~/features/task-work/components/version-choice-banner";
 import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
@@ -54,6 +55,7 @@ import {
 } from "~/lib/flow-entries";
 import { shortDigestOf, sourceNameOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
+import { awaitsAChoice } from "~/lib/merge-choice";
 import {
   againOffered,
   isOver,
@@ -65,6 +67,7 @@ import {
   stopOffered,
 } from "~/lib/run-control";
 import { isEarlierSession } from "~/lib/step-attempts";
+import { conflictedMergeOf } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
 import type { PhaseShown } from "~/lib/workflow-status";
 
@@ -102,7 +105,12 @@ export function FlowStrip({
     attempt !== null ||
     (target.kind === "session" && isEarlierSession(runs, target.sessionId));
   useFollowsTheNextStep({ taskId, target, next: earlier ? undefined : next });
-  const canAdvance = offersNextStep && !earlier && target.kind === "session";
+  const merge = conflictedMergeOf(runs, run);
+  const canAdvance =
+    offersNextStep &&
+    !earlier &&
+    target.kind === "session" &&
+    !awaitsAChoice(merge);
   const entries = flowEntriesOf({ taskId, flow: run, canAdvance });
   const onNext = (): void => {
     if (run !== null && canAdvance && target.kind === "session") {
@@ -166,13 +174,16 @@ export function FlowStrip({
         />
       </section>
       <LeftConflictBanner taskId={taskId} edge="top" />
-      {earlier ? null : <AnsweredStep run={run} />}
       {earlier ? null : (
-        <HeldStepBanner
-          key={`${run.runId}:${String(run.seq)}`}
-          taskId={taskId}
-          run={run}
-        />
+        <>
+          <AnsweredStep run={run} />
+          <HeldStepBanner
+            key={`${run.runId}:${String(run.seq)}`}
+            taskId={taskId}
+            run={run}
+          />
+          <VersionChoiceBanner run={run} merge={merge} />
+        </>
       )}
       {earlier || run.parent === null || !isOver(run.status) ? null : (
         <EndedSubFlowBanner taskId={taskId} parent={run.parent} />

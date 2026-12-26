@@ -1,3 +1,4 @@
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import type { PtyScreen } from "@repo/core/modules/pty/adapters/pty-screen/pty-screen.port";
 
 export interface HeldOutput {
@@ -11,12 +12,6 @@ interface Taking {
   held: HeldOutput;
   tail: string;
   taken: Taken;
-}
-
-function nextTurn(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
 }
 
 export class PtySnapshot {
@@ -64,7 +59,7 @@ export class PtySnapshot {
       step = iterator.next()
     ) {
       parts.push(step.value);
-      await nextTurn();
+      await eventLoopTurn();
       if (this.held !== held) {
         return;
       }

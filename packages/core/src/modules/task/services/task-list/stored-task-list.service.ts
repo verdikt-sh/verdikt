@@ -51,6 +51,7 @@ export class StoredTaskListService implements TaskListPort {
   readonly #mapper = new TaskMapper();
   readonly #turns = new KeyedQueue();
   readonly #writes = new KeyedQueue();
+  readonly #unfinished = new Set<string>();
 
   public constructor(
     private readonly tasks: TaskRepositoryPort,
@@ -223,7 +224,7 @@ export class StoredTaskListService implements TaskListPort {
 
   public async move(move: TaskMove): Promise<void> {
     const live = await this.tasks.findAll();
-    await this.writing(
+    await this.#writes.runAll(
       live.map(({ id }) => id),
       () => this.applyMove(move),
     );
@@ -270,7 +271,7 @@ export class StoredTaskListService implements TaskListPort {
   }
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {
-    return this.#turns.run(taskId, async () => {
+    return this.inTurn(taskId, async () => {
       const before = { on: false };
       const archived = await this.change(taskId, (task, at) => {
         before.on = task.state === "on";
@@ -295,7 +296,7 @@ export class StoredTaskListService implements TaskListPort {
   }
 
   public restore(taskId: string): Promise<TaskResponseDto> {
-    return this.#turns.run(taskId, async () => {
+    return this.inTurn(taskId, async () => {
       const restored = await this.#writes.run(taskId, async () => {
         const task = await this.tasks.getById(taskId);
         if (task === null) {
@@ -321,22 +322,22 @@ export class StoredTaskListService implements TaskListPort {
   }
 
   public turn(turn: TaskTurn): Promise<boolean> {
-    return this.#turns.run(turn.taskId, () => this.applyTurn(turn));
+    return this.inTurn(turn.taskId, () => this.applyTurn(turn));
   }
 
   public pickUp(input: PickUpInput): Promise<TaskResponseDto> {
-    return this.#turns.run(input.taskId, () => this.pickUps.pickUp(input));
+    return this.inTurn(input.taskId, () => this.pickUps.pickUp(input));
   }
 
   public putDown(taskId: string): Promise<boolean> {
-    return this.#turns.run(taskId, () => this.pickUps.putDown(taskId));
+    return this.inTurn(taskId, () => this.pickUps.putDown(taskId));
   }
 
   public followMemberTask(
     taskId: string,
     state: MemberTaskState,
   ): Promise<void> {
-    return this.#turns.run(taskId, () =>
+    return this.inTurn(taskId, () =>
       this.pickUps.followMemberTask(taskId, state),
     );
   }
@@ -353,7 +354,7 @@ export class StoredTaskListService implements TaskListPort {
 
   public async forgetPickedUp(orgId: string): Promise<void> {
     for (const taskId of await this.pickUps.idsIn(orgId)) {
-      await this.#turns.run(taskId, () => this.pickUps.forget(taskId));
+      await this.inTurn(taskId, () => this.pickUps.forget(taskId));
     }
   }
 
@@ -368,6 +369,65 @@ export class StoredTaskListService implements TaskListPort {
         await this.tasks.save(task);
       }
       return task;
+    });
+  }
+
+  public turnOffLeftOn(taskIds: readonly string[]): Promise<void> {
+    return this.#turns.runAll(taskIds, () =>
+      this.#writes.runAll(taskIds, () => this.keptOff(taskIds)),
+    );
+  }
+
+  public finishTurnOff(taskId: string): Promise<void> {
+    return this.inTurn(taskId, () => Promise.resolve());
+  }
+
+  public async turnOnUnfinished(): Promise<void> {
+    const taskIds = [...this.#unfinished];
+    this.#unfinished.clear();
+    if (taskIds.length === 0) {
+      return;
+    }
+    const turned = this.#writes.runAll(taskIds, () => this.keptOn(taskIds));
+    await Promise.all(
+      taskIds.map((taskId) => this.#turns.run(taskId, () => turned)),
+    );
+  }
+
+  private async keptOn(taskIds: readonly string[]): Promise<void> {
+    await this.tasks.turnTogether(taskIds, {
+      state: "on",
+      at: this.clock.now(),
+    });
+    await this.pickedUp.turnTogether(taskIds, "on");
+  }
+
+  private async keptOff(taskIds: readonly string[]): Promise<void> {
+    const own = await this.tasks.turnTogether(taskIds, {
+      state: "off",
+      at: this.clock.now(),
+    });
+    for (const { id } of own) {
+      this.#unfinished.add(id);
+    }
+    const others = taskIds.filter((id) => !this.#unfinished.has(id));
+    if (others.length === 0) {
+      return;
+    }
+    for (const { id } of await this.pickedUp.turnTogether(others, "off")) {
+      this.#unfinished.add(id);
+    }
+  }
+
+  private inTurn<Result>(
+    taskId: string,
+    work: () => Promise<Result>,
+  ): Promise<Result> {
+    return this.#turns.run(taskId, () => {
+      if (this.#unfinished.delete(taskId)) {
+        this.events.publish(new TaskStateChangedEvent(taskId, "off"));
+      }
+      return work();
     });
   }
 
@@ -401,19 +461,6 @@ export class StoredTaskListService implements TaskListPort {
         this.#writes.run(task.id, () => this.tasks.applyRemote([task])),
       ),
     );
-  }
-
-  private writing(
-    taskIds: readonly string[],
-    work: () => Promise<void>,
-  ): Promise<void> {
-    const alone = taskIds
-      .toSorted()
-      .reduceRight<() => Promise<void>>(
-        (next, taskId) => () => this.#writes.run(taskId, next),
-        work,
-      );
-    return alone();
   }
 
   private change(
