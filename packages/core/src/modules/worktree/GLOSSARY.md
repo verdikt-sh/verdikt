@@ -17,7 +17,7 @@ The worktree of its own, beside the task's, in which one lane plays from the com
 _Avoid_: lane clone, sub-worktree
 
 **Left work**:
-What a lane worktree holds when it is removed, uncommitted files, documents, artifacts, state and the commits it moved away from included, kept as a commit under a run ref of its own until the task is archived (ADR-0244).
+What a lane worktree holds when it is removed, uncommitted files, documents, artifacts, state and the commits it moved away from included, kept as a commit under a run ref of its own as long as the task (ADR-0244, ADR-0282).
 _Avoid_: leftovers, lane backup
 
 **Worktree state**:

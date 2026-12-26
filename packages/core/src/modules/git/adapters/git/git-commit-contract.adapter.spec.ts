@@ -513,6 +513,29 @@ describe.each([
       expect(world.staged(repo.root)).toEqual([]);
     });
 
+    it("takes a file of a commit under another path, and leaves the one a tree has at its own", async () => {
+      const repo = await repository({ "plan.md": "before\n" });
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, { "plan.md": "after\n" });
+      const now = await snapshotOf(repo);
+
+      const tree = await world.port.takePaths({
+        ...repo,
+        tree: start,
+        from: now,
+        paths: [],
+        renamed: new Map([
+          ["plan.md", "aside/plan.md"],
+          ["nowhere.md", "aside/nowhere.md"],
+        ]),
+      });
+      await world.port.writeTree({ ...repo, from: now, to: tree ?? "" });
+
+      expect(await world.read(repo.root, "plan.md")).toBe("before\n");
+      expect(await world.read(repo.root, "aside/plan.md")).toBe("after\n");
+      expect(await world.read(repo.root, "aside/nowhere.md")).toBeNull();
+    });
+
     it("commits a merged tree on a parent without moving HEAD or the index", async () => {
       const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
       const head = await world.port.head(repo);

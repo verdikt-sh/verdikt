@@ -6,6 +6,8 @@ import {
   isPathSegment,
   isVariantDir,
   namesAVariant,
+  runDocumentsOf,
+  RUN_DOCUMENTS,
   VARIANT_START_FOLDER,
   variantDirIn,
   variantDirOf,
@@ -196,6 +198,15 @@ it.each([
     });
   },
 );
+
+it("files the documents of a run left apart from those of its variants, and reads its run back", () => {
+  expect(runDocumentsOf("r1")).toBe("variants/_run@r1");
+  expect(filedDocumentIn(`${runDocumentsOf("r1")}/plan.md`)).toEqual({
+    key: "r1",
+    slug: RUN_DOCUMENTS,
+    file: "plan.md",
+  });
+});
 
 it.each([
   ["plan-2.md", "plan.md"],

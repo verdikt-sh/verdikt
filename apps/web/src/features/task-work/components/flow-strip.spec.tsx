@@ -2656,6 +2656,7 @@ const AGAIN: RunAgainView = {
   unchanged: false,
   changed: true,
   inWorktree: false,
+  code: null,
   ab: null,
 };
 

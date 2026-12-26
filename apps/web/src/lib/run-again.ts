@@ -45,6 +45,10 @@ export function launchRefusalOf(view: RunAgainView): string | null {
     : null;
 }
 
+export function startsOf(view: RunAgainView, refusal: string | null): boolean {
+  return refusal === null && (view.code?.blocked ?? null) === null;
+}
+
 export function againNoteOf(reason: AgainReason, earlier: number): string {
   switch (reason) {
     case "unchanged":

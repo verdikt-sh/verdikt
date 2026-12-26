@@ -275,6 +275,7 @@ export class StepScriptService
       const stopped = this.watch.stopped(run.id);
       return { ending: stopped ? "stopped" : after.ending, ...NOT_RUN };
     }
+    await this.flows.codeKept(step);
     const place = await this.lanes.placeFor(step, after.place);
     if (place === null) {
       return { ending: "code", ...NOT_RUN, failure: LANE_GONE };

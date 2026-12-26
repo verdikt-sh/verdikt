@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CoreCheckpointModule } from "@repo/core/modules/checkpoint/checkpoint.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFileWatcherModule } from "@repo/core/modules/file-watcher/file-watcher.module";
@@ -50,6 +51,7 @@ import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/servi
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { KeptVariantDomainService } from "@repo/core/modules/flow/domain/services/kept-variant/kept-variant.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
 import { LaunchNoteDomainService } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
@@ -107,6 +109,7 @@ import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-n
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunLaneNoticeService } from "@repo/core/modules/flow/services/flow-run-lane-notice/flow-run-lane-notice.service";
@@ -164,6 +167,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 
 @Module({
   imports: [
+    CoreCheckpointModule,
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
@@ -220,6 +224,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SubFlowService,
     SubFlowViewService,
     AskedScriptsDomainService,
+    KeptVariantDomainService,
+    FlowRunCodeService,
     LocalCopyDomainService,
     FlowEntryService,
     StepSuspensionDomainService,

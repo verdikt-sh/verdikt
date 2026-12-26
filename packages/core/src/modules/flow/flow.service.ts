@@ -61,6 +61,11 @@ import {
   FlowNewService,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
+import type {
+  VariantCarry,
+  VariantsCarried,
+} from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.types";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import {
   type FlowRunChange,
@@ -182,6 +187,7 @@ export type {
   VersionWritten,
 } from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
 export type { TaskLeftConflict } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
+export type { VariantsCarried };
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -277,6 +283,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly launchNotes: LaunchNoteDomainService,
     private readonly conflicts: FlowLeftConflictService,
     private readonly mergeChoices: FlowMergeChoiceService,
+    private readonly code: FlowRunCodeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -296,6 +303,7 @@ export class FlowService implements OnApplicationBootstrap {
         error,
       });
     });
+    await this.code.recovered();
     for (const runId of await this.recovery.unfinished()) {
       await this.recovery.recovered(runId);
     }
@@ -471,6 +479,14 @@ export class FlowService implements OnApplicationBootstrap {
 
   public stopsScriptsWith(stop: ScriptStop): void {
     this.stops.stopsScriptsWith(stop);
+  }
+
+  public carriesVariantsWith(carry: VariantCarry): void {
+    this.code.carriesVariantsWith(carry);
+  }
+
+  public codeKept(played: { runId: string; seq: number }): Promise<void> {
+    return this.code.kept(played);
   }
 
   public tellsBegunScriptsWith(began: ScriptBegan): void {

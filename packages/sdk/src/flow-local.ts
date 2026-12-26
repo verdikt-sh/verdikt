@@ -213,6 +213,14 @@ export const abAgainViewSchema = z.strictObject({
   goal: z.string(),
 });
 
+export const runAgainCodeSchema = z.strictObject({
+  current: z.string().nullable(),
+  branch: z.string(),
+  start: z.enum(["stays", "before", "left", "now"]),
+  checkpoints: z.array(z.string()),
+  blocked: z.string().nullable(),
+});
+
 export const runAgainViewSchema = z.strictObject({
   runId: z.string(),
   taskId: z.string(),
@@ -230,6 +238,7 @@ export const runAgainViewSchema = z.strictObject({
   unchanged: z.boolean(),
   changed: z.boolean(),
   inWorktree: z.boolean(),
+  code: runAgainCodeSchema.nullable(),
   ab: abAgainViewSchema.nullable(),
 });
 
@@ -264,6 +273,7 @@ export type AbAgainView = z.infer<typeof abAgainViewSchema>;
 export type CheckedVariant = z.infer<typeof checkedVariantSchema>;
 export type RunAgainInput = z.infer<typeof runAgainInputSchema>;
 export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
+export type RunAgainCode = z.infer<typeof runAgainCodeSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;

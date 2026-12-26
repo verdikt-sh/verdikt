@@ -9,6 +9,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
@@ -453,6 +454,7 @@ export const hostRouter = os.router({
   team: teamRouter,
   taskPanel: taskPanelRouter,
   variant: variantRouter,
+  checkpoint: checkpointRouter,
   problemReport: problemReportRouter,
 });
 

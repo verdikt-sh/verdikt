@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
@@ -37,6 +38,7 @@ export class FlowRunRecoveryService {
     private readonly notice: FlowRunNoticeService,
     private readonly failures: FlowStepFailureService,
     private readonly keptRuns: FlowKeptRunService,
+    private readonly checkpoints: CheckpointService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -61,6 +63,7 @@ export class FlowRunRecoveryService {
     for (const run of await this.runs.ofTasks([taskId])) {
       await this.runs.delete(run);
     }
+    await this.checkpoints.drop(taskId);
   }
 
   public async recovered(runId: string): Promise<void> {

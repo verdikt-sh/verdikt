@@ -37,6 +37,8 @@ import type {
   FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
+import type { CodeLeaving } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.types";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -101,6 +103,7 @@ export class FlowRunAgainService {
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
     private readonly tasks: FlowTaskTurnService,
+    private readonly code: FlowRunCodeService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -211,12 +214,13 @@ export class FlowRunAgainService {
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
     const refused =
       launch === null ? (broken?.refusal ?? null) : refusalOf(launch);
+    const number = await this.nextNumberOf(run);
     return {
       runId: run.id,
       taskId: run.taskId,
       flowId: this.catalog.idOf(run.ref),
       flowName: run.snapshot.name,
-      number: await this.nextNumberOf(run),
+      number,
       from,
       level: run.ref.level,
       source: shownSourceOf(launch?.source ?? broken?.source ?? null),
@@ -231,6 +235,7 @@ export class FlowRunAgainService {
         refused !== null ||
         this.again.isChanged(run, launch.flow),
       inWorktree: from === "worktree" && this.readsWorktree(launch),
+      code: await this.code.viewOf(run, { plan, number }),
       ab: target === null ? null : { ...target, goal: run.snapshot.argument },
     };
   }
@@ -261,9 +266,9 @@ export class FlowRunAgainService {
         at,
         ...start,
       });
-      await this.taskScripts.bring(run.taskId, snapshot);
+      const inWorktree = this.readsWorktree(launch);
       await this.queue.queued(again.id, async () => {
-        await this.runs.save(again);
+        await this.savedInItsCode(run, { again, start, launch, inWorktree });
         const current = again.currentStep();
         if (
           current !== null &&
@@ -282,6 +287,22 @@ export class FlowRunAgainService {
     });
     const last = next.currentStep();
     return last === null ? null : next.runs().targetAt(last.seq);
+  }
+
+  private async savedInItsCode(
+    run: FlowRunAggregate,
+    leaving: CodeLeaving,
+  ): Promise<void> {
+    const { again } = leaving;
+    try {
+      await this.code.leaves(run, leaving);
+      await this.taskScripts.bring(run.taskId, again.snapshot);
+      await this.runs.save(again);
+    } catch (error) {
+      await this.code.undone(run.taskId);
+      throw error;
+    }
+    await this.code.settled(run.taskId);
   }
 
   private readsWorktree(launch: FlowLaunch | null): boolean {

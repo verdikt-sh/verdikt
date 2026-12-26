@@ -240,6 +240,10 @@ const EXCEPTION_MESSAGES = {
   "SCRIPT.LAUNCH_NOT_PASSED": {
     text: "The shell of this task opens once launch has passed.",
   },
+  "CHECKPOINT.CODE_STAYS": {
+    text: "The files of this task cannot change now",
+    detail: "{reason}",
+  },
   "TASK.OFF": {
     text: "This task is off. Its worktree and branch are kept.",
   },

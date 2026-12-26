@@ -9,7 +9,7 @@ A file that a person or an agent put in a task's folder for the task, hidden fil
 _Avoid_: attachment, file
 
 **Document version**:
-The content one variant of one run, or the worktree, holds under the name of a document (ADR-0278).
+The content the worktree, one variant of one run, or a run left behind holds under the name of a document (ADR-0278, ADR-0282).
 _Avoid_: revision, copy, history
 
 **Variant document**:

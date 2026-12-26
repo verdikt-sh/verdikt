@@ -108,6 +108,13 @@ export class VariantWorkService {
     );
   }
 
+  public async startOf(worktree: string, theirs: string): Promise<string> {
+    return (
+      (await this.git.commitOf({ root: worktree, revision: `${theirs}^` })) ??
+      VariantWorkFailed.because("Git could not read the start of the variant.")
+    );
+  }
+
   public async reffed(
     worktree: string,
     { ref, commit }: { ref: string; commit: string },

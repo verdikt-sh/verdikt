@@ -37,3 +37,11 @@ _Avoid_: hidden branch, temporary branch
 **Three-way merge**:
 The merge of two commits against the commit both started from, computed by git without touching the worktree, that yields a tree, or the paths both changed apart with the tree that holds conflict markers where git could write them.
 _Avoid_: rebase, cherry-pick
+
+**Operation under way**:
+A merge, a rebase, a cherry-pick, a revert, a bisect, a conflict or a held lock that git waits on the user to finish in a worktree (ADR-0282).
+_Avoid_: git state, pending operation
+
+**Obstacle**:
+Why the files of a worktree cannot be turned from one commit into another without losing or missing some: a file git ignores in the way, a file set aside from git's sight, a file a filter rewrites, or a repository nested in the worktree (ADR-0282).
+_Avoid_: conflict, blocker

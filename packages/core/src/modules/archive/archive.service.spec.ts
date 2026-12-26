@@ -421,33 +421,29 @@ describe("ArchiveService", () => {
     expect(worktreePaths()).toEqual([]);
   });
 
-  it("drops the run refs of the archived task with its worktree, and only those", async () => {
+  it("keeps the code of the runs of the archived task when it removes its worktree", async () => {
     await boot();
     await readyTask();
-    await readyTask(2, "Fix the logout");
-    for (const index of [1, 2]) {
-      const place = await bed.module
-        .get(WorktreeService)
-        .placeOf(scriptTaskId(index));
-      const at = { git: FAKE_GIT, root: place?.path ?? "" };
-      const commit = await bed.git.snapshot({
-        ...at,
-        parent: FAKE_HEAD,
-        message: "start",
-      });
-      await bed.git.setRef({
-        ...at,
-        ref: `refs/verdikt/runs/${scriptTaskId(index)}/r1/try/start`,
-        commit: commit ?? "",
-      });
+    const place = await bed.module.get(WorktreeService).placeOf(TASK);
+    const at = { git: FAKE_GIT, root: place?.path ?? "" };
+    const commit = await bed.git.snapshot({
+      ...at,
+      parent: FAKE_HEAD,
+      message: "start",
+    });
+    const refs = [
+      `refs/verdikt/checkpoints/${TASK}/r1/0`,
+      `refs/verdikt/runs/${TASK}/r1/try/start`,
+    ];
+    for (const ref of refs) {
+      await bed.git.setRef({ ...at, ref, commit: commit ?? "" });
     }
 
     await archive();
 
     await expect(settled()).resolves.toEqual({ outcome: "done" });
-    expect(bed.git.refsOf(ROOT)).toEqual([
-      `refs/verdikt/runs/${scriptTaskId(2)}/r1/try/start`,
-    ]);
+    expect(worktreePaths()).toEqual([]);
+    expect(bed.git.refsOf(ROOT)).toEqual(refs);
   });
 
   it.each([

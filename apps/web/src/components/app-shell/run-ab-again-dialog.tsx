@@ -8,10 +8,8 @@ import type {
 import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
-import {
-  AgainComparedWith,
-  WORKTREE_STAYS,
-} from "~/components/app-shell/run-again-dialog";
+import { RunAgainCodeNote } from "~/components/app-shell/run-again-code";
+import { AgainComparedWith } from "~/components/app-shell/run-again-dialog";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -42,6 +40,7 @@ import {
   launchLabelOf,
   launchRefusalOf,
   runNumberLabel,
+  startsOf,
   variantRowsOf,
 } from "~/lib/run-again";
 
@@ -169,7 +168,7 @@ function AbForm({
     budget: null,
   });
   const checked = launched.filter((row) => row.checked).length;
-  const offered = checked > 0 && refused === null;
+  const offered = checked > 0 && startsOf(view, refused);
   return (
     <>
       <DialogBody className="min-h-0 overflow-y-auto">
@@ -225,7 +224,14 @@ function AbForm({
               sameGoal: goal.trim() === ab.goal.trim(),
             })}
           </p>
-          <p className="text-muted-foreground">{WORKTREE_STAYS}</p>
+          <RunAgainCodeNote
+            code={view.code}
+            start={
+              view.code?.checkpoints.includes(start) === true ? "before" : "now"
+            }
+            after={ab.starts[ab.starts.indexOf(start) - 1] ?? null}
+            earlier={earlier}
+          />
           {refused === null ? null : (
             <p role="status" className="text-warning">
               {refused}

@@ -208,6 +208,7 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     if (settled.kind === "failed") {
       return NO_WORKTREE;
     }
+    await this.flows.codeKept(props);
     const outcome = await this.started(props);
     await this.artifacts.foldersMade({
       worktree: settled.place.path,
@@ -349,19 +350,23 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     const ref = this.places.refOf(work.step, winner.slug);
     const theirs = await this.git.commitOf({ root: worktree, revision: ref });
     if (theirs === null) {
-      if (!props.keptResult) {
-        VariantWorkFailed.because(
-          `The kept variant ${winner.label} has no snapshot to merge.`,
-        );
-      }
-      return { kind: "kept" };
+      VariantWorkFailed.because(
+        props.keptResult
+          ? `Verdikt no longer holds the code of ${winner.label}, which an earlier run made, so it cannot be put in the worktree.`
+          : `The kept variant ${winner.label} has no snapshot to merge.`,
+      );
     }
+    await this.flows.codeKept(props);
     const marker = this.places.keepRef(work.step, props.seq);
     const forget = () => this.forgotten(work, { runId: props.runId, marker });
     try {
       const outcome = await this.applied(work, {
         props,
-        merge: { start, theirs, marker },
+        merge: {
+          start: await this.work.startOf(worktree, theirs),
+          theirs,
+          marker,
+        },
         winner,
       });
       await forget();

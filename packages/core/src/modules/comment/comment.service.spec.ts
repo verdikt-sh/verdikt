@@ -3,6 +3,7 @@ import {
   type SyncOutbox,
   syncOutboxNamed,
 } from "@repo/core/libs/sync/sync-outbox";
+import { DocumentsSetAsideEvent } from "@repo/core/modules/checkpoint/domain/checkpoint/documents-set-aside.event";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
 import {
@@ -26,7 +27,7 @@ import {
 import { queriesOn } from "@repo/core/test-utils/query-count";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OTHER_TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000c2";
 const PATH = ".verdikt/tasks/rate-limit/plan.md";
@@ -192,6 +193,29 @@ describe("CommentService", () => {
       ]),
     );
     await expect(waiting()).resolves.toEqual([]);
+  });
+
+  it("lets a thread follow its document when the document is put aside with its run", async () => {
+    await writeCommentThread(bed.commands, {
+      threadId: id(10),
+      taskId: COMMENT_TASK_ID,
+      path: PATH,
+      commentIds: [id(11)],
+    });
+    const to = ".verdikt/tasks/rate-limit/variants/_run@r1/plan.md";
+
+    bed.events.publish(
+      new DocumentsSetAsideEvent({
+        taskId: COMMENT_TASK_ID,
+        moves: [{ from: PATH, to }],
+      }),
+    );
+
+    await vi.waitFor(async () => {
+      await expect(comments.openThreadCounts(null)).resolves.toEqual(
+        new Map([[COMMENT_TASK_ID, new Map([[to, 1]])]]),
+      );
+    });
   });
 
   it("sends a moved thread to the organisation once more, with its new path", async () => {

@@ -14,7 +14,7 @@ import { type VariantColour, variantColourOf } from "~/lib/variant-colour";
 
 export type VersionOrigin = {
   run: number;
-  label: string;
+  label: string | null;
   rank: number;
   colour: VariantColour | null;
   kept: "kept" | "not-kept" | null;

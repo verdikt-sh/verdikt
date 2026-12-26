@@ -669,7 +669,7 @@ describe("VariantWorkspaceService", () => {
     expect(bed.git.filesOf(worktree).get("app.ts")).toBe("the user's\n");
   });
 
-  it("keeps a kept result whose ref is gone by its outputs alone, leaving the worktree as it is", async () => {
+  it("says the code of a kept result is gone, rather than saying it kept it", async () => {
     await start();
 
     await keep(CAREFUL, { keptResult: true });
@@ -677,7 +677,11 @@ describe("VariantWorkspaceService", () => {
     expect(kept).toHaveBeenCalledWith({
       runId: RUN_ID,
       seq: 4,
-      outcome: { kind: "kept" },
+      outcome: {
+        kind: "failed",
+        reason:
+          "Verdikt no longer holds the code of careful, which an earlier run made, so it cannot be put in the worktree.",
+      },
     });
     expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
   });

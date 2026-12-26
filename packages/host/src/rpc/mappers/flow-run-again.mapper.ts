@@ -38,6 +38,16 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
     unchanged: read.unchanged,
     changed: read.changed,
     inWorktree: read.inWorktree,
+    code:
+      read.code === null
+        ? null
+        : {
+            current: read.code.current,
+            branch: read.code.branch,
+            start: read.code.start,
+            checkpoints: [...read.code.checkpoints],
+            blocked: read.code.blocked,
+          },
     ab:
       read.ab === null
         ? null

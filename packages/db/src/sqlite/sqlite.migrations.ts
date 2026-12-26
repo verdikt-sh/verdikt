@@ -75,6 +75,7 @@ import * as createNotifiedComment from "@repo/db/sqlite/migrations/0073-create-n
 import * as keepCommentsAlreadyHereAsNotified from "@repo/db/sqlite/migrations/0074-keep-comments-already-here-as-notified";
 import * as addStartRef from "@repo/db/sqlite/migrations/0075-add-start-ref";
 import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-worktree-launch-note";
+import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -157,4 +158,5 @@ export const sqliteMigrations: Migrations = {
     keepCommentsAlreadyHereAsNotified,
   "0075-add-start-ref": addStartRef,
   "0076-add-worktree-launch-note": addWorktreeLaunchNote,
+  "0077-create-run-code": createRunCode,
 };
