@@ -224,11 +224,11 @@ describe("stepLines", () => {
     ]);
   });
 
-  it("counts rounds of one session, sessions, and runs of a script", () => {
+  it("counts rounds of one session, sessions, and rounds of a script", () => {
     expect(lines.map((line) => line.pill)).toEqual([
       null,
       "2 rounds",
-      "2 runs",
+      "2 rounds",
       "2 sessions",
       null,
     ]);
@@ -246,8 +246,8 @@ describe("stepLines", () => {
         ["Round 2", "after review · 1 asked for rework"],
       ],
       [
-        ["Run 1", "exit 1 · 48s"],
-        ["Run 2", "exit 0"],
+        ["Round 1", "exit 1 · 48s"],
+        ["Round 2", "exit 0"],
       ],
       [
         ["review · 1", "rework"],
@@ -984,7 +984,7 @@ describe("stepRunsAt", () => {
   it("titles a first round without a round by its step run's label", () => {
     const rounds = stepRunsAt({ run: LOOPED, scripts: SCRIPTS, seq: 2 });
 
-    expect(rounds?.title).toBe("Run 1");
+    expect(rounds?.title).toBe("Round 1");
     expect(rounds?.kind).toBe("log");
   });
 
@@ -1074,17 +1074,17 @@ describe("the attempts of a step run", () => {
         target,
       ]),
     ).toEqual([
-      ["Run 1", 0, "exit 1 · 4s", { kind: "step", runId: "run-1", seq: 0 }],
+      ["Attempt 1", 0, "exit 1 · 4s", { kind: "step", runId: "run-1", seq: 0 }],
       [
-        "Run 2",
+        "Attempt 2",
         1,
         "how it ended was not kept",
         { kind: "step", runId: "run-1", seq: 0 },
       ],
-      ["Run 3", null, "exit 0", { kind: "step", runId: "run-1", seq: 0 }],
-      ["Run 4", null, "exit 0", { kind: "step", runId: "run-1", seq: 3 }],
+      ["Attempt 3", null, "exit 0", { kind: "step", runId: "run-1", seq: 0 }],
+      ["Attempt 4", null, "exit 0", { kind: "step", runId: "run-1", seq: 3 }],
     ]);
-    expect(lines[0]?.pill).toBe("4 runs");
+    expect(lines[0]?.pill).toBe("4 attempts");
   });
 
   it("opens an earlier attempt of an agent in the session it had", () => {
@@ -1095,8 +1095,8 @@ describe("the attempts of a step run", () => {
         target,
       ]),
     ).toEqual([
-      ["Run 1", "exit 143 · 4s", { kind: "session", sessionId: "s-first" }],
-      ["Run 2", "Failed", { kind: "session", sessionId: "s-second" }],
+      ["Attempt 1", "exit 143 · 4s", { kind: "session", sessionId: "s-first" }],
+      ["Attempt 2", "Failed", { kind: "session", sessionId: "s-second" }],
     ]);
   });
 

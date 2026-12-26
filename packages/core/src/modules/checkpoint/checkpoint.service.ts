@@ -7,10 +7,20 @@ import type {
   StepPlace,
   TakenCheckpoint,
 } from "@repo/core/modules/checkpoint/domain/checkpoint/checkpoint.types";
+import type {
+  CodeFile,
+  CodeFileInput,
+  RunCode,
+  RunCodeAt,
+  RunCodeCounts,
+  RunCodeInput,
+  RunsOfTask,
+} from "@repo/core/modules/checkpoint/domain/checkpoint/run-code.types";
 import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
 import { CodeRefusalDomainService } from "@repo/core/modules/checkpoint/domain/services/code-refusal/code-refusal.domain-service";
 import { BranchChoiceService } from "@repo/core/modules/checkpoint/services/branch-choice/branch-choice.service";
 import { CheckpointTakingService } from "@repo/core/modules/checkpoint/services/checkpoint-taking/checkpoint-taking.service";
+import { CodeFileService } from "@repo/core/modules/checkpoint/services/code-file/code-file.service";
 import {
   CodeMoveService,
   type SavedRuns,
@@ -20,11 +30,21 @@ import {
   type RunBranch,
   RunBranchesService,
 } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
+import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-export type { CodeSwitch, RunBranch, TakenCheckpoint };
+export type {
+  CodeFile,
+  CodeFileInput,
+  CodeSwitch,
+  RunBranch,
+  RunCode,
+  RunCodeAt,
+  RunCodeCounts,
+  TakenCheckpoint,
+};
 
 export interface OutlookInput {
   taskId: string;
@@ -79,6 +99,8 @@ export class CheckpointService {
     private readonly choice: BranchChoiceService,
     private readonly journal: CodeSwitchJournalService,
     private readonly moves: CodeMoveService,
+    private readonly codes: RunCodeService,
+    private readonly files: CodeFileService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "checkpoint" });
@@ -105,6 +127,22 @@ export class CheckpointService {
 
   public branchesOf(taskIds: readonly string[]): Promise<RunBranch[]> {
     return this.branches.ofTasks(taskIds);
+  }
+
+  public codesOf(input: RunsOfTask): Promise<RunCodeAt[] | null> {
+    return this.codes.list(input);
+  }
+
+  public countsOf(input: RunsOfTask): Promise<RunCodeCounts[]> {
+    return this.codes.counts(input);
+  }
+
+  public codeOf(input: RunCodeInput): Promise<RunCode | null> {
+    return this.codes.read(input);
+  }
+
+  public fileOf(input: CodeFileInput): Promise<CodeFile | null> {
+    return this.files.between(input);
   }
 
   public async ofRun(run: RunPlace): Promise<TakenCheckpoint[]> {

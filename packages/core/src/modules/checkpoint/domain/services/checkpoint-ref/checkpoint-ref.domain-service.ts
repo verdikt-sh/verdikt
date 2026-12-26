@@ -13,6 +13,10 @@ export class CheckpointRefDomainService {
     return [this.ofTask(taskId), this.replacedOf(taskId)];
   }
 
+  public ofTask(taskId: string): string {
+    return `refs/verdikt/checkpoints/${taskId}/`;
+  }
+
   public ofRun({ taskId, runKey }: RunPlace): string {
     return `${this.ofTask(taskId)}${runKey}/`;
   }
@@ -33,13 +37,21 @@ export class CheckpointRefDomainService {
     return `${this.replacedOf(taskId)}${commit}`;
   }
 
+  public placeOf(
+    taskId: string,
+    ref: string,
+  ): { runKey: string; seq: number | null } | null {
+    const [runKey = "", name = null] = ref
+      .slice(this.ofTask(taskId).length)
+      .split("/");
+    return name === null
+      ? null
+      : { runKey, seq: this.seqOf({ taskId, runKey }, ref) };
+  }
+
   public seqOf(run: RunPlace, ref: string): number | null {
     const name = ref.slice(this.ofRun(run).length);
     return name === LAST ? null : Number(name);
-  }
-
-  private ofTask(taskId: string): string {
-    return `refs/verdikt/checkpoints/${taskId}/`;
   }
 
   private replacedOf(taskId: string): string {

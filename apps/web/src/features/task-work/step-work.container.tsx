@@ -38,6 +38,7 @@ import { failureAt, laneAt } from "~/lib/lanes";
 import { type LeftVariant, leftVariantAt } from "~/lib/left-variants";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
+import { flowRunSuffix } from "~/lib/run-title";
 import { stepLink } from "~/lib/step-link";
 import { mergeAt, variantPartAt } from "~/lib/step-runs";
 
@@ -56,8 +57,13 @@ function headOf(step: StepScriptRun, portShown: boolean): string | null {
   return `${step.worktree}${port}`;
 }
 
-function runOf(round: number): string {
-  return ` · run ${formatCount(round + 1)}`;
+function titleOf(
+  { id }: ScriptStep,
+  { round, ofRun }: { round: number; ofRun: string | null },
+): string {
+  return [id, round > 0 ? `round ${formatCount(round + 1)}` : null, ofRun]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
@@ -250,6 +256,7 @@ function StepWork({
   neverRan: NeverRan;
 }) {
   const { id: taskId, title: taskTitle, worktree } = task;
+  const ofRun = flowRunSuffix(useTaskRuns([taskId]), runId);
   const worktreeRetry = useRetryWorktree(task);
   const { script, loading, failed } = useStepScriptRun(
     { runId, seq, attempt },
@@ -258,10 +265,7 @@ function StepWork({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>
-          {step.id}
-          {script === null ? null : runOf(run.round)}
-        </HeaderTitle>
+        <HeaderTitle>{titleOf(step, { round: run.round, ofRun })}</HeaderTitle>
         <StatusGlyph
           status={
             run.stop?.kind === "limit" && attempt === null

@@ -215,7 +215,7 @@ describe.each([
   });
 
   it("lists the refs under a prefix with their commit", async () => {
-    const { commit } = await checkpoint();
+    const { commit, head } = await checkpoint();
     for (const ref of ["refs/verdikt/a/1", "refs/verdikt/ab/1"]) {
       await world.port.setRef({ ...repo(), ref, commit });
     }
@@ -225,8 +225,8 @@ describe.each([
       prefix: "refs/verdikt/a/",
     });
 
-    expect(listed.map((one) => [one.ref, one.commit])).toEqual([
-      ["refs/verdikt/a/1", commit],
+    expect(listed.map((one) => [one.ref, one.commit, one.parent])).toEqual([
+      ["refs/verdikt/a/1", commit, head],
     ]);
   });
 });

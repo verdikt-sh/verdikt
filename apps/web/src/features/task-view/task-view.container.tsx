@@ -32,6 +32,7 @@ import {
   PickedUpActivity,
   PickedUpDocuments,
 } from "~/features/task-view/components/picked-up-task";
+import { RunList } from "~/features/task-view/components/run-list";
 import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
@@ -230,6 +231,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
               });
             }}
           />
+          {listsRuns(task, { runs, presence }) && (
+            <RunList taskId={task.id} runs={runs} />
+          )}
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
@@ -296,6 +300,22 @@ function shownRunOf(
   asked: string | null,
 ): TaskRun | null {
   return runs.find(({ runId }) => runId === asked) ?? runs.at(-1) ?? null;
+}
+
+function listsRuns(
+  task: Task,
+  {
+    runs,
+    presence,
+  }: { runs: readonly TaskRun[]; presence: WorktreePresence | undefined },
+): boolean {
+  return (
+    runs.length > 1 &&
+    task.worktree.kind === "worktree" &&
+    task.worktree.status === "ready" &&
+    !isPickedUp(task) &&
+    !isMissing(presence)
+  );
 }
 
 function LastRunLine({

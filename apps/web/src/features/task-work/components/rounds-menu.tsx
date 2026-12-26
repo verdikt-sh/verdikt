@@ -67,7 +67,7 @@ export function RoundsMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72" size="compact">
         <DropdownMenuLabel>
-          {rounds.kind === "log" ? "Runs" : "Sessions"} of {rounds.stepId}
+          {rounds.kind === "log" ? "Rounds" : "Sessions"} of {rounds.stepId}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup value={rounds.shown}>
           {rounds.stepRuns.map((stepRun) => (

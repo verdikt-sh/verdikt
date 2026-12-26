@@ -1,0 +1,374 @@
+import type { TaskRun } from "@repo/sdk";
+import type {
+  RunCodeCountsRead,
+  RunCodeFileDiffRead,
+  RunCodeFileInput,
+  RunCodeInput,
+  RunCodeRead,
+  RunCodesInput,
+  RunCodesRead,
+} from "@repo/sdk/checkpoint";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { RunList } from "~/features/task-view/components/run-list";
+
+const host = vi.hoisted(() => ({
+  runCodes: vi.fn<(input: RunCodesInput) => Promise<RunCodesRead>>(),
+  runCodeCounts: vi.fn<(input: RunCodesInput) => Promise<RunCodeCountsRead>>(),
+  runCode: vi.fn<(input: RunCodeInput) => Promise<RunCodeRead>>(),
+  runCodeFile:
+    vi.fn<(input: RunCodeFileInput) => Promise<RunCodeFileDiffRead>>(),
+}));
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({ checkpoint: host });
+});
+
+const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
+const FROM = "a".repeat(40);
+const TO = "b".repeat(40);
+
+const CODE: RunCodeRead = {
+  from: FROM,
+  to: TO,
+  files: [
+    { path: "gone.txt", change: "D", added: 0, removed: 1, committed: false },
+    { path: "src/a.ts", change: "A", added: 1, removed: 0, committed: true },
+  ],
+  documents: [
+    { name: "plan.md", path: "t/plan.md", onDisk: "t/plan.md" },
+    { name: "report.md", path: "t/report.md", onDisk: null },
+  ],
+};
+
+function run(number: number, more: Partial<TaskRun> = {}): TaskRun {
+  return {
+    taskId: TASK_ID,
+    runId: `run-${String(number)}`,
+    flowName: "ship",
+    number,
+    keptFrom: null,
+    numbered: true,
+    status: "success",
+    stop: null,
+    paused: false,
+    stepIndex: 0,
+    stepCount: 1,
+    steps: [],
+    outputs: [],
+    agent: "claude",
+    ...more,
+  };
+}
+
+function show(runs: readonly TaskRun[] = [run(1), run(2)]) {
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <TooltipProvider>
+          <RunList taskId={TASK_ID} runs={runs} />
+        </TooltipProvider>
+      ),
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+function row(title: string): Promise<HTMLElement> {
+  return screen.findByRole("listitem", { name: title });
+}
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
+  host.runCodes.mockResolvedValue({
+    runs: [
+      { runId: "run-1", branch: "demo/ship", source: "checkpoint" },
+      { runId: "run-2", branch: "demo/ship-run-2", source: "worktree" },
+    ],
+  });
+  host.runCodeCounts.mockResolvedValue({
+    runs: [
+      {
+        runId: "run-1",
+        files: 10,
+        added: 18,
+        removed: 3,
+        uncommitted: 6,
+        documents: 2,
+      },
+      {
+        runId: "run-2",
+        files: 1,
+        added: 1,
+        removed: 0,
+        uncommitted: 0,
+        documents: 1,
+      },
+    ],
+  });
+  host.runCode.mockResolvedValue(CODE);
+  host.runCodeFile.mockResolvedValue({
+    kind: "lines",
+    diff: {
+      added: 0,
+      removed: 1,
+      lines: [{ change: "removed", before: 1, after: null, text: "bye" }],
+    },
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  for (const read of Object.values(host)) read.mockReset();
+});
+
+it("lists the runs newest first, each with its branch, its files and its documents, and reads no code", async () => {
+  show();
+
+  const first = await row("Run 1");
+  await vi.waitFor(() => {
+    expect(first).toHaveTextContent(
+      /demo\/ship10 files\+18 −36 files not committed2 documents/u,
+    );
+  });
+  expect(
+    screen
+      .getAllByRole("listitem")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Run 2", "Run 1"]);
+  const second = await row("Run 2");
+  expect(second).toHaveTextContent("in the worktree");
+  expect(second).toHaveTextContent(/1 file\+1 −01 document/u);
+  expect(second).not.toHaveTextContent("not committed");
+  expect(first).not.toHaveTextContent("in the worktree");
+  expect(host.runCode).not.toHaveBeenCalled();
+  expect(host.runCodeFile).not.toHaveBeenCalled();
+});
+
+it("shows the runs before anything was read of their code", async () => {
+  host.runCodes.mockReturnValue(new Promise(() => undefined));
+  host.runCodeCounts.mockReturnValue(new Promise(() => undefined));
+  show();
+
+  expect(await row("Run 1")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "See code of Run 1" }),
+  ).toBeEnabled();
+});
+
+it("opens the code of a run read only, a deleted and an uncommitted file included", async () => {
+  show();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "See code of Run 1" }),
+  );
+
+  const dialog = await screen.findByRole("dialog", { name: "Code of Run 1" });
+  await vi.waitFor(() => {
+    expect(dialog).toHaveTextContent("Read only, on demo/ship");
+  });
+  const gone = await within(dialog).findByRole("button", {
+    name: /gone\.txt/u,
+  });
+  expect(gone).toHaveAttribute("aria-pressed", "true");
+  expect(gone).toHaveTextContent(/^Dgone\.txtnot committed\+0 −1$/u);
+  expect(host.runCode).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    runId: "run-1",
+    against: null,
+  });
+  expect(
+    await within(dialog).findByRole("region", { name: "Changes to gone.txt" }),
+  ).toHaveTextContent("bye");
+
+  fireEvent.click(within(dialog).getByRole("button", { name: /src\/a\.ts/u }));
+  await vi.waitFor(() => {
+    expect(host.runCodeFile).toHaveBeenLastCalledWith({
+      taskId: TASK_ID,
+      from: FROM,
+      to: TO,
+      path: "src/a.ts",
+    });
+  });
+});
+
+it("compares an older run with the one in the worktree, the newer as the subject, and gives the focus back", async () => {
+  show();
+  const user = userEvent.setup();
+  const menu = await screen.findByRole("button", { name: "Actions of Run 1" });
+  expect(
+    screen.queryByRole("button", { name: "Actions of Run 2" }),
+  ).not.toBeInTheDocument();
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Compare with Run 2" }),
+  );
+
+  const dialog = await screen.findByRole("dialog", { name: "Code of Run 2" });
+  expect(
+    within(dialog).getByRole("combobox", { name: "Compared with" }),
+  ).toHaveTextContent("Compared with Run 1");
+  expect(host.runCode).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    runId: "run-2",
+    against: "run-1",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
+  await vi.waitFor(() => {
+    expect(menu).toHaveFocus();
+  });
+});
+
+it("opens a document still on disk in the reader, and shows another one in place", async () => {
+  const router = show();
+  await row("Run 1");
+  fireEvent.click(screen.getByRole("button", { name: "See code of Run 1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "report.md" }));
+  await vi.waitFor(() => {
+    expect(host.runCodeFile).toHaveBeenLastCalledWith({
+      taskId: TASK_ID,
+      from: FROM,
+      to: TO,
+      path: "t/report.md",
+    });
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "plan.md" }));
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(JSON.stringify(router.state.location.search)).toContain("t/plan.md");
+});
+
+it("says the code of an older run was not kept, and offers nothing to open", async () => {
+  host.runCodes.mockResolvedValue({
+    runs: [
+      { runId: "run-1", branch: null, source: null },
+      { runId: "run-2", branch: "demo/ship", source: "worktree" },
+    ],
+  });
+  show();
+
+  await vi.waitFor(async () => {
+    expect(await row("Run 1")).toHaveTextContent(
+      "The code of this run was not kept.",
+    );
+  });
+  expect(
+    within(await row("Run 1")).queryByRole("button"),
+  ).not.toBeInTheDocument();
+});
+
+it("shows no list for a task without a worktree of its own", async () => {
+  host.runCodes.mockResolvedValue(null);
+  show();
+
+  await vi.waitFor(() => {
+    expect(host.runCodes).toHaveBeenCalled();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+});
+
+it("says a read failed, for the list and for a run, and keeps the rows", async () => {
+  host.runCodes.mockRejectedValue(new Error("broken"));
+  host.runCode.mockRejectedValue(new Error("broken"));
+  show();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "The code of the runs could not be read.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "See code of Run 1" }));
+  expect(
+    await screen.findByText("The code of Run 1 could not be read."),
+  ).toBeInTheDocument();
+});
+
+it("says a run whose files were not counted, and keeps its code open to read", async () => {
+  host.runCodeCounts.mockRejectedValue(new Error("broken"));
+  show();
+
+  await vi.waitFor(async () => {
+    expect(await row("Run 1")).toHaveTextContent(
+      "Its files could not be counted.",
+    );
+  });
+  expect(
+    screen.getByRole("button", { name: "See code of Run 1" }),
+  ).toBeEnabled();
+});
+
+it("keeps the file read when the comparison changes", async () => {
+  Element.prototype.scrollIntoView = vi.fn<() => void>();
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "Actions of Run 1" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Compare with Run 2" }),
+  );
+  await user.click(await screen.findByRole("button", { name: /src\/a\.ts/u }));
+  const select = screen.getByRole("combobox", { name: "Compared with" });
+  select.focus();
+  await user.keyboard("{Enter}");
+  await user.click(
+    await screen.findByRole("option", { name: "Since the start of the task" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.runCode).toHaveBeenLastCalledWith({
+      taskId: TASK_ID,
+      runId: "run-2",
+      against: null,
+    });
+  });
+  expect(
+    await screen.findByRole("button", { name: /src\/a\.ts/u }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(select).toHaveFocus();
+});
+
+it("says two runs hold the same code rather than an empty list", async () => {
+  host.runCode.mockResolvedValue({
+    from: FROM,
+    to: TO,
+    files: [],
+    documents: [],
+  });
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "Actions of Run 1" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Compare with Run 2" }),
+  );
+
+  expect(
+    await screen.findByText("Run 2 and Run 1 hold the same code."),
+  ).toBeInTheDocument();
+});

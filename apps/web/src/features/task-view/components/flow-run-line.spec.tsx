@@ -356,7 +356,7 @@ it("lists every step, who started the run and from which base", async () => {
     "ship",
   ]);
   expect(within(steps).getByText("Not reached")).toBeVisible();
-  expect(within(steps).getByText("2 runs")).toBeVisible();
+  expect(within(steps).getByText("2 rounds")).toBeVisible();
 });
 
 it("names the agent of each session step, and of no script step", async () => {
@@ -394,10 +394,10 @@ it("opens the log of each round of a step played more than once", async () => {
   await userEvent.click(await line());
 
   const steps = await screen.findByRole("list", { name: "Steps" });
-  const first = await within(steps).findByRole("link", { name: /Run 1/ });
+  const first = await within(steps).findByRole("link", { name: /Round 1/ });
   expect(first).toHaveAttribute("href", `/tasks/${TASK_ID}/runs/run-1/steps/1`);
   expect(within(first).getByText("exit 1 · 48s")).toBeVisible();
-  expect(within(steps).getByRole("link", { name: /Run 2/ })).toHaveAttribute(
+  expect(within(steps).getByRole("link", { name: /Round 2/ })).toHaveAttribute(
     "href",
     `/tasks/${TASK_ID}/runs/run-1/steps/2`,
   );
@@ -600,7 +600,7 @@ it("draws each node's title and counter on one line and its details below", asyn
 
   const test = node(graph, /scripts\/test\.sh/);
   expect(within(test).getByText("scripts/test.sh")).toBeVisible();
-  expect(within(test).getByText("2 runs")).toBeVisible();
+  expect(within(test).getByText("2 rounds")).toBeVisible();
   expect(within(test).getByText("round 2 of 3")).toBeVisible();
   expect(test).toHaveAccessibleDescription(/^Goes to ship/);
   expect(test).toHaveAttribute("aria-current", "step");
@@ -630,7 +630,7 @@ it("fills the panel with the current step, then with the node clicked", async ()
   const panel = screen.getByRole("region", { name: "Step test" });
   expect(within(panel).getByText("Log")).toBeVisible();
   expect(within(panel).getByText("round 2 of 3")).toBeVisible();
-  expect(within(panel).getByText("Runs · 2")).toBeVisible();
+  expect(within(panel).getByText("Rounds · 2")).toBeVisible();
   const opens = within(panel).getAllByRole("link", { name: /Open/ });
   expect(opens.map((open) => open.getAttribute("href"))).toEqual([
     `/tasks/${TASK_ID}/runs/run-1/steps/1`,

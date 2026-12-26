@@ -1,5 +1,5 @@
 import type { Document, TaskRun } from "@repo/sdk";
-import { RUN_DOCUMENTS } from "@repo/sdk/variant-path";
+import { RUN_DOCUMENTS, runNumberOf } from "@repo/sdk/variant-path";
 
 import {
   type DocumentFiles,
@@ -7,7 +7,6 @@ import {
   filesByName,
   type Place,
   placesOf,
-  runNumberOf,
   samePrint,
   type VersionOrigin,
   type Written,
