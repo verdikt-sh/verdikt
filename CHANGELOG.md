@@ -1,5 +1,85 @@
 # Changelog
 
+## [0.9.0](https://github.com/verdikt-sh/verdikt/compare/v0.8.0...v0.9.0) (2026-12-26)
+
+
+### Features
+
+* **comments:** style inline Markdown as a comment is typed ([#345](https://github.com/verdikt-sh/verdikt/issues/345)) ([3aace08](https://github.com/verdikt-sh/verdikt/commit/3aace0883516865ae56c43c11b30179ae7884bd3))
+* **flow:** a flow stopped on a conflict says which files still hold it ([#570](https://github.com/verdikt-sh/verdikt/issues/570)) ([cb49c2e](https://github.com/verdikt-sh/verdikt/commit/cb49c2e8447b3625b2ef920dfe60c6a12b637b94))
+* **flow:** flows as graphs of steps ([#393](https://github.com/verdikt-sh/verdikt/issues/393) to [#425](https://github.com/verdikt-sh/verdikt/issues/425)) ([#431](https://github.com/verdikt-sh/verdikt/issues/431)) ([96945fb](https://github.com/verdikt-sh/verdikt/commit/96945fb33c94d402716850c01fccf6f7aab32455))
+* **flow:** flows, skills and MCP servers come from the repo or the user ([#574](https://github.com/verdikt-sh/verdikt/issues/574)) ([b7fdf29](https://github.com/verdikt-sh/verdikt/commit/b7fdf29ec57083ad8e0f7ec09c97f7342d77293f))
+* **flow:** write a flow with Claude, launch it in one panel, and lose no work on the way ([#547](https://github.com/verdikt-sh/verdikt/issues/547)) ([3350248](https://github.com/verdikt-sh/verdikt/commit/3350248d353f1de22456f552b6698be770f970c7))
+* **lint:** keep the first screen light, and write down the speed rules ([#558](https://github.com/verdikt-sh/verdikt/issues/558)) ([be1a8fa](https://github.com/verdikt-sh/verdikt/commit/be1a8fab524418983bb29f6cfe046498372d7779))
+* **lint:** refuse a call that makes the screen wait for the server ([#567](https://github.com/verdikt-sh/verdikt/issues/567)) ([9dd80e6](https://github.com/verdikt-sh/verdikt/commit/9dd80e6e1ab54f3b73e65da3906338db66f472b0))
+* **new-task:** choose the branch a task starts from ([#571](https://github.com/verdikt-sh/verdikt/issues/571)) ([cfcbcc3](https://github.com/verdikt-sh/verdikt/commit/cfcbcc3a59503ed97980bdb670704d5cbcd3be31))
+* **new-task:** No flow says whether the repository has a setup script ([#576](https://github.com/verdikt-sh/verdikt/issues/576)) ([34b1075](https://github.com/verdikt-sh/verdikt/commit/34b1075f25b3a974765ce1c54d1aabaf37c02327))
+* **server:** delete a member's conversation copies of one task ([#609](https://github.com/verdikt-sh/verdikt/issues/609)) ([360b9ad](https://github.com/verdikt-sh/verdikt/commit/360b9ad8a10e2c8959659796f9c8e5785db3051d))
+* **settings:** clearer Notifications, Open in and Secrets pages ([#591](https://github.com/verdikt-sh/verdikt/issues/591)) ([b45bc3a](https://github.com/verdikt-sh/verdikt/commit/b45bc3ad98e8a48d75497b68c0ef3a30f0f4b0e6))
+* **settings:** nine pages, a search and a gear in the sidebar ([#590](https://github.com/verdikt-sh/verdikt/issues/590)) ([6c4601b](https://github.com/verdikt-sh/verdikt/commit/6c4601bf8a502ad7a14ba86cd80a5bd91f7efce7))
+* **shortcuts:** change, clear and reset each shortcut ([#589](https://github.com/verdikt-sh/verdikt/issues/589)) ([23d9c00](https://github.com/verdikt-sh/verdikt/commit/23d9c002f930421c6f3d548491f5de3351186f3c))
+* **task:** ask before a task moves to an organization ([#608](https://github.com/verdikt-sh/verdikt/issues/608)) ([f554b0c](https://github.com/verdikt-sh/verdikt/commit/f554b0cbd8de831b0a117d13504e227d0b36ab94))
+* **theme:** choose among eighteen themes ([#588](https://github.com/verdikt-sh/verdikt/issues/588)) ([f91475c](https://github.com/verdikt-sh/verdikt/commit/f91475ceb1dce4220f84bff5dcceaf957379ad0c))
+* **trust:** ask about every script before a task is created ([#573](https://github.com/verdikt-sh/verdikt/issues/573)) ([98573da](https://github.com/verdikt-sh/verdikt/commit/98573da813f976b2d31b81024af4335cae627df5))
+
+
+### Bug Fixes
+
+* **archive:** a restore that fails or is archived again keeps the task's documents ([#525](https://github.com/verdikt-sh/verdikt/issues/525)) ([19c8e84](https://github.com/verdikt-sh/verdikt/commit/19c8e84b7c7c7e83b5e298658eef5dc878aa6dba))
+* **archive:** archiving a task never loses a commit ([#546](https://github.com/verdikt-sh/verdikt/issues/546)) ([bad55d5](https://github.com/verdikt-sh/verdikt/commit/bad55d571b339af251dbba7323f72a1b91b03e3a))
+* **comment:** comments are counted, ordered and notified as the server has them ([#526](https://github.com/verdikt-sh/verdikt/issues/526)) ([9ef32cf](https://github.com/verdikt-sh/verdikt/commit/9ef32cf87f8d69588a31003dd0068ce4332df83a))
+* **deps:** bump transitive semver to patched versions ([#353](https://github.com/verdikt-sh/verdikt/issues/353)) ([4ad1dee](https://github.com/verdikt-sh/verdikt/commit/4ad1dee9e4e43bac613d7cf6a228bd29b05731ef))
+* **flow:** a changed script or MCP server is asked about again, and Run again runs it ([#505](https://github.com/verdikt-sh/verdikt/issues/505)) ([27dcd8d](https://github.com/verdikt-sh/verdikt/commit/27dcd8db231e4d26a842b1921d84d50f75db1c33))
+* **flow:** a conflict git cannot mark waits for a person ([#584](https://github.com/verdikt-sh/verdikt/issues/584)) ([65da11e](https://github.com/verdikt-sh/verdikt/commit/65da11ed081a480abe55bdfa1c23328ebe2d0e8c))
+* **flow:** a pause holds, and the board and a failed script say what happened ([#569](https://github.com/verdikt-sh/verdikt/issues/569)) ([d246e05](https://github.com/verdikt-sh/verdikt/commit/d246e05755ff0bf51e7bc391525b8c50e2725ce1))
+* **flow:** a run can always go on after a failure, a stop or a restart ([#531](https://github.com/verdikt-sh/verdikt/issues/531)) ([4e42f3c](https://github.com/verdikt-sh/verdikt/commit/4e42f3c50b4f9a446d1923d6056c47dbae1b572c))
+* **flow:** a run shows what failed, waits or is paused, on the step it happens to ([#507](https://github.com/verdikt-sh/verdikt/issues/507)) ([4136678](https://github.com/verdikt-sh/verdikt/commit/41366785f4b27c631104b52723062aff18152923))
+* **flow:** a start that is blocked says why and has a way out ([#499](https://github.com/verdikt-sh/verdikt/issues/499)) ([3eac8f1](https://github.com/verdikt-sh/verdikt/commit/3eac8f1e384ceb3fb62d56d2fe28d1b773425dba))
+* **flow:** a step that cannot go on fails with its reason, and an ended run never moves ([#494](https://github.com/verdikt-sh/verdikt/issues/494)) ([3b245f1](https://github.com/verdikt-sh/verdikt/commit/3b245f126620d994764ee5524316afdd0398447b))
+* **flow:** a step whose MCP server cannot start says why ([#519](https://github.com/verdikt-sh/verdikt/issues/519)) ([05d25a2](https://github.com/verdikt-sh/verdikt/commit/05d25a25dddc4889fd38fab023f3be2ba41e211e))
+* **flow:** a sub-flow that is over restarts only from its parent ([#540](https://github.com/verdikt-sh/verdikt/issues/540)) ([b579df3](https://github.com/verdikt-sh/verdikt/commit/b579df313d3033fefd7e8a0db19a1a02b03b9ed2))
+* **flow:** bundle the open flow fixes for the beta ([#515](https://github.com/verdikt-sh/verdikt/issues/515)) ([edab7f0](https://github.com/verdikt-sh/verdikt/commit/edab7f09cc1022e732436ba4185d63a63eb99379))
+* **flow:** fix the last papercuts of the flow screens ([#577](https://github.com/verdikt-sh/verdikt/issues/577)) ([d62bc89](https://github.com/verdikt-sh/verdikt/commit/d62bc890c96e00d7d4d8e37073f8d6fc1e427d3a))
+* **flow:** Keep always lists the artifacts of the variants set aside ([#516](https://github.com/verdikt-sh/verdikt/issues/516)) ([e62cbb2](https://github.com/verdikt-sh/verdikt/commit/e62cbb2a362a7cdddd74b13d62038f177cbe167f))
+* **flow:** New flow and Change this flow start as many tasks as asked in one repo ([#496](https://github.com/verdikt-sh/verdikt/issues/496)) ([8b8b66a](https://github.com/verdikt-sh/verdikt/commit/8b8b66a5d40eaf13a7d914f598453a9edfe73131))
+* **flow:** Retry is refused on a step that ended well before a pause ([#543](https://github.com/verdikt-sh/verdikt/issues/543)) ([9c7da68](https://github.com/verdikt-sh/verdikt/commit/9c7da684661402f33639d831d65c9d2da160d636))
+* **flow:** Retry stays refused while git sets the lanes of a paused run aside ([#566](https://github.com/verdikt-sh/verdikt/issues/566)) ([55a482d](https://github.com/verdikt-sh/verdikt/commit/55a482da1d011a7453e3c87e856cbad5c6c09202))
+* **flow:** say what each step of a run waits for, took and ran in ([#508](https://github.com/verdikt-sh/verdikt/issues/508)) ([11a4e33](https://github.com/verdikt-sh/verdikt/commit/11a4e333e85273a8c676bf2d94fc8fa3b4faab7e))
+* **flows:** keep secret values out of storage and run approved content ([#510](https://github.com/verdikt-sh/verdikt/issues/510)) ([e34816f](https://github.com/verdikt-sh/verdikt/commit/e34816ff8dad841472b677b8aa3ed5ad0a9d4260))
+* **flow:** Skip is refused on a merge step whose conflict is not resolved ([#544](https://github.com/verdikt-sh/verdikt/issues/544)) ([060233a](https://github.com/verdikt-sh/verdikt/commit/060233a61e18a68a7c1eb15e2d3a55127c4646bc))
+* **flow:** Stop leaves no session on, and Retry waits for a failed variant to be set aside ([#541](https://github.com/verdikt-sh/verdikt/issues/541)) ([41570a0](https://github.com/verdikt-sh/verdikt/commit/41570a01dd01d1c510f5e4978bd40b7bf390ab2c))
+* **flow:** the flow pages say where a flow is written, run and changed ([#503](https://github.com/verdikt-sh/verdikt/issues/503)) ([595c6e6](https://github.com/verdikt-sh/verdikt/commit/595c6e6b8726b375e9ecac3057bf70e317d06476))
+* **flow:** the launch form checks every value before Launch and starts one run ([#493](https://github.com/verdikt-sh/verdikt/issues/493)) ([84f8cb5](https://github.com/verdikt-sh/verdikt/commit/84f8cb5f6c4d7be631c4c7156654fddcd0ce0191))
+* **flow:** the page follows the flow, and a run ends even after a quit ([#572](https://github.com/verdikt-sh/verdikt/issues/572)) ([68276d2](https://github.com/verdikt-sh/verdikt/commit/68276d24c0ddb94a0213c124d3dc4b2d60c0166f))
+* **flow:** the step-done marker counts only outside code ([#524](https://github.com/verdikt-sh/verdikt/issues/524)) ([c8b46d3](https://github.com/verdikt-sh/verdikt/commit/c8b46d329991fef26bcba81b95ffc08108213294))
+* **load:** the load leaves out what stopped, and the server copies blobs safely ([#527](https://github.com/verdikt-sh/verdikt/issues/527)) ([3e51fbd](https://github.com/verdikt-sh/verdikt/commit/3e51fbd8cae0a4445afb041a1b2c5f42c46c5098))
+* **logging:** the logs hide the secrets and addresses they still let through ([#523](https://github.com/verdikt-sh/verdikt/issues/523)) ([eeaa01d](https://github.com/verdikt-sh/verdikt/commit/eeaa01d00d32ebed4218e763232a7a37b7b51497))
+* **notification:** a comment already announced is never announced again ([#545](https://github.com/verdikt-sh/verdikt/issues/545)) ([cdd1f57](https://github.com/verdikt-sh/verdikt/commit/cdd1f57a9401ef80af873840f603b9a585a5f19c))
+* **notification:** a flow's notices have a switch, name the variant and clear once answered ([#495](https://github.com/verdikt-sh/verdikt/issues/495)) ([3ace511](https://github.com/verdikt-sh/verdikt/commit/3ace511e8544c0df5079d392d58989a18eef9d3e))
+* **process:** stop what a teardown leaves when the process table cannot be read ([#586](https://github.com/verdikt-sh/verdikt/issues/586)) ([8fa4491](https://github.com/verdikt-sh/verdikt/commit/8fa449165f44c1c89e474db8f1778b45bb76a6ad))
+* **process:** turning a task off stops every program it started ([#528](https://github.com/verdikt-sh/verdikt/issues/528)) ([c0b8b6f](https://github.com/verdikt-sh/verdikt/commit/c0b8b6fa53ab69eec4e8d2b2bedf0eadb07abc71))
+* **pty:** a sleep of the machine no longer counts as the pty process's silence ([#362](https://github.com/verdikt-sh/verdikt/issues/362)) ([fe7986f](https://github.com/verdikt-sh/verdikt/commit/fe7986f8e274e585446849dde4070239025064c4))
+* **server:** a new password reset link revokes the older ones ([#548](https://github.com/verdikt-sh/verdikt/issues/548)) ([0e200ea](https://github.com/verdikt-sh/verdikt/commit/0e200ead7c88d79531150eb264c684147bc0256a))
+* **server:** a proxy's not found reads as unreachable, and a refused rpc call logs as a warning ([#363](https://github.com/verdikt-sh/verdikt/issues/363)) ([db499e6](https://github.com/verdikt-sh/verdikt/commit/db499e6006355cf879dab8df3569a15facb3fa78))
+* **server:** an organisation keeps one member on a Mac ([#360](https://github.com/verdikt-sh/verdikt/issues/360)) ([7e08350](https://github.com/verdikt-sh/verdikt/commit/7e083504eaaf1fb04929c5f7c0fbf64e62abbd79))
+* **server:** harden request handling and release build ([#501](https://github.com/verdikt-sh/verdikt/issues/501)) ([1bc4699](https://github.com/verdikt-sh/verdikt/commit/1bc469945d4e8c8e22ee6b299f54f257c85c1ef7))
+* **session:** the late end of an old Claude leaves the new session alone ([#529](https://github.com/verdikt-sh/verdikt/issues/529)) ([9052bab](https://github.com/verdikt-sh/verdikt/commit/9052bab8d4558ff21434a1df98c39c2986113a72))
+* **sync:** a change refused as another member's is told in one warning and logged as an error ([#344](https://github.com/verdikt-sh/verdikt/issues/344)) ([9e2f4b3](https://github.com/verdikt-sh/verdikt/commit/9e2f4b3f3181d4b7edad250f05a201ac156aa9fe))
+* **sync:** a device restored from a backup loses no write ([#542](https://github.com/verdikt-sh/verdikt/issues/542)) ([393f00e](https://github.com/verdikt-sh/verdikt/commit/393f00e0ae48cc4dbeb7ce2dd58e28f1c9ab318a))
+* **sync:** no write is lost or kept under an organisation that was left ([#530](https://github.com/verdikt-sh/verdikt/issues/530)) ([bc51fe4](https://github.com/verdikt-sh/verdikt/commit/bc51fe4f22522a1da7acff80319a0907b3fd5279))
+* **sync:** the outbox sends only the writes of the member signed in ([#342](https://github.com/verdikt-sh/verdikt/issues/342)) ([57a5546](https://github.com/verdikt-sh/verdikt/commit/57a55467de6b58afcd4f23c14118c14ac22852bc))
+* **task:** thousands of tasks are saved and their runs read past the limits ([#564](https://github.com/verdikt-sh/verdikt/issues/564)) ([7cbe5fd](https://github.com/verdikt-sh/verdikt/commit/7cbe5fd599c4afaf2e7586e0097d22fc798a3322))
+
+
+### Performance Improvements
+
+* **board:** scrolling stays smooth with activity lines on the cards ([#559](https://github.com/verdikt-sh/verdikt/issues/559)) ([821812f](https://github.com/verdikt-sh/verdikt/commit/821812f8e4c55b462e9f536e3c4c10f0a20ea4ef))
+* **core:** a set is read in one call instead of one per item ([#561](https://github.com/verdikt-sh/verdikt/issues/561)) ([eb7bb5d](https://github.com/verdikt-sh/verdikt/commit/eb7bb5de185374ca66f48c5b0db5de29c6420939))
+* **host:** a start with many tasks serves the window at once ([#568](https://github.com/verdikt-sh/verdikt/issues/568)) ([0e81ffd](https://github.com/verdikt-sh/verdikt/commit/0e81ffdd503e4b49910f18432d7cd0228fe5be45))
+* **host:** the start reads all the tasks in a few queries ([#560](https://github.com/verdikt-sh/verdikt/issues/560)) ([ff198e6](https://github.com/verdikt-sh/verdikt/commit/ff198e664aa2e3ebc81ecab31d50d3c2acf2d26a))
+* **web:** a slow action holds nothing else back, and long lists mount only what shows ([#562](https://github.com/verdikt-sh/verdikt/issues/562)) ([0d56c0a](https://github.com/verdikt-sh/verdikt/commit/0d56c0af498e782a3b34d8fe06548fa27a137c8a))
+* **web:** load a fifth less JavaScript before the first screen ([#557](https://github.com/verdikt-sh/verdikt/issues/557)) ([4f6ced7](https://github.com/verdikt-sh/verdikt/commit/4f6ced72f0c7544e22eb5b293cbe0f6382138669))
+
 ## [0.8.0](https://github.com/verdikt-sh/verdikt/compare/v0.7.0...v0.8.0) (2026-12-15)
 
 
