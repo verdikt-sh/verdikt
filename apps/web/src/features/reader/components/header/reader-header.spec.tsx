@@ -62,9 +62,9 @@ describe("ReaderHeader", () => {
     );
 
     expect(screen.getByTitle("Last written")).toHaveClass(
-      "@max-[600px]:hidden",
+      "@max-[500px]:hidden",
     );
-    expect(shownAt("min-w-0 @max-[460px]:hidden")).toHaveTextContent("plan.md");
+    expect(shownAt("min-w-0 @max-[400px]:hidden")).toHaveTextContent("plan.md");
   });
 
   it("shows the path, its age at every width and the view switch", () => {

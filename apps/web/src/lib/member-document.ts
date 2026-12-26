@@ -1,8 +1,17 @@
-import type { Document, MemberDocument } from "@repo/sdk";
+import type { Document, MemberDocument, TaskRun } from "@repo/sdk";
+import { filedDocumentIn } from "@repo/sdk/variant-path";
 
+import {
+  type VersionedDocument,
+  versionedDocumentsOf,
+} from "~/lib/document-versions";
 import { pathInTaskFolder } from "~/lib/task-folder";
 
 const INITIAL_PROMPT = "task.md";
+
+const NO_RUNS: readonly TaskRun[] = [];
+
+const NO_VARIANT_DOCUMENTS: readonly Document[] = [];
 
 function isInitialPrompt(path: string): boolean {
   return path === INITIAL_PROMPT || pathInTaskFolder(path) === INITIAL_PROMPT;
@@ -14,14 +23,16 @@ function nameOf(path: string): string {
 
 function toDocument(document: MemberDocument): Document {
   const name = nameOf(document.path);
+  const inFolder = pathInTaskFolder(document.path) ?? "";
   return {
-    name,
+    name: filedDocumentIn(inFolder) === null ? name : inFolder,
     path: document.path,
     kind: document.kind,
     title: document.title ?? name,
     excerpt: document.excerpt ?? "",
     modifiedAt: document.updatedAt,
     initialPrompt: isInitialPrompt(document.path),
+    fingerprint: null,
   };
 }
 
@@ -42,6 +53,17 @@ export function openCommentsOf(
   return new Map(
     documents.map((document) => [document.path, document.openComments]),
   );
+}
+
+export function memberDocumentsOf(
+  documents: readonly MemberDocument[],
+): VersionedDocument[] {
+  return versionedDocumentsOf({
+    documents: toDocuments(documents),
+    variantDocuments: NO_VARIANT_DOCUMENTS,
+    runs: NO_RUNS,
+    openComments: openCommentsOf(documents),
+  });
 }
 
 export function firstNameOf(name: string): string {

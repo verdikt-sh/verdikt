@@ -4,6 +4,22 @@ export const VARIANT_START_FOLDER = "start";
 
 const RUNS = `${VARIANT_RUNS_FOLDER}/`;
 
+const FILED_FOLDER = "variants";
+
+export const FIRST_RUN = "r1";
+
+const LATER_RUN = "@";
+
+const NUMBERED = /-\d+(?=(?:\.[^.]+)?$)/u;
+
+const FILED_VARIANT = /^(?<slug>[^@]+)@(?<key>r\d+)$/u;
+
+export interface FiledDocument {
+  key: string | null;
+  slug: string;
+  file: string;
+}
+
 export interface VariantStepDir {
   key: string;
   folder: string;
@@ -87,4 +103,25 @@ export function isVariantDir(path: string): boolean {
 export function withVariant(path: string, slug: string): string | null {
   const place = variantPathOf(path);
   return place === null ? null : `${place.step}/${slug}/${place.file ?? ""}`;
+}
+
+export function variantDocumentsOf({
+  key,
+  slug,
+}: Pick<VariantDir, "key" | "slug">): string {
+  const variant = key === FIRST_RUN ? slug : `${slug}${LATER_RUN}${key}`;
+  return `${FILED_FOLDER}/${variant}`;
+}
+
+export function withoutNumber(file: string): string {
+  return file.replace(NUMBERED, "");
+}
+
+export function filedDocumentIn(name: string): FiledDocument | null {
+  const [folder, variant = "", file = "", ...rest] = name.split("/");
+  if (folder !== FILED_FOLDER || variant === "" || file === "") return null;
+  if (rest.length > 0) return null;
+  const { slug = variant, key = null } =
+    FILED_VARIANT.exec(variant)?.groups ?? {};
+  return { key, slug, file };
 }

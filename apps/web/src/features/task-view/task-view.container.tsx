@@ -5,15 +5,13 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import {
-  useOpenCommentCounts,
-  useUnreadCommentsByPath,
-} from "~/api/comment.queries";
+import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
+import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
@@ -109,9 +107,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   ).data;
   const unreadComments = useUnreadCommentsByPath(taskId);
   const notShared = useNotShared(taskId);
-  const openComments = useOpenCommentCounts(taskId, {
-    enabled: task !== null && !pickedUp,
-  });
+  const documents = useVersionedDocuments(
+    task === null || pickedUp ? null : taskId,
+  );
   const runs = useTaskRuns([taskId]);
   const runAsked = useSearch({
     from: "/_app/tasks/$taskId/",
@@ -243,13 +241,12 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 ) : (
                   <DocumentList
                     layoutFrom="/tasks/$taskId/"
-                    documents={documentList.data ?? null}
+                    documents={documents}
                     failed={documentList.isError}
                     view={view}
                     scrollParent={scroll}
                     taskTitle={task.title}
                     readAt={new Date(documentList.dataUpdatedAt)}
-                    openComments={openComments}
                     unreadComments={unreadComments}
                     notShared={notShared}
                   />

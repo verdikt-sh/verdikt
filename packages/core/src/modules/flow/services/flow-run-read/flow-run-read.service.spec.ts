@@ -338,6 +338,29 @@ describe("FlowRunReadService", () => {
     ).resolves.toBeNull();
   });
 
+  it("gives the folder of each variant of a task once, not chosen yet while the run plays", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+
+    await vi.waitFor(async () => {
+      await expect(reads.variantFolders(TASK_ID)).resolves.toEqual(
+        ["careful", "terse"].map((slug) => ({
+          dir: `.verdikt/runs/r1/try/${slug}`,
+          kept: null,
+          over: false,
+        })),
+      );
+    });
+    await expect(
+      reads.variantFolders("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+    ).resolves.toEqual([]);
+  });
+
   it("names the variant a step of a child run plays in", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "each", text: EACH },

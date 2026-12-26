@@ -8,9 +8,9 @@ export function NotSharedBanner({
   name,
 }: {
   taskId: string;
-  name: string;
+  name: string | null;
 }) {
-  const text = useNotShared(taskId).get(name) ?? null;
+  const text = useNotShared(taskId).get(name ?? "") ?? null;
   return text === null ? null : (
     <Banner
       tone="muted"

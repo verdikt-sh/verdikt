@@ -7,8 +7,23 @@ import {
 } from "@repo/core/modules/document/domain/document/document.exceptions";
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { isTaskDocument } from "@repo/server-contract/document-path";
+import { VariantService } from "@repo/core/modules/variant/variant.service";
+import {
+  type TaskFileDeletion,
+  WorktreeService,
+} from "@repo/core/modules/worktree/worktree.service";
+import {
+  isTaskDocument,
+  isTaskFolderName,
+} from "@repo/server-contract/document-path";
+
+const NOT_DELETABLE =
+  "only a document of the task folder, other than the initial prompt, or of a variant once the choice is made, can be deleted";
+
+interface Deletable {
+  inVariants: string[];
+  inTaskFolder: string[];
+}
 
 @CommandHandler(DeleteDocumentCommand)
 @Injectable()
@@ -16,46 +31,62 @@ export class DeleteDocumentCommandHandler implements ICommandHandler<DeleteDocum
   public constructor(
     private readonly worktrees: WorktreeService,
     private readonly tasks: TaskService,
+    private readonly variants: VariantService,
     private readonly signals: TaskFolderSignalService,
   ) {}
 
-  public async execute({ props }: DeleteDocumentCommand): Promise<void> {
-    const name = await this.deletableName(props.taskId, props.path);
-    const deletion =
-      name === null
-        ? "refused"
-        : await this.worktrees.deleteTaskFile(props.taskId, name);
-    switch (deletion) {
-      case "refused":
-        throw new DocumentNotDeletableException(
-          "only a document of the task folder, other than the initial prompt, can be deleted",
-        );
-      case "read-only":
-        throw new TaskFolderReadOnlyException(
-          "the task folder is read-only, so the document was not deleted",
-        );
-      case "deleted":
-        await this.signals.rescan(props.taskId);
-        return;
-      case "missing":
-        return;
+  public async execute({
+    props: { taskId, paths },
+  }: DeleteDocumentCommand): Promise<void> {
+    const deletable = await this.deletableOf(taskId, paths);
+    if (deletable === null) {
+      throw new DocumentNotDeletableException(NOT_DELETABLE);
+    }
+    const deletions: TaskFileDeletion[] = [];
+    for (const name of deletable.inTaskFolder) {
+      deletions.push(await this.worktrees.deleteTaskFile(taskId, name));
+    }
+    deletions.push(
+      ...(await this.variants.deleteDocuments(taskId, deletable.inVariants)),
+    );
+    if (deletions.includes("deleted")) {
+      await this.signals.rescan(taskId);
+    }
+    if (deletions.includes("refused")) {
+      throw new DocumentNotDeletableException(NOT_DELETABLE);
+    }
+    if (deletions.includes("read-only")) {
+      throw new TaskFolderReadOnlyException(
+        "the task folder is read-only, so the document was not deleted",
+      );
     }
   }
 
-  private async deletableName(
+  private async deletableOf(
     taskId: string,
-    path: string,
-  ): Promise<string | null> {
-    const file = this.worktrees.taskFolderFileOf(path);
-    if (file === null || !isTaskDocument(file.name)) {
-      return null;
-    }
-    const [folder, pickedUp] = await Promise.all([
+    paths: readonly string[],
+  ): Promise<Deletable | null> {
+    const [folder, pickedUp, deletable] = await Promise.all([
       this.worktrees.taskFolderOf(taskId),
       this.tasks.isPickedUp(taskId),
+      this.variants.deletableAmong(taskId, paths),
     ]);
-    return !pickedUp && folder === path.slice(0, path.lastIndexOf("/"))
-      ? file.name
+    if (pickedUp || folder === null) {
+      return null;
+    }
+    const inVariants = paths.filter((path) => deletable.has(path));
+    const inTaskFolder = paths.flatMap((path) => {
+      const name = path.startsWith(`${folder}/`)
+        ? path.slice(folder.length + 1)
+        : "";
+      return isTaskFolderName(name) &&
+        isTaskDocument(name) &&
+        (name.includes("/") || !this.worktrees.isInitialPrompt(name))
+        ? [name]
+        : [];
+    });
+    return inVariants.length + inTaskFolder.length === paths.length
+      ? { inVariants, inTaskFolder }
       : null;
   }
 }

@@ -149,7 +149,13 @@ function ask(task: Task): void {
 beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.documents.mockResolvedValue({
-    documents: [{ path: "a.md" }, { path: "b.md" }, { path: "c.md" }],
+    documents: [
+      { name: "a.md", path: "a.md" },
+      { name: "b.md", path: "b.md" },
+      { name: "variants/careful/b.md", path: "variants/careful/b.md" },
+      { name: "c.md", path: "c.md" },
+    ],
+    variantDocuments: [],
   });
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.archiveSettled.mockResolvedValue({ outcome: "done" });

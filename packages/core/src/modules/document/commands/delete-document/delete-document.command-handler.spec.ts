@@ -4,12 +4,14 @@ import {
   DocumentNotDeletableException,
 } from "@repo/core/modules/document/domain/document/document.exceptions";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootDocuments,
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
+import { inMemoryDiskOf } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = documentTaskId(1);
@@ -21,8 +23,16 @@ const WRITTEN_AT = new Date("2026-11-01T08:00:00.000Z");
 describe("DeleteDocumentCommandHandler", () => {
   let bed: DocumentBed;
 
+  function deleteDocuments(...paths: string[]): Promise<void> {
+    return bed.commands.execute(
+      new DeleteDocumentCommand({ taskId: TASK_ID, paths }),
+    );
+  }
+
   function deleteDocument(path: string, taskId = TASK_ID): Promise<void> {
-    return bed.commands.execute(new DeleteDocumentCommand({ taskId, path }));
+    return bed.commands.execute(
+      new DeleteDocumentCommand({ taskId, paths: [path] }),
+    );
   }
 
   async function listedPaths(taskId = TASK_ID): Promise<string[]> {
@@ -117,6 +127,69 @@ describe("DeleteDocumentCommandHandler", () => {
     expect(bed.disk.files.has(`${bed.worktreeOf(SLUG)}/docs/plan.md`)).toBe(
       true,
     );
+  });
+
+  describe("a version of a document", () => {
+    const DIR = ".verdikt/runs/r1/try/terse";
+    const FILED = `${FOLDER}/variants/terse/draft.md`;
+    let variantDisk: ReturnType<typeof inMemoryDiskOf>;
+
+    function choose(kept: "not-kept" | null, over = false): void {
+      vi.spyOn(
+        bed.module.get(FlowService, { strict: false }),
+        "variantFolders",
+      ).mockResolvedValue([{ dir: DIR, kept, over }]);
+    }
+
+    beforeEach(() => {
+      variantDisk = inMemoryDiskOf(bed);
+      variantDisk.put(`${bed.worktreeOf(SLUG)}/${DIR}/draft.md`, "# Terse");
+      variantDisk.put(`${bed.worktreeOf(SLUG)}/${DIR}/files/a.md`, "# Work");
+      write(`${bed.taskFolderOf(SLUG)}/variants/terse/draft.md`);
+    });
+
+    it("deletes every file of a variant's version, and leaves the one in the worktree", async () => {
+      choose("not-kept");
+
+      await deleteDocuments(FILED, `${DIR}/draft.md`);
+
+      await expect(listedPaths()).resolves.toEqual([
+        `${FOLDER}/draft.md`,
+        `${FOLDER}/page.html`,
+        `${FOLDER}/task.md`,
+      ]);
+      expect(variantDisk.pathsUnder(`${bed.worktreeOf(SLUG)}/${DIR}`)).toEqual([
+        "files/a.md",
+      ]);
+    });
+
+    it("deletes nothing while the choice waits, since it reads what the variant wrote", async () => {
+      choose(null);
+
+      await expect(
+        deleteDocuments(FILED, `${DIR}/draft.md`),
+      ).rejects.toBeInstanceOf(DocumentNotDeletableException);
+      await expect(listedPaths()).resolves.toContain(FILED);
+
+      choose(null, true);
+      await deleteDocuments(FILED, `${DIR}/draft.md`);
+      await expect(listedPaths()).resolves.not.toContain(FILED);
+    });
+
+    it("refuses what is no document of a variant", async () => {
+      choose("not-kept");
+
+      for (const path of [
+        `${DIR}/files/a.md`,
+        `${DIR}/../../../draft.md`,
+        ".verdikt/runs/r1/try/start/draft.md",
+        ".verdikt/runs/r2/try/terse/draft.md",
+      ]) {
+        await expect(deleteDocument(path)).rejects.toBeInstanceOf(
+          DocumentNotDeletableException,
+        );
+      }
+    });
   });
 
   it("refuses a document of a picked up task, a copy of another member's", async () => {

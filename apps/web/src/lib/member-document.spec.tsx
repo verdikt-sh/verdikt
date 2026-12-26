@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   firstNameOf,
+  memberDocumentsOf,
   openCommentsOf,
   toDocuments,
 } from "~/lib/member-document";
@@ -43,6 +44,7 @@ describe("toDocuments", () => {
         excerpt: "Two phases.",
         modifiedAt: "2026-11-23T08:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
     ]);
   });
@@ -104,6 +106,29 @@ describe("toDocuments", () => {
         memberDocument(".verdikt/tasks/sso/notes/task.md"),
       ]).map(({ initialPrompt }) => initialPrompt),
     ).toEqual([false, false]);
+  });
+});
+
+describe("memberDocumentsOf", () => {
+  it("gives a document of several variants one row, told by its folders", () => {
+    const folder = ".verdikt/tasks/sso";
+    const [plan, ...others] = memberDocumentsOf([
+      memberDocument(`${folder}/variants/careful/plan.md`, { openComments: 1 }),
+      memberDocument(`${folder}/plan.md`),
+    ]);
+
+    expect(others).toEqual([]);
+    expect(plan?.name).toBe("plan.md");
+    expect(
+      plan?.versions.map(({ path, label, openComments }) => [
+        path,
+        label,
+        openComments,
+      ]),
+    ).toEqual([
+      [`${folder}/plan.md`, "Current", 0],
+      [`${folder}/variants/careful/plan.md`, "Run 1 · careful", 1],
+    ]);
   });
 });
 

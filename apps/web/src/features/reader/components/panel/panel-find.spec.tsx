@@ -51,7 +51,7 @@ vi.mock("~/lib/host", async () => {
       preference: { get: () => Promise.resolve(preferencesShowing(null)) },
       document: {
         sharing: () => Promise.resolve({ items: [] }),
-        list: () => Promise.resolve({ documents: [] }),
+        list: () => Promise.resolve({ variantDocuments: [], documents: [] }),
         readFile: ({ path }: ReadInput) => Promise.resolve(fileRead(path)),
         listFiles: () =>
           Promise.resolve({ files: [], truncated: false, next: 1 }),

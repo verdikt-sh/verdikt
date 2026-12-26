@@ -54,7 +54,7 @@ import {
   type VariantBed,
   variantPlaceOf,
 } from "@repo/core/test-utils/variant-testing";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDocumentsOf } from "@repo/sdk/variant-path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const BRIEF = variantPlaceOf("brief");
@@ -432,10 +432,14 @@ describe("LaneMergeService", () => {
     expect(variants.disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
     expect(variants.disk.read(`${documents}/notes.md`)).toBe("notes\n");
     expect(
-      variants.disk.read(`${documents}/${variantDocumentsOf("terse")}/plan.md`),
+      variants.disk.read(
+        `${documents}/${variantDocumentsOf({ key: "r1", slug: "terse" })}/plan.md`,
+      ),
     ).toBe("terse plan\n");
     expect(
-      variants.disk.read(`${documents}/${variantDocumentsOf("brief")}/plan.md`),
+      variants.disk.read(
+        `${documents}/${variantDocumentsOf({ key: "r1", slug: "brief" })}/plan.md`,
+      ),
     ).toBeNull();
     expect(variants.disk.read(`${variants.worktree}/state.json`)).toBe("{}\n");
   });

@@ -11,6 +11,7 @@ import {
   withTabMoved,
   withTabNumbered,
   withTabSwapped,
+  withVersionGone,
   withView,
 } from "~/features/reader/lib/tab-moves";
 import type { TabPlace } from "~/lib/panel-search";
@@ -269,5 +270,32 @@ it("reopens the changes of a variant in the place of the ones of its step", () =
   ).toMatchObject({
     tabs: [`${step}/careful/`, "a.md"],
     doc: `${step}/careful/`,
+  });
+});
+
+describe("withVersionGone", () => {
+  it("shows the next version in the place of the one deleted, or closes its tab", () => {
+    const files = ["b.md", "b-original.md"];
+    expect(withVersionGone(SHOWN, { files, next: "b2.md" })).toMatchObject({
+      tabs: ["a.md", "b2.md", "c.md"],
+      doc: "b2.md",
+    });
+    expect(withVersionGone(SHOWN, { files, next: null })).toMatchObject({
+      tabs: ["a.md", "c.md"],
+      doc: "c.md",
+    });
+  });
+
+  it("stays on the tab shown when the version deleted was in another", () => {
+    expect(withVersionGone(SHOWN, { files: ["a.md"], next: "a2.md" })).toEqual({
+      ...SHOWN,
+      tabs: ["a2.md", "b.md", "c.md"],
+    });
+  });
+
+  it("opens nothing when no tab holds the version", () => {
+    expect(withVersionGone(SHOWN, { files: ["z.md"], next: "y.md" })).toBe(
+      SHOWN,
+    );
   });
 });

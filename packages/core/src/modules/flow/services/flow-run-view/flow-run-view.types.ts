@@ -249,6 +249,12 @@ export interface RunVariantView {
   worktree: string | null;
 }
 
+export interface VariantFolderView {
+  dir: string;
+  kept: RunVariantView["kept"];
+  over: boolean;
+}
+
 export interface SubStepView {
   seq: number;
   stepId: string;

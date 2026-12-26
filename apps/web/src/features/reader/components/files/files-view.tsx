@@ -1,4 +1,3 @@
-import type { Document } from "@repo/sdk";
 import { useId, useState } from "react";
 
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -19,21 +18,22 @@ import { SearchField } from "~/features/reader/components/files/search-field";
 import type { DocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import {
   type FileOption,
+  isOpen,
   optionId,
-  type TaskFile,
+  taskFilesOf,
   useFileSearch,
 } from "~/features/reader/hooks/use-file-search";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import { useOpenInEditor } from "~/hooks/use-open-path";
-import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/count";
+import type { VersionedDocument } from "~/lib/document-versions";
 import { MESSAGES } from "~/lib/messages";
 
 type FilesViewProps = {
   taskId: string;
   worktreePath: string | null;
-  documents: readonly Document[] | null;
+  documents: readonly VersionedDocument[] | null;
   failed: boolean;
   openTabs: readonly string[];
   readAt: Date;
@@ -57,30 +57,12 @@ type RowsProps = {
 
 const ROW_HEIGHT = 32;
 
-const NO_TASK_FILES: readonly TaskFile[] = [];
-
 function rowKey(file: FileOption): string {
   return file.path;
 }
 
 function rowHeight(): number {
   return ROW_HEIGHT;
-}
-
-function taskFilesOf(
-  {
-    worktreePath,
-    documents,
-  }: Pick<FilesViewProps, "worktreePath" | "documents">,
-  readAt: Date,
-): readonly TaskFile[] {
-  if (worktreePath === null || documents === null) return NO_TASK_FILES;
-  return documents.map((document) => ({
-    path: document.path,
-    name: document.name,
-    kind: document.kind,
-    age: formatAge(new Date(document.modifiedAt), readAt),
-  }));
 }
 
 function TaskDocuments({
@@ -110,7 +92,7 @@ function TaskDocuments({
         const row = (
           <FileRow
             file={file}
-            open={openTabs.includes(file.path)}
+            open={isOpen(file, openTabs)}
             editorName={editorName}
             onOpen={onOpen}
             onOpened={onOpened}
@@ -175,7 +157,10 @@ export function FilesView({
     openFile({ path: file.path, target: file.target });
     opened();
   };
-  const taskFiles = taskFilesOf({ worktreePath, documents }, readAt);
+  const taskFiles = taskFilesOf(
+    worktreePath === null ? [] : (documents ?? []),
+    readAt,
+  );
   const search = useFileSearch({
     listId,
     documents: taskFiles,

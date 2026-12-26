@@ -1,4 +1,4 @@
-import type { DocumentList } from "@repo/sdk";
+import type { Document, DocumentList } from "@repo/sdk";
 import {
   type QueryClient,
   useMutation,
@@ -9,60 +9,80 @@ import { orpc } from "~/lib/host";
 import { documentListQuery } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
-type DeleteOutcome = {
-  onDeleted: (path: string) => void;
-  onFailed: (path: string, error: unknown) => void;
+export type DeletedVersion = {
+  name: string;
+  files: readonly string[];
+  next: string | null;
 };
 
-function withoutDocument(list: DocumentList, path: string): DocumentList {
+type DeleteOutcome = {
+  onDeleted: (version: DeletedVersion) => void;
+  onFailed: (version: DeletedVersion, error: unknown) => void;
+};
+
+const LISTS = ["documents", "variantDocuments"] as const;
+
+function changed(
+  change: (key: (typeof LISTS)[number]) => Document[],
+): DocumentList {
+  const [documents, variantDocuments] = LISTS;
   return {
-    ...list,
-    documents: list.documents.filter((document) => document.path !== path),
+    documents: change(documents),
+    variantDocuments: change(variantDocuments),
   };
 }
 
-function withDocumentBack(
+function withoutVersion(
   list: DocumentList,
-  { input, before }: { input: string; before: DocumentList },
+  { files }: DeletedVersion,
 ): DocumentList {
-  const index = before.documents.findIndex(
-    (document) => document.path === input,
+  return changed((key) =>
+    list[key].filter(({ path }) => !files.includes(path)),
   );
-  const was = before.documents[index];
-  if (
-    was === undefined ||
-    list.documents.some((document) => document.path === input)
-  ) {
-    return list;
-  }
-  return { ...list, documents: list.documents.toSpliced(index, 0, was) };
+}
+
+function withVersionBack(
+  list: DocumentList,
+  { input, before }: { input: DeletedVersion; before: DocumentList },
+): DocumentList {
+  return changed((key) =>
+    before[key].reduce<Document[]>(
+      (documents, was, index) =>
+        input.files.includes(was.path) &&
+        documents.every(({ path }) => path !== was.path)
+          ? documents.toSpliced(index, 0, was)
+          : documents,
+      list[key],
+    ),
+  );
 }
 
 function deleteWrite(queryClient: QueryClient, taskId: string) {
   return optimisticMutation(queryClient, {
     queryKey: documentListQuery(taskId).queryKey,
     mutationKey: ["document", "delete", taskId],
-    call: (path: string) => orpc.document.delete.call({ taskId, path }),
-    apply: withoutDocument,
-    revert: withDocumentBack,
+    call: ({ files }: DeletedVersion) =>
+      orpc.document.delete.call({ taskId, paths: [...files] }),
+    apply: withoutVersion,
+    revert: withVersionBack,
   });
 }
 
 export function useDocumentDelete(
   taskId: string,
   { onDeleted, onFailed }: DeleteOutcome,
-): (path: string) => void {
+): (version: DeletedVersion) => void {
   const queryClient = useQueryClient();
   const { mutate } = useMutation({
     ...deleteWrite(queryClient, taskId),
-    onSuccess: (_output: unknown, path: string) => {
-      onDeleted(path);
+    onSuccess: (_output: unknown, version: DeletedVersion) => {
+      onDeleted(version);
     },
-    onError: (error: unknown, path: string) => {
-      onFailed(path, error);
+    onError: (error: unknown, version: DeletedVersion) => {
+      onFailed(version, error);
     },
   });
-  return (path) => {
-    mutate(path);
+  return (version) => {
+    mutate(version);
   };
 }

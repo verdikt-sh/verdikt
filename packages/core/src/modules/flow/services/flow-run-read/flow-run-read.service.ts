@@ -5,7 +5,11 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
-import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
+import {
+  OVER_RUN_STATUSES,
+  type RunStatus,
+  type StepTarget,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
@@ -25,7 +29,10 @@ import type {
   StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
+  VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+
+const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
 function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
   const step = run.path().snapshotStep(seq);
@@ -63,6 +70,24 @@ export class FlowRunReadService {
     const children = await this.runs.childrenOf(runs.map(({ id }) => id));
     const lanes = await this.laneViews.ofTasks(taskIds);
     return runs.map((run) => this.views.node(run, { runs, children, lanes }));
+  }
+
+  public async variantFolders(taskId: string): Promise<VariantFolderView[]> {
+    const folders = new Map<string, VariantFolderView>();
+    for (const { status, steps } of await this.taskRuns([taskId])) {
+      const played = steps.flatMap((step) => [
+        step,
+        ...(step.sub?.steps ?? []),
+      ]);
+      for (const { dir, kept } of played.flatMap(
+        ({ variants }) => variants ?? [],
+      )) {
+        if (dir !== null) {
+          folders.set(dir, { dir, kept, over: OVER.has(status) });
+        }
+      }
+    }
+    return [...folders.values()];
   }
 
   public async openAsks(taskId: string): Promise<OpenAskView[]> {

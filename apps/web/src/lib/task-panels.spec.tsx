@@ -521,3 +521,16 @@ describe("a link waiting for its task", () => {
     expect(memory.takeArrival(ONE)).toBeNull();
   });
 });
+
+it("keeps one tab for a document, whichever of its versions is asked", () => {
+  const filed = ".verdikt/tasks/fix/variants/careful/plan.md";
+  const written = ".verdikt/runs/r1/try/terse/plan.md";
+
+  const shown = memory.withTab(
+    { tabs: ["plan.md", written, "b.md"], doc: "b.md" },
+    { path: filed },
+  );
+
+  expect(shown.tabs).toEqual(["plan.md", filed, "b.md"]);
+  expect(shown.doc).toBe(filed);
+});

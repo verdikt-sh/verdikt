@@ -144,10 +144,6 @@ export function isTaskDocument(path: string): boolean {
 
 export const VARIANTS_FOLDER = "variants";
 
-export function variantDocumentsOf(slug: string): string {
-  return `${VARIANTS_FOLDER}/${slug}`;
-}
-
 export function isTaskFolderName(name: string): boolean {
   const segments = name.split("/");
   if (segments.length === 1) {

@@ -59,6 +59,7 @@ function document(name: string): Document {
     excerpt: "",
     modifiedAt: "2026-11-15T09:00:00.000Z",
     initialPrompt: false,
+    fingerprint: null,
   };
 }
 
