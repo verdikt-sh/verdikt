@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
-  type BlobStoreKind,
   type CompatibilityOverride,
   type ReleaseChannel,
   type CoreEnvironmentKey,
@@ -17,6 +16,10 @@ import {
 } from "@repo/core/modules/config/config.config";
 
 const BYTES_PER_GIGABYTE = 1_000_000_000;
+
+function rawSetting(config: ConfigService, name: string): unknown {
+  return config.get(name);
+}
 
 @Injectable()
 export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
@@ -108,18 +111,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return this.get("VERDIKT_FAKE_TEAM", { infer: true }) ?? null;
   }
 
-  public getBlobStore(): BlobStoreKind {
-    return this.get("VERDIKT_BLOB_STORE", { infer: true }) ?? "disk";
-  }
-
-  public getGcsBucket(): string {
-    return this.readRequired("VERDIKT_GCS_BUCKET");
-  }
-
-  public getBlobDir(): string {
-    return (
-      this.get("VERDIKT_BLOB_DIR", { infer: true }) ?? "/var/lib/verdikt/blobs"
-    );
+  public findSetting(name: string): string | null {
+    const raw = rawSetting(this, name);
+    const value = typeof raw === "string" ? raw.trim() : "";
+    return value === "" ? null : value;
   }
 
   public getConversationsMaxBytes(): number {
@@ -177,9 +172,7 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
   }
 
   private readOptional(key: CoreEnvironmentKey): string | null {
-    const raw: unknown = this.get(key, { infer: true });
-    const value = typeof raw === "string" ? raw.trim() : "";
-    return value === "" ? null : value;
+    return this.findSetting(key);
   }
 
   private readRequired(key: CoreEnvironmentKey): string {

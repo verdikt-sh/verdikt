@@ -1,22 +1,10 @@
-import { once } from "node:events";
-import { createServer } from "node:net";
-
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { assertBuilt, BuiltServer } from "./built-server";
+import { assertBuilt, BuiltServer, freePort } from "./built-server";
 
 const BUCKET = "northwind-blobs";
-
-async function freePort(): Promise<number> {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const address = probe.address();
-  probe.close();
-  await once(probe, "close");
-  return (address as { port: number }).port;
-}
 
 describe("a built server that keeps its blobs in a bucket and has no key file where it was told", () => {
   let container: StartedPostgreSqlContainer;

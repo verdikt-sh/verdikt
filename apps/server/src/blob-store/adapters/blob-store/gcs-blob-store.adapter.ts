@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
-
 import { GoogleAuth } from "google-auth-library";
 import { z } from "zod";
 
@@ -9,6 +6,17 @@ import type {
   BlobStoreCapacity,
   BlobStorePort,
 } from "./blob-store.port";
+import { blobKeysIn, checkWritable, deleteEach } from "./bucket-blobs";
+import {
+  answerOf,
+  before,
+  type BucketAnswer,
+  BucketCalls,
+  type BucketRequest,
+  DEADLINE_MS,
+  isTemporaryStatus,
+  shortened,
+} from "./bucket-calls";
 
 const GOOGLE_ENDPOINT = "https://storage.googleapis.com";
 
@@ -20,27 +28,9 @@ const NOT_FOUND = 404;
 
 const ALREADY_KEPT = 412;
 
-const REQUEST_TIMEOUT = 408;
-
-const TOO_MANY_REQUESTS = 429;
-
-const SERVER_ERROR = 500;
-
 const MISSING_BUCKET = "The specified bucket does not exist.";
 
-const DEADLINE_MS = 8000;
-
-const RETRY_DELAY_MS = 250;
-
-const MAX_ATTEMPTS = 3;
-
-const MAX_ERROR_LENGTH = 500;
-
-const DELETES_AT_ONCE = 10;
-
 const LIST_PAGE_SIZE = 1000;
-
-const PROBE_PREFIX = ".probe-";
 
 const googleErrorSchema = z.object({
   error: z.object({ message: z.string() }),
@@ -61,33 +51,16 @@ export interface GcsBlobStoreOptions {
 }
 
 interface GcsRequest {
-  intent: "read" | "write to";
+  intent: BucketRequest["intent"];
   method: "GET" | "POST" | "DELETE";
   path: string;
   body: Uint8Array | null;
   expects: number | null;
 }
 
-interface GcsAnswer {
-  ok: boolean;
-  status: number;
-  statusText: string;
-  bytes: Uint8Array;
-}
-
 interface GcsCall {
   token: string;
   deadline: AbortSignal;
-}
-
-type AwaitedStep = "access token" | "answer from the bucket";
-
-function isTemporary(status: number): boolean {
-  return (
-    status === REQUEST_TIMEOUT ||
-    status === TOO_MANY_REQUESTS ||
-    status >= SERVER_ERROR
-  );
 }
 
 function messageIn(body: string): string {
@@ -98,46 +71,20 @@ function messageIn(body: string): string {
   }
 }
 
-function errorTextOf({ bytes, statusText }: GcsAnswer): string {
+function errorTextOf({ bytes, statusText }: BucketAnswer): string {
   const body = new TextDecoder().decode(bytes);
-  return (messageIn(body).trim() || statusText).slice(0, MAX_ERROR_LENGTH);
+  return shortened(messageIn(body).trim() || statusText);
 }
 
-function refusalIn(answer: GcsAnswer): string {
+function refusalIn(answer: BucketAnswer): string {
   return `${String(answer.status)} ${errorTextOf(answer)}`;
 }
 
-function isExpected(answer: GcsAnswer, expects: number | null): boolean {
+function isExpected(answer: BucketAnswer, expects: number | null): boolean {
   return (
     answer.ok ||
     (answer.status === expects && errorTextOf(answer) !== MISSING_BUCKET)
   );
-}
-
-function reasonOf(error: unknown): string {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const reason =
-    error.message === "" && "code" in error
-      ? String(error.code)
-      : error.message;
-  return error.cause === undefined
-    ? reason
-    : `${reason}: ${reasonOf(error.cause)}`;
-}
-
-function before<T>(deadline: AbortSignal, work: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    deadline.addEventListener("abort", () => reject(deadline.reason), {
-      once: true,
-    });
-    work.then(resolve, reject);
-  });
-}
-
-async function waitBefore(deadline: AbortSignal, ms: number): Promise<void> {
-  await sleep(ms, undefined, { signal: deadline }).catch(() => null);
 }
 
 function withoutKeyFileContent(error: unknown): unknown {
@@ -189,19 +136,23 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
 
   readonly #accessToken: () => Promise<string>;
 
-  readonly #deadlineMs: number;
-
-  readonly #retryDelayMs: number;
+  readonly #calls: BucketCalls;
 
   readonly #listPageSize: number;
 
   public constructor(options: GcsBlobStoreOptions) {
     this.#bucket = options.bucket;
     this.#endpoint = options.endpoint ?? GOOGLE_ENDPOINT;
-    this.#deadlineMs = options.deadlineMs ?? DEADLINE_MS;
     this.#accessToken =
-      options.accessToken ?? googleAccessToken(this.#deadlineMs / 2);
-    this.#retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS;
+      options.accessToken ??
+      googleAccessToken((options.deadlineMs ?? DEADLINE_MS) / 2);
+    this.#calls = new BucketCalls({
+      bucket: options.bucket,
+      deadlineMs: options.deadlineMs,
+      retryDelayMs: options.retryDelayMs,
+      refusalIn,
+      isTemporary: ({ status }) => isTemporaryStatus(status),
+    });
     this.#listPageSize = options.listPageSize ?? LIST_PAGE_SIZE;
   }
 
@@ -240,37 +191,27 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     });
   }
 
-  public async deletePrefix(prefix: string): Promise<void> {
-    let pageToken: string | undefined;
-    do {
-      const page = await this.listUnder(`${prefix}/`, pageToken);
-      for (let start = 0; start < page.items.length; start += DELETES_AT_ONCE) {
-        const some = page.items.slice(start, start + DELETES_AT_ONCE);
-        await Promise.all(some.map(({ name }) => this.delete(name)));
-      }
-      pageToken = page.nextPageToken;
-    } while (pageToken !== undefined);
+  public deletePrefix(prefix: string): Promise<void> {
+    return deleteEach(this.pagesUnder(`${prefix}/`), this);
   }
 
-  public async ensureWritable(): Promise<void> {
-    const probe = `${PROBE_PREFIX}${randomUUID()}`;
-    await this.put({ key: probe, bytes: new Uint8Array() });
-    await this.delete(probe);
+  public ensureWritable(): Promise<void> {
+    return checkWritable(this);
   }
 
   public capacity(): Promise<BlobStoreCapacity | null> {
     return Promise.resolve(null);
   }
 
-  public async *list(): AsyncIterable<string> {
+  public list(): AsyncIterable<string> {
+    return blobKeysIn(this.pagesUnder(""));
+  }
+
+  private async *pagesUnder(prefix: string): AsyncIterable<string[]> {
     let pageToken: string | undefined;
     do {
-      const page = await this.listUnder("", pageToken);
-      for (const { name } of page.items) {
-        if (!name.startsWith(PROBE_PREFIX)) {
-          yield name;
-        }
-      }
+      const page = await this.listUnder(prefix, pageToken);
+      yield page.items.map(({ name }) => name);
       pageToken = page.nextPageToken;
     } while (pageToken !== undefined);
   }
@@ -299,7 +240,7 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     );
   }
 
-  private read(key: string, query: string): Promise<GcsAnswer> {
+  private read(key: string, query: string): Promise<BucketAnswer> {
     return this.send({
       intent: "read",
       method: "GET",
@@ -317,82 +258,33 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     return `${this.objectsPath()}/${encodeURIComponent(key)}`;
   }
 
-  private async send(request: GcsRequest): Promise<GcsAnswer> {
-    const problem = `the blob store cannot ${request.intent} the bucket ${this.#bucket}`;
-    const deadline = AbortSignal.timeout(this.#deadlineMs);
-    let awaited: AwaitedStep = "access token";
-    let answer: GcsAnswer;
-    try {
-      const token = await before(deadline, this.#accessToken());
-      awaited = "answer from the bucket";
-      answer = await this.ask(request, { token, deadline });
-    } catch (error) {
-      const reason = this.reasonOfFailure(error, { awaited, deadline });
-      throw new Error(`${problem}: ${reason}`, { cause: error });
-    }
-    if (!isExpected(answer, request.expects)) {
-      throw new Error(`${problem}: ${refusalIn(answer)}`);
-    }
-    return answer;
-  }
-
-  private reasonOfFailure(
-    error: unknown,
-    { awaited, deadline }: { awaited: AwaitedStep; deadline: AbortSignal },
-  ): string {
-    if (deadline.aborted) {
-      const earlier =
-        error === deadline.reason ? "" : ` (before that: ${reasonOf(error)})`;
-      return `no ${awaited} within ${String(this.#deadlineMs)} ms${earlier}`;
-    }
-    return awaited === "access token"
-      ? `no access token: ${reasonOf(error)}`
-      : reasonOf(error);
-  }
-
-  private async ask(request: GcsRequest, call: GcsCall): Promise<GcsAnswer> {
-    let failure: unknown = null;
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        const answer = await this.fetchOnce(request, call);
-        if (attempt === MAX_ATTEMPTS || !isTemporary(answer.status)) {
-          return answer;
-        }
-        failure = new Error(refusalIn(answer));
-      } catch (error) {
-        if (call.deadline.aborted) {
-          throw failure ?? error;
-        }
-        if (attempt === MAX_ATTEMPTS) {
-          throw error;
-        }
-        failure = error;
-      }
-      await waitBefore(call.deadline, this.#retryDelayMs * 2 ** (attempt - 1));
-      if (call.deadline.aborted) {
-        throw failure;
-      }
-    }
+  private send(request: GcsRequest): Promise<BucketAnswer> {
+    return this.#calls.send({
+      intent: request.intent,
+      work: async (call) => {
+        const token = await call.step("access token", this.#accessToken());
+        return call.ask((deadline) =>
+          this.fetchOnce(request, { token, deadline }),
+        );
+      },
+      accepts: (answer) => isExpected(answer, request.expects),
+    });
   }
 
   private async fetchOnce(
     request: GcsRequest,
     { token, deadline }: GcsCall,
-  ): Promise<GcsAnswer> {
-    const response = await fetch(`${this.#endpoint}${request.path}`, {
-      method: request.method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/octet-stream",
-      },
-      body: request.body,
-      signal: deadline,
-    });
-    return {
-      ok: response.ok,
-      status: response.status,
-      statusText: response.statusText,
-      bytes: new Uint8Array(await response.arrayBuffer()),
-    };
+  ): Promise<BucketAnswer> {
+    return answerOf(
+      await fetch(`${this.#endpoint}${request.path}`, {
+        method: request.method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/octet-stream",
+        },
+        body: request.body,
+        signal: deadline,
+      }),
+    );
   }
 }
