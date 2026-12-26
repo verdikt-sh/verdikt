@@ -412,7 +412,7 @@ export class FlowFolderReadService {
     return files === null ? null : { base, files };
   }
 
-  private async filesAt(at: {
+  public async filesAt(at: {
     root: string;
     commit: string;
   }): Promise<FlowFile[] | null> {

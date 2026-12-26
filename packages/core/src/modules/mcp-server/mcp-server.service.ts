@@ -8,6 +8,7 @@ import {
 import type {
   LocalMcpServer,
   McpDeclarations,
+  McpServer,
   McpSource,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { McpCatalogDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-catalog/mcp-catalog.domain-service";
@@ -48,6 +49,7 @@ export const PERSONAL_MCP_SHOWN = `~/${PROJECT_MCP_FILE}`;
 export interface ProjectMcpInput {
   root: string;
   commit: string | null;
+  declaredIn?: string;
 }
 
 @Injectable()
@@ -107,9 +109,10 @@ export class McpServerService {
   public async projectAt({
     root,
     commit,
+    declaredIn = root,
   }: ProjectMcpInput): Promise<McpDeclarations> {
     return this.declared({
-      source: { origin: "project", root, file: PROJECT_MCP_FILE },
+      source: { origin: "project", root: declaredIn, file: PROJECT_MCP_FILE },
       text:
         commit === null
           ? await this.disk.read({ root, path: PROJECT_MCP_FILE })
@@ -127,6 +130,13 @@ export class McpServerService {
 
   public merged(listed: readonly McpDeclarations[]): McpDeclarations {
     return this.catalog.merged(listed);
+  }
+
+  public changedBetween(
+    before: McpDeclarations,
+    after: McpDeclarations,
+  ): McpServer[] {
+    return this.catalog.changedBetween(before, after);
   }
 
   private async atCommit({

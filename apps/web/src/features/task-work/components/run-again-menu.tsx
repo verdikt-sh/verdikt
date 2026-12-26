@@ -1,6 +1,7 @@
 import type { FlowRun, RunAgainInput } from "@repo/sdk";
 
 import { useRunAgainView, useTaskRuns } from "~/api/flow.queries";
+import { ModifiedAgainItem } from "~/components/app-shell/modified-again-item";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import { RunAbAgainDialog } from "~/features/task-work/components/run-ab-again-dialog";
@@ -24,13 +25,13 @@ export function RunAgainItems({
           Run another A/B…
         </DropdownMenuItem>
       ) : null}
-      <DropdownMenuItem
-        onSelect={() => {
+      <ModifiedAgainItem
+        menu="dropdown"
+        runId={runId}
+        onPick={() => {
           onPick("modified");
         }}
-      >
-        Run again with the modified flow…
-      </DropdownMenuItem>
+      />
     </>
   );
 }
@@ -69,8 +70,8 @@ export function RunAgainDialogs({
       runId={run.runId}
       earlier={earlier}
       starting={starting}
-      onStart={(from) => {
-        onStart({ runId: run.runId, from, ab: null });
+      onStart={() => {
+        onStart({ runId: run.runId, from: "worktree", ab: null });
       }}
       onClose={onClose}
     />

@@ -9,14 +9,12 @@ import {
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
-import {
-  FlowCatalogService,
-  type LaunchableFlows,
-} from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 
 type ChosenInput = Pick<
@@ -68,14 +66,15 @@ export class FlowLaunchService {
       prompt,
       filled: inputs,
     });
-    const { steps, unread, brought, skills } = await this.freeze.frozenOf({
-      ...listed,
-      flow,
-      origin,
-      picks: played.picks,
-      choices,
-      taskId,
-    });
+    const { steps, unread, brought, skills, keepsTaskChange } =
+      await this.freeze.frozenOf({
+        ...listed,
+        flow,
+        origin,
+        picks: played.picks,
+        choices,
+        taskId,
+      });
     const launch = this.expansion.expanded({
       prompt,
       flows: [played.flow],
@@ -99,10 +98,23 @@ export class FlowLaunchService {
     ]);
     return {
       ...launch,
-      flow: { ...launch.flow, brought, skillVersions: skills.versions },
+      flow: {
+        ...launch.flow,
+        brought,
+        skillVersions: skills.versions,
+        launch:
+          launch.flow.launch === null
+            ? null
+            : { ...launch.flow.launch, serverCode: servers.code },
+      },
       refused: launch.refused ?? skills.refusal,
       skills: skills.frozen,
-      source: origin.source,
+      source:
+        keepsTaskChange &&
+        typeof from !== "string" &&
+        origin.source?.kind === "working-tree"
+          ? { kind: "worktree", launched: origin.source }
+          : origin.source,
       launchScript,
       serverScripts: servers.scripts,
       suggestScripts: await this.scripts.suggesting({ flow, origin }),

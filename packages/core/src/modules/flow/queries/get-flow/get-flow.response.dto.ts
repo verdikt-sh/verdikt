@@ -44,9 +44,14 @@ export interface FlowInWorkingTreeResponseDto {
   kind: "working-tree";
 }
 
+export interface FlowInWorktreeResponseDto {
+  kind: "worktree";
+}
+
 export type FlowSourceResponseDto =
   | FlowAtBaseResponseDto
-  | FlowInWorkingTreeResponseDto;
+  | FlowInWorkingTreeResponseDto
+  | FlowInWorktreeResponseDto;
 
 export interface LocalFileResponseDto {
   path: string;

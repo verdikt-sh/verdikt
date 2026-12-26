@@ -9,6 +9,7 @@ import type {
   FlowSummary,
   LaunchFrom,
   ListedLocalFile,
+  RunAgainFrom,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -243,7 +244,7 @@ export function useFlowRunStep({
 
 export function useRunAgainView(
   runId: string,
-  from: LaunchFrom | null,
+  from: RunAgainFrom | null,
 ): { view: RunAgainView | null; failed: boolean } {
   const query = useQuery({
     ...runAgainQuery(runId, from),

@@ -18,6 +18,7 @@ import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/serv
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
+import { shownSourceOf } from "@repo/core/modules/flow/services/flow-detail-view/flow-detail-view.service";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { RunLanes } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
@@ -96,7 +97,7 @@ export class FlowRunViewService {
     const statuses = run.path().statuses();
     return {
       startedAt: run.startedAt.toISOString(),
-      source: run.source,
+      source: shownSourceOf(run.source),
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
         kind: step.kind,
@@ -150,7 +151,7 @@ export class FlowRunViewService {
       runId: run.id,
       status: run.status,
       flowName: run.snapshot.name,
-      source: run.source,
+      source: shownSourceOf(run.source),
       steps: run.snapshot.steps.map((step, index): FlowRunStepView => {
         const played = this.playedOf(run, { viewed, stepId: step.id });
         const status = statuses[index] ?? null;

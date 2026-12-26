@@ -1,6 +1,6 @@
 import type {
+  FlowAgainFrom,
   FlowLaunch,
-  FlowLaunchFrom,
   FlowLevel,
   FlowSource,
   ItemValue,
@@ -10,16 +10,17 @@ import type {
   AgainRow,
   CheckedVariant,
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
+import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 
 export interface RunAgainTarget {
   runId: string;
-  from: FlowLaunchFrom;
+  from: FlowAgainFrom;
 }
 
 export interface RunAgainPreview {
   runId: string;
-  from: FlowLaunchFrom | null;
+  from: FlowAgainFrom | null;
 }
 
 export interface AbAgain {
@@ -44,20 +45,22 @@ export interface RunAgainView {
   flowId: string;
   flowName: string;
   number: number;
-  from: FlowLaunchFrom;
+  from: FlowAgainFrom;
   level: FlowLevel;
-  source: FlowSource | null;
+  source: FlowSourceResponseDto | null;
   commitBefore: string | null;
   commitAfter: string | null;
   refused: string | null;
   rows: AgainRow[];
   flowGone: boolean;
   unchanged: boolean;
+  changed: boolean;
+  inWorktree: boolean;
   ab: AbAgainView | null;
 }
 
 export interface AgainExpand {
-  from: FlowLaunchFrom;
+  from: FlowAgainFrom;
   goal: string | null;
 }
 
@@ -69,7 +72,7 @@ export interface BrokenFlow {
 export interface AgainPreviewed {
   launch: FlowLaunch | null;
   broken: BrokenFlow | null;
-  from: FlowLaunchFrom;
+  from: FlowAgainFrom;
 }
 
 export interface AgainLaunch {

@@ -123,8 +123,8 @@ describe("FlowKeptRunService", () => {
   async function launched(flow: string): Promise<string> {
     await createFlowTask(bed, {
       inputs: null,
-      startRef: null,
       from: "base",
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: `/${flow}`,

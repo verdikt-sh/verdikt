@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import type {
+  FlowDefinition,
   FlowInput,
   FlowProblem,
   SkillStep,
@@ -99,6 +100,22 @@ export class SkillStepDomainService {
       : `${at} the input "${name}", whose default is /${pick?.skill ?? filled}, a skill this repo does not have.`;
   }
 
+  public undeclaredServerIn(
+    definition: FlowDefinition | null,
+    servers: McpDeclarations,
+  ): FlowProblem | null {
+    for (const [index, step] of (definition?.steps ?? []).entries()) {
+      const reason =
+        step.kind === "skill"
+          ? this.serverProblem({ step, index, servers })
+          : null;
+      if (reason !== null) {
+        return FlowProblemVO.ofStep(reason, index);
+      }
+    }
+    return null;
+  }
+
   public sessionProblem({ steps, before }: StepSessions): FlowProblem | null {
     for (const [index, step] of steps.entries()) {
       if (step.kind !== "skill" || step.session === "new") {
@@ -170,7 +187,7 @@ export class SkillStepDomainService {
     step,
     index,
     servers,
-  }: SkillStepCheck): string | null {
+  }: Pick<SkillStepCheck, "step" | "index" | "servers">): string | null {
     const declared = new Set(servers.servers.map((server) => server.name));
     const missing = step.mcp.find((name) => !declared.has(name)) ?? null;
     if (missing === null) {

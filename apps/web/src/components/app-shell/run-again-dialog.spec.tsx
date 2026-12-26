@@ -1,9 +1,4 @@
-import type {
-  FlowDetail,
-  FlowSource,
-  LaunchFrom,
-  RunAgainView,
-} from "@repo/sdk";
+import type { RunAgainFrom, RunAgainView } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -17,12 +12,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 
 const host = vi.hoisted(() => ({
-  get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   runAgainView:
     vi.fn<
       (input: {
         runId: string;
-        from?: LaunchFrom | null | undefined;
+        from?: RunAgainFrom | null | undefined;
       }) => Promise<RunAgainView>
     >(),
 }));
@@ -30,82 +24,45 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    flow: { get: host.get, runAgainView: host.runAgainView },
+    flow: { runAgainView: host.runAgainView },
   });
 });
-
-const BASE = {
-  kind: "base",
-  ref: "origin/main",
-  commit: "a1b2c3d4e5",
-} as const;
-
-const SHIP: FlowDetail = {
-  id: "project:/code:ship",
-  token: "/ship",
-  name: "ship",
-  description: "",
-  level: "project",
-  repoPath: "/code",
-  stepCount: 2,
-  launchAsk: "nothing",
-  onCheckout: false,
-  launchable: true,
-  problem: null,
-  local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
-  deletedLocally: false,
-  deletable: false,
-  notReadyIn: [],
-  source: BASE,
-  label: "platform",
-  path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
-  problemDetail: null,
-  localChanges: null,
-  inputs: [],
-  steps: [],
-};
 
 const KEPT = { stepId: "check", kept: true, reason: "unchanged" } as const;
 const ADDED = { stepId: "tag", kept: false, reason: "new" } as const;
 
-function viewFrom(
-  from: LaunchFrom,
-  over: Partial<RunAgainView> = {},
-): RunAgainView {
+function viewOf(over: Partial<RunAgainView> = {}): RunAgainView {
   return {
     runId: "run-1",
     taskId: "t1",
-    flowId: SHIP.id,
+    flowId: "project:/code:ship",
     flowName: "ship",
     number: 2,
-    from,
+    from: "worktree",
     level: "project",
-    source: from === "base" ? BASE : { kind: "working-tree" },
-    commitBefore: null,
+    source: { kind: "worktree" },
+    commitBefore: "a1b2c3d",
     commitAfter: null,
     refused: null,
-    rows: from === "base" ? [KEPT] : [KEPT, ADDED],
+    rows: [KEPT, ADDED],
     flowGone: false,
-    unchanged: from === "base",
+    unchanged: false,
+    changed: true,
+    inWorktree: true,
     ab: null,
     ...over,
   };
 }
 
 beforeEach(() => {
-  host.get.mockReset();
-  host.get.mockResolvedValue(SHIP);
   host.runAgainView.mockReset();
-  host.runAgainView.mockImplementation(({ from }) =>
-    Promise.resolve(viewFrom(from ?? "local")),
-  );
+  host.runAgainView.mockResolvedValue(viewOf());
 });
 
 async function openDialog(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
-  const onStart = vi.fn<(from: LaunchFrom) => void>();
+  const onStart = vi.fn<() => void>();
   const root = createRootRoute({
     component: () => (
       <RunAgainDialog
@@ -131,72 +88,56 @@ async function openDialog(
   return { onStart, unmount };
 }
 
-it("compares with the version the earlier run came from, and starts it", async () => {
+it("reads the new version in the task's worktree, without a commit nor a choice, and starts it", async () => {
   const { onStart } = await openDialog();
 
-  expect(await screen.findByText(/^Compared with/u)).toHaveTextContent(
-    "Compared with your local copy",
+  expect(await screen.findByText(/^New version read/u)).toHaveTextContent(
+    /^New version read from the worktree of this task$/u,
   );
+  expect(host.runAgainView).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    from: "worktree",
+  });
+  expect(screen.queryByText("Run from")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("frozen for it");
   expect(screen.getAllByRole("listitem").at(-1)).toHaveTextContent(
     "tagruns againnew in this flow",
   );
   fireEvent.click(screen.getByRole("button", { name: "Start run 2" }));
 
-  expect(onStart).toHaveBeenCalledExactlyOnceWith("local");
+  expect(onStart).toHaveBeenCalledOnce();
 });
 
-it("lets choose the other version when the local copy differs from the base", async () => {
-  await openDialog();
-
-  fireEvent.click(
-    await screen.findByRole("button", { name: "origin/main · a1b2c3d" }),
-  );
-
-  expect(
-    await screen.findByText("Nothing changed since run 1."),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/^Compared with/u)).toHaveTextContent(
-    "Compared with origin/main · a1b2c3d",
-  );
-});
-
-it("offers no choice while both versions are the same", async () => {
-  host.get.mockResolvedValue({ ...SHIP, local: null });
-  await openDialog();
-
-  await screen.findByText(/^Compared with/u);
-
-  expect(screen.queryByText("Run from")).not.toBeInTheDocument();
-});
-
-it.each<{
-  level: RunAgainView["level"];
-  source: FlowSource | null;
-  shown: string;
-}>([
-  { level: "personal", source: null, shown: "your personal flow" },
+it.each<{ over: Partial<RunAgainView>; shown: string }>([
   {
-    level: "organisation",
-    source: null,
-    shown: "the flow it started with",
+    over: { source: { kind: "working-tree" }, inWorktree: false },
+    shown: "your local copy",
   },
-])("names a $level flow", async ({ level, source, shown }) => {
-  host.runAgainView.mockResolvedValue(viewFrom("local", { level, source }));
+  {
+    over: { level: "personal", source: null, inWorktree: false },
+    shown: "your personal flow",
+  },
+  {
+    over: { level: "personal", source: null },
+    shown: "your personal flow and the worktree of this task",
+  },
+])("says the new version comes from $shown", async ({ over, shown }) => {
+  host.runAgainView.mockResolvedValue(viewOf(over));
   await openDialog();
 
-  expect(await screen.findByText(/^Compared with/u)).toHaveTextContent(
-    `Compared with ${shown}`,
+  expect(await screen.findByText(/^New version read/u)).toHaveTextContent(
+    new RegExp(`^New version read from ${shown}$`, "u"),
   );
 });
 
-it("says that what changed is not reached rather than that nothing changed", async () => {
-  host.runAgainView.mockResolvedValue(viewFrom("local", { unchanged: true }));
+it("starts nothing once the change is put back while the window opens", async () => {
+  host.runAgainView.mockResolvedValue(
+    viewOf({ rows: [KEPT], changed: false, unchanged: true }),
+  );
   await openDialog();
 
   expect(
-    await screen.findByText(
-      "Run 1 ended before the steps that changed: nothing runs again.",
-    ),
+    await screen.findByText("The flow has not changed since this run"),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Start run 2" })).toBeDisabled();
 });
@@ -219,6 +160,6 @@ it("never opens on what it compared the last time", async () => {
 
   expect(screen.queryByText("tag")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Start run/u })).toBeDisabled();
-  next.resolve(viewFrom("local", { rows: [KEPT], unchanged: true }));
+  next.resolve(viewOf({ rows: [KEPT], unchanged: true }));
   expect(await screen.findByText("check")).toBeInTheDocument();
 });

@@ -10,6 +10,8 @@ export type FlowRunCode =
   | "FLOW.RUN_AGAIN_FLOW_GONE"
   | "FLOW.RUN_AGAIN_NOT_REACHED"
   | "FLOW.RUN_AGAIN_UNCHANGED"
+  | "FLOW.RUN_AGAIN_COMPARING"
+  | "FLOW.RUN_AGAIN_NOT_COMPARED"
   | "FLOW.RUN_AGAIN_NO_VARIANTS"
   | "FLOW.RUN_NOT_PAUSED"
   | "FLOW.RUN_NOT_RESUMED"
@@ -49,9 +51,15 @@ export const FLOW_RUN_MESSAGES = {
     text: "/{flow} cannot be launched from here any more.",
   },
   "FLOW.RUN_AGAIN_NOT_REACHED": {
-    text: "{run} ended before the steps that changed: nothing runs again.",
+    text: "This run ended before the steps that changed",
   },
-  "FLOW.RUN_AGAIN_UNCHANGED": { text: "Nothing changed since {run}." },
+  "FLOW.RUN_AGAIN_UNCHANGED": {
+    text: "The flow has not changed since this run",
+  },
+  "FLOW.RUN_AGAIN_COMPARING": { text: "Looking for changes in this task…" },
+  "FLOW.RUN_AGAIN_NOT_COMPARED": {
+    text: "The flow could not be compared with this run",
+  },
   "FLOW.RUN_AGAIN_NO_VARIANTS": {
     text: "This run has no variants to run again.",
   },

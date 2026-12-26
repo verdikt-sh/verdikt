@@ -318,7 +318,9 @@ function missingOf({
   }
   return step.status === null || step.status === "running"
     ? null
-    : MESSAGES[neverRan].text;
+    : MESSAGES[
+        step.status === "interrupted" ? "FLOW_STEP.STOPPED_BEFORE" : neverRan
+      ].text;
 }
 
 function VariantStepLeft({ task, left }: { task: Task; left: LeftVariant }) {

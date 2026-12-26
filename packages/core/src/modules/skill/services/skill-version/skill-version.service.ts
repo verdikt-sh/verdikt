@@ -165,6 +165,9 @@ export class SkillVersionService {
 
   private placedOf(skill: string, listed: readonly Listed[]): Placed | null {
     for (const { shelf, sources } of listed) {
+      if (shelf.level === "project" && shelf.only?.has(skill) === false) {
+        continue;
+      }
       const place = this.catalog.placeOf(sources, skill);
       if (place !== null) {
         return { shelf, folder: place.folder };

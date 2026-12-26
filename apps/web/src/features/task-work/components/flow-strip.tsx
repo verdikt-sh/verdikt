@@ -241,7 +241,7 @@ function FlowRunMenu({
           </TooltipTrigger>
           <TooltipContent>Flow actions</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-auto max-w-80 min-w-56">
           <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
           {stopOffered(run) || played.length > 0 || over ? (
             <DropdownMenuSeparator />

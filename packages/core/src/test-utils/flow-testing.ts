@@ -25,6 +25,8 @@ import type {
   StepTestTrustInput,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
+import { MCP_DISK_PORT } from "@repo/core/modules/mcp-server/adapters/mcp-disk/mcp-disk.port";
+import { NodeMcpDiskAdapter } from "@repo/core/modules/mcp-server/adapters/mcp-disk/node-mcp-disk.adapter";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
@@ -154,6 +156,7 @@ export function realFlowDisks(): NonNullable<FlowBedOptions["overrides"]> {
   return [
     { provide: FLOW_DISK_PORT, useValue: new FsFlowDiskAdapter(logger) },
     { provide: SKILL_DISK_PORT, useValue: new NodeSkillDiskAdapter(logger) },
+    { provide: MCP_DISK_PORT, useValue: new NodeMcpDiskAdapter() },
   ];
 }
 
@@ -168,7 +171,7 @@ export function fakeFlowDiskOf(
 }
 
 export function createFlowTask(
-  bed: FlowBed,
+  bed: Pick<FlowBed, "commands" | "repoId">,
   props: Omit<CreateTaskProps, "repoId">,
 ): Promise<CreateTaskResponseDto> {
   return bed.commands.execute(

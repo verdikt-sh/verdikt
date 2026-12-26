@@ -1,4 +1,4 @@
-import type { TaskRun } from "@repo/sdk";
+import type { RunAgainView, TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -15,6 +15,10 @@ import { RunMenu } from "~/features/sidebar/components/run-menu";
 import { validateTaskViewSearch } from "~/lib/task-view-search";
 
 const host = vi.hoisted(() => ({
+  runAgainView:
+    vi.fn<
+      (input: { runId: string; from?: unknown }) => Promise<RunAgainView>
+    >(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun: vi.fn<(input: { runId: string }) => Promise<{ target: null }>>(),
@@ -27,6 +31,26 @@ vi.mock("~/lib/host", async () => {
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
+
+const AGAIN: RunAgainView = {
+  runId: "run-1",
+  taskId: TASK_ID,
+  flowId: "project:/code:ship",
+  flowName: "ship",
+  number: 2,
+  from: "worktree",
+  level: "project",
+  source: { kind: "worktree" },
+  commitBefore: null,
+  commitAfter: null,
+  refused: null,
+  rows: [],
+  flowGone: false,
+  unchanged: false,
+  changed: true,
+  inWorktree: true,
+  ab: null,
+};
 
 function run(over: Partial<TaskRun> = {}): TaskRun {
   return {
@@ -82,6 +106,7 @@ function labels(): (string | null)[] {
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  host.runAgainView.mockResolvedValue(AGAIN);
   host.pauseRun.mockResolvedValue({ handled: true });
   host.resumeRun.mockResolvedValue({ target: null });
   host.stopRun.mockResolvedValue({ handled: true });
@@ -121,12 +146,45 @@ it.each(["success", "canceled", "failed"] as const)(
   async (status) => {
     await openMenu(run({ status }));
 
-    expect(labels()).toEqual(["Open flow", "Run again…"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Run again…" }));
+    await vi.waitFor(() => {
+      expect(labels()).toEqual([
+        "Open flow",
+        "Run again with the modified flow…",
+      ]);
+    });
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Run again with the modified flow…",
+      }),
+    );
 
     expect(await screen.findByRole("dialog")).toHaveTextContent("Run again");
   },
 );
+
+it("greys the run again of a flow nothing changed, with the reason under it", async () => {
+  host.runAgainView.mockReset();
+  host.runAgainView.mockResolvedValue({
+    ...AGAIN,
+    changed: false,
+    unchanged: true,
+  });
+  await openMenu(run({ status: "success" }));
+
+  expect(
+    await screen.findByText("The flow has not changed since this run"),
+  ).toBeInTheDocument();
+  expect(host.runAgainView).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    from: "worktree",
+  });
+  const item = screen.getByRole("menuitem", {
+    name: /^Run again with the modified flow/u,
+  });
+  expect(item).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(item);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
 
 it("asks before it stops a flow", async () => {
   await openMenu(run());

@@ -16,6 +16,9 @@ const DIFFER = { one: "differs", other: "differ" };
 
 const SHORT = 7;
 const WORKING_TREE = "working tree";
+const WORKTREE = "worktree";
+const TASK_WORKTREE = "the worktree of this task";
+const PERSONAL_FLOW = "your personal flow";
 
 export const LOCAL_COPY = "your local copy";
 
@@ -26,11 +29,12 @@ export function shortDigestOf(digest: string): string {
 export function shortSourceOf(source: FlowSource): string {
   return source.kind === "base"
     ? `${source.ref} · ${shortDigestOf(source.commit)}`
-    : WORKING_TREE;
+    : sourceNameOf(source);
 }
 
 export function sourceNameOf(source: FlowSource): string {
-  return source.kind === "base" ? source.ref : WORKING_TREE;
+  if (source.kind === "base") return source.ref;
+  return source.kind === "worktree" ? WORKTREE : WORKING_TREE;
 }
 
 export function comparedVersionOf(flow: Versioned): string {
@@ -42,11 +46,18 @@ export function versionNameOf(
   nameOf: (source: FlowSource) => string = sourceNameOf,
 ): string {
   if (source !== null) {
-    return source.kind === "base" ? nameOf(source) : LOCAL_COPY;
+    if (source.kind === "base") return nameOf(source);
+    return source.kind === "worktree" ? TASK_WORKTREE : LOCAL_COPY;
   }
-  return level === "personal"
-    ? "your personal flow"
-    : "the flow it started with";
+  return level === "personal" ? PERSONAL_FLOW : "the flow it started with";
+}
+
+export function newVersionOf(
+  view: Versioned & Pick<RunAgainView, "inWorktree">,
+): string {
+  return view.source === null && view.level === "personal" && view.inWorktree
+    ? `${PERSONAL_FLOW} and ${TASK_WORKTREE}`
+    : versionNameOf(view);
 }
 
 export function localSourceOf(local: LocalCopy): string {

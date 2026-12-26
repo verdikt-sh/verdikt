@@ -1,4 +1,10 @@
-import type { AbAgain, AbAgainView, LaunchFrom, RunAgainView } from "@repo/sdk";
+import type {
+  AbAgain,
+  AbAgainView,
+  LaunchFrom,
+  RunAgainFrom,
+  RunAgainView,
+} from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
@@ -44,7 +50,7 @@ type RunAbAgainDialogProps = {
   flowName: string;
   earlier: number;
   starting: boolean;
-  onStart: (from: LaunchFrom, ab: AbAgain) => void;
+  onStart: (from: RunAgainFrom, ab: AbAgain) => void;
   onClose: () => void;
 };
 
@@ -62,7 +68,7 @@ export function RunAbAgainDialog({
       ? document.activeElement
       : null,
   );
-  const [from, setFrom] = useState<LaunchFrom | null>(null);
+  const [from, setFrom] = useState<RunAgainFrom | null>(null);
   const { view } = useRunAgainView(runId, from);
   const ab = view?.ab ?? null;
   return (
@@ -146,7 +152,7 @@ function AbForm({
   ab: AbAgainView;
   earlier: number;
   view: RunAgainView;
-  from: LaunchFrom | null;
+  from: RunAgainFrom | null;
   sameCommit: boolean;
   refused: string | null;
   starting: boolean;

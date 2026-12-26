@@ -1,7 +1,7 @@
 import type {
   FindLaunchScriptInput,
   FlowChangesInput,
-  LaunchFrom,
+  RunAgainFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
@@ -365,7 +365,7 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom | null) {
+export function runAgainQuery(runId: string, from: RunAgainFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),
