@@ -119,6 +119,9 @@ export function ConnectContainer({ onConnected }: ConnectContainerProps) {
                 failed: true,
               });
             },
+            onSettled: () => {
+              connect.reset();
+            },
           });
         }}
       />

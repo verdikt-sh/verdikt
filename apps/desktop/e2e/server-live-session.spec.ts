@@ -12,7 +12,13 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization, sidebar } from "./server-screen.js";
+import {
+  devicesGroup,
+  openApp,
+  openOrganization,
+  organizationCard,
+  sidebar,
+} from "./server-screen.js";
 
 const OWNER = { email: "marie@northwind.dev", password: "owner-password-1" };
 
@@ -33,17 +39,15 @@ test(
 
         await connectTo(page, server, OWNER);
 
-        const card = page.getByLabel("Organization", { exact: true });
-        await expect(card).toContainText(ORGANIZATION);
+        const card = organizationCard(page);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          ORGANIZATION,
+        );
         await expect(card).toContainText(host);
         await expect(card).toContainText(OWNER.email);
         await expect(card).toContainText("Owner");
         await expect(card).not.toContainText("Unreachable");
-        await expect(
-          page
-            .getByRole("region", { name: "Your signed-in devices" })
-            .getByText("This device"),
-        ).toBeVisible();
+        await expect(devicesGroup(page).getByText("This device")).toBeVisible();
       });
 
       const secrets = join(userData, "secrets.json");
@@ -62,7 +66,7 @@ test(
           sidebar(page).locator("footer").getByText("Northwind"),
         ).toBeVisible();
         await openOrganization(app, page);
-        const card = page.getByLabel("Organization", { exact: true });
+        const card = organizationCard(page);
         await expect(card).toContainText(OWNER.email);
         await expect(card).toContainText("Owner");
 

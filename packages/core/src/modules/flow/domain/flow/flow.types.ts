@@ -1,4 +1,6 @@
 import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import type { FlowSnapshotLaunch } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
+import type { FlowSource } from "@repo/core/modules/flow/domain/flow/flow-source.types";
 import type {
   MergeStep,
   SnapshotMergeStep,
@@ -36,6 +38,14 @@ import {
   SKILL_LEVELS,
   type SkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+
+export type {
+  FlowAgainFrom,
+  FlowLaunchFrom,
+  FlowRepoSource,
+  FlowSource,
+  FlowTaskRead,
+} from "@repo/core/modules/flow/domain/flow/flow-source.types";
 
 export const FLOW_LEVELS = SKILL_LEVELS;
 
@@ -95,6 +105,7 @@ export const INPUT_TYPES = [
   "switch",
   "file",
   "branch",
+  "skill",
 ] as const;
 
 export type InputType = (typeof INPUT_TYPES)[number];
@@ -308,15 +319,17 @@ export interface FlowRef {
   name: string;
 }
 
+export interface OfferedFlowRef extends FlowRef {
+  level: NewFlowLevel;
+}
+
 export interface Flow {
-  ref: FlowRef;
+  ref: OfferedFlowRef;
   file: string;
   definition: FlowDefinition | null;
   problem: FlowProblem | null;
   draft: boolean;
 }
-
-export type FlowLaunchFrom = "base" | "local";
 
 export interface FlowChoices {
   model: string;
@@ -414,11 +427,6 @@ export type SnapshotStep =
   | SnapshotFlowStep
   | SnapshotWorkflowStep;
 
-export interface FlowSnapshotLaunch {
-  permissionMode: SessionPermissionMode;
-  fastMode: boolean;
-}
-
 export interface InputValue {
   name: string;
   value: string;
@@ -450,10 +458,6 @@ export interface StepStart {
   agent: AgentName;
 }
 
-export type FlowSource =
-  | { kind: "base"; ref: string; commit: string }
-  | { kind: "working-tree" };
-
 export interface FlowLaunch {
   flow: FlowSnapshot;
   ref: FlowRef;
@@ -465,11 +469,22 @@ export interface FlowLaunch {
   onCheckout: boolean;
   requires: string[];
   refused: string | null;
+  launchScript: FrozenScript | null;
   serverScripts: FrozenScript[];
   suggestScripts: FrozenScript[];
   skills: FrozenSkill[];
   unread: UnreadScript[];
 }
+
+export type ExpandedLaunch = Omit<
+  FlowLaunch,
+  | "source"
+  | "launchScript"
+  | "serverScripts"
+  | "suggestScripts"
+  | "skills"
+  | "unread"
+>;
 
 export type StepTarget =
   | { kind: "session"; sessionId: string }

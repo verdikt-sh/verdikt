@@ -2,6 +2,7 @@ import { LinesChip } from "~/features/reader/components/lines-chip";
 import { ViewSwitch } from "~/features/reader/components/view-switch";
 import type { LineRange } from "~/features/reader/lib/line-range";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
+import { cn } from "~/lib/cn";
 import { documentFrameUrl } from "~/lib/host";
 
 export type ShownKind = "markdown" | "html" | "text";
@@ -19,7 +20,8 @@ type ReaderHeaderProps = {
   copy?: React.ReactNode;
   link?: React.ReactNode;
   comments?: React.ReactNode;
-  variant?: React.ReactNode;
+  versions?: React.ReactNode;
+  givesWay?: boolean;
   more?: React.ReactNode;
 };
 
@@ -40,7 +42,8 @@ export function ReaderHeader({
   copy,
   link,
   comments,
-  variant,
+  versions,
+  givesWay = false,
   more,
 }: ReaderHeaderProps) {
   return (
@@ -51,13 +54,21 @@ export function ReaderHeader({
       {lines !== null && <LinesChip lines={lines} onClear={onClearLines} />}
       {origin}
       <div className="flex min-w-0 flex-1 items-center gap-2 text-note-muted">
-        {path}
-        <span className="shrink-0 tabular-nums" title="Last written">
+        <span className={cn("flex min-w-0", givesWay && "@max-[400px]:hidden")}>
+          {path}
+        </span>
+        <span
+          className={cn(
+            "shrink-0 tabular-nums",
+            givesWay && "@max-[500px]:hidden",
+          )}
+          title="Last written"
+        >
           {age}
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        {variant}
+        {versions}
         {hasTwoViews(kind) && (
           <>
             <div className="mr-1 hidden @min-[560px]:flex">

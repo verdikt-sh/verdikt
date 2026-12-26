@@ -31,18 +31,22 @@ import {
   type PreviewedFlow,
   useFlowPick,
 } from "~/features/new-task/hooks/use-flow-pick";
+import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
 import { useConfirm } from "~/hooks/use-confirm";
 import { continuesWith, launchProblemOf } from "~/lib/flow-launch-from";
 import { launchesFromList } from "~/lib/launch-ask";
+import { MESSAGES } from "~/lib/messages";
 import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
+import { AT_DEFAULT } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowChoiceProps = {
   pick: string;
+  from: LaunchFrom;
   shown: ShownView;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
 };
 
 type Opening = {
@@ -181,6 +185,7 @@ function FlowPreview({
   opening: Opening;
   launching: Launching;
 }) {
+  const start = useFlowStartAsk(summary.id) ?? AT_DEFAULT;
   return (
     <LaunchPane
       label="Preview"
@@ -190,7 +195,12 @@ function FlowPreview({
           shown={shown}
           runFrom={
             flow !== null && (
-              <RunFrom flow={flow} from={from} onChange={onFrom} />
+              <RunFrom
+                flow={flow}
+                from={from}
+                start={start}
+                onChange={onFrom}
+              />
             )
           }
         />
@@ -207,7 +217,11 @@ function FlowPreview({
       }
     >
       {flow === null ? (
-        !loading && <FlowNotLoaded failed={failed} />
+        !loading && (
+          <FlowNotLoaded
+            text={MESSAGES[failed ? "FLOWS.NOT_LOADED" : "FLOW.NOT_FOUND"].text}
+          />
+        )
       ) : (
         <FlowSteps key={flow.id} flow={flow} view={shown.view} besideList />
       )}
@@ -217,6 +231,7 @@ function FlowPreview({
 
 export function FlowChoice({
   pick,
+  from,
   shown,
   starting,
   onOpen,
@@ -225,6 +240,7 @@ export function FlowChoice({
   const launchButton = useRef<HTMLButtonElement>(null);
   const { list, previewed } = useFlowPick({
     pick,
+    from,
     starting,
     onOpen,
     onLaunch,
@@ -233,8 +249,8 @@ export function FlowChoice({
     },
   });
   useConfirm(list.launch, list.picked !== null);
-  const openingOf = (id: string, from: LaunchFrom): Opening => ({
-    to: { id, from, repo: list.repo },
+  const openingOf = (id: string, version: LaunchFrom): Opening => ({
+    to: { id, from: version, repo: list.repo },
     onOpen: list.remember,
   });
   return (

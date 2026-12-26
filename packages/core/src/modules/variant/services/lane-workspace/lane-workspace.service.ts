@@ -23,6 +23,7 @@ import {
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
   type StepWork,
   VariantWorkFailed,
@@ -60,6 +61,7 @@ export class LaneWorkspaceService
     private readonly work: VariantWorkService,
     private readonly places: VariantPlaceDomainService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
+    private readonly artifacts: VariantArtifactsService,
     private readonly config: CoreConfigService,
     logging: LoggingService,
   ) {
@@ -266,17 +268,12 @@ export class LaneWorkspaceService
     { lane, place }: { lane: string; place: VariantPlace },
   ): Promise<void> {
     const to = this.places.folderOf(work.step, place.slug);
-    const from = this.places.folderOf(
+    const written = await this.artifacts.writtenBy(
       { ...work.step, worktree: lane },
       place.slug,
     );
-    for (const name of await this.disk.files(from)) {
-      if (
-        !(await this.disk.copyFile({
-          from: `${from}/${name}`,
-          to: `${to}/${name}`,
-        }))
-      ) {
+    for (const { name, path } of written) {
+      if (!(await this.disk.copyFile({ from: path, to: `${to}/${name}` }))) {
         throw new VariantWorkFailed(
           "The artifacts of a lane could not be copied to the task.",
         );

@@ -13,11 +13,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
 import type {
   ShortcutEdit,
   TakenChords,
 } from "~/features/settings/hooks/use-shortcut-edit";
 import type { ListedShortcut } from "~/features/settings/lib/shortcut-changes";
+import { shortcutSettingId } from "~/features/settings/lib/shortcut-settings";
 import { chordsOf } from "~/lib/shortcut-keys";
 
 type ShortcutRowProps = {
@@ -137,6 +139,9 @@ export function ShortcutRow({
 }: ShortcutRowProps) {
   const { id, label, editable } = shortcut;
   const { platform } = keymap;
+  const row = useRef<HTMLLIElement>(null);
+  const settingId = shortcutSettingId(id);
+  useFoundSetting(row, settingId);
   const button = useRef<HTMLButtonElement>(null);
   const nameId = useId();
   const keysId = useId();
@@ -152,7 +157,11 @@ export function ShortcutRow({
   };
 
   return (
-    <li className="relative flex min-h-9 items-center gap-3 py-1 text-item">
+    <li
+      ref={row}
+      data-setting={settingId}
+      className="relative flex min-h-9 items-center gap-3 py-1 text-item"
+    >
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {note !== null && <span className="block text-note-muted">{note}</span>}

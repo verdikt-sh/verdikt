@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   documentListQuery,
   leftConflictQuery,
+  putBackQuery,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
 import { leavePutDownTask } from "~/lib/put-down-task";
@@ -14,7 +15,6 @@ import {
 export const Route = createFileRoute("/_app/tasks/$taskId/")({
   validateSearch: validateTaskViewSearch,
   search: { middlewares: taskViewSearchMiddlewares },
-  staticData: { rightPanel: false },
   shouldReload: false,
   beforeLoad: ({ context, params }) => leavePutDownTask({ context, params }),
   loader: ({ context, params }) => {
@@ -26,6 +26,9 @@ export const Route = createFileRoute("/_app/tasks/$taskId/")({
       .catch(() => null);
     void context.queryClient
       .query(leftConflictQuery(params.taskId))
+      .catch(() => null);
+    void context.queryClient
+      .query(putBackQuery(params.taskId))
       .catch(() => null);
   },
 });

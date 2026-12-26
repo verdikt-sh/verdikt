@@ -5,7 +5,7 @@ import { filteredFlows, flowsFromOf, offeredFrom } from "~/lib/flows-from";
 it("reads where a flow lives from its id", () => {
   expect(flowsFromOf("project:/code/platform:ship")).toBe("repository");
   expect(flowsFromOf("personal::ship")).toBe("personal");
-  expect(flowsFromOf("organisation::ship")).toBe("organisation");
+  expect(flowsFromOf("organisation::ship")).toBeNull();
   expect(flowsFromOf("none")).toBeNull();
   expect(flowsFromOf("")).toBeNull();
 });

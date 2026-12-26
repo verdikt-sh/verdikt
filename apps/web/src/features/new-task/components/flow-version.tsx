@@ -9,7 +9,7 @@ import {
 } from "~/lib/flow-launch-from";
 
 export function FlowVersion({
-  version: { flow, from, choose },
+  version: { flow, from, start, choose },
 }: {
   version: PickedVersion;
 }) {
@@ -20,7 +20,7 @@ export function FlowVersion({
   return (
     <div className="mt-3 flex flex-col gap-2">
       {offersLocal(flow) ? (
-        <RunFrom flow={flow} from={from} onChange={choose} />
+        <RunFrom flow={flow} from={from} start={start} onChange={choose} />
       ) : (
         <p role="status" className="text-center text-note-muted">
           <span className="font-mono">{flow.token}</span> runs from{" "}

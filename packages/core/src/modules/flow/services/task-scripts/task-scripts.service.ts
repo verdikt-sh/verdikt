@@ -135,7 +135,18 @@ export class TaskScriptsService {
       this.repos.get(place.repoId),
       this.runs.ofTasks([taskId]),
     ]);
-    const start = await this.repos.startOf({ root, worktree: place.path });
+    const startRef = await this.repos.startRefOf(
+      { root },
+      {
+        startRef: null,
+        taskId,
+      },
+    );
+    const start = await this.repos.startOf({
+      root,
+      worktree: place.path,
+      startRef,
+    });
     const brought = runs.flatMap((run) => run.snapshot.brought);
     const inUse: FrozenScript[] = runs
       .filter((run) => !run.isOver())

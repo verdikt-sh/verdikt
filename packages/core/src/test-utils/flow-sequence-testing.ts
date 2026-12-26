@@ -132,6 +132,7 @@ export async function launchedFlow(
   await createFlowTask(bed.flows, {
     inputs: null,
     from: "base",
+    startRef: null,
     orgId: null,
     id,
     prompt: `/${flow}`,

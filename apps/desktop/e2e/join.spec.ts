@@ -5,6 +5,7 @@ import {
   test,
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
+import { CONVERSATIONS_FEATURE } from "@repo/server-contract/protocol";
 
 import { withApp } from "./launch-app.js";
 import { NEW_TASK_URL, heading as newTaskHeading } from "./new-task-screen.js";
@@ -18,6 +19,7 @@ import {
   joinScreen,
   openApp,
   openOrganization,
+  organizationCard,
   publicScheme,
   type Theme,
   tokenColor,
@@ -77,6 +79,9 @@ const SCRIPT: TestServerScript = { ...NORTHWIND, links: Object.values(LINKS) };
 
 const JOIN_TEXT =
   "Léa Moreau invited you to Northwind on verdikt.northwind.dev. Create your password to sign in.";
+
+const CONVERSATIONS_COPIED =
+  "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.";
 
 const USED_TEXT =
   "An invitation link works once. Ask an admin of Northwind for a new one. If you already created your password, connect with it in Settings › Organization.";
@@ -243,6 +248,26 @@ test("Continue solo leaves a used link for the app", async () => {
   });
 });
 
+test("Join says that conversations are copied to the server, only when the server keeps them", async () => {
+  await withNorthwind(async (app, server) => {
+    const page = await openApp(app, "light");
+    await open(app, page, LINKS.open.token);
+    await expect(
+      page.getByRole("button", { name: /^Create password and join/ }),
+    ).toBeVisible();
+    await expect(page.getByText(CONVERSATIONS_COPIED)).toHaveCount(0);
+    await page.getByRole("link", { name: "Not now" }).click();
+    await expect(newTaskHeading(page)).toBeVisible();
+
+    server.write({ ...SCRIPT, features: [CONVERSATIONS_FEATURE] });
+    await open(app, page, LINKS.open.token);
+    await expect(
+      joinScreen(page).getByText(CONVERSATIONS_COPIED),
+    ).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+  });
+});
+
 test("a reset link asks for a new password only, and signs the member in", async () => {
   await withNorthwind(async (app) => {
     const page = await openApp(app, "light");
@@ -261,9 +286,7 @@ test("a reset link asks for a new password only, and signs the member in", async
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    await expect(
-      page.getByLabel("Organization", { exact: true }),
-    ).toContainText(EMAIL);
+    await expect(organizationCard(page)).toContainText(EMAIL);
   });
 });
 
@@ -286,7 +309,7 @@ test("the first admin types an email, then joins as the owner", async () => {
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    const card = page.getByLabel("Organization", { exact: true });
+    const card = organizationCard(page);
     await expect(card).toContainText("marie@northwind.dev");
     await expect(card).toContainText("Owner");
   });
@@ -386,7 +409,7 @@ test("the form says what is missing, and ⌘↵ creates the password and joins",
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    const card = page.getByLabel("Organization", { exact: true });
+    const card = organizationCard(page);
     await expect(card).toContainText("sam@northwind.dev");
     await expect(card).toContainText("Member");
   });
@@ -424,8 +447,6 @@ test("an invitation that arrives while connected says this Mac is already in Nor
 
     await expect(newTaskHeading(page)).toBeVisible();
     await openOrganization(app, page);
-    await expect(
-      page.getByLabel("Organization", { exact: true }),
-    ).toContainText(EMAIL);
+    await expect(organizationCard(page)).toContainText(EMAIL);
   });
 });

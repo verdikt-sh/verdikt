@@ -188,24 +188,27 @@ it("offers Archived, Settings and Flows under Go to and New task under Create wh
 
 it("searches the pages once something is typed", () => {
   expect(rowsFor("about")).toEqual([
-    ["Go to", ["About (Settings) → /settings/about"]],
+    ["Settings", ["General → /settings/general"]],
   ]);
 });
 
 it("finds the sections by their context, Settings first, and marks only their own name", () => {
-  const [pages] = menuGroups("sett", TASKS_ONLY);
-
   expect(
-    pages?.items.map(({ name, context }) => [
-      name.text,
-      name.marks,
-      context?.marks,
+    menuGroups("sett", TASKS_ONLY).map(({ heading, items }) => [
+      heading,
+      items.map(({ name }) => [name.text, name.marks]),
     ]),
   ).toEqual([
-    ["Settings", [[0, 4]], undefined],
-    ["Appearance", [], []],
-    ["Default editor", [], []],
-    ["Shortcuts", [], []],
+    ["Go to", [["Settings", [[0, 4]]]]],
+    [
+      "Settings",
+      [
+        ["General", []],
+        ["Appearance", []],
+        ["Notifications", []],
+        ["Shortcuts", []],
+      ],
+    ],
   ]);
 });
 
@@ -729,14 +732,17 @@ it.each(["report", "report a prob"])(
   },
 );
 
-it("keeps Settings > Reports right after the ways to report", () => {
+it("keeps Settings > General right after the ways to report", () => {
   expect(rowsFor("report").slice(1)).toEqual([
-    ["Go to", ["Reports (Settings) → /settings/reports"]],
+    ["Settings", ["General → /settings/general"]],
   ]);
 });
 
 it("keeps the lists in their order for anything else than report", () => {
-  expect(rowsFor("rep").map(([heading]) => heading)).toEqual(["Go to", "Help"]);
+  expect(rowsFor("rep").map(([heading]) => heading)).toEqual([
+    "Settings",
+    "Help",
+  ]);
   expect(rowsFor("problem").map(([heading]) => heading)).toEqual(["Help"]);
 });
 

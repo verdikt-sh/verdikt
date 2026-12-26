@@ -103,6 +103,7 @@ describe("FlowRunControlService", () => {
 
   async function onScript(): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -169,6 +170,7 @@ describe("FlowRunControlService", () => {
       .pipe(ofType(FlowStepSuspendedEvent))
       .subscribe((event) => suspended.push(event));
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -298,6 +300,7 @@ describe("FlowRunControlService", () => {
       .pipe(ofType(FlowVariantsStartingEvent))
       .subscribe((event) => asked.push(event));
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

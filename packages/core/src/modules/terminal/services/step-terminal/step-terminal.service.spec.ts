@@ -110,6 +110,7 @@ describe("StepTerminalService", () => {
 
   async function createTask(prompt = PROMPT): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -205,6 +206,28 @@ describe("StepTerminalService", () => {
     await pass();
 
     await bed.claudeAt(0);
+  });
+
+  it("starts no step while Verdikt quits, and leaves it to wait for its start", async () => {
+    vi.spyOn(sessions, "isQuitting").mockReturnValue(true);
+
+    await createTask();
+    await pause(GRACE_MS);
+
+    expect(bed.ptys.spawned).toEqual([]);
+    await expect(sessions.firstStartOf(SESSION_ID)).resolves.toBe("awaited");
+    await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBeNull();
+  });
+
+  it("starts no step whose launch passes while Verdikt quits", async () => {
+    const pass = await createTaskAskingToLaunch();
+    vi.spyOn(sessions, "isQuitting").mockReturnValue(true);
+
+    await pass();
+    await pause(GRACE_MS);
+
+    expect(bed.ptys.spawned).toEqual([]);
+    await expect(sessions.firstStartOf(SESSION_ID)).resolves.toBe("awaited");
   });
 
   it("starts the next step with no page, and turns the one before off", async () => {
@@ -375,6 +398,7 @@ describe("StepTerminalService", () => {
 
     const tooled = {
       repoId: bed.repoId,
+      startRef: null,
       taskId: null,
       inputs: null,
       from: "base",

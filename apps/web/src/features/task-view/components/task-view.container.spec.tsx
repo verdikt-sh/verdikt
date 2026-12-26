@@ -1,9 +1,11 @@
 import type {
+  ClaudeCode,
   Document,
   DocumentList,
   FlowRun,
   MemberDocument,
   MemberTaskView,
+  OpenInOpened,
   OpenCommentCounts,
   ScriptRun,
   Task,
@@ -59,13 +61,13 @@ import {
 } from "~/lib/task-view-search";
 
 const host = vi.hoisted(() => ({
-  list: vi.fn<() => Promise<unknown>>(),
+  list: vi.fn<() => Promise<TaskList>>(),
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   turn: vi.fn<(input: unknown) => Promise<null>>(),
   retryWorktree: vi.fn<(input: unknown) => Promise<null>>(),
-  find: vi.fn<() => Promise<unknown>>(),
+  find: vi.fn<() => Promise<ClaudeCode>>(),
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
-  openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
+  openTask: vi.fn<(input: unknown) => Promise<OpenInOpened>>(),
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
   listUnread: vi.fn<() => Promise<UnreadComments>>(),
   memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
@@ -78,93 +80,76 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const { serverWith, SHOWING_NORTHWIND } =
     await import("~/__tests__/server-state");
-  const client = {
-    preference: {
-      get: () => Promise.resolve(SHOWING_NORTHWIND),
-      set: () => new Promise(() => undefined),
-    },
-    task: {
-      list: () => host.list(),
-      moveToOrganisation: () => new Promise(() => undefined),
-      create: () => host.list(),
-      rename: (input: unknown) => host.rename(input),
-      turn: (input: unknown) => host.turn(input),
-      retryWorktree: (input: unknown) => host.retryWorktree(input),
-      worktreePresence: (input: unknown) => host.presence(input),
-      restore: () => new Promise(() => undefined),
-      restoreSettled: () => new Promise(() => undefined),
-      restoreRun: () => new Promise(() => undefined),
-      restoreWorktree: () => new Promise(() => undefined),
-    },
-    session: { restore: () => new Promise(() => undefined) },
-    claudeCode: { find: () => host.find() },
-    server: {
-      get: () =>
-        Promise.resolve(
-          serverWith({
-            organisation: { name: "Northwind" },
-            incompatibility: null,
+  return fakeHost(
+    {
+      preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
+      task: {
+        list: () => host.list(),
+        rename: (input) => host.rename(input),
+        turn: (input) => host.turn(input),
+        retryWorktree: (input) => host.retryWorktree(input),
+        worktreePresence: (input) => host.presence(input),
+      },
+      claudeCode: { find: () => host.find() },
+      server: {
+        get: () =>
+          Promise.resolve(
+            serverWith({
+              organisation: { name: "Northwind" },
+              server: {
+                origin: "https://verdikt.northwind.dev",
+                host: "verdikt.northwind.dev",
+              },
+              account: {
+                email: "alex@northwind.dev",
+                role: "member",
+                name: "Alex",
+              },
+              link: "reachable",
+              incompatibility: null,
+              copiesConversations: null,
+            }),
+          ),
+      },
+      team: { task: (input) => host.memberTask(input) },
+      comment: {
+        countOpen: (input) => host.countOpen(input),
+        listUnread: () => host.listUnread(),
+      },
+      flow: {
+        taskRuns: (input) => host.taskRuns(input),
+        run: (input) => host.flowRun(input),
+        next: (input) => host.nextStep(input),
+      },
+      variant: { leftConflict: (input) => host.leftConflict(input) },
+      document: {
+        sharing: () => Promise.resolve({ items: [] }),
+        list: (input) => host.documents(input),
+      },
+      openIn: {
+        list: () =>
+          Promise.resolve({
+            items: [
+              { id: "zed", kind: "editor", name: "Zed", hidden: false },
+              { id: "finder", kind: "finder", name: "Finder", hidden: false },
+            ],
+            detected: true,
           }),
-        ),
+        openTask: (input) => host.openTask(input),
+      },
     },
-    sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
-    team: {
-      pickUp: () => new Promise(() => undefined),
-      task: (input: unknown) => host.memberTask(input),
-      watchTask: () => new Promise(() => undefined),
+    {
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
     },
-    comment: {
-      countOpen: (input: unknown) => host.countOpen(input),
-      listUnread: () => host.listUnread(),
-    },
-    script: {
-      get: () => new Promise(() => undefined),
-      runs: () => new Promise(() => undefined),
-      refreshOutput: () => new Promise(() => undefined),
-    },
-    variant: {
-      leftConflict: (input: unknown) => host.leftConflict(input),
-      putBackMerge: () => new Promise(() => undefined),
-    },
-    flow: {
-      taskRuns: (input: unknown) => host.taskRuns(input),
-      stepsOfRun: () => new Promise(() => undefined),
-      run: (input: unknown) => host.flowRun(input),
-      next: (input: unknown) => host.nextStep(input),
-      rerunStep: () => new Promise(() => undefined),
-    },
-    document: {
-      sharing: () => Promise.resolve({ items: [] }),
-      list: (input: unknown) => host.documents(input),
-      watchList: () => new Promise(() => undefined),
-    },
-    openIn: {
-      list: () =>
-        Promise.resolve({
-          items: [
-            { id: "zed", kind: "editor", name: "Zed", hidden: false },
-            { id: "finder", kind: "finder", name: "Finder", hidden: false },
-          ],
-          detected: true,
-        }),
-      openTask: (input: unknown) => host.openTask(input),
-    },
-  };
-  return {
-    hostPlatform: "darwin",
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    onShortcut: (listener: (fired: ShortcutFired) => void) => {
-      host.shortcuts.add(listener);
-      return () => {
-        host.shortcuts.delete(listener);
-      };
-    },
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  );
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -191,6 +176,7 @@ const PROMPT: Document = {
   excerpt: "Fix the login on Safari.",
   modifiedAt: "2026-11-15T09:00:00.000Z",
   initialPrompt: true,
+  fingerprint: null,
 };
 
 const PLAN: Document = {
@@ -201,6 +187,7 @@ const PLAN: Document = {
   excerpt: "Reproduce it first.",
   modifiedAt: "2026-11-15T10:00:00.000Z",
   initialPrompt: false,
+  fingerprint: null,
 };
 
 class WideResizeObserver {
@@ -532,7 +519,10 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
     id: "0190a4c0-0000-7000-9000-000000000002",
     title: "Explore Redis options",
   };
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   host.taskRuns.mockResolvedValue({
     runs: [
       {
@@ -600,6 +590,19 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
   expect(
     within(sessions).getByRole("link", { name: "New standalone session" }),
   ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
+});
+
+it("speaks of no worktree while the task of a flow that runs in the checkout is made", async () => {
+  openView({
+    tasks: [
+      task({ kind: "checkout", status: "creating", path: null, failure: null }),
+    ],
+    flowConversations: [],
+  });
+
+  const view = await screen.findByRole("main", { name: "Task" });
+  expect(view).toHaveTextContent("Repository platform");
+  expect(view).not.toHaveTextContent("Creating the worktree…");
 });
 
 it("says the worktree is being created, with no branch yet", async () => {
@@ -806,7 +809,10 @@ function documentsSection(): Promise<HTMLElement> {
 }
 
 it("lists the documents of a ready task in the order the host gives, the initial prompt under the task's title", async () => {
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   openView({ tasks: [task(READY)], flowConversations: [] });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -839,6 +845,7 @@ it("tells two documents of the same name apart by their paths, and opens each on
     title: "Repo readme",
   };
   host.documents.mockResolvedValue({
+    variantDocuments: [],
     documents: [rootReadme, taskReadme, PROMPT],
   });
   openView({ tasks: [task(READY)], flowConversations: [] });
@@ -920,7 +927,10 @@ it("greys New session out in the task view when Claude Code is missing", async (
 });
 
 it("titles the initial prompt with the task's new title once renamed", async () => {
-  host.documents.mockResolvedValue({ documents: [PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PROMPT],
+  });
   host.rename.mockReturnValue(new Promise(() => undefined));
   openView({ tasks: [task(READY)], flowConversations: [] });
   const [card] = await screen.findAllByRole("listitem");
@@ -975,7 +985,10 @@ it("says when the documents could not be loaded", async () => {
 });
 
 it("shows the layout the URL names, and switches it by a link without asking the host again", async () => {
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   openView(
     { tasks: [task(READY)], flowConversations: [] },
     { path: `${VIEW_PATH}?view=list` },
@@ -1005,7 +1018,10 @@ it("shows the layout the URL names, and switches it by a link without asking the
 });
 
 it("remembers the layout last picked, for the next task opened", async () => {
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   openView({ tasks: [task(READY)], flowConversations: [] });
   const layout = await screen.findByRole("group", { name: "Layout" });
 
@@ -1027,7 +1043,10 @@ it("remembers the layout last picked, for the next task opened", async () => {
 it.each(["grid", "list"])(
   "opens a document in the panel from its link in the %s",
   async (view) => {
-    host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+    host.documents.mockResolvedValue({
+      variantDocuments: [],
+      documents: [PLAN, PROMPT],
+    });
     openView(
       { tasks: [task(READY)], flowConversations: [] },
       { path: `${VIEW_PATH}?view=${view}` },
@@ -1060,6 +1079,7 @@ it.each(["grid", "list"])(
   "shows the open comments of each Markdown document in the %s, and their total in the header",
   async (view) => {
     host.documents.mockResolvedValue({
+      variantDocuments: [],
       documents: [PLAN, PAGE, PROMPT],
     });
     host.countOpen.mockResolvedValue({
@@ -1088,7 +1108,10 @@ it.each(["grid", "list"])(
 );
 
 it("marks the open comment count of a document with unread comments, and their total in the header", async () => {
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   host.countOpen.mockResolvedValue({
     counts: [
       { path: PROMPT.path, open: 1 },
@@ -1138,7 +1161,10 @@ it.each([
 ])(
   "lists the documents with no open comment count when the host %s",
   async (_case, answer: () => Promise<OpenCommentCounts>) => {
-    host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+    host.documents.mockResolvedValue({
+      variantDocuments: [],
+      documents: [PLAN, PROMPT],
+    });
     host.countOpen.mockImplementation(answer);
     openView({ tasks: [task(READY)], flowConversations: [] });
 
@@ -1251,7 +1277,10 @@ const MEMBER_VIEW: NonNullable<MemberTaskView> = {
 
 it("lists the documents and comments of the member's task on a picked up task, as its board page does, never my worktree's", async () => {
   host.memberTask.mockResolvedValue(MEMBER_VIEW);
-  host.documents.mockResolvedValue({ documents: [PLAN, PROMPT] });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PLAN, PROMPT],
+  });
   openView({
     tasks: [
       task(READY, {

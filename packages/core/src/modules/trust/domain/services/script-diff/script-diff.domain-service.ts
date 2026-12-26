@@ -54,24 +54,20 @@ export class ScriptDiffDomainService {
       oldEnd -= 1;
       nextEnd -= 1;
     }
-    const lines: ScriptDiffLine[] = [];
-    for (let index = 0; index < start; index += 1) {
-      lines.push(this.same(old, { before: index, after: index }));
-    }
-    lines.push(
+    const lines = [
+      ...old
+        .slice(0, start)
+        .map((_, index) => this.same(old, { before: index, after: index })),
       ...this.middle(
         { lines: old, from: start, to: oldEnd },
         { lines: next, from: start, to: nextEnd },
       ),
-    );
-    for (let index = 0; index < old.length - oldEnd; index += 1) {
-      lines.push(
-        this.same(old, {
-          before: oldEnd + index,
-          after: nextEnd + index,
-        }),
-      );
-    }
+      ...old
+        .slice(oldEnd)
+        .map((_, index) =>
+          this.same(old, { before: oldEnd + index, after: nextEnd + index }),
+        ),
+    ];
     return {
       added: lines.filter((line) => line.change === "added").length,
       removed: lines.filter((line) => line.change === "removed").length,

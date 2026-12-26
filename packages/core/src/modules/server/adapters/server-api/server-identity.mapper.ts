@@ -6,7 +6,6 @@ export function serverIdentityOf(account: Account): ServerIdentity {
   return {
     organisation: account.organization.name,
     organisationId: account.organization.id ?? null,
-    pluginRepository: account.organization.pluginRepository?.trim() || null,
     memberId: account.member.id,
     email: account.member.email,
     role: account.member.role,

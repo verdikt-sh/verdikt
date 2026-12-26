@@ -1,17 +1,17 @@
-import type { FlowRun, SkipTarget, StepTarget } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
+import type { FlowRun, SkipTarget } from "@repo/sdk";
 import { CircleAlert, FastForward, TriangleAlert } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
 import { Banner } from "~/components/ui/banner";
+import { useStepMayHaveRun } from "~/features/task-work/api/script.queries";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
+import { useGoOnTo } from "~/hooks/use-go-on-to";
 import { useLeaveOut } from "~/hooks/use-leave-out";
 import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { notifyFailure } from "~/lib/notify";
 import { retryOffered } from "~/lib/run-control";
-import { stepLink } from "~/lib/step-link";
 
 function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
   const place = stepIndex === null ? "End the run" : to;
@@ -20,6 +20,7 @@ function skipLabel({ to, stepIndex, answers }: SkipTarget): string {
 
 function retryText(
   run: FlowRun,
+  mayHaveActed: boolean,
 ): Pick<React.ComponentProps<typeof Banner>, "fit" | "note" | "detail"> {
   if (run.conflict !== null) {
     return {
@@ -30,10 +31,9 @@ function retryText(
   if (run.stop?.kind === "failed") {
     return {};
   }
-  const acted =
-    run.steps[run.stepIndex]?.kind === "script"
-      ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
-      : undefined;
+  const acted = mayHaveActed
+    ? messageText("FLOW_STEP.MAY_HAVE_ACTED")
+    : undefined;
   if (run.reruns.length < 2) {
     return { detail: acted };
   }
@@ -109,13 +109,11 @@ export function StoppedStepBanner({
   const continueStep = useContinueStep();
   const rerunAction = useRerunAction(taskId, run);
   const skip = useSkipStep();
-  const navigate = useNavigate();
-  const goTo = (target: StepTarget | null) => {
-    if (target !== null) {
-      void navigate(stepLink(taskId, target));
-    }
-  };
+  const goTo = useGoOnTo(taskId);
   const { leaving, leaveOut } = useLeaveOut();
+  const mayHaveActed = useStepMayHaveRun(run, {
+    isScript: run.steps[run.stepIndex]?.kind === "script",
+  });
   const { runId, conflict } = run;
   const step = formatCount(run.stepIndex + 1);
   const targets = run.skipTo ?? [];
@@ -191,7 +189,7 @@ export function StoppedStepBanner({
           interrupted ? "FLOW_STEP.STEP_INTERRUPTED" : "FLOW_STEP.FAILED",
           { step },
         )}
-        {...retryText(run)}
+        {...retryText(run, mayHaveActed)}
         actions={[
           ...(run.continues ? [continueAction] : []),
           { ...rerunAction, label: "Retry" },

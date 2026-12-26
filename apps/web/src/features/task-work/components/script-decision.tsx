@@ -2,7 +2,10 @@ import type { ScriptRun } from "@repo/sdk";
 import { useEffect, useEffectEvent } from "react";
 
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { ScriptNotRun } from "~/features/task-work/components/script-not-run";
+import {
+  type DeclinedCode,
+  ScriptNotRun,
+} from "~/features/task-work/components/script-not-run";
 import { ScriptTrustDialog } from "~/features/task-work/components/script-trust-dialog";
 import type { ScriptActions } from "~/features/task-work/hooks/use-script-actions";
 
@@ -10,9 +13,15 @@ type ScriptDecisionProps = {
   run: ScriptRun;
   readAt: number;
   actions: ScriptActions;
+  declined?: DeclinedCode;
 };
 
-export function ScriptDecision({ run, readAt, actions }: ScriptDecisionProps) {
+export function ScriptDecision({
+  run,
+  readAt,
+  actions,
+  declined,
+}: ScriptDecisionProps) {
   const { question } = run.state;
   if (actions.answered === "trusted") {
     return <LoadingIndicator />;
@@ -21,6 +30,7 @@ export function ScriptDecision({ run, readAt, actions }: ScriptDecisionProps) {
     return (
       <ScriptNotRun
         run={run}
+        declined={declined}
         waiting={false}
         reviewing={actions.runningAgain}
         onReview={actions.runAgain}
@@ -34,6 +44,7 @@ export function ScriptDecision({ run, readAt, actions }: ScriptDecisionProps) {
     <>
       <ScriptNotRun
         run={run}
+        declined={declined}
         waiting
         reviewing={actions.runningAgain}
         onReview={actions.runAgain}

@@ -13,8 +13,10 @@ export type FlowStepCode =
   | "FLOW_STEP.STOPPED"
   | "FLOW_STEP.BUDGET"
   | "FLOW_STEP.BUDGET_REACHED"
-  | "FLOW_STEP.VARIANT_GONE"
+  | "FLOW_STEP.VARIANT_LEFT"
+  | "FLOW_STEP.WORKTREE_HOLDS"
   | "FLOW_STEP.VARIANT_DOCUMENTS"
+  | "FLOW_STEP.VARIANT_NO_DOCUMENTS"
   | "FLOW_STEP.READ_ONLY"
   | "FLOW_STEP.NOT_LOADED"
   | "FLOW_STEP.RUNS_NOT_LOADED"
@@ -22,13 +24,14 @@ export type FlowStepCode =
   | "FLOW_STEP.LIMIT"
   | "FLOW_STEP.NO_ANSWER"
   | "FLOW_STEP.UNLISTED_ANSWER"
-  | "FLOW_STEP.ASKED"
+  | "FLOW_STEP.OVER"
   | "FLOW_STEP.NOT_ASKED"
   | "FLOW_STEP.FILL_FIRST"
   | "FLOW_STEP.AWAITS_APPROVAL"
   | "FLOW_STEP.NOTIFY_FAILED"
   | "FLOW_STEP.LOG_NOT_KEPT"
   | "FLOW_STEP.NEVER_RAN"
+  | "FLOW_STEP.STOPPED_BEFORE"
   | "FLOW_STEP.NO_SESSION"
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
@@ -47,6 +50,16 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_MARKERS"
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
+  | "FLOW_STEP.MERGE_CHOICE"
+  | "FLOW_STEP.MERGE_CHOICES"
+  | "FLOW_STEP.CHANGED_BY_BOTH"
+  | "FLOW_STEP.CHANGED_THEN_DELETED"
+  | "FLOW_STEP.DELETED_THEN_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_DELETED"
+  | "FLOW_STEP.DELETED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHOICE_TANGLED"
+  | "FLOW_STEP.CHOICE_EDITED"
   | "FLOW_STEP.IN_CONFLICT"
   | "FLOW_STEP.CONFLICT_LEFT"
   | "FLOW_STEP.CONFLICTS_LEFT"
@@ -105,11 +118,15 @@ export const FLOW_STEP_MESSAGES = {
     text: "Stopped when this variant reached its budget; the run went on.",
   },
   "FLOW_STEP.BUDGET_REACHED": { text: "budget reached" },
-  "FLOW_STEP.VARIANT_GONE": {
-    text: "Its worktree and its code are gone. What is left:",
+  "FLOW_STEP.VARIANT_LEFT": { text: "{variant} was not kept" },
+  "FLOW_STEP.WORKTREE_HOLDS": {
+    text: "The worktree holds {kept}’s version.",
   },
   "FLOW_STEP.VARIANT_DOCUMENTS": {
     text: "The artifacts are documents of the task: on this device, and on the organization's server when it syncs.",
+  },
+  "FLOW_STEP.VARIANT_NO_DOCUMENTS": {
+    text: "None of its artifacts were added to the task.",
   },
   "FLOW_STEP.READ_ONLY": {
     text: "Read-only log. This step runs a command; there is nothing to answer.",
@@ -121,7 +138,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.END_NOT_KEPT": { text: "how it ended was not kept" },
   "FLOW_STEP.VARIANT_FAILED": { text: "failed, set aside" },
   "FLOW_STEP.VARIANT_SKIPPED": { text: "skipped, set aside" },
-  "FLOW_STEP.ASKED": { text: "This step asked a question; it is over." },
+  "FLOW_STEP.OVER": { text: "This step is over." },
   "FLOW_STEP.NOT_ASKED": {
     text: "This step has not asked its question yet.",
   },
@@ -135,6 +152,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.NEVER_RAN": {
     text: "This step ended its run before it ran.",
   },
+  "FLOW_STEP.STOPPED_BEFORE": { text: "This step was stopped before it ran." },
   "FLOW_STEP.LOG_NOT_KEPT": { text: "The log of this run was not kept." },
   "FLOW_STEP.NO_SESSION": { text: "This step has no session to open." },
   "FLOW_STEP.RUNS_NOT_LOADED": {
@@ -151,7 +169,7 @@ export const FLOW_STEP_MESSAGES = {
     text: 'Step {step} answered "{answer}", which its next: does not list',
   },
   "FLOW_STEP.FAILED": { text: "Step {step} failed" },
-  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
+  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was stopped" },
   "FLOW_STEP.MAY_HAVE_ACTED": {
     text: "This step may already have acted.",
   },
@@ -178,6 +196,37 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.MERGE_DOCUMENTS": {
     text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.MERGE_CHOICE": {
+    text: "Git could not combine some files. Choose the version to keep, or leave the part out.",
+  },
+  "FLOW_STEP.MERGE_CHOICES": {
+    text: "Choose the version to keep of each file",
+    detail: "{chosen} of {count} chosen. The merge goes on after the last one.",
+  },
+  "FLOW_STEP.CHANGED_BY_BOTH": {
+    text: "{side} and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_THEN_DELETED": {
+    text: "{side} changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_THEN_CHANGED": {
+    text: "{side} deleted {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_CHANGED": {
+    text: "The files so far and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_DELETED": {
+    text: "The files so far changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_SO_FAR_CHANGED": {
+    text: "The files so far no longer have {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHOICE_TANGLED": {
+    text: "Git could not combine {files}: they were moved, deleted or replaced on both sides",
+  },
+  "FLOW_STEP.CHOICE_EDITED": {
+    text: "{file} was changed since the merge. Keeping another version replaces it.",
   },
   "FLOW_STEP.IN_CONFLICT": {
     text: "The conflict of {lane} is still in the task's files, so this step cannot be skipped.",

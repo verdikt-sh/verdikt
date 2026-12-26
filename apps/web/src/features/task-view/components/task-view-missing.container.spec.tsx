@@ -63,6 +63,10 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => new Promise(() => undefined),
     },
     script: { get: never },
+    checkpoint: {
+      putBack: () => new Promise(() => undefined),
+      putBackSeen: () => new Promise(() => undefined),
+    },
     variant: {
       leftConflict: () => Promise.resolve(null),
       putBackMerge: never,

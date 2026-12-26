@@ -6,6 +6,7 @@ import {
   compare,
   figureOfEntry,
   median,
+  noLongerMeasured,
   recentRecorded,
   recordedFigures,
   sizeFigures,
@@ -123,6 +124,71 @@ test("keeps each figure's values over the last five runs of the history file, ol
     ],
   );
   assert.deepEqual([...recentRecorded("not a history", "Verdikt")], []);
+});
+
+function historyOf(runs: readonly (readonly string[])[]): string {
+  return `window.BENCHMARK_DATA = ${JSON.stringify({
+    entries: {
+      Verdikt: runs.map((names) => ({
+        benches: names.map((name) => ({ name, unit: "ms", value: 1 })),
+      })),
+    },
+  })}`;
+}
+
+test("names the figures of the last twenty runs that today's run does not have, and in how many runs they were", () => {
+  const history = historyOf([
+    ["Open", "Long gone"],
+    ...Array.from({ length: 13 }, () => ["Open", "5,000 tasks"]),
+    ...Array.from({ length: 7 }, () => ["Open"]),
+  ]);
+  const current = benchmarkOf([
+    { name: "Open", unit: "ms", value: 1, group: "Desktop times" },
+  ]);
+
+  const missing = noLongerMeasured(current, {
+    dataJs: history,
+    benchmark: "Verdikt",
+  });
+
+  assert.deepEqual(missing, [{ name: "5,000 tasks", seen: 13, runs: 20 }]);
+  assert.match(
+    reportMarkdown({
+      comparisons: [],
+      missing,
+      outcomes: [],
+      sha: "abc123",
+      runUrl: "https://example.test/run",
+    }),
+    /The run\]\(https:\/\/example\.test\/run\)\.\n\n\*\*No longer measured:\*\* 5,000 tasks \(in 13 of the last 20 runs\)\.\n/u,
+  );
+});
+
+test("says nothing of missing figures when today's run has them all, or no history can be read", () => {
+  const current = benchmarkOf([
+    { name: "Open", unit: "ms", value: 1, group: "Desktop times" },
+  ]);
+
+  const missing = noLongerMeasured(current, {
+    dataJs: historyOf([["Open"], ["Open"]]),
+    benchmark: "Verdikt",
+  });
+
+  assert.deepEqual(missing, []);
+  assert.deepEqual(
+    noLongerMeasured(current, { dataJs: "", benchmark: "Verdikt" }),
+    [],
+  );
+  assert.doesNotMatch(
+    reportMarkdown({
+      comparisons: [],
+      missing,
+      outcomes: [],
+      sha: "abc123",
+      runUrl: "https://example.test/run",
+    }),
+    /No longer measured/u,
+  );
 });
 
 test("takes the middle value as the median, or the mean of the two middle ones", () => {

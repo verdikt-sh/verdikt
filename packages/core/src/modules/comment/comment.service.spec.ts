@@ -3,6 +3,7 @@ import {
   type SyncOutbox,
   syncOutboxNamed,
 } from "@repo/core/libs/sync/sync-outbox";
+import { DocumentsSetAsideEvent } from "@repo/core/modules/checkpoint/domain/checkpoint/documents-set-aside.event";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
 import {
@@ -26,7 +27,7 @@ import {
 import { queriesOn } from "@repo/core/test-utils/query-count";
 import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OTHER_TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000c2";
 const PATH = ".verdikt/tasks/rate-limit/plan.md";
@@ -158,6 +159,127 @@ describe("CommentService", () => {
       })),
     ).toEqual([{ commentId: id(11), deleted: false }]);
     await expect(comments.threadsOf(id(99))).resolves.toEqual([]);
+  });
+
+  it("moves the threads of a document to another path, and nothing else", async () => {
+    const kept = ".verdikt/runs/r1/try/careful/plan.md";
+    for (const [index, taskId, path] of [
+      [10, COMMENT_TASK_ID, kept],
+      [20, COMMENT_TASK_ID, "notes.md"],
+      [30, OTHER_TASK_ID, kept],
+    ] as const) {
+      await writeCommentThread(bed.commands, {
+        threadId: id(index),
+        taskId,
+        path,
+        commentIds: [id(index + 1)],
+      });
+    }
+
+    const move = { taskId: COMMENT_TASK_ID, from: kept, to: PATH };
+    await comments.moveDocument(move);
+    await comments.moveDocument(move);
+
+    await expect(comments.openThreadCounts(null)).resolves.toEqual(
+      new Map([
+        [
+          COMMENT_TASK_ID,
+          new Map([
+            [PATH, 1],
+            ["notes.md", 1],
+          ]),
+        ],
+        [OTHER_TASK_ID, new Map([[kept, 1]])],
+      ]),
+    );
+    await expect(waiting()).resolves.toEqual([]);
+  });
+
+  it("lets a thread follow its document when the document is put aside with its run", async () => {
+    await writeCommentThread(bed.commands, {
+      threadId: id(10),
+      taskId: COMMENT_TASK_ID,
+      path: PATH,
+      commentIds: [id(11)],
+    });
+    const to = ".verdikt/tasks/rate-limit/variants/_run@r1/plan.md";
+
+    bed.events.publish(
+      new DocumentsSetAsideEvent({
+        taskId: COMMENT_TASK_ID,
+        moves: [{ from: PATH, to }],
+      }),
+    );
+
+    await vi.waitFor(async () => {
+      await expect(comments.openThreadCounts(null)).resolves.toEqual(
+        new Map([[COMMENT_TASK_ID, new Map([[to, 1]])]]),
+      );
+    });
+  });
+
+  it("sends a moved thread to the organisation once more, with its new path", async () => {
+    const org = "0193f5a0-7c1e-7a00-8000-000000000001";
+    const owner = "0190a3c2-7b1e-7c00-8000-0000000000e1";
+    await bed.module
+      .get(PreferenceService)
+      .attachOrganisation({ orgId: org, owner });
+    await createTaskOwnedBy(bed, { taskId: COMMENT_TASK_ID, orgId: org });
+    await outbox("comment.save").open(org);
+    await writeCommentThread(bed.commands, {
+      threadId: id(10),
+      taskId: COMMENT_TASK_ID,
+      path: PATH,
+      commentIds: [id(11)],
+    });
+    const to = ".verdikt/tasks/rate-limit/variants/careful/plan.md";
+
+    await comments.moveDocument({ taskId: COMMENT_TASK_ID, from: PATH, to });
+
+    const [entry] = await outbox("commentThread.save").outboxPage(
+      { orgId: org, owner },
+      10,
+    );
+    expect(entry).toMatchObject({
+      args: { id: id(10), path: to },
+      revision: 2,
+    });
+  });
+
+  it("takes the new path of my own thread moved on another device", async () => {
+    const owner = "0190a3c2-7b1e-7c00-8000-0000000000e1";
+    const orgId = "0193f5a0-7c1e-7a00-8000-000000000001";
+    const pull = (path: string, updatedAt: string): Promise<unknown> =>
+      comments.applyRemote({
+        orgId,
+        owner,
+        reached: 0,
+        cursor: 0,
+        threads: [
+          {
+            ...pulledThread({ threadId: id(10), taskId: COMMENT_TASK_ID }),
+            owner,
+            path,
+            updatedAt,
+          },
+        ],
+        comments: [
+          {
+            seq: 11,
+            row: {
+              ...pulledComment({ commentId: id(11), threadId: id(10) }),
+              owner,
+            },
+          },
+        ],
+        places: sharedTasks([COMMENT_TASK_ID]),
+      });
+
+    await pull(PATH, "2026-11-23T10:00:00.000Z");
+    await pull("moved.md", "2026-11-23T11:00:00.000Z");
+
+    const threads = await comments.threadsOf(COMMENT_TASK_ID);
+    expect(threads.map(({ path }) => path)).toEqual(["moved.md"]);
   });
 
   it("counts the open threads, mine and theirs, by task and by path", async () => {

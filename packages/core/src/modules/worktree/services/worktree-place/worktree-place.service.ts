@@ -6,6 +6,7 @@ import {
 import type {
   RepoPlace,
   WorktreePlace,
+  WorktreeStart,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 
 @Injectable()
@@ -28,6 +29,14 @@ export class WorktreePlaceService {
         .filter((worktree) => worktree.isReady())
         .map(({ taskId, path, repoId }) => [taskId, { path, repoId }]),
     );
+  }
+
+  public async startOf(taskId: string): Promise<WorktreeStart> {
+    const worktree = await this.worktrees.getById(taskId);
+    return {
+      repoId: worktree?.repoId ?? null,
+      startRef: worktree?.startRef ?? null,
+    };
   }
 
   public inRepo(place: WorktreePlace | null): RepoPlace | null {

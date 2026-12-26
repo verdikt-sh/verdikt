@@ -75,6 +75,7 @@ export function useConnect() {
   return useMutation({
     mutationKey: orpc.server.connect.mutationKey(),
     mutationFn: (input: ConnectServerInput) => orpc.server.connect.call(input),
+    gcTime: 0,
     onSuccess: showConnected(queryClient),
     onSettled: () => invalidateServerState(queryClient),
   });

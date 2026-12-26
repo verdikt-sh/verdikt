@@ -185,7 +185,6 @@ export class CleanerService {
           session.host.replace(PORT, ""),
         ]),
         ...known("email", [session.email]),
-        ...ofRemote(session.pluginRepository),
         ...(await read(() => this.membersOf(orgId))).flat(),
       ]),
     );

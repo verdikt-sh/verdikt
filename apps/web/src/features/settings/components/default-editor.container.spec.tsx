@@ -149,6 +149,15 @@ function rowIds(): string[] {
     );
 }
 
+function defaultEditor(): string | undefined {
+  return screen
+    .getByText("Default editor")
+    .closest("li")
+    ?.querySelector("[data-reorder-handle]")
+    ?.getAttribute("aria-label")
+    ?.replace(/^Move /, "");
+}
+
 function toastFor(name: string): HTMLElement {
   const item = screen
     .getAllByRole("listitem")
@@ -189,11 +198,12 @@ it("says a removed custom command in a toast whose Undo puts it back at its plac
 it("makes a removed default editor the default editor again on Undo", async () => {
   keepsWhatIsSaved();
   renderEditor();
-  expect(
-    await screen.findByText(/list below: tmux window\./),
-  ).toBeInTheDocument();
+  await screen.findByRole("button", { name: "Remove tmux window" });
+  expect(defaultEditor()).toBe("tmux window");
   fireEvent.click(screen.getByRole("button", { name: "Remove tmux window" }));
-  expect(await screen.findByText(/list below: Lazygit\./)).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(defaultEditor()).toBe("Lazygit");
+  });
 
   fireEvent.click(
     within(await waitForToast("tmux window")).getByRole("button", {
@@ -201,9 +211,9 @@ it("makes a removed default editor the default editor again on Undo", async () =
     }),
   );
 
-  expect(
-    await screen.findByText(/list below: tmux window\./),
-  ).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(defaultEditor()).toBe("tmux window");
+  });
 });
 
 it("keeps the changes made after a removal when that removal is undone", async () => {

@@ -98,6 +98,7 @@ describe("FlowStepSkillService, through FlowService", () => {
   it("runs a Codex step between two Claude steps, its output handed to the step after it", async () => {
     const steps = vi.spyOn(sessions, "startStep");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -144,6 +145,7 @@ describe("FlowStepSkillService, through FlowService", () => {
   it("runs a variant whose item names Codex and a skill of its own, on the file of that skill the run froze, with its variant's folder in reach", async () => {
     const steps = vi.spyOn(sessions, "startStep");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

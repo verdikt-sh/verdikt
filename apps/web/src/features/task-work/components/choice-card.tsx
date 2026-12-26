@@ -5,114 +5,43 @@ import type {
   RecordedAnswer,
   TaskRun,
 } from "@repo/sdk";
-import type { VariantChanges } from "@repo/sdk/variant";
-import { BellOff, CheckCheck, FileDiff, ListChecks } from "lucide-react";
+import { BellOff, CheckCheck, ListChecks } from "lucide-react";
 import { useState } from "react";
 
 import { useAnswerStep } from "~/api/flow.mutations";
 import { useTaskRuns } from "~/api/flow.queries";
-import { useVariantChanges } from "~/api/variant.queries";
+import { useVariantStep } from "~/api/variant.queries";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
-import { ChangeCounts } from "~/components/change-counts";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Label } from "~/components/ui/label";
-import { Progress } from "~/components/ui/progress";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
-import { VariantDot } from "~/components/variant-dot";
+import { RadioGroup } from "~/components/ui/radio-group";
+import { ChoiceVariantBox } from "~/features/task-work/components/choice-variant-box";
+import { DocumentButtons } from "~/features/task-work/components/document-buttons";
 import { StepCard } from "~/features/task-work/components/step-card";
-import { useShowInReader } from "~/hooks/use-show-in-reader";
-import { agentLabel } from "~/lib/agent";
+import { answeredBy } from "~/features/task-work/lib/answered";
 import { formatDayTime } from "~/lib/date-format";
-import { STEP } from "~/lib/flow-node";
-import { runStepTitleOf, STEP_KINDS } from "~/lib/flow-step";
-import {
-  formatCount,
-  formatCounted,
-  formatDuration,
-  formatScore,
-  type Noun,
-} from "~/lib/format";
+import { runStepTitleOf } from "~/lib/flow-step";
+import { variantsOfChoice } from "~/lib/left-variants";
 import { messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
-import { failureClass, statusLook } from "~/lib/run-status";
-import { type VariantColour, variantColoursOf } from "~/lib/variant-colour";
+import { flowRunSuffix } from "~/lib/run-title";
+import { variantColoursOf } from "~/lib/variant-colour";
+import { stepOfVariants } from "~/lib/variant-step";
+
+const JUDGED_DOCUMENTS = 12;
 
 const DEFAULT_QUESTION = "Which one goes on?";
 
-const SUMMARY_FILES = 3;
-
-const RULED_OUT = {
-  failed: "FLOW_STEP.VARIANT_FAILED",
-  skipped: "FLOW_STEP.VARIANT_SKIPPED",
-} as const satisfies Record<
-  NonNullable<ChoiceSuspension["variants"][number]["ruledOut"]>,
-  string
->;
-
-const FILE: Noun = { one: "file", other: "files" };
-
-const ANSWERERS: Record<RecordedAnswer["kind"], string> = {
-  person: "you, in the app",
-  step: "a judge step",
-  script: "a notify script",
-};
-
-function answeredOf(
-  answer: RecordedAnswer,
-  asked: FlowRunStep["kind"] | null,
-): string {
-  if (answer.choice === null) {
-    return "Answered";
-  }
-  if (asked === "choose") {
-    return `Kept ${answer.choice}`;
-  }
-  if (asked === "ask") {
-    return `Answered ${answer.choice}`;
-  }
-  return answer.choice === "rejected" ? "Rejected" : "Approved";
-}
-
-function playedOf(
-  variant: ChoiceSuspension["variants"][number],
-  budgetReached: boolean,
-): string {
-  const duration =
-    variant.durationMs === null ? null : formatDuration(variant.durationMs);
-  return [
-    variant.flow === null
-      ? STEP_KINDS[variant.kind]
-      : messageOf("FLOW_STEP.SUB_FLOW", { flow: variant.flow }).text,
-    variant.stepCount === null ? null : formatCounted(variant.stepCount, STEP),
-    variant.agent === null ? null : agentLabel(variant.agent),
-    budgetReached ? messageOf("FLOW_STEP.BUDGET_REACHED").text : duration,
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
-}
-
-function filesLineOf(changes: VariantChanges): string | null {
-  const paths = changes.files.map((file) => file.path);
-  if (paths.length === 0) return null;
-  const shown = paths.slice(0, SUMMARY_FILES).join(", ");
-  const more = paths.length - SUMMARY_FILES;
-  return more > 0 ? `${shown} and ${formatCount(more)} more` : shown;
-}
-
 function budgetReachedOf(
   runs: readonly TaskRun[],
-  run: Pick<FlowRun, "runId" | "seq">,
+  run: Pick<FlowRun, "runId" | "seq" | "steps" | "stepIndex">,
 ): ReadonlySet<string> {
-  const step = runs
-    .find((candidate) => candidate.runId === run.runId)
-    ?.steps.findLast(
-      (candidate) => candidate.seq < run.seq && candidate.variants !== null,
-    );
+  const step = run.steps[run.stepIndex];
+  const offered =
+    step?.kind === "choose"
+      ? variantsOfChoice(runs, { ...run, stepId: step.variants })
+      : [];
   return new Set(
-    (step?.variants ?? [])
-      .filter((variant) => variant.budgetReached)
-      .map((variant) => variant.label),
+    offered.filter((one) => one.budgetReached).map(({ label }) => label),
   );
 }
 
@@ -121,10 +50,6 @@ function keepingNoteOf(next: FlowRunStep | null): string {
   return next === null
     ? `${applies}.`
     : `${applies}, then ${runStepTitleOf(next)} starts with the winner and this ranking.`;
-}
-
-function filledOf(score: number): number {
-  return Math.round(Math.min(Math.max(score, 0), 1) * 100);
 }
 
 export function ChoiceCard({
@@ -136,13 +61,21 @@ export function ChoiceCard({
   run: FlowRun;
   choice: ChoiceSuspension;
 }) {
-  const reached = budgetReachedOf(useTaskRuns([taskId]), run);
+  const variantStep = stepOfVariants(choice.variants);
+  const read = useVariantStep(
+    variantStep === null ? null : { taskId, step: variantStep },
+  );
+  const runs = useTaskRuns([taskId]);
+  const reached = budgetReachedOf(runs, run);
   const [picked, setPicked] = useState<string | null>(choice.suggested);
   const [stopping, setStopping] = useState(false);
   const answer = useAnswerStep();
+  const documents = read.data?.documents ?? [];
   const colours = variantColoursOf(choice.variants);
   const step = run.steps[run.stepIndex];
   const stepId = step?.kind === "choose" ? step.id : "";
+  const place = `Step ${stepId} of /${run.flowName}`;
+  const ofRun = flowRunSuffix(runs, run.runId);
   const keep = (label: string): void => {
     answer.mutate(
       { runId: run.runId, seq: run.seq, answer: label, fields: {} },
@@ -164,7 +97,7 @@ export function ChoiceCard({
         label="Choose a variant"
         icon={ListChecks}
         title={choice.question ?? DEFAULT_QUESTION}
-        description={`Step ${stepId} of /${run.flowName}, run ${formatCount(run.round + 1)}`}
+        description={ofRun === null ? place : `${place}, ${ofRun}`}
         notify={<NotifyLine choice={choice} />}
         buttons={
           <>
@@ -199,10 +132,10 @@ export function ChoiceCard({
           className="grid-cols-1"
         >
           {choice.variants.map((variant, index) => (
-            <VariantRow
+            <ChoiceVariantBox
               key={variant.label}
-              taskId={taskId}
               variant={variant}
+              read={read}
               look={{
                 colour: colours[index] ?? null,
                 suggested: variant.label === choice.suggested,
@@ -215,6 +148,21 @@ export function ChoiceCard({
           <p className="text-muted-foreground">
             {keepingNoteOf(run.steps[run.stepIndex + 1] ?? null)}
           </p>
+        ) : null}
+        {documents.length > 0 ? (
+          <div
+            role="group"
+            aria-label="Documents written since"
+            className="flex flex-wrap gap-1.5"
+          >
+            <DocumentButtons
+              documents={documents.map(({ name, path }) => ({
+                path,
+                label: name,
+              }))}
+              atMost={JUDGED_DOCUMENTS}
+            />
+          </div>
         ) : null}
         {choice.reasons.length > 0 ? (
           <ul aria-label="Why" className="text-muted-foreground">
@@ -234,113 +182,6 @@ export function ChoiceCard({
         />
       ) : null}
     </>
-  );
-}
-
-function Changed({ changes }: { changes: VariantChanges }) {
-  return (
-    <span className="shrink-0 text-detail-muted tabular-nums">
-      <ChangeCounts added={changes.added} removed={changes.removed} />
-      {` · ${formatCounted(changes.files.length, FILE)}`}
-    </span>
-  );
-}
-
-function VariantRow({
-  taskId,
-  variant,
-  look,
-}: {
-  taskId: string;
-  variant: ChoiceSuspension["variants"][number];
-  look: {
-    colour: VariantColour | null;
-    suggested: boolean;
-    budgetReached: boolean;
-  };
-}) {
-  const show = useShowInReader();
-  const { dir } = variant;
-  const { colour, suggested, budgetReached } = look;
-  const changes = useVariantChanges(
-    dir === null ? null : { taskId, dir: `${dir}/` },
-  ).data;
-  const filesLine =
-    variant.why.length > 0 || changes === null ? null : filesLineOf(changes);
-  const name =
-    variant.rank === null
-      ? variant.label
-      : `#${formatCount(variant.rank)} ${variant.label}`;
-  const id = `variant-${variant.label}`;
-  const { ruledOut } = variant;
-  return (
-    <div className="flex items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-ring">
-      <RadioGroupItem
-        id={id}
-        value={variant.label}
-        disabled={ruledOut !== null}
-        aria-label={variant.label}
-        className="mt-0.5"
-      />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex flex-wrap items-center gap-x-2">
-          {colour === null ? null : <VariantDot colour={colour} />}
-          <Label htmlFor={id}>{name}</Label>
-          <span className="text-muted-foreground">
-            {playedOf(variant, budgetReached)}
-          </span>
-          {ruledOut === null ? null : (
-            <span
-              className={
-                failureClass(statusLook(ruledOut)) ?? "text-muted-foreground"
-              }
-            >
-              {messageOf(RULED_OUT[ruledOut]).text}
-            </span>
-          )}
-          {suggested ? <Badge variant="tag">suggested</Badge> : null}
-          {dir === null ? null : (
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              aria-label={`Changes of ${variant.label}`}
-              onClick={() => {
-                show({ path: `${dir}/` });
-              }}
-            >
-              <FileDiff aria-hidden="true" />
-              Changes
-            </Button>
-          )}
-          {changes === null && variant.score === null ? null : (
-            <span className="ml-auto flex items-center gap-3">
-              {changes === null ? null : <Changed changes={changes} />}
-              {variant.score === null ? null : (
-                <span className="flex w-24 items-center gap-2">
-                  <Progress
-                    value={filledOf(variant.score)}
-                    aria-label={`Score of ${variant.label}`}
-                  />
-                  <span className="tabular-nums text-muted-foreground">
-                    {formatScore(variant.score)}
-                  </span>
-                </span>
-              )}
-            </span>
-          )}
-        </span>
-        {variant.why.map((line) => (
-          <span key={line} className="text-muted-foreground">
-            {line}
-          </span>
-        ))}
-        {filesLine === null ? null : (
-          <span className="wrap-anywhere text-muted-foreground">
-            {filesLine}
-          </span>
-        )}
-      </span>
-    </div>
   );
 }
 
@@ -367,24 +208,17 @@ export function NotifyLine({
   );
 }
 
-export function AnsweredLine({
-  answer,
-  asked,
-}: {
-  answer: RecordedAnswer;
-  asked: FlowRunStep["kind"] | null;
-}) {
-  const who = answer.by ?? ANSWERERS[answer.kind];
-  const where = answer.via ?? (answer.kind === "script" ? answer.script : null);
+export function AnsweredLine({ answer }: { answer: RecordedAnswer }) {
   return (
     <p
       aria-label="Answered"
       className="flex shrink-0 flex-wrap items-center gap-x-1.5 border-b px-4 py-1.5 text-muted-foreground"
     >
       <CheckCheck aria-hidden="true" className="size-3.5 text-success" />
-      <span className="text-foreground">{answeredOf(answer, asked)}</span>
-      <span>{`by ${who}`}</span>
-      {where === null ? null : <span>{`through ${where}`}</span>}
+      <span className="text-foreground">
+        {answer.choice === "rejected" ? "Rejected" : "Approved"}
+      </span>
+      <span>{answeredBy(answer)}</span>
       <time dateTime={answer.at}>{formatDayTime(Date.parse(answer.at))}</time>
       {answer.note === null ? null : (
         <span className="text-foreground">{`“${answer.note}”`}</span>

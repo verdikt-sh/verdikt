@@ -71,7 +71,11 @@ export function notifyFailure(error: unknown, fallback: FailureFallback): void {
 function valuesOf(error: unknown): MessageValues {
   const { scripts } = exceptionDataOf(error, "FLOW_START.SCRIPT_GONE") ??
     exceptionDataOf(error, "FLOW_START.SCRIPT_UNREADABLE") ?? { scripts: [] };
+  const { reason } = exceptionDataOf(error, "CHECKPOINT.CODE_STAYS") ?? {
+    reason: "Try again shortly.",
+  };
   return {
+    reason,
     scripts: scripts.length === 0 ? "a file of this flow" : scripts.join(", "),
   };
 }

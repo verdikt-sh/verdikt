@@ -1,17 +1,16 @@
-import type { Document } from "@repo/sdk";
-
 import { TabLink } from "~/components/app-shell/tab-link";
 import {
   DocumentFrame,
   DocumentKindIcon,
   DocumentThumbnail,
 } from "~/components/ui/document-thumbnail";
+import { VersionMark } from "~/components/version-mark";
 import { NotSharedBadge } from "~/features/task-view/components/not-shared-badge";
 import { OpenCommentCount } from "~/features/task-view/components/open-comment-count";
+import type { VersionedDocument } from "~/lib/document-versions";
 
 type DocumentCardProps = {
-  document: Document;
-  path: string;
+  document: VersionedDocument;
   title: string;
   age: string;
   position: number;
@@ -23,7 +22,6 @@ type DocumentCardProps = {
 
 export function DocumentCard({
   document,
-  path,
   title,
   age,
   position,
@@ -32,6 +30,7 @@ export function DocumentCard({
   unreadComments,
   notShared,
 }: DocumentCardProps) {
+  const { kind, excerpt, initialPrompt } = document.front.document;
   return (
     <div
       role="listitem"
@@ -40,24 +39,21 @@ export function DocumentCard({
       className="h-full"
     >
       <TabLink
-        path={path}
+        path={document.front.path}
         className="block h-full rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         <DocumentFrame layout="card">
-          <DocumentThumbnail
-            kind={document.kind}
-            title={title}
-            excerpt={document.excerpt}
-          />
+          <DocumentThumbnail kind={kind} title={title} excerpt={excerpt} />
           <div className="flex h-11 shrink-0 items-center gap-2.5 px-3">
-            <DocumentKindIcon kind={document.kind} size="card" />
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <DocumentKindIcon kind={kind} size="card" />
+            <span className="flex min-w-0 flex-1 items-center gap-2">
               <span className="truncate text-item-title">{document.name}</span>
-              {document.initialPrompt && (
+              {initialPrompt && (
                 <span className="shrink-0 text-detail-muted">
                   initial prompt
                 </span>
               )}
+              <VersionMark document={document} />
             </span>
             <NotSharedBadge text={notShared} />
             <OpenCommentCount count={openComments} unread={unreadComments} />

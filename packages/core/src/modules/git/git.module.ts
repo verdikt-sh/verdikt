@@ -1,6 +1,12 @@
 import { Module } from "@nestjs/common";
 import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
+import { FakeGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/fake-git-switch.adapter";
+import {
+  GIT_SWITCH_PORT,
+  type GitSwitchPort,
+} from "@repo/core/modules/git/adapters/git-switch/git-switch.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import { FakeGitAdapter } from "@repo/core/modules/git/adapters/git/fake-git.adapter";
 import {
@@ -37,6 +43,32 @@ const NEEDS_DEVELOPER_TOOLS: Record<HostPlatform, boolean> = {
                 NEEDS_DEVELOPER_TOOLS[config.getHostPlatform()],
             }),
       inject: [
+        CoreConfigService,
+        ProcessService,
+        ShellEnvironmentService,
+        LoggingService,
+      ],
+    },
+    {
+      provide: GIT_SWITCH_PORT,
+      useFactory: (
+        git: GitPort,
+        config: CoreConfigService,
+        processes: ProcessService,
+        shell: ShellEnvironmentService,
+        logging: LoggingService,
+      ): GitSwitchPort =>
+        git instanceof FakeGitAdapter
+          ? new FakeGitSwitchAdapter(git)
+          : new CliGitSwitchAdapter({
+              processes,
+              shell,
+              logger: logging.child({ context: "git" }),
+              needsDeveloperTools:
+                NEEDS_DEVELOPER_TOOLS[config.getHostPlatform()],
+            }),
+      inject: [
+        GIT_PORT,
         CoreConfigService,
         ProcessService,
         ShellEnvironmentService,

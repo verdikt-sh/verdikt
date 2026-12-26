@@ -37,6 +37,13 @@ export interface TaskCommentsReturn {
   to: CommentWriter;
 }
 
+export interface DocumentMove {
+  taskId: string;
+  from: string;
+  to: string;
+  at: Date;
+}
+
 export const COMMENT_THREAD_REPOSITORY = Symbol("COMMENT_THREAD_REPOSITORY");
 
 export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThreadAggregate> {
@@ -51,5 +58,6 @@ export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThrea
   forgetMemberTasks(taskIds: readonly string[]): Promise<void>;
   followTasks(tasks: readonly TaskWriter[]): Promise<void>;
   returnTask(input: TaskCommentsReturn): Promise<void>;
+  moveDocument(move: DocumentMove): Promise<void>;
   leaveOrganisation(orgId: string, to: CommentWriter): Promise<void>;
 }

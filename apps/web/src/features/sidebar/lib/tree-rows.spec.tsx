@@ -6,6 +6,7 @@ import {
   sessionRowKey,
   stepRowKey,
   taskRowKey,
+  variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
   dropLine,
@@ -22,6 +23,7 @@ import {
   toTreeRows,
   type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
+import { variantsRowHolding } from "~/features/sidebar/lib/variant-rows";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
 
 function session(id: string, status: Session["status"] = "idle"): Session {
@@ -343,6 +345,8 @@ describe("a task that runs a flow", () => {
 
   const expanded = new Set([taskRowKey("f")]);
 
+  const GROUP = variantsRowKey({ taskId: "f", runId: "r", seq: 1 });
+
   it("shows its run under the task, open while it runs or waits, with each step run, then the other sessions and New session", () => {
     const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
 
@@ -524,16 +528,17 @@ describe("a task that runs a flow", () => {
       { status: "failed", seq: 3, kept: "not-kept" },
     ]);
     const after = toTreeRows([flowTask], {
-      expanded,
+      expanded: new Set([...expanded, GROUP]),
       runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
     });
     expect(after.slice(3, 7)).toMatchObject([
       { kind: "variants", aside: "deep kept" },
       {
-        key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        key: sessionRowKey("f", "f1"),
+        parent: GROUP,
         mark: "not kept",
         colour: "bg-variant-1",
-        open: { kind: "step", seq: 1 },
+        open: { kind: "session", sessionId: "f1" },
       },
       {
         mark: "kept",
@@ -542,6 +547,59 @@ describe("a task that runs a flow", () => {
       },
       { mark: "not kept", open: { kind: "step", seq: 3 } },
     ]);
+  });
+
+  it("keeps a group of variants open while nothing is kept, then folds it unless one of its conversations is on screen", () => {
+    const undecided = tried([]);
+    const decided = tried([
+      { kept: "not-kept" },
+      { status: "success", kept: "kept" },
+      { status: "failed", seq: 3, kept: "not-kept" },
+    ]);
+    const opened = (
+      variants: ReturnType<typeof tried>,
+      shown: {
+        expanded?: string[];
+        folded?: string[];
+        open?: string;
+      } = {},
+    ) => {
+      const rows = toTreeRows([flowTask], {
+        expanded: new Set([...expanded, ...(shown.expanded ?? [])]),
+        folded: new Set(shown.folded),
+        open: shown.open ?? null,
+        runs: [run({ steps: [itemOf(1, variants), itemOf(2, variants)] })],
+      });
+      const group = rows.find((row) => row.kind === "variants");
+      expect(rows.some((row) => row.kind === "variant")).toBe(group?.expanded);
+      return group?.expanded;
+    };
+
+    expect(opened(undecided)).toBe(true);
+    expect(opened(undecided, { folded: [GROUP] })).toBe(false);
+    expect(opened(decided)).toBe(false);
+    expect(opened(decided, { expanded: [GROUP] })).toBe(true);
+    expect(opened(decided, { open: sessionRowKey("f", "f1") })).toBe(true);
+    expect(
+      opened(decided, { open: sessionRowKey("f", "f1"), folded: [GROUP] }),
+    ).toBe(false);
+    expect(opened(decided, { open: sessionRowKey("f", "other") })).toBe(false);
+    const runs = [run({ steps: [itemOf(1, decided), itemOf(2, decided)] })];
+    expect(variantsRowHolding(runs, sessionRowKey("f", "f1"))).toBe(GROUP);
+    expect(variantsRowHolding(runs, sessionRowKey("f", "other"))).toBeNull();
+  });
+
+  it("opens the page of a variant not kept whose conversation was archived", () => {
+    const chosen = tried([{ kept: "not-kept" }, { kept: "kept" }]);
+    const rows = toTreeRows([{ ...flowTask, sessions: [] }], {
+      expanded: new Set([...expanded, GROUP]),
+      runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
+    });
+
+    expect(rows.find((row) => row.kind === "variant")).toMatchObject({
+      key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+      open: { kind: "step", seq: 1 },
+    });
   });
 
   it("names the agent of a variant whose item asks for another one than the task's, once it started", () => {
@@ -614,9 +672,27 @@ describe("a task that runs a flow", () => {
       merge: {
         phase: "done",
         lanes: [
-          { lane: "careful", outcome: "merged", paths: [], hunks: 0 },
-          { lane: "deep", outcome: "merged", paths: [], hunks: 0 },
-          { lane: "terse", outcome: "left-out", paths: [], hunks: 0 },
+          {
+            lane: "careful",
+            outcome: "merged",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
+          {
+            lane: "deep",
+            outcome: "merged",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
+          {
+            lane: "terse",
+            outcome: "left-out",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
         ],
         next: null,
         failure: null,
@@ -1311,6 +1387,41 @@ describe("targetOf", () => {
   });
 });
 
+function rowHeldOnAChoice(
+  agent: NonNullable<TaskRun["steps"][number]["merge"]>["agent"],
+  status: TaskRun["status"] = "waiting",
+) {
+  const [, row] = toTreeRows([task("f", { sessions: [] })], {
+    expanded: new Set(),
+    runs: [
+      run({
+        status,
+        steps: run().steps.map((step, index) =>
+          index === 1
+            ? {
+                ...step,
+                status: "waiting",
+                merge: {
+                  phase: "held",
+                  lanes: [],
+                  next: null,
+                  failure: "choice",
+                  resolve: {
+                    model: "sonnet",
+                    effort: "medium",
+                    always: false,
+                  },
+                  agent,
+                },
+              }
+            : step,
+        ),
+      }),
+    ],
+  });
+  return row;
+}
+
 describe("a task whose flow waits on a suspended step", () => {
   it("counts its suspended steps on its row, and nothing for a task with none", () => {
     const suspended = run({
@@ -1330,5 +1441,21 @@ describe("a task whose flow waits on a suspended step", () => {
 
     expect(waiting).toMatchObject({ steps: { steps: 1 } });
     expect(quiet).toMatchObject({ steps: { steps: 0 } });
+  });
+
+  it("counts a merge that waits for a person to choose a version, not one an agent's session waits in, nor one of a run that is over", () => {
+    const agent = {
+      seq: 5,
+      sessionId: "s",
+      review: false,
+      paths: ["a.md"],
+      hunks: 1,
+    };
+
+    expect(rowHeldOnAChoice(null)).toMatchObject({ steps: { steps: 1 } });
+    expect(rowHeldOnAChoice(agent)).toMatchObject({ steps: { steps: 0 } });
+    expect(rowHeldOnAChoice(null, "canceled")).toMatchObject({
+      steps: { steps: 0 },
+    });
   });
 });

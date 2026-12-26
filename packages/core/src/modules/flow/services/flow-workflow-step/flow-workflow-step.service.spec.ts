@@ -161,6 +161,7 @@ describe("FlowWorkflowStepService, through FlowService", () => {
 
   async function taskMade(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

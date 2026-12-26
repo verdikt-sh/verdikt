@@ -11,6 +11,7 @@ export class RepoMapper implements PersistenceMapper<RepoAggregate, RepoTable> {
         root: row.root,
         name: row.name,
         disconnectedAt: row.disconnected_at,
+        startRef: row.start_ref,
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -25,6 +26,7 @@ export class RepoMapper implements PersistenceMapper<RepoAggregate, RepoTable> {
       created_at: repo.createdAt,
       updated_at: repo.updatedAt,
       disconnected_at: repo.disconnectedAt,
+      start_ref: repo.startRef,
     };
   }
 }

@@ -168,6 +168,19 @@ export class StepScriptRunAggregate extends Entity<StepScriptRunProps> {
     this.touch(at);
   }
 
+  public interrupt({ log, at }: { log: StepScriptLog; at: Date }): void {
+    this.end({
+      ending: "interrupted",
+      exitCode: null,
+      signal: null,
+      pathSeen: null,
+      missingCommand: null,
+      diff: null,
+      log,
+      at,
+    });
+  }
+
   public end({
     ending,
     exitCode,

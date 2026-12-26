@@ -18,8 +18,8 @@ function run(overrides: Partial<ActivityRun> = {}): ActivityRun {
     stepIndex: 5,
     stepCount: 8,
     steps: [
-      { seq: 5, stepId: "review", round: 0 },
-      { seq: 6, stepId: "review", round: 1 },
+      { seq: 5, stepId: "review", round: 0, sub: null },
+      { seq: 6, stepId: "review", round: 1, sub: null },
     ],
     ...overrides,
   };
@@ -77,6 +77,41 @@ describe("the activity of a task", () => {
 
     expect(shown).toEqual(["failed", "waiting"]);
   });
+
+  it.each([
+    { sub: { status: "suspended" }, shown: { status: "suspended" } },
+    { sub: { status: "waiting" }, shown: { status: "waiting" } },
+    { sub: { status: "interrupted" }, shown: { status: "interrupted" } },
+    {
+      sub: { status: "waiting", failedStop: true },
+      shown: { status: "failed" },
+    },
+    {
+      sub: { status: "waiting", paused: true },
+      shown: { status: "waiting", paused: true },
+    },
+    {
+      sub: { status: "running", paused: true },
+      shown: { status: "running", paused: true },
+    },
+    { sub: { status: "running" }, shown: { status: "running", paused: false } },
+  ] as const)(
+    "says what the sub-flow of its current step does: $sub",
+    ({ sub, shown }) => {
+      const steps = [
+        {
+          seq: 6,
+          stepId: "child",
+          round: 0,
+          sub: { failedStop: false, paused: false, ...sub },
+        },
+      ];
+
+      expect(
+        rule.of({ runs: [run({ steps })], sessions: [] }).flow,
+      ).toMatchObject({ step: "child", ...shown });
+    },
+  );
 
   it("says its flow is paused on this device, and shares it as before with the others", () => {
     const activity = rule.of({

@@ -38,8 +38,14 @@ beforeEach(() => {
 const HELD: RunMerge = {
   phase: "held",
   lanes: [
-    { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-    { lane: "docs", outcome: "conflict", paths: ["docs/api.md"], hunks: 1 },
+    { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+    {
+      lane: "docs",
+      outcome: "conflict",
+      paths: ["docs/api.md"],
+      hunks: 1,
+      unmarked: [],
+    },
   ],
   next: null,
   failure: "markers",

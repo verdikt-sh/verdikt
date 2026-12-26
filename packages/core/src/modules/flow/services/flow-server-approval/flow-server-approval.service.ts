@@ -6,9 +6,12 @@ import {
   SCRIPT_MAX_BYTES,
   strictUtf8,
 } from "@repo/core/libs/fs/script-file";
-import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { ServerCode } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
+import type {
+  FrozenScript,
+  SnapshotStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
-import type { AskedScript } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import {
   type LocalMcpServer,
   type McpCode,
@@ -23,6 +26,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export interface LaunchedServersInput {
   steps: readonly SnapshotStep[];
   repoId: string;
+  startRef: string | null;
   taskId: string | null;
 }
 
@@ -33,11 +37,12 @@ export interface StepServersInput {
 }
 
 export interface ServerApprovals {
-  scripts: AskedScript[];
+  scripts: FrozenScript[];
   unread: UnreadScript[];
+  code: ServerCode[];
 }
 
-const NOTHING_ASKED: ServerApprovals = { scripts: [], unread: [] };
+const NOTHING_ASKED: ServerApprovals = { scripts: [], unread: [], code: [] };
 
 function codeOf(bytes: Uint8Array): McpCode {
   const content = bytes.length > SCRIPT_MAX_BYTES ? null : strictUtf8(bytes);
@@ -69,6 +74,7 @@ export class FlowServerApprovalService {
   public async launched({
     steps,
     repoId,
+    startRef,
     taskId,
   }: LaunchedServersInput): Promise<ServerApprovals> {
     const servers = localOf(
@@ -84,7 +90,7 @@ export class FlowServerApprovalService {
     const { root } = await this.repos.get(repoId);
     return this.askedOf(servers, {
       checkout: root,
-      worktree: await this.worktreeOf(root, taskId),
+      worktree: await this.worktreeOf(root, { startRef, taskId }),
     });
   }
 
@@ -122,18 +128,21 @@ export class FlowServerApprovalService {
       unread: approvals.flatMap(({ approval }) =>
         approval.unreadable.map((path) => ({ path, missing: false })),
       ),
+      code: approvals.flatMap(({ server, approval }) =>
+        approval.code.map((code) => ({ server: server.name, ...code })),
+      ),
     };
   }
 
   private async worktreeOf(
     root: string,
-    taskId: string | null,
+    { startRef, taskId }: { startRef: string | null; taskId: string | null },
   ): Promise<McpCodePlace["worktree"]> {
     const place = taskId === null ? null : await this.worktrees.placeOf(taskId);
     if (place !== null) {
       return place.path;
     }
-    const base = await this.repos.base({ root });
+    const base = await this.repos.startAt({ root, ref: startRef });
     if (base === null) {
       return root;
     }
