@@ -19,6 +19,7 @@ vi.mock("~/lib/host", async () => {
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const TDD: SkillList = {
   skills: [{ name: "tdd", description: "Red.", level: "project" }],
+  outranked: [],
 };
 
 beforeEach(() => {
@@ -69,6 +70,7 @@ it("reads the skills again when asked, and keeps the old ones until they answer"
       ...TDD.skills,
       { name: "deploy", description: null, level: "project" },
     ],
+    outranked: [],
   });
 
   act(() => {
@@ -98,6 +100,10 @@ it("lists no skill when the read fails, and does not read again on mount", async
   const { result } = render(queryClient, REPO_ID);
 
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(result.current.skills).toEqual([]);
+  expect(result.current).toMatchObject({
+    skills: [],
+    loading: false,
+    failed: true,
+  });
   expect(host.list).not.toHaveBeenCalled();
 });

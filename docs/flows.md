@@ -85,6 +85,29 @@ A `skill:` step names a skill the repo offers: a project skill, or one of yours.
 
 The skill that runs is the one the flow's page shows: the repo's for a project flow, even when you have a personal skill of the same name, and yours first for a personal flow. Verdikt keeps the whole folder of each skill as the flow starts, so an edit made during the run changes none of its steps. Claude's terminal shows such a skill as `/verdikt-flow:<skill>`.
 
+### A skill picked at launch
+
+An input of `type: skill` lets whoever launches the flow pick the skill a step runs:
+
+```yaml
+inputs:
+  skill:
+    type: skill
+    label: Skill to run
+    required: true
+
+steps:
+  - skill: ${{ inputs.skill }}
+    id: work
+    args: Go.
+```
+
+The New task form shows a menu with a search: the skills of the repo at the branch chosen under the form, then your own, even for a project flow. When the repo and you have a skill of the same name, both are listed, each under its title, and the one you pick runs. Before the launch, the list of steps shows the step as **Skill you pick**.
+
+The skill picked is kept with the run like a skill written in the file: an edit made after the launch changes nothing. **Run again** counts its step as changed once that skill was edited. Typed after `/<name>`, a skill is its name alone, looked for where the flow looks for its skills, then among yours. The `default:` of a project flow is a skill of the repo.
+
+The flow stays listed with its problem when the step has no `id:`, when the input does not exist, is not of `type: skill`, has neither `required: true` nor a `default:`, or defaults to a skill that is not offered: `Step 1 runs ${{ inputs.skill }}, but the input "skill" is not of type: skill.` The type mixes with no other one and takes no `secret: true`, and `skill:` takes no other reference. A flow that asks for a skill cannot be called by a `flow:` step. The start is refused when another step of the run already runs a different skill of the same name.
+
 ## What a step receives
 
 A skill step starts with `/<skill>` followed by its text:
@@ -210,7 +233,7 @@ steps:
     args: fix ${{ inputs.issue }} on top of ${{ inputs.base }}
 ```
 
-The types are `prompt`, `text`, `number` (with `min:` and `max:`, which the New task form says under the field), `switch`, `date`, `choice` (with its `options:`, and `many: true` to take several, comma-separated), `list`, `path`, `member`, `model`, `file`, `branch` and `url`. An input also takes `label:`, `description:`, `default:` and `secret: true`, which hides its value in the flow run and the task title; the steps still receive it, and a skill step's session shows the prompt it was given. Verdikt stores the run with `••••` in place of a secret input's value, and of each item a `foreach:` reads from it, and keeps the value itself in the keychain as long as the run exists, so **Restart**, **Run again** and a step test still have it; deleting the run forgets it. On a Linux without a keyring the value goes to `~/.config/verdikt/flow-run-inputs.json`, readable by you only (`0600`), and Settings › Secrets says so. `arguments` is not an input name: it is the text after `/<name>`.
+The types are `prompt`, `text`, `number` (with `min:` and `max:`, which the New task form says under the field), `switch`, `date`, `choice` (with its `options:`, and `many: true` to take several, comma-separated), `list`, `path`, `member`, `model`, `file`, `branch`, `url` and [`skill`](#a-skill-picked-at-launch). An input also takes `label:`, `description:`, `default:` and `secret: true`, which hides its value in the flow run and the task title; the steps still receive it, and a skill step's session shows the prompt it was given. Verdikt stores the run with `••••` in place of a secret input's value, and of each item a `foreach:` reads from it, and keeps the value itself in the keychain as long as the run exists, so **Restart**, **Run again** and a step test still have it; deleting the run forgets it. On a Linux without a keyring the value goes to `~/.config/verdikt/flow-run-inputs.json`, readable by you only (`0600`), and Settings › Secrets says so. `arguments` is not an input name: it is the text after `/<name>`.
 
 A value holds 100,000 characters at most. The text after `/<name>` fills the first input; the others take their default. A required input with no value, or a value of none of its types, refuses the start with its reason, `/ship needs its issue: type it after /ship.`, and keeps your prompt. The task is titled `/<name>` and the first input's value, `/ship https://github.com/acme/api/issues/482`, or `/<name>` alone when that input is secret.
 
@@ -657,6 +680,8 @@ steps:
 The name resolves as the token `/<name>` does in the New task bar: a personal flow wins over a project flow of the same name, and when **Run from** is on the branch of your checkout, or the flow is **New**, the copy there is the one that runs. The text after the name is the sub-flow's text, as if you had typed `/final <text>`, with its references replaced; without text, the sub-flow receives the text of this flow. That text fills the sub-flow's inputs the way it fills them at launch, and a required input it leaves empty fails the step.
 
 The steps of the sub-flow run in its file's order, each with its own agent and session, as they would in a run of their own: the first starts a new session, so the step after a `flow:` step cannot take `session: reuse`. The `flow:` step ends when the sub-flow's last step ends, and its outputs are that last step's: a later step reads `${{ steps.final.outputs.<key> }}`. A sub-flow step that fails fails the `flow:` step, and stopping the run stops its sub-flow too. A secret stays secret: text after the name that reads a secret input or output reaches the sub-flow's first input as a secret one, and an output a sub-flow step declares `secret: true` is secret as an output of the `flow:` step too.
+
+A sub-flow cannot ask for a [skill picked at launch](#a-skill-picked-at-launch).
 
 A `flow:` step takes only `id:`, `foreach:`, `max_parallel:`, `next:`, `max:`, `on_fail:` and `answer:`; the agent, model, session and arguments of each step are the sub-flow's own. With `foreach:`, the sub-flow plays once for each item, one after the other, and `${{ item }}` in the text after the name gives each play its item: each play is a variant a `choose:` step ranks like a skill variant, shown as `flow /<name> · <n> steps` on the card. Like any variant, each play starts from the same start and is set aside once it ends, and what stays of the plays not kept follows the flow's `keep:`; a `flow:` step takes no `budget:`, `state:` or `workspace:` of its own.
 

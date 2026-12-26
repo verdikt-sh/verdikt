@@ -1,4 +1,4 @@
-import type { FlowInput } from "@repo/sdk";
+import type { FlowInput, FlowSummary } from "@repo/sdk";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
@@ -18,6 +18,7 @@ import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { VariantTable } from "~/components/variant-table";
 import { PromptInput } from "~/features/new-task/components/prompt-input";
+import { SkillPicker } from "~/features/new-task/components/skill-picker";
 import { SuggestInput } from "~/features/new-task/components/suggest-input";
 import type { InputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
 import {
@@ -50,6 +51,7 @@ type FlowInputRowProps = {
   error: string | undefined;
   suggested: InputSuggestions;
   skills: OfferedSkills;
+  flowLevel: FlowSummary["level"];
   onEdited?: (() => void) | undefined;
   note: ReactNode;
 };
@@ -235,6 +237,22 @@ function Control(props: ControlProps) {
     return (
       <div>
         <ModelControl {...props} />
+      </div>
+    );
+  }
+  if (control === "skill") {
+    return (
+      <div>
+        <SkillPicker
+          id={id}
+          label={labelOf(input)}
+          aria-describedby={shared["aria-describedby"]}
+          aria-invalid={shared["aria-invalid"]}
+          value={value}
+          skills={props.skills}
+          flowLevel={props.flowLevel}
+          onChoose={onChange}
+        />
       </div>
     );
   }

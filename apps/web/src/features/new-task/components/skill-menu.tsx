@@ -8,6 +8,7 @@ import {
 } from "~/components/ui/field-list";
 import { Kbd } from "~/components/ui/kbd";
 import type { ListOptionProps } from "~/features/new-task/hooks/use-list-keys";
+import { SKILL_LEVEL_TITLES } from "~/features/new-task/lib/skill-picks";
 import {
   type MenuRow,
   type MenuSection,
@@ -42,8 +43,8 @@ const SECTIONS: Record<
   { title: string; source: string | null }
 > = {
   flow: { title: "Flows", source: null },
-  project: { title: "This repository", source: ".claude/skills/" },
-  personal: { title: "Your skills", source: "~/.claude/skills/" },
+  project: { title: SKILL_LEVEL_TITLES.project, source: ".claude/skills/" },
+  personal: { title: SKILL_LEVEL_TITLES.personal, source: "~/.claude/skills/" },
 };
 
 type SkillMenuProps = {

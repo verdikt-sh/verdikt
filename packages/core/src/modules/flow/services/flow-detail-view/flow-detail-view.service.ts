@@ -75,6 +75,7 @@ export class FlowDetailViewService {
           : this.resolution.stepProblem({
               step,
               index,
+              inputs: definition?.inputs ?? [],
               skills: known,
               servers,
             }),

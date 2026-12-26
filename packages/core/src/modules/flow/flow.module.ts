@@ -46,6 +46,7 @@ import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/f
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
+import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
@@ -206,6 +207,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     WorkflowStepDomainService,
     FrozenStepDomainService,
     FlowExpansionDomainService,
+    FlowSkillPickDomainService,
     SnapshotStepsDomainService,
     ItemOverrideDomainService,
     VariantStepDomainService,

@@ -54,6 +54,10 @@ function withoutVersions(snapshot: string): string {
   );
 }
 
+function gone(skill: string): string {
+  return `There is no skill /${skill} to run here: pick another one.`;
+}
+
 describe("the skills a flow run freezes", () => {
   let bed: FlowBed;
 
@@ -78,7 +82,13 @@ describe("the skills a flow run freezes", () => {
 
   async function launched(
     prompt = "/pair the login",
-    from: "base" | "local" = "base",
+    {
+      from = "base",
+      inputs = null,
+    }: {
+      from?: "base" | "local";
+      inputs?: Record<string, string> | null;
+    } = {},
   ): Promise<void> {
     await createFlowTask(bed, {
       startRef: null,
@@ -86,12 +96,44 @@ describe("the skills a flow run freezes", () => {
       orgId: null,
       prompt,
       from,
-      inputs: null,
+      inputs,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
     await vi.waitFor(async () => {
       await expect(runOf(SESSION_ID)).resolves.not.toBeNull();
     });
+  }
+
+  async function picks(
+    skill: string,
+    prompt = "/pick",
+  ): Promise<string | null> {
+    const { refused } = await bed.queries.execute(
+      new PrepareFlowQuery({
+        startRef: null,
+        repoId: bed.repoId,
+        prompt,
+        choices: CHOICES,
+        inputs: { skill },
+        from: "base",
+        taskId: null,
+      }),
+    );
+    return refused;
+  }
+
+  async function againReasons(runId: string): Promise<string[]> {
+    const view = await bed.queries.execute(
+      new GetRunAgainQuery({ runId, from: null }),
+    );
+    return view.rows.map(({ reason }) => reason);
+  }
+
+  async function endedRun(): Promise<string> {
+    const runId = (await runOf(SESSION_ID))?.id ?? "";
+    await secondStep();
+    await bed.commands.execute(new StopRunCommand({ runId }));
+    return runId;
   }
 
   function runOf(sessionId: string): Promise<FlowRunAggregate | null> {
@@ -212,7 +254,7 @@ describe("the skills a flow run freezes", () => {
         ".claude/skills/judge/SKILL.md": "of the base",
       });
 
-      await launched("/pair the login", from);
+      await launched("/pair the login", { from });
 
       await expect(startOf(SESSION_ID)).resolves.toMatchObject({ skill });
     },
@@ -313,6 +355,141 @@ describe("the skills a flow run freezes", () => {
     skillIs(PROJECT_SKILLS, "edited");
 
     await expect(reasons()).resolves.toEqual(["changed", "changed"]);
+  });
+
+  describe("with a skill picked at launch", () => {
+    const PICK = [
+      "inputs:",
+      "  skill: { type: skill, required: true }",
+      "steps:",
+      "  - skill: ${{ inputs.skill }}",
+      "    id: work",
+      "    args: Go with ${{ inputs.skill }}.",
+      "",
+    ].join("\n");
+    const TWICE = `${PICK}  - skill: \${{ inputs.skill }}\n    id: again\n`;
+    const GO = "/verdikt-flow:judge Go with judge.";
+
+    beforeEach(() => {
+      bed.flowDisk.put(FLOWS, [
+        { name: "pick", text: PICK },
+        { name: "twice", text: TWICE },
+        {
+          name: "both",
+          text: `${PICK}  - skill: judge\n`,
+        },
+        {
+          name: "items",
+          text: `${PICK}  - skill: other\n    foreach:\n      - { label: one, skill: judge }\n`,
+        },
+      ]);
+      skillIs(PERSONAL_SKILLS, "personal");
+    });
+
+    it.each([
+      { picked: "project/judge", level: "project", skill: "launched" },
+      { picked: "personal/judge", level: "personal", skill: "personal" },
+      { picked: "judge", level: "project", skill: "launched" },
+      { picked: "/judge", level: "project", skill: "launched" },
+    ])(
+      "runs $picked as it was at the launch, though it is edited before the step starts",
+      async ({ picked, level, skill }) => {
+        await launched("/pick", { inputs: { skill: picked } });
+        skillIs(PROJECT_SKILLS, "edited");
+        skillIs(PERSONAL_SKILLS, "edited");
+
+        await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+          prompt: GO,
+          skill,
+        });
+        const run = await runOf(SESSION_ID);
+        expect(run?.snapshot).toMatchObject({
+          inputs: [{ name: "skill", type: "skill", value: "judge" }],
+          steps: [{ id: "work", skill: "judge" }],
+          skillVersions: [{ skill: "judge", level }],
+        });
+      },
+    );
+
+    it("takes the skill typed after the flow's name", async () => {
+      await launched("/pick judge");
+
+      await expect(startOf(SESSION_ID)).resolves.toMatchObject({ prompt: GO });
+    });
+
+    it("refuses a skill that is nowhere, or not at the level picked", async () => {
+      bed.skillDisk.put(PERSONAL_SKILLS, [{ folder: "mine", text: "" }]);
+
+      await expect(picks("nowhere")).resolves.toBe(gone("nowhere"));
+      await expect(picks("project/mine")).resolves.toBe(gone("mine"));
+      await expect(picks("personal/mine")).resolves.toBeNull();
+      await expect(picks("mine")).resolves.toBeNull();
+      await expect(picks("two words")).resolves.toBe(
+        '/pick takes skill for skill, and "two words" is not one.',
+      );
+    });
+
+    it.each(["/both", "/items"])(
+      "refuses a pick whose name %s runs too, with another text",
+      async (prompt) => {
+        bed.skillDisk.put(PROJECT_SKILLS, [
+          { folder: "judge", text: "launched" },
+          { folder: "other", text: "launched" },
+        ]);
+        await expect(picks("personal/judge", prompt)).resolves.toBe(
+          "/judge is two different skills in this run, one of this repo and one of yours: pick the other one, or rename one.",
+        );
+        await expect(picks("project/judge", prompt)).resolves.toBeNull();
+      },
+    );
+
+    it.each(["project", "personal"])(
+      "runs the step again once the %s skill picked was edited, and not when the other of its name was",
+      async (level) => {
+        await launched("/twice", { inputs: { skill: `${level}/judge` } });
+        const runId = await endedRun();
+        const [own, other] =
+          level === "project"
+            ? [PROJECT_SKILLS, PERSONAL_SKILLS]
+            : [PERSONAL_SKILLS, PROJECT_SKILLS];
+        skillIs(other, "edited");
+        await expect(againReasons(runId)).resolves.toEqual([
+          "unchanged",
+          "unfinished",
+        ]);
+
+        skillIs(own, "edited");
+
+        await expect(againReasons(runId)).resolves.toEqual([
+          "changed",
+          "changed",
+        ]);
+      },
+    );
+
+    it("counts the skills edited in the checkout as local changes of the flow, which may run any of them", async () => {
+      onBase({
+        ".verdikt/flows/twice.yaml": TWICE,
+        ".claude/skills/judge/SKILL.md": "of the base",
+      });
+      await launched("/twice", { inputs: { skill: "project/judge" } });
+      await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+        skill: "of the base",
+      });
+      const runId = await endedRun();
+      const viewed = async (from: "base" | "local") => {
+        const { rows } = await bed.queries.execute(
+          new GetRunAgainQuery({ runId, from }),
+        );
+        return rows.map(({ reason }) => reason);
+      };
+
+      await expect(viewed("base")).resolves.toEqual([
+        "unchanged",
+        "unfinished",
+      ]);
+      await expect(viewed("local")).resolves.toEqual(["changed", "changed"]);
+    });
   });
 
   it("refuses a launch whose skill it cannot keep, saying why", async () => {

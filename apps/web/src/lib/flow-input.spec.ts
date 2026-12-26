@@ -42,3 +42,11 @@ it("says the default of an on or off input as On or Off, and any other as writte
   expect(inputValueWords({ types: ["switch"] }, "false")).toBe("Off");
   expect(inputValueWords({ types: ["text"] }, "true")).toBe("true");
 });
+
+it("shows the default of a skill input as a command", () => {
+  const input = { types: ["skill" as const], options: [], many: false };
+
+  expect(inputTypeWords(input)).toBe("Skill");
+  expect(inputValueWords(input, "retitle")).toBe("/retitle");
+  expect(inputValueWords(input, "/retitle")).toBe("/retitle");
+});

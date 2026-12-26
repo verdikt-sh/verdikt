@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import type {
+  FlowInput,
   FlowProblem,
   SkillStep,
   Step,
@@ -8,11 +9,14 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
+import { SkillReferenceVO } from "@repo/core/modules/flow/domain/skill-reference/skill-reference.vo";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
 export interface SkillStepCheck {
   step: SkillStep;
   index: number;
+  inputs: readonly FlowInput[];
   skills: ReadonlySet<string>;
   servers: McpDeclarations;
 }
@@ -46,11 +50,53 @@ export class SkillStepDomainService {
   public constructor(private readonly agents: StepAgentDomainService) {}
 
   public problemOf(check: SkillStepCheck): string | null {
+    return (
+      this.skillProblem(check) ??
+      this.mcpAgentProblem(check) ??
+      this.serverProblem(check)
+    );
+  }
+
+  private skillProblem(check: SkillStepCheck): string | null {
     const { step, index, skills } = check;
-    if (skills.has(step.skill)) {
-      return this.mcpAgentProblem(check) ?? this.serverProblem(check);
+    if (!new SkillReferenceVO({ skill: step.skill }).isWritten()) {
+      return this.pickedProblem(check);
     }
-    return `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
+    return skills.has(step.skill)
+      ? null
+      : `Step ${index + 1} calls /${step.skill}, a skill this repo does not have.`;
+  }
+
+  private pickedProblem({
+    step,
+    index,
+    inputs,
+    skills,
+  }: SkillStepCheck): string | null {
+    const at = `Step ${index + 1} runs`;
+    const name = new SkillReferenceVO({ skill: step.skill }).input();
+    if (name === null) {
+      return `${at} ${step.skill}: a skill: is a name, or \${{ inputs.<name> }} alone.`;
+    }
+    const input = inputs.find((one) => one.name === name) ?? null;
+    if (input === null) {
+      return `${at} ${step.skill}, but the flow has no input "${name}".`;
+    }
+    if (!input.types.includes("skill")) {
+      return `${at} ${step.skill}, but the input "${name}" is not of type: skill.`;
+    }
+    const filled = input.default === "" ? null : input.default;
+    if (!input.required && filled === null) {
+      return `${at} ${step.skill}, but the input "${name}" may stay empty: give it required: true or a default:.`;
+    }
+    if (step.id === null) {
+      return `${at} ${step.skill}, a skill known only at launch: give the step an id:.`;
+    }
+    const pick =
+      filled === null ? null : new SkillPickVO({ text: filled }).picked();
+    return filled === null || (pick !== null && skills.has(pick.skill))
+      ? null
+      : `${at} the input "${name}", whose default is /${pick?.skill ?? filled}, a skill this repo does not have.`;
   }
 
   public sessionProblem({ steps, before }: StepSessions): FlowProblem | null {

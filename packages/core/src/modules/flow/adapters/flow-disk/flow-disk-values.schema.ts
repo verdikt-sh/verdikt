@@ -3,6 +3,7 @@ import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/flow-secret.
 import type {
   AskField,
   FlowInput,
+  InputType,
   OutputDeclaration,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
@@ -94,6 +95,24 @@ const inputFields = {
   secret: z.boolean().default(false),
 };
 
+function skillInputProblem({
+  types,
+  secret,
+}: {
+  types: readonly InputType[];
+  secret: boolean;
+}): { key: string; message: string } | null {
+  if (types.length > 1) {
+    return { key: "type", message: "a skill input takes no other type" };
+  }
+  return secret
+    ? {
+        key: "secret",
+        message: "a skill input is not secret: the run shows the skill it runs",
+      }
+    : null;
+}
+
 const inputSchema = z
   .strictObject(inputFields)
   .transform(({ type, ...input }, context) => {
@@ -106,12 +125,27 @@ const inputSchema = z
       });
       return z.NEVER;
     }
+    const problem = types.includes("skill")
+      ? skillInputProblem({ types, secret: input.secret })
+      : null;
+    if (problem !== null) {
+      context.addIssue({
+        code: "custom",
+        message: problem.message,
+        path: [problem.key],
+      });
+      return z.NEVER;
+    }
     if (input.suggest === null) {
       return { ...input, types };
     }
-    const { path, problem } = scriptPaths.normalised(input.suggest);
-    if (problem !== null) {
-      context.addIssue({ code: "custom", message: problem, path: ["suggest"] });
+    const { path, problem: wrongPath } = scriptPaths.normalised(input.suggest);
+    if (wrongPath !== null) {
+      context.addIssue({
+        code: "custom",
+        message: wrongPath,
+        path: ["suggest"],
+      });
       return z.NEVER;
     }
     return { ...input, types, suggest: path };

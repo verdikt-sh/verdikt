@@ -39,6 +39,7 @@ it("passes each skill through, described or not", () => {
         },
         { name: "tdd", description: null, level: "personal" },
       ],
+      outranked: [{ name: "tdd", description: "Red.", level: "project" }],
     }),
   ).toEqual({
     skills: [
@@ -49,5 +50,6 @@ it("passes each skill through, described or not", () => {
       },
       { name: "tdd", description: null, level: "personal" },
     ],
+    outranked: [{ name: "tdd", description: "Red.", level: "project" }],
   });
 });

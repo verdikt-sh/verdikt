@@ -211,6 +211,7 @@ const SKILLS: SkillList = {
     },
     { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 
 type Opening = {

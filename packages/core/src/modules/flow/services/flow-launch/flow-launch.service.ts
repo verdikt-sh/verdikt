@@ -8,6 +8,7 @@ import {
   FlowExpansionDomainService,
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
 import {
   FlowCatalogService,
   type LaunchableFlows,
@@ -28,6 +29,7 @@ export class FlowLaunchService {
   public constructor(
     private readonly catalog: FlowCatalogService,
     private readonly expansion: FlowExpansionDomainService,
+    private readonly skillPicks: FlowSkillPickDomainService,
     private readonly freeze: SubFlowFreezeService,
     private readonly serverApprovals: FlowServerApprovalService,
     private readonly scripts: FlowScriptReadService,
@@ -62,16 +64,21 @@ export class FlowLaunchService {
     if (flow === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }
+    const played = this.skillPicks.pickedIn(flow, {
+      prompt,
+      filled: inputs,
+    });
     const { steps, unread, brought, skills } = await this.freeze.frozenOf({
       ...listed,
       flow,
       origin,
+      picks: played.picks,
       choices,
       taskId,
     });
     const launch = this.expansion.expanded({
       prompt,
-      flows: listed.flows,
+      flows: [played.flow],
       filled: inputs,
       skills: origin.skills.filter((skill) => !skills.unread.has(skill)),
       ...steps,

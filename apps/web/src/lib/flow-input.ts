@@ -1,5 +1,7 @@
 import type { FlowInput, InputType } from "@repo/sdk";
 
+import { skillPickIn } from "~/lib/skill-pick";
+
 export type InputNeed =
   | { kind: "required" }
   | { kind: "optional" }
@@ -24,6 +26,7 @@ const TYPE_WORDS = {
   switch: "On or off",
   file: "File",
   branch: "Branch",
+  skill: "Skill",
 } as const satisfies Record<InputType, string>;
 
 export function defaultOf(input: Pick<FlowInput, "default">): string | null {
@@ -56,6 +59,9 @@ export function inputValueWords(
   { types }: Pick<FlowInput, "types">,
   value: string,
 ): string {
+  if (types.includes("skill")) {
+    return `/${skillPickIn(value)?.skill ?? value}`;
+  }
   if (!types.includes("switch") || (value !== "true" && value !== "false")) {
     return value;
   }

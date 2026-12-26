@@ -17,6 +17,7 @@ export const skillSchema = z.strictObject({
 
 export const skillListSchema = z.strictObject({
   skills: z.array(skillSchema),
+  outranked: z.array(skillSchema),
 });
 
 export const skillContract = {

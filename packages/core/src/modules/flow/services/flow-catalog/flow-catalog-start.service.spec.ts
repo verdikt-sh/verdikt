@@ -179,7 +179,7 @@ describe("the project flows of a repo read at the branch its tasks start from", 
   });
 
   it("lists the skills the branch has", async () => {
-    const skills = await bed.module.get(SkillService).list(bed.repoId, {
+    const { skills } = await bed.module.get(SkillService).list(bed.repoId, {
       startRef: REMOTE,
       taskId: null,
     });

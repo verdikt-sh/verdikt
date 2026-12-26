@@ -155,8 +155,14 @@ export class SubFlowDomainService {
     const nested = (callee.definition?.steps ?? []).findIndex(
       (calleeStep) => calleeStep.kind === "flow",
     );
-    return nested === -1
+    if (nested !== -1) {
+      return `which runs another flow at its step ${String(nested + 1)}; a sub-flow cannot run one`;
+    }
+    const asked =
+      callee.definition?.inputs.find(({ types }) => types.includes("skill")) ??
+      null;
+    return asked === null
       ? null
-      : `which runs another flow at its step ${String(nested + 1)}; a sub-flow cannot run one`;
+      : `which asks for a skill with its input "${asked.name}"; a sub-flow cannot ask for one`;
   }
 }

@@ -46,6 +46,7 @@ describe("controlOf", () => {
     [["branch"], "code"],
     [["member"], "text"],
     [["model"], "model"],
+    [["skill"], "skill"],
   ] as const)("gives %j the %s control", (types, control) => {
     expect(controlOf(input({ types: [...types] }))).toBe(control);
   });
