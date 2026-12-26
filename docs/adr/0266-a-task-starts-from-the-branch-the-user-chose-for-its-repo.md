@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0265 — A task starts from the branch the user chose for its repo
+# 0266 — A task starts from the branch the user chose for its repo
 
 [ADR-0190](0190-project-flows-and-skills-are-read-at-the-base-ref.md) starts every task from the repo's base ref and reads project flows and skills there. A user who works on a long-lived branch, or tries a flow before it is merged, had no way to start from it: the flow list, the scripts and the worktree all came from `origin/main`.
 
