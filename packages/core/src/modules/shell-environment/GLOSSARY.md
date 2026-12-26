@@ -2,7 +2,7 @@
 
 Capability: gives the environment of the user's login shell.
 
-`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008). `ShellEnvironmentService.claudeCodeFolder` names Claude Code's own config folder, the `CLAUDE_CONFIG_DIR` of the agent environment or else `.claude` in the home its reader gives, the one the session, skill and Claude account modules read (ADR-0268).
+`ShellEnvironmentService` reads it once in the background when the host starts, and the `process` module builds every agent's environment on top of it (ADR-0008). `ShellEnvironmentService.claudeCodeFolder` names Claude Code's own config folder, the `CLAUDE_CONFIG_DIR` of the agent environment or else `.claude` in the home its reader gives, the one the session, skill and Claude account modules read (ADR-0281).
 
 ## Language
 
