@@ -1,12 +1,13 @@
 import { validateServerEnvironment } from "@repo/core/modules/config/config.config";
 
-import { validateBlobStoreSettings } from "~/blob-store/blob-stores";
+import { BlobStores } from "~/blob-store/blob-stores";
+import { readingFrom } from "~/blob-store/define-blob-store";
 
 export function validateEnvironment(
   config: Record<string, unknown>,
 ): Record<string, unknown> {
   return {
     ...validateServerEnvironment(config),
-    ...validateBlobStoreSettings(config),
+    ...new BlobStores(readingFrom(config)).validSettings(),
   };
 }

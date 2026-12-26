@@ -4,7 +4,9 @@ import type { BlobStorePort } from "~/blob-store/adapters/blob-store/blob-store.
 
 export type ReadSetting = (name: string) => string | null;
 
-interface BlobStoreDefinition<Settings extends z.ZodObject> {
+type SettingsSchema = z.ZodObject<Record<string, z.ZodType<string>>>;
+
+interface BlobStoreDefinition<Settings extends SettingsSchema> {
   kind: string;
   label: string;
   place: { setting: keyof z.output<Settings> & string; name: string };
@@ -13,7 +15,7 @@ interface BlobStoreDefinition<Settings extends z.ZodObject> {
 }
 
 export interface OpenableBlobStore {
-  settings: Record<string, unknown>;
+  settings: Record<string, string>;
   open: () => Promise<BlobStorePort>;
 }
 
@@ -39,7 +41,7 @@ function describeIssues(error: z.ZodError): string {
     .join("\n");
 }
 
-export function defineBlobStore<Settings extends z.ZodObject>({
+export function defineBlobStore<Settings extends SettingsSchema>({
   kind,
   label,
   place,

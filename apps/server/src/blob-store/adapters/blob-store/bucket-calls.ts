@@ -96,8 +96,8 @@ class BucketCall {
     this.#deadline = AbortSignal.timeout(this.#deadlineMs);
   }
 
-  public async first<T>(step: string, work: Promise<T>): Promise<T> {
-    this.#awaited = step;
+  public async step<T>(name: string, work: Promise<T>): Promise<T> {
+    this.#awaited = name;
     const result = await before(this.#deadline, work);
     this.#awaited = ANSWER;
     return result;

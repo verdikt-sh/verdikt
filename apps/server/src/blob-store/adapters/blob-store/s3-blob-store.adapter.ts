@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 
 import { AwsV4Signer } from "aws4fetch";
 
@@ -7,6 +7,7 @@ import type {
   BlobStoreCapacity,
   BlobStorePort,
 } from "./blob-store.port";
+import { blobKeysIn, checkWritable, deleteEach } from "./bucket-blobs";
 import {
   answerOf,
   type BucketAnswer,
@@ -23,16 +24,9 @@ const ALREADY_KEPT = 412;
 
 const NOT_IMPLEMENTED = 501;
 
-const DELETES_AT_ONCE = 10;
-
 const LIST_PAGE_SIZE = 1000;
 
-const PROBE_PREFIX = ".probe-";
-
-const WRITE_ONCE = {
-  "content-type": "application/octet-stream",
-  "if-none-match": "*",
-};
+const NO_BODY = { headers: {}, body: null };
 
 export interface S3BlobStoreOptions {
   endpoint: string;
@@ -48,6 +42,7 @@ export interface S3BlobStoreOptions {
 interface S3Request {
   method: "GET" | "HEAD" | "PUT" | "DELETE";
   url: string;
+  headers: Record<string, string>;
   body: Uint8Array | null;
 }
 
@@ -87,7 +82,15 @@ export class S3BlobStoreAdapter implements BlobStorePort {
   public async put({ key, bytes }: BlobInput): Promise<void> {
     await this.send({
       intent: "write to",
-      request: { method: "PUT", url: this.urlOf(key), body: bytes },
+      request: {
+        method: "PUT",
+        url: this.urlOf(key),
+        headers: {
+          "content-type": "application/octet-stream",
+          "if-none-match": "*",
+        },
+        body: bytes,
+      },
       accepts: ({ ok, status }) => ok || status === ALREADY_KEPT,
     });
   }
@@ -95,7 +98,7 @@ export class S3BlobStoreAdapter implements BlobStorePort {
   public async get(key: string): Promise<Uint8Array | null> {
     const answer = await this.send({
       intent: "read",
-      request: { method: "GET", url: this.urlOf(key), body: null },
+      request: { method: "GET", url: this.urlOf(key), ...NO_BODY },
       accepts: isDoneOrMissing,
     });
     return answer.ok ? answer.bytes : null;
@@ -108,12 +111,12 @@ export class S3BlobStoreAdapter implements BlobStorePort {
       work: (call) =>
         call.ask(async (deadline) => {
           const head = await this.fetchOnce(
-            { method: "HEAD", url, body: null },
+            { method: "HEAD", url, ...NO_BODY },
             deadline,
           );
-          return head.ok
+          return head.ok || isTemporary(head)
             ? head
-            : this.fetchOnce({ method: "GET", url, body: null }, deadline);
+            : this.fetchOnce({ method: "GET", url, ...NO_BODY }, deadline);
         }),
       accepts: isDoneOrMissing,
     });
@@ -123,34 +126,25 @@ export class S3BlobStoreAdapter implements BlobStorePort {
   public async delete(key: string): Promise<void> {
     await this.send({
       intent: "write to",
-      request: { method: "DELETE", url: this.urlOf(key), body: null },
+      request: { method: "DELETE", url: this.urlOf(key), ...NO_BODY },
       accepts: isDoneOrMissing,
     });
   }
 
-  public async deletePrefix(prefix: string): Promise<void> {
-    for await (const keys of this.pagesUnder(`${prefix}/`)) {
-      for (let start = 0; start < keys.length; start += DELETES_AT_ONCE) {
-        const some = keys.slice(start, start + DELETES_AT_ONCE);
-        await Promise.all(some.map((key) => this.delete(key)));
-      }
-    }
+  public deletePrefix(prefix: string): Promise<void> {
+    return deleteEach(this.pagesUnder(`${prefix}/`), this);
   }
 
-  public async ensureWritable(): Promise<void> {
-    const probe = `${PROBE_PREFIX}${randomUUID()}`;
-    await this.put({ key: probe, bytes: new Uint8Array() });
-    await this.delete(probe);
+  public ensureWritable(): Promise<void> {
+    return checkWritable(this);
   }
 
   public capacity(): Promise<BlobStoreCapacity | null> {
     return Promise.resolve(null);
   }
 
-  public async *list(): AsyncIterable<string> {
-    for await (const keys of this.pagesUnder("")) {
-      yield* keys.filter((key) => !key.startsWith(PROBE_PREFIX));
-    }
+  public list(): AsyncIterable<string> {
+    return blobKeysIn(this.pagesUnder(""));
   }
 
   private async *pagesUnder(prefix: string): AsyncIterable<string[]> {
@@ -179,14 +173,14 @@ export class S3BlobStoreAdapter implements BlobStorePort {
       request: {
         method: "GET",
         url: `${this.#url}/?${query.toString()}`,
-        body: null,
+        ...NO_BODY,
       },
       accepts: ({ ok }) => ok,
     });
     const page = listPageIn(new TextDecoder().decode(bytes));
     if (page === null) {
       throw new Error(
-        `${this.#calls.problem("read")}: its answer is not a list of objects. Check that the endpoint is the address of the S3 API.`,
+        `${this.#calls.problem("read")}: its answer is not the list of a bucket. Check that the endpoint is the address of the S3 API.`,
       );
     }
     return page;
@@ -217,7 +211,7 @@ export class S3BlobStoreAdapter implements BlobStorePort {
   }
 
   private async fetchOnce(
-    { method, url, body }: S3Request,
+    { method, url, headers, body }: S3Request,
     deadline: AbortSignal,
   ): Promise<BucketAnswer> {
     const { accessKeyId, secretAccessKey, region } = this.#options;
@@ -230,7 +224,7 @@ export class S3BlobStoreAdapter implements BlobStorePort {
       method,
       url,
       headers: {
-        ...(body === null ? {} : WRITE_ONCE),
+        ...headers,
         "x-amz-content-sha256": createHash("sha256")
           .update(body ?? "")
           .digest("hex"),

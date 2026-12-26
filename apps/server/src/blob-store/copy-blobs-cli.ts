@@ -1,8 +1,8 @@
 import type { BlobStorePort } from "~/blob-store/adapters/blob-store/blob-store.port";
-import { blobStoreUsage } from "~/blob-store/blob-stores";
+import { BLOB_STORE_USAGE } from "~/blob-store/blob-stores";
 import { BlobCopy, type CopiedBlob } from "~/blob-store/copy-blobs";
 
-export const COPY_BLOBS_USAGE = `copy-blobs --from ${blobStoreUsage()} --to ${blobStoreUsage()}`;
+export const COPY_BLOBS_USAGE = `copy-blobs --from ${BLOB_STORE_USAGE} --to ${BLOB_STORE_USAGE}`;
 
 const PROGRESS_EVERY = 100;
 

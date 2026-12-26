@@ -3,12 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DiskBlobStoreAdapter } from "~/blob-store/adapters/blob-store/disk-blob-store.adapter";
 import { GcsBlobStoreAdapter } from "~/blob-store/adapters/blob-store/gcs-blob-store.adapter";
 import { S3BlobStoreAdapter } from "~/blob-store/adapters/blob-store/s3-blob-store.adapter";
-import {
-  blobStoreAt,
-  blobStoreUsage,
-  chosenBlobStore,
-  validateBlobStoreSettings,
-} from "~/blob-store/blob-stores";
+import { BLOB_STORE_USAGE, BlobStores } from "~/blob-store/blob-stores";
 import { readingFrom } from "~/blob-store/define-blob-store";
 
 const S3 = {
@@ -20,11 +15,21 @@ const S3 = {
 
 const ON_S3 = { VERDIKT_BLOB_STORE: "s3", ...S3 };
 
-describe("validateBlobStoreSettings", () => {
+function storesIn(environment: Record<string, string>): BlobStores {
+  return new BlobStores(readingFrom(environment));
+}
+
+function validSettings(
+  environment: Record<string, string>,
+): Record<string, string> {
+  return storesIn(environment).validSettings();
+}
+
+describe("BlobStores.validSettings", () => {
   it.each([{}, { VERDIKT_BLOB_STORE: "" }, { VERDIKT_BLOB_STORE: " disk " }])(
     "keeps the blobs on disk by default: %j",
     (environment) => {
-      expect(validateBlobStoreSettings(environment)).toEqual({
+      expect(validSettings(environment)).toEqual({
         VERDIKT_BLOB_STORE: "disk",
         VERDIKT_BLOB_DIR: "/var/lib/verdikt/blobs",
       });
@@ -32,17 +37,17 @@ describe("validateBlobStoreSettings", () => {
   );
 
   it("reads the folder of the disk, an absolute path, and refuses a relative one", () => {
-    expect(
-      validateBlobStoreSettings({ VERDIKT_BLOB_DIR: "/srv/blobs" }),
-    ).toMatchObject({ VERDIKT_BLOB_DIR: "/srv/blobs" });
-    expect(() =>
-      validateBlobStoreSettings({ VERDIKT_BLOB_DIR: "blobs" }),
-    ).toThrow("VERDIKT_BLOB_DIR: must be an absolute path");
+    expect(validSettings({ VERDIKT_BLOB_DIR: "/srv/blobs" })).toMatchObject({
+      VERDIKT_BLOB_DIR: "/srv/blobs",
+    });
+    expect(() => validSettings({ VERDIKT_BLOB_DIR: "blobs" })).toThrow(
+      "VERDIKT_BLOB_DIR: must be an absolute path",
+    );
   });
 
   it("reads the settings of an S3-compatible bucket, blanks around them removed", () => {
     expect(
-      validateBlobStoreSettings({
+      validSettings({
         ...ON_S3,
         VERDIKT_S3_ENDPOINT: ` ${S3.VERDIKT_S3_ENDPOINT}/ `,
         VERDIKT_S3_REGION: "",
@@ -54,16 +59,16 @@ describe("validateBlobStoreSettings", () => {
   it("names every setting of the bucket that is missing at once", () => {
     const missing = Object.keys(S3).map((name) => `${name}: set it to .*`);
 
-    expect(() =>
-      validateBlobStoreSettings({ VERDIKT_BLOB_STORE: "s3" }),
-    ).toThrow(new RegExp(missing.join("\\n {2}"), "u"));
+    expect(() => validSettings({ VERDIKT_BLOB_STORE: "s3" })).toThrow(
+      new RegExp(missing.join("\\n {2}"), "u"),
+    );
   });
 
   it.each([{}, { VERDIKT_GCS_BUCKET: "  " }])(
     "refuses a Google Cloud Storage blob store with no bucket: %j",
     (bucket) => {
       expect(() =>
-        validateBlobStoreSettings({ VERDIKT_BLOB_STORE: "gcs", ...bucket }),
+        validSettings({ VERDIKT_BLOB_STORE: "gcs", ...bucket }),
       ).toThrow(/set VERDIKT_GCS_BUCKET/);
     },
   );
@@ -82,16 +87,14 @@ describe("validateBlobStoreSettings", () => {
   ])(
     "refuses the settings of a bucket the server would not use: $environment",
     ({ environment, needs }) => {
-      expect(() => validateBlobStoreSettings(environment)).toThrow(
+      expect(() => validSettings(environment)).toThrow(
         `set VERDIKT_BLOB_STORE to ${needs}, or unset`,
       );
     },
   );
 
   it("refuses a blob store it does not know, and names those it knows", () => {
-    expect(() =>
-      validateBlobStoreSettings({ VERDIKT_BLOB_STORE: "r2" }),
-    ).toThrow(
+    expect(() => validSettings({ VERDIKT_BLOB_STORE: "r2" })).toThrow(
       /VERDIKT_BLOB_STORE is r2.*\n {2}disk: .*\n {2}gcs: .*\n {2}s3: a Cloudflare R2 bucket/u,
     );
   });
@@ -105,7 +108,7 @@ describe("validateBlobStoreSettings", () => {
   ])("refuses the endpoint %s, and does not repeat it", (endpoint, reason) => {
     let said = "";
     try {
-      validateBlobStoreSettings({ ...ON_S3, VERDIKT_S3_ENDPOINT: endpoint });
+      validSettings({ ...ON_S3, VERDIKT_S3_ENDPOINT: endpoint });
     } catch (error) {
       said = String(error);
     }
@@ -116,21 +119,36 @@ describe("validateBlobStoreSettings", () => {
 
   it("accepts an S3 server of this machine in clear text", () => {
     expect(
-      validateBlobStoreSettings({
+      validSettings({
         ...ON_S3,
         VERDIKT_S3_ENDPOINT: "http://localhost:7070",
       }),
     ).toMatchObject({ VERDIKT_S3_ENDPOINT: "http://localhost:7070" });
   });
 
+  it.each(["VERDIKT_S3_ACCESS_KEY_ID", "VERDIKT_S3_SECRET_ACCESS_KEY"])(
+    "refuses two keys pasted into %s, and does not repeat them",
+    (name) => {
+      let said = "";
+      try {
+        validSettings({ ...ON_S3, [name]: "a-key\nhunter2" });
+      } catch (error) {
+        said = String(error);
+      }
+
+      expect(said).toContain(`${name}: must hold no space or line break`);
+      expect(said).not.toContain("hunter2");
+    },
+  );
+
   it("refuses a bucket name that holds a path", () => {
-    expect(() =>
-      validateBlobStoreSettings({ ...ON_S3, VERDIKT_S3_BUCKET: "a/b" }),
-    ).toThrow("VERDIKT_S3_BUCKET: must be the name of the bucket alone");
+    expect(() => validSettings({ ...ON_S3, VERDIKT_S3_BUCKET: "a/b" })).toThrow(
+      "VERDIKT_S3_BUCKET: must be the name of the bucket alone",
+    );
   });
 });
 
-describe("chosenBlobStore", () => {
+describe("BlobStores.chosen", () => {
   it.each([
     { environment: {}, adapter: DiskBlobStoreAdapter },
     {
@@ -139,13 +157,13 @@ describe("chosenBlobStore", () => {
     },
     { environment: ON_S3, adapter: S3BlobStoreAdapter },
   ])("opens $adapter.name", async ({ environment, adapter }) => {
-    const store = chosenBlobStore(readingFrom(environment));
+    const store = storesIn(environment).chosen();
 
     await expect(store.open()).resolves.toBeInstanceOf(adapter);
   });
 });
 
-describe("blobStoreAt", () => {
+describe("BlobStores.at", () => {
   it.each([
     { address: "disk:/srv/a:b", adapter: DiskBlobStoreAdapter },
     { address: "gcs:northwind", adapter: GcsBlobStoreAdapter },
@@ -153,39 +171,35 @@ describe("blobStoreAt", () => {
   ])(
     "opens $address, whatever store the server is set to",
     async ({ address, adapter }) => {
-      const store = blobStoreAt(
-        address,
-        readingFrom({ ...S3, VERDIKT_BLOB_STORE: "disk" }),
-      );
+      const store = storesIn({ ...S3, VERDIKT_BLOB_STORE: "disk" }).at(address);
 
       await expect(store.open()).resolves.toBeInstanceOf(adapter);
     },
   );
 
   it("takes the place from the address, not from the setting", () => {
+    expect(storesIn(S3).at("s3:another-bucket").settings).toMatchObject({
+      VERDIKT_S3_BUCKET: "another-bucket",
+    });
     expect(
-      blobStoreAt("s3:another-bucket", readingFrom(S3)).settings,
-    ).toMatchObject({ VERDIKT_S3_BUCKET: "another-bucket" });
-    expect(
-      blobStoreAt("disk:/srv/a:b", readingFrom({ VERDIKT_BLOB_DIR: "/c" }))
-        .settings,
+      storesIn({ VERDIKT_BLOB_DIR: "/c" }).at("disk:/srv/a:b").settings,
     ).toEqual({ VERDIKT_BLOB_DIR: "/srv/a:b" });
   });
 
   it.each(["disk", "disk:", "gcs:", "s3:", "azure:northwind", "/srv/blobs"])(
     "refuses %s, which names no blob store",
     (address) => {
-      expect(() => blobStoreAt(address, readingFrom(S3))).toThrow(
-        `${address} is no blob store: write ${blobStoreUsage()}`,
+      expect(() => storesIn(S3).at(address)).toThrow(
+        `${address} is no blob store: write ${BLOB_STORE_USAGE}`,
       );
     },
   );
 
   it("refuses a relative folder, and a bucket whose keys are not set", () => {
-    expect(() => blobStoreAt("disk:blobs", readingFrom({}))).toThrow(
+    expect(() => storesIn({}).at("disk:blobs")).toThrow(
       "must be an absolute path",
     );
-    expect(() => blobStoreAt("s3:northwind", readingFrom({}))).toThrow(
+    expect(() => storesIn({}).at("s3:northwind")).toThrow(
       "VERDIKT_S3_ACCESS_KEY_ID: set it to",
     );
   });

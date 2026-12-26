@@ -18,7 +18,7 @@ const ADVICE: Readonly<Record<string, string>> = {
   SignatureDoesNotMatch: WRONG_KEY,
   Unauthorized: WRONG_KEY,
   AccessDenied:
-    "Give the key the right to read, write, list and delete the objects of this bucket: on R2, an API token with Object Read & Write on it.",
+    "Give the key the right to read, write, list and delete the blobs of this bucket: on R2, an API token with Object Read & Write on it.",
   RequestTimeTooSkewed:
     "Check the clock of the server's machine: it is too far from the bucket's.",
   ObjectLockedByBucketPolicy:

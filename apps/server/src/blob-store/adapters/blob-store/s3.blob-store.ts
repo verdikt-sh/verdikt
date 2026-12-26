@@ -33,6 +33,12 @@ const endpointSchema = z
     return new URL(value).origin;
   });
 
+function wordSchema(missing: string): z.ZodString {
+  return z
+    .string({ error: missing })
+    .regex(/^\S+$/u, { error: "must hold no space or line break" });
+}
+
 export const s3BlobStore = defineBlobStore({
   kind: "s3",
   label: "a Cloudflare R2 bucket, or any S3-compatible one",
@@ -44,13 +50,15 @@ export const s3BlobStore = defineBlobStore({
       .regex(/^[^\s/]+$/u, {
         error: "must be the name of the bucket alone, with no / or space",
       }),
-    VERDIKT_S3_ACCESS_KEY_ID: z.string({
-      error: "set it to the access key ID of the bucket's API token",
-    }),
-    VERDIKT_S3_SECRET_ACCESS_KEY: z.string({
-      error: "set it to the secret access key of the bucket's API token",
-    }),
-    VERDIKT_S3_REGION: z.string().default("auto"),
+    VERDIKT_S3_ACCESS_KEY_ID: wordSchema(
+      "set it to the access key ID of the bucket's API token",
+    ),
+    VERDIKT_S3_SECRET_ACCESS_KEY: wordSchema(
+      "set it to the secret access key of the bucket's API token",
+    ),
+    VERDIKT_S3_REGION: wordSchema("set it to the region of the bucket").default(
+      "auto",
+    ),
   }),
   open: async (settings) => {
     const { S3BlobStoreAdapter } = await import("./s3-blob-store.adapter");

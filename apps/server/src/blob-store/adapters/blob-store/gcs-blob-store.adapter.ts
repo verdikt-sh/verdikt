@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { GoogleAuth } from "google-auth-library";
 import { z } from "zod";
 
@@ -8,6 +6,7 @@ import type {
   BlobStoreCapacity,
   BlobStorePort,
 } from "./blob-store.port";
+import { blobKeysIn, checkWritable, deleteEach } from "./bucket-blobs";
 import {
   answerOf,
   before,
@@ -31,11 +30,7 @@ const ALREADY_KEPT = 412;
 
 const MISSING_BUCKET = "The specified bucket does not exist.";
 
-const DELETES_AT_ONCE = 10;
-
 const LIST_PAGE_SIZE = 1000;
-
-const PROBE_PREFIX = ".probe-";
 
 const googleErrorSchema = z.object({
   error: z.object({ message: z.string() }),
@@ -196,37 +191,27 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     });
   }
 
-  public async deletePrefix(prefix: string): Promise<void> {
-    let pageToken: string | undefined;
-    do {
-      const page = await this.listUnder(`${prefix}/`, pageToken);
-      for (let start = 0; start < page.items.length; start += DELETES_AT_ONCE) {
-        const some = page.items.slice(start, start + DELETES_AT_ONCE);
-        await Promise.all(some.map(({ name }) => this.delete(name)));
-      }
-      pageToken = page.nextPageToken;
-    } while (pageToken !== undefined);
+  public deletePrefix(prefix: string): Promise<void> {
+    return deleteEach(this.pagesUnder(`${prefix}/`), this);
   }
 
-  public async ensureWritable(): Promise<void> {
-    const probe = `${PROBE_PREFIX}${randomUUID()}`;
-    await this.put({ key: probe, bytes: new Uint8Array() });
-    await this.delete(probe);
+  public ensureWritable(): Promise<void> {
+    return checkWritable(this);
   }
 
   public capacity(): Promise<BlobStoreCapacity | null> {
     return Promise.resolve(null);
   }
 
-  public async *list(): AsyncIterable<string> {
+  public list(): AsyncIterable<string> {
+    return blobKeysIn(this.pagesUnder(""));
+  }
+
+  private async *pagesUnder(prefix: string): AsyncIterable<string[]> {
     let pageToken: string | undefined;
     do {
-      const page = await this.listUnder("", pageToken);
-      for (const { name } of page.items) {
-        if (!name.startsWith(PROBE_PREFIX)) {
-          yield name;
-        }
-      }
+      const page = await this.listUnder(prefix, pageToken);
+      yield page.items.map(({ name }) => name);
       pageToken = page.nextPageToken;
     } while (pageToken !== undefined);
   }
@@ -277,7 +262,7 @@ export class GcsBlobStoreAdapter implements BlobStorePort {
     return this.#calls.send({
       intent: request.intent,
       work: async (call) => {
-        const token = await call.first("access token", this.#accessToken());
+        const token = await call.step("access token", this.#accessToken());
         return call.ask((deadline) =>
           this.fetchOnce(request, { token, deadline }),
         );

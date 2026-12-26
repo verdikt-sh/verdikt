@@ -279,6 +279,16 @@ describe("S3BlobStoreAdapter, whatever the bucket answers", () => {
     );
   });
 
+  it("looks a blob up again after a failure that passes, without reading its bytes", async () => {
+    bucket.willAnswer(status(503), status(200));
+
+    await expect(storeWith().has(KEY)).resolves.toBe(true);
+    expect(bucket.lines()).toEqual([
+      `HEAD /${BUCKET}/${KEY}`,
+      `HEAD /${BUCKET}/${KEY}`,
+    ]);
+  });
+
   it("gives both of its questions one deadline", async () => {
     bucket.willAnswer(status(404), staysSilent);
 
@@ -307,7 +317,7 @@ describe("S3BlobStoreAdapter, whatever the bucket answers", () => {
 
     await expect(
       storeWith().list()[Symbol.asyncIterator]().next(),
-    ).rejects.toThrow(`${CANNOT_READ}its answer is not a list of objects`);
+    ).rejects.toThrow(`${CANNOT_READ}its answer is not the list of a bucket`);
   });
 
   it.each([

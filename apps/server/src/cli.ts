@@ -3,7 +3,7 @@ import type { INestApplicationContext } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { createCli } from "~/app.factory";
-import { blobStoreAt } from "~/blob-store/blob-stores";
+import { BlobStores } from "~/blob-store/blob-stores";
 import { COPY_BLOBS_USAGE, CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
 import { readingFrom } from "~/blob-store/define-blob-store";
 
@@ -55,9 +55,9 @@ async function run([command, ...args]: string[]): Promise<number> {
     return firstAdminLink();
   }
   if (command === "copy-blobs") {
-    const read = readingFrom(process.env);
+    const stores = new BlobStores(readingFrom(process.env));
     return new CopyBlobsCli({
-      open: async (address) => blobStoreAt(address, read).open(),
+      open: async (address) => stores.at(address).open(),
       out: (text) => {
         process.stdout.write(text);
       },

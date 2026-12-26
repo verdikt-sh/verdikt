@@ -66,7 +66,7 @@ describeBlobStore({
 });
 
 describe("S3BlobStoreAdapter", () => {
-  it("names each object by its blob key, slashes included", async () => {
+  it("keeps each blob under its blob key, slashes included", async () => {
     const bucket = await newBucket();
     const key = "conversations/an-org/a-copy/0_abcdef";
 
