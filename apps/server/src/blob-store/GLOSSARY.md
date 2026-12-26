@@ -2,7 +2,7 @@
 
 Capability: keeps bytes under a name for the other contexts of the server.
 
-They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place from `VERDIKT_BLOB_STORE`, the server's disk or a Google Cloud Storage bucket (ADR-0199), and `StartupService` checks through `BlobStoreService.ensureWritable` that it can be written before the server becomes ready. The `copy-blobs` command of the CLI makes a blob copy between two blob stores, without the database.
+They reach it through `BlobStoreService` only. `BlobStoreModule` picks the place from `VERDIKT_BLOB_STORE`: the server's disk, a Google Cloud Storage bucket (ADR-0199) or an S3-compatible bucket such as Cloudflare R2, each a definition listed in `blob-stores.ts` (ADR-0266). `StartupService` checks through `BlobStoreService.ensureWritable` that it can be written before the server becomes ready. The `copy-blobs` command of the CLI makes a blob copy between two blob stores, without the database.
 
 ## Language
 

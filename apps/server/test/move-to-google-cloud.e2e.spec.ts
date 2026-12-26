@@ -8,7 +8,9 @@ import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BlobStoreAddresses, CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
+import { blobStoreAt } from "~/blob-store/blob-stores";
+import { CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
+import { readingFrom } from "~/blob-store/define-blob-store";
 import {
   type FakeGcs,
   startFakeGcs,
@@ -160,9 +162,9 @@ describe("a server moved from a computer to Google Cloud", () => {
     await gcs.createBucket(BUCKET);
     sendGoogleTo(gcs);
     vi.stubEnv("GCE_METADATA_HOST", metadata.host());
-    const addresses = new BlobStoreAddresses();
+    const read = readingFrom(process.env);
     await new CopyBlobsCli({
-      open: (address) => addresses.open(address),
+      open: async (address) => blobStoreAt(address, read).open(),
       out: (text) => {
         copied.out += text;
       },

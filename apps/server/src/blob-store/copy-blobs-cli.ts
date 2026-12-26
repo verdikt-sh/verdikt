@@ -1,9 +1,8 @@
 import type { BlobStorePort } from "~/blob-store/adapters/blob-store/blob-store.port";
-import { BLOB_STORES, isBlobStoreKind } from "~/blob-store/blob-stores";
+import { blobStoreUsage } from "~/blob-store/blob-stores";
 import { BlobCopy, type CopiedBlob } from "~/blob-store/copy-blobs";
 
-export const COPY_BLOBS_USAGE =
-  "copy-blobs --from <disk:folder | gcs:bucket> --to <disk:folder | gcs:bucket>";
+export const COPY_BLOBS_USAGE = `copy-blobs --from ${blobStoreUsage()} --to ${blobStoreUsage()}`;
 
 const PROGRESS_EVERY = 100;
 
@@ -38,19 +37,6 @@ function addressesIn(args: string[]): Addresses | null {
 
 function blobs(count: number): string {
   return `${String(count)} ${count === 1 ? "blob" : "blobs"}`;
-}
-
-export class BlobStoreAddresses {
-  public async open(address: string): Promise<BlobStorePort> {
-    const [kind = "", ...rest] = address.split(":");
-    const place = rest.join(":");
-    if (!isBlobStoreKind(kind) || place === "") {
-      throw new Error(
-        `${address} is no blob store: write disk:<folder> or gcs:<bucket>`,
-      );
-    }
-    return BLOB_STORES[kind].open(place);
-  }
 }
 
 export class CopyBlobsCli {

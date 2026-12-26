@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { BlobStorePort } from "~/blob-store/adapters/blob-store/blob-store.port";
-import { DiskBlobStoreAdapter } from "~/blob-store/adapters/blob-store/disk-blob-store.adapter";
-import { GcsBlobStoreAdapter } from "~/blob-store/adapters/blob-store/gcs-blob-store.adapter";
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
-import { BlobStoreAddresses, CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
+import { CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
 
 const DOCUMENT = "0195f0c4-5b7a-7000-8000-000000000001/ab/abcdef";
 
@@ -120,7 +118,7 @@ describe("copy-blobs", () => {
 
       expect(result).toMatchObject({ code: 1, out: "", opened: [] });
       expect(result.err).toContain(
-        "copy-blobs --from <disk:folder | gcs:bucket> --to <disk:folder | gcs:bucket>",
+        "copy-blobs --from <disk:folder | gcs:bucket | s3:bucket> --to <disk:folder | gcs:bucket | s3:bucket>",
       );
     },
   );
@@ -146,24 +144,4 @@ describe("copy-blobs", () => {
     expect(result).toMatchObject({ code: 1, out: "" });
     expect(result.err).toContain("no store at gcs:b");
   });
-});
-
-describe("BlobStoreAddresses", () => {
-  it("opens a folder for disk: and a bucket for gcs:", async () => {
-    await expect(
-      new BlobStoreAddresses().open("disk:/var/lib/verdikt/blobs"),
-    ).resolves.toBeInstanceOf(DiskBlobStoreAdapter);
-    await expect(
-      new BlobStoreAddresses().open("gcs:a-bucket"),
-    ).resolves.toBeInstanceOf(GcsBlobStoreAdapter);
-  });
-
-  it.each(["s3:a-bucket", "disk:", "gcs:", "/var/lib/verdikt/blobs"])(
-    "refuses %s, and says what it takes",
-    async (address) => {
-      await expect(new BlobStoreAddresses().open(address)).rejects.toThrow(
-        "write disk:<folder> or gcs:<bucket>",
-      );
-    },
-  );
 });

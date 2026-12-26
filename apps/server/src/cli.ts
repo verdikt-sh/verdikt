@@ -3,11 +3,9 @@ import type { INestApplicationContext } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { createCli } from "~/app.factory";
-import {
-  BlobStoreAddresses,
-  COPY_BLOBS_USAGE,
-  CopyBlobsCli,
-} from "~/blob-store/copy-blobs-cli";
+import { blobStoreAt } from "~/blob-store/blob-stores";
+import { COPY_BLOBS_USAGE, CopyBlobsCli } from "~/blob-store/copy-blobs-cli";
+import { readingFrom } from "~/blob-store/define-blob-store";
 
 const USAGE = `Usage: node dist/cli.js first-admin-link\n       node dist/cli.js ${COPY_BLOBS_USAGE}`;
 
@@ -57,9 +55,9 @@ async function run([command, ...args]: string[]): Promise<number> {
     return firstAdminLink();
   }
   if (command === "copy-blobs") {
-    const addresses = new BlobStoreAddresses();
+    const read = readingFrom(process.env);
     return new CopyBlobsCli({
-      open: (address) => addresses.open(address),
+      open: async (address) => blobStoreAt(address, read).open(),
       out: (text) => {
         process.stdout.write(text);
       },

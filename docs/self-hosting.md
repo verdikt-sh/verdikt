@@ -1,6 +1,6 @@
 # Self-hosting the Verdikt server
 
-An organization shares one Verdikt server: it holds the accounts of its members, and the desktop app connects to it. The server is a Node service with a Postgres 18 database, run by Docker compose. It sends no email: an admin copies each invitation link and sends it themselves. It needs no other service, unless you choose to keep its [blobs](#blob-store) in Google Cloud Storage.
+An organization shares one Verdikt server: it holds the accounts of its members, and the desktop app connects to it. The server is a Node service with a Postgres 18 database, run by Docker compose. It sends no email: an admin copies each invitation link and sends it themselves. It needs no other service, unless you choose to keep its [blobs](#blob-store) in a bucket, on Cloudflare R2, another S3-compatible provider or Google Cloud Storage.
 
 ## Install
 
@@ -39,8 +39,13 @@ The compose file reads these variables from `.env`:
 | `BIND_ADDRESS`                           | Empty by default: the port is published on every address of the machine. Behind a reverse proxy on the same machine, `127.0.0.1`, so that only the proxy reaches the server.                                                                                                                                                                                       |
 | `POSTGRES_PASSWORD`                      | The password of the database. Set it before the first start: the database keeps the one it was created with.                                                                                                                                                                                                                                                       |
 | `TRUSTED_PROXIES`                        | Empty by default. Behind a reverse proxy, the proxies whose `X-Forwarded-For` the server believes: a number of hops, or a comma-separated list of addresses or ranges. The server limits link and sign-in attempts per address, so without it every member shares one limit.                                                                                       |
-| `VERDIKT_BLOB_STORE`                     | Where the server keeps the documents and the conversations: `disk` by default, or `gcs` for a Google Cloud Storage bucket. See [Blob store](#blob-store).                                                                                                                                                                                                          |
+| `VERDIKT_BLOB_STORE`                     | Where the server keeps the documents and the conversations: `disk` by default, `s3` for a Cloudflare R2 bucket or any S3-compatible one, or `gcs` for a Google Cloud Storage bucket. See [Blob store](#blob-store).                                                                                                                                                |
 | `VERDIKT_GCS_BUCKET`                     | Empty by default. The name of the bucket, set with `VERDIKT_BLOB_STORE=gcs` and only then.                                                                                                                                                                                                                                                                         |
+| `VERDIKT_S3_ENDPOINT`                    | Empty by default. The address of the S3 API, with no path. This setting and the four below are set with `VERDIKT_BLOB_STORE=s3` and only then. See [In a bucket, on Cloudflare R2](#in-a-bucket-on-cloudflare-r2).                                                                                                                                                 |
+| `VERDIKT_S3_BUCKET`                      | Empty by default. The name of the bucket.                                                                                                                                                                                                                                                                                                                          |
+| `VERDIKT_S3_ACCESS_KEY_ID`               | Empty by default. The access key ID of a token that reads and writes the bucket.                                                                                                                                                                                                                                                                                   |
+| `VERDIKT_S3_SECRET_ACCESS_KEY`           | Empty by default. The secret access key of that token.                                                                                                                                                                                                                                                                                                             |
+| `VERDIKT_S3_REGION`                      | `auto` when empty, the region of every R2 bucket.                                                                                                                                                                                                                                                                                                                  |
 | `VERDIKT_CONVERSATIONS_MAX_GB`           | The first limit of members' conversations, in gigabytes: `20` by default, `0` to keep none. It only counts at the first start: after that, an owner or an admin sets it in the app. See [What the server keeps](#what-the-server-keeps).                                                                                                                           |
 | `VERDIKT_DISK_ALERT`                     | `on` by default: past 80% of the disk of the server, the app tells the owners, admins and members. `off` leaves the disk out, when something else on it or a monitoring of yours makes that alert useless. See [What the server keeps](#what-the-server-keeps).                                                                                                    |
 | `LOG_LEVEL`                              | `info` by default.                                                                                                                                                                                                                                                                                                                                                 |
@@ -51,9 +56,9 @@ To use a Postgres of your own instead of the one the compose file starts, change
 
 ### Blob store
 
-The database holds the list of documents and of conversations. Their content goes to the **blob store**, which is either the server's disk or a Google Cloud Storage bucket. Keep the disk when one machine runs the server. Choose a bucket when the server's disk is lost when it stops, or when several instances share one database, as on Cloud Run: a document shared through one instance is then read through any other. With several instances, the limits on sign-in and link attempts are still counted by each instance on its own ([#117](https://github.com/verdikt-sh/verdikt/issues/117)).
+The database holds the list of documents and of conversations. Their content goes to the **blob store**, which is the server's disk, a Google Cloud Storage bucket, or an S3-compatible bucket such as Cloudflare R2. Everything else stays in the database: accounts, tasks, the names and versions of the documents. Keep the disk when one machine runs the server. Choose a bucket when the files must not live on that machine, when the server's disk is lost when it stops, or when several instances share one database, as on Cloud Run: a document shared through one instance is then read through any other. With several instances, the limits on sign-in and link attempts are still counted by each instance on its own ([#117](https://github.com/verdikt-sh/verdikt/issues/117)).
 
-**A bucket has no disk to fill.** With `gcs`, the server knows of no free space: `VERDIKT_DISK_ALERT` has nothing to watch, so no alert about a full disk ever opens, and only the limits an admin sets in the app bound what is kept. Watch the quotas and the bill of the bucket in Google Cloud.
+**A bucket has no disk to fill.** With `gcs` or `s3`, the server knows of no free space: `VERDIKT_DISK_ALERT` has nothing to watch, so no alert about a full disk ever opens, and only the limits an admin sets in the app bound what is kept. Watch the size and the bill of the bucket at its provider.
 
 **Changing the blob store moves nothing.** The server looks for every blob in the one that is set, so the documents and conversations kept in the other one can no longer be read until you set it back, or [copy them over](#move-the-blobs-to-another-blob-store) first.
 
@@ -68,6 +73,32 @@ Without the compose file, set the folder to an absolute path the server can writ
 ```bash
 VERDIKT_BLOB_DIR=/var/lib/verdikt/blobs
 ```
+
+#### In a bucket, on Cloudflare R2
+
+1. In the Cloudflare dashboard, create an R2 bucket for Verdikt alone, and leave its public access off: it holds what your members wrote and what their agents read. Set no [bucket lock](https://developers.cloudflare.com/r2/buckets/bucket-locks/), which would refuse the deletions the server makes, and no [lifecycle rule](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) that deletes objects, which would remove blobs the database still names.
+2. Create an [R2 API token](https://developers.cloudflare.com/r2/api/tokens/) with the permission **Object Read & Write**, limited to this bucket. Keep its **Access Key ID** and its **Secret Access Key**, which Cloudflare shows once.
+3. Add these lines to `.env`, then let only your account read the file, with `chmod 600 .env`:
+
+   ```bash
+   VERDIKT_BLOB_STORE=s3
+   VERDIKT_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   VERDIKT_S3_BUCKET=<the name of the bucket>
+   VERDIKT_S3_ACCESS_KEY_ID=<access key id>
+   VERDIKT_S3_SECRET_ACCESS_KEY=<secret access key>
+   ```
+
+   A bucket created in a jurisdiction has [an endpoint of its own](https://developers.cloudflare.com/r2/reference/data-location/), such as `https://<account id>.eu.r2.cloudflarestorage.com` for the EU. Leave out the name of the bucket when the address you copy ends with it.
+
+4. Start the server: `docker compose up --detach --wait`.
+
+To change the key, create the new token first, put it in `.env`, run `docker compose up --detach --wait` again, then revoke the old one.
+
+A blob is sent in one request, which must end within 8 seconds: a document of 25 MiB needs about 26 Mbit/s from the server to the bucket, and one of 100 MiB about 105 Mbit/s.
+
+#### In another S3-compatible bucket
+
+The same settings are for any provider that speaks the S3 API, takes the bucket in the path of the address and honours `If-None-Match: *` on `PutObject`. Verdikt is tested against [Versity Gateway](https://github.com/versity/versitygw), not against each provider. Set `VERDIKT_S3_REGION` to the provider's region, such as `eu-west-3`. The key needs the right to read, write, list and delete objects. The endpoint uses `https`, except on `localhost`, `127.0.0.1` and `[::1]`.
 
 #### In a bucket, on Google Cloud
 
@@ -132,12 +163,31 @@ Without the compose file, set `GOOGLE_APPLICATION_CREDENTIALS` to the absolute p
 
 #### When the server refuses its bucket
 
-Read the cause in the logs:
+Read the cause in the logs. For any blob store:
+
+| The log says                                      | What to do                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VERDIKT_BLOB_STORE is …, which is no blob store` | Set it to one of the values listed below that line.                                                                                        |
+| `The settings of the blob store … are not right`  | Each line below it names a setting and what it wants.                                                                                      |
+| `The server would not use …`                      | Settings of a bucket are set but the blob store is another one: set `VERDIKT_BLOB_STORE` to the value named, or unset them.                |
+| `no answer from the bucket within 8000 ms`        | The server cannot reach the provider: check its network and its firewall. When the bucket did answer first, `before that` gives its error. |
+
+For an S3-compatible bucket:
+
+| The log says                                                    | What to do                                                                                                           |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `404 NoSuchBucket`                                              | Check the bucket's name, and the endpoint: an R2 bucket in a jurisdiction has its own.                               |
+| `InvalidAccessKeyId`, `SignatureDoesNotMatch` or `Unauthorized` | Use the access key ID and the secret access key of the token, not the token's own value.                             |
+| `403 AccessDenied`                                              | Give the token **Object Read & Write** on this bucket.                                                               |
+| `RequestTimeTooSkewed`                                          | Set the clock of the machine.                                                                                        |
+| `ObjectLockedByBucketPolicy`                                    | Remove the lock of the bucket.                                                                                       |
+| `Check the endpoint and the region`                             | The bucket answers at another address, or is in another region: check `VERDIKT_S3_ENDPOINT` and `VERDIKT_S3_REGION`. |
+| `fetch failed`                                                  | Nothing answers at `VERDIKT_S3_ENDPOINT`: the end of the line says why, such as a name that does not exist.          |
+
+For a Google Cloud Storage bucket:
 
 | The log says                                                  | What to do                                                                                                                                     |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `set VERDIKT_GCS_BUCKET to the name of the bucket`            | `VERDIKT_BLOB_STORE` is `gcs` and no bucket is named: name it.                                                                                 |
-| `VERDIKT_GCS_BUCKET names a bucket the server would not use`  | A bucket is named but the blob store is the disk: set `VERDIKT_BLOB_STORE` to `gcs`, or unset the bucket.                                      |
 | `Unable to read the credential file`                          | No key file can be read at `GOOGLE_APPLICATION_CREDENTIALS`: check the path, seen from inside the container, and that user `1000` can read it. |
 | `the key file is damaged`, or `DECODER routines::unsupported` | The key file is not whole: create a new key.                                                                                                   |
 | `no access token: invalid_grant`                              | Google refuses the key, which was revoked or damaged, or whose account is gone: create a new key. Check the clock of the machine too.          |
@@ -145,7 +195,6 @@ Read the cause in the logs:
 | `no access token`, then `timeout`                             | Google gave the server no access token in time: check its network and its firewall.                                                            |
 | `404 The specified bucket does not exist.`                    | Check the bucket's name.                                                                                                                       |
 | `403`, then Google's own explanation                          | Give the account `roles/storage.objectUser` on the bucket. On a Compute Engine machine, give it the `cloud-platform` access scope too.         |
-| `no answer from the bucket within 8000 ms`                    | The server cannot reach Google: check its network and its firewall. When Google did answer first, `before that` gives its error.               |
 
 #### Move the blobs to another blob store
 
@@ -155,14 +204,25 @@ Read the cause in the logs:
 node dist/cli.js copy-blobs --from disk:/var/lib/verdikt/blobs --to gcs:<bucket>
 ```
 
-Each blob store is written `disk:<folder>` or `gcs:<bucket>`; a bucket is reached with the account of the machine or the key file named by `GOOGLE_APPLICATION_CREDENTIALS`, as for the server, and needs `roles/storage.objectUser`. A folder or a bucket that does not exist stops the command before it copies anything.
+Each blob store is written `disk:<folder>`, with an absolute path, `gcs:<bucket>` or `s3:<bucket>`. A Google bucket is reached with the account of the machine or the key file named by `GOOGLE_APPLICATION_CREDENTIALS`, as for the server, and needs `roles/storage.objectUser`. An S3 one is reached with the other `VERDIKT_S3_*` settings of the command's environment, whatever `VERDIKT_BLOB_STORE` says; between two providers, use a tool such as `rclone`. A folder or a bucket that does not exist stops the command before it copies anything.
 
 - **It checks each copy.** It reads every blob back from the second blob store and compares its SHA-256 with the first one's. A blob that fails is named on stderr with the reason, and the command ends with exit code 1.
 - **It picks up where it stopped.** A blob the second blob store already holds is skipped, so run it again after a failure, or to copy what members wrote since the last run.
 - **It deletes nothing.** A blob the server deleted from the first blob store after an earlier run, as its storage settings ask, stays in the second one.
 - **Run it one last time with the server stopped**, just before you start it on the second blob store: a blob written while the copy runs goes to the first one.
 
-To copy the `blob-data` volume of the compose file, run the command from the server's image, with the volume read-only:
+To move the server of the compose file from its disk to an S3 bucket, put the `VERDIKT_S3_*` settings and `VERDIKT_BLOB_STORE=s3` in `.env` without starting the server again, then:
+
+```bash
+docker compose stop server
+docker compose run --rm --no-deps server \
+  node dist/cli.js copy-blobs --from disk:/var/lib/verdikt/blobs --to s3:<bucket>
+docker compose up --detach --wait
+```
+
+`docker compose run` gives the command the volume and the settings of `.env`. Start the server only once the copy ends with `0 failed`; otherwise run it again. To go back, stop the server, copy the other way round while `.env` still holds the keys, then set `VERDIKT_BLOB_STORE` back and unset the S3 settings.
+
+To copy the `blob-data` volume to a Google Cloud Storage bucket, run the command from the server's image, with the volume read-only:
 
 ```bash
 docker run --rm --volume verdikt-server_blob-data:/var/lib/verdikt/blobs:ro \
@@ -179,7 +239,8 @@ docker run --rm --volume verdikt-server_blob-data:/var/lib/verdikt/blobs:ro \
 The database names the blobs and the blob store holds them, so one is of no use without the other. Back up the **database first, the blob store right after**: a blob is kept before the database names it, so every blob the saved database names is then in the copy.
 
 - **On disk**: back up the `blob-data` volume.
-- **In a bucket**: copy it to a second bucket. Google advises this command under 1 TB:
+- **In an S3-compatible bucket**: copy it to a second bucket, at another provider if you can, with a tool such as [`rclone sync`](https://rclone.org/s3/).
+- **In a Google Cloud Storage bucket**: copy it to a second bucket. Google advises this command under 1 TB:
 
   ```bash
   gcloud storage rsync gs://<bucket> gs://<backup bucket> --recursive
@@ -187,7 +248,7 @@ The database names the blobs and the blob store holds them, so one is of no use 
 
 Restore both together, from the same backup: the blob store first, then the database. For a bucket, run the same command the other way round.
 
-Keep [soft delete](https://docs.cloud.google.com/storage/docs/soft-delete) on as well: by default Google keeps a deleted object for 7 days, and up to 90. It brings back an object deleted by mistake, and does not replace the copy. [Object versioning](https://docs.cloud.google.com/storage/docs/object-versioning) does the same job without an end date, and grows until a lifecycle rule deletes the old versions:
+On Google Cloud, keep [soft delete](https://docs.cloud.google.com/storage/docs/soft-delete) on as well: by default Google keeps a deleted object for 7 days, and up to 90. It brings back an object deleted by mistake, and does not replace the copy. [Object versioning](https://docs.cloud.google.com/storage/docs/object-versioning) does the same job without an end date, and grows until a lifecycle rule deletes the old versions:
 
 ```bash
 gcloud storage buckets update gs://<bucket> --versioning

@@ -31,8 +31,6 @@ describe("validateCoreEnvironment", () => {
       VERDIKT_SHELL_ENV: "skip",
       VERDIKT_FIRST_LAUNCH: "ask",
       VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "https://github.com",
-      VERDIKT_BLOB_STORE: "disk",
-      VERDIKT_BLOB_DIR: "/var/lib/verdikt/blobs",
       VERDIKT_CONVERSATIONS_MAX_GB: 20,
       VERDIKT_DISK_ALERT: "on",
     });
@@ -46,30 +44,6 @@ describe("validateCoreEnvironment", () => {
     expect(() =>
       validateCoreEnvironment({ VERDIKT_CONVERSATIONS_MAX_GB: "-1" }, []),
     ).toThrow(/VERDIKT_CONVERSATIONS_MAX_GB/);
-  });
-
-  it("reads where the server keeps its blobs, an absolute path, and refuses a relative one", () => {
-    expect(
-      validateCoreEnvironment({ VERDIKT_BLOB_DIR: "/srv/blobs" }, [])
-        .VERDIKT_BLOB_DIR,
-    ).toBe("/srv/blobs");
-    expect(() =>
-      validateCoreEnvironment({ VERDIKT_BLOB_DIR: "blobs" }, []),
-    ).toThrow(/VERDIKT_BLOB_DIR/);
-  });
-
-  it("reads which blob store the server uses, and refuses one it does not know", () => {
-    expect(
-      validateCoreEnvironment({ VERDIKT_BLOB_STORE: " gcs " }, [])
-        .VERDIKT_BLOB_STORE,
-    ).toBe("gcs");
-    expect(
-      validateCoreEnvironment({ VERDIKT_BLOB_STORE: "" }, [])
-        .VERDIKT_BLOB_STORE,
-    ).toBe("disk");
-    expect(() =>
-      validateCoreEnvironment({ VERDIKT_BLOB_STORE: "s3" }, []),
-    ).toThrow(/VERDIKT_BLOB_STORE/);
   });
 
   it("reads which program opens an app, an absolute path, and refuses a bare name", () => {
@@ -427,45 +401,6 @@ describe("validateServerEnvironment", () => {
       }),
     ).toThrow(/VERDIKT_COMPAT_PROTOCOL/);
   });
-
-  it("accepts a Google Cloud Storage blob store that names its bucket", () => {
-    expect(
-      validateServerEnvironment({
-        ...server,
-        VERDIKT_BLOB_STORE: "gcs",
-        VERDIKT_GCS_BUCKET: "northwind-blobs",
-      }),
-    ).toMatchObject({
-      VERDIKT_BLOB_STORE: "gcs",
-      VERDIKT_GCS_BUCKET: "northwind-blobs",
-    });
-  });
-
-  it.each([{}, { VERDIKT_GCS_BUCKET: "  " }])(
-    "refuses a Google Cloud Storage blob store with no bucket: %j",
-    (bucket) => {
-      expect(() =>
-        validateServerEnvironment({
-          ...server,
-          VERDIKT_BLOB_STORE: "gcs",
-          ...bucket,
-        }),
-      ).toThrow(/set VERDIKT_GCS_BUCKET/);
-    },
-  );
-
-  it.each([{}, { VERDIKT_BLOB_STORE: "disk" }, { VERDIKT_BLOB_STORE: "" }])(
-    "refuses a bucket the server would not use: %j",
-    (store) => {
-      expect(() =>
-        validateServerEnvironment({
-          ...server,
-          ...store,
-          VERDIKT_GCS_BUCKET: "northwind-blobs",
-        }),
-      ).toThrow(/set VERDIKT_BLOB_STORE to gcs/);
-    },
-  );
 
   it("leaves the host validation free of server rules", () => {
     expect(() =>
