@@ -66,7 +66,7 @@ function TrustedRepoList({ repos, onRevoke }: TrustedReposProps) {
             {[...repo.flowScripts, ...repo.mcpServers].map((path) => (
               <div
                 key={path}
-                className="mt-1 truncate font-mono text-item-detail-muted"
+                className="mt-1.5 truncate font-mono text-note-muted"
                 title={path}
               >
                 {path}
