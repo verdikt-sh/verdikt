@@ -4,6 +4,7 @@ import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { StartPtyInput } from "@repo/core/modules/pty/pty.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -55,6 +56,7 @@ export class TerminalPlaceService {
     private readonly sessions: SessionService,
     private readonly tasks: TaskService,
     private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly flows: FlowService,
   ) {}
 
   public async startIn<T>(
@@ -74,6 +76,10 @@ export class TerminalPlaceService {
         taskId: session.taskId,
         laneId: session.laneId,
       });
+      const step = await this.flows.stepPlayedBy(sessionId);
+      if (step !== null) {
+        await this.flows.codeKept(step);
+      }
       return start({
         owner: { kind: "session", id: sessionId },
         command: session.command,

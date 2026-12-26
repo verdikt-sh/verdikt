@@ -1,4 +1,5 @@
 import type { Document, TaskRun } from "@repo/sdk";
+import { RUN_DOCUMENTS } from "@repo/sdk/variant-path";
 
 import {
   type DocumentFiles,
@@ -77,8 +78,10 @@ function labelOf(origins: readonly VersionOrigin[]): string {
   const runs = [...new Set(origins.map(({ run }) => run))].toSorted(
     (left, right) => left - right,
   );
-  const labels = [...new Set(origins.map(({ label }) => label))];
-  return runs.length > 1 && labels.length > 1
+  const labels = [
+    ...new Set(origins.flatMap(({ label }) => (label === null ? [] : [label]))),
+  ];
+  return labels.length === 0 || (runs.length > 1 && labels.length > 1)
     ? runsLabel(runs)
     : `${runsLabel(runs)} · ${labels.join(", ")}`;
 }
@@ -122,6 +125,10 @@ function originalOf(
   { document, key, legacy, slug }: Filed,
   written: readonly Written[],
 ): Written | null {
+  if (slug === RUN_DOCUMENTS) {
+    const ofRun = written.filter(({ place }) => place.key === key);
+    return originalInWorktree(document, ofRun);
+  }
   const ofVariant = written.filter(({ place }) => place.slug === slug);
   const ofRun = ofVariant.filter(({ place }) => place.key === key);
   const same = [...ofRun, ...(legacy ? ofVariant : [])].find((one) =>
@@ -140,7 +147,7 @@ function filedOrigin(
   return (
     place?.origin ?? {
       run: runNumberOf(key),
-      label: slug,
+      label: slug === RUN_DOCUMENTS ? null : slug,
       rank: 0,
       colour: null,
       kept: null,
@@ -297,6 +304,11 @@ export function versionedDocumentsOf({
   return filesByName({ documents, variantDocuments, places })
     .flatMap((files) => rowOf(files, { places, openComments }))
     .toSorted(byTime);
+}
+
+export function shownTitleOf({ name, front }: VersionedDocument): string {
+  const { document } = front;
+  return document.title === document.name ? name : document.title;
 }
 
 export function hasSeveralVersions(

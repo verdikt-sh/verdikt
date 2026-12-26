@@ -72,10 +72,6 @@ export function useStepVariants(taskId: string): readonly OfferedVariant[] {
   ];
 }
 
-export function useLeftConflict(taskId: string): LeftConflict | null {
-  return useQuery(leftConflictQuery(taskId)).data ?? null;
-}
-
 export function useChosenSteps(taskId: string): ReadonlySet<string> | null {
   const runs = useTaskRuns(taskId === "" ? [] : [taskId]);
   if (runs.length === 0) return null;
@@ -89,6 +85,10 @@ export function useChosenSteps(taskId: string): ReadonlySet<string> | null {
     }
   }
   return chosen;
+}
+
+export function useLeftConflict(taskId: string): LeftConflict | null {
+  return useQuery(leftConflictQuery(taskId)).data ?? null;
 }
 
 export function useVariantStep(

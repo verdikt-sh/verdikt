@@ -1,4 +1,4 @@
-import type { RunAgainFrom, RunAgainView } from "@repo/sdk";
+import type { RunAgainCode, RunAgainFrom, RunAgainView } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -49,6 +49,7 @@ function viewOf(over: Partial<RunAgainView> = {}): RunAgainView {
     unchanged: false,
     changed: true,
     inWorktree: true,
+    code: null,
     ab: null,
     ...over,
   };
@@ -128,6 +129,72 @@ it.each<{ over: Partial<RunAgainView>; shown: string }>([
   expect(await screen.findByText(/^New version read/u)).toHaveTextContent(
     new RegExp(`^New version read from ${shown}$`, "u"),
   );
+});
+
+const CODE: RunAgainCode = {
+  current: "demo/ship",
+  branch: "demo/ship-run-2",
+  start: "before",
+  checkpoints: ["check"],
+  blocked: null,
+};
+
+it.each<{
+  over: Partial<RunAgainCode>;
+  rows: RunAgainView["rows"];
+  told: string;
+}>([
+  {
+    over: {},
+    rows: [KEPT, ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as they were after check. The commits stay on demo/ship. Verdikt itself keeps the files not committed, your own changes included. The modified flow comes along, not committed.",
+  },
+  {
+    over: {},
+    rows: [ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as they were before run 1.",
+  },
+  {
+    over: { start: "left" },
+    rows: [KEPT, ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as run 1 left them.",
+  },
+  {
+    over: { start: "now" },
+    rows: [KEPT, ADDED],
+    told: "from the files as they are now. Verdikt kept no copy of the files from before this step.",
+  },
+  {
+    over: { start: "stays" },
+    rows: [KEPT, ADDED],
+    told: "Goes on in the same worktree, on demo/ship, with the files as they are now.",
+  },
+])(
+  "says on which branch and from which files it starts: $over",
+  async ({ over, rows, told }) => {
+    host.runAgainView.mockResolvedValue(
+      viewOf({ rows, code: { ...CODE, ...over } }),
+    );
+    await openDialog();
+
+    await screen.findAllByRole("listitem");
+    expect(screen.getByRole("dialog")).toHaveTextContent(told);
+    expect(screen.getByRole("button", { name: "Start run 2" })).toBeEnabled();
+  },
+);
+
+it("says why it cannot start while git is in the middle of a merge, and starts nothing", async () => {
+  const blocked =
+    "A merge is under way in this worktree. Finish it or abort it, then start.";
+  host.runAgainView.mockResolvedValue(viewOf({ code: { ...CODE, blocked } }));
+  const { onStart } = await openDialog();
+
+  expect(await screen.findByText(blocked)).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("demo/ship-run-2");
+  const start = screen.getByRole("button", { name: "Start run 2" });
+  expect(start).toBeDisabled();
+  fireEvent.click(start);
+  expect(onStart).not.toHaveBeenCalled();
 });
 
 it("starts nothing once the change is put back while the window opens", async () => {

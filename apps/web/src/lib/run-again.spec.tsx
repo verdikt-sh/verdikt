@@ -58,6 +58,7 @@ function view(over: Partial<RunAgainView>): RunAgainView {
     unchanged: false,
     changed: true,
     inWorktree: true,
+    code: null,
     ab: null,
     ...over,
   };

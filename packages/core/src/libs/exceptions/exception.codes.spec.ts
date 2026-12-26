@@ -13,6 +13,7 @@ describe("EXCEPTION_TO_STATUS_MAP", () => {
 
   it("maps each known code to the status that says it over HTTP", () => {
     expect(EXCEPTION_TO_STATUS_MAP).toEqual({
+      "CHECKPOINT.CODE_STAYS": 409,
       "GENERIC.ARGUMENT_INVALID": 400,
       "GENERIC.ARGUMENT_NOT_PROVIDED": 400,
       "GENERIC.ARGUMENT_OUT_OF_RANGE": 400,

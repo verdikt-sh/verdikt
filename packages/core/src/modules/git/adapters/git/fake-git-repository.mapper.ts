@@ -133,10 +133,10 @@ export function baseRefOf(repository: FakeRepository): GitBaseRef | null {
 }
 
 export function readIn<T>(
-  repository: FakeRepository | undefined,
+  repository: FakeRepository | null | undefined,
   of: (repository: FakeRepository) => T,
 ): Promise<T> {
-  return repository === undefined
+  return repository === null || repository === undefined
     ? Promise.reject(new Error("git could not read the repository"))
     : Promise.resolve(of(repository));
 }

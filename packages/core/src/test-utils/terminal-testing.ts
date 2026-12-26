@@ -67,6 +67,7 @@ export function terminalServiceOf(
       sessions,
       tasks,
       bed.module.get(ShellEnvironmentService),
+      flows,
     ),
     sessions,
     flows,

@@ -10,6 +10,7 @@ import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-r
 import type { FlowLaunch } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -43,6 +44,7 @@ export class FlowSessionStartService {
     private readonly keys: FlowRunKeyService,
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
+    private readonly code: FlowRunCodeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -76,10 +78,11 @@ export class FlowSessionStartService {
     launch: FlowLaunch,
   ): Promise<FlowRunAggregate> {
     const at = this.clock.now();
+    const key = await this.keys.next(session.taskId);
     const run = FlowRunAggregate.start({
       id: uuidV7(at),
       taskId: session.taskId,
-      key: await this.keys.next(session.taskId),
+      key,
       sessionId: session.id,
       ref: launch.ref,
       source: launch.source,
@@ -94,6 +97,7 @@ export class FlowSessionStartService {
     if (refusal !== null) {
       throw new ArgumentInvalidException(refusal);
     }
+    await this.code.joins(session.taskId, key);
     await this.taskScripts.bring(session.taskId, launch.flow);
     return run;
   }

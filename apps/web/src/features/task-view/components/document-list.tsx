@@ -34,6 +34,7 @@ import { formatCount } from "~/lib/count";
 import {
   countOver,
   filesOf,
+  shownTitleOf,
   type VersionedDocument,
 } from "~/lib/document-versions";
 import type { DocumentView } from "~/lib/document-view";
@@ -115,8 +116,8 @@ export function DocumentList({
   const columns = useCardColumns(column);
   const count = documents?.length ?? 0;
 
-  const titleOf = ({ front: { document } }: VersionedDocument): string =>
-    document.initialPrompt ? taskTitle : document.title;
+  const titleOf = (document: VersionedDocument): string =>
+    document.front.document.initialPrompt ? taskTitle : shownTitleOf(document);
   const ageOf = ({ front: { document } }: VersionedDocument): string =>
     formatAge(new Date(document.modifiedAt), readAt);
   const unreadCommentsOf = (document: VersionedDocument): number =>

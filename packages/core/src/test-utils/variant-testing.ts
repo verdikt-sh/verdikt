@@ -7,13 +7,16 @@ import {
   type VariantStep,
   type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
+import type { ProcessService } from "@repo/core/modules/process/process.service";
 import { InMemoryVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/in-memory-variant-disk.adapter";
+import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootFlows,
   createFlowTask,
   type FlowBed,
+  type FlowBedOptions,
 } from "@repo/core/test-utils/flow-testing";
 import { seedFlowRun } from "@repo/core/test-utils/script-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
@@ -83,6 +86,15 @@ export function inMemoryDiskOf(
     throw new TypeError("the bed does not run the in-memory variant disk");
   }
   return port;
+}
+
+export function realVariantDisk(
+  processes: Pick<ProcessService, "run">,
+): NonNullable<FlowBedOptions["overrides"]>[number] {
+  return {
+    provide: VARIANT_DISK_PORT,
+    useValue: new NodeVariantDiskAdapter(processes),
+  };
 }
 
 export async function bootVariants(): Promise<VariantBed> {

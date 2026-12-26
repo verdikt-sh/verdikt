@@ -11,6 +11,7 @@ import type {
   CheckedVariant,
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type { RunCodeView } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.types";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 
 export interface RunAgainTarget {
@@ -56,6 +57,7 @@ export interface RunAgainView {
   unchanged: boolean;
   changed: boolean;
   inWorktree: boolean;
+  code: RunCodeView | null;
   ab: AbAgainView | null;
 }
 

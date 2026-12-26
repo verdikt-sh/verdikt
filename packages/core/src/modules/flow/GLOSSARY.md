@@ -195,7 +195,7 @@ The end of a flow run as canceled, with all it still runs and its child or paren
 _Avoid_: kill, abort
 
 **Run again**:
-A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow and skills as they read today and the scripts of the task's worktree, made of kept steps and the steps after them (ADR-0223, ADR-0228, ADR-0234, ADR-0251). Its flow is the **Worktree version**, or, for another A/B, the version the user picks (ADR-0279).
+A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow and skills as they read today and the scripts of the task's worktree, made of kept steps and the steps after them, on a branch of its own unless it only adds steps (ADR-0223, ADR-0228, ADR-0234, ADR-0251, ADR-0282). Its flow is the **Worktree version**, or, for another A/B, the version the user picks (ADR-0279).
 _Avoid_: run it twice, clone the run
 
 **Worktree version**:

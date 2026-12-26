@@ -14,6 +14,8 @@ const NUMBERED = /-\d+(?=(?:\.[^.]+)?$)/u;
 
 const FILED_VARIANT = /^(?<slug>[^@]+)@(?<key>r\d+)$/u;
 
+export const RUN_DOCUMENTS = "_run";
+
 export interface FiledDocument {
   key: string | null;
   slug: string;
@@ -111,6 +113,10 @@ export function variantDocumentsOf({
 }: Pick<VariantDir, "key" | "slug">): string {
   const variant = key === FIRST_RUN ? slug : `${slug}${LATER_RUN}${key}`;
   return `${FILED_FOLDER}/${variant}`;
+}
+
+export function runDocumentsOf(key: string): string {
+  return `${FILED_FOLDER}/${RUN_DOCUMENTS}${LATER_RUN}${key}`;
 }
 
 export function withoutNumber(file: string): string {

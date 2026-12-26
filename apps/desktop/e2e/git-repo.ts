@@ -82,7 +82,7 @@ export function installSlowGit(
 ): SlowGit {
   const bin = join(directory, "slow-git-bin");
   const files = (name: string) =>
-    join(directory, `worktree-${subcommand}-${name}`);
+    join(directory, `worktree-${subcommand.replaceAll(/\W+/gu, "-")}-${name}`);
   const arming = files("armed");
   const start = files("started");
   const pids = files("pids");

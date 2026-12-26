@@ -31,6 +31,13 @@ describe("exceptionDataOf", () => {
     });
   });
 
+  it("reads why the files of a task cannot change", () => {
+    const reason = "A merge is under way in this worktree.";
+    const error = new ORPCError("CHECKPOINT.CODE_STAYS", { data: { reason } });
+
+    expect(exceptionDataOf(error, "CHECKPOINT.CODE_STAYS")).toEqual({ reason });
+  });
+
   it("reads nothing from an error of another code", () => {
     expect(
       exceptionDataOf(heldBy(HOLDER), "FLOW_START.SCRIPT_GONE"),

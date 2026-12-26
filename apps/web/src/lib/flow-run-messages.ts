@@ -6,6 +6,7 @@ export type FlowRunCode =
   | "FLOW.STEP_NOT_CONTINUED"
   | "FLOW.RUN_NOT_RESTARTED"
   | "FLOW.RUN_NOT_STARTED_AGAIN"
+  | "FLOW.CODE_PUT_BACK"
   | "FLOW_STEP.NOT_REVIEWED"
   | "FLOW.RUN_AGAIN_FLOW_GONE"
   | "FLOW.RUN_AGAIN_NOT_REACHED"
@@ -45,6 +46,10 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.STEP_NOT_SKIPPED": { text: "The step could not be skipped." },
   "FLOW.STEP_NOT_CONTINUED": { text: "The step could not go on." },
   "FLOW.RUN_NOT_RESTARTED": { text: "The run could not restart." },
+  "FLOW.CODE_PUT_BACK": {
+    text: "Verdikt closed while it was changing the files of this worktree.",
+    detail: "It put them all back: nothing started, and nothing was lost.",
+  },
   "FLOW.RUN_NOT_STARTED_AGAIN": { text: "The flow could not run again." },
   "FLOW_STEP.NOT_REVIEWED": { text: "The step could not start." },
   "FLOW.RUN_AGAIN_FLOW_GONE": {
@@ -77,4 +82,4 @@ export const FLOW_RUN_MESSAGES = {
   "FLOW.VERSION_NOT_OPEN": {
     text: "This file no longer waits for a choice. No file was changed.",
   },
-} as const satisfies Record<FlowRunCode, { text: string }>;
+} as const satisfies Record<FlowRunCode, { text: string; detail?: string }>;

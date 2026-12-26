@@ -19,6 +19,7 @@ import { ListCommentThreadsQueryHandler } from "@repo/core/modules/comment/queri
 import { ListUnreadCommentsQueryHandler } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.query-handler";
 import { CommentAuthorService } from "@repo/core/modules/comment/services/comment-author/comment-author.service";
 import { CommentCountService } from "@repo/core/modules/comment/services/comment-count/comment-count.service";
+import { CommentFollowService } from "@repo/core/modules/comment/services/comment-follow/comment-follow.service";
 import { CommentOutboxQueueService } from "@repo/core/modules/comment/services/comment-outbox-queue/comment-outbox-queue.service";
 import { CommentOutboxService } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.service";
 import { CommentOwnerService } from "@repo/core/modules/comment/services/comment-owner/comment-owner.service";
@@ -35,6 +36,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     CoreDatabaseModule.provideTables(COMMENT_DB),
     { provide: COMMENT_THREAD_REPOSITORY, useClass: CommentThreadRepository },
     CommentAuthorService,
+    CommentFollowService,
     CommentOwnerService,
     CommentOutboxQueueService,
     CommentThreadOutboxService,

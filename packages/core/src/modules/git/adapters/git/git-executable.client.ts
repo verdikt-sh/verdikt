@@ -128,6 +128,22 @@ export class GitExecutableClient {
     });
   }
 
+  public async tool(
+    command: string,
+    args: string[],
+  ): Promise<RunOutput | null> {
+    await this.options.shell.whenUsable();
+    return this.launched(
+      this.run({
+        invocation: { git: command, args, cwd: "/" },
+        config: [],
+        env: this.options.shell.agentEnvironment({ LC_ALL: "C" }),
+        timeoutMs: READ_TIMEOUT_MS,
+        maxBytes: MAX_BYTES,
+      }),
+    );
+  }
+
   public async user({
     invocation,
     timeoutMs,
