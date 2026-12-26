@@ -16,6 +16,7 @@ import {
 } from "~/__tests__/server-state";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { AgentsContainer } from "~/features/settings/agents.container";
+import { AppearanceContainer } from "~/features/settings/appearance.container";
 import { GeneralContainer } from "~/features/settings/general.container";
 import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
 import { searchableSettings } from "~/features/settings/lib/settings-search";
@@ -44,6 +45,7 @@ vi.mock("~/lib/host", async () => {
 
 const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
   general: GeneralContainer,
+  appearance: AppearanceContainer,
   notifications: NotificationsContainer,
   shortcuts: ShortcutsContainer,
   agents: AgentsContainer,

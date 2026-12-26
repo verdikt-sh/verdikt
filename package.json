@@ -24,6 +24,7 @@
     "worktree:prune": "tsx scripts/dev/worktree-prune.mts",
     "build": "turbo run build",
     "notices": "turbo run notices --filter=desktop",
+    "themes:generate": "tsx scripts/themes/generate-themes.mts",
     "typecheck": "turbo run typecheck typecheck:root",
     "typecheck:root": "tsc --noEmit",
     "test": "node scripts/dev/machine-queue.mts turbo run test --continue --concurrency=25% --",

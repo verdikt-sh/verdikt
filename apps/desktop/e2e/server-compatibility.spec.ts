@@ -218,7 +218,7 @@ async function expectTheMockupBanner(page: Page, theme: Theme): Promise<void> {
   await expect(banner).toHaveAttribute("data-tone", "warning");
   await expect(banner).toHaveAttribute("data-fit", "wrap");
   expect((await banner.boundingBox())?.y).toBe(44);
-  await expect(banner).toHaveCSS("min-height", "36px");
+  await expect(banner).toHaveCSS("min-height", "40px");
   await expect(banner).toHaveCSS("padding", "6px 16px");
   await expect(banner).toHaveCSS(
     "background-color",
@@ -640,8 +640,8 @@ test("without a pause, the title of Settings stays right under the drag band, an
         await expect(compatibilityBanner(page)).toHaveCount(0);
         const bannerBox = await banner.boundingBox();
         expect(bannerBox?.y).toBe(44);
-        expect(bannerBox?.height).toBe(36);
-        expect((await title.boundingBox())?.y).toBe(80);
+        expect(bannerBox?.height).toBe(40);
+        expect((await title.boundingBox())?.y).toBe(84);
       } finally {
         await resumeTheFrozenHost(app);
       }

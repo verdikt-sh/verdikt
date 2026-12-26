@@ -31,6 +31,7 @@ const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
 const PRESENCE_REREAD_MS = 2000;
+const LEFT_CONFLICT_REREAD_MS = 2000;
 const WORKFLOW_PHASES_REREAD_MS = 3000;
 const OUTPUT_REFRESH_MS = 60_000;
 
@@ -183,10 +184,6 @@ export function sessionAdditionsQuery() {
   return orpc.session.additions.queryOptions({ staleTime: Infinity });
 }
 
-export function agentFilesQuery(repoId: string) {
-  return orpc.repo.agentFiles.queryOptions({ input: { repoId } });
-}
-
 export function sessionScreenQuery(sessionId: string) {
   return orpc.session.lastScreen.queryOptions({
     input: { sessionId },
@@ -244,6 +241,16 @@ export function worktreePresenceQuery(taskId: string) {
     refetchOnWindowFocus: true,
     refetchInterval: PRESENCE_REREAD_MS,
     meta: { [PRESENCE_OF]: taskId },
+  });
+}
+
+export function leftConflictQuery(taskId: string) {
+  return orpc.variant.leftConflict.queryOptions({
+    input: { taskId },
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) =>
+      (state.data ?? null) === null ? false : LEFT_CONFLICT_REREAD_MS,
   });
 }
 

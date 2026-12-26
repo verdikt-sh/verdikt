@@ -70,6 +70,7 @@ function relayTo(target: { current: XtermCallbacks | null }): XtermCallbacks {
     },
     pathLinks: () => target.current?.pathLinks() ?? null,
     shiftEnter: () => target.current?.shiftEnter?.() ?? null,
+    keymap: () => target.current?.keymap?.() ?? null,
   };
 }
 

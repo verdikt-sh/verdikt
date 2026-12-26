@@ -3,6 +3,7 @@ import type {
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import type { VariantPlace } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { SessionEffort } from "@repo/core/modules/session/domain/session/session.types";
 
 export const MERGE_ALL = "all";
@@ -90,6 +91,14 @@ export interface UnresolvedConflict {
   seq: number;
   lane: string;
   leavable: boolean;
+}
+
+export interface LeftConflict {
+  seq: number;
+  paths: string[];
+  lanes: string[];
+  place: VariantPlace | null;
+  playedSince: boolean;
 }
 
 export type ResolveTarget =

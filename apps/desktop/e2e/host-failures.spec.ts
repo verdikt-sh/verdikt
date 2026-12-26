@@ -50,7 +50,7 @@ const HEADER_HEIGHT_PX = 44;
 const RECONNECTING_AFTER_MS = 2000;
 const HOST_PROCESS_TITLE = "Verdikt Host";
 const FROZEN_HOST_KEY = "frozenHostPid";
-const BANNER_HEIGHT_PX = 36;
+const BANNER_HEIGHT_PX = 40;
 const INVALID_FRAMES = [
   `"garbage"`,
   `42`,
@@ -504,15 +504,15 @@ test.describe("a host that fails", () => {
     });
   });
 
-  test("a save refused while the host is lost says so in a toast beside the Restart banner of Settings, and the theme stays", async () => {
+  test("a save refused while the host is lost says so in a toast beside the Restart banner of Settings, and the mode stays", async () => {
     test.setTimeout(SLOW_TEST_MS);
     const userData = test.info().outputPath("user-data");
     await withApp(userData, async (app) => {
       const page = await app.firstWindow();
       await expect(heading(page)).toBeVisible();
       await page.goto(`${APP_URL}settings/appearance`);
-      const theme = page.getByRole("radiogroup", { name: "Theme" });
-      await expect(theme.getByRole("radio", { name: "System" })).toBeChecked();
+      const mode = page.getByRole("radiogroup", { name: "Mode" });
+      await expect(mode.getByRole("radio", { name: "System" })).toBeChecked();
 
       await loseTheHost(userData);
 
@@ -528,7 +528,7 @@ test.describe("a host that fails", () => {
 
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
-        await theme.getByRole("radio", { name: "Dark" }).click();
+        await mode.getByRole("radio", { name: "Dark" }).click();
 
         const toast = page
           .getByRole("region", { name: "Notifications" })
@@ -539,9 +539,7 @@ test.describe("a host that fails", () => {
           toast.getByRole("button", { name: "Try again" }),
         ).toBeVisible();
         await expect(toast).toHaveCount(1);
-        await expect(
-          theme.getByRole("radio", { name: "System" }),
-        ).toBeChecked();
+        await expect(mode.getByRole("radio", { name: "System" })).toBeChecked();
         await expect(toast).toHaveCSS("opacity", "1");
         await expectNoAccessibilityViolations(page, { electron: true });
       }

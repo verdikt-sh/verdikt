@@ -10,7 +10,12 @@ import { installArgumentProbe } from "./fake-open.js";
 import { boxOf } from "./file-drop.js";
 import { sendKeys, shortcut } from "./key-events.js";
 import { PACKAGED_TAG, withApp } from "./launch-app.js";
-import { fakeClaude, heading, scanBothThemes } from "./new-task-screen.js";
+import {
+  fakeClaude,
+  heading,
+  openTaskWork,
+  scanBothThemes,
+} from "./new-task-screen.js";
 import {
   copyControl,
   foundFiles,
@@ -23,7 +28,6 @@ import {
   writeTaskDocument,
   writeWorktreeFile,
 } from "./reader-screen.js";
-import { taskRow } from "./session-status-screen.js";
 
 const WINDOW = { width: 1440, height: 900 };
 
@@ -152,20 +156,20 @@ test("the search typed in the panel comes back with its task, and stays out of t
     async (app) => {
       const page = await app.firstWindow();
       await sized(page);
-      const { repo } = await createTask(app, page, "First task");
-      const { worktree } = await createTask(app, page, "Find a file", {
-        repo,
+      const first = await createTask(app, page, "First task");
+      const second = await createTask(app, page, "Find a file", {
+        repo: first.repo,
       });
-      writeWorktreeFile(worktree, "src/api/rate-limit.ts", ROUTER);
+      writeWorktreeFile(second.worktree, "src/api/rate-limit.ts", ROUTER);
       const field = searchFiles(taskPanel(page));
       await field.fill("rtlim");
       await expect(
         foundFiles(taskPanel(page)).getByRole("option").first(),
       ).toContainText("rate-limit.ts");
 
-      await taskRow(page, "First task").click();
+      await openTaskWork(page, first.taskId);
       await expect(searchFiles(taskPanel(page))).toHaveValue("");
-      await taskRow(page, "Find a file").click();
+      await openTaskWork(page, second.taskId);
       await expect(field).toHaveValue("rtlim");
       await expect(
         foundFiles(taskPanel(page)).getByRole("option").first(),

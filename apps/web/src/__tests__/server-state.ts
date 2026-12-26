@@ -4,6 +4,8 @@ export const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -19,6 +21,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 
@@ -34,6 +37,7 @@ export const CONNECTED_TO_NORTHWIND: Server = {
       account: { email: "ada@northwind.dev", role: "member", name: null },
       link: "reachable",
       incompatibility: null,
+      copiesConversations: true,
     },
   ],
   shown: NORTHWIND_ID,

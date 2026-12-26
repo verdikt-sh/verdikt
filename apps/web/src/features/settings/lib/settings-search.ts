@@ -2,6 +2,7 @@ import {
   ADDITION_SETTINGS,
   AGENT_SETTINGS,
 } from "~/features/settings/lib/agent-settings";
+import { APPEARANCE_SETTINGS } from "~/features/settings/lib/appearance-settings";
 import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
 import {
   NOTIFICATION_SETTINGS,
@@ -49,6 +50,7 @@ export function searchableSettings({
 }: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
+    ...Object.values(APPEARANCE_SETTINGS),
     ...Object.values(NOTIFICATION_SETTINGS),
     ...(inOrganisation
       ? Object.values(ORGANISATION_NOTIFICATION_SETTINGS)

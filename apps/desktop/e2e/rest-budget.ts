@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { ElectronApplication, Page } from "@playwright/test";
+import { type ElectronApplication, expect, type Page } from "@playwright/test";
 
 import { firstWindowSeenBy } from "./first-document.js";
 
@@ -8,6 +8,10 @@ const REST_MS = 10_000;
 const QUIET_MS = 1500;
 const QUIET_TRIES = 10;
 const CALLBACK_RUNS = "__callbackRuns";
+const WORKTREE_CHECK_MS = 2000;
+const MOST_WORKTREE_CHECKS = Math.floor(REST_MS / WORKTREE_CHECK_MS) + 1;
+
+type Runs = { count: number; worktreeChecks: number };
 
 type Rest = {
   callbacks: number;
@@ -16,12 +20,16 @@ type Rest = {
 };
 
 export function countCallbacks(): void {
-  const runs = { count: 0 };
+  const worktreeCheckMs = 2000;
+  const runs = { count: 0, worktreeChecks: 0 };
   Reflect.set(window, "__callbackRuns", runs);
-  const counted = (handler: unknown): unknown =>
+  const counted = (
+    handler: unknown,
+    kind: "count" | "worktreeChecks",
+  ): unknown =>
     typeof handler === "function"
       ? (...args: unknown[]): unknown => {
-          runs.count += 1;
+          runs[kind] += 1;
           return Reflect.apply(handler, window, args);
         }
       : handler;
@@ -31,9 +39,16 @@ export function countCallbacks(): void {
     "requestAnimationFrame",
   ] as const) {
     const original = window[name] as (...args: unknown[]) => unknown;
-    Reflect.set(window, name, (handler: unknown, ...timing: unknown[]) =>
-      Reflect.apply(original, window, [counted(handler), ...timing]),
-    );
+    Reflect.set(window, name, (handler: unknown, ...timing: unknown[]) => {
+      const kind =
+        name === "setInterval" && timing[0] === worktreeCheckMs
+          ? "worktreeChecks"
+          : "count";
+      return Reflect.apply(original, window, [
+        counted(handler, kind),
+        ...timing,
+      ]);
+    });
   }
 }
 
@@ -48,13 +63,16 @@ export async function windowCountingCallbacks(
 
 async function restartCount(page: Page): Promise<void> {
   await page.evaluate((name) => {
-    (Reflect.get(window, name) as { count: number }).count = 0;
+    Object.assign(Reflect.get(window, name) as object, {
+      count: 0,
+      worktreeChecks: 0,
+    });
   }, CALLBACK_RUNS);
 }
 
-async function callbackRuns(page: Page): Promise<number> {
+async function callbackRuns(page: Page): Promise<Runs> {
   return page.evaluate(
-    (name) => (Reflect.get(window, name) as { count: number }).count,
+    (name) => ({ ...(Reflect.get(window, name) as Runs) }),
     CALLBACK_RUNS,
   );
 }
@@ -63,7 +81,7 @@ async function quiet(page: Page): Promise<void> {
   for (let tries = 0; tries < QUIET_TRIES; tries += 1) {
     await restartCount(page);
     await sleep(QUIET_MS);
-    if ((await callbackRuns(page)) === 0) return;
+    if ((await callbackRuns(page)).count === 0) return;
   }
 }
 
@@ -71,7 +89,8 @@ export async function rest(page: Page): Promise<Rest> {
   await quiet(page);
   await restartCount(page);
   await sleep(REST_MS);
-  const callbacks = await callbackRuns(page);
+  const { count, worktreeChecks } = await callbackRuns(page);
+  expect(worktreeChecks).toBeLessThanOrEqual(MOST_WORKTREE_CHECKS);
   return page.evaluate((runs) => {
     const animations = document.getAnimations();
     return {
@@ -85,5 +104,5 @@ export async function rest(page: Page): Promise<Rest> {
         return target?.closest(".glyph-wave") !== null && target !== null;
       }).length,
     };
-  }, callbacks);
+  }, count);
 }

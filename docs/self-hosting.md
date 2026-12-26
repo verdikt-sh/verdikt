@@ -217,7 +217,7 @@ The agents a member runs on a task of the organization can report a friction: on
 
 A device sends the frictions of the organization's tasks as soon as the server is in reach and its member signed in, and keeps those of a member's tasks made outside an organization to itself. A device that was offline sends what it kept once it reaches the server again.
 
-An owner or an admin of the organization reads them in the app, on the **Insights** page of the organization menu; a member cannot. They are also in the database, for instance the last hundred:
+An owner or an admin of the organization reads them in the app, on the **Insights** page of the sidebar; a member cannot. They are also in the database, for instance the last hundred:
 
 ```bash
 docker compose exec postgres psql -U verdikt verdikt -c \

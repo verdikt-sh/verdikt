@@ -27,7 +27,6 @@ import {
   taskListQuery,
   unreadCommentsQuery,
 } from "~/lib/host-queries";
-import { notify, notifyWithAction } from "~/lib/notify";
 
 const CONNECTION = {
   orgId: NORTHWIND_ID,
@@ -39,11 +38,10 @@ const CONNECTION = {
   account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: true,
 } as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({
-  run: vi.fn<() => Promise<unknown>>(),
-  reveal: vi.fn<(input: unknown) => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -67,8 +65,7 @@ vi.mock("~/lib/host", async () => {
       disconnect: () => new Promise(() => undefined),
     },
     export: {
-      run: () => host.run(),
-      reveal: (input: unknown) => host.reveal(input),
+      run: () => new Promise(() => undefined),
     },
   };
   return {
@@ -79,23 +76,9 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", async () => {
-  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  const shown = vi.fn();
-  return {
-    notify: shown,
-    notifyWithAction: vi.fn(),
-    notifyFailure: failureNoticeOn(shown),
-  };
-});
-
 beforeEach(() => {
-  host.run.mockReset();
-  host.reveal.mockReset();
   host.setPreference.mockReset();
   host.setPreference.mockResolvedValue(null);
-  vi.mocked(notify).mockReset();
-  vi.mocked(notifyWithAction).mockReset();
 });
 
 type Seed = {
@@ -248,70 +231,23 @@ async function openMenu(name: RegExp) {
   await screen.findByRole("menu");
 }
 
-async function exportFromTheMenu() {
-  await openMenu(/^Personal/);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Export a copy" }));
-}
-
 it("says an export is being written until it ends", async () => {
-  const written = Promise.withResolvers<unknown>();
-  host.run.mockReturnValue(written.promise);
-  await mount({ connection: null, status: { state: "solo" } });
-
-  await exportFromTheMenu();
+  const { queryClient } = await mount({
+    connection: null,
+    status: { state: "solo" },
+  });
+  const written = Promise.withResolvers<null>();
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, {
+      mutationKey: orpc.export.run.mutationKey(),
+      mutationFn: () => written.promise,
+    })
+    .execute(null);
 
   expect(await screen.findByText("Exporting…")).toBeInTheDocument();
-  written.resolve({ name: "copy.zip", shownPath: "~/Downloads/copy.zip" });
+  written.resolve(null);
   expect(await screen.findByText("Local only")).toBeInTheDocument();
-});
-
-it("exports a copy from the footer without a server, then shows it in Finder from the toast", async () => {
-  const name = "verdikt-export-2026-11-13.zip";
-  host.run.mockResolvedValue({ name, shownPath: `~/Downloads/${name}` });
-  host.reveal.mockResolvedValue(null);
-  await mount({ connection: null, status: { state: "solo" } });
-
-  await exportFromTheMenu();
-
-  await waitFor(() => {
-    expect(notifyWithAction).toHaveBeenCalledWith("EXPORT.DONE", {
-      values: { file: `~/Downloads/${name}` },
-      onAction: expect.any(Function),
-    });
-  });
-  vi.mocked(notifyWithAction).mock.calls[0]?.[1].onAction();
-  await waitFor(() => {
-    expect(host.reveal).toHaveBeenCalledWith({ name });
-  });
-});
-
-it("says an export that is no longer in Downloads by its code", async () => {
-  const name = "verdikt-export-2026-11-13.zip";
-  const { ORPCError } = await import("@orpc/client");
-  host.run.mockResolvedValue({ name, shownPath: `~/Downloads/${name}` });
-  host.reveal.mockRejectedValue(
-    new ORPCError("EXPORT.NOT_FOUND", { status: 404 }),
-  );
-  await mount({ connection: null, status: { state: "solo" } });
-
-  await exportFromTheMenu();
-  await waitFor(() => {
-    expect(notifyWithAction).toHaveBeenCalledOnce();
-  });
-  vi.mocked(notifyWithAction).mock.calls[0]?.[1].onAction();
-
-  await waitFor(() => {
-    expect(notify).toHaveBeenCalledWith("EXPORT.NOT_FOUND");
-  });
-});
-
-it("offers no export once connected", async () => {
-  await mount({ connection: CONNECTION, status: { state: "synced" } });
-  await openMenu(/Northwind/);
-
-  expect(
-    screen.queryByRole("menuitem", { name: "Export a copy" }),
-  ).not.toBeInTheDocument();
 });
 
 const ELSEWHERE = "Unread activity in another space";
@@ -380,23 +316,6 @@ it("leaves Insights for the home page when it switches to Personal", async () =>
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/");
   });
-});
-
-it.each([
-  ["owner", 1],
-  ["admin", 1],
-  ["member", 0],
-] as const)("offers Insights to %s: %i entry", async (role, entries) => {
-  await mount({
-    connection: { ...CONNECTION, account: { ...CONNECTION.account, role } },
-    status: { state: "synced" },
-  });
-
-  await openMenu(/Northwind/);
-
-  expect(screen.queryAllByRole("menuitem", { name: /^Insights/ })).toHaveLength(
-    entries,
-  );
 });
 
 it("shows an organisation being left as Leaving… in the footer's menu", async () => {

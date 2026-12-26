@@ -61,6 +61,10 @@ export async function openOrganization(
     await sendKeys(app, shortcut("settings").slice(0, 1));
     await expect(page).toHaveURL(/\/settings\//u, { timeout: 1000 });
   }).toPass();
+  await openOrganizationSection(page);
+}
+
+async function openOrganizationSection(page: Page): Promise<void> {
   await page
     .getByRole("navigation", { name: "Settings" })
     .getByRole("group", { name: "Organization" })
@@ -140,6 +144,19 @@ function shownSpace(page: Page, name: string): Locator {
   return sidebar(page).locator("footer").getByRole("button", { name });
 }
 
+export function moveQuestion(page: Page, organization: string): Locator {
+  return page.getByRole("dialog", { name: `Move to ${organization}?` });
+}
+
+export async function confirmMove(
+  page: Page,
+  organization: string,
+): Promise<void> {
+  const question = moveQuestion(page, organization);
+  await question.getByRole("button", { name: /^Move/u }).click();
+  await expect(question).toHaveCount(0);
+}
+
 export async function moveToOrganization(
   page: Page,
   { title, organization }: { title: string; organization: string },
@@ -155,6 +172,7 @@ export async function moveToOrganization(
     .getByRole("menu")
     .getByRole("menuitem", { name: `Move to ${organization}` })
     .click();
+  await confirmMove(page, organization);
   await page
     .getByRole("region", { name: "Notifications" })
     .getByRole("listitem")
@@ -176,9 +194,18 @@ export async function openOrganizationFromFoot(
       ),
     )
     .toBe(false);
-  const menu = await openSpaceMenu(page, shown);
-  await menu.getByRole("menuitem", { name: `Manage ${shown}` }).click();
-  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+  await expect(shownSpace(page, shown)).toBeVisible();
+  await sidebar(page)
+    .locator("footer")
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await openOrganizationSection(page);
+}
+
+export function insightsRow(page: Page): Locator {
+  return sidebar(page)
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /^Insights/u });
 }
 
 export async function publicScheme(app: ElectronApplication): Promise<string> {

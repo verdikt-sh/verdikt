@@ -1,9 +1,4 @@
-import type { Preferences, Repo, RepoList } from "@repo/sdk";
-import type {
-  AgentFileOpened,
-  AgentFiles,
-  OpenAgentFileInput,
-} from "@repo/sdk/repo";
+import type { Preferences } from "@repo/sdk";
 import type { SessionAdditions } from "@repo/sdk/session";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -19,10 +14,6 @@ const host = vi.hoisted(() => ({
   save: vi.fn<(choice: unknown) => Promise<null>>(),
   agentInstruction: vi.fn<() => Promise<{ text: string; lines: number }>>(),
   additions: vi.fn<() => Promise<SessionAdditions>>(),
-  repos: vi.fn<() => Promise<RepoList>>(),
-  agentFiles: vi.fn<(input: { repoId: string }) => Promise<AgentFiles>>(),
-  openAgentFile:
-    vi.fn<(input: OpenAgentFileInput) => Promise<AgentFileOpened>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -35,11 +26,6 @@ vi.mock("~/lib/host", async () => {
     session: {
       agentInstruction: () => host.agentInstruction(),
       additions: () => host.additions(),
-    },
-    repo: {
-      list: () => host.repos(),
-      agentFiles: (input) => host.agentFiles(input),
-      openAgentFile: (input) => host.openAgentFile(input),
     },
   });
 });
@@ -80,30 +66,6 @@ const ADDITIONS: SessionAdditions = {
   ],
 };
 
-const NORTHWIND = "8f14e45f-ceea-467a-9575-4d8a7b3c2e10";
-const LEDGER = "c9f0f895-fb98-4b91-a7d2-2d3c5e6f7a81";
-
-const LEDGER_REPO: Repo = {
-  id: LEDGER,
-  name: "ledger",
-  firstName: "ledger",
-  root: "/code/ledger",
-  startBranch: null,
-};
-
-const REPOS: RepoList = {
-  repos: [
-    {
-      id: NORTHWIND,
-      name: "northwind-api",
-      firstName: "northwind-api",
-      root: "/code/northwind-api",
-      startBranch: null,
-    },
-    LEDGER_REPO,
-  ],
-};
-
 beforeEach(() => {
   host.preferences.mockReset().mockResolvedValue({
     ...preferencesShowing(null),
@@ -114,22 +76,6 @@ beforeEach(() => {
   host.agentInstruction.mockResolvedValue({ text: TEXT, lines: 3 });
   host.additions.mockReset();
   host.additions.mockResolvedValue(ADDITIONS);
-  host.repos.mockReset();
-  host.repos.mockResolvedValue(REPOS);
-  host.agentFiles.mockReset();
-  host.agentFiles.mockImplementation(({ repoId }) =>
-    Promise.resolve({
-      files:
-        repoId === NORTHWIND
-          ? [
-              { path: "AGENTS.md", lines: 42 },
-              { path: "CLAUDE.md", lines: 1 },
-            ]
-          : [],
-    }),
-  );
-  host.openAgentFile.mockReset();
-  host.openAgentFile.mockResolvedValue({ name: "Zed", shown: "Zed" });
 });
 
 function openAgents(): void {
@@ -234,81 +180,6 @@ it("lists the text added for each type of session, and shows it with its fields 
   expect(
     screen.getByRole("button", { name: "Read Writing a new flow" }),
   ).toBeVisible();
-});
-
-it("lists the files the agent reads in the first repo, with their lines", async () => {
-  openAgents();
-
-  const project = await screen.findByRole("region", {
-    name: "From the project",
-  });
-  expect(
-    within(project).getByText("read by the agent itself, not by Verdikt"),
-  ).toBeVisible();
-  expect(await within(project).findByText("AGENTS.md")).toBeVisible();
-  expect(within(project).getByText("42 lines")).toBeVisible();
-  expect(within(project).getByText("CLAUDE.md")).toBeVisible();
-  expect(within(project).getByText("1 line")).toBeVisible();
-  expect(
-    within(project).getByRole("combobox", { name: "Repo" }),
-  ).toHaveTextContent("northwind-api");
-  expect(host.agentFiles).toHaveBeenCalledWith({ repoId: NORTHWIND });
-  expect(
-    screen.getByText(
-      "Read only. To change what agents read in this project, edit these files.",
-    ),
-  ).toBeVisible();
-});
-
-it("opens a file of the project in the editor", async () => {
-  const user = userEvent.setup();
-  openAgents();
-
-  const project = await screen.findByRole("region", {
-    name: "From the project",
-  });
-  await user.click(
-    await within(project).findByRole("button", {
-      name: "Open AGENTS.md in editor",
-    }),
-  );
-
-  await waitFor(() => {
-    expect(host.openAgentFile).toHaveBeenCalledWith({
-      repoId: NORTHWIND,
-      path: "AGENTS.md",
-    });
-  });
-});
-
-it("says a repo has none of the files agents read", async () => {
-  host.repos.mockResolvedValue({ repos: [LEDGER_REPO] });
-  openAgents();
-
-  expect(
-    await screen.findByText("ledger has no AGENTS.md or CLAUDE.md."),
-  ).toBeVisible();
-  expect(screen.queryByText(/^Read only\. To change/u)).not.toBeInTheDocument();
-});
-
-it("asks for a repo when there is none", async () => {
-  host.repos.mockResolvedValue({ repos: [] });
-  openAgents();
-
-  expect(
-    await screen.findByText("Add a repo to list the files its agents read."),
-  ).toBeVisible();
-  expect(host.agentFiles).not.toHaveBeenCalled();
-});
-
-it("says the files of a repo could not be read when the host refuses", async () => {
-  host.agentFiles.mockRejectedValue(new Error("git broke"));
-  openAgents();
-
-  expect(
-    await screen.findByText("The files of this repo could not be read."),
-  ).toBeVisible();
-  expect(screen.queryByText(/git broke/u)).not.toBeInTheDocument();
 });
 
 it("shows it is loading until the host answers", () => {
