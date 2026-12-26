@@ -1,26 +1,23 @@
 import type { Task } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
 
 import { useServer } from "~/api/server.queries";
-import { useMoveTaskToOrganisation } from "~/api/task.mutations";
-import { useShowSpace } from "~/hooks/use-current-organisation";
-import { notifyWithAction, notifyFailure } from "~/lib/notify";
+import {
+  type MoveRequest,
+  type MoveTarget,
+  useMoveRequestActions,
+} from "~/hooks/use-move-request";
 import { isPickedUp } from "~/lib/picked-up-task";
-
-export type MoveTarget = { orgId: string; name: string };
 
 export interface MoveToOrganisation {
   targetsOf: (task: Pick<Task, "orgId" | "pickedUp">) => readonly MoveTarget[];
-  move: (taskId: string, target: MoveTarget) => void;
+  ask: (request: MoveRequest) => void;
 }
 
 const NO_TARGETS: readonly MoveTarget[] = [];
 
 export function useMoveToOrganisation(): MoveToOrganisation {
   const connections = useServer().data?.connections;
-  const { mutate } = useMoveTaskToOrganisation();
-  const showSpace = useShowSpace();
-  const navigate = useNavigate();
+  const { ask } = useMoveRequestActions();
   const targets =
     connections?.map(({ orgId, organisation }) => ({
       orgId,
@@ -29,24 +26,6 @@ export function useMoveToOrganisation(): MoveToOrganisation {
   return {
     targetsOf: (task) =>
       task.orgId === null && !isPickedUp(task) ? targets : NO_TARGETS,
-    move: (taskId, { orgId, name }) => {
-      mutate(
-        { taskId, orgId },
-        {
-          onSuccess: () => {
-            notifyWithAction("TASK.MOVED", {
-              values: { organisation: name },
-              onAction: () => {
-                showSpace(orgId);
-                void navigate({ to: "/tasks/$taskId", params: { taskId } });
-              },
-            });
-          },
-          onError: (error) => {
-            notifyFailure(error, "UNEXPECTED");
-          },
-        },
-      );
-    },
+    ask,
   };
 }

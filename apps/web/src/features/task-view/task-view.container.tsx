@@ -185,8 +185,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             archiveRequest.open(task);
           }}
           moveTargets={moves.targetsOf(task)}
-          onMoveToOrganisation={(target) => {
-            moves.move(task.id, target);
+          onMoveToOrganisation={(target, opener) => {
+            moves.ask({ taskId: task.id, target, opener });
           }}
           flowEntries={flowEntries.entries}
           onFlowEntry={flowEntries.run}
