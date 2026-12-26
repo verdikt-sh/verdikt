@@ -18,7 +18,7 @@ const pickListLabelVariants = cva("truncate px-2", {
   variants: {
     variant: {
       default: "pt-2 pb-1.5 text-detail-muted",
-      group: "pt-1.5 pb-1 text-note-muted font-medium",
+      group: "pt-1.5 pb-1 text-note-muted leading-4 font-medium",
     },
   },
   defaultVariants: {
