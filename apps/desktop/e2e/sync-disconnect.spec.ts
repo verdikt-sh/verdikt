@@ -16,6 +16,7 @@ import {
   EMAIL,
   openApp,
   openOrganization,
+  organizationCard,
   reopenApp,
   sidebar,
 } from "./server-screen.js";
@@ -89,7 +90,7 @@ async function disconnected(page: Page): Promise<void> {
   await expect(connectForm(page)).toBeVisible();
 
   await page.getByRole("link", { name: "Back to app" }).click();
-  await expect(footer(page).getByText("Only copy is local")).toBeVisible();
+  await expect(footer(page).getByText("Local only")).toBeVisible();
   await expect(footer(page).getByText("Northwind")).toHaveCount(0);
 }
 
@@ -109,9 +110,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
       const kept = readFileSync(join(created.taskFolder, "task.md"), "utf8");
       await openOrganization(app, page);
       await connect(page);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
 
       const dialog = await askToDisconnect(page);
       await expect(dialog).toContainText(
@@ -124,9 +123,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
 
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
 
       await askToDisconnect(page);
       await page.keyboard.press("ControlOrMeta+Enter");
@@ -159,7 +156,7 @@ test("Disconnect asks first, then goes back to solo on ⌘↵ and keeps the task
           .getByRole("region", { name: "Sessions" })
           .getByRole("link", { name: new RegExp(title, "u") }),
       ).toHaveAttribute("href", `/tasks/${taskId}/sessions/${sessionId}`);
-      await expect(footer(page).getByText("Only copy is local")).toBeVisible();
+      await expect(footer(page).getByText("Local only")).toBeVisible();
       await expect(
         sidebar(page)
           .getByRole("tree", { name: "Tasks" })
@@ -186,9 +183,7 @@ test.describe("against a real server", () => {
         await createTask(app, page, "Written in Personal");
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         const shared = await createTask(app, page, "Implement the middleware");
         await expect(syncStatus(page)).toHaveText("Synced");
@@ -218,9 +213,7 @@ test.describe("against a real server", () => {
 
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
         expect(idsOf(rowsOf(await server.dump(), "task"))).toEqual([
@@ -241,9 +234,9 @@ test("Disconnect goes back to solo at once while the server cannot be reached", 
       server.write({ ...NORTHWIND, answers: "unreachable" });
       sync.write({ ...NOTHING_TO_SEND, waiting: 3 });
       await comeToTheFront(page);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toContainText("3 changes wait on this device");
+      await expect(organizationCard(page)).toContainText(
+        "3 changes wait on this device",
+      );
 
       await askToDisconnect(page);
       await page

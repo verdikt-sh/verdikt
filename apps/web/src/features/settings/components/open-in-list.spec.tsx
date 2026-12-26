@@ -84,9 +84,9 @@ it("lists the items in order, ⌘ O on the first, ⇧ ⌘ O on Finder, the badge
   expect(within(row("Zed")).queryByText("⇧")).not.toBeInTheDocument();
   expect(within(row("Finder")).getByText("⇧")).toBeVisible();
   expect(within(row("tmux window")).queryByText("⌘")).not.toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Open in" })).toHaveTextContent(
-    "The first one answers",
-  );
+  expect(
+    screen.getByRole("region", { name: "Apps and commands" }),
+  ).toHaveTextContent("The first one answers");
 });
 
 it("opens the form to add a command, in place of the Add button", () => {

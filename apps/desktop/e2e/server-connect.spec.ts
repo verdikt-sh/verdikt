@@ -14,6 +14,7 @@ import {
   openApp,
   openOrganization,
   openOrganizationFromFoot,
+  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -23,8 +24,7 @@ const UNREACHABLE =
   "Can't reach verdikt.northwind.dev. Check the address and your network, then try again.";
 
 function organisationRow(page: Page, title: string): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
+  return organizationCard(page)
     .locator("> div")
     .filter({ has: page.getByText(title, { exact: true }) });
 }
@@ -155,7 +155,7 @@ for (const theme of ["light", "dark"] as const) {
           ),
         ).toBeVisible();
         await expect(page.getByRole("alert")).toHaveCount(0);
-        const card = page.getByLabel("Organization", { exact: true });
+        const card = organizationCard(page);
         await expect(card).toContainText("Northwind");
         await expect(card).toContainText(ADDRESS);
         await expect(card).toContainText(EMAIL);
@@ -235,9 +235,7 @@ test("the session survives a relaunch, kept in a file only the user reads, with 
       const page = await openApp(app, "light");
       await openOrganization(app, page);
       await connect(page);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
     },
     { env: server.env },
   );
@@ -257,9 +255,7 @@ test("the session survives a relaunch, kept in a file only the user reads, with 
         sidebar(page).locator("footer").getByText("Northwind"),
       ).toBeVisible();
       await openOrganization(app, page);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toContainText(EMAIL);
+      await expect(organizationCard(page)).toContainText(EMAIL);
     },
     { env: server.env },
   );

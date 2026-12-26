@@ -114,11 +114,11 @@ export function OpenInList({
   return (
     <>
       <PageHeader
-        title="Default editor"
+        title="Open in"
         description={`Verdikt is for reading. A file it cannot show opens in the first editor of the list below: ${menu.defaultEditorName}.`}
       />
       <PageSection
-        title="Open in"
+        title="Apps and commands"
         titleRole="heading"
         description={
           <>

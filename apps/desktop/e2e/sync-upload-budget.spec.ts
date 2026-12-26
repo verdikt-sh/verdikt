@@ -8,7 +8,11 @@ import {
 } from "./long-tasks.js";
 import { connectTo, useRealPostgres, withRealServer } from "./real-server.js";
 import { seedArchivedTasks } from "./seed-tasks.js";
-import { openApp, openOrganization } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  organizationCard,
+} from "./server-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 
 const TASKS = 1000;
@@ -37,9 +41,7 @@ test(
         await openOrganization(app, page);
         await watchLongTasks(page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced", {
           timeout: UPLOADS_A_THOUSAND / 2,

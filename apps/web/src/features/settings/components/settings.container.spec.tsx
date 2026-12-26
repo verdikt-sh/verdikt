@@ -1,4 +1,4 @@
-import type { Server } from "@repo/sdk";
+import type { Server, ServerConnection } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -6,6 +6,7 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
@@ -13,17 +14,32 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SettingsContainer } from "~/features/settings/settings.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { rememberAppScreen } from "~/lib/app-screen";
 import { serverQuery } from "~/lib/host-queries";
+import { movedSettingsSection, settingsPath } from "~/lib/settings-section";
 
 vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost(),
 );
 
 const SOLO: Server = { shown: null, connections: [] };
+
+const NORTHWIND: ServerConnection = {
+  orgId: NORTHWIND_ID,
+  organisation: { name: "Northwind" },
+  server: {
+    origin: "https://verdikt.northwind.dev",
+    host: "verdikt.northwind.dev",
+  },
+  account: { email: "alex@northwind.dev", role: "member", name: null },
+  link: "reachable",
+  incompatibility: null,
+  copiesConversations: false,
+};
 
 const SCREENS = [
   { name: "a task", at: "/tasks/t1" },
@@ -105,6 +121,14 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
         createRoute({
           getParentRoute: () => settingsRoute,
           path: "$section",
+          beforeLoad: ({ location }) => {
+            const section = movedSettingsSection(
+              location.pathname.replace("/settings/", ""),
+            );
+            if (section !== null) {
+              throw redirect({ to: settingsPath(section), replace: true });
+            }
+          },
           component: () => <p>A section</p>,
         }),
       ]),
@@ -123,8 +147,8 @@ function openAt(at: string, { server = SOLO }: { server?: Server } = {}) {
       });
     },
     href: () => router.state.location.href,
-    openSettings: async () => {
-      await act(() => router.navigate({ to: "/settings/about" }));
+    openSettings: async (to = "/settings/general") => {
+      await act(() => router.navigate({ to }));
       await screen.findByText("A section");
     },
     show: (next: Server) => {
@@ -158,6 +182,58 @@ it.each(
   },
 );
 
+it.each(["Esc", "Back to app"] as const)(
+  "goes back to the screen behind on %s once an old address was redirected",
+  async (way) => {
+    const app = openAt("/flows");
+    await screen.findByText("The app");
+    await app.openSettings("/settings/claude-code");
+    expect(app.href()).toBe("/settings/agents");
+
+    await WAYS[way]();
+
+    expect(await screen.findByText("The app")).toBeInTheDocument();
+    expect(app.href()).toBe("/flows");
+  },
+);
+
+async function openFromSearch() {
+  const app = openAt("/flows");
+  await screen.findByText("The app");
+  await app.openSettings();
+  const field = screen.getByRole("searchbox", { name: "Search settings" });
+  await userEvent.type(field, "sound{Enter}");
+  await vi.waitFor(() => {
+    expect(app.href()).toBe("/settings/notifications");
+  });
+  return { app, field };
+}
+
+it("goes back to the screen behind on Back to app after a search", async () => {
+  const { app } = await openFromSearch();
+
+  await WAYS["Back to app"]();
+
+  expect(await screen.findByText("The app")).toBeInTheDocument();
+  expect(app.href()).toBe("/flows");
+});
+
+it("clears the search on the first Esc, even from the page, and closes on the next", async () => {
+  const { app, field } = await openFromSearch();
+  act(() => {
+    screen.getByRole("region", { name: "Settings" }).focus();
+  });
+
+  await WAYS.Esc();
+  expect(field).toHaveValue("");
+  expect(screen.getByRole("region", { name: "Settings" })).toHaveFocus();
+  expect(app.href()).toBe("/settings/notifications");
+
+  await WAYS.Esc();
+  expect(await screen.findByText("The app")).toBeInTheDocument();
+  expect(app.href()).toBe("/flows");
+});
+
 it("goes back to the last screen, not to the one Settings was closed on before", async () => {
   const app = openAt("/flows");
   await screen.findByText("The app");
@@ -185,7 +261,7 @@ it("goes back to a screen still loading when Settings was opened over it", async
 });
 
 it("goes home when Settings is the first screen shown", async () => {
-  const app = openAt("/settings/about");
+  const app = openAt("/settings/general");
   await screen.findByText("A section");
 
   await WAYS.Esc();
@@ -214,5 +290,21 @@ it.each([
     await vi.waitFor(() => {
       expect(link).toHaveAttribute("href", back);
     });
+  },
+);
+
+it.each([
+  { shown: null, connections: [], label: "Connect…" },
+  { shown: null, connections: [NORTHWIND], label: "Organizations" },
+  { shown: NORTHWIND_ID, connections: [NORTHWIND], label: "Northwind" },
+])(
+  "names the organisation section $label",
+  async ({ shown, connections, label }) => {
+    openAt("/settings/general", { server: { shown, connections } });
+
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      "/settings/organization",
+    );
   },
 );
