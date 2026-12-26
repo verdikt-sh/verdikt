@@ -62,7 +62,24 @@ function keep(made: ScriptRepo): ScriptRepo {
   return made;
 }
 
+function claudeSlowToEnd(): Record<string, string> {
+  return claudeThrough((claude) => [
+    "trap 'sleep 3; exit 0' HUP TERM",
+    `${claude} "$@"`,
+    "sleep 3",
+  ]);
+}
+
 function claudeSlowToResume(): Record<string, string> {
+  return claudeThrough((claude) => [
+    'case " $* " in *" --resume "*) sleep 3 ;; esac',
+    `exec ${claude} "$@"`,
+  ]);
+}
+
+function claudeThrough(
+  lines: (claude: string) => string[],
+): Record<string, string> {
   const env = fakeClaude();
   const [fake = ""] = (env.PATH ?? "").split(":");
   const bin = test.info().outputPath("slow-claude");
@@ -70,12 +87,7 @@ function claudeSlowToResume(): Record<string, string> {
   const script = join(bin, "claude");
   writeFileSync(
     script,
-    [
-      "#!/bin/sh",
-      'case " $* " in *" --resume "*) sleep 3 ;; esac',
-      `exec '${join(fake, "claude")}' "$@"`,
-      "",
-    ].join("\n"),
+    ["#!/bin/sh", ...lines(`'${join(fake, "claude")}'`), ""].join("\n"),
   );
   chmodSync(script, 0o755);
   return { ...env, PATH: [bin, env.PATH].join(":") };
@@ -178,6 +190,32 @@ test("a task that is off is dimmed with an off pill, and a click on one of its s
     await expect(sessionRow(page, OTHER)).toHaveAccessibleName(`${OTHER}, off`);
     await startsNothingMore(page, 3);
   });
+});
+
+test("Resume asked while the Claude of the task just turned off still ends starts a new one once it is gone", async () => {
+  const platform = keep(repoWithoutLaunch());
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const conversation = await startSession(app, page, platform);
+      await expectTerminalText(page, "fake claude");
+      const former = claudes();
+      leftovers.push(...former);
+
+      await taskRow(page, TITLE).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Turn off" }).click();
+      await resumeButton(page).click();
+
+      const resumed = await nextClaudeStart(1);
+      expect(resumed.args.slice(0, 2)).toEqual(["--resume", conversation]);
+      expect(alive(former)).toEqual([]);
+      await expect(sessionTerminal(page)).toBeVisible();
+      await expectTerminalText(page, "fake claude");
+      await startsNothingMore(page, 2);
+    },
+    { env: claudeSlowToEnd() },
+  );
 });
 
 test("the arrows and the double click that renames wake no session, and Enter on its row does", async () => {

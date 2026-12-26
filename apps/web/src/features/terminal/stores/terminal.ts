@@ -28,7 +28,7 @@ export type TerminalEnding =
   | { kind: "lost" }
   | { kind: "refused"; code: Refusal | "unexpected" };
 
-type TerminalEntry = { place: string } & (
+type TerminalEntry = { place: string; openedAt: number } & (
   | { phase: "restoring" }
   | { phase: "running"; handle: TerminalHandle; unfollow: () => void }
 );
@@ -118,6 +118,7 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
     set({
       terminals: new Map(get().terminals).set(terminalId, {
         place,
+        openedAt: entry?.openedAt ?? performance.now(),
         phase: "running",
         handle,
         unfollow() {
@@ -175,7 +176,7 @@ const useTerminalStore = create<TerminalState>()((set, get) => {
     terminals: new Map(
       readTerminals().map(({ terminalId, place }) => [
         terminalId,
-        { place, phase: "restoring" },
+        { place, openedAt: 0, phase: "restoring" },
       ]),
     ),
     opening: new Set(),
@@ -250,6 +251,19 @@ function anyRestoring(
 
 export function useShownTerminalId(place: string): string | undefined {
   return useTerminalStore((state) => firstRunning(state.terminals, place));
+}
+
+export function useTerminalOlderThan(
+  place: string,
+  at: number | null,
+): boolean {
+  return useTerminalStore(
+    ({ terminals }) =>
+      at !== null &&
+      [...terminals.values()].some(
+        (entry) => entry.place === place && entry.openedAt < at,
+      ),
+  );
 }
 
 export function useTerminalRestoring(place: string): boolean {
