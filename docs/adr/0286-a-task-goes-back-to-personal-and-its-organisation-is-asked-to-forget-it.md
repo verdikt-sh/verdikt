@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0268 — A task goes back to Personal, and its organisation is asked to forget it
+# 0286 — A task goes back to Personal, and its organisation is asked to forget it
 
 [ADR-0183](0183-each-task-belongs-to-one-organisation.md) let a Personal task move to an organisation and never back, since what the others saw cannot be taken back. That is still true of what they read, but it left a member no way to stop sharing a task they moved by mistake, short of leaving the organisation. A **Return** gives the task back to Personal on this device first, then asks the server to delete what it holds of it. Only the author of the task can ask for it, and it stops nothing: sessions, worktree and branch stay as they are.
 
