@@ -1,8 +1,14 @@
-import type { LaunchFrom, RunAgainFrom, RunAgainView } from "@repo/sdk";
+import type {
+  LaunchFrom,
+  RunAgainCode,
+  RunAgainFrom,
+  RunAgainView,
+} from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useFlow, useRunAgainView } from "~/api/flow.queries";
 import { RunAgainCodeNote } from "~/components/app-shell/run-again-code";
+import { RunningCommandNote } from "~/components/app-shell/running-command-note";
 import { RunFrom } from "~/components/run-from";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -112,7 +118,13 @@ export function RunAgainDialog({
               </ol>
             )}
             {view === null || refusal !== null ? null : (
-              <ModifiedCodeNote view={view} earlier={earlier} />
+              <>
+                <ModifiedCodeNote view={view} earlier={earlier} />
+                <AgainCommandNote
+                  view={view}
+                  start={view.code?.start ?? null}
+                />
+              </>
             )}
             {refusal === null ? null : (
               <p role="status" className="text-warning">
@@ -163,6 +175,19 @@ function ModifiedCodeNote({
       The modified flow comes along, not committed.
     </RunAgainCodeNote>
   );
+}
+
+export function AgainCommandNote({
+  view: { code, taskId },
+  start,
+}: {
+  view: RunAgainView;
+  start: RunAgainCode["start"] | null;
+}) {
+  const goesBack = start === "before" || start === "left";
+  return code?.blocked === null && goesBack ? (
+    <RunningCommandNote taskId={taskId} />
+  ) : null;
 }
 
 export function AgainComparedWith({

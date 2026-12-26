@@ -1,4 +1,4 @@
-import type { RunCode, RunDocument } from "@repo/sdk/checkpoint";
+import type { PlayedRun, RunCode, RunDocument } from "@repo/sdk/checkpoint";
 import { useState } from "react";
 
 import { useRunCode, useRunCodeFile } from "~/api/run-code.queries";
@@ -25,13 +25,12 @@ import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { formatCount } from "~/lib/format";
 import { iconKindOf } from "~/lib/icon-kind";
 import { messageOf } from "~/lib/messages";
-
-type TitledRun = { runId: string; title: string };
+import { playedRunKeyOf, type TitledRun } from "~/lib/played-run";
 
 type AgainstProps = {
-  against: string | null;
+  against: PlayedRun | null;
   others: readonly TitledRun[];
-  onAgainst: (against: string | null) => void;
+  onAgainst: (against: PlayedRun | null) => void;
 };
 
 const SINCE_START = "start";
@@ -41,9 +40,14 @@ const DOCUMENT_ROW_HEIGHT = 28;
 function AgainstSelect({ against, others, onAgainst }: AgainstProps) {
   return (
     <Select
-      value={against ?? SINCE_START}
+      value={against === null ? SINCE_START : playedRunKeyOf(against)}
       onValueChange={(value) => {
-        onAgainst(value === SINCE_START ? null : value);
+        const run = others.find(({ key }) => key === value);
+        onAgainst(
+          run === undefined
+            ? null
+            : { runId: run.runId, beforeRestart: run.beforeRestart },
+        );
       }}
     >
       <SelectTrigger size="sm" aria-label="Compared with">
@@ -51,8 +55,8 @@ function AgainstSelect({ against, others, onAgainst }: AgainstProps) {
       </SelectTrigger>
       <SelectContent position="popper" align="start">
         <SelectItem value={SINCE_START}>Since the start of the task</SelectItem>
-        {others.map(({ runId, title }) => (
-          <SelectItem key={runId} value={runId}>
+        {others.map(({ key, title }) => (
+          <SelectItem key={key} value={key}>
             Compared with {title}
           </SelectItem>
         ))}
@@ -224,8 +228,7 @@ function CodeLists({
 
 export function RunCodeDialog({
   taskId,
-  runId,
-  title,
+  run: { runId, beforeRestart, title },
   branch,
   against,
   others,
@@ -234,15 +237,15 @@ export function RunCodeDialog({
   onClose,
 }: AgainstProps & {
   taskId: string;
-  runId: string;
-  title: string;
+  run: TitledRun;
   branch: string | null;
   returnFocusTo: HTMLElement | null;
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const code = useRunCode({ taskId, runId, against });
-  const other = others.find((run) => run.runId === against)?.title ?? null;
+  const code = useRunCode({ taskId, runId, beforeRestart, against });
+  const compared = against === null ? null : playedRunKeyOf(against);
+  const other = others.find(({ key }) => key === compared)?.title ?? null;
   const selected = code.data === null ? null : readableIn(code.data, picked);
   const empty =
     other === null

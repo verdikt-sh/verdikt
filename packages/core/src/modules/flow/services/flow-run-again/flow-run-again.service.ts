@@ -294,15 +294,11 @@ export class FlowRunAgainService {
     leaving: CodeLeaving,
   ): Promise<void> {
     const { again } = leaving;
-    try {
+    await this.code.savedWith(run.taskId, async () => {
       await this.code.leaves(run, leaving);
       await this.taskScripts.bring(run.taskId, again.snapshot);
       await this.runs.save(again);
-    } catch (error) {
-      await this.code.undone(run.taskId);
-      throw error;
-    }
-    await this.code.settled(run.taskId);
+    });
   }
 
   private readsWorktree(launch: FlowLaunch | null): boolean {

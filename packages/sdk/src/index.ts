@@ -78,6 +78,8 @@ export {
 export {
   attachTerminalInputSchema,
   closeTerminalInputSchema,
+  foregroundCommandsInputSchema,
+  foregroundCommandsSchema,
   openTerminalInputSchema,
   resizeTerminalInputSchema,
   terminalDoneSchema,
@@ -86,6 +88,8 @@ export {
   terminalSizeSchema,
   type AttachTerminalInput,
   type CloseTerminalInput,
+  type ForegroundCommands,
+  type ForegroundCommandsInput,
   type OpenTerminalInput,
   type ResizeTerminalInput,
   type TerminalDone,

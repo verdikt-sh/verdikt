@@ -33,6 +33,7 @@ import { StopRunCommandHandler } from "@repo/core/modules/flow/commands/stop-run
 import { TrustFlowScriptsCommandHandler } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command-handler";
 import { TrustStepTestCommandHandler } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command-handler";
 import { TrustStepCommandHandler } from "@repo/core/modules/flow/commands/trust-step/trust-step.command-handler";
+import { WorkFromRunCommandHandler } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command-handler";
 import { FlowConversationRepository } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository";
 import { FLOW_CONVERSATION_REPOSITORY } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
 import { FlowRunRepository } from "@repo/core/modules/flow/database/flow-run/flow-run.repository";
@@ -74,10 +75,12 @@ import { GetFlowRunStepQueryHandler } from "@repo/core/modules/flow/queries/get-
 import { GetFlowRunQueryHandler } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query-handler";
 import { GetFlowSignInQueryHandler } from "@repo/core/modules/flow/queries/get-flow-sign-in/get-flow-sign-in.query-handler";
 import { GetFlowQueryHandler } from "@repo/core/modules/flow/queries/get-flow/get-flow.query-handler";
+import { GetRestartCodeQueryHandler } from "@repo/core/modules/flow/queries/get-restart-code/get-restart-code.query-handler";
 import { GetRunAgainQueryHandler } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query-handler";
 import { GetRunCodeFileQueryHandler } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.query-handler";
 import { GetRunCodeQueryHandler } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query-handler";
 import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
+import { GetWorkFromQueryHandler } from "@repo/core/modules/flow/queries/get-work-from/get-work-from.query-handler";
 import { GetWorkflowPhasesQueryHandler } from "@repo/core/modules/flow/queries/get-workflow-phases/get-workflow-phases.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
@@ -125,6 +128,7 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowRunReadService } from "@repo/core/modules/flow/services/flow-run-read/flow-run-read.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
+import { FlowRunReturnService } from "@repo/core/modules/flow/services/flow-run-return/flow-run-return.service";
 import { FlowRunRowService } from "@repo/core/modules/flow/services/flow-run-row/flow-run-row.service";
 import {
   DEFAULT_FLOW_STOP_TIMINGS,
@@ -233,6 +237,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     KeptVariantDomainService,
     FlowRunCodeService,
     FlowRunCodeReadService,
+    FlowRunReturnService,
     LocalCopyDomainService,
     FlowEntryService,
     StepSuspensionDomainService,
@@ -305,6 +310,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ListTaskRunsQueryHandler,
     GetRunCodeFileQueryHandler,
     GetRunCodeQueryHandler,
+    GetRestartCodeQueryHandler,
+    GetWorkFromQueryHandler,
     CountRunCodesQueryHandler,
     ListRunCodesQueryHandler,
     GetFlowRunStepQueryHandler,
@@ -320,6 +327,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     SkipStepCommandHandler,
     ContinueStepCommandHandler,
     RestartRunCommandHandler,
+    WorkFromRunCommandHandler,
     RunFlowAgainCommandHandler,
     GetRunAgainQueryHandler,
     PauseRunCommandHandler,

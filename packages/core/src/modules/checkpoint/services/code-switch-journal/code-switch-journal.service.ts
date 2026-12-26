@@ -12,10 +12,35 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { CodeSwitchTable } from "@repo/db/sqlite/tables/code-switch.table";
 import type { Selectable } from "kysely";
 
+const OWNER = /^(?<runId>[^#]+)(?:#(?<former>r\d+-\d+)#(?<playedAs>\d+))?$/u;
+
+function ownerOf({
+  runId,
+  restart,
+}: Pick<CodeSwitch, "runId" | "restart">): string | null {
+  return runId === null || restart === null
+    ? runId
+    : [runId, restart.former, String(restart.playedAs)].join("#");
+}
+
+function ownerIn(
+  written: string | null,
+): Pick<CodeSwitch, "runId" | "restart"> {
+  const {
+    runId = written,
+    former = null,
+    playedAs = null,
+  } = OWNER.exec(written ?? "")?.groups ?? {};
+  return {
+    runId,
+    restart: former === null ? null : { former, playedAs: Number(playedAs) },
+  };
+}
+
 function switchOf(row: Selectable<CodeSwitchTable>): CodeSwitchWritten {
   return {
     taskId: row.task_id,
-    runId: row.run_id,
+    ...ownerIn(row.run_id),
     state: row.state === "undone" ? "undone" : "under-way",
     fromBranch: row.from_branch,
     toBranch: row.to_branch,
@@ -55,7 +80,7 @@ export class CodeSwitchJournalService {
   public async write({ taskId, ...one }: CodeSwitch): Promise<void> {
     const at = this.clock.now();
     const row = {
-      run_id: one.runId,
+      run_id: ownerOf(one),
       state: one.state,
       from_branch: one.fromBranch,
       to_branch: one.toBranch,

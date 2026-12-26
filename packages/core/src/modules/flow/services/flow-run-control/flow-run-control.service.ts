@@ -14,6 +14,10 @@ import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-h
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import {
+  type CodeReturn,
+  FlowRunReturnService,
+} from "@repo/core/modules/flow/services/flow-run-return/flow-run-return.service";
+import {
   type CanceledRun,
   FlowRunStopService,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
@@ -41,6 +45,7 @@ type Move = (run: FlowRunAggregate, at: Date) => GoneOn | null;
 
 interface RunMoveInput {
   move: Move;
+  saved?: (run: FlowRunAggregate) => Promise<void>;
 }
 
 @Injectable()
@@ -55,6 +60,7 @@ export class FlowRunControlService {
     private readonly workflowSteps: WorkflowStepDomainService,
     private readonly turns: FlowTaskTurnService,
     private readonly held: FlowHeldStepViewService,
+    private readonly returns: FlowRunReturnService,
   ) {}
 
   public skip({
@@ -85,26 +91,11 @@ export class FlowRunControlService {
     });
   }
 
-  public restart({
-    runId,
-    index,
-    args,
-  }: RestartRunInput): Promise<StepTarget | null> {
-    return this.moved(runId, {
-      move: (run, at) => {
-        const stepId = run.snapshot.steps[index]?.id ?? null;
-        return run.restart({
-          index,
-          args,
-          workflowRun:
-            stepId === null
-              ? null
-              : this.workflowSteps.resumeOf(run.steps, stepId),
-          nextSessionId: randomUUID(),
-          at,
-        });
-      },
-    });
+  public async restart(input: RestartRunInput): Promise<StepTarget | null> {
+    const run = await this.runs.getById(input.runId);
+    return run === null
+      ? null
+      : this.queue.startsIn(run.taskId, () => this.restarted(input));
   }
 
   public resume(runId: string): Promise<StepTarget | null> {
@@ -163,6 +154,31 @@ export class FlowRunControlService {
     }
   }
 
+  private restarted({
+    runId,
+    index,
+    args,
+  }: RestartRunInput): Promise<StepTarget | null> {
+    let back: CodeReturn | null = null;
+    return this.moved(runId, {
+      saved: (run) => this.returns.savedInItsCode(run, back),
+      move: (run, at) => {
+        const stepId = run.snapshot.steps[index]?.id ?? null;
+        back = this.returns.returnOf(run, stepId);
+        return run.restart({
+          index,
+          args,
+          workflowRun:
+            stepId === null
+              ? null
+              : this.workflowSteps.resumeOf(run.steps, stepId),
+          nextSessionId: randomUUID(),
+          at,
+        });
+      },
+    });
+  }
+
   private canceledIn(runId: string): Promise<CanceledRun | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
@@ -203,7 +219,7 @@ export class FlowRunControlService {
 
   private moved(
     runId: string,
-    { move }: RunMoveInput,
+    { move, saved = (run) => this.runs.save(run) }: RunMoveInput,
   ): Promise<StepTarget | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);
@@ -219,7 +235,7 @@ export class FlowRunControlService {
         return null;
       }
       await this.turns.turnedOnFor(run);
-      await this.runs.save(run);
+      await saved(run);
       if (
         askedSeq !== null &&
         run.stepAt(askedSeq)?.isIn("suspended") !== true

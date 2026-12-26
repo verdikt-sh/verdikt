@@ -16,11 +16,43 @@ export const codeCommitSchema = z
 
 export const runCodesInputSchema = z.strictObject({ taskId: z.uuid() });
 
-export const runCodeInputSchema = z.strictObject({
-  taskId: z.uuid(),
+export const playedRunSchema = z.strictObject({
   runId: z.string().min(1),
-  against: z.string().min(1).nullable(),
+  beforeRestart: z.number().int().positive().nullable(),
 });
+
+export const runCodeInputSchema = playedRunSchema.extend({
+  taskId: z.uuid(),
+  against: playedRunSchema.nullable(),
+});
+
+export const workFromInputSchema = playedRunSchema.extend({
+  taskId: z.uuid(),
+});
+
+export const workFromViewSchema = z.strictObject({
+  branch: z.string(),
+  created: z.boolean(),
+  blocked: z.string().nullable(),
+});
+
+export const workFromViewReadSchema = workFromViewSchema.nullable();
+
+export const workedFromSchema = z.strictObject({
+  branch: z.string().nullable(),
+});
+
+export const restartCodeInputSchema = z.strictObject({
+  runId: z.string().min(1),
+  index: z.number().int().min(0),
+});
+
+export const restartCodeSchema = workFromViewSchema.extend({
+  isThere: z.boolean(),
+  after: z.string().nullable(),
+});
+
+export const restartCodeReadSchema = restartCodeSchema.nullable();
 
 export const runCodeFileInputSchema = z.strictObject({
   taskId: z.uuid(),
@@ -29,8 +61,7 @@ export const runCodeFileInputSchema = z.strictObject({
   path: z.string().min(1).max(4096),
 });
 
-export const runCodeAtSchema = z.strictObject({
-  runId: z.string(),
+export const runCodeAtSchema = playedRunSchema.extend({
   branch: z.string().nullable(),
   source: z.enum(["worktree", "checkpoint"]).nullable(),
 });
@@ -39,8 +70,7 @@ export const runCodesReadSchema = z
   .strictObject({ runs: z.array(runCodeAtSchema) })
   .nullable();
 
-export const runCodeCountsSchema = z.strictObject({
-  runId: z.string(),
+export const runCodeCountsSchema = playedRunSchema.extend({
   files: z.number().int().nonnegative(),
   added: z.number().int().nonnegative(),
   removed: z.number().int().nonnegative(),
@@ -87,12 +117,23 @@ export const checkpointContract = {
   runCodeFile: oc
     .input(runCodeFileInputSchema)
     .output(runCodeFileDiffReadSchema),
+  restartCode: oc.input(restartCodeInputSchema).output(restartCodeReadSchema),
+  workFromView: oc.input(workFromInputSchema).output(workFromViewReadSchema),
+  workFrom: oc.input(workFromInputSchema).output(workedFromSchema),
 };
 
 export type PutBackInput = z.infer<typeof putBackInputSchema>;
 export type PutBackRead = z.infer<typeof putBackReadSchema>;
 export type PutBackSeen = z.infer<typeof putBackSeenSchema>;
 export type RunCodesInput = z.infer<typeof runCodesInputSchema>;
+export type PlayedRun = z.infer<typeof playedRunSchema>;
+export type WorkFromInput = z.infer<typeof workFromInputSchema>;
+export type WorkFromView = z.infer<typeof workFromViewSchema>;
+export type WorkFromViewRead = z.infer<typeof workFromViewReadSchema>;
+export type WorkedFrom = z.infer<typeof workedFromSchema>;
+export type RestartCodeInput = z.infer<typeof restartCodeInputSchema>;
+export type RestartCode = z.infer<typeof restartCodeSchema>;
+export type RestartCodeRead = z.infer<typeof restartCodeReadSchema>;
 export type RunCodeInput = z.infer<typeof runCodeInputSchema>;
 export type RunCodeFileInput = z.infer<typeof runCodeFileInputSchema>;
 export type RunCodeAt = z.infer<typeof runCodeAtSchema>;

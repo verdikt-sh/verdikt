@@ -1,5 +1,9 @@
 import type { Document, TaskRun } from "@repo/sdk";
-import { RUN_DOCUMENTS, runNumberOf } from "@repo/sdk/variant-path";
+import {
+  playedRunIn,
+  RUN_DOCUMENTS,
+  runNumberOf,
+} from "@repo/sdk/variant-path";
 
 import {
   type DocumentFiles,
@@ -136,6 +140,11 @@ function originalOf(
   return same ?? ofRun[0] ?? null;
 }
 
+function restartLabelOf(key: string): string | null {
+  const restart = playedRunIn(key)?.beforeRestart ?? null;
+  return restart === null ? null : `before restart ${String(restart)}`;
+}
+
 function filedOrigin(
   { key, slug }: Filed,
   places: ReadonlyMap<string, Place>,
@@ -146,7 +155,7 @@ function filedOrigin(
   return (
     place?.origin ?? {
       run: runNumberOf(key),
-      label: slug === RUN_DOCUMENTS ? null : slug,
+      label: slug === RUN_DOCUMENTS ? restartLabelOf(key) : slug,
       rank: 0,
       colour: null,
       kept: null,

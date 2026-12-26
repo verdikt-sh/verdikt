@@ -6,6 +6,8 @@ import {
   isPathSegment,
   isVariantDir,
   namesAVariant,
+  playedRunIn,
+  playedRunKeyOf,
   runDocumentsOf,
   RUN_DOCUMENTS,
   VARIANT_START_FOLDER,
@@ -198,6 +200,23 @@ it.each([
     });
   },
 );
+
+it.each([
+  ["r2", { key: "r2", beforeRestart: null }],
+  ["r2-1", { key: "r2", beforeRestart: 1 }],
+])("names a run, or what it was before a restart: %s", (name, played) => {
+  expect(playedRunKeyOf(played)).toBe(name);
+  expect(playedRunIn(name)).toEqual(played);
+  expect(filedDocumentIn(`${runDocumentsOf(name)}/plan.md`)).toEqual({
+    key: name,
+    slug: RUN_DOCUMENTS,
+    file: "plan.md",
+  });
+});
+
+it("reads no run in another name", () => {
+  expect(playedRunIn("0190a3c2-7b1e-7c00-8000-000000000001")).toBeNull();
+});
 
 it("files the documents of a run left apart from those of its variants, and reads its run back", () => {
   expect(runDocumentsOf("r1")).toBe("variants/_run@r1");

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   FIRST_RUN,
   filedDocumentIn,
+  playedRunIn,
   RUN_DOCUMENTS,
 } from "@repo/sdk/variant-path";
 import {
@@ -48,7 +49,8 @@ export class RunDocumentService {
     const filed = filedDocumentIn(name);
     return (
       filed === null ||
-      (filed.slug !== RUN_DOCUMENTS && (filed.key ?? FIRST_RUN) === runKey)
+      (filed.slug !== RUN_DOCUMENTS &&
+        (filed.key ?? FIRST_RUN) === (playedRunIn(runKey)?.key ?? runKey))
     );
   }
 }

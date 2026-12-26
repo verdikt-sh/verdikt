@@ -24,7 +24,7 @@ export class RunBranchesService {
         task_id: taskId,
         run_key: runKey,
         branch,
-        updated_at: this.clock.now(),
+        updated_at: await this.nextTime(taskId),
       })
       .onConflict((conflict) =>
         conflict.columns(["task_id", "run_key"]).doUpdateSet((update) => ({
@@ -43,6 +43,8 @@ export class RunBranchesService {
       .selectFrom("run_branch")
       .select(["task_id", "run_key", "branch"])
       .where("task_id", "in", taskIds)
+      .orderBy("updated_at")
+      .orderBy("run_key")
       .execute();
     return rows.map((row) => ({
       taskId: row.task_id,
@@ -51,10 +53,67 @@ export class RunBranchesService {
     }));
   }
 
+  public async handsOver({
+    taskId,
+    runKey,
+    former,
+    branch,
+  }: RunBranch & { former: string }): Promise<void> {
+    await this.renamed({ taskId, from: runKey, to: former });
+    await this.record({ taskId, runKey, branch });
+  }
+
+  public async givenBack({
+    taskId,
+    runKey,
+    former,
+  }: RunPlace & { former: string }): Promise<void> {
+    const recorded = await this.ofTasks([taskId]);
+    if (recorded.some((one) => one.runKey === former)) {
+      await this.db
+        .deleteFrom("run_branch")
+        .where("task_id", "=", taskId)
+        .where("run_key", "=", runKey)
+        .execute();
+      await this.renamed({ taskId, from: former, to: runKey });
+    }
+  }
+
   public async forget(taskId: string): Promise<void> {
     await this.db
       .deleteFrom("run_branch")
       .where("task_id", "=", taskId)
       .execute();
+  }
+
+  private async renamed({
+    taskId,
+    from,
+    to,
+  }: {
+    taskId: string;
+    from: string;
+    to: string;
+  }): Promise<void> {
+    await this.db
+      .updateTable("run_branch")
+      .set({ run_key: to })
+      .where("task_id", "=", taskId)
+      .where("run_key", "=", from)
+      .execute();
+  }
+
+  private async nextTime(taskId: string): Promise<Date> {
+    const latest = await this.db
+      .selectFrom("run_branch")
+      .select("updated_at")
+      .where("task_id", "=", taskId)
+      .orderBy("updated_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    const now = this.clock.now();
+    return latest !== undefined && latest.updated_at >= now
+      ? new Date(latest.updated_at.getTime() + 1)
+      : now;
   }
 }

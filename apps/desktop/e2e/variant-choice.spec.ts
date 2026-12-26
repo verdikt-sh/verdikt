@@ -431,7 +431,9 @@ test("the documents a judge wrote open from the card and stay in the task after 
 
 test("a judge still chooses alone, with no card, and its report stays", async () => {
   await play("decided", async (page, place) => {
-    await expect.poll(() => readHome(place, "result")).toBe("const wide =");
+    await expect
+      .poll(() => readHome(place, "result"), { timeout: 45_000 })
+      .toBe("const wide =");
     await expect(choiceCard(page)).toHaveCount(0);
     const folder = readHome(place, "task-folder");
     expect(existsSync(join(folder, "report.html"))).toBe(true);

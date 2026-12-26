@@ -2,13 +2,13 @@ import type { FlowRun } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
 import { useRunPausing } from "~/api/flow.mutations";
+import { RestartRunDialog } from "~/components/app-shell/restart-run-dialog";
 import {
   RunAgainDialogs,
   RunAgainItems,
 } from "~/components/app-shell/run-again-menu";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { EllipsisMenu } from "~/components/ellipsis-menu";
-import { RestartRunDialog } from "~/components/restart-run-dialog";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -128,6 +128,7 @@ export function FlowRunMenu({
       </EllipsisMenu>
       {restart === null ? null : (
         <RestartRunDialog
+          taskId={taskId}
           flow={flow ?? restart.flow}
           index={restart.index}
           restarting={restartFrom.restarting}

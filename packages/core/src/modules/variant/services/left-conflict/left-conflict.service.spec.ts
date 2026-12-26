@@ -2,6 +2,7 @@ import { EventBus, ofType } from "@nestjs/cqrs";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GitService } from "@repo/core/modules/git/git.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
 import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
@@ -202,6 +203,12 @@ describe("LeftConflictService", () => {
 
   function putBack() {
     return bed.commands.execute(new PutBackMergeCommand({ taskId: TASK_ID }));
+  }
+
+  function withoutCheckpoints(): Promise<boolean> {
+    return bed.module
+      .get(GitService)
+      .deleteRefs({ root, prefix: `refs/verdikt/checkpoints/${TASK_ID}` });
   }
 
   function refs(part: string): string[] {
@@ -414,8 +421,9 @@ describe("LeftConflictService", () => {
     expect((await storedRunOf(bed.module, runId)).status).toBe("canceled");
   });
 
-  it("puts nothing back while the run plays again", async () => {
+  it("puts nothing back while a run without checkpoints plays again", async () => {
     const runId = await stopped();
+    await withoutCheckpoints();
     vi.spyOn(flows, "leftConflicts").mockResolvedValueOnce(
       await flows.leftConflicts(TASK_ID),
     );
@@ -429,8 +437,9 @@ describe("LeftConflictService", () => {
     expect(files().get("app.ts")).toContain("<<<<<<<");
   });
 
-  it("goes back before the first merge when a restart merged again over the markers", async () => {
+  it("goes back before the first merge when a restart without checkpoints merged again over the markers", async () => {
     const runId = await stopped();
+    await withoutCheckpoints();
     await restartRunOf(bed.module, { runId, index: 1 });
     await conflictOpen(runId, 6);
     await stopRunOf(bed.module, runId);
@@ -442,8 +451,35 @@ describe("LeftConflictService", () => {
     expect(refs(".wrote-")).toEqual([]);
   });
 
-  it("keeps a fix by hand made before a restart merged again", async () => {
+  it("merges again on the files from before the first merge, and goes back to them", async () => {
     const runId = await stopped();
+    files().set("app.ts", "fixed\n");
+    await restartRunOf(bed.module, { runId, index: 1 });
+    expect(Object.fromEntries(files())).toMatchObject(BEFORE);
+    await conflictOpen(runId, 6);
+    expect(files().get("app.ts")).toContain("<<<<<<<");
+    await stopRunOf(bed.module, runId);
+
+    await expect(putBack()).resolves.toMatchObject({ outcome: "put-back" });
+
+    expect(Object.fromEntries(files())).toStrictEqual(BEFORE);
+    const git = bed.module.get(GitService);
+    const commit = await git.commitOf({
+      root,
+      revision: `refs/verdikt/checkpoints/${TASK_ID}/r1-1/last`,
+    });
+    const kept = await git.treeFile({
+      root,
+      commit: commit ?? "",
+      path: "app.ts",
+      maxBytes: 100,
+    });
+    expect(Buffer.from(kept?.bytes ?? []).toString()).toBe("fixed\n");
+  });
+
+  it("keeps a fix by hand made before a restart without checkpoints merged again", async () => {
+    const runId = await stopped();
+    await withoutCheckpoints();
     files().set("app.ts", "fixed\n");
     await restartRunOf(bed.module, { runId, index: 1 });
     await conflictOpen(runId, 6);

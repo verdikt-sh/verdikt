@@ -15,15 +15,19 @@ import {
   type ScriptDiff,
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
+import { playedRunIn, playedRunKeyOf } from "@repo/sdk/variant-path";
 
-export type OfRun<Read extends { runKey: string }> = Omit<Read, "runKey"> & {
+export interface PlayedRunId {
   runId: string;
-};
+  beforeRestart: number | null;
+}
 
-export interface RunCodeReadInput {
+export type OfRun<Read extends { runKey: string }> = Omit<Read, "runKey"> &
+  PlayedRunId;
+
+export interface RunCodeReadInput extends PlayedRunId {
   taskId: string;
-  runId: string;
-  against: string | null;
+  against: PlayedRunId | null;
 }
 
 export interface CodeFileDiff {
@@ -60,13 +64,15 @@ export class FlowRunCodeReadService {
 
   public async read({
     taskId,
-    runId,
     against,
+    ...run
   }: RunCodeReadInput): Promise<RunCode | null> {
     const { ids, keys } = await this.keyed(taskId);
-    const keyOf = (id: string): string | null =>
-      keys.find((key) => ids.get(key) === id) ?? null;
-    const runKey = keyOf(runId);
+    const keyOf = ({ runId, beforeRestart }: PlayedRunId): string | null => {
+      const key = keys.find((one) => ids.get(one) === runId);
+      return key === undefined ? null : playedRunKeyOf({ key, beforeRestart });
+    };
+    const runKey = keyOf(run);
     const other = against === null ? null : keyOf(against);
     if (runKey === null || (against !== null && other === null)) {
       return null;
@@ -105,8 +111,12 @@ export class FlowRunCodeReadService {
     ids: ReadonlyMap<string, string>,
   ): OfRun<Read>[] {
     return reads.flatMap(({ runKey, ...read }) => {
-      const runId = ids.get(runKey);
-      return runId === undefined ? [] : [{ ...read, runId }];
+      const { key, beforeRestart } = playedRunIn(runKey) ?? {
+        key: runKey,
+        beforeRestart: null,
+      };
+      const runId = ids.get(key);
+      return runId === undefined ? [] : [{ ...read, runId, beforeRestart }];
     });
   }
 }

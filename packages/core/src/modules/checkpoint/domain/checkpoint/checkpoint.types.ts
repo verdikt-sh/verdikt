@@ -38,9 +38,15 @@ export const CODE_SWITCH_STATES = ["under-way", "undone"] as const;
 
 export type CodeSwitchState = (typeof CODE_SWITCH_STATES)[number];
 
+export interface RestartedRun {
+  former: string;
+  playedAs: number;
+}
+
 export interface CodeSwitch {
   taskId: string;
   runId: string | null;
+  restart: RestartedRun | null;
   state: CodeSwitchState;
   fromBranch: string | null;
   toBranch: string;

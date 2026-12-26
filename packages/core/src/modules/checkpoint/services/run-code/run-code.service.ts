@@ -17,13 +17,18 @@ import {
   CheckpointTakingService,
   type CodeWorkspace,
 } from "@repo/core/modules/checkpoint/services/checkpoint-taking/checkpoint-taking.service";
+import { RunBeforeRestartService } from "@repo/core/modules/checkpoint/services/run-before-restart/run-before-restart.service";
 import { RunBranchesService } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { RunDocumentService } from "@repo/core/modules/checkpoint/services/run-document/run-document.service";
 import { type GitChange, GitService } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { runDocumentsOf, runNumberOf } from "@repo/sdk/variant-path";
+import {
+  playedRunIn,
+  runDocumentsOf,
+  runNumberOf,
+} from "@repo/sdk/variant-path";
 
 type Counts = Omit<RunCodeCounts, "runKey">;
 
@@ -60,6 +65,7 @@ export class RunCodeService {
     private readonly taking: CheckpointTakingService,
     private readonly branches: RunBranchesService,
     private readonly choice: BranchChoiceService,
+    private readonly former: RunBeforeRestartService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "checkpoint" });
@@ -76,7 +82,8 @@ export class RunCodeService {
       this.branches.ofTasks([taskId]),
       this.lastOf(workspace, taskId),
     ]);
-    return runs.map((runKey) => {
+    const known = [...last.keys(), ...recorded.map(({ runKey }) => runKey)];
+    return this.former.withFormer(runs, known).map((runKey) => {
       const isThere = runKey === there;
       const own = recorded.find((one) => one.runKey === runKey)?.branch ?? null;
       const kept = last.has(runKey) ? "checkpoint" : null;
@@ -101,7 +108,8 @@ export class RunCodeService {
     if (start === null) {
       return [];
     }
-    const counted = await inBatches(runs, {
+    const played = this.former.withFormer(runs, kept.last.keys());
+    const counted = await inBatches(played, {
       size: RUNS_AT_ONCE,
       map: async (runKey) => {
         try {
@@ -287,6 +295,9 @@ export class RunCodeService {
         continue;
       }
       const { runKey, seq } = at;
+      if (playedRunIn(runKey) === null) {
+        continue;
+      }
       if (seq === null) {
         last.set(runKey, { taskId, runKey, commit, head: parent });
       } else {

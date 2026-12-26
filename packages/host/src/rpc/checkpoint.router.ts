@@ -3,16 +3,22 @@ import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toCountRunCodesQuery,
   toGetPutBackQuery,
+  toGetRestartCodeQuery,
   toGetRunCodeFileQuery,
   toGetRunCodeQuery,
+  toGetWorkFromQuery,
   toListRunCodesQuery,
   toPutBackRead,
   toPutBackSeen,
   toReadPutBackCommand,
+  toRestartCode,
   toRunCode,
   toRunCodeCounts,
   toRunCodeFileDiff,
   toRunCodes,
+  toWorkedFrom,
+  toWorkFromRunCommand,
+  toWorkFromView,
 } from "@repo/host/rpc/mappers/checkpoint.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -43,5 +49,14 @@ export const checkpointRouter = {
     toRunCodeFileDiff(
       await context.queryBus.execute(toGetRunCodeFileQuery(input)),
     ),
+  ),
+  restartCode: os.checkpoint.restartCode.handler(async ({ context, input }) =>
+    toRestartCode(await context.queryBus.execute(toGetRestartCodeQuery(input))),
+  ),
+  workFromView: os.checkpoint.workFromView.handler(async ({ context, input }) =>
+    toWorkFromView(await context.queryBus.execute(toGetWorkFromQuery(input))),
+  ),
+  workFrom: os.checkpoint.workFrom.handler(async ({ context, input }) =>
+    toWorkedFrom(await context.commandBus.execute(toWorkFromRunCommand(input))),
   ),
 };

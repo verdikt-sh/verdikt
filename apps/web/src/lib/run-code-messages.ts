@@ -5,10 +5,13 @@ export type RunCodeCode =
   | "FILE.NOT_READ"
   | "FILE.NO_LINE"
   | "FILE.SAME_LINES"
+  | "RUN_CODE.NOT_BEFORE_STEP"
   | "RUN_CODE.NOT_COUNTED"
   | "RUN_CODE.NOT_KEPT"
   | "RUN_CODE.NOT_LISTED"
   | "RUN_CODE.NOT_READ"
+  | "RUN_CODE.NOT_WORKED_FROM"
+  | "RUN_CODE.RESTART_NOT_READ"
   | "RUN_CODE.SAME"
   | "RUN_CODE.UNCHANGED";
 
@@ -23,10 +26,19 @@ export const RUN_CODE_MESSAGES = {
   "FILE.NOT_READ": { text: "{file} could not be read." },
   "FILE.NO_LINE": { text: "{file} is empty: no line to show." },
   "FILE.SAME_LINES": { text: "No line of {file} differs." },
+  "RUN_CODE.NOT_BEFORE_STEP": {
+    text: "Verdikt kept no copy of the files from before this step: they stay as they are now.",
+  },
   "RUN_CODE.NOT_COUNTED": { text: "Its files could not be counted." },
   "RUN_CODE.NOT_KEPT": { text: "The code of this run was not kept." },
   "RUN_CODE.NOT_LISTED": { text: "The code of the runs could not be read." },
   "RUN_CODE.NOT_READ": { text: "The code of {run} could not be read." },
+  "RUN_CODE.NOT_WORKED_FROM": {
+    text: "The worktree could not go back to this run.",
+  },
+  "RUN_CODE.RESTART_NOT_READ": {
+    text: "Verdikt could not read which files this restart gives back. The files may change: what they are now is kept first.",
+  },
   "RUN_CODE.SAME": { text: "{run} and {other} hold the same code." },
   "RUN_CODE.UNCHANGED": {
     text: "{run} changed no file since the start of the task.",
