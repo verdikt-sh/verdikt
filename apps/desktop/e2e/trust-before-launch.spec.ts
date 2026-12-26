@@ -360,9 +360,7 @@ test("a flow started in a task whose launch.sh was refused waits for it, across 
       async (app) => {
         const page = await reopenApp(app);
         await page.getByRole("link", { name: "Open step" }).click();
-        await expect(step(page)).toContainText(
-          "Verdikt stopped while this step ran.",
-        );
+        await expect(page.getByText("Step 1 was stopped")).toBeVisible();
         await page.getByRole("button", { name: "Retry" }).click();
 
         await expect(trustDialog(page)).toContainText(
