@@ -107,6 +107,7 @@ const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
   repoPath: null,
   label: "Northwind",
   path: "northwind/agent-skills",
+  baseRefMissing: false,
   flows: [
     {
       id: ORGANISATION_ID,
@@ -160,6 +161,7 @@ const GROUPS: FlowGroups = {
       repoPath: ROOT,
       label: "platform",
       path: ".verdikt/flows/",
+      baseRefMissing: false,
       flows: [SHIP_ENTRY],
     },
     {
@@ -167,6 +169,7 @@ const GROUPS: FlowGroups = {
       repoPath: null,
       label: "Personal",
       path: "~/.verdikt/flows/",
+      baseRefMissing: false,
       flows: [
         {
           id: "personal::solo",
@@ -762,6 +765,7 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
         repoPath: ROOT,
         label: "platform",
         path: ".verdikt/flows/",
+        baseRefMissing: false,
         flows: [
           { ...SHIP_ENTRY, extension: ".yml" },
           {
@@ -1197,6 +1201,7 @@ function groupOf(label: string): FlowGroups["groups"][number] {
     repoPath: label === "platform" ? ROOT : `/code/${label}`,
     label,
     path: ".verdikt/flows/",
+    baseRefMissing: false,
     flows: [],
   };
 }
@@ -1324,6 +1329,27 @@ it("lists a connected repository without a flow, with a link to write the first 
     expect(view.pathname()).toBe("/flows/new");
   });
   expect(view.search()).toEqual({ repo: PLATFORM.id });
+});
+
+it("says when the base ref of a repo is missing, and how to set it, in the group of that repository alone", async () => {
+  host.groups.mockResolvedValue({
+    groups: [
+      { ...groupOf("billing"), flows: [SHIP_ENTRY] },
+      { ...groupOf("platform"), baseRefMissing: true, flows: [SHIP_ENTRY] },
+    ],
+  });
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  expect(within(platform).getByRole("note")).toHaveTextContent(
+    "The main branch of the remote was not found Verdikt shows the flows of your checkout instead. To set the main branch, run git remote set-head origin <branch> in this repository.",
+  );
+  expect(within(platform).getByRole("link", { name: /ship/u })).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: /^billing/u })).queryByRole(
+      "note",
+    ),
+  ).not.toBeInTheDocument();
 });
 
 it("offers to add a repository when nothing is there, and lists it once added", async () => {

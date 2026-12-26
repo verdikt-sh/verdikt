@@ -79,4 +79,30 @@ describe("KeyedQueue", () => {
       "third ends",
     ]);
   });
+
+  it("runs one work alone on several keys, whatever their order and named twice or not", async () => {
+    const queue = new KeyedQueue();
+    const order: string[] = [];
+    const gate = Promise.withResolvers<void>();
+    const held = queue.run("b", async () => {
+      await gate.promise;
+      order.push("b alone");
+    });
+
+    const several = ["first", "second"].map((name, index) =>
+      queue.runAll(index === 0 ? ["b", "a", "b"] : ["a", "b"], () => {
+        order.push(name);
+        return Promise.resolve(name);
+      }),
+    );
+    const after = queue.run("a", () => {
+      order.push("a alone");
+      return Promise.resolve();
+    });
+    gate.resolve();
+
+    await expect(Promise.all(several)).resolves.toEqual(["first", "second"]);
+    await Promise.all([held, after]);
+    expect(order).toEqual(["b alone", "first", "second", "a alone"]);
+  });
 });

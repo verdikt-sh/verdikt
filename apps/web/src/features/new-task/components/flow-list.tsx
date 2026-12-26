@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquare, Plus, SearchIcon, Workflow } from "lucide-react";
 import { useId, useRef } from "react";
 
+import { BaseRefMissing } from "~/components/base-ref-missing";
 import { ErrorLine } from "~/components/error-line";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Button } from "~/components/ui/button";
@@ -143,6 +144,13 @@ export function FlowList({ list }: { list: FlowPick }) {
         </>
       }
     >
+      {read.baseRefMissing && (
+        <div className="p-2 pb-0">
+          <BaseRefMissing>
+            {MESSAGES["FLOWS.PICK_START_BRANCH"].text}
+          </BaseRefMissing>
+        </div>
+      )}
       <PickList
         id={listId}
         aria-label="Flows"

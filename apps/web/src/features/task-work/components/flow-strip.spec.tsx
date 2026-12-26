@@ -2000,7 +2000,7 @@ it("warns that an interrupted script step may already have acted before it is re
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
   const banner = await screen.findByRole("alert");
-  expect(banner).toHaveTextContent("Step 2 was interrupted");
+  expect(banner).toHaveTextContent("Step 2 was stopped");
   expect(banner).toHaveTextContent("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
@@ -3116,7 +3116,7 @@ function renderFollowing(seq: number) {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, queryClient };
 }
 
 function listsVariantsDoneAndAChoice(): void {
@@ -3212,6 +3212,107 @@ it("follows the run from the landing of a variant step through the variants alre
       `/tasks/${TASK_ID}/runs/run-1/steps/3`,
     );
   });
+});
+
+it("goes past a step already over when the run it follows led there, up to the step the run is on", async () => {
+  const over = { first: false };
+  host.runStep.mockImplementation(({ seq }) => {
+    const isOver = seq === 0 ? over.first : seq < 2;
+    return Promise.resolve({
+      run: {
+        ...scriptRun(
+          isOver ? { kind: "step", runId: "run-1", seq: seq + 1 } : null,
+        ),
+        seq,
+      },
+      seq,
+      taskId: TASK_ID,
+    });
+  });
+  const { router, queryClient } = renderFollowing(0);
+  await screen.findByRole("region", { name: "Flow" });
+
+  over.first = true;
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+    );
+  });
+});
+
+function resumesOnAStepSoonOver(seq: number) {
+  const run = { paused: true };
+  host.resumeRun.mockImplementation(() => {
+    run.paused = false;
+    return Promise.resolve({ target: { kind: "step", runId: "run-1", seq } });
+  });
+  host.runStep.mockImplementation(({ seq: at }) =>
+    Promise.resolve({
+      run: {
+        ...scriptRun(
+          !run.paused && at === 1
+            ? { kind: "step", runId: "run-1", seq: 2 }
+            : null,
+        ),
+        paused: run.paused,
+        status: run.paused ? "waiting" : "running",
+        seq: at,
+      },
+      seq: at,
+      taskId: TASK_ID,
+    }),
+  );
+}
+
+it("goes past the step Resume leads to when it is over before its page opens", async () => {
+  resumesOnAStepSoonOver(1);
+  const { router } = renderFollowing(0);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+    );
+  });
+});
+
+it("stays on the step Resume goes on with when it is opened again later, once it is over", async () => {
+  resumesOnAStepSoonOver(0);
+  const { router, queryClient } = renderFollowing(0);
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  await vi.waitFor(() => {
+    expect(host.resumeRun).toHaveBeenCalledOnce();
+  });
+  await queryClient.invalidateQueries();
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("button", { name: "Resume" }),
+    ).not.toBeInTheDocument();
+  });
+
+  const over: StepTarget = { kind: "step", runId: "run-1", seq: 1 };
+  host.runStep.mockImplementation(({ seq }) =>
+    Promise.resolve({
+      run: { ...scriptRun(seq === 0 ? over : null), seq },
+      seq,
+      taskId: TASK_ID,
+    }),
+  );
+  await router.navigate({ to: "/archived" });
+  queryClient.clear();
+  await router.navigate({
+    to: "/tasks/$taskId/runs/$runId/steps/$seq",
+    params: { taskId: TASK_ID, runId: "run-1", seq: "0" },
+  });
+
+  await screen.findByRole("region", { name: "Flow" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(router.state.location.pathname).toBe(
+    `/tasks/${TASK_ID}/runs/run-1/steps/0`,
+  );
 });
 
 it("stays on a variant opened by hand once the run went on past it", async () => {

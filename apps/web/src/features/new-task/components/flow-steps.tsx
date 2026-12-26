@@ -4,8 +4,10 @@ import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
+import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
 import {
   routesOf,
@@ -70,9 +72,15 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
     <dl id={id} className="flex flex-col gap-1">
       {does !== null && (
         <Detail label={DOES[step.kind]}>
-          <span className={step.kind === "script" ? "font-mono" : undefined}>
+          <LongText
+            lines={6}
+            className={cn(
+              "whitespace-pre-wrap",
+              step.kind === "script" && "font-mono",
+            )}
+          >
             {withShownReferences(does)}
-          </span>
+          </LongText>
         </Detail>
       )}
       {session && (
@@ -256,7 +264,12 @@ function StepsGraph({
               <X aria-hidden="true" />
             </Button>
           </div>
-          <StepDetail id={id} step={picked} defaults={defaults} />
+          <StepDetail
+            key={picked.id}
+            id={id}
+            step={picked}
+            defaults={defaults}
+          />
         </section>
       )}
     </div>

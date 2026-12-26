@@ -21,6 +21,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import type { AppScreen } from "~/lib/app-screen";
 import {
   SETTINGS_SECTION_LABELS,
   type SettingsSection,
@@ -63,12 +64,12 @@ const GROUPS: NavGroup[] = [
   },
 ];
 
-function BackToApp() {
+function BackToApp({ back }: { back: AppScreen }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button asChild variant="sidebar-nav-muted" size="nav-row">
-          <Link to="/">
+          <Link to={back.to} search={back.search}>
             <ArrowLeft aria-hidden="true" />
             Back to app
           </Link>
@@ -82,7 +83,7 @@ function BackToApp() {
   );
 }
 
-export function SettingsNav() {
+export function SettingsNav({ back }: { back: AppScreen }) {
   return (
     <aside
       aria-label="Settings sections"
@@ -90,7 +91,7 @@ export function SettingsNav() {
     >
       <div className="app-drag h-11 shrink-0" />
       <div className="flex px-2">
-        <BackToApp />
+        <BackToApp back={back} />
       </div>
       <nav aria-label="Settings" className="flex flex-col px-2 pb-3">
         {GROUPS.map((group) => (

@@ -30,6 +30,10 @@ import { LiveScriptService } from "@repo/core/modules/script/services/live-scrip
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import {
+  type StepPlace,
+  StepPlaceService,
+} from "@repo/core/modules/script/services/step-place/step-place.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -58,6 +62,7 @@ const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const PERSONAL = "/fake/home/.verdikt";
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const FIRST_PID = 5000;
+const SECOND_PID = 5001;
 const MINUTE = 60_000;
 const TOKEN = "xoxb-planted-step-secret-4417";
 const COPY = `${IN_MEMORY_COPIES}1/check.sh`;
@@ -172,6 +177,30 @@ describe("StepScriptService", () => {
     return bed.module
       .get(ScriptService)
       .step({ runId: RUN_ID, seq: 1, attempt });
+  }
+
+  function watched(after = 0) {
+    const views: StepScriptRunResponseDto[] = [];
+    const stop = new AbortController();
+    const over = (async () => {
+      for await (const step of bed.module
+        .get(ScriptService)
+        .watchStep(
+          { runId: RUN_ID, seq: 1, attempt: null, after },
+          { signal: stop.signal },
+        )) {
+        views.push(step);
+      }
+    })();
+    return {
+      lines: () =>
+        views.flatMap(({ log }) => log.lines.map((line) => line.text)),
+      attempts: () => [...new Set(views.map(({ attempt }) => attempt))],
+      stop: () => {
+        stop.abort();
+      },
+      over,
+    };
   }
 
   async function settled(): Promise<StepScriptRunResponseDto> {
@@ -1550,6 +1579,90 @@ describe("StepScriptService", () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
+  it("begins no script once Verdikt quits, so that the next start knows it never began", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    start(script);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await expect(view()).resolves.toBeNull();
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it.each([
+    ["Verdikt quits", async () => Promise.resolve()],
+    [
+      "the host is torn down",
+      (): Promise<void> =>
+        bed.module.get(ScriptProgressService).onModuleDestroy(),
+    ],
+  ])(
+    "keeps no trace of a script that was still starting when %s",
+    async (_name, tornDown) => {
+      await boot();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+      const place = Promise.withResolvers<StepPlace>();
+      vi.spyOn(
+        bed.module.get(StepPlaceService),
+        "placeAfterLaunch",
+      ).mockReturnValue(place.promise);
+      start(script);
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toMatchObject({ status: "running" });
+      });
+
+      vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+      await tornDown();
+      place.resolve({ kind: "off", ending: "interrupted" });
+
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toBeNull();
+      });
+      expect(bed.processes.spawned).toEqual([]);
+      expect(ended).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records the end of a script that ends while Verdikt quits", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+
+    expect(await settled()).toMatchObject({ status: "success" });
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("tells the flow whether an attempt of a script began", async () => {
+    const tells = vi.spyOn(FlowService.prototype, "tellsBegunScriptsWith");
+    await boot();
+    const began = tells.mock.calls[0]?.[0];
+    const attempt = { runId: RUN_ID, seq: 1, attempt: 0 };
+    await expect(began?.(attempt)).resolves.toBe(false);
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+
+    await expect(began?.(attempt)).resolves.toBe(true);
+    await expect(began?.({ ...attempt, attempt: 1 })).resolves.toBe(false);
+  });
+
   it("keeps the log and the end of the attempt before when a step runs again", async () => {
     await boot();
     const script = frozen();
@@ -1575,6 +1688,67 @@ describe("StepScriptService", () => {
       exitCode: 1,
       log: { lines: [{ text: "red" }] },
     });
+  });
+
+  it("follows a script asked for before it began, from its first line", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      true,
+    );
+    const seen = watched();
+    await expect(view()).resolves.toBeNull();
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "out", text: "Hello\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["Hello"]);
+    });
+    seen.stop();
+  });
+
+  it("follows the next attempt of a script asked for before that attempt began, not the end of the one before", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "err", text: "red\n" });
+    bed.processes.exit(FIRST_PID, { code: 1, signal: null, error: null });
+    await settled();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockImplementation(
+      ({ begun }) => Promise.resolve(begun === 0),
+    );
+    const seen = watched(1);
+
+    start(script, { attempt: 1 });
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+    bed.processes.write(SECOND_PID, { stream: "out", text: "green\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["green"]);
+    });
+    expect(seen.attempts()).toEqual([1]);
+    seen.stop();
+  });
+
+  it("leaves a step that awaits no script at once", async () => {
+    await boot();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      false,
+    );
+    const seen = watched();
+
+    await seen.over;
+
+    expect(seen.attempts()).toEqual([]);
   });
 
   it("marks the step scripts a stopped host left running as interrupted, with their log", async () => {

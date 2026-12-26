@@ -18,6 +18,7 @@ export interface FlowGroupResponseDto {
   repoPath: string | null;
   label: string;
   path: string;
+  baseRefMissing: boolean;
   flows: FlowEntryResponseDto[];
 }
 

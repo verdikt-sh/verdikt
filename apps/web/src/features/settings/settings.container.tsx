@@ -4,7 +4,9 @@ import { useEffect } from "react";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { SettingsNav } from "~/features/settings/components/settings-nav";
 import { useClose } from "~/hooks/use-close";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { lastAppScreen } from "~/lib/app-screen";
 import {
   rememberSettingsSection,
   settingsSectionAt,
@@ -13,6 +15,7 @@ import {
 export function SettingsContainer() {
   const navigate = useNavigate();
   const paused = useSharingPause() !== null;
+  const back = lastAppScreen(useShownSpace().current);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
   });
@@ -24,12 +27,12 @@ export function SettingsContainer() {
   }, [section]);
 
   useClose(() => {
-    void navigate({ to: "/" });
+    void navigate(back);
   });
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row">
-      <SettingsNav />
+      <SettingsNav back={back} />
       <main
         role="region"
         aria-label="Settings"

@@ -13,6 +13,7 @@ import {
   PROJECT_FLOWS_SHOWN,
 } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type { FlowLevel } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowGroupResponseDto } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import type { FlowWatchTarget } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -151,6 +152,25 @@ export class FlowPlaceService {
       this.mcp.projectAt(at),
     ]);
     return { base, uncommitted, skills, servers };
+  }
+
+  public async groupWithoutFlowsOf({
+    level,
+    repoPath,
+    label,
+    heading,
+    base,
+  }: Place): Promise<Omit<FlowGroupResponseDto, "flows">> {
+    return {
+      kind: level,
+      repoPath,
+      label,
+      path: heading,
+      baseRefMissing:
+        base === null &&
+        repoPath !== null &&
+        (await this.repos.isBaseMissing({ root: repoPath })),
+    };
   }
 
   public async all(): Promise<Place[]> {

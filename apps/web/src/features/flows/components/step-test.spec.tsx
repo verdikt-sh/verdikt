@@ -22,7 +22,7 @@ import {
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
@@ -449,6 +449,34 @@ it("runs a script step from its panel, then shows its live log and what it sent"
   expect(within(card).getByLabelText("What was sent")).toHaveTextContent(
     "sent 1 message to #eng-ship",
   );
+  expect(
+    within(card).queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
+});
+
+it("folds a long value of what was sent behind Show more", async () => {
+  const text = "Merged the login fix.\nNext, the release notes.";
+  host.stepTest.mockResolvedValue({
+    ...PASSED,
+    outputs: [{ key: "summary", value: text }],
+  });
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+  height.mockReturnValue(300);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  const card = await openTest();
+  const sent = await within(card).findByLabelText("What was sent");
+  const more = within(sent).getByRole("button", { name: "Show more" });
+  const value = within(sent).getByText(/Merged the login fix/u);
+  expect(value).toHaveClass("line-clamp-6");
+
+  await userEvent.click(more);
+  expect(value).not.toHaveClass("line-clamp-6");
+  await userEvent.click(
+    within(sent).getByRole("button", { name: "Show less" }),
+  );
+  expect(value).toHaveClass("line-clamp-6");
 });
 
 it("offers Test on a script step only", async () => {

@@ -28,6 +28,12 @@ export class FlowStepTurnOffService {
     );
   }
 
+  public async cuts(run: FlowRunAggregate, seq: number): Promise<boolean> {
+    return run.path().snapshotStep(seq)?.kind === "script"
+      ? run.interruptAt(seq, this.clock.now())
+      : this.interrupts(run, seq);
+  }
+
   public async playsVariant(
     run: FlowRunAggregate,
     seq: number,

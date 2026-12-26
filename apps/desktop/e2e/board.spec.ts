@@ -14,6 +14,7 @@ import {
   selectedTaskRows,
 } from "./board-screen.js";
 import { withApp } from "./launch-app.js";
+import { pressWithCommand } from "./new-task-screen.js";
 import {
   commentComposer,
   fullPageButton,
@@ -93,6 +94,30 @@ test("the Board opens from the sidebar with my column first, then a column per c
       boardColumns(page).nth(1).getByRole("link").first(),
     ).toHaveAttribute("href", /\/board\/tasks\/[0-9a-f-]{36}$/u);
   });
+});
+
+test("leaving Settings goes back to the Board or to the colleague's task it was opened from", async () => {
+  const server = scripted();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await openBoard(page);
+      await pressWithCommand(app, ",");
+      await page.getByRole("link", { name: "Shortcuts" }).click();
+      await page.keyboard.press("Escape");
+      await expect(boardColumns(page).first()).toBeVisible();
+
+      await openColleagueTask(page);
+      const task = page.url();
+      await pressWithCommand(app, ",");
+      await page.getByRole("link", { name: "About" }).click();
+      await page.getByRole("link", { name: "Back to app" }).click();
+      await expect(page).toHaveURL(task);
+      await expect(memberTask(page)).toBeVisible();
+    },
+    { env: { ...server.env, ...FAKE_TEAM } },
+  );
 });
 
 test("the Board says no task is there yet while nobody in the organization has one", async () => {

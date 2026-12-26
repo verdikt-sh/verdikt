@@ -21,6 +21,7 @@ function groupOf({
     repoPath,
     label: "",
     path: "",
+    baseRefMissing: false,
     flows: [{ name } as FlowEntry],
   };
 }

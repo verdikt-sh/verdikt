@@ -278,6 +278,7 @@ const PLATFORM_FLOWS: FlowGroups = {
       repoPath: "/code/platform",
       label: "platform",
       path: ".verdikt/flows",
+      baseRefMissing: false,
       flows: [
         {
           id: "project:/code/platform:ship",
@@ -555,12 +556,16 @@ it("offers a copy of the flows of the chosen place alone, and none where there i
   await user.keyboard("{Escape}");
 
   await user.click(screen.getByRole("button", { name: /^Personal/u }));
-  expect(
-    screen.queryByRole("button", { name: "Copy of a flow" }),
-  ).not.toBeInTheDocument();
+  for (const gone of ["Start from", "Empty", "Copy of a flow"]) {
+    expect(screen.queryByText(gone)).not.toBeInTheDocument();
+  }
   expect(
     screen.queryByRole("combobox", { name: "Flow to copy" }),
   ).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Name" })).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: /^A repository/u }));
+  expect(screen.getByText("Start from")).toBeVisible();
 });
 
 it("sends with the shortcut even while a menu has the focus", async () => {
