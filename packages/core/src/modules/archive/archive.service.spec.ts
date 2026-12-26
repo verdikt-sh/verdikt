@@ -1377,6 +1377,7 @@ describe("ArchiveService, on a task whose flow runs", () => {
     const flows = bed.module.get(FlowService);
     const sessions = bed.module.get(SessionService);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1430,6 +1431,7 @@ describe("ArchiveService, on a task whose flow runs", () => {
     const copied = vi.spyOn(bed.git, "snapshot");
     const written = vi.spyOn(bed.git, "writeTree");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

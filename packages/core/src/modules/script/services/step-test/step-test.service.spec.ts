@@ -323,6 +323,7 @@ describe("StepTestService", () => {
     await trusted();
     await kept();
     await createFlowTask(bed, {
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/ship",

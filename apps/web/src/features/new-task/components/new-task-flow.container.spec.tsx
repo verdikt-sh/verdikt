@@ -69,12 +69,14 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -324,7 +326,10 @@ function openNewTask({
     queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
   }
   if (localDetail !== null) {
-    queryClient.setQueryData(flowQuery(SHIP_ID, "local").queryKey, localDetail);
+    queryClient.setQueryData(
+      flowQuery(SHIP_ID, { from: "local" }).queryKey,
+      localDetail,
+    );
   }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, {

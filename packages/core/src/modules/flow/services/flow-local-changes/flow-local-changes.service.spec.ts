@@ -101,7 +101,7 @@ describe("the local changes of a flow, in a real repo", () => {
 
   async function listed(): Promise<LocalFileResponseDto[]> {
     const flow = await bed.queries.execute(
-      new GetFlowQuery({ id, from: "base" }),
+      new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
     );
     return flow?.localChanges?.files ?? [];
   }
@@ -610,7 +610,9 @@ describe("the local changes of a flow, in a real repo", () => {
   it("says nothing changed of a script git could not read at the base ref, and never deletes it", async () => {
     await put(RUN, "echo mine\n");
     await put(REVIEW, "---\nname: review\n---\nReview twice.\n");
-    await bed.queries.execute(new GetFlowQuery({ id, from: "base" }));
+    await bed.queries.execute(
+      new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
+    );
     gitRefuses("ls-tree");
     await put("scripts/other.sh", "echo other\n");
     await put(SHIP, `${BASE[SHIP]}  - run: ./scripts/other.sh\n`);

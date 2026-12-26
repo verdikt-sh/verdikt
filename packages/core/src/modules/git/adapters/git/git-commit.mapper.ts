@@ -1,6 +1,8 @@
 import type {
   GitChange,
   GitChangeKind,
+  GitConflictFile,
+  GitConflictKind,
   GitMerge,
 } from "@repo/core/modules/git/adapters/git/git.port";
 
@@ -14,6 +16,16 @@ const KINDS: Readonly<Record<string, GitChangeKind>> = {
 const CONFLICT_EXIT = 1;
 const SIDE_NAME = /~[0-9a-f]{40,64}(?:_\d+)?$/u;
 const NESTED_REPOSITORY = "160000 ";
+const OUR_STAGE = "2";
+const THEIR_STAGE = "3";
+const CONFLICT_TYPE = "CONFLICT";
+const BINARY_TYPE = "CONFLICT (binary)";
+const DELETED_TYPE = "CONFLICT (modify/delete)";
+const SIMPLE_TYPES: ReadonlySet<string> = new Set([
+  "CONFLICT (contents)",
+  BINARY_TYPE,
+  DELETED_TYPE,
+]);
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -92,6 +104,73 @@ export function changesOf({
   return changes;
 }
 
+interface MergeMessage {
+  paths: string[];
+  type: string;
+}
+
+function messagesOf(fields: readonly string[]): MergeMessage[] {
+  const messages: MergeMessage[] = [];
+  for (let at = 0; at < fields.length;) {
+    const count = countOf(fields[at] ?? "");
+    if (count === null) {
+      break;
+    }
+    const paths = fields.slice(at + 1, at + 1 + count);
+    messages.push({ paths, type: fields[at + 1 + count] ?? "" });
+    at += count + 3;
+  }
+  return messages.filter(({ type }) => type.startsWith(CONFLICT_TYPE));
+}
+
+function kindOf(types: ReadonlySet<string>): GitConflictKind {
+  if (types.size === 0 || [...types].some((type) => !SIMPLE_TYPES.has(type))) {
+    return "tangled";
+  }
+  if (types.has(DELETED_TYPE)) {
+    return "deleted";
+  }
+  return types.has(BINARY_TYPE) ? "binary" : "content";
+}
+
+function stagesOf(entries: readonly string[]): Map<string, Set<string>> {
+  const stages = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    const tab = entry.indexOf("\t");
+    const path = entry.slice(tab + 1);
+    const known = stages.get(path) ?? new Set<string>();
+    known.add(entry.slice(tab - 1, tab));
+    if (entry.startsWith(NESTED_REPOSITORY)) {
+      known.add(NESTED_REPOSITORY);
+    }
+    stages.set(path, known);
+  }
+  return stages;
+}
+
+function conflictFilesOf(
+  stages: ReadonlyMap<string, ReadonlySet<string>>,
+  messages: readonly MergeMessage[],
+): GitConflictFile[] {
+  const paths = new Set([
+    ...stages.keys(),
+    ...messages.flatMap((message) => message.paths),
+  ]);
+  return [...paths].toSorted().map((path) => {
+    const held = stages.get(path) ?? new Set<string>();
+    const types = messages
+      .filter((message) => message.paths.includes(path))
+      .map(({ type }) => type);
+    return {
+      path,
+      name: path.replace(SIDE_NAME, ""),
+      kind: held.has(NESTED_REPOSITORY) ? "tangled" : kindOf(new Set(types)),
+      ours: held.has(OUR_STAGE),
+      theirs: held.has(THEIR_STAGE),
+    };
+  });
+}
+
 export function mergeOf({
   code,
   output,
@@ -107,10 +186,19 @@ export function mergeOf({
     return { kind: "failed" };
   }
   const end = rest.indexOf("");
-  const paths = end === -1 ? rest : rest.slice(0, end);
   if (!/^[0-9a-f]+$/u.test(tree)) {
     return { kind: "failed" };
   }
-  const named = paths.flatMap((path) => [path, path.replace(SIDE_NAME, "")]);
-  return { kind: "conflict", paths: [...new Set(named)].toSorted(), tree };
+  const stages = stagesOf(end === -1 ? rest : rest.slice(0, end));
+  const messages = messagesOf(end === -1 ? [] : rest.slice(end + 1));
+  const named = [...stages.keys()].flatMap((path) => [
+    path,
+    path.replace(SIDE_NAME, ""),
+  ]);
+  return {
+    kind: "conflict",
+    paths: [...new Set(named)].toSorted(),
+    files: conflictFilesOf(stages, messages),
+    tree,
+  };
 }

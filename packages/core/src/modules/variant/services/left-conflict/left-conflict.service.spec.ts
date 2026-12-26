@@ -1,11 +1,15 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
+import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
 import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
 import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
+  leaveLaneOutOf,
+  recoverRunOf,
   restartRunOf,
   seedNextRun,
   storedRunOf,
@@ -41,6 +45,7 @@ type FlowRun = Awaited<ReturnType<typeof storedRunOf>>;
 const LEFT = {
   seq: 4,
   paths: ["app.ts"],
+  unmarked: [],
   lanes: [],
   place: null,
   playedSince: false,
@@ -51,6 +56,18 @@ const BEFORE = {
   "old.ts": "old\n",
   "notes.md": "notes\n",
 };
+
+const WRITES: Record<string, string | null>[] = [
+  { "app.ts": "api\n", "api.ts": "api\n", "old.ts": null },
+  { "app.ts": "web\n" },
+  { "app.ts": "docs\n", "docs.md": "docs\n" },
+];
+
+const DELETED: Record<string, string | null>[] = [
+  { "app.ts": null, "api.ts": "api\n" },
+  { "app.ts": "web\n" },
+  { "docs.md": "docs\n" },
+];
 
 describe("LeftConflictService", () => {
   let bed: FlowBed;
@@ -93,6 +110,7 @@ describe("LeftConflictService", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await bed.module.close();
   });
 
@@ -102,14 +120,9 @@ describe("LeftConflictService", () => {
 
   async function partsEnd(
     runId: string,
-    seqs: readonly number[],
+    writes: readonly Record<string, string | null>[] = WRITES,
   ): Promise<void> {
-    const writes: Record<string, string | null>[] = [
-      { "app.ts": "api\n", "api.ts": "api\n", "old.ts": null },
-      { "app.ts": "web\n" },
-      { "app.ts": "docs\n", "docs.md": "docs\n" },
-    ];
-    for (const [index, seq] of seqs.entries()) {
+    for (const [index, seq] of [1, 2, 3].entries()) {
       const lane = await bed.module
         .get(WorktreeService)
         .laneAt({ taskId: TASK_ID, runId, seq });
@@ -149,6 +162,7 @@ describe("LeftConflictService", () => {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/parts",
@@ -171,7 +185,7 @@ describe("LeftConflictService", () => {
 
   async function inConflict(): Promise<string> {
     const runId = await atTheMerge();
-    await partsEnd(runId, [1, 2, 3]);
+    await partsEnd(runId);
     await conflictOpen(runId);
     return runId;
   }
@@ -313,7 +327,7 @@ describe("LeftConflictService", () => {
     vi.spyOn(bed.git, "setRef").mockImplementation((input) =>
       input.ref.includes(".wrote-") ? Promise.resolve(false) : set(input),
     );
-    await partsEnd(runId, [1, 2, 3]);
+    await partsEnd(runId);
 
     await vi.waitFor(async () => {
       expect(
@@ -386,7 +400,7 @@ describe("LeftConflictService", () => {
       await goesOn.promise;
       return done;
     });
-    await partsEnd(runId, [1, 2, 3]);
+    await partsEnd(runId);
     await written.promise;
     await stopRunOf(bed.module, runId);
     goesOn.resolve();
@@ -489,6 +503,205 @@ describe("LeftConflictService", () => {
       ]);
     },
   );
+
+  async function awaitingAChoice(writes = DELETED): Promise<string> {
+    const runId = await atTheMerge();
+    await partsEnd(runId, writes);
+    await vi.waitFor(async () => {
+      const run = await storedRunOf(bed.module, runId);
+      expect(run.stepAt(5)).toMatchObject({
+        status: "waiting",
+        merge: { failure: "choice" },
+      });
+    });
+    return runId;
+  }
+
+  function choose(
+    runId: string,
+    asked: { path?: string; version: "before" | "lane" | "as-is" },
+  ) {
+    return bed.commands.execute(
+      new ChooseVersionCommand({
+        runId,
+        seq: 4,
+        lane: "web",
+        path: "app.ts",
+        ...asked,
+      }),
+    );
+  }
+
+  async function ships(runId: string): Promise<void> {
+    await vi.waitFor(async () => {
+      const run = await storedRunOf(bed.module, runId);
+      expect(run.currentStep()?.stepId).toBe("ship");
+    });
+  }
+
+  it.each([
+    { version: "before", text: undefined },
+    { version: "lane", text: "web\n" },
+  ] as const)(
+    "opens no session for a file one part deleted and another changed, says once that it waits, and goes on with the next part when the $version version is chosen",
+    async ({ version, text }) => {
+      const suspended: string[] = [];
+      bed.module
+        .get(EventBus)
+        .pipe(ofType(FlowStepSuspendedEvent))
+        .subscribe(({ props }) => suspended.push(props.text));
+
+      const runId = await awaitingAChoice();
+
+      const run = await storedRunOf(bed.module, runId);
+      expect(run.status).toBe("waiting");
+      expect(run.stepAt(5)?.sessionId).toBeNull();
+      expect(suspended).toEqual([expect.stringContaining("app.ts")]);
+
+      await expect(choose(runId, { version })).resolves.toBe("chosen");
+
+      await ships(runId);
+      expect(files().get("app.ts")).toBe(text);
+      expect(files().get("docs.md")).toBe("docs\n");
+      const merge = (await storedRunOf(bed.module, runId)).stepAt(4)?.merge;
+      expect(merge?.checked[1]).toMatchObject({
+        lane: "web",
+        outcome: "merged",
+        conflict: { unmarked: [{ path: "app.ts", chosen: version }] },
+      });
+    },
+  );
+
+  it("still waits for the choice once the app starts again, with the files already chosen still chosen", async () => {
+    const runId = await awaitingAChoice([
+      { "app.ts": null, "old.ts": null },
+      { "app.ts": "web\n", "old.ts": "web\n" },
+      {},
+    ]);
+    await expect(choose(runId, { version: "lane" })).resolves.toBe("chosen");
+    const before = await storedRunOf(bed.module, runId);
+
+    await recoverRunOf(bed.module, runId);
+
+    const after = await storedRunOf(bed.module, runId);
+    expect(after.status).toBe("waiting");
+    expect(after.version).toBe(before.version);
+    expect(after.stepAt(4)?.merge?.checked[1]).toMatchObject({
+      unmarked: [
+        { path: "app.ts", chosen: "lane" },
+        { path: "old.ts", chosen: null },
+      ],
+    });
+    await expect(
+      choose(runId, { path: "old.ts", version: "before" }),
+    ).resolves.toBe("chosen");
+    await ships(runId);
+    expect(files().get("app.ts")).toBe("web\n");
+    expect(files().has("old.ts")).toBe(false);
+  });
+
+  it("refuses a choice sent twice or for a merge that is over, and writes nothing", async () => {
+    const runId = await awaitingAChoice();
+
+    const answers = await Promise.all([
+      choose(runId, { version: "lane" }),
+      choose(runId, { version: "before" }),
+    ]);
+
+    expect(answers).toEqual(["chosen", "refused"]);
+    await ships(runId);
+    expect(files().get("app.ts")).toBe("web\n");
+    await expect(choose(runId, { version: "before" })).resolves.toBe("refused");
+    expect(files().get("app.ts")).toBe("web\n");
+  });
+
+  it("writes nothing and still waits when git refuses the version chosen", async () => {
+    const runId = await awaitingAChoice();
+    const refused = vi.spyOn(bed.git, "takePaths").mockResolvedValue(null);
+
+    await expect(choose(runId, { version: "before" })).resolves.toBe("failed");
+
+    expect(files().get("app.ts")).toBe("web\n");
+    refused.mockRestore();
+    await expect(choose(runId, { version: "before" })).resolves.toBe("chosen");
+    await ships(runId);
+  });
+
+  it("asks again before it replaces a file changed by hand while it waited", async () => {
+    const runId = await awaitingAChoice();
+    files().set("app.ts", "by hand\n");
+
+    await expect(choose(runId, { version: "before" })).resolves.toBe("edited");
+
+    expect(files().get("app.ts")).toBe("by hand\n");
+    const merge = (await storedRunOf(bed.module, runId)).stepAt(4)?.merge;
+    expect(merge?.checked[1]).toMatchObject({
+      unmarked: [{ edited: true, chosen: null }],
+    });
+    await expect(choose(runId, { version: "as-is" })).resolves.toBe("chosen");
+    await ships(runId);
+    expect(files().get("app.ts")).toBe("by hand\n");
+  });
+
+  it("gives the files back as they were before the part once it is left out", async () => {
+    const runId = await awaitingAChoice();
+
+    await expect(
+      leaveLaneOutOf(bed.module, { runId, seq: 4, lane: "web" }),
+    ).resolves.toBe(true);
+
+    await ships(runId);
+    expect(files().has("app.ts")).toBe(false);
+    await expect(choose(runId, { version: "lane" })).resolves.toBe("refused");
+  });
+
+  it("names a file nobody chose a version of once the run is stopped, and puts the files back", async () => {
+    const runId = await awaitingAChoice();
+    await stopRunOf(bed.module, runId);
+
+    await expect(said()).resolves.toStrictEqual({
+      files: ["app.ts"],
+      restorable: true,
+    });
+    await expect(choose(runId, { version: "lane" })).resolves.toBe("refused");
+    await expect(putBack()).resolves.toMatchObject({ outcome: "put-back" });
+
+    expect(Object.fromEntries(files())).toStrictEqual(BEFORE);
+    await expect(said()).resolves.toBeNull();
+  });
+
+  it("waits for the choice once the agent resolved the text, whatever it did to the other file", async () => {
+    const runId = await atTheMerge();
+    await partsEnd(runId, [
+      { "app.ts": "api\n", "old.ts": null },
+      { "app.ts": "web\n", "old.ts": "web\n" },
+      {},
+    ]);
+    await conflictOpen(runId);
+    await expect(
+      choose(runId, { path: "old.ts", version: "lane" }),
+    ).resolves.toBe("refused");
+    files().set("app.ts", "both\n");
+    files().delete("old.ts");
+    const { sessionId } =
+      (await storedRunOf(bed.module, runId)).stepAt(5) ?? {};
+
+    await flows.next({ sessionId: sessionId ?? "", fromStep: 5 });
+
+    await vi.waitFor(async () => {
+      const run = await storedRunOf(bed.module, runId);
+      expect(run.stepAt(5)).toMatchObject({
+        status: "waiting",
+        merge: { failure: "choice" },
+      });
+    });
+    await expect(
+      choose(runId, { path: "old.ts", version: "lane" }),
+    ).resolves.toBe("chosen");
+    await ships(runId);
+    expect(files().get("app.ts")).toBe("both\n");
+    expect(files().get("old.ts")).toBe("web\n");
+  });
 
   it("says nothing once the task's worktree was removed, as an archive does", async () => {
     await stopped();

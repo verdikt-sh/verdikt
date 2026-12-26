@@ -1,5 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readlink,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,11 +25,13 @@ import {
   FlowService,
   type VariantPlace,
   type VariantStep,
+  type VersionWritten,
 } from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import { LeftConflictService } from "@repo/core/modules/variant/services/left-conflict/left-conflict.service";
+import { MergeChoiceService } from "@repo/core/modules/variant/services/merge-choice/merge-choice.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -274,6 +287,8 @@ describe("LaneMergeService", () => {
           outcome: "conflict",
           paths: ["app.ts"],
           hunks: 1,
+          marked: ["app.ts"],
+          unmarked: [],
           before: expect.any(String),
         },
       ],
@@ -298,7 +313,12 @@ describe("LaneMergeService", () => {
         {
           lane: "brief",
           outcome: "merged",
-          conflict: { paths: ["app.ts"], hunks: 1 },
+          conflict: {
+            paths: ["app.ts"],
+            hunks: 1,
+            marked: ["app.ts"],
+            unmarked: [],
+          },
         },
       ],
       commit: expect.any(String),
@@ -756,7 +776,10 @@ describe("LaneMergeService, on this device's git and disk", () => {
     await rm(top, { recursive: true, force: true });
   });
 
-  async function lanesSetAside(writes: Record<string, string>[]) {
+  async function lanesSetAside(
+    writes: Record<string, string | Uint8Array | null>[],
+    inLanes: (paths: string[]) => Promise<void> = () => Promise.resolve(),
+  ) {
     const flows = bed.module.get(FlowService);
     const ready = vi.spyOn(flows, "variantsReady").mockResolvedValue(true);
     const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
@@ -779,11 +802,15 @@ describe("LaneMergeService, on this device's git and disk", () => {
     const outcome = ready.mock.calls[0]?.[0].outcome;
     const start = outcome?.kind === "lanes" ? outcome.commit : "";
     const lanes = await worktrees.lanesOfTask(TASK_ID);
+    expect(outcome).toMatchObject({ kind: "lanes" });
+    expect(lanes).toHaveLength(places.length);
     for (const [index, files] of writes.entries()) {
       for (const [path, text] of Object.entries(files)) {
-        await writeFile(join(lanes[index]?.path ?? "", path), text);
+        const file = join(lanes[index]?.path ?? "", path);
+        await (text === null ? rm(file) : writeFile(file, text));
       }
     }
+    await inLanes(lanes.map((lane) => lane.path));
     bed.events.publish(
       new FlowLanesEndedEvent({
         runId: RUN_ID,
@@ -879,6 +906,7 @@ describe("LaneMergeService, on this device's git and disk", () => {
         latest: true,
         seq: 4,
         paths: ["app.ts"],
+        unmarked: [],
         lanes: ["careful", "terse"],
         place: CAREFUL,
         playedSince: false,
@@ -963,6 +991,400 @@ describe("LaneMergeService, on this device's git and disk", () => {
     expect(await readFile(join(taskPath, "app.ts"), "utf8")).toBe(
       "careful\nterse\n",
     );
+  });
+
+  async function mergedThenChecked(
+    writes: Record<string, string | Uint8Array | null>[],
+    meanwhile: () => Promise<void> = () => Promise.resolve(),
+  ) {
+    const { merged, request, worktrees } = await lanesSetAside(writes);
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+    const first = merged.mock.calls[0]?.[0].outcome ?? GIT_FAILED;
+    await meanwhile();
+    bed.events.publish(
+      new FlowMergeCheckEvent({
+        ...request,
+        report: first,
+        lane: "terse",
+        leaves: false,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(2);
+    });
+    return {
+      first,
+      after: merged.mock.calls[1]?.[0].outcome ?? GIT_FAILED,
+      worktrees,
+    };
+  }
+
+  const LOGO = Uint8Array.of(0, 1, 2, 255);
+  const CAREFUL_LOGO = Uint8Array.of(0, 9, 9, 255);
+  const TERSE_LOGO = Uint8Array.of(0, 7, 7, 255);
+
+  it.each([
+    {
+      name: "the first part deletes a file the second changes",
+      writes: [{ "app.ts": null }, { "app.ts": "terse\n" }],
+      path: "app.ts",
+      versions: { before: "deleted", lane: "changed" },
+    },
+    {
+      name: "the first part changes a file the second deletes",
+      writes: [{ "app.ts": "careful\n" }, { "app.ts": null }],
+      path: "app.ts",
+      versions: { before: "changed", lane: "deleted" },
+    },
+    {
+      name: "both parts change a binary file",
+      writes: [{ "logo.png": CAREFUL_LOGO }, { "logo.png": TERSE_LOGO }],
+      path: "logo.png",
+      versions: { before: "changed", lane: "changed" },
+    },
+    {
+      name: "the first part deletes a binary file the second changes",
+      writes: [{ "logo.png": null }, { "logo.png": TERSE_LOGO }],
+      path: "logo.png",
+      versions: { before: "deleted", lane: "changed" },
+    },
+  ])("keeps the conflict when $name", async ({ writes, path, versions }) => {
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+
+    const { first, after, worktrees } = await mergedThenChecked(writes);
+
+    for (const report of [first, after]) {
+      expect(report).toMatchObject({
+        checked: [
+          { lane: "careful", outcome: "merged" },
+          {
+            lane: "terse",
+            outcome: "conflict",
+            paths: [path],
+            hunks: 0,
+            unmarked: [
+              {
+                path,
+                names: [path],
+                versions,
+                from: { kind: "lane", lane: "careful" },
+                edited: false,
+                chosen: null,
+              },
+            ],
+          },
+        ],
+        commit: null,
+        failure: null,
+      });
+    }
+    expect(await worktrees.lanesOfTask(TASK_ID)).toHaveLength(2);
+  });
+
+  it("keeps the conflict of a binary file once the text beside it is resolved", async () => {
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+
+    const { first, after } = await mergedThenChecked(
+      [
+        { "app.ts": "careful\n", "logo.png": CAREFUL_LOGO },
+        { "app.ts": "terse\n", "logo.png": TERSE_LOGO },
+      ],
+      () => writeFile(join(taskPath, "app.ts"), "careful\nterse\n"),
+    );
+
+    expect(first.checked[1]).toMatchObject({
+      hunks: 1,
+      marked: ["app.ts"],
+      unmarked: [{ path: "logo.png", chosen: null }],
+    });
+    expect(after.checked[1]).toMatchObject({
+      outcome: "conflict",
+      hunks: 0,
+      unmarked: [{ path: "logo.png", edited: false, chosen: null }],
+    });
+  });
+
+  it("keeps the conflict of a text file too big to be read for markers", async () => {
+    const big = "x"
+      .repeat(1023)
+      .concat("\n")
+      .repeat(17 * 1024);
+    await writeFile(join(taskPath, "data.txt"), `start\n${big}`);
+
+    const { after } = await mergedThenChecked([
+      { "data.txt": `careful\n${big}` },
+      { "data.txt": `terse\n${big}` },
+    ]);
+
+    expect(after.checked[1]).toMatchObject({
+      outcome: "conflict",
+      unmarked: [
+        { path: "data.txt", versions: { before: "changed", lane: "changed" } },
+      ],
+    });
+  });
+
+  async function choosing(
+    writes: Record<string, string | Uint8Array | null>[],
+  ) {
+    const { merged, request } = await lanesSetAside(writes);
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+    const report = merged.mock.calls[0]?.[0].outcome ?? GIT_FAILED;
+    const lane = report.checked[1];
+    const conflicts = lane?.outcome === "conflict" ? (lane.unmarked ?? []) : [];
+    const before = lane?.outcome === "conflict" ? lane.before : "";
+    const written: VersionWritten[] = [];
+    const flows = bed.module.get(FlowService);
+    return {
+      conflicts,
+      choose: async (
+        version: "before" | "lane" | "as-is",
+        { edited = false, path = conflicts[0]?.path } = {},
+      ): Promise<VersionWritten | undefined> => {
+        const conflict = conflicts.find((one) => one.path === path);
+        if (conflict === undefined) {
+          throw new Error("nothing to choose");
+        }
+        vi.spyOn(flows, "chooseVersion").mockImplementation(
+          async (_, write) => {
+            const place = CAREFUL;
+            const choice = {
+              taskId: TASK_ID,
+              seq: 4,
+              place,
+              lane: "terse",
+              before,
+              conflict: { ...conflict, edited },
+            };
+            written.push(await write(choice));
+            return "chosen";
+          },
+        );
+        await bed.module.get(MergeChoiceService).choose({
+          runId: RUN_ID,
+          seq: 4,
+          lane: "terse",
+          path: conflict.path,
+          version,
+        });
+        return written.at(-1);
+      },
+    };
+  }
+
+  it.each([
+    { version: "before", logo: CAREFUL_LOGO },
+    { version: "lane", logo: TERSE_LOGO },
+  ] as const)(
+    "writes the $version version of a binary file to the bit, and touches nothing else",
+    async ({ version, logo }) => {
+      await writeFile(join(taskPath, "logo.png"), LOGO);
+      const { choose } = await choosing([
+        { "logo.png": CAREFUL_LOGO },
+        { "logo.png": TERSE_LOGO },
+      ]);
+      await writeFile(join(taskPath, "notes.md"), "mine\n");
+
+      expect(await choose(version)).toBe("written");
+
+      const read = await readFile(join(taskPath, "logo.png"));
+      expect([...read]).toEqual([...logo]);
+      expect(await readFile(join(taskPath, "notes.md"), "utf8")).toBe("mine\n");
+      expect(await choose(version)).toBe("written");
+    },
+  );
+
+  it("deletes the file, or brings it back, as chosen", async () => {
+    const { choose } = await choosing([
+      { "app.ts": null },
+      { "app.ts": "terse\n" },
+    ]);
+
+    expect(await choose("before")).toBe("written");
+    await expect(readFile(join(taskPath, "app.ts"))).rejects.toThrow("ENOENT");
+
+    expect(await choose("lane")).toBe("written");
+    expect(await readFile(join(taskPath, "app.ts"), "utf8")).toBe("terse\n");
+  });
+
+  it("keeps the mode of a file and the target of a link", async () => {
+    await symlink("start", join(taskPath, "current"));
+    const { merged, request } = await lanesSetAside([{}, {}], async (lanes) => {
+      for (const [index, target] of ["careful", "terse"].entries()) {
+        const lane = lanes[index] ?? "";
+        await rm(join(lane, "current"));
+        await symlink(target, join(lane, "current"));
+      }
+      await rm(join(lanes[0] ?? "", "app.ts"));
+      await writeFile(join(lanes[1] ?? "", "app.ts"), "terse\n");
+      await chmod(join(lanes[1] ?? "", "app.ts"), 0o755);
+    });
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+    const lane = merged.mock.calls[0]?.[0].outcome.checked[1];
+    if (lane?.outcome !== "conflict") {
+      throw new Error("no conflict");
+    }
+    expect(lane.unmarked?.map(({ path }) => path)).toEqual([
+      "app.ts",
+      "current",
+    ]);
+    const flows = bed.module.get(FlowService);
+    for (const conflict of lane.unmarked ?? []) {
+      vi.spyOn(flows, "chooseVersion").mockImplementation(async (_, write) => {
+        const at = { taskId: TASK_ID, seq: 4, place: CAREFUL, lane: "terse" };
+        expect(await write({ ...at, before: lane.before, conflict })).toBe(
+          "written",
+        );
+        return "chosen";
+      });
+      await bed.module.get(MergeChoiceService).choose({
+        runId: RUN_ID,
+        seq: 4,
+        lane: "terse",
+        path: conflict.path,
+        version: "lane",
+      });
+    }
+
+    expect(await readlink(join(taskPath, "current"))).toBe("terse");
+    const { mode } = await stat(join(taskPath, "app.ts"));
+    expect(mode % 0o1000).toBe(0o755);
+  });
+
+  it("writes nothing over a file changed by hand until its version is chosen again", async () => {
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+    const { choose } = await choosing([
+      { "logo.png": CAREFUL_LOGO },
+      { "logo.png": TERSE_LOGO },
+    ]);
+    await writeFile(join(taskPath, "logo.png"), "by hand");
+
+    expect(await choose("lane")).toBe("edited");
+    expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
+
+    expect(await choose("as-is", { edited: true })).toBe("written");
+    expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
+
+    expect(await choose("lane", { edited: true })).toBe("written");
+    const read = await readFile(join(taskPath, "logo.png"));
+    expect([...read]).toEqual([...TERSE_LOGO]);
+  });
+
+  async function twoFilesToChoose() {
+    await writeFile(join(taskPath, "icon.png"), LOGO);
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+    return choosing([
+      { "icon.png": CAREFUL_LOGO, "logo.png": CAREFUL_LOGO },
+      { "icon.png": TERSE_LOGO, "logo.png": TERSE_LOGO },
+    ]);
+  }
+
+  it("still sees a file changed by hand once the version of another file was chosen", async () => {
+    const { choose } = await twoFilesToChoose();
+    await writeFile(join(taskPath, "logo.png"), "by hand");
+
+    expect(await choose("lane", { path: "icon.png" })).toBe("written");
+
+    expect(await choose("lane", { path: "logo.png" })).toBe("edited");
+    expect(await readFile(join(taskPath, "logo.png"), "utf8")).toBe("by hand");
+  });
+
+  it("notes nothing of a chosen version git could not write", async () => {
+    const { choose } = await twoFilesToChoose();
+    const noted = git(root, "for-each-ref", "refs/verdikt");
+    const failing = vi
+      .spyOn(bed.module.get(GitService), "writeTree")
+      .mockResolvedValue(false);
+
+    expect(await choose("lane", { path: "icon.png" })).toBe("failed");
+
+    failing.mockRestore();
+    expect(noted).not.toBe("");
+    expect(git(root, "for-each-ref", "refs/verdikt")).toBe(noted);
+  });
+
+  it("asks for one choice over a file that takes the place of a folder another part changed", async () => {
+    await mkdir(join(taskPath, "docs"));
+    await writeFile(join(taskPath, "docs", "plan.md"), "plan\n");
+    const { merged, request } = await lanesSetAside([{}, {}], async (lanes) => {
+      const [first = "", second = ""] = lanes;
+      await rm(join(first, "docs"), { recursive: true });
+      await writeFile(join(first, "docs"), "one file\n");
+      await writeFile(join(second, "docs", "plan.md"), "terse\n");
+    });
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+
+    expect(merged.mock.calls[0]?.[0].outcome.checked[1]).toMatchObject({
+      outcome: "conflict",
+      unmarked: [
+        { names: ["docs", "docs/plan.md"], versions: null, chosen: null },
+      ],
+    });
+  });
+
+  it("asks for one choice over files renamed apart, with no version to give", async () => {
+    const text = "one\ntwo\nthree\nfour\n";
+    await writeFile(join(taskPath, "plan.md"), text);
+    const { conflicts } = await choosing([
+      { "plan.md": null, "plan-a.md": text },
+      { "plan.md": null, "plan-b.md": text },
+    ]);
+
+    expect(conflicts).toMatchObject([
+      {
+        names: ["plan-a.md", "plan-b.md", "plan.md"],
+        versions: null,
+        chosen: null,
+      },
+    ]);
+  });
+
+  it("names the task when it is the only one that changed the file before", async () => {
+    await writeFile(join(taskPath, "logo.png"), LOGO);
+    const { merged, request } = await lanesSetAside([
+      { "api.ts": "api\n" },
+      { "logo.png": TERSE_LOGO },
+    ]);
+    await writeFile(join(taskPath, "logo.png"), CAREFUL_LOGO);
+    bed.events.publish(new FlowMergeRequestedEvent(request));
+    await vi.waitFor(() => {
+      expect(merged).toHaveBeenCalledTimes(1);
+    });
+
+    expect(merged.mock.calls[0]?.[0].outcome.checked[1]).toMatchObject({
+      unmarked: [{ path: "logo.png", from: { kind: "task" } }],
+    });
+  });
+
+  it("keeps an ordinary text conflict as it was, with nothing to choose", async () => {
+    const { first, after } = await mergedThenChecked([
+      { "app.ts": "careful\n" },
+      { "app.ts": "terse\n" },
+    ]);
+
+    for (const report of [first, after]) {
+      expect(report.checked[1]).toStrictEqual({
+        lane: "terse",
+        outcome: "conflict",
+        paths: ["app.ts"],
+        hunks: 1,
+        marked: ["app.ts"],
+        unmarked: [],
+        before: expect.any(String),
+      });
+    }
   });
 
   it("merges two parts into the task's files without moving its HEAD, its branch or its index, and leaves no lane worktree behind", async () => {

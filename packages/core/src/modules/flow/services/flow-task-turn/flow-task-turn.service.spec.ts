@@ -93,6 +93,7 @@ describe("a flow step answered on a task that is off", () => {
 
   async function launched(prompt: string): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

@@ -3,7 +3,11 @@ import type { ListSkillsResponseDto } from "@repo/core/modules/skill/queries/lis
 import type { ListSkillsInput, SkillList } from "@repo/sdk";
 
 export function toListSkillsQuery(input: ListSkillsInput): ListSkillsQuery {
-  return new ListSkillsQuery({ repoId: input.repoId });
+  return new ListSkillsQuery({
+    repoId: input.repoId,
+    startRef: input.startRef,
+    taskId: input.taskId,
+  });
 }
 
 export function toSkillList(list: ListSkillsResponseDto): SkillList {

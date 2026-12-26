@@ -479,8 +479,8 @@ export class WorktreeService implements OnApplicationBootstrap {
     this.lanes.tearsDownWith(teardown);
   }
 
-  public async repoIdOf(taskId: string): Promise<string | null> {
-    return (await this.worktrees.getById(taskId))?.repoId ?? null;
+  public startOf(taskId: string): ReturnType<WorktreePlaceService["startOf"]> {
+    return this.places.startOf(taskId);
   }
 
   public placeOf(taskId: string): Promise<WorktreePlace | null> {

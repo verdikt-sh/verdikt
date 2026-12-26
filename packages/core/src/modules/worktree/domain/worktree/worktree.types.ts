@@ -21,6 +21,11 @@ export type NotRemovable =
   | "other-device"
   | "not-a-folder";
 
+export interface WorktreeStart {
+  repoId: string | null;
+  startRef: string | null;
+}
+
 export interface WorktreePlace {
   path: string;
   repoId: string | null;

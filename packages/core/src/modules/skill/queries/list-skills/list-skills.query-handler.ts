@@ -9,7 +9,9 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
 export class ListSkillsQueryHandler implements IQueryHandler<ListSkillsQuery> {
   public constructor(private readonly skills: SkillService) {}
 
-  public async execute(query: ListSkillsQuery): Promise<ListSkillsResponseDto> {
-    return { skills: await this.skills.list(query.props.repoId) };
+  public async execute({
+    props: { repoId, ...start },
+  }: ListSkillsQuery): Promise<ListSkillsResponseDto> {
+    return { skills: await this.skills.list(repoId, start) };
   }
 }

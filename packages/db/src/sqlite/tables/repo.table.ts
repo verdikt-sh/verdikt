@@ -7,6 +7,7 @@ export interface RepoTable {
   created_at: Date;
   updated_at: Date;
   disconnected_at: Date | null;
+  start_ref: string | null;
 }
 
 export const REPO_COLUMNS = {
@@ -16,4 +17,5 @@ export const REPO_COLUMNS = {
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
   disconnected_at: { kind: "timestamp", nullable: true, optional: true },
+  start_ref: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<RepoTable>;

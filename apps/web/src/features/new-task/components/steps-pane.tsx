@@ -10,6 +10,9 @@ import {
 } from "~/features/new-task/components/flow-pane-header";
 import { FlowSteps } from "~/features/new-task/components/flow-steps";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
+import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
+import { flowSearchOf } from "~/lib/flow-search";
+import { AT_DEFAULT } from "~/lib/start-ask";
 
 export function StepsPane({
   known,
@@ -24,6 +27,7 @@ export function StepsPane({
   onFrom: (from: LaunchFrom) => void;
   shown: ShownView;
 }) {
+  const start = useFlowStartAsk(known.id) ?? AT_DEFAULT;
   return (
     <LaunchPane
       label="Steps of the flow"
@@ -33,7 +37,12 @@ export function StepsPane({
           shown={shown}
           runFrom={
             flow !== null && (
-              <RunFrom flow={flow} from={from} onChange={onFrom} />
+              <RunFrom
+                flow={flow}
+                from={from}
+                start={start}
+                onChange={onFrom}
+              />
             )
           }
         />
@@ -42,7 +51,11 @@ export function StepsPane({
         <>
           <RunsWhere onCheckout={known.onCheckout} />
           <Button variant="ghost-muted" size="sm" asChild>
-            <Link to="/flows/$flowId" params={{ flowId: known.id }}>
+            <Link
+              to="/flows/$flowId"
+              params={{ flowId: known.id }}
+              search={flowSearchOf(start)}
+            >
               <span>
                 Open
                 <span className="sr-only @2xl/launch:not-sr-only">

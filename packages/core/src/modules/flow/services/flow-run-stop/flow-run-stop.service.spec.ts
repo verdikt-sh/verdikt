@@ -130,6 +130,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
 
   async function launched(prompt: string): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -208,6 +209,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
 
   function pairMade(): Promise<unknown> {
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

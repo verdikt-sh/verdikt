@@ -110,6 +110,7 @@ describe("StepTerminalService", () => {
 
   async function createTask(prompt = PROMPT): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -375,6 +376,7 @@ describe("StepTerminalService", () => {
 
     const tooled = {
       repoId: bed.repoId,
+      startRef: null,
       taskId: null,
       inputs: null,
       from: "base",

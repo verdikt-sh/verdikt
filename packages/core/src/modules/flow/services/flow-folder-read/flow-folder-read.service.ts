@@ -68,6 +68,7 @@ export interface FlowFolder {
   skills: Skill[];
   servers: McpDeclarations;
   base: RepoBase | null;
+  uncommitted: boolean;
 }
 
 interface FlowSkillsInput {
@@ -115,6 +116,12 @@ export class FlowFolderReadService {
       repoPath: input.repoPath,
       namespace: input.namespace,
     };
+    if (!input.uncommitted && input.base !== null && input.repoPath !== null) {
+      return this.committedAt(input, {
+        root: input.repoPath,
+        base: input.base,
+      });
+    }
     const skills = input.skills.map((skill) => skill.name);
     const [workingTree, atBase] = await Promise.all([
       this.disk.files(input.folder),
@@ -186,6 +193,32 @@ export class FlowFolderReadService {
       locals: await this.checkedOut({ root: input.repoPath, locals, outdated }),
       deleted,
       skillFolders: skillsRun.folders,
+    };
+  }
+
+  private async committedAt(
+    { level, repoPath, namespace, skills, servers }: FlowFolder,
+    { root, base }: { root: string; base: RepoBase },
+  ): Promise<FlowsRead> {
+    const at = { root, commit: base.commit };
+    const files = await this.filesAt(at);
+    if (files === null) {
+      throw new Error("the flows of a branch could not be read");
+    }
+    return {
+      flows: this.resolution.inFolder({
+        level,
+        repoPath,
+        namespace,
+        files,
+        skills: skills.map(({ name }) => name),
+        scripts: await this.scriptsAtBase({ at, files, level }),
+        servers,
+      }),
+      base,
+      locals: NO_LOCALS,
+      deleted: new Set(),
+      skillFolders: [],
     };
   }
 

@@ -1,8 +1,9 @@
-import type { SuggestAnswer } from "@repo/sdk";
+import type { Repo, SuggestAnswer } from "@repo/sdk";
 import { SUGGEST_QUERY_MAX_LENGTH } from "@repo/sdk/task-title";
 import { useEffect, useState } from "react";
 
 import { useSuggestions } from "~/api/flow.queries";
+import { startRefOf } from "~/lib/start-ask";
 
 const QUIET_MS = 250;
 
@@ -12,13 +13,13 @@ type InputSuggestions = {
 };
 
 export function useInputSuggestions({
-  repoId,
+  repo,
   flow,
   input,
   query,
   suggests,
 }: {
-  repoId: string | null;
+  repo: Repo | null;
   flow: string;
   input: string;
   query: string;
@@ -35,9 +36,10 @@ export function useInputSuggestions({
     };
   }, [query]);
   const answer = useSuggestions(
-    suggests && asked && repoId !== null
+    suggests && asked && repo !== null
       ? {
-          repoId,
+          repoId: repo.id,
+          startRef: startRefOf(repo),
           flow,
           input,
           query: resting.slice(0, SUGGEST_QUERY_MAX_LENGTH),

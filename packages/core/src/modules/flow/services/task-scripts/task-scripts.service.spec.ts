@@ -59,6 +59,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
       from,
       inputs: null,
       choices: CHOICES,
+      startRef: null,
       taskId: null,
     };
     const { questions } = await bed.queries.execute(
@@ -68,6 +69,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
       new TrustFlowScriptsCommand({ start, questions }),
     );
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from,
       orgId: null,
@@ -177,6 +179,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
         scripts: { "scripts/ship.sh": content },
       });
       const launch = await bed.module.get(FlowService).expand({
+        startRef: null,
         repoId: bed.repoId,
         prompt: "/ship",
         choices: CHOICES,

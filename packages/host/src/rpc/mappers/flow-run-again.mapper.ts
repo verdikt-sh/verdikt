@@ -19,6 +19,7 @@ export function toGetRunAgainQuery(input: RunAgainPreview): GetRunAgainQuery {
 export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
   return {
     runId: read.runId,
+    taskId: read.taskId,
     flowId: read.flowId,
     flowName: read.flowName,
     number: read.number,

@@ -2,7 +2,10 @@ import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  RepoService,
+  type StartRefAsk,
+} from "@repo/core/modules/repo/repo.service";
 import {
   CLAUDE_PLUGINS_PORT,
   type ClaudePluginsPort,
@@ -111,10 +114,14 @@ export class SkillService {
     });
   }
 
-  public async list(repoId: string): Promise<Skill[]> {
+  public async list(
+    repoId: string,
+    start: StartRefAsk = { startRef: null, taskId: null },
+  ): Promise<Skill[]> {
     const { root } = await this.repos.get(repoId);
+    const ref = await this.repos.startRefOf({ root }, start);
     const [project, personal, organisation] = await Promise.all([
-      this.files.projectAtBase(root),
+      this.files.projectAtStart({ root, ref }),
       this.files.personal(),
       this.files.organisation(),
     ]);

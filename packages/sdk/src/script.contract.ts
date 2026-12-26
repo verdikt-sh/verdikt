@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { startRefSchema } from "./repo.contract.js";
 import { SUGGEST_QUERY_MAX_LENGTH } from "./task-title.js";
 
 export const scriptNameSchema = z.enum(["launch", "teardown"]);
@@ -240,6 +241,7 @@ export const suggestAnswerSchema = z.discriminatedUnion("kind", [
 
 export const suggestInputSchema = z.object({
   repoId: z.uuid(),
+  startRef: startRefSchema,
   flow: z.string().min(1),
   input: z.string().min(1),
   query: z.string().max(SUGGEST_QUERY_MAX_LENGTH),

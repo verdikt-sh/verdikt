@@ -25,7 +25,13 @@ describe("ListSkillsQueryHandler", () => {
     ]);
 
     await expect(
-      bed.queries.execute(new ListSkillsQuery({ repoId: bed.repoId })),
+      bed.queries.execute(
+        new ListSkillsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
+      ),
     ).resolves.toEqual({
       skills: [
         { name: "create-plan", description: "Plan." },
@@ -37,7 +43,11 @@ describe("ListSkillsQueryHandler", () => {
   it("refuses a repo that is gone", async () => {
     await expect(
       bed.queries.execute(
-        new ListSkillsQuery({ repoId: "0190a3c2-7b1e-7c00-8000-0000000000ff" }),
+        new ListSkillsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
+        }),
       ),
     ).rejects.toBeInstanceOf(RepoGoneException);
   });

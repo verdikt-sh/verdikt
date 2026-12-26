@@ -40,6 +40,7 @@ export interface AbAgainView extends AbTarget {
 
 export interface RunAgainView {
   runId: string;
+  taskId: string;
   flowId: string;
   flowName: string;
   number: number;

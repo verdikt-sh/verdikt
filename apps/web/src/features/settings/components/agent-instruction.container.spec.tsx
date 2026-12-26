@@ -80,6 +80,7 @@ const LEDGER_REPO: Repo = {
   name: "ledger",
   firstName: "ledger",
   root: "/code/ledger",
+  startBranch: null,
 };
 
 const REPOS: RepoList = {
@@ -89,6 +90,7 @@ const REPOS: RepoList = {
       name: "northwind-api",
       firstName: "northwind-api",
       root: "/code/northwind-api",
+      startBranch: null,
     },
     LEDGER_REPO,
   ],

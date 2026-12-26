@@ -172,6 +172,7 @@ describe("SubFlowService, through FlowService", () => {
 
   async function launched(prompt = "/ship v2"): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -306,6 +307,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: { token: "s3cret" },
       from: "base",
       orgId: null,
@@ -349,6 +351,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -391,6 +394,7 @@ steps:
       },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -442,6 +446,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1058,6 +1063,38 @@ steps:
     );
   });
 
+  it("holds the parent before its next step when its child run is paused on its last step, until it is resumed", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    const control = bed.module.get(FlowRunControlService);
+    await expect(control.pause(childId)).resolves.toBe(true);
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toMatchObject([
+        { id: parentId, status: "waiting" },
+        { id: childId, status: "success" },
+      ]);
+    });
+    expect(
+      started.filter(({ script }) => script.path === "scripts/check.sh"),
+    ).toHaveLength(1);
+    await expect(control.resume(childId)).resolves.toBeNull();
+
+    await control.resume(parentId);
+
+    await expect(scriptStarted("scripts/check.sh", 2)).resolves.toMatchObject({
+      runId: parentId,
+      seq: 2,
+    });
+  });
+
   it("catches up on restart: a parent waiting on a finished child goes on, and one whose child is gone starts it again", async () => {
     const parentId = await launched();
     const childId = await onChild(parentId);
@@ -1100,6 +1137,7 @@ steps:
 
   it("fails the flow: step, and leaves the parent waiting, when the sub-flow's required input has no value", async () => {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1132,6 +1170,7 @@ steps:
 
   async function compared(): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1221,6 +1260,7 @@ steps:
 
     it("rules out the variant whose sub-flow has a failed step, and plays the next one", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -1262,6 +1302,7 @@ steps:
 
     it("rules no variant out when the task turns off, and plays the interrupted one again on a Retry", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,

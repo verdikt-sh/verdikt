@@ -73,7 +73,11 @@ import type {
 } from "@repo/sdk";
 
 export function toListFlowsQuery(input: ListFlowsInput): ListFlowsQuery {
-  return new ListFlowsQuery({ repoId: input.repoId });
+  return new ListFlowsQuery({
+    repoId: input.repoId,
+    startRef: input.startRef,
+    taskId: input.taskId,
+  });
 }
 
 export function toGetFlowRunQuery(input: FlowRunInput): GetFlowRunQuery {
@@ -157,7 +161,12 @@ export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
 }
 
 export function toGetFlowQuery(input: GetFlowInput): GetFlowQuery {
-  return new GetFlowQuery({ id: input.id, from: input.from });
+  return new GetFlowQuery({
+    id: input.id,
+    from: input.from,
+    startRef: input.startRef,
+    taskId: input.taskId,
+  });
 }
 
 export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {
@@ -373,6 +382,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
       permissionMode: input.permissionMode,
       fastMode: input.fastMode,
     },
+    startRef: input.startRef,
     taskId: input.taskId,
   });
 }
@@ -392,6 +402,7 @@ export function toTrustFlowScriptsCommand(
         permissionMode: input.permissionMode,
         fastMode: input.fastMode,
       },
+      startRef: input.startRef,
       taskId: input.taskId,
     },
     questions: input.questions,

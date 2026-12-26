@@ -66,14 +66,14 @@ describe("the project flows of a repo read at its base ref", () => {
 
   async function localFiles(id: string) {
     const flow = await bed.queries.execute(
-      new GetFlowQuery({ id, from: "base" }),
+      new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
     );
     return flow?.localChanges?.files ?? [];
   }
 
   async function offered() {
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
     return flows.map(({ name, launchable, local }) => ({
       name,
@@ -90,7 +90,12 @@ describe("the project flows of a repo read at its base ref", () => {
 
   it("says which ref and commit a flow was read from", async () => {
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
+      new GetFlowQuery({
+        startRef: null,
+        taskId: null,
+        id: `project:${FLOW_BED_ROOT}:ship`,
+        from: "base",
+      }),
     );
 
     expect(detail).toMatchObject({
@@ -109,7 +114,12 @@ describe("the project flows of a repo read at its base ref", () => {
     const bases = vi.spyOn(bed.module.get(RepoService), "base");
 
     await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
+      new GetFlowQuery({
+        startRef: null,
+        taskId: null,
+        id: `project:${FLOW_BED_ROOT}:ship`,
+        from: "base",
+      }),
     );
 
     expect(other.root).toBe("/work/other");
@@ -135,7 +145,12 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
+        new GetFlowQuery({
+          startRef: null,
+          taskId: null,
+          id: `project:${FLOW_BED_ROOT}:tidy`,
+          from: "base",
+        }),
       ),
     ).resolves.toMatchObject({
       local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
@@ -159,8 +174,12 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
 
     const [base, local] = await Promise.all([
-      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
-      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+      bed.queries.execute(
+        new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
+      ),
+      bed.queries.execute(
+        new GetFlowQuery({ startRef: null, taskId: null, id, from: "local" }),
+      ),
     ]);
 
     expect(base).toMatchObject({ description: null, stepCount: 1, inputs: [] });
@@ -194,7 +213,12 @@ describe("the project flows of a repo read at its base ref", () => {
     ]);
     await expect(
       bed.queries.execute(
-        new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:ship`, from: "base" }),
+        new GetFlowQuery({
+          startRef: null,
+          taskId: null,
+          id: `project:${FLOW_BED_ROOT}:ship`,
+          from: "base",
+        }),
       ),
     ).resolves.toMatchObject({
       source: { kind: "base", ref: "origin/main" },
@@ -231,6 +255,7 @@ describe("the project flows of a repo read at its base ref", () => {
     const flows = bed.module.get(FlowService);
 
     const fromBase = await flows.expand({
+      startRef: null,
       repoId: bed.repoId,
       prompt: "/ship",
       choices: CHOICES,
@@ -239,6 +264,7 @@ describe("the project flows of a repo read at its base ref", () => {
       taskId: null,
     });
     const fromLocal = await flows.expand({
+      startRef: null,
       repoId: bed.repoId,
       prompt: "/ship",
       choices: CHOICES,
@@ -265,6 +291,7 @@ describe("the project flows of a repo read at its base ref", () => {
     const launches = await Promise.all(
       (["base", "local"] as const).map((from) =>
         flows.expand({
+          startRef: null,
           repoId: bed.repoId,
           prompt: "/release",
           choices: CHOICES,
@@ -343,7 +370,9 @@ describe("the project flows of a repo read at its base ref", () => {
       },
     ]);
     await expect(
-      bed.queries.execute(new GetFlowQuery({ id, from: "base" })),
+      bed.queries.execute(
+        new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
+      ),
     ).resolves.toMatchObject({
       steps: [{ skill: "review", description: "Reviews" }],
       localChanges: {
@@ -354,7 +383,9 @@ describe("the project flows of a repo read at its base ref", () => {
       },
     });
     await expect(
-      bed.queries.execute(new GetFlowQuery({ id, from: "local" })),
+      bed.queries.execute(
+        new GetFlowQuery({ startRef: null, taskId: null, id, from: "local" }),
+      ),
     ).resolves.toMatchObject({
       steps: [{ skill: "review", description: "Reviews twice" }],
     });
@@ -384,7 +415,7 @@ describe("the project flows of a repo read at its base ref", () => {
       { name: "ship", launchable: true, local: { files: 1, only: false } },
     ]);
     const flow = await bed.queries.execute(
-      new GetFlowQuery({ id, from: "base" }),
+      new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
     );
     expect(flow?.localChanges).toMatchObject({
       files: [{ path: ".agents/skills/review/SKILL.md", change: "deleted" }],
@@ -481,6 +512,8 @@ describe("the project flows of a repo read at its base ref", () => {
     await expect(
       bed.queries.execute(
         new GetFlowQuery({
+          startRef: null,
+          taskId: null,
           id: `project:${FLOW_BED_ROOT}:nested`,
           from: "base",
         }),
@@ -502,7 +535,12 @@ describe("the project flows of a repo read at its base ref", () => {
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "tidy", text: "steps:\n" }]);
 
     const detail = await bed.queries.execute(
-      new GetFlowQuery({ id: `project:${FLOW_BED_ROOT}:tidy`, from: "base" }),
+      new GetFlowQuery({
+        startRef: null,
+        taskId: null,
+        id: `project:${FLOW_BED_ROOT}:tidy`,
+        from: "base",
+      }),
     );
 
     expect(detail).toMatchObject({
@@ -526,7 +564,11 @@ describe("the project flows of a repo read at its base ref", () => {
       bed.git.forkAt(at === "head" ? had : { ...had, commit: "f".repeat(40) });
 
       const { flows } = await bed.queries.execute(
-        new ListFlowsQuery({ repoId: bed.repoId }),
+        new ListFlowsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
       );
 
       expect(flows).toMatchObject([
@@ -535,6 +577,8 @@ describe("the project flows of a repo read at its base ref", () => {
       await expect(
         bed.queries.execute(
           new GetFlowQuery({
+            startRef: null,
+            taskId: null,
             id: `project:${FLOW_BED_ROOT}:ship`,
             from: "base",
           }),
@@ -546,7 +590,13 @@ describe("the project flows of a repo read at its base ref", () => {
   it("does not say deleted of a flow the checkout is only behind on, nor of one it still has", async () => {
     bed.git.forkAt({ root: FLOW_BED_ROOT, commit: "f".repeat(40), tree: {} });
     await expect(
-      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+      bed.queries.execute(
+        new ListFlowsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
+      ),
     ).resolves.toMatchObject({
       flows: [{ name: "ship", deletedLocally: false }],
     });
@@ -558,7 +608,13 @@ describe("the project flows of a repo read at its base ref", () => {
     });
     bed.flowDisk.put(PROJECT_FLOWS, [{ name: "ship", text: SHIP }]);
     await expect(
-      bed.queries.execute(new ListFlowsQuery({ repoId: bed.repoId })),
+      bed.queries.execute(
+        new ListFlowsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
+      ),
     ).resolves.toMatchObject({
       flows: [{ name: "ship", deletedLocally: false }],
     });
@@ -705,7 +761,11 @@ describe("fetching the base ref of a repo", () => {
     }, WAIT);
     await vi.waitFor(async () => {
       const { flows } = await bed.queries.execute(
-        new ListFlowsQuery({ repoId: bed.repoId }),
+        new ListFlowsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
       );
       expect(flows.map((flow) => flow.name)).toEqual(["ship"]);
     }, WAIT);

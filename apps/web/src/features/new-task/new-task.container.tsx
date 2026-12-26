@@ -19,6 +19,7 @@ import {
   type ChosenEffort,
   PromptForm,
 } from "~/features/new-task/components/prompt-form";
+import { useFlowStartAsk } from "~/features/new-task/hooks/use-flow-start-ask";
 import { useFlowSummary } from "~/features/new-task/hooks/use-flow-summary";
 import { useLaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
@@ -74,6 +75,7 @@ function useLaunch(back: () => void): Launch {
               prompt: start.prompt,
               inputs: start.inputs,
               from: start.from,
+              startRef: start.startRef,
               taskId: null,
               model: start.session.model,
               effort: start.session.effort,
@@ -169,7 +171,7 @@ function FlowFormScreen({
   shown: ShownView;
 }) {
   const navigate = useNavigate();
-  const read = useLaunchedFlow(id, from);
+  const read = useLaunchedFlow(id, { from, start: useFlowStartAsk(id) });
   const summary = useFlowSummary(id);
   const { clear } = useFlowFillActions();
   const { launch, starting, dialog } = useLaunch(ignored);

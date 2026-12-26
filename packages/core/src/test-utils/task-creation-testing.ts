@@ -36,6 +36,10 @@ import { FOLDER_PICKER_PORT } from "@repo/core/modules/repo/adapters/folder-pick
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
 import {
+  ChooseStartBranchCommand,
+  type ChooseStartBranchProps,
+} from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
+import {
   REPO_REPOSITORY,
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
@@ -384,6 +388,7 @@ export async function createTaskInRepo(
   const repo = await bed.addRepo({ root, originUrl });
   await bed.commands.execute(
     new CreateTaskCommand({
+      startRef: null,
       inputs: null,
       from: "base",
       id: taskId,
@@ -393,6 +398,13 @@ export async function createTaskInRepo(
       session: firstSessionOf(taskId),
     }),
   );
+}
+
+export function chooseStartBranch(
+  { commands }: Pick<TaskCreationBed, "commands">,
+  props: ChooseStartBranchProps,
+): Promise<void> {
+  return commands.execute(new ChooseStartBranchCommand(props));
 }
 
 export function retryWorktree(

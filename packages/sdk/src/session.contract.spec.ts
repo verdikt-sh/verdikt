@@ -76,6 +76,7 @@ describe("createTaskInputSchema", () => {
       ...task,
       inputs: null,
       from: "base",
+      startRef: null,
     });
     expect(
       createTaskInputSchema.parse({ ...task, inputs: { issue: "NW-482" } })

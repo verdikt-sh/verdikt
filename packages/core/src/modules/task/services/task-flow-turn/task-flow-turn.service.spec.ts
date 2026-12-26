@@ -41,6 +41,7 @@ describe("TaskFlowTurnService", () => {
       { name: "ship", text: "steps:\n  - skill: research\n" },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

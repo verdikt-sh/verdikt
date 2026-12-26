@@ -149,7 +149,13 @@ function DiscardLocalButton({
   );
 }
 
-export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
+export function LocalChangesCard({
+  flow,
+  readOnly,
+}: {
+  flow: FlowDetail;
+  readOnly: boolean;
+}) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
   const [chosenView, setView] = useState<View | null>(null);
@@ -159,7 +165,9 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
   const shown =
     changes.files.find((file) => file.path === chosen) ?? changes.files[0];
   const stepsMayDiffer = changes.files.some(({ path }) => path === flow.path);
-  const view = chosenView ?? (stepsMayDiffer ? "graph" : "text");
+  const view = readOnly
+    ? "text"
+    : (chosenView ?? (stepsMayDiffer ? "graph" : "text"));
   const base = baseRefLabel(flow);
   return (
     <PageSection
@@ -197,7 +205,7 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-          <ViewTabs view={view} onView={setView} />
+          {!readOnly && <ViewTabs view={view} onView={setView} />}
         </div>
         {view === "graph" ? (
           <ChangesGraph flow={flow} />
@@ -205,7 +213,7 @@ export function LocalChangesCard({ flow }: { flow: FlowDetail }) {
           shown !== undefined && <FileDiff file={shown} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-          {hasLocalCopy(flow) && (
+          {!readOnly && hasLocalCopy(flow) && (
             <DiscardLocalButton flow={flow} label="Discard local changes" />
           )}
         </div>

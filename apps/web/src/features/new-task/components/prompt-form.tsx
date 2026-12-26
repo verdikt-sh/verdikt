@@ -20,6 +20,7 @@ import { PromptField } from "~/features/new-task/components/prompt-field";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
+import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
   isTooLong,
@@ -32,6 +33,7 @@ import {
   localDraftOf,
   mayStartAFlow,
 } from "~/features/new-task/lib/skill-tokens";
+import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
@@ -41,6 +43,7 @@ import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
+import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 export type ChosenEffort = {
@@ -66,14 +69,17 @@ export function PromptForm({
   const [tried, setTried] = useState(false);
   const missing = tried && prompt.trim() === "";
   const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
+  const start = startAskOf(repo);
+  const startBranch = useStartBranch(repo);
+  const gone = branchGoneOf(repo, flows);
   const models = useClaudeModels();
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
   const choose = useSavePreference(notifySaveRefused);
-  const skills = useSkills(repo?.id ?? null);
-  const version = useFlowVersion(prompt, flows.flows);
+  const skills = useSkills(repo?.id ?? null, start);
+  const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
   const tooLong = isTooLong(prompt);
   const choice = startChoiceOf(
@@ -89,6 +95,7 @@ export function PromptForm({
       prompt.trim() === "" ||
       tooLong ||
       repo === null ||
+      gone !== null ||
       choice?.offered !== true
     ) {
       setTried(true);
@@ -120,9 +127,14 @@ export function PromptForm({
                 chosen={repo?.id ?? null}
                 onChoose={chooseRepo}
                 onAdd={addRepository}
+                start={startBranch}
               />
             </div>
-            <Button size="sm" disabled={prompt.trim() === ""} onClick={launch}>
+            <Button
+              size="sm"
+              disabled={prompt.trim() === "" || gone !== null}
+              onClick={launch}
+            >
               Launch
               <ShortcutHint
                 id="confirm"
@@ -157,6 +169,11 @@ export function PromptForm({
           {localDraft === null && (
             <div className="px-4 pb-3 empty:hidden">
               <FlowVersion version={version} />
+            </div>
+          )}
+          {gone !== null && (
+            <div className="px-4 pb-3">
+              <ErrorLine id="start-branch-gone" text={gone} />
             </div>
           )}
           {missing && (

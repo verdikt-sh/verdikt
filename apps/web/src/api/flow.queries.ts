@@ -17,6 +17,7 @@ import type {
   TaskRun,
   WorkflowPhase,
 } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/exception-codes";
 import {
   keepPreviousData,
   type QueryClient,
@@ -46,6 +47,11 @@ import {
   taskRunsQuery,
   workflowPhasesQuery,
 } from "~/lib/host-queries";
+import {
+  AT_DEFAULT,
+  type FlowReadOptions,
+  type StartAsk,
+} from "~/lib/start-ask";
 import { subFlowAt } from "~/lib/step-runs";
 import type { WorkflowStepShown } from "~/lib/workflow-status";
 
@@ -58,19 +64,28 @@ const NO_RUNS: readonly TaskRun[] = [];
 const NO_PHASES: readonly WorkflowPhase[] = [];
 const NO_STEP: WorkflowStepShown = { runId: "", seq: 0, running: false };
 
-export function useFlows(repoId: string | null): {
+export function useFlows(
+  repoId: string | null,
+  start: StartAsk = AT_DEFAULT,
+): {
   flows: FlowSummary[];
   listed: boolean;
   loading: boolean;
   failed: boolean;
+  branchGone: boolean;
   reread: () => void;
 } {
-  const query = useQuery({ ...flowListQuery(repoId), retryOnMount: false });
+  const query = useQuery({
+    ...flowListQuery(repoId, start),
+    retryOnMount: false,
+  });
+  const branchGone = exceptionCodeOf(query.error) === "REPO.BRANCH_GONE";
   return {
-    flows: query.data?.flows ?? [],
+    flows: branchGone ? [] : (query.data?.flows ?? []),
     listed: query.data !== undefined,
     loading: repoId !== null && query.isPending,
     failed: query.isError,
+    branchGone,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();
@@ -89,14 +104,14 @@ export function useFlowGroups(): {
 
 export function useFlow(
   id: string | null,
-  from: LaunchFrom = "base",
+  options: FlowReadOptions = {},
 ): {
   flow: FlowDetail | null;
   loading: boolean;
   failed: boolean;
 } {
   const query = useQuery({
-    ...flowQuery(id ?? "", from),
+    ...flowQuery(id ?? "", options),
     enabled: id !== null,
   });
   return {
@@ -112,27 +127,40 @@ function versionsOf(flow: FlowSummary): LaunchFrom[] {
 
 async function preloadFlows(
   queryClient: QueryClient,
-  { flows, signal }: { flows: readonly FlowSummary[]; signal: AbortSignal },
+  {
+    flows,
+    startRef,
+    signal,
+  }: {
+    flows: readonly FlowSummary[];
+    startRef: string | null;
+    signal: AbortSignal;
+  },
 ): Promise<void> {
   for (const flow of flows) {
     for (const from of versionsOf(flow)) {
       if (signal.aborted) {
         return;
       }
-      await queryClient.query(flowQuery(flow.id, from)).catch(() => null);
+      await queryClient
+        .query(flowQuery(flow.id, { from, start: { startRef, taskId: null } }))
+        .catch(() => null);
     }
   }
 }
 
-export function usePreloadedFlows(flows: readonly FlowSummary[]): void {
+export function usePreloadedFlows(
+  flows: readonly FlowSummary[],
+  startRef: string | null = null,
+): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     const stop = new AbortController();
-    void preloadFlows(queryClient, { flows, signal: stop.signal });
+    void preloadFlows(queryClient, { flows, startRef, signal: stop.signal });
     return () => {
       stop.abort();
     };
-  }, [flows, queryClient]);
+  }, [flows, startRef, queryClient]);
 }
 
 export function useFlowDeletion({

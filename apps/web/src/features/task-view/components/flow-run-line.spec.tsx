@@ -330,9 +330,7 @@ it("lists every step, who started the run and from which base", async () => {
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText(
-      "Started 45m ago by Alex (you) · origin/main · c0ffee",
-    ),
+    await screen.findByText("Started 45m ago by Alex (you) · origin/main"),
   ).toBeVisible();
   const steps = await screen.findByRole("list", { name: "Steps" });
   const rows = within(steps).getAllByRole("listitem");
@@ -494,7 +492,7 @@ it("says the run was started by you when the author has no name of their own", a
   await userEvent.click(await line());
 
   expect(
-    await screen.findByText("Started 45m ago by you · origin/main · c0ffee"),
+    await screen.findByText("Started 45m ago by you · origin/main"),
   ).toBeVisible();
 });
 
@@ -1096,8 +1094,20 @@ it("draws the join of a part in conflict in the destructive tone", async () => {
     merge: {
       phase: "resolving" as const,
       lanes: [
-        { lane: "api", outcome: "merged" as const, paths: [], hunks: 0 },
-        { lane: "ui", outcome: "conflict" as const, paths: ["a.ts"], hunks: 1 },
+        {
+          lane: "api",
+          outcome: "merged" as const,
+          paths: [],
+          hunks: 0,
+          unmarked: [],
+        },
+        {
+          lane: "ui",
+          outcome: "conflict" as const,
+          paths: ["a.ts"],
+          hunks: 1,
+          unmarked: [],
+        },
       ],
       next: null,
       failure: null,
