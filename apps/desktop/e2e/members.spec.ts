@@ -12,6 +12,9 @@ import {
   ADDRESS,
   appLink,
   connectedApp,
+  connectionLine,
+  devicesGroup,
+  disconnectButton,
   EMAIL,
   followLink,
   joinScreen,
@@ -140,34 +143,41 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       );
       await expect(thomas.getByText("Thomas Petit")).toHaveCSS(
         "font-weight",
-        "500",
+        "400",
       );
       await expect(thomas.getByText("thomas@northwind.dev")).toHaveCSS(
         "font-size",
-        "12px",
+        "12.5px",
       );
       const role = thomas.getByText("Member", { exact: true });
       await expect(role).toHaveCSS("font-size", "12.5px");
-      await expect(role).toHaveCSS("width", "64px");
       await expect(role).toHaveCSS(
         "color",
         await tokenColor(page, "var(--muted-foreground)"),
       );
       await expect(row(page, "Alex Martin").getByText("You")).toBeVisible();
-      await expect(row(page, "Alex Martin").getByRole("button")).toHaveCount(0);
-      await expect(row(page, "Marie Dubois").getByRole("button")).toHaveCount(
-        0,
-      );
+      const locked = {
+        "Alex Martin":
+          "This is you. To leave on this device, disconnect below.",
+        "Marie Dubois": "An owner can't be changed from here.",
+      };
+      for (const [name, why] of Object.entries(locked)) {
+        const actions = row(page, name).getByRole("button", {
+          name: `Actions for ${name}: ${why}`,
+        });
+        await expect(actions).toHaveAttribute("aria-disabled", "true");
+        await actions.focus();
+        await expect(
+          page.getByRole("tooltip").filter({ hasText: why }),
+        ).toBeVisible();
+        await actions.press("Enter");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
       await expect(
         thomas.getByRole("button", { name: "Actions for Thomas Petit" }),
       ).toHaveCSS("width", "28px");
       const invite = section.getByRole("button", { name: "Invite" });
       await expect(invite).toHaveCSS("height", "28px");
-      await expect(
-        section.getByText(
-          "Removing a member signs them out of every device at once. Their documents stay.",
-        ),
-      ).toHaveCSS("font-size", "12px");
       await expect(
         page.getByText("Admin", { exact: true }).first(),
       ).toBeVisible();
@@ -214,7 +224,7 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await expect(title).toHaveCSS("font-size", "15px");
       await expect(title).toHaveCSS("font-weight", "600");
       const text = dialog.getByText(
-        "Send this link yourself. It opens Verdikt on a password to create, and the person joins as a member.",
+        "Send this link yourself. It works once, for 7 days, and the person joins as a member. It is not shown again.",
       );
       await expect(text).toHaveCSS("font-size", "13px");
       await expect(text).toHaveCSS(
@@ -227,19 +237,20 @@ for (const theme of ["light", "dark"] satisfies Theme[]) {
       await expect(link).toHaveCSS("font-family", /JetBrains Mono/);
       await expect(link).toHaveCSS("text-overflow", "ellipsis");
       const box = await dialog.boundingBox();
-      const once = await dialog.getByText("Works once").boundingBox();
+      const once = await dialog
+        .getByText("Works once", { exact: true })
+        .boundingBox();
       expect((once?.x ?? 0) + (once?.width ?? 0)).toBeLessThanOrEqual(
         (box?.x ?? 0) + (box?.width ?? 0) - 20,
       );
-      await expect(dialog.getByText("Works once")).toHaveCSS(
+      await expect(dialog.getByText("Works once", { exact: true })).toHaveCSS(
         "font-size",
         "11px",
       );
       expect(await heightOf(dialog)).toBeCloseTo(200.1, 0);
-      expect(await heightOf(dialog.getByText("Works once"))).toBeCloseTo(
-        21.7,
-        0,
-      );
+      expect(
+        await heightOf(dialog.getByText("Works once", { exact: true })),
+      ).toBeCloseTo(21.7, 0);
       expect(await heightOf(link)).toBeCloseTo(17.1, 0);
       expect(await heightOf(title)).toBeCloseTo(21.4, 0);
       expect(await heightOf(text)).toBeCloseTo(38, 0);
@@ -433,8 +444,13 @@ test("a member sees no members", async () => {
     async (app) => {
       const page = await connectedApp(app, "light");
 
-      await expect(page.getByText("Your signed-in devices")).toBeVisible();
+      await expect(devicesGroup(page)).toBeVisible();
+      await expect(connectionLine(page, "You")).toContainText(
+        `${EMAIL} · Member`,
+      );
+      await expect(disconnectButton(page)).toBeVisible();
       await expect(membersSection(page)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Invite" })).toHaveCount(0);
     },
   );
 });

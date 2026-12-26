@@ -28,6 +28,7 @@ import {
   connect,
   openApp,
   openOrganization,
+  organizationCard,
   sidebar,
 } from "./server-screen.js";
 import { NORTHWIND, TestServer } from "./test-server.js";
@@ -41,7 +42,7 @@ const NO_DOCUMENTS = { sent: 0, total: 0 };
 function footerStatus(page: Page): Locator {
   return sidebar(page)
     .locator("footer")
-    .getByTitle("Connected to verdikt.northwind.dev");
+    .getByTitle(/ · verdikt\.northwind\.dev$/u);
 }
 
 function uploadCard(page: Page): Locator {
@@ -99,7 +100,7 @@ async function probedOnceHomeThenConnected(
   await probedHostPid(page);
   await openOrganization(app, page);
   await connect(page);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
 }
 
 function scripted(): { server: TestServer; sync: TestSync } {

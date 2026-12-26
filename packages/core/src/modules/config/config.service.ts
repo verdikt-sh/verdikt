@@ -140,20 +140,9 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     return this.readRequired("VERDIKT_ORGANIZATION_NAME");
   }
 
-  public getOrganizationPluginRepository(): string | null {
-    return this.readOptional("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY");
-  }
-
   public getAgentCommandExecutable(): string | null {
     return (
       this.get("VERDIKT_AGENT_COMMAND_EXECUTABLE", { infer: true }) ?? null
-    );
-  }
-
-  public getOrganizationPluginOrigin(): string {
-    return (
-      this.get("VERDIKT_ORGANIZATION_PLUGIN_ORIGIN", { infer: true }) ??
-      "https://github.com"
     );
   }
 

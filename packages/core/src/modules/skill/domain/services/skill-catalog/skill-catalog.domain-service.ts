@@ -4,29 +4,27 @@ import {
   frontmatterOf,
 } from "@repo/core/libs/frontmatter/frontmatter";
 import type {
+  ListedSkill,
   Skill,
   SkillFile,
+  ListedSkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
 
-export interface OrganisationSkillFiles {
-  namespace: string;
-  files: readonly SkillFile[];
-}
-
-export interface SkillSources {
-  project: readonly SkillFile[];
-  personal: readonly SkillFile[];
-  organisation: OrganisationSkillFiles | null;
-}
+export type SkillSources = Readonly<
+  Record<ListedSkillLevel, readonly SkillFile[]>
+>;
 
 const NAME_MAX = 64;
 const DESCRIPTION_MAX = 1536;
 const REFUSED_IN_A_NAME = /[\s\p{Cc}]/u;
 
-export type SkillSource = keyof SkillSources;
+const LISTED_FIRST: Readonly<Record<ListedSkillLevel, number>> = {
+  project: 0,
+  personal: 1,
+};
 
 export interface SkillPlace {
-  source: SkillSource;
+  source: ListedSkillLevel;
   folder: string;
 }
 
@@ -36,10 +34,21 @@ interface Placed extends SkillPlace {
 
 @Injectable()
 export class SkillCatalogDomainService {
-  public listed(sources: SkillSources): Skill[] {
+  public listed(sources: SkillSources): ListedSkill[] {
     return [...this.byName(sources).values()]
-      .map(({ skill }) => skill)
-      .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+      .toSorted(
+        (a, b) =>
+          LISTED_FIRST[a.source] - LISTED_FIRST[b.source] ||
+          a.skill.name.localeCompare(b.skill.name, "en"),
+      )
+      .map(({ skill, source }) => ({ ...skill, level: source }));
+  }
+
+  public outranked({ project, personal }: SkillSources): ListedSkill[] {
+    const winning = this.byName({ project: [], personal });
+    return this.listed({ project, personal: [] }).filter(({ name }) =>
+      winning.has(name),
+    );
   }
 
   public placeOf(sources: SkillSources, name: string): SkillPlace | null {
@@ -50,35 +59,25 @@ export class SkillCatalogDomainService {
   }
 
   public projectFolders(project: readonly SkillFile[]): Map<string, string> {
-    const placed = this.byName({ project, personal: [], organisation: null });
+    const placed = this.byName({ project, personal: [] });
     return new Map([...placed].map(([name, { folder }]) => [name, folder]));
   }
 
-  private byName({
-    project,
-    personal,
-    organisation,
-  }: SkillSources): Map<string, Placed> {
+  private byName({ project, personal }: SkillSources): Map<string, Placed> {
     const byName = new Map<string, Placed>();
-    const place = (source: SkillSource, files: readonly SkillFile[]): void => {
+    const place = (
+      source: ListedSkillLevel,
+      files: readonly SkillFile[],
+    ): void => {
       for (const file of this.byFolder(files)) {
         const skill = this.skillOf(file);
         if (skill !== null) {
-          const name =
-            source === "organisation" && organisation !== null
-              ? `${organisation.namespace}:${skill.name}`
-              : skill.name;
-          byName.set(name, {
-            skill: { ...skill, name },
-            source,
-            folder: file.folder,
-          });
+          byName.set(skill.name, { skill, source, folder: file.folder });
         }
       }
     };
     place("project", project);
     place("personal", personal);
-    place("organisation", organisation?.files ?? []);
     return byName;
   }
 

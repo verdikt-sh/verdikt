@@ -1,9 +1,11 @@
-import type { Preferences } from "@repo/sdk";
+import type { Preferences, Server } from "@repo/sdk";
 
 export const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -19,7 +21,27 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
+};
+
+export const CONNECTED_TO_NORTHWIND: Server = {
+  connections: [
+    {
+      orgId: NORTHWIND_ID,
+      organisation: { name: "Northwind" },
+      server: {
+        origin: "https://verdikt.northwind.dev",
+        host: "verdikt.northwind.dev",
+      },
+      account: { email: "ada@northwind.dev", role: "member", name: null },
+      link: "reachable",
+      incompatibility: null,
+      copiesConversations: true,
+      deletesConversations: true,
+    },
+  ],
+  shown: NORTHWIND_ID,
 };
 
 export function preferencesShowing(orgId: string | null): Preferences {

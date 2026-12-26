@@ -4,6 +4,8 @@ import type {
   InputType,
   InputValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { SkillPick } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.types";
+import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
 
 const WEB_ADDRESS = /^https?:\/\/\S+$/iu;
 const NUMBER = /^-?\d+(?:\.\d+)?$/u;
@@ -83,6 +85,20 @@ export class FlowInputDomainService {
       values.push(value);
     }
     return { kind: "bound", values, argumentSecret: secret };
+  }
+
+  public skillPicksOf(
+    inputs: readonly FlowInput[],
+    { argument, filled }: Pick<InputSources, "argument" | "filled">,
+  ): SkillPick[] {
+    return inputs.flatMap((input, index) => {
+      if (!input.types.includes("skill")) {
+        return [];
+      }
+      const text = this.givenOf(input, { index, argument, filled }) ?? "";
+      const picked = new SkillPickVO({ text }).picked();
+      return picked === null ? [] : [{ input: input.name, ...picked }];
+    });
   }
 
   public titleOf(
@@ -168,6 +184,7 @@ export class FlowInputDomainService {
       model: () => line,
       file: () => line,
       branch: () => line,
+      skill: () => new SkillPickVO({ text }).picked()?.skill ?? null,
     };
     return read[type]();
   }

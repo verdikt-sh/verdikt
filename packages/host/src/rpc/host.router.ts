@@ -9,6 +9,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
@@ -59,18 +60,6 @@ import {
   toReleaseCheck,
 } from "@repo/host/rpc/mappers/release.mapper";
 import {
-  toAddedRepo,
-  toAddRepoCommand,
-  toDisconnectRepoCommand,
-  toRepoDone,
-  toAgentFileOpened,
-  toAgentFiles,
-  toListAgentFilesQuery,
-  toOpenAgentFileCommand,
-  toListReposQuery,
-  toRepoList,
-} from "@repo/host/rpc/mappers/repo.mapper";
-import {
   toAcceptAccessLinkCommand,
   toCheckServerCommand,
   toConnectServerCommand,
@@ -114,7 +103,6 @@ import {
   toListTasksQuery,
   toListUncommittedQuery,
   toMoveTaskCommand,
-  toMoveTaskToOrganisationCommand,
   toPinTaskCommand,
   toRenameTaskCommand,
   toCreatedTask,
@@ -128,19 +116,22 @@ import {
 import {
   toAttachTerminalCommand,
   toCloseTerminalCommand,
+  toForegroundCommands,
+  toListForegroundCommandsQuery,
   toOpenTerminalCommand,
   toResizeTerminalCommand,
   toTerminalDone,
 } from "@repo/host/rpc/mappers/terminal.mapper";
 import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
-import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
+import { repoRouter } from "@repo/host/rpc/repo.router";
 import { scriptRouter } from "@repo/host/rpc/script.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
+import { taskMoveRouter } from "@repo/host/rpc/task-move.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
@@ -198,6 +189,12 @@ export const hostRouter = os.router({
         await context.commandBus.execute(toCloseTerminalCommand(input)),
       ),
     ),
+    foregroundCommands: os.terminal.foregroundCommands.handler(
+      async ({ context, input }) =>
+        toForegroundCommands(
+          await context.queryBus.execute(toListForegroundCommandsQuery(input)),
+        ),
+    ),
   },
   task: {
     list: os.task.list.handler(async ({ context }) =>
@@ -241,14 +238,6 @@ export const hostRouter = os.router({
         await context.commandBus.execute(toRetryWorktreeCommand(input)),
       ),
     ),
-    moveToOrganisation: os.task.moveToOrganisation.handler(
-      async ({ context, input }) =>
-        toTaskDone(
-          await context.commandBus.execute(
-            toMoveTaskToOrganisationCommand(input),
-          ),
-        ),
-    ),
     archive: os.task.archive.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toArchiveTaskCommand(input))),
     ),
@@ -265,32 +254,11 @@ export const hostRouter = os.router({
     watchRunning: os.task.watchRunning.handler(({ context, signal }) =>
       context.scripts.watchRunning({ signal }),
     ),
+    ...taskMoveRouter,
     ...taskRestoreRouter,
   },
   session: sessionRouter,
-  repo: {
-    list: os.repo.list.handler(async ({ context }) =>
-      toRepoList(await context.queryBus.execute(toListReposQuery())),
-    ),
-    add: os.repo.add.handler(async ({ context }) =>
-      toAddedRepo(await context.commandBus.execute(toAddRepoCommand())),
-    ),
-    disconnect: os.repo.disconnect.handler(async ({ context, input }) =>
-      toRepoDone(
-        await context.commandBus.execute(toDisconnectRepoCommand(input)),
-      ),
-    ),
-    agentFiles: os.repo.agentFiles.handler(async ({ context, input }) =>
-      toAgentFiles(
-        await context.queryBus.execute(toListAgentFilesQuery(input)),
-      ),
-    ),
-    openAgentFile: os.repo.openAgentFile.handler(async ({ context, input }) =>
-      toAgentFileOpened(
-        await context.commandBus.execute(toOpenAgentFileCommand(input)),
-      ),
-    ),
-  },
+  repo: repoRouter,
   sync: syncRouter,
   notification: notificationRouter,
   preference: preferenceRouter,
@@ -484,10 +452,10 @@ export const hostRouter = os.router({
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,
-  organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
   variant: variantRouter,
+  checkpoint: checkpointRouter,
   problemReport: problemReportRouter,
 });
 

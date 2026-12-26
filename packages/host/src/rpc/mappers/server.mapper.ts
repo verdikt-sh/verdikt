@@ -82,6 +82,8 @@ function toServerConnection(
       connection.incompatibility === null
         ? null
         : toServerIncompatibility(connection.incompatibility),
+    copiesConversations: connection.copiesConversations,
+    deletesConversations: connection.deletesConversations,
   };
 }
 
@@ -185,6 +187,7 @@ function toAccessLink(link: CoreAccessLink): AccessLink {
     server: { host: link.host, origin: link.origin },
     invitedBy: link.invitedBy,
     email: link.email,
+    copiesConversations: link.copiesConversations,
   };
 }
 

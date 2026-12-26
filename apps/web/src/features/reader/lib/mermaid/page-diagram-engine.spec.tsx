@@ -43,7 +43,7 @@ afterEach(() => {
 it("imports nothing before the first diagram", async () => {
   const { diagramEngine } = await freshEngine();
 
-  diagramEngine().known({ source: "flowchart LR", scheme: "light" });
+  diagramEngine().known({ source: "flowchart LR", theme: "light" });
 
   expect(loaded.count).toBe(0);
 });
@@ -58,7 +58,7 @@ it("draws in a hidden host as wide as the reading column", async () => {
   const { diagramEngine } = await freshEngine();
 
   const result = await diagramEngine().draw(
-    { source: "flowchart LR\n  A", scheme: "light" },
+    { source: "flowchart LR\n  A", theme: "light" },
     new AbortController().signal,
   );
 
@@ -73,7 +73,7 @@ it("draws in a hidden host as wide as the reading column", async () => {
 
 it("draws nothing in a theme the page no longer shows", async () => {
   const { diagramEngine } = await freshEngine();
-  const request = { source: "flowchart LR\n  A", scheme: "dark" } as const;
+  const request = { source: "flowchart LR\n  A", theme: "dark" } as const;
 
   expect(
     await diagramEngine().draw(request, new AbortController().signal),

@@ -227,6 +227,8 @@ describe("host router over a message port", () => {
   describe("the preferences", () => {
     const DEFAULTS = {
       theme: "system",
+      lightTheme: "light",
+      darkTheme: "dark",
       firstLaunch: "pending",
       lastRepo: null,
       model: "opus",
@@ -243,6 +245,7 @@ describe("host router over a message port", () => {
       reportPostsWithGh: true,
       reportAttachesActions: true,
       currentOrganisation: null,
+      shortcuts: {},
     };
 
     it("answers System for the theme, a pending first launch, no last repo, Opus, a high effort and the user's own settings while the user changed nothing", async () => {
@@ -292,6 +295,42 @@ describe("host router over a message port", () => {
       await expect(client.preference.get()).resolves.toEqual({
         ...DEFAULTS,
         theme: "light",
+      });
+    });
+
+    it("sets a light and a dark theme, and refuses one of the other mode", async () => {
+      await client.preference.set({ name: "lightTheme", value: "paper" });
+      await client.preference.set({ name: "darkTheme", value: "nord" });
+
+      const [error] = await safe(
+        client.preference.set(
+          JSON.parse('{"name":"lightTheme","value":"nord"}'),
+        ),
+      );
+
+      expect(asError(error).code).toBe("BAD_REQUEST");
+      await expect(client.preference.get()).resolves.toEqual({
+        ...DEFAULTS,
+        lightTheme: "paper",
+        darkTheme: "nord",
+      });
+    });
+
+    it("picks a theme of the other mode with its mode, and refuses a name that is no theme", async () => {
+      await client.preference.set({ name: "theme", value: "light" });
+
+      await expect(
+        client.preference.pickTheme({ theme: "nord" }),
+      ).resolves.toBeNull();
+      const [error] = await safe(
+        client.preference.pickTheme(JSON.parse('{"theme":"sepia"}')),
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      await expect(client.preference.get()).resolves.toEqual({
+        ...DEFAULTS,
+        theme: "dark",
+        darkTheme: "nord",
       });
     });
 

@@ -134,6 +134,30 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(entries()).resolves.toEqual(queued);
     });
 
+    it("brings the documents left behind by a task back to Personal, a deleted one included, and queues nothing there", async () => {
+      const personal = {
+        orgId: "0193f5a0-7c1e-7a00-8000-0000000000cc",
+        owner: "0193f5a0-7c1e-7a00-8000-0000000000dd",
+      };
+      await documents.save([document(1), document(2)]);
+      await db
+        .updateTable("document")
+        .set({ deleted_at: LATER })
+        .where("id", "=", document(2).id)
+        .execute();
+      await db.deleteFrom("document_outbox").execute();
+
+      await documents.followTasks([{ taskId: TASK_ID, ...personal }]);
+
+      await expect(
+        db.selectFrom("document").select(["org_id", "owner"]).execute(),
+      ).resolves.toEqual([
+        { org_id: personal.orgId, owner: personal.owner },
+        { org_id: personal.orgId, owner: personal.owner },
+      ]);
+      await expect(entries()).resolves.toEqual([]);
+    });
+
     it("has a document of the right organisation under another owner follow the owner of its task", async () => {
       const kept = document(1);
       await documents.save([kept]);

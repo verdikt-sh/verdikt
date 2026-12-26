@@ -286,6 +286,38 @@ describe("FlowRunMapper", () => {
     ]);
   });
 
+  it("reads a source saved at version 1, and saves one read in a worktree at the next version", () => {
+    const launched = {
+      kind: "base",
+      ref: "origin/main",
+      commit: "abc123",
+    } as const;
+    const stored = storedWith(SAVED_BEFORE_IDS);
+    const before = mapper.toDomain({
+      ...stored,
+      run: {
+        ...stored.run,
+        flow_source: JSON.stringify({ v: 1, value: launched }),
+      },
+    });
+    expect(before.source).toEqual(launched);
+
+    const run = FlowRunAggregate.start({
+      id: RUN_ID,
+      taskId: "task-1",
+      parent: null,
+      sessionId: "session-0",
+      ref: before.ref,
+      source: { kind: "worktree", launched },
+      snapshot: before.snapshot,
+      at: AT,
+    });
+    const rows = mapper.toPersistence(run);
+
+    expect(JSON.parse(rows.run.flow_source ?? "")).toMatchObject({ v: 2 });
+    expect(mapper.toDomain(rows).source).toEqual(run.source);
+  });
+
   it("keeps why a step failed and the commit its variants start from through a save and a read", () => {
     const run = mapper.toDomain(storedWith(SAVED_BEFORE_IDS));
     run.steps[0]?.fails("Git could not snapshot the worktree.", LATER);
@@ -322,13 +354,20 @@ describe("FlowRunMapper", () => {
           {
             lane: "api",
             outcome: "merged",
-            conflict: { paths: ["src/app.ts"], hunks: 2 },
+            conflict: {
+              paths: ["src/app.ts"],
+              hunks: 2,
+              marked: ["src/app.ts"],
+              unmarked: [],
+            },
           },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
+            marked: ["docs/api.md"],
+            unmarked: [],
             before: "c2",
           },
           { lane: "web", outcome: "left-out", conflict: null },
@@ -343,26 +382,71 @@ describe("FlowRunMapper", () => {
     const again = mapper.toDomain(rows);
 
     expect(before).toEqual([null]);
-    expect(rows.steps[0]?.merge_json).toContain('"v":1');
+    expect(rows.steps[0]?.merge_json).toContain('"v":2');
     expect(again.steps.map(({ merge }) => merge)).toEqual([
       {
         checked: [
           {
             lane: "api",
             outcome: "merged",
-            conflict: { paths: ["src/app.ts"], hunks: 2 },
+            conflict: {
+              paths: ["src/app.ts"],
+              hunks: 2,
+              marked: ["src/app.ts"],
+              unmarked: [],
+            },
           },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
+            marked: ["docs/api.md"],
+            unmarked: [],
             before: "c2",
           },
           { lane: "web", outcome: "left-out", conflict: null },
         ],
         commit: null,
         failure: "markers",
+      },
+    ]);
+  });
+
+  it("reads a merge report saved before the versions to choose as one with nothing to choose", () => {
+    const run = mapper.toDomain(storedWith(SAVED));
+    const rows = mapper.toPersistence(run);
+    const old = JSON.stringify({
+      v: 1,
+      value: {
+        checked: [
+          {
+            lane: "docs",
+            outcome: "conflict",
+            paths: ["logo.svg"],
+            hunks: 0,
+            before: "c2",
+          },
+        ],
+        commit: null,
+        failure: null,
+      },
+    });
+
+    const again = mapper.toDomain({
+      ...rows,
+      steps: rows.steps.map((step) => ({ ...step, merge_json: old })),
+    });
+
+    expect(again.steps[0]?.merge?.checked).toEqual([
+      {
+        lane: "docs",
+        outcome: "conflict",
+        paths: ["logo.svg"],
+        hunks: 0,
+        marked: ["logo.svg"],
+        unmarked: [],
+        before: "c2",
       },
     ]);
   });
@@ -516,7 +600,13 @@ describe("FlowRunMapper", () => {
             secrets: ["SLACK_BOT_TOKEN"],
           },
         ],
-        launch: { permissionMode: "accept-edits", fastMode: true },
+        launch: {
+          permissionMode: "accept-edits",
+          fastMode: true,
+          model: null,
+          effort: null,
+          serverCode: [],
+        },
         skills: null,
         brought: [],
         skillVersions: [],

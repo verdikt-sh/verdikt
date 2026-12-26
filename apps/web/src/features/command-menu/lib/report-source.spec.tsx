@@ -59,6 +59,7 @@ it.each([
   const ran = await found(query)[0]?.run({
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("navigated"),
     opener,
   });

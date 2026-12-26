@@ -24,6 +24,12 @@ import {
 
 const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
+const SOLO = {
+  mode: "solo",
+  exporting: false,
+  onReport: vi.fn(),
+} as const;
+
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
 });
@@ -63,8 +69,6 @@ function connected(status: SidebarFooterStatus | null) {
       orgId: NORTHWIND,
       name: "Northwind",
       server: "verdikt.northwind.dev",
-      readsInsights: false,
-      storageAlert: false,
       status,
     },
     onSwitch: vi.fn(),
@@ -72,16 +76,37 @@ function connected(status: SidebarFooterStatus | null) {
   });
 }
 
-it("says the only copy is local when solo, with the action it is given", async () => {
-  await renderFooter({
-    mode: "solo",
-    onReport: vi.fn(),
-    action: <button type="button">Export</button>,
-  });
+it.each([
+  [false, "Local only"],
+  [true, "Exporting…"],
+])(
+  "leads to the organization settings when solo, with no menu (exporting: %s)",
+  async (exporting, status) => {
+    await renderFooter({ ...SOLO, exporting });
 
-  expect(screen.getByText("Only copy is local")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const personal = screen.getByRole("link", { name: /^Personal/u });
+    expect(personal).toHaveTextContent(status);
+    expect(
+      screen.queryByRole("button", { name: /^Personal/u }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(personal);
+
+    expect(
+      await screen.findByText("Organization settings"),
+    ).toBeInTheDocument();
+  },
+);
+
+it.each([
+  ["solo", () => renderFooter(SOLO)],
+  ["connected", () => connected({ state: "offline" })],
+])("opens the settings from its gear, %s", async (_, show) => {
+  await show();
+
+  expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "/settings/general",
+  );
 });
 
 it("shows the organisation's tile and name once connected", async () => {
@@ -91,18 +116,17 @@ it("shows the organisation's tile and name once connected", async () => {
   expect(screen.getByText("Northwind")).toBeInTheDocument();
 });
 
-it("opens the organisation menu from the footer, then leads to the organization's settings", async () => {
+it("opens the menu of the spaces from the footer", async () => {
   await connected({ state: "synced" });
 
   fireEvent.pointerDown(screen.getByRole("button", { name: /Northwind/ }), {
     button: 0,
     ctrlKey: false,
   });
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Organization settings" }),
-  );
 
-  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("menuitemradio", { name: "Northwind" }),
+  ).toBeChecked();
 });
 
 it("says Personal when no organisation is shown", async () => {
@@ -119,7 +143,7 @@ it("says Personal when no organisation is shown", async () => {
 
   expect(screen.getByRole("button", { name: "Personal" })).toBeInTheDocument();
   expect(
-    screen.queryByTitle("Connected to verdikt.northwind.dev"),
+    screen.queryByTitle(/verdikt\.northwind\.dev$/u),
   ).not.toBeInTheDocument();
 });
 
@@ -132,17 +156,39 @@ it.each([
 ])("says the sync status %o as %s", async (status, label) => {
   await connected(status);
 
-  expect(
-    screen.getByTitle("Connected to verdikt.northwind.dev"),
-  ).toHaveTextContent(label);
+  const note = screen.getByTitle(`${label} · verdikt.northwind.dev`);
+  expect(note).toHaveTextContent(label);
 });
+
+it.each([
+  { state: "offline" } as const,
+  { state: "paused" } as const,
+  { state: "uploading", percent: 38 } as const,
+])("leads from the sync status %o to what explains it", async (status) => {
+  await connected(status);
+
+  fireEvent.click(screen.getByTitle(/verdikt\.northwind\.dev$/u));
+
+  expect(await screen.findByText("Organization settings")).toBeInTheDocument();
+});
+
+it.each(["synced", "syncing"] as const)(
+  "says %s to a screen reader only",
+  async (state) => {
+    await connected({ state });
+
+    const note = screen.getByTitle(/verdikt\.northwind\.dev$/u);
+    expect(note).toHaveClass("sr-only");
+    expect(note).not.toHaveAttribute("href");
+  },
+);
 
 it("says no status while it is not known yet", async () => {
   await connected(null);
 
   expect(screen.getByText("Northwind")).toBeInTheDocument();
   expect(
-    screen.queryByTitle("Connected to verdikt.northwind.dev"),
+    screen.queryByTitle(/verdikt\.northwind\.dev$/u),
   ).not.toBeInTheDocument();
 });
 
@@ -152,7 +198,7 @@ it.each(["solo", "connected"])(
     const onReport = vi.fn<(anchor: DOMRect) => void>();
     await renderFooter(
       mode === "solo"
-        ? { mode, onReport }
+        ? { ...SOLO, onReport }
         : {
             mode: "connected",
             organisations: [],

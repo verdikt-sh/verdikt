@@ -329,9 +329,9 @@ test.describe("against two real servers", () => {
             await catchSystemNotifications(app);
             await openOrganization(app, page);
             await connectTo(page, northwind, OWNER);
-            await expect(
-              page.getByRole("group", { name: "Organization" }),
-            ).toContainText(ORGANIZATION);
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+              ORGANIZATION,
+            );
             await leaveSettings(page);
             await joinAnotherOrganization(page, contoso, {
               account: OWNER,

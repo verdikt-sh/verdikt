@@ -35,16 +35,19 @@ function openGraph(taskId: string): FlowEntry {
     id: "open-graph",
     label: "Open flow graph",
     shortcut: "toggle-flow-graph",
-    link: graphLink(taskId, null),
+    link: graphLink(taskId),
   };
 }
 
-function showInGraph(taskId: string, stepId: string): FlowEntry {
+function showInGraph(
+  { taskId, runId }: Pick<TaskRun, "taskId" | "runId">,
+  stepId: string,
+): FlowEntry {
   return {
     id: "show-in-graph",
     label: "Show in the graph",
     shortcut: null,
-    link: graphLink(taskId, stepId),
+    link: graphLink(taskId, { step: stepId, runId }),
   };
 }
 
@@ -105,6 +108,22 @@ export function taskRunOf(
   return runs.findLast((run) => run.taskId === taskId) ?? null;
 }
 
+export function sessionStepOf(
+  runs: readonly TaskRun[],
+  { taskId, sessionId }: { taskId: string; sessionId: string },
+): { run: TaskRun; step: TaskRunStep } | null {
+  for (const run of runs.toReversed()) {
+    const step = run.steps.findLast((played) =>
+      [played, ...(played.sub?.steps ?? [])].some(
+        ({ target }) =>
+          target.kind === "session" && target.sessionId === sessionId,
+      ),
+    );
+    if (run.taskId === taskId && step !== undefined) return { run, step };
+  }
+  return null;
+}
+
 export function currentSessionOf(run: TaskRun): string | null {
   const target = run.steps.at(-1)?.target;
   return target?.kind === "session" ? target.sessionId : null;
@@ -156,7 +175,7 @@ export function stepSessionEntries({
   flow: FlowRun | null;
 }): readonly FlowEntry[] {
   const current = run.steps.at(-1)?.seq === step.seq;
-  const shown = showInGraph(run.taskId, step.stepId);
+  const shown = showInGraph(run, step.stepId);
   return current && flow !== null && flow.seq === step.seq && rerunOffered(flow)
     ? [RERUN_STEP, shown]
     : [shown];

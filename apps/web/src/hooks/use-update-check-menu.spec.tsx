@@ -53,7 +53,7 @@ it("opens About and checks for updates now when the app menu asks", async () => 
     }
   });
 
-  expect(host.navigate).toHaveBeenCalledWith({ to: "/settings/about" });
+  expect(host.navigate).toHaveBeenCalledWith({ to: "/settings/general" });
   await waitFor(() => {
     expect(queryClient.getQueryData(newerReleaseQuery().queryKey)).toEqual({
       version: "0.5.0",

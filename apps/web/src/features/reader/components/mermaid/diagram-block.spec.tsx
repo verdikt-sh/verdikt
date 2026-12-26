@@ -28,13 +28,16 @@ const fake = vi.hoisted(() => ({
 
 vi.mock("~/features/reader/lib/mermaid/page-diagram-engine", () => ({
   diagramEngine: () => ({
-    known: ({ source, scheme }: DiagramRequest) =>
-      fake.known.get(`${scheme}\n${source}`) ?? null,
+    known: ({ source, theme }: DiagramRequest) =>
+      fake.known.get(`${theme}\n${source}`) ?? null,
+    lastOf: (source: string) =>
+      [...fake.known].findLast(([key]) => key.endsWith(`\n${source}`))?.[1] ??
+      null,
     draw: (request: DiagramRequest, signal: AbortSignal) => {
       fake.asked.push({ ...request, signal });
       const result = fake.answer?.(request) ?? null;
       if (result !== null) {
-        fake.known.set(`${request.scheme}\n${request.source}`, result);
+        fake.known.set(`${request.theme}\n${request.source}`, result);
       }
       return Promise.resolve(result);
     },
@@ -130,7 +133,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(152);
   fake.asked.length = 0;
   fake.known.clear();
-  fake.answer = (request) => drawingOf(`vkd-${request.scheme}`);
+  fake.answer = (request) => drawingOf(`vkd-${request.theme}`);
 });
 
 afterEach(() => {
@@ -163,7 +166,7 @@ it("asks for nothing until the reader has been still for 120 ms", async () => {
 
   await settle(1);
   expect(fake.asked).toEqual([
-    expect.objectContaining({ source: SOURCE, scheme: "light" }),
+    expect.objectContaining({ source: SOURCE, theme: "light" }),
   ]);
 });
 
@@ -376,7 +379,7 @@ it("draws again in the new theme, keeping the old drawing meanwhile", async () =
   expect(drawnId(screen.getByRole("img"), /^vkd-light./)).toBeInTheDocument();
 
   await settle();
-  expect(fake.asked.map((asked) => asked.scheme)).toEqual(["light", "dark"]);
+  expect(fake.asked.map((asked) => asked.theme)).toEqual(["light", "dark"]);
   expect(drawnId(screen.getByRole("img"), /^vkd-dark./)).toBeInTheDocument();
 });
 

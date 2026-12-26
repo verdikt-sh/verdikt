@@ -20,6 +20,7 @@ import {
   HOST_READY,
   HOST_SECRET_ANSWER,
   HOST_SECRET_REQUEST,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   type HostFatalReason,
   type HostSecretRequest,
@@ -425,16 +426,33 @@ describe("HostSupervisor", () => {
 
   it("hands on the theme the host announces, which does not make it ready", async () => {
     const forceKill = vi.spyOn(process, "kill");
-    const themes: string[] = [];
+    const announced = { mode: "dark", lightTheme: "light", darkTheme: "nord" };
+    const themes: unknown[] = [];
     const supervisor = supervisorWith({});
     supervisor.onTheme((theme) => themes.push(theme));
     supervisor.start();
 
-    forked[0]?.emit("message", { type: HOST_THEME, theme: "dark" });
+    forked[0]?.emit("message", { type: HOST_THEME, theme: announced });
     await vi.advanceTimersByTimeAsync(DEFAULT_RESTART_POLICY.bootDeadlineMs);
 
-    expect(themes).toEqual(["dark"]);
+    expect(themes).toEqual([announced]);
     expect(forceKill).toHaveBeenCalledExactlyOnceWith(4242, "SIGKILL");
+  });
+
+  it("hands on the shortcuts the user changed", () => {
+    const heard: unknown[] = [];
+    const supervisor = supervisorWith({});
+    supervisor.onShortcutChanges((changes) => heard.push(changes));
+    supervisor.start();
+    const changes = { darwin: { "command-menu": [] } };
+
+    forked[0]?.emit("message", { type: HOST_SHORTCUT_CHANGES, changes });
+    forked[0]?.emit("message", {
+      type: HOST_SHORTCUT_CHANGES,
+      changes: "none",
+    });
+
+    expect(heard).toEqual([changes]);
   });
 
   it("hands on a secret request, which does not make the host ready, and posts the answer back", async () => {

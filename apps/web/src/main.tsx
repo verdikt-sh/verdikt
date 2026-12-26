@@ -14,6 +14,7 @@ import { LoadingIndicator } from "~/components/loading-indicator";
 import { NoHost } from "~/components/no-host";
 import { trackAction, trackScreen } from "~/lib/activity";
 import { hostAvailable, onHostReconnect } from "~/lib/host";
+import { followChosenThemes } from "~/lib/page-theme";
 import { retryUnlessExceptionCode } from "~/lib/retry";
 import { routeTree } from "~/routeTree.gen";
 
@@ -23,8 +24,17 @@ const queryClient = new QueryClient({
       trackAction(options.mutationKey);
     },
   }),
-  defaultOptions: { queries: { retry: retryUnlessExceptionCode } },
+  defaultOptions: {
+    queries: {
+      retry: retryUnlessExceptionCode,
+      networkMode: "always",
+      refetchOnReconnect: true,
+    },
+    mutations: { networkMode: "always" },
+  },
 });
+
+followChosenThemes(queryClient);
 
 const router = createRouter({
   routeTree,
@@ -32,6 +42,7 @@ const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  scrollToTopSelectors: ["[data-opens-at-top]"],
   defaultPendingComponent: LoadingIndicator,
   defaultStructuralSharing: true,
   defaultErrorComponent: RouteError,

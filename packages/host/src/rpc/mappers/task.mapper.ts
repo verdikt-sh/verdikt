@@ -18,7 +18,6 @@ import type {
   ListedUncommitted,
   ListUncommittedResponseDto,
 } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.response.dto";
-import { MoveTaskToOrganisationCommand } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command";
 import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
@@ -54,7 +53,6 @@ import type {
   CreatedTask,
   CreateTaskInput,
   MoveTaskInput,
-  MoveTaskToOrganisationInput,
   PinTaskInput,
   RenameTaskInput,
   RestoreOutcome,
@@ -267,6 +265,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     inputs: input.inputs === null ? null : { ...input.inputs },
     from: input.from,
     repoId: input.repoId,
+    startRef: input.startRef,
     session: {
       id: input.session.id,
       model: input.session.model,
@@ -294,15 +293,6 @@ export function toTurnTaskCommand(input: TurnTaskInput): TurnTaskCommand {
 export function toPinTaskCommand(input: PinTaskInput): PinTaskCommand {
   return new PinTaskCommand({
     taskId: input.taskId,
-  });
-}
-
-export function toMoveTaskToOrganisationCommand(
-  input: MoveTaskToOrganisationInput,
-): MoveTaskToOrganisationCommand {
-  return new MoveTaskToOrganisationCommand({
-    taskId: input.taskId,
-    orgId: input.orgId,
   });
 }
 
@@ -490,3 +480,10 @@ export function toTaskUncommitted(
 export function toTaskDone(_done: void): TaskDone {
   return null;
 }
+
+export {
+  toHasMemberCommentsQuery,
+  toMoveTaskToOrganisationCommand,
+  toMoveTaskToPersonalCommand,
+  toMoveToPersonalFacts,
+} from "@repo/host/rpc/mappers/task-move.mapper";

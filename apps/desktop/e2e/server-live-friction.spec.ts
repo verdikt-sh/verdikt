@@ -15,7 +15,12 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { comeToTheFront, openApp, openOrganization } from "./server-screen.js";
+import {
+  comeToTheFront,
+  openApp,
+  openOrganization,
+  organizationCard,
+} from "./server-screen.js";
 import { openSessionView } from "./session-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
@@ -39,7 +44,7 @@ async function connectIn(
 ): Promise<void> {
   await openOrganization(app, page);
   await connectTo(page, server, OWNER);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   await leaveSettings(page);
   await expect(syncStatus(page)).toHaveText("Synced");
 }

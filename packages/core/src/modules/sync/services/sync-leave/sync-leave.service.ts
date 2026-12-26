@@ -15,8 +15,8 @@ import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organ
 import { SyncMoveService } from "@repo/core/modules/sync/services/sync-move/sync-move.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
+import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
-import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { SyncWithdrawalService } from "@repo/core/modules/sync/services/sync-withdrawal/sync-withdrawal.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -45,7 +45,7 @@ export class SyncLeaveService {
     private readonly events: EventBus,
     private readonly moves: SyncMoveService,
     private readonly withdrawals: SyncWithdrawalService,
-    private readonly withdrawalOutbox: SyncWithdrawalOutboxService,
+    private readonly returns: SyncReturnService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -63,6 +63,7 @@ export class SyncLeaveService {
 
   public async resume(): Promise<void> {
     await this.finish();
+    await this.returns.resume();
     await this.withdrawals.withdrawFlowConversations();
     await this.moves.resume();
   }
@@ -106,8 +107,8 @@ export class SyncLeaveService {
     await this.runners.remove(orgId);
     this.pokes.close(orgId);
     await this.outboxes.close(orgId);
-    await this.withdrawalOutbox.forget(orgId);
     await this.preferences.detachOrganisation(orgId);
+    await this.returns.leaveOrganisation(orgId);
     const personal = await this.preferences.localIdentity(this.clock.now());
     await this.tasks.leaveOrganisation(orgId, personal);
     await this.comments.leaveOrganisation(orgId, personal);

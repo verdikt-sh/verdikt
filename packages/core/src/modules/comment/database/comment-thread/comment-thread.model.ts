@@ -1,5 +1,6 @@
 import type {
   CommentWriter,
+  DocumentMove,
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
@@ -91,6 +92,52 @@ export function leftBehind({
     ]);
 }
 
+interface StoredThread {
+  changed: ReadonlySet<string>;
+  thread: Selectable<CommentThreadTable>;
+  comments: readonly Selectable<CommentTable>[];
+}
+
+export function changedRows(stored: readonly StoredThread[]): {
+  threadRows: Selectable<CommentThreadTable>[];
+  commentRows: Selectable<CommentTable>[];
+} {
+  return {
+    threadRows: stored
+      .filter(({ changed, thread }) => changed.has(thread.id))
+      .map(({ thread }) => thread),
+    commentRows: stored.flatMap(({ changed, comments }) =>
+      comments.filter((comment) => changed.has(comment.id)),
+    ),
+  };
+}
+
+type Placed = Pick<Selectable<CommentTable>, "id" | "org_id">;
+
+export function outboxRows({
+  threads,
+  comments,
+}: {
+  threads: readonly Placed[];
+  comments: readonly Placed[];
+}): Selectable<CommentTables["comment_outbox"]>[] {
+  return [
+    ...threads.map((row) => ({ kind: "thread" as const, row })),
+    ...comments.map((row) => ({ kind: "comment" as const, row })),
+  ].map(({ kind, row }) => ({
+    org_id: row.org_id,
+    kind,
+    row_id: row.id,
+    revision: 1,
+  }));
+}
+
+export function idsToMatch(
+  rows: readonly Pick<Placed, "id">[],
+): [string, ...string[]] {
+  return ["", ...rows.map(({ id }) => id)];
+}
+
 export function bumpRevision(
   conflict: OnConflictBuilder<CommentTables, "comment_outbox">,
 ): Bumped<"comment_outbox"> {
@@ -109,8 +156,9 @@ export function bumpResolution(
   }));
 }
 
-export function updateThread(
+function updateThread(
   conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+  { moves }: { moves: boolean },
 ): Bumped<"comment_thread"> {
   return conflict.column("id").doUpdateSet((update) => ({
     visibility: update.ref("excluded.visibility"),
@@ -119,6 +167,7 @@ export function updateThread(
     anchor_json: update.ref("excluded.anchor_json"),
     resolved_at: update.ref("excluded.resolved_at"),
     resolved_by: update.ref("excluded.resolved_by"),
+    ...(moves ? { path: update.ref("excluded.path") } : {}),
   }));
 }
 
@@ -135,6 +184,74 @@ export function updateComment(
       edited_at: update.ref("excluded.edited_at"),
     }))
     .whereRef("comment.thread_id", "=", "excluded.thread_id");
+}
+
+export function updateLiveThread(
+  conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+): Bumped<"comment_thread"> {
+  return updateThread(conflict, { moves: false }).where(
+    "comment_thread.deleted_at",
+    "is",
+    null,
+  );
+}
+
+export function updatePulledThread(
+  conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+): Bumped<"comment_thread"> {
+  return updateThread(conflict, { moves: true }).whereRef(
+    "comment_thread.updated_at",
+    "<>",
+    "excluded.updated_at",
+  );
+}
+
+export function updatePulledComment(
+  conflict: OnConflictBuilder<CommentTables, "comment">,
+): Bumped<"comment"> {
+  return updateComment(conflict).whereRef(
+    "comment.updated_at",
+    "<>",
+    "excluded.updated_at",
+  );
+}
+
+export function waitingAmong(
+  ids: readonly string[],
+): (
+  entries: SelectQueryBuilder<CommentTables, "comment_outbox", object>,
+) => SelectQueryBuilder<CommentTables, "comment_outbox", { row_id: string }> {
+  return (entries) =>
+    entries
+      .select("row_id")
+      .where("row_id", "in", ["", ...ids])
+      .unionAll((eb) =>
+        eb
+          .selectFrom("comment_resolution_outbox")
+          .select("thread_id as row_id")
+          .where("thread_id", "in", ["", ...ids]),
+      );
+}
+
+export function keptAmong(
+  ids: readonly string[],
+): (
+  threads: SelectQueryBuilder<CommentTables, "comment_thread", object>,
+) => SelectQueryBuilder<
+  CommentTables,
+  "comment_thread",
+  Pick<Selectable<CommentTable>, "id" | "org_id">
+> {
+  return (threads) =>
+    threads
+      .select(["id", "org_id"])
+      .where("id", "in", ["", ...ids])
+      .unionAll((eb) =>
+        eb
+          .selectFrom("comment")
+          .select(["id", "org_id"])
+          .where("id", "in", ["", ...ids]),
+      );
 }
 
 export function myThreadsMatching(
@@ -302,4 +419,72 @@ export async function commentsIn(
     ...mine,
     ...theirs.map((row) => mapper.fromMemberComment(row)),
   ].toSorted((left, right) => left.id.localeCompare(right.id));
+}
+
+export function onDocument({
+  taskId,
+  from,
+}: Pick<DocumentMove, "taskId" | "from">): (
+  eb: ExpressionBuilder<CommentTables, "comment_thread">,
+) => Expression<SqlBool> {
+  return (eb) =>
+    eb.and([
+      eb("comment_thread.task_id", "=", taskId),
+      eb("comment_thread.path", "=", from),
+      eb("comment_thread.deleted_at", "is", null),
+    ]);
+}
+
+export function movedEntries(
+  trx: CommentDb,
+  move: Pick<DocumentMove, "taskId" | "from">,
+): SelectQueryBuilder<
+  CommentTables,
+  "comment_thread",
+  { org_id: string; kind: "thread"; row_id: string; revision: number }
+> {
+  return trx
+    .selectFrom("comment_thread")
+    .select([
+      "org_id",
+      sql<"thread">`'thread'`.as("kind"),
+      "id as row_id",
+      sql.lit(1).as("revision"),
+    ])
+    .where(onDocument(move))
+    .where("org_id", "in", (eb) =>
+      eb.selectFrom("comment_outbox_target").select("org_id"),
+    );
+}
+
+export function resolutionEntryOf(
+  row: Pick<
+    Selectable<CommentThreadTable>,
+    "id" | "org_id" | "resolved_at" | "updated_at"
+  >,
+): {
+  org_id: string;
+  thread_id: string;
+  resolved_at: Date | null;
+  updated_at: Date;
+  revision: number;
+} {
+  return {
+    org_id: row.org_id,
+    thread_id: row.id,
+    resolved_at: row.resolved_at,
+    updated_at: row.updated_at,
+    revision: 1,
+  };
+}
+
+export function changedAmong(
+  stored: readonly {
+    changed: ReadonlySet<unknown>;
+    thread: { id: string };
+  }[],
+): string[] {
+  return stored
+    .filter(({ changed }) => changed.size > 0)
+    .map(({ thread }) => thread.id);
 }

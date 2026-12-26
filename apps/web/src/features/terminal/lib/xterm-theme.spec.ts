@@ -91,3 +91,15 @@ it("paints a terminal that sits on the page with the page's background", () => {
     cursorAccent: "#ffffff",
   });
 });
+
+it("takes the terminal colours of a theme that names them, and leaves xterm's own otherwise", () => {
+  const nord = tokens({
+    "--ansi-red": "oklch(0.24 0 0)",
+    "--ansi-bright-blue": "oklch(0.5 0.095 228)",
+  });
+
+  expect(xtermTheme(nord, { read })).toEqual({
+    red: "#1f1f1f",
+    brightBlue: "#0a6d8e",
+  });
+});

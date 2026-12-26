@@ -34,7 +34,6 @@ import {
   putOnBranch,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
-import { PLUGIN_CLONE } from "@repo/core/test-utils/organisation-plugin-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -79,21 +78,18 @@ describe("FlowStartCheckService, through FlowService", () => {
   let shell: FakeShellEnvironmentAdapter;
 
   beforeEach(async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
+    bed = await bootFlows();
     flows = bed.module.get(FlowService);
     const port = bed.module.get<symbol, unknown>(SHELL_ENVIRONMENT_PORT);
     if (!(port instanceof FakeShellEnvironmentAdapter)) {
       throw new TypeError("the bed does not run the fake shell environment");
     }
     shell = port;
-    for (const place of [FLOW_BED_ROOT, FAKE_HOME, PLUGIN_CLONE]) {
+    for (const place of [FLOW_BED_ROOT, FAKE_HOME]) {
       bed.skillDisk.put(`${place}/.claude/skills`, [
         { folder: "implement", text: "" },
       ]);
     }
-    bed.skillDisk.put(`${PLUGIN_CLONE}/skills`, [
-      { folder: "implement", text: "" },
-    ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "checked", text: CHECKED_FIRST },
     ]);
@@ -106,6 +102,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
   async function startAsking(id: string, prompt = "/asking NW-482") {
     await createFlowTask(bed, {
+      startRef: null,
       orgId: null,
       id,
       prompt,
@@ -117,6 +114,7 @@ describe("FlowStartCheckService, through FlowService", () => {
 
   function prepared(prompt: string) {
     return flows.prepare({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -157,6 +155,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       missing: [],
       questions: [
         {
+          role: "flow",
           level: "project",
           root: FLOW_BED_ROOT,
           script: "scripts/check.sh",
@@ -300,29 +299,22 @@ steps:
     });
   });
 
-  it("asks about a new version of an organisation script, with what changed since the one approved", async () => {
+  it("asks about a new version of a script, with what changed since the one approved", async () => {
     shell.runnables.add("/fake/bin/jq");
     const trust = bed.module.get(TrustService);
     await trust.approve({
-      root: PLUGIN_CLONE,
+      root: FLOW_BED_ROOT,
       script: "scripts/check.sh",
       content: CHECK_BEFORE,
       fingerprint: trust.fingerprintOf(CHECK_BEFORE),
     });
-    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [
-      {
-        name: "ship",
-        text: CHECKED_FIRST.replace("implement", "northwind:implement"),
-      },
-    ]);
-    bed.flowDisk.putScripts(PLUGIN_CLONE, { "scripts/check.sh": CHECK });
 
-    const { questions } = await prepared("/northwind:ship");
+    const { questions } = await prepared("/checked");
 
     expect(questions).toEqual([
       expect.objectContaining({
-        level: "organisation",
-        root: PLUGIN_CLONE,
+        level: "project",
+        root: FLOW_BED_ROOT,
         script: "scripts/check.sh",
         reason: "changed",
         diff: trust.diffBetween(CHECK_BEFORE, CHECK),
@@ -336,6 +328,7 @@ steps:
 
     await expect(
       flows.trust({
+        startRef: null,
         inputs: null,
         from: "base",
         taskId: null,
@@ -364,6 +357,7 @@ steps:
 
     await expect(
       flows.trust({
+        startRef: null,
         inputs: null,
         from: "base",
         taskId: null,
@@ -379,6 +373,7 @@ steps:
     shell.runnables.add("/fake/bin/jq");
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -389,6 +384,7 @@ steps:
     });
 
     const created = await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -407,6 +403,7 @@ steps:
   it("adds a flow that starts with a script to a task, with no session and on its first step", async () => {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -420,6 +417,7 @@ steps:
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -445,6 +443,7 @@ steps:
 
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -467,6 +466,7 @@ steps:
 
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -496,6 +496,7 @@ steps:
     });
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -514,6 +515,7 @@ steps:
 
     await expect(
       flows.prepare({
+        startRef: null,
         taskId: null,
         repoId: bed.repoId,
         prompt: "/asking",
@@ -523,6 +525,7 @@ steps:
       }),
     ).resolves.toMatchObject({ refused: "/asking needs its issue." });
     await createFlowTask(bed, {
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/asking",
@@ -546,6 +549,7 @@ steps:
     ]);
     const start = async (id: string, inputs: Record<string, string>) => {
       await createFlowTask(bed, {
+        startRef: null,
         orgId: null,
         id,
         prompt: "/asking",
@@ -641,6 +645,7 @@ steps:
   it("refuses inputs filled by name for a flow the repository cannot launch, instead of starting a plain session", async () => {
     await expect(
       createFlowTask(bed, {
+        startRef: null,
         orgId: null,
         id: TASK_ID,
         prompt: "/gone",
@@ -705,6 +710,7 @@ steps:
       });
 
       const refused = await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -728,6 +734,7 @@ steps:
       });
 
       const created = await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -743,6 +750,7 @@ steps:
   async function startedOnScript(): Promise<FlowStart> {
     shell.runnables.add("/fake/bin/jq");
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -752,6 +760,7 @@ steps:
     });
     const { questions } = await prepared("/checked");
     await flows.trust({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,
@@ -761,6 +770,7 @@ steps:
       questions,
     });
     const launch = await flows.expand({
+      startRef: null,
       inputs: null,
       from: "base",
       taskId: null,

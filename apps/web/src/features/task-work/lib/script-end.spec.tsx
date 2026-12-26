@@ -165,3 +165,26 @@ it("says nothing yet for a step script still running", () => {
     stepScriptEnding(step({ status: "running", ending: null })),
   ).toBeNull();
 });
+
+it("says why a step script could not start, unless its log already does", () => {
+  const reason = "The worktree is gone. Restart the run.";
+  const unstarted = step({ ending: "code", exitCode: null });
+
+  expect(stepScriptEnding(unstarted, reason)?.details).toEqual([
+    "The worktree is gone.",
+    "Restart the run.",
+  ]);
+  expect(stepScriptEnding(step({ exitCode: 1 }), reason)?.details).toEqual([]);
+  expect(
+    stepScriptEnding(
+      {
+        ...unstarted,
+        log: {
+          ...unstarted.log,
+          lines: [{ n: 0, stream: "err", text: reason }],
+        },
+      },
+      reason,
+    )?.details,
+  ).toEqual([]);
+});

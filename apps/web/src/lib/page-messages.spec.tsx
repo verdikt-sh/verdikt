@@ -92,12 +92,6 @@ it("says the files of the task could not be loaded", () => {
   });
 });
 
-it("says the files agents read in a repo could not be read", () => {
-  expect(PAGE_MESSAGES["AGENT_FILES.NOT_LOADED"]).toEqual({
-    text: "The files of this repo could not be read.",
-  });
-});
-
 it("says the additions of each type of session could not be loaded", () => {
   expect(PAGE_MESSAGES["SESSION_ADDITIONS.NOT_LOADED"]).toEqual({
     text: "The additions could not be loaded.",
@@ -191,6 +185,23 @@ it("counts the changes the server refused as another member's, where they stay, 
 it("says where a task moved, with an action that opens it there", () => {
   expect(PAGE_MESSAGES["TASK.MOVED"]).toEqual({
     text: "Moved to {organisation}",
+    action: "Open",
+  });
+});
+
+it("says a task moved to Personal, and that the team still sees it while the server has not heard of it", () => {
+  expect(PAGE_MESSAGES["TASK.MOVED_TO_PERSONAL"]).toEqual({
+    text: "Moved to Personal",
+    action: "Open",
+  });
+  expect(PAGE_MESSAGES["TASK.MOVED_OUT_OF_REACH"]).toEqual({
+    text: "Moved to Personal",
+    detail: "Your team still sees it until the server can be reached.",
+    action: "Open",
+  });
+  expect(PAGE_MESSAGES["TASK.MOVED_WHILE_PAUSED"]).toEqual({
+    text: "Moved to Personal",
+    detail: "Your team still sees it until sharing resumes.",
     action: "Open",
   });
 });

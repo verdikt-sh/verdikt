@@ -17,10 +17,12 @@ export const documentSchema = z.strictObject({
   excerpt: z.string(),
   modifiedAt: z.iso.datetime(),
   initialPrompt: z.boolean(),
+  fingerprint: z.string().nullable(),
 });
 
 export const documentListSchema = z.strictObject({
   documents: z.array(documentSchema),
+  variantDocuments: z.array(documentSchema),
 });
 
 export const listDocumentsInputSchema = z.object({
@@ -34,12 +36,18 @@ export const watchDocumentListInputSchema = z.object({
 
 export const documentListChangeSchema = z.strictObject({
   documents: z.array(documentSchema),
+  variantDocuments: z.array(documentSchema),
   next: z.number().int(),
 });
 
 export const documentPathInputSchema = z.object({
   taskId: z.uuid(),
   path: z.string().min(1).max(1024),
+});
+
+export const deleteDocumentInputSchema = z.object({
+  taskId: z.uuid(),
+  paths: z.array(z.string().min(1).max(1024)).min(1).max(500),
 });
 
 export const documentDoneSchema = z.null();
@@ -133,7 +141,7 @@ export const documentContract = {
   watchFiles: oc
     .input(watchWorktreeFilesInputSchema)
     .output(eventIterator(worktreeFileListSchema)),
-  delete: oc.input(documentPathInputSchema).output(documentDoneSchema),
+  delete: oc.input(deleteDocumentInputSchema).output(documentDoneSchema),
   readBytes: oc.input(documentPathInputSchema).output(documentBytesSchema),
   sharing: oc.input(documentSharingInputSchema).output(documentSharingSchema),
 };
@@ -162,6 +170,7 @@ export type WatchWorktreeFilesInput = z.infer<
 >;
 export type WorktreeFileList = z.infer<typeof worktreeFileListSchema>;
 export type DocumentPathInput = z.infer<typeof documentPathInputSchema>;
+export type DeleteDocumentInput = z.infer<typeof deleteDocumentInputSchema>;
 export type DocumentDone = z.infer<typeof documentDoneSchema>;
 export type DocumentBytes = z.infer<typeof documentBytesSchema>;
 export type DocumentSharingInput = z.infer<typeof documentSharingInputSchema>;

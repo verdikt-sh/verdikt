@@ -14,24 +14,42 @@ it("describes a list of skills the same way in core and in the contract", () => 
 });
 
 it("asks for the skills of the repo the page chose", () => {
-  const query = toListSkillsQuery({ repoId: REPO_ID });
+  const query = toListSkillsQuery({
+    repoId: REPO_ID,
+    startRef: "refs/remotes/origin/next",
+    taskId: null,
+  });
 
   expect(query).toBeInstanceOf(ListSkillsQuery);
-  expect(query.props).toEqual({ repoId: REPO_ID });
+  expect(query.props).toEqual({
+    repoId: REPO_ID,
+    startRef: "refs/remotes/origin/next",
+    taskId: null,
+  });
 });
 
 it("passes each skill through, described or not", () => {
   expect(
     toSkillList({
       skills: [
-        { name: "create-plan", description: "Write a phased plan." },
-        { name: "tdd", description: null },
+        {
+          name: "create-plan",
+          description: "Write a phased plan.",
+          level: "project",
+        },
+        { name: "tdd", description: null, level: "personal" },
       ],
+      outranked: [{ name: "tdd", description: "Red.", level: "project" }],
     }),
   ).toEqual({
     skills: [
-      { name: "create-plan", description: "Write a phased plan." },
-      { name: "tdd", description: null },
+      {
+        name: "create-plan",
+        description: "Write a phased plan.",
+        level: "project",
+      },
+      { name: "tdd", description: null, level: "personal" },
     ],
+    outranked: [{ name: "tdd", description: "Red.", level: "project" }],
   });
 });

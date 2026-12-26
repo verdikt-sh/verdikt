@@ -132,6 +132,7 @@ function workOn(tasks: readonly Task[]): number {
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
+    keymap: null,
     flows: [],
     flowConversations: [],
   };
@@ -432,6 +433,8 @@ const CONNECTION = {
   account: { email: "ada@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: true,
+  deletesConversations: true,
 } as const;
 
 const PLAN_DOCUMENT = {
@@ -442,11 +445,13 @@ const PLAN_DOCUMENT = {
   excerpt: "",
   modifiedAt: "2026-01-01T00:00:00.000Z",
   initialPrompt: false,
+  fingerprint: null,
 } as const;
 
 function connectedWithPlan(queryClient: QueryClient): void {
   seedCurrentConnection(queryClient, CONNECTION);
   queryClient.setQueryData(documentListQuery(TASK.id).queryKey, {
+    variantDocuments: [],
     documents: [PLAN_DOCUMENT],
   });
 }
@@ -516,6 +521,8 @@ it("goes to the Insights of the organisation an admin shows", async () => {
         account: { email: "alex@northwind.dev", role: "admin", name: null },
         link: "reachable",
         incompatibility: null,
+        copiesConversations: true,
+        deletesConversations: true,
       });
     },
   });

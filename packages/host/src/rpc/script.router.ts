@@ -61,8 +61,8 @@ export const scriptRouter = {
       await context.queryBus.execute(toGetStepScriptRunQuery(input)),
     ),
   ),
-  watchStep: os.script.watchStep.handler(({ context, input }) =>
-    context.scripts.watchStep(input),
+  watchStep: os.script.watchStep.handler(({ context, input, signal }) =>
+    context.scripts.watchStep(input, { signal }),
   ),
 
   testStep: os.script.testStep.handler(async ({ context, input }) =>

@@ -95,7 +95,6 @@ describe("HttpServerApiAdapter on the wire", () => {
       value: {
         organisation: "Northwind",
         organisationId: "o1",
-        pluginRepository: null,
         memberId: "m1",
         email: "alex@northwind.dev",
         role: "owner",
@@ -104,6 +103,22 @@ describe("HttpServerApiAdapter on the wire", () => {
     });
     expect(seen[0]?.url).toBe(SESSION_PATH);
     expect(seen[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("takes a deletion of conversation copies the server failed at as unfinished, not as a server out of reach", async () => {
+    answer = json(500, { code: "INTERNAL_SERVER_ERROR", status: 500 });
+
+    await expect(
+      api.deleteConversationCopies(
+        { origin, token: TOKEN },
+        "0190a3c2-7b1e-7c00-8000-0000000000d1",
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      failure: "refused",
+      reason: "unfinished",
+    });
+    expect(seen[0]?.url).toBe("/api/v1/conversations/delete");
   });
 
   it("takes the document settings the server announces for its organisation", async () => {
@@ -177,7 +192,7 @@ describe("HttpServerApiAdapter on the wire", () => {
     });
   });
 
-  it("takes the organisation plugin repository the server publishes", async () => {
+  it("signs in to an older server that still publishes a plugin repository, and leaves it out", async () => {
     answer = json(200, {
       ...ACCOUNT,
       organization: {
@@ -187,26 +202,14 @@ describe("HttpServerApiAdapter on the wire", () => {
       },
     });
 
-    await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
+    const signedIn = await api.me({ origin, token: TOKEN });
+
+    expect(signedIn).toMatchObject({
       ok: true,
-      value: { pluginRepository: "northwind/agent-skills" },
+      value: { organisation: "Northwind", organisationId: "o1" },
     });
+    expect(JSON.stringify(signedIn)).not.toContain("agent-skills");
   });
-
-  it.each(["", "  "])(
-    "takes no organisation plugin repository when the server publishes the blank one %j",
-    async (blank) => {
-      answer = json(200, {
-        ...ACCOUNT,
-        organization: { id: "o1", name: "Northwind", pluginRepository: blank },
-      });
-
-      await expect(api.me({ origin, token: TOKEN })).resolves.toMatchObject({
-        ok: true,
-        value: { pluginRepository: null },
-      });
-    },
-  );
 
   it("says unreachable when nothing listens on the port", async () => {
     const gone = createServer();

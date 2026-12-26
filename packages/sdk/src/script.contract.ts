@@ -1,6 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { startRefSchema } from "./repo.contract.js";
 import { SUGGEST_QUERY_MAX_LENGTH } from "./task-title.js";
 
 export const scriptNameSchema = z.enum(["launch", "teardown"]);
@@ -126,15 +127,18 @@ export const trustedRepoSchema = z.strictObject({
   repoId: z.uuid(),
   name: z.string(),
   scripts: z.array(trustedRepoScriptSchema),
+  flowScripts: z.array(z.string()),
+  mcpServers: z.array(z.string()),
 });
 
 export const trustedReposSchema = z.strictObject({
   repos: z.array(trustedRepoSchema),
+  personalMcpServers: z.array(z.string()),
   portRangeSize: z.number().int(),
 });
 
 export const revokeTrustInputSchema = z.object({
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
 });
 
 export const scriptDoneSchema = z.null();
@@ -240,6 +244,7 @@ export const suggestAnswerSchema = z.discriminatedUnion("kind", [
 
 export const suggestInputSchema = z.object({
   repoId: z.uuid(),
+  startRef: startRefSchema,
   flow: z.string().min(1),
   input: z.string().min(1),
   query: z.string().max(SUGGEST_QUERY_MAX_LENGTH),

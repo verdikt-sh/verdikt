@@ -24,7 +24,7 @@ export function TeardownQuestionContainer() {
 }
 
 function TeardownQuestion({ taskId }: { taskId: string }) {
-  const teardown = useScriptRun(taskId, TEARDOWN);
+  const teardown = useScriptRun({ taskId, script: TEARDOWN });
   const actions = useScriptActions(taskId, TEARDOWN);
   const run = teardown.data;
   const question = run?.state.status === "waiting" ? run.state.question : null;

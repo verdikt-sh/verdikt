@@ -104,6 +104,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
+    keymap: null,
     flows: [],
   };
 }
@@ -255,6 +256,7 @@ function searchOf(item: MenuItem): unknown {
   void item.run({
     go,
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -312,6 +314,7 @@ it("opens a task chosen on the session it was last on, or on its view", async ()
   const effects: MenuEffects = {
     go,
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   };
@@ -338,6 +341,7 @@ it("opens the session chosen, and opens it again when it is the one on screen", 
   await source.present(hit).run({
     go,
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });

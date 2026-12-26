@@ -1,15 +1,18 @@
 import {
+  bindingsIn,
   bindingsOn,
+  chordOf,
+  chordRefusal,
+  type Keymap,
+  keymapOf,
+  pressMatchesBinding,
+  type ShortcutChord,
   SHORTCUTS,
   type ShortcutId,
 } from "@repo/sdk/electron-bridge";
 import { describe, expect, it } from "vitest";
 
-import {
-  type KeyInput,
-  matchesBinding,
-  matchShortcut,
-} from "./shortcut-matcher.js";
+import { type KeyInput, matchShortcut, pressOf } from "./shortcut-matcher.js";
 
 type Modifier = "meta" | "alt" | "shift" | "control";
 
@@ -279,14 +282,11 @@ function toInput(press: Press): KeyInput {
   };
 }
 
-function shortcutsMatching(
-  press: Press,
-  platform: NodeJS.Platform,
-): ShortcutId[] {
-  const input = toInput(press);
+function shortcutsMatching(press: Press, keymap: Keymap): ShortcutId[] {
+  const pressed = pressOf(toInput(press));
   return SHORTCUTS.filter((shortcut) =>
-    bindingsOn(shortcut, platform).some((binding) =>
-      matchesBinding(input, binding),
+    bindingsIn(keymap, shortcut.id).some((binding) =>
+      pressMatchesBinding(pressed, binding),
     ),
   ).map((shortcut) => shortcut.id);
 }
@@ -460,6 +460,9 @@ const LINUX_TERMINAL_CHORDS: readonly Press[] = [
   control("ArrowRight", "ArrowRight"),
   control("Backspace", "Backspace"),
   control("Delete", "Delete"),
+  controlShift("_", "Minus"),
+  controlShift("_", "Slash"),
+  controlShift("@", "Digit2"),
 ];
 
 const PLATFORM_CASES: readonly PlatformCase[] = [
@@ -502,6 +505,7 @@ describe.each(PLATFORM_CASES)(
   "the fixed shortcuts on $platform",
   (platformCase) => {
     const { platform } = platformCase;
+    const keymap = keymapOf(platform, {});
 
     describe.each(platformCase.layouts)(
       "with the $name layout",
@@ -514,7 +518,7 @@ describe.each(PLATFORM_CASES)(
               bindingsOn(shortcut, platform).length,
             );
             chords.forEach((press, index) => {
-              expect(matchShortcut(toInput(press), platform)).toEqual({
+              expect(matchShortcut(toInput(press), keymap)).toEqual({
                 shortcut,
                 index,
               });
@@ -524,7 +528,7 @@ describe.each(PLATFORM_CASES)(
 
         it("leave the menu the keys a shortcut yields on this layout", () => {
           for (const press of Object.values(yields).flat()) {
-            expect(matchShortcut(toInput(press), platform)).toBeNull();
+            expect(matchShortcut(toInput(press), keymap)).toBeNull();
           }
         });
       },
@@ -532,32 +536,30 @@ describe.each(PLATFORM_CASES)(
 
     it("never give two shortcuts for one key press", () => {
       for (const press of allPresses(platformCase)) {
-        expect(shortcutsMatching(press, platform).length).toBeLessThanOrEqual(
-          1,
-        );
+        expect(shortcutsMatching(press, keymap).length).toBeLessThanOrEqual(1);
       }
     });
 
     it("never take a menu role's accelerator, unless the shortcut says it replaces that role", () => {
       for (const { role, press } of platformCase.menuRoles) {
         const taken = SHORTCUTS.filter((shortcut) =>
-          shortcutsMatching(press, platform).includes(shortcut.id),
+          shortcutsMatching(press, keymap).includes(shortcut.id),
         );
         for (const shortcut of taken) {
-          expect(shortcut.replacesMenuRole).toBe(role);
+          expect([shortcut.id, role]).toEqual(["close-tab", "close"]);
         }
       }
     });
 
     it("leave Close Window the chord it moved to when the tab took its own", () => {
       for (const press of platformCase.closeWindow) {
-        expect(shortcutsMatching(press, platform)).toEqual([]);
+        expect(shortcutsMatching(press, keymap)).toEqual([]);
       }
     });
 
     it(`never take a chord ${platformCase.system} keeps for itself`, () => {
       for (const press of platformCase.systemChords) {
-        expect(shortcutsMatching(press, platform)).toEqual([]);
+        expect(shortcutsMatching(press, keymap)).toEqual([]);
       }
     });
 
@@ -568,7 +570,7 @@ describe.each(PLATFORM_CASES)(
         ),
       );
       for (const press of platformCase.terminalChords) {
-        const taken = shortcutsMatching(press, platform).filter((id) =>
+        const taken = shortcutsMatching(press, keymap).filter((id) =>
           decidedInMain.has(id),
         );
         expect(taken).toEqual([]);
@@ -591,6 +593,289 @@ describe.each(PLATFORM_CASES)(
           });
         }
       }
+    });
+  },
+);
+
+type Characters = Readonly<Record<string, readonly [string, string]>>;
+
+const US_CHARACTERS: Characters = {
+  ...Object.fromEntries(
+    LETTERS.map((letter) => [
+      `Key${letter.toUpperCase()}`,
+      [letter, letter.toUpperCase()] as const,
+    ]),
+  ),
+  Digit0: ["0", ")"],
+  Digit1: ["1", "!"],
+  Digit2: ["2", "@"],
+  Digit6: ["6", "^"],
+  BracketLeft: ["[", "{"],
+  BracketRight: ["]", "}"],
+  Slash: ["/", "?"],
+  Backslash: ["\\", "|"],
+  Semicolon: [";", ":"],
+  Quote: ["'", '"'],
+  Backquote: ["`", "~"],
+  Minus: ["-", "_"],
+  Equal: ["=", "+"],
+  Period: [".", ">"],
+  Comma: [",", "<"],
+};
+
+const AZERTY_CHARACTERS: Characters = {
+  ...US_CHARACTERS,
+  KeyA: ["q", "Q"],
+  KeyQ: ["a", "A"],
+  KeyW: ["z", "Z"],
+  KeyZ: ["w", "W"],
+  KeyM: [",", "?"],
+  Digit0: ["à", "0"],
+  Digit1: ["&", "1"],
+  Digit2: ["é", "2"],
+  Digit6: ["§", "6"],
+  BracketLeft: ["^", "¨"],
+  BracketRight: ["$", "*"],
+  Slash: ["=", "+"],
+  Backslash: ["`", "£"],
+  Semicolon: ["m", "M"],
+  Quote: ["ù", "%"],
+  Backquote: ["<", ">"],
+  Minus: [")", "°"],
+  Equal: ["-", "_"],
+  Period: [":", "/"],
+  Comma: [";", "."],
+};
+
+const GERMAN_CHARACTERS: Characters = {
+  ...US_CHARACTERS,
+  KeyY: ["z", "Z"],
+  KeyZ: ["y", "Y"],
+  Digit0: ["0", "="],
+  Digit2: ["2", '"'],
+  Digit6: ["6", "&"],
+  BracketLeft: ["ü", "Ü"],
+  BracketRight: ["+", "*"],
+  Slash: ["-", "_"],
+  Backslash: ["#", "'"],
+  Semicolon: ["ö", "Ö"],
+  Quote: ["ä", "Ä"],
+  Backquote: ["<", ">"],
+  Minus: ["ß", "?"],
+  Equal: ["´", "`"],
+  Period: [".", ":"],
+  Comma: [",", ";"],
+};
+
+const RUSSIAN_CHARACTERS: Characters = {
+  ...US_CHARACTERS,
+  ...Object.fromEntries(
+    [..."йцукенгшщзфывапролдячсмить"].map((typed, index) => [
+      `Key${[..."QWERTYUIOPASDFGHJKLZXCVBNM"][index] ?? ""}`,
+      [typed, typed.toUpperCase()] as const,
+    ]),
+  ),
+  BracketLeft: ["х", "Х"],
+  BracketRight: ["ъ", "Ъ"],
+  Semicolon: ["ж", "Ж"],
+  Quote: ["э", "Э"],
+  Backquote: ["]", "["],
+  Slash: [".", ","],
+  Period: ["ю", "Ю"],
+  Comma: ["б", "Б"],
+};
+
+const PLUS_UNSHIFTED: Characters = {
+  ...US_CHARACTERS,
+  Digit0: ["0", "="],
+  Digit2: ["2", '"'],
+  Digit6: ["6", "&"],
+  BracketRight: ["+", "*"],
+  Slash: ["-", "_"],
+  Backquote: ["<", ">"],
+  Minus: ["'", "?"],
+  Period: [".", ":"],
+  Comma: [",", ";"],
+};
+
+const SPANISH_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["`", "^"],
+  Backslash: ["ç", "Ç"],
+  Semicolon: ["ñ", "Ñ"],
+  Quote: ["´", "¨"],
+  Equal: ["¡", "¿"],
+};
+
+const ITALIAN_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["è", "é"],
+  Backslash: ["ù", "§"],
+  Semicolon: ["ò", "ç"],
+  Quote: ["à", "°"],
+  Equal: ["ì", "^"],
+};
+
+const SWEDISH_CHARACTERS: Characters = {
+  ...PLUS_UNSHIFTED,
+  BracketLeft: ["å", "Å"],
+  BracketRight: ["¨", "^"],
+  Backslash: ["'", "*"],
+  Semicolon: ["ö", "Ö"],
+  Quote: ["ä", "Ä"],
+  Minus: ["+", "?"],
+  Equal: ["´", "`"],
+};
+
+const CHARACTERS: readonly { name: string; characters: Characters }[] = [
+  { name: "US", characters: US_CHARACTERS },
+  { name: "French AZERTY", characters: AZERTY_CHARACTERS },
+  { name: "German", characters: GERMAN_CHARACTERS },
+  { name: "Spanish", characters: SPANISH_CHARACTERS },
+  { name: "Italian", characters: ITALIAN_CHARACTERS },
+  { name: "Swedish", characters: SWEDISH_CHARACTERS },
+  { name: "Russian", characters: RUSSIAN_CHARACTERS },
+];
+
+function everyPress(characters: Characters, main: Modifier): Press[] {
+  return Object.entries(characters).flatMap(([code, [plain, shifted]]) => [
+    { key: plain, code, with: [main] },
+    { key: shifted, code, with: [main, "shift"] },
+    { key: "Dead", code, with: [main, "alt"] },
+    { key: "Dead", code, with: [main, "alt", "shift"] },
+    { key: plain, code, with: ["meta", "control"] },
+    { key: shifted, code, with: ["meta", "control", "shift"] },
+  ]);
+}
+
+type Recorded = { press: Press; characters: Characters };
+
+function chordRecorded({ press, characters }: Recorded): ShortcutChord {
+  const label = characters[press.code]?.[0] ?? null;
+  return chordOf(pressOf(toInput(press)), label);
+}
+
+function givenToTheMenu(recorded: Recorded, platform: string): Keymap {
+  return keymapOf(platform, {
+    [platform]: { "command-menu": [chordRecorded(recorded)] },
+  });
+}
+
+describe.each(PLATFORM_CASES)(
+  "a chord the user records on $platform",
+  (platformCase) => {
+    const { platform, mainBinding } = platformCase;
+    const main: Modifier = mainBinding.meta ? "meta" : "control";
+    const defaults = keymapOf(platform, {});
+    const everyLayout = [
+      ...CHARACTERS.flatMap(({ characters }) => everyPress(characters, main)),
+      ...allPresses(platformCase),
+    ].filter(
+      (press, index, all) =>
+        all.findIndex(
+          (other) => JSON.stringify(other) === JSON.stringify(press),
+        ) === index,
+    );
+
+    const pressesOfOthers = everyLayout.filter((press) =>
+      shortcutsMatching(press, defaults).some((id) => id !== "command-menu"),
+    );
+
+    function recordable(characters: Characters): Press[] {
+      return everyPress(characters, main).filter(
+        (press) =>
+          chordRefusal(pressOf(toInput(press)), platform) === null &&
+          shortcutsMatching(press, defaults).length === 0 &&
+          shortcutsMatching(
+            press,
+            givenToTheMenu({ press, characters }, platform),
+          ).length > 0,
+      );
+    }
+
+    it.each(CHARACTERS)(
+      "is refused, used by a command, or fires the command it was given, on the $name layout",
+      ({ characters }) => {
+        const lost = everyPress(characters, main).filter((press) => {
+          const pressed = pressOf(toInput(press));
+          const [owner] = shortcutsMatching(press, defaults);
+          const own = SHORTCUTS.some((shortcut) =>
+            bindingsOn(shortcut, platform).some((binding) => {
+              const chord = chordRecorded({ press, characters });
+              return (
+                chord.code === binding.code &&
+                chord.meta === binding.meta &&
+                chord.ctrl === binding.ctrl &&
+                chord.alt === binding.alt &&
+                chord.shift === binding.shift
+              );
+            }),
+          );
+          return (
+            chordRefusal(pressed, platform) === null &&
+            owner === undefined &&
+            !own &&
+            matchShortcut(
+              toInput(press),
+              givenToTheMenu({ press, characters }, platform),
+            )?.shortcut.id !== "command-menu"
+          );
+        });
+
+        expect(lost).toEqual([]);
+        expect(recordable(characters).length).toBeGreaterThan(20);
+      },
+    );
+
+    it.each(CHARACTERS)(
+      "recorded on the $name layout, never shares a key press with another command on any layout, nor takes one the menu, the system or the terminal keeps",
+      ({ characters }) => {
+        const keptPresses = [
+          ...platformCase.menuRoles
+            .filter(({ role }) => role !== "close")
+            .map(({ press }) => press),
+          ...platformCase.closeWindow,
+          ...platformCase.systemChords,
+          ...platformCase.terminalChords,
+        ];
+        const shared: unknown[] = [];
+        for (const recorded of recordable(characters)) {
+          const keymap = givenToTheMenu(
+            { press: recorded, characters },
+            platform,
+          );
+          for (const press of pressesOfOthers) {
+            const matching = shortcutsMatching(press, keymap);
+            if (matching.length > 1) {
+              shared.push(JSON.stringify([recorded, press, matching]));
+            }
+          }
+          for (const press of keptPresses) {
+            expect(shortcutsMatching(press, keymap)).not.toContain(
+              "command-menu",
+            );
+          }
+        }
+
+        expect(shared).toEqual([]);
+      },
+    );
+
+    it("is refused when the menu, the system or the terminal keeps it", () => {
+      const keptPresses = [
+        ...platformCase.menuRoles
+          .filter(({ role }) => role !== "close")
+          .map(({ press }) => press),
+        ...platformCase.closeWindow,
+        ...platformCase.systemChords,
+        ...platformCase.terminalChords,
+      ];
+
+      expect(
+        keptPresses.filter(
+          (press) => chordRefusal(pressOf(toInput(press)), platform) === null,
+        ),
+      ).toEqual([]);
     });
   },
 );

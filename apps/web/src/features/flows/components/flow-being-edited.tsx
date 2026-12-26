@@ -123,11 +123,7 @@ function Problem({
         <FlowProblem
           problem={problem}
           stepsShown={stepsShown}
-          fix={
-            working || flow.level === "organisation" ? null : (
-              <FixWithClaude flowId={flow.id} />
-            )
-          }
+          fix={working ? null : <FixWithClaude flowId={flow.id} />}
         />
       </div>
       {stepsShown && (

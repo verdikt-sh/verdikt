@@ -112,6 +112,7 @@ const TASKS_ONLY: MenuContext = {
   shownDocument: null,
   spaces: { organisations: [], current: null, insightsOf: null },
   flow: null,
+  keymap: null,
   flows: [],
 };
 
@@ -133,6 +134,7 @@ function destinationOf(item: MenuItem): Destination | undefined {
   void item.run({
     go,
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -186,24 +188,27 @@ it("offers Archived, Settings and Flows under Go to and New task under Create wh
 
 it("searches the pages once something is typed", () => {
   expect(rowsFor("about")).toEqual([
-    ["Go to", ["About (Settings) → /settings/about"]],
+    ["Settings", ["General → /settings/general"]],
   ]);
 });
 
 it("finds the sections by their context, Settings first, and marks only their own name", () => {
-  const [pages] = menuGroups("sett", TASKS_ONLY);
-
   expect(
-    pages?.items.map(({ name, context }) => [
-      name.text,
-      name.marks,
-      context?.marks,
+    menuGroups("sett", TASKS_ONLY).map(({ heading, items }) => [
+      heading,
+      items.map(({ name }) => [name.text, name.marks]),
     ]),
   ).toEqual([
-    ["Settings", [[0, 4]], undefined],
-    ["Appearance", [], []],
-    ["Default editor", [], []],
-    ["Shortcuts", [], []],
+    ["Go to", [["Settings", [[0, 4]]]]],
+    [
+      "Settings",
+      [
+        ["General", []],
+        ["Appearance", []],
+        ["Notifications", []],
+        ["Shortcuts", []],
+      ],
+    ],
   ]);
 });
 
@@ -469,6 +474,7 @@ it("runs a task action through the menu's row actions, and takes a rename's outc
         ? { kind: "renamed", renamed: Promise.resolve("navigated") }
         : { kind: "ran" };
     },
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   };
@@ -695,6 +701,7 @@ it("runs the right copy, says what it copied, and stays where it is", async () =
   const effects: MenuEffects = {
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "ran" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   };
@@ -725,14 +732,17 @@ it.each(["report", "report a prob"])(
   },
 );
 
-it("keeps Settings > Reports right after the ways to report", () => {
+it("keeps Settings > General right after the ways to report", () => {
   expect(rowsFor("report").slice(1)).toEqual([
-    ["Go to", ["Reports (Settings) → /settings/reports"]],
+    ["Settings", ["General → /settings/general"]],
   ]);
 });
 
 it("keeps the lists in their order for anything else than report", () => {
-  expect(rowsFor("rep").map(([heading]) => heading)).toEqual(["Go to", "Help"]);
+  expect(rowsFor("rep").map(([heading]) => heading)).toEqual([
+    "Settings",
+    "Help",
+  ]);
   expect(rowsFor("problem").map(([heading]) => heading)).toEqual(["Help"]);
 });
 
@@ -777,6 +787,7 @@ it("offers the flow of the task on screen in its own group, after Recent and bef
   void flow?.items[1]?.run({
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -853,6 +864,7 @@ it("lists the repository's flows only once something is typed, first, and opens 
       return Promise.resolve("navigated");
     },
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -898,6 +910,7 @@ it("offers a flow whose working tree differs from its base twice, the base first
       return Promise.resolve("navigated");
     },
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });

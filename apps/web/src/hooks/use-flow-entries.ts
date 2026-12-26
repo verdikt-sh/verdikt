@@ -6,16 +6,17 @@ import { useFlowRun } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import {
   currentSessionOf,
   type FlowEntry,
   type FlowEntryId,
+  sessionStepOf,
   stepSessionEntries,
   taskFlowEntries,
   taskRunOf,
 } from "~/lib/flow-entries";
 import { notifyFailure } from "~/lib/notify";
-import { stepLink } from "~/lib/step-link";
 
 export type FlowSubject = { taskId: string; sessionId: string | null };
 
@@ -24,21 +25,6 @@ export type FlowEntries = {
   entries: readonly FlowEntry[];
   run: (id: FlowEntryId) => void;
 };
-
-function stepOf(
-  run: TaskRun | null,
-  sessionId: string | null,
-): TaskRunStep | null {
-  if (run === null || sessionId === null) {
-    return null;
-  }
-  return (
-    run.steps.findLast(
-      ({ target }) =>
-        target.kind === "session" && target.sessionId === sessionId,
-    ) ?? null
-  );
-}
 
 function sessionOf({
   run,
@@ -59,9 +45,17 @@ export function useFlowEntries(
   subject: FlowSubject | null,
   runs: readonly TaskRun[],
 ): FlowEntries {
-  const run = subject === null ? null : taskRunOf(runs, subject.taskId);
   const onSession = subject !== null && subject.sessionId !== null;
-  const step = stepOf(run, subject?.sessionId ?? null);
+  const played =
+    typeof subject?.sessionId !== "string"
+      ? null
+      : sessionStepOf(runs, {
+          taskId: subject.taskId,
+          sessionId: subject.sessionId,
+        });
+  const step = played?.step ?? null;
+  const run =
+    subject === null ? null : (played?.run ?? taskRunOf(runs, subject.taskId));
   const sessionId = sessionOf({ run, step, onSession });
   const flow = useFlowRun(sessionId);
   const task =
@@ -70,6 +64,7 @@ export function useFlowEntries(
   const { advance } = useAdvanceFlow();
   const rerun = useRerunStep();
   const navigate = useNavigate();
+  const goOnFromHere = useGoOnFromHere();
   const entries =
     run === null
       ? []
@@ -91,11 +86,10 @@ export function useFlowEntries(
       } else if (id === "next-step" && sessionId !== null && flow !== null) {
         advance(sessionId, flow);
       } else if (id === "rerun-step" && step !== null) {
+        const goOnTo = goOnFromHere(run.taskId);
         void rerun.mutateAsync({ runId: run.runId, seq: step.seq }).then(
           ({ target }) => {
-            if (target !== null) {
-              void navigate(stepLink(run.taskId, target));
-            }
+            goOnTo(target);
           },
           (error: unknown) => {
             notifyFailure(error, "FLOW.STEP_NOT_RERUN");

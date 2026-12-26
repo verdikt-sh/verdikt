@@ -5,7 +5,6 @@ import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { FAKE_AGENT_PLUGIN_FOLDER } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import {
   AGENT_PLUGIN_PORT,
@@ -109,11 +108,7 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [
-    CoreClaudeCodeModule,
-    CoreCodexModule,
-    CoreOrganisationPluginModule,
-  ],
+  imports: [CoreClaudeCodeModule, CoreCodexModule],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },

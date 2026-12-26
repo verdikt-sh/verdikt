@@ -1,3 +1,4 @@
+import type { AppLink } from "@repo/sdk/electron-bridge";
 import {
   type AppLinkChannel,
   AppLinkCodec,
@@ -46,6 +47,16 @@ export function parseDeepLink(
   return link === null
     ? null
     : { route: link.kind, server: link.server, token: link.token };
+}
+
+export function appLinkOf(link: DeepLink): AppLink | null {
+  if (link.route === OPEN) {
+    return null;
+  }
+  const { route, ...fields } = link;
+  return "token" in fields
+    ? { kind: route === "reset" ? "reset" : "join", ...fields }
+    : { kind: "doc", ...fields };
 }
 
 export function deepLinkOf(data: unknown): string | null {

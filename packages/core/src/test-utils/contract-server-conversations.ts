@@ -4,6 +4,7 @@ import {
   keyOf,
   refusedOr,
   type StubContext,
+  valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import { conversationsContract } from "@repo/server-contract/conversations.contract";
 
@@ -33,6 +34,10 @@ export function conversationsRouterOf(
         },
       );
       return { stored: true };
+    }),
+    deleteCopies: os.deleteCopies.handler(async ({ context, input }) => {
+      valueOf(await api.deleteConversationCopies(keyOf(context), input.taskId));
+      return {};
     }),
   };
 }

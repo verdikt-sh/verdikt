@@ -110,6 +110,7 @@ describe("the stream of a task's documents", () => {
     excerpt: "A bucket per key.",
     modifiedAt: "2026-11-10T08:00:00.000Z",
     initialPrompt: false,
+    fingerprint: null,
   } as const;
 
   it("starts after a cursor that is a whole number from 0", () => {
@@ -123,12 +124,14 @@ describe("the stream of a task's documents", () => {
     expect(
       documentListChangeSchema.safeParse({
         documents: [DOCUMENT],
+        variantDocuments: [],
         next: 3,
       }).success,
     ).toBe(true);
     expect(
       documentListChangeSchema.safeParse({
         documents: [DOCUMENT],
+        variantDocuments: [],
         next: 3,
         folder: "/Users/someone/platform/.verdikt/tasks/plan",
       }).success,
@@ -145,27 +148,39 @@ describe("the list of a task's documents", () => {
     excerpt: "",
     modifiedAt: "2026-11-10T08:00:00.000Z",
     initialPrompt: false,
+    fingerprint: null,
   } as const;
 
   it("carries each document of the task folder with its path", () => {
-    expect(documentListSchema.safeParse({ documents: [PLAN] }).success).toBe(
-      true,
-    );
+    expect(
+      documentListSchema.safeParse({
+        documents: [PLAN],
+        variantDocuments: [PLAN],
+      }).success,
+    ).toBe(true);
   });
 
   it("refuses a document without a path, and a list or a document with a field it does not name", () => {
     const { path: _path, ...withoutPath } = PLAN;
 
     expect(
-      documentListSchema.safeParse({ documents: [withoutPath] }).success,
+      documentListSchema.safeParse({
+        documents: [withoutPath],
+        variantDocuments: [],
+      }).success,
     ).toBe(false);
     expect(
       documentListSchema.safeParse({
         documents: [{ ...PLAN, addedAt: "2026-11-12T08:00:00.000Z" }],
+        variantDocuments: [],
       }).success,
     ).toBe(false);
     expect(
-      documentListSchema.safeParse({ documents: [PLAN], offers: [] }).success,
+      documentListSchema.safeParse({
+        documents: [PLAN],
+        variantDocuments: [PLAN],
+        offers: [],
+      }).success,
     ).toBe(false);
   });
 });

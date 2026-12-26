@@ -4,6 +4,20 @@ import {
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
 import {
+  GIT_SWITCH_PORT,
+  type GitCheckoutInput,
+  type GitCheckpoint,
+  type GitCheckpointInput,
+  type GitListedRef,
+  type GitIgnoredInput,
+  type GitLocksInput,
+  type GitNewBranchInput,
+  type GitObstacle,
+  type GitOperation,
+  type GitPathsSnapshotInput,
+  type GitSwitchPort,
+} from "@repo/core/modules/git/adapters/git-switch/git-switch.port";
+import {
   type AddDetachedWorktreeInput,
   type AddWorktreeInput,
   GIT_PORT,
@@ -11,8 +25,10 @@ import {
   type GitBetweenInput,
   type GitBranchInput,
   type GitBranchPlace,
+  type GitBranchRef,
   type GitChange,
   type GitCommitTreeInput,
+  type GitConflictFile,
   type GitFailure,
   type GitPort,
   type GitLockInput,
@@ -45,9 +61,15 @@ import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/sh
 export type {
   GitBaseRef,
   GitBranchPlace,
+  GitBranchRef,
   GitChange,
+  GitConflictFile,
+  GitCheckpoint,
   GitFailure,
+  GitListedRef,
   GitMerge,
+  GitObstacle,
+  GitOperation,
   GitRemoval,
   GitRepository,
   GitTreeBlob,
@@ -70,6 +92,12 @@ export type GitPathsTakenInput = Omit<GitTakePathsInput, "git">;
 export type GitTreeCommitInput = Omit<GitCommitTreeInput, "git">;
 export type GitHeadResetInput = Omit<GitResetHeadInput, "git">;
 export type GitCommitOfInput = Omit<GitRevisionInput, "git">;
+export type GitSwitchCheckpointInput = Omit<GitCheckpointInput, "git">;
+export type GitDiskPathsInput = Omit<GitPathsSnapshotInput, "git">;
+export type GitLocksClearedInput = Omit<GitLocksInput, "git">;
+export type GitIgnoredPathsInput = Omit<GitIgnoredInput, "git">;
+export type GitBranchMadeInput = Omit<GitNewBranchInput, "git">;
+export type GitHeadSwitchInput = Omit<GitCheckoutInput, "git">;
 
 export type GitWorktreeInput = Omit<AddWorktreeInput, "git">;
 export type GitDetachedWorktreeInput = Omit<AddDetachedWorktreeInput, "git">;
@@ -107,6 +135,7 @@ export class GitService {
   public constructor(
     @Inject(GIT_PORT) private readonly port: GitPort,
     private readonly shellEnvironment: ShellEnvironmentService,
+    @Inject(GIT_SWITCH_PORT) private readonly switches: GitSwitchPort,
   ) {}
 
   public async findRepository(folder: string): Promise<GitRepository | null> {
@@ -181,8 +210,60 @@ export class GitService {
     return this.port.commitOf({ ...input, git: await this.probe() });
   }
 
+  public async operationIn(root: string): Promise<GitOperation | null> {
+    return this.switches.operation({ git: await this.probe(), root });
+  }
+
+  public async checkpoint(
+    input: GitSwitchCheckpointInput,
+  ): Promise<GitCheckpoint | null> {
+    return this.switches.checkpoint({ ...input, git: await this.probe() });
+  }
+
+  public async ignoredIn(input: GitIgnoredPathsInput): Promise<string[]> {
+    return this.switches.ignoredIn({ ...input, git: await this.probe() });
+  }
+
+  public async clearLocks(input: GitLocksClearedInput): Promise<boolean> {
+    return this.switches.clearLocks({ ...input, git: await this.probe() });
+  }
+
+  public async snapshotPaths(input: GitDiskPathsInput): Promise<string | null> {
+    return this.switches.snapshotPaths({ ...input, git: await this.probe() });
+  }
+
+  public async obstacleBetween(
+    input: GitCommitsInput,
+  ): Promise<GitObstacle | null> {
+    return this.switches.obstacle({ ...input, git: await this.probe() });
+  }
+
+  public async createBranch(input: GitBranchMadeInput): Promise<boolean> {
+    return this.switches.createBranch({ ...input, git: await this.probe() });
+  }
+
+  public async dropBranch(input: GitBranchMadeInput): Promise<boolean> {
+    return this.switches.dropBranch({ ...input, git: await this.probe() });
+  }
+
+  public async checkOut(input: GitHeadSwitchInput): Promise<boolean> {
+    return this.switches.checkOut({ ...input, git: await this.probe() });
+  }
+
+  public async refsUnder(input: GitRefsInput): Promise<GitListedRef[]> {
+    return this.switches.refsUnder({ ...input, git: await this.probe() });
+  }
+
   public async baseRef(root: string): Promise<GitBaseRef | null> {
     return this.port.baseRef({ git: await this.probe(), root });
+  }
+
+  public async refAt(root: string, ref: string): Promise<GitBaseRef | null> {
+    return this.port.refAt({ git: await this.probe(), root, ref });
+  }
+
+  public async branchRefs(root: string): Promise<GitBranchRef[]> {
+    return this.port.branchRefs({ git: await this.probe(), root });
   }
 
   public async mergeBase(input: GitCommitsInput): Promise<string | null> {

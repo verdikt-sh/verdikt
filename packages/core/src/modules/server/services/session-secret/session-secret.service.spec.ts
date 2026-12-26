@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 
-const VERSION_4_SESSION = {
+const KEPT_SESSION = {
   origin: "https://verdikt.northwind.dev",
   host: "verdikt.northwind.dev",
   token: "kept-token",
@@ -25,7 +25,6 @@ const VERSION_4_SESSION = {
   role: "member" as const,
   incompatibility: null,
   organisationId: NORTHWIND,
-  pluginRepository: null,
   documents: null,
   memberId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
 };
@@ -70,13 +69,19 @@ describe("SessionSecretService", () => {
   it("reads the single session of an older version once, keeps it under its organisation, then forgets the old secret", async () => {
     await keepSessionSecret(
       directory,
-      JSON.stringify({ v: 4, value: VERSION_4_SESSION }),
+      JSON.stringify({
+        v: 4,
+        value: {
+          ...KEPT_SESSION,
+          pluginRepository: "northwind/agent-skills",
+        },
+      }),
     );
     const secrets = await boot();
 
     const read = await secrets.read();
 
-    const { incompatibility, ...session } = VERSION_4_SESSION;
+    const { incompatibility, ...session } = KEPT_SESSION;
     expect(read).toEqual({
       state: "kept",
       kept: new Map([[NORTHWIND, { session, incompatibility }]]),
@@ -86,15 +91,15 @@ describe("SessionSecretService", () => {
       "server-sessions",
     ]);
     expect(JSON.parse((await keptSessionSecret(directory)) ?? "")).toEqual({
-      v: 6,
-      value: { [NORTHWIND]: VERSION_4_SESSION },
+      v: 7,
+      value: { [NORTHWIND]: KEPT_SESSION },
     });
   });
 
   it("keeps a second organisation beside the first, and forgets one alone", async () => {
     const secrets = await boot();
     const contoso = "0193f5a0-7c1e-7a00-8000-000000000002";
-    const { incompatibility, ...session } = VERSION_4_SESSION;
+    const { incompatibility, ...session } = KEPT_SESSION;
     const always = { current: () => true, onKept: null };
 
     await secrets.write({
@@ -119,7 +124,7 @@ describe("SessionSecretService", () => {
   });
 
   it("writes back no session whose connection goes as soon as it is forgotten", async () => {
-    const { incompatibility, ...session } = VERSION_4_SESSION;
+    const { incompatibility, ...session } = KEPT_SESSION;
     const secrets = await boot();
     const refreshed = {
       orgId: NORTHWIND,
@@ -142,7 +147,7 @@ describe("SessionSecretService", () => {
 
   describe("while the keychain cannot read the sessions it keeps (ADR-0172)", () => {
     const CONTOSO = "0193f5a0-7c1e-7a00-8000-000000000002";
-    const { incompatibility, ...session } = VERSION_4_SESSION;
+    const { incompatibility, ...session } = KEPT_SESSION;
 
     function kept(orgId: string) {
       return {

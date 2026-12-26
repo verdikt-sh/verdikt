@@ -199,34 +199,6 @@ describe("CoreConfigService", () => {
     );
   });
 
-  it("reads no organisation plugin repository when none is set", () => {
-    expect(
-      new CoreConfigService({}).getOrganizationPluginRepository(),
-    ).toBeNull();
-  });
-
-  it("reads the organisation plugin repository the server publishes", () => {
-    expect(
-      new CoreConfigService({
-        VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: "northwind/agent-skills",
-      }).getOrganizationPluginRepository(),
-    ).toBe("northwind/agent-skills");
-  });
-
-  it("clones the organisation plugin from GitHub by default", () => {
-    expect(new CoreConfigService({}).getOrganizationPluginOrigin()).toBe(
-      "https://github.com",
-    );
-  });
-
-  it("clones the organisation plugin from the origin it is given", () => {
-    expect(
-      new CoreConfigService({
-        VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "file:///tmp/plugins",
-      }).getOrganizationPluginOrigin(),
-    ).toBe("file:///tmp/plugins");
-  });
-
   it("overrides no compatibility by default", () => {
     expect(new CoreConfigService({}).getCompatibilityOverride()).toEqual({
       protocol: null,
@@ -315,20 +287,4 @@ describe("CoreConfigModule", () => {
       "/data/ok.sqlite",
     );
   });
-  it.each(["", "  "])(
-    "reads no organisation plugin repository when the environment sets it to %j",
-    async (blank) => {
-      vi.stubEnv("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY", blank);
-
-      const module = await Test.createTestingModule({
-        imports: [
-          CoreConfigModule.forRoot({ configOptions: { ignoreEnvFile: true } }),
-        ],
-      }).compile();
-
-      expect(
-        module.get(CoreConfigService).getOrganizationPluginRepository(),
-      ).toBeNull();
-    },
-  );
 });

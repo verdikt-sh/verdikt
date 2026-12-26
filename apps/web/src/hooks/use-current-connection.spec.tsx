@@ -24,6 +24,8 @@ function connectionTo(orgId: string, name: string): ServerConnection {
     account: { email: "alex@northwind.dev", role: "member", name: null },
     link: "reachable",
     incompatibility: null,
+    copiesConversations: true,
+    deletesConversations: true,
   };
 }
 
@@ -35,6 +37,8 @@ vi.mock("~/lib/host", async () => {
       get: () =>
         Promise.resolve({
           theme: "system",
+          lightTheme: "light",
+          darkTheme: "dark",
           firstLaunch: "done",
           lastRepo: null,
           model: "opus",
@@ -50,6 +54,7 @@ vi.mock("~/lib/host", async () => {
           reportWriter: "claude",
           reportPostsWithGh: true,
           reportAttachesActions: true,
+          shortcuts: {},
           currentOrganisation: host.current(),
         }),
     },

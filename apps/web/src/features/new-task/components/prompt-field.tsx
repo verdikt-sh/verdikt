@@ -1,42 +1,37 @@
 import type { Skill } from "@repo/sdk";
 import {
-  Fragment,
   useEffect,
   useEffectEvent,
-  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
-import { FlowVersionBadge } from "~/components/flow-version-badge";
-import { Kbd } from "~/components/ui/kbd";
 import {
   PromptFieldDropHint,
-  PromptFieldList,
-  PromptFieldListHeader,
   PromptFieldMark,
-  PromptFieldOption,
   PromptFieldRoot,
   PromptFieldTextarea,
   PromptFieldToken,
 } from "~/components/ui/prompt-field";
+import {
+  SKILL_MENU_KEYS,
+  SkillMenu,
+} from "~/features/new-task/components/skill-menu";
+import { useListKeys } from "~/features/new-task/hooks/use-list-keys";
 import { pathsOf, withPaths } from "~/features/new-task/lib/dropped-paths";
 import {
   type MenuFlow,
-  type MenuRow,
   menuOf,
   type PromptEdit,
   type Segment,
   segmentsOf,
-  SKILL_PREFIX,
   type SkillToken,
   tokenAt,
   withSkill,
 } from "~/features/new-task/lib/skill-tokens";
 import type { PathOfFile } from "~/lib/dropped-file";
-import { stepCountOf } from "~/lib/flow-node";
 
 type PromptFieldProps = {
   ref?: React.Ref<HTMLTextAreaElement | null>;
@@ -47,36 +42,35 @@ type PromptFieldProps = {
   onListOpen: () => void;
   pathOfFile: PathOfFile;
   onNoPath: () => void;
-  placeholder: string;
+  placeholder?: string | undefined;
   size?: "grow" | "fill";
-  errorId?: string | null;
+  id?: string | undefined;
+  "aria-label"?: string | undefined;
+  "aria-describedby"?: string | undefined;
+  "aria-invalid"?: true | undefined;
+  "aria-required"?: true | undefined;
 };
 
 type Caret = { at: number | null; focused: boolean };
 
-const INSERT_KEYS = [
-  { key: "Enter", label: "↵" },
-  { key: "Tab", label: "Tab" },
-] as const;
+const MENU_INSET = 12;
+const MENU_WIDTH = { narrowest: 320, widest: 440 } as const;
 
-const INSERT_HINT = (
-  <>
-    {INSERT_KEYS.map(({ key, label }, index) => (
-      <Fragment key={key}>
-        {index === 0 ? null : " or "}
-        <Kbd>{label}</Kbd>
-      </Fragment>
-    ))}{" "}
-    to insert
-  </>
-);
-
-function descriptionOf(row: MenuRow): string | null {
-  if (row.kind === "skill") {
-    return row.description;
-  }
-  const steps = stepCountOf(row.stepCount);
-  return row.description === null ? steps : `${row.description} · ${steps}`;
+function menuPlaceIn(root: HTMLElement | null): DOMRect {
+  const field = root?.getBoundingClientRect() ?? new DOMRect();
+  const token =
+    root
+      ?.querySelector("[data-slot=prompt-field-token]")
+      ?.getBoundingClientRect() ?? field;
+  return new DOMRect(
+    field.left + MENU_INSET,
+    token.top,
+    Math.min(
+      Math.max(field.width - 2 * MENU_INSET, MENU_WIDTH.narrowest),
+      MENU_WIDTH.widest,
+    ),
+    token.height,
+  );
 }
 
 function carriesFiles(event: React.DragEvent): boolean {
@@ -115,16 +109,6 @@ function MirrorSegment({ segment }: { segment: Segment }) {
   }
 }
 
-function isInsertKey(event: React.KeyboardEvent<HTMLTextAreaElement>): boolean {
-  if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey) {
-    return false;
-  }
-  if (event.metaKey || event.shiftKey) {
-    return false;
-  }
-  return INSERT_KEYS.some(({ key }) => key === event.key);
-}
-
 export function PromptField({
   ref,
   value,
@@ -136,23 +120,22 @@ export function PromptField({
   onNoPath,
   placeholder,
   size = "grow",
-  errorId = null,
+  ...named
 }: PromptFieldProps) {
-  const listId = useId();
   const [caret, setCaret] = useState<Caret>({ at: null, focused: false });
-  const [highlighted, setHighlighted] = useState(0);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [fileOver, setFileOver] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const inserted = useRef<PromptEdit | null>(null);
 
   const token: SkillToken | null =
     caret.at === null ? null : tokenAt(value, caret.at);
   const rows = menuOf({ flows, skills, token });
-  const flowRows = rows.filter((row) => row.kind === "flow").length;
   const open = caret.focused && rows.length > 0 && dismissedFor !== value;
-  const active = rows.length === 0 ? 0 : highlighted % rows.length;
-  const optionId = (index: number): string => `${listId}-option-${index}`;
+  const close = (): void => {
+    setDismissedFor(value);
+  };
   const segments = segmentsOf(value, {
     names: new Set([
       ...skills.map((skill) => skill.name),
@@ -189,7 +172,7 @@ export function PromptField({
 
   const apply = (edit: PromptEdit): void => {
     field.current?.focus();
-    setHighlighted(0);
+    list.reset();
     setCaret({ at: edit.caret, focused: true });
     inserted.current = edit;
     onChange(edit.text);
@@ -202,6 +185,14 @@ export function PromptField({
     }
     apply(withSkill(value, { token, name: row.name }));
   };
+
+  const list = useListKeys({
+    keys: rows.map(({ name }) => name),
+    startsAtFirst: true,
+    pickKeys: SKILL_MENU_KEYS,
+    onPick: insert,
+    onClose: close,
+  });
 
   const onDragOver = (event: React.DragEvent): void => {
     if (!carriesFiles(event)) {
@@ -230,35 +221,19 @@ export function PromptField({
     }
   };
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (!open) {
-      return;
-    }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : rows.length - 1;
-      setHighlighted((active + step) % rows.length);
-      return;
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      setDismissedFor(value);
-      return;
-    }
-    if (isInsertKey(event)) {
-      event.preventDefault();
-      insert(active);
-    }
-  };
-
   return (
     <PromptFieldRoot
+      ref={root}
       size={size}
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {
         const to = event.relatedTarget;
-        if (!(to instanceof Node && event.currentTarget.contains(to))) {
+        const areas = [
+          event.currentTarget,
+          document.getElementById(list.listId),
+        ];
+        if (!(to instanceof Node && areas.some((area) => area?.contains(to)))) {
           setFileOver(false);
         }
       }}
@@ -269,18 +244,16 @@ export function PromptField({
         mirror={segments.map((segment, index) => (
           <MirrorSegment key={index} segment={segment} />
         ))}
-        aria-label="Prompt"
+        {...named}
         aria-autocomplete="list"
-        aria-invalid={errorId === null ? undefined : true}
-        aria-describedby={errorId ?? undefined}
         aria-haspopup="listbox"
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open ? optionId(active) : undefined}
+        aria-controls={open ? list.listId : undefined}
+        aria-activedescendant={open ? list.activeId : undefined}
         spellCheck={false}
         placeholder={placeholder}
         value={value}
         onChange={(event) => {
-          setHighlighted(0);
+          list.reset();
           keepCaret(event.target);
           onChange(event.target.value);
         }}
@@ -293,50 +266,17 @@ export function PromptField({
         onBlur={() => {
           setCaret({ at: null, focused: false });
         }}
-        onKeyDown={onKeyDown}
+        onKeyDown={open ? list.onKeyDown : undefined}
       />
       {open ? (
-        <PromptFieldList
-          id={listId}
-          aria-label={flowRows > 0 ? "Flows and skills" : "Skills"}
-        >
-          {rows.map((row, index) => (
-            <Fragment key={`${row.kind}:${row.name}`}>
-              {index === 0 && row.kind === "flow" ? (
-                <PromptFieldListHeader title="Flows" hint={INSERT_HINT} />
-              ) : null}
-              {index === flowRows && row.kind === "skill" ? (
-                flowRows > 0 ? (
-                  <PromptFieldListHeader title="Skills" />
-                ) : (
-                  <PromptFieldListHeader
-                    title="Skills"
-                    source=".claude/skills/"
-                    hint={INSERT_HINT}
-                  />
-                )
-              ) : null}
-              <PromptFieldOption
-                id={optionId(index)}
-                label={`${SKILL_PREFIX}${row.name}`}
-                description={descriptionOf(row)}
-                badge={
-                  row.kind === "flow" ? <FlowVersionBadge flow={row} /> : null
-                }
-                selected={index === active}
-                onMouseMove={(event) => {
-                  if (event.movementX !== 0 || event.movementY !== 0) {
-                    setHighlighted(index);
-                  }
-                }}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  insert(index);
-                }}
-              />
-            </Fragment>
-          ))}
-        </PromptFieldList>
+        <SkillMenu
+          id={list.listId}
+          rows={rows}
+          field={field}
+          at={() => menuPlaceIn(root.current)}
+          optionProps={list.optionProps}
+          onClose={close}
+        />
       ) : null}
       {fileOver ? (
         <PromptFieldDropHint

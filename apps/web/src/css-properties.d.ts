@@ -5,6 +5,7 @@ declare module "react" {
     "--row-top"?: StandardProperties["top"];
     "--row-height"?: StandardProperties["height"];
     "--list-height"?: StandardProperties["height"];
+    "--line-width"?: StandardProperties["width"];
     "--column-width"?: StandardProperties["width"];
     "--columns-width"?: StandardProperties["width"];
     "--columns-before"?: StandardProperties["paddingLeft"];

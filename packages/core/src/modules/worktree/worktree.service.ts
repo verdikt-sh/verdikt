@@ -3,15 +3,11 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type {
   FileWatch,
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
-import {
-  type GitUncommitted,
-  GitService,
-} from "@repo/core/modules/git/git.service";
+import type { GitUncommitted } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { LockedCopiesWritten } from "@repo/core/modules/worktree/adapters/locked-copies-disk/locked-copies-disk.port";
@@ -35,10 +31,10 @@ import type {
   LaneRequest,
   LaneStep,
   LaneSteps,
+  LanesCleared,
   LaneTeardown,
   RunIsOver,
 } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.types";
-import { BranchNameDomainService } from "@repo/core/modules/worktree/domain/services/branch-name/branch-name.domain-service";
 import {
   type TaskFolderName,
   WorktreePathDomainService,
@@ -46,10 +42,12 @@ import {
 import type { WorktreeFailure } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
 import type {
   RepoPlace,
+  WorktreeHead,
   WorktreePlace,
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
+import { LaneArchiveService } from "@repo/core/modules/worktree/services/lane-archive/lane-archive.service";
 import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import {
   type CheckoutTaskInput,
@@ -74,6 +72,7 @@ import {
   type WorktreeFileTarget,
   type WorktreeProbeRequest,
 } from "@repo/core/modules/worktree/services/worktree-file/worktree-file.service";
+import { WorktreeHeadService } from "@repo/core/modules/worktree/services/worktree-head/worktree-head.service";
 import {
   type LeaveLockedFolderInput,
   type RewriteLockedCopiesInput,
@@ -101,6 +100,7 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 import {
   type UncommittedCopyInput,
+  type TaskAndState,
   type UncommittedPutBack,
   type UndoWriteInput,
   WorktreeUncommittedService,
@@ -118,9 +118,9 @@ export type {
   PutBackFile,
   SkippedReason,
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
-export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
+export type { FileWatch, FileWatchSignal, LanePlace, LaneStep, TaskFolderName };
 export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
-export type { CreateWorktreeInput, WorktreeView };
+export type { CreateWorktreeInput, TaskFileDeletion, WorktreeView };
 export type {
   KeepTaskDocumentsInput,
   KeptFiles,
@@ -151,9 +151,8 @@ export {
   type WorktreeKind,
   type WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
-export type { FileWatch, FileWatchSignal };
 export { LEFT_WITHOUT_CHECKOUT } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
-export type { WorktreeRetryPlan, WorktreeRetryRead };
+export type { WorktreeFileListing, WorktreeRetryPlan, WorktreeRetryRead };
 export type {
   TaskFolderEntry,
   TaskFolderNamesRequest,
@@ -173,10 +172,7 @@ export class WorktreeService implements OnApplicationBootstrap {
   public constructor(
     @Inject(WORKTREE_REPOSITORY)
     private readonly worktrees: WorktreeRepositoryPort,
-    private readonly git: GitService,
-    private readonly branchName: BranchNameDomainService,
     private readonly paths: WorktreePathDomainService,
-    private readonly clock: ClockService,
     private readonly files: WorktreeFileService,
     private readonly creation: WorktreeCreationService,
     private readonly makings: WorktreeMakingService,
@@ -188,7 +184,9 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly waits: WorktreeWaitService,
     private readonly places: WorktreePlaceService,
     private readonly lanes: LaneWorktreeService,
+    private readonly laneArchives: LaneArchiveService,
     private readonly brought: BroughtFilesService,
+    private readonly heads: WorktreeHeadService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
@@ -196,7 +194,8 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      await this.failInterrupted();
+      await this.creation.failInterrupted();
+      await this.lanes.clearInterrupted();
     } catch (error) {
       this.logger.error(
         "the worktrees a stopped host left half made could not be marked",
@@ -205,13 +204,12 @@ export class WorktreeService implements OnApplicationBootstrap {
     }
   }
 
-  public async failInterrupted(): Promise<void> {
-    await this.creation.failInterrupted();
-    await this.lanes.clearInterrupted();
-  }
-
   public async ownsFolder(taskId: string): Promise<boolean> {
     return (await this.worktrees.getById(taskId))?.ownsFolder() === true;
+  }
+
+  public leavesOn(taskId: string, head: WorktreeHead): Promise<void> {
+    return this.heads.switched(taskId, head);
   }
 
   public create(
@@ -221,14 +219,8 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.makings.create(input, keepTask);
   }
 
-  public async bring(
-    taskId: string,
-    files: readonly BroughtFile[],
-  ): Promise<void> {
-    const worktree = await this.worktrees.getById(taskId);
-    if (worktree?.isReady() === true && worktree.ownsFolder()) {
-      await this.brought.bring(worktree.path, files);
-    }
+  public bring(taskId: string, files: readonly BroughtFile[]): Promise<void> {
+    return this.brought.bringToTask(taskId, files);
   }
 
   public retry(
@@ -338,12 +330,12 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.removal.uncommittedOf(taskId);
   }
 
-  public keepUncommitted(taskId: string): Promise<boolean> {
-    return this.uncommitted.keep(taskId);
+  public keepUncommitted(input: TaskAndState): Promise<boolean> {
+    return this.uncommitted.keep(input);
   }
 
-  public putBackUncommitted(taskId: string): Promise<UncommittedPutBack> {
-    return this.uncommitted.putBack(taskId);
+  public putBackUncommitted(input: TaskAndState): Promise<UncommittedPutBack> {
+    return this.uncommitted.putBack(input);
   }
 
   public undoWrite(input: UndoWriteInput): Promise<UncommittedPutBack> {
@@ -455,6 +447,14 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.lanes.remove(laneIds, repoRoot);
   }
 
+  public clearLanes(lanes: LanesCleared): Promise<boolean> {
+    return this.laneArchives.clear(lanes);
+  }
+
+  public bringLanesBack(taskId: string): Promise<boolean> {
+    return this.laneArchives.bringBack(taskId);
+  }
+
   public removeLanesOfSteps(steps: LaneSteps): Promise<void> {
     return this.lanes.removeOfSteps(steps);
   }
@@ -479,8 +479,8 @@ export class WorktreeService implements OnApplicationBootstrap {
     this.lanes.tearsDownWith(teardown);
   }
 
-  public async repoIdOf(taskId: string): Promise<string | null> {
-    return (await this.worktrees.getById(taskId))?.repoId ?? null;
+  public startOf(taskId: string): ReturnType<WorktreePlaceService["startOf"]> {
+    return this.places.startOf(taskId);
   }
 
   public placeOf(taskId: string): Promise<WorktreePlace | null> {

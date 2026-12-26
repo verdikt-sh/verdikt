@@ -9,6 +9,7 @@ import { ListWorktreeFilesQueryHandler } from "@repo/core/modules/document/queri
 import { ReadDocumentBytesQueryHandler } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.query-handler";
 import { ReadDocumentQueryHandler } from "@repo/core/modules/document/queries/read-document/read-document.query-handler";
 import { ReadWorktreeFileQueryHandler } from "@repo/core/modules/document/queries/read-worktree-file/read-worktree-file.query-handler";
+import { DocumentFingerprintService } from "@repo/core/modules/document/services/document-fingerprint/document-fingerprint.service";
 import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
 import { DocumentTurnService } from "@repo/core/modules/document/services/document-turn/document-turn.service";
 import { DocumentWatchService } from "@repo/core/modules/document/services/document-watch/document-watch.service";
@@ -17,14 +18,16 @@ import { FileContentService } from "@repo/core/modules/document/services/file-co
 import { TaskFolderSignalService } from "@repo/core/modules/document/services/task-folder-signal/task-folder-signal.service";
 import { WorktreeFileListService } from "@repo/core/modules/document/services/worktree-file-list/worktree-file-list.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 @Module({
-  imports: [CoreWorktreeModule, CoreTaskModule],
+  imports: [CoreWorktreeModule, CoreTaskModule, CoreVariantModule],
   providers: [
     DocumentListDomainService,
     FileKindDomainService,
     FileContentService,
+    DocumentFingerprintService,
     DocumentListService,
     TaskFolderSignalService,
     DocumentWatchService,

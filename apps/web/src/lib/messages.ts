@@ -19,6 +19,7 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import { RUN_CODE_MESSAGES, type RunCodeCode } from "~/lib/run-code-messages";
 import {
   RUN_PLACE_MESSAGES,
   type RunPlaceCode,
@@ -123,6 +124,7 @@ export type MessageCode =
   | FlowStepCode
   | FlowRunCode
   | RunPlaceCode
+  | RunCodeCode
   | StepTestCode
   | StorageCode
   | InsightsCode
@@ -223,6 +225,10 @@ const EXCEPTION_MESSAGES = {
     text: "That folder is not in a git repository.",
     detail: "Pick the folder of a repository, or a folder inside one.",
   },
+  "REPO.BRANCH_GONE": {
+    text: "The branch this repository starts from no longer exists.",
+    detail: "Pick another branch under Start from.",
+  },
   "REPO.GONE": {
     text: "Verdikt no longer knows that repository.",
     detail: "Add it again from the Repository menu.",
@@ -236,6 +242,10 @@ const EXCEPTION_MESSAGES = {
   "SCRIPT.LAUNCH_NOT_PASSED": {
     text: "The shell of this task opens once launch has passed.",
   },
+  "CHECKPOINT.CODE_STAYS": {
+    text: "The files of this task cannot change now",
+    detail: "{reason}",
+  },
   "TASK.OFF": {
     text: "This task is off. Its worktree and branch are kept.",
   },
@@ -244,6 +254,9 @@ const EXCEPTION_MESSAGES = {
   },
   "TASK.ORGANISATION_NOT_CONNECTED": {
     text: "This organisation is no longer connected.",
+  },
+  "TASK.FOLDER_MISSING": {
+    text: "This task's folder is missing, and its documents may only be on the server. Restore the folder, then move it.",
   },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
@@ -260,7 +273,7 @@ const EXCEPTION_MESSAGES = {
   },
   "OPEN_IN.COMMAND_FAILED": {
     text: "{name} stopped with an error",
-    detail: "Check its command in Settings › Default editor.",
+    detail: "Check its command in Settings › Open in.",
   },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {
@@ -355,6 +368,10 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Relaunch it from the main flow: open that flow and restart it from the step that runs this sub-flow.",
   },
+  "FLOW.WORKTREE_NOT_BACK": {
+    text: "This task is still being restored",
+    detail: "Its worktree is not back yet. Try again once it is.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:
@@ -408,6 +425,7 @@ export const MESSAGES = {
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
   ...RUN_PLACE_MESSAGES,
+  ...RUN_CODE_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,

@@ -255,7 +255,7 @@ test("the tabs follow the user through the task, survive a reload, and come back
       await expect(reader(page, "plan.md")).toBeVisible();
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       expect(search(page)).toEqual({});
 
       await taskRow(page, "Second task").click();
@@ -269,9 +269,9 @@ test("the tabs follow the user through the task, survive a reload, and come back
       await expect(tab(page, "plan.md")).toHaveCount(0);
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       await showTaskView(page, "Second task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       await expect(tab(page, "plan.md")).toHaveCount(0);
 
       for (let step = 0; step < 4; step += 1) {
@@ -336,7 +336,7 @@ test("a hidden tab keeps its place when the user comes back from another task", 
       await expect(reader(page, "notes.md")).toBeVisible();
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       await taskRow(page, "Second task").click();
       await expect(reader(page, "notes.md")).toBeVisible();
 
@@ -373,7 +373,7 @@ test("a document deleted outside the app is gone from the tabs on the way back, 
       await expect(reader(page, "plan.md")).toBeVisible();
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       rmSync(join(taskFolder, "plan.md"));
       await taskRow(page, "Second task").click();
 
@@ -396,7 +396,7 @@ test("a card and a row of the task view open their document in the panel, and un
       const { taskFolder } = await createTask(app, page, "Open from the view");
       writeTaskDocument(taskFolder, "plan.md", PLAN);
       await showTaskView(page, "Open from the view");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       const documents = page.getByRole("list", { name: "Documents" });
 
       await documents
@@ -410,7 +410,7 @@ test("a card and a row of the task view open their document in the panel, and un
       await taskPanel(page)
         .getByRole("button", { name: "Close plan.md", includeHidden: true })
         .click();
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
 
       await page
         .getByRole("group", { name: "Layout" })

@@ -6,6 +6,7 @@ import {
   documentRowsOf,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
+import { documentContentHash } from "@repo/server-contract/document-content";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = documentTaskId(1);
@@ -67,6 +68,33 @@ describe("DocumentSourceService", () => {
     await bed.shareable.scan(TASK_ID);
 
     await expect(livePaths()).resolves.toEqual(["plan.md", "task.md"]);
+  });
+
+  it("says documents are here while their folder is, or a kept copy of each with the same content", async () => {
+    const source = bed.module.get(DocumentSourceService);
+    const bytes = new TextEncoder().encode("# Plan");
+    const plan = {
+      path: `.verdikt/tasks/${SLUG}/plan.md`,
+      contentHash: await documentContentHash(bytes),
+      size: bytes.byteLength,
+    };
+    const rewritten = {
+      ...plan,
+      contentHash: await documentContentHash(
+        new TextEncoder().encode("# New!"),
+      ),
+    };
+    await expect(source.placeOf(TASK_ID, [plan])).resolves.toBe("here");
+
+    bed.disk.dropFolder(bed.worktreeOf(SLUG));
+    await expect(source.placeOf(TASK_ID, [])).resolves.toBe("here");
+    await expect(source.placeOf(TASK_ID, [plan])).resolves.toBe("missing");
+
+    vi.spyOn(bed.disk, "readKeptDocument").mockResolvedValue(bytes);
+    await expect(source.placeOf(TASK_ID, [plan])).resolves.toBe("here");
+    await expect(source.placeOf(TASK_ID, [plan, rewritten])).resolves.toBe(
+      "missing",
+    );
   });
 
   it("lists nothing for an archived task, and only the paths of the task folder to restore", async () => {

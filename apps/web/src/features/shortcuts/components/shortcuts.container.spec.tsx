@@ -24,6 +24,7 @@ const SESSION = "0190a4c0-0000-7000-9000-00000000000a";
 
 let router: ReturnType<typeof createRouter>;
 let queryClient: QueryClient;
+let taskViewLoaded: Promise<void> = Promise.resolve();
 
 const host = vi.hoisted(() => ({
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -133,12 +134,14 @@ async function mount(path: string, { cached = true } = {}) {
       ["/tasks/$taskId/sessions/$sessionId", "Session"],
       ["/new-task", "New task"],
       ["/settings", "Settings"],
-      ["/settings/editor", "Default editor"],
+      ["/settings/open-in", "Open in"],
     ] as const
   ).map(([routePath, text]) =>
     createRoute({
       getParentRoute: () => rootRoute,
       path: routePath,
+      loader: ({ params }) =>
+        Reflect.get(params, "taskId") === FIRST ? taskViewLoaded : undefined,
       component: () => <p>{text}</p>,
     }),
   );
@@ -175,6 +178,7 @@ function pathname(): string {
 }
 
 beforeEach(() => {
+  taskViewLoaded = Promise.resolve();
   host.openTask.mockReset();
   host.openTask.mockResolvedValue({ shown: "~/Verdikt/fix-login" });
   host.taskList.mockReset();
@@ -256,7 +260,7 @@ describe("ShortcutsContainer", () => {
 
     it("read the task list first when it is not read yet", async () => {
       host.taskList.mockResolvedValue(TASKS);
-      await mount("/settings/editor", { cached: false });
+      await mount("/settings/open-in", { cached: false });
 
       fire("go-to-task", 0);
 
@@ -294,8 +298,24 @@ describe("ShortcutsContainer", () => {
       rememberLastSession(SECOND, null);
     });
 
+    it("go back to the task just left while the next one is still loading", async () => {
+      await mount(`/tasks/${PINNED}`);
+      await screen.findByText("Task view");
+      taskViewLoaded = new Promise(() => undefined);
+
+      fire("go-to-task", 1);
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${FIRST}`);
+      });
+      fire("go-to-task", 0);
+
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${PINNED}`);
+      });
+    });
+
     it("work from Settings too", async () => {
-      await mount("/settings/editor");
+      await mount("/settings/open-in");
 
       fire("go-to-task", 0);
 
@@ -342,14 +362,14 @@ describe("ShortcutsContainer", () => {
 
     it("leave New task closed while Claude Code is missing, and stay in a section of Settings", async () => {
       host.installation = null;
-      await mount("/settings/editor");
+      await mount("/settings/open-in");
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
       fire("new-task");
       fire("settings");
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
-      expect(pathname()).toBe("/settings/editor");
+      expect(pathname()).toBe("/settings/open-in");
     });
   });
 });

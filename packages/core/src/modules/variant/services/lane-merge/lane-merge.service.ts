@@ -14,9 +14,9 @@ import {
   VARIANT_DISK_PORT,
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
-import { ConflictMarkerDomainService } from "@repo/core/modules/variant/domain/services/conflict-marker/conflict-marker.domain-service";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
 import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
+import { UnmarkedConflictService } from "@repo/core/modules/variant/services/unmarked-conflict/unmarked-conflict.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
   type StepWork,
@@ -24,11 +24,13 @@ import {
   VariantWorkService,
 } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDocumentsOf } from "@repo/sdk/variant-path";
 
 type MergeRequest = FlowMergeRequestedEvent["props"];
 
 type MergeCheck = FlowMergeCheckEvent["props"];
+
+type LaneInConflict = Extract<LaneMergeOutcome, { outcome: "conflict" }>;
 
 interface MergeFrom {
   props: MergeRequest;
@@ -45,8 +47,6 @@ interface LeftOutLane {
   before: string;
 }
 
-const CONFLICT_FILE_MAX_BYTES = 16 * 1024 * 1024;
-
 const GIT_FAILED: MergeReport = { checked: [], commit: null, failure: "git" };
 
 @EventsHandler(FlowMergeRequestedEvent, FlowMergeCheckEvent)
@@ -62,7 +62,7 @@ export class LaneMergeService implements IEventHandler<
     private readonly worktrees: WorktreeService,
     private readonly work: VariantWorkService,
     private readonly places: VariantPlaceDomainService,
-    private readonly markers: ConflictMarkerDomainService,
+    private readonly unmarked: UnmarkedConflictService,
     private readonly notes: MergeNoteService,
     private readonly artifacts: VariantArtifactsService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
@@ -126,6 +126,7 @@ export class LaneMergeService implements IEventHandler<
     if (work === null || props.start === null) {
       return GIT_FAILED;
     }
+    await this.flows.codeKept(props);
     const { worktree } = work.workspace;
     const head =
       (await this.git.head(worktree)) ??
@@ -169,7 +170,12 @@ export class LaneMergeService implements IEventHandler<
         parent: lane.before,
         name: `resolve ${lane.lane}`,
       }));
-    const conflict = { paths: lane.paths, hunks: lane.hunks };
+    const conflict = {
+      paths: lane.paths,
+      hunks: lane.hunks,
+      marked: lane.marked,
+      unmarked: lane.unmarked,
+    };
     const before = props.report.checked.slice(0, index);
     if (props.leaves) {
       await this.work.reffed(root, { ref, commit: now });
@@ -193,13 +199,9 @@ export class LaneMergeService implements IEventHandler<
         now: files,
       });
     }
-    const hunks = await this.hunksOf(root, { commit: now, paths: lane.paths });
-    if (hunks > 0) {
-      return {
-        checked: [...before, { ...lane, hunks }],
-        commit: null,
-        failure: null,
-      };
+    const left = await this.leftIn(work, { seq: props.seq, lane, now });
+    if (left !== null) {
+      return { checked: [...before, left], commit: null, failure: null };
     }
     await this.work.reffed(root, { ref, commit: now });
     return this.mergedFrom(work, {
@@ -209,6 +211,34 @@ export class LaneMergeService implements IEventHandler<
       commit: now,
       now,
     });
+  }
+
+  private async leftIn(
+    { step }: StepWork,
+    { seq, lane, now }: { seq: number; lane: LaneInConflict; now: string },
+  ): Promise<LaneInConflict | null> {
+    const root = step.worktree;
+    const hunks = await this.unmarked.hunksLeft(root, {
+      commit: now,
+      conflict: lane,
+    });
+    if (lane.unmarked.every(({ chosen }) => chosen !== null)) {
+      return hunks === 0 ? null : { ...lane, hunks };
+    }
+    return {
+      ...lane,
+      hunks,
+      unmarked: await this.unmarked.withEdits(root, {
+        unmarked: lane.unmarked,
+        now,
+        noted: await this.notes.of({ step, seq }),
+        before: lane.before,
+        theirs: await this.git.commitOf({
+          root,
+          revision: this.places.refOf(step, lane.lane),
+        }),
+      }),
+    };
   }
 
   private async withoutLane(
@@ -250,7 +280,7 @@ export class LaneMergeService implements IEventHandler<
     from: MergeFrom,
   ): Promise<MergeReport> {
     const root = work.workspace.worktree;
-    const { props, start, now } = from;
+    const { props, now } = from;
     const checked = [...from.checked];
     let commit = from.commit;
     for (const { place, merges } of props.lanes.slice(checked.length)) {
@@ -265,6 +295,7 @@ export class LaneMergeService implements IEventHandler<
         checked.push({ lane, outcome: "left-out", conflict: null });
         continue;
       }
+      const start = await this.work.startOf(root, theirs);
       const merge = await this.git.mergeTrees({
         root,
         base: start,
@@ -280,15 +311,27 @@ export class LaneMergeService implements IEventHandler<
         lane,
       });
       if (merge.kind === "conflict") {
-        const hunks = await this.hunksOf(root, {
-          commit: next,
-          paths: merge.paths,
+        const conflict = await this.unmarked.conflictOf({
+          step: work.step,
+          merge,
+          written: next,
+          start,
+          mergeStart: await this.git.commitOf({
+            root,
+            revision: this.places.mergeRef(work.step, {
+              seq: props.seq,
+              lane: null,
+              attempt: props.attempt,
+            }),
+          }),
+          before: commit,
+          theirs,
+          checked,
         });
         checked.push({
           lane,
           outcome: "conflict",
-          paths: merge.paths,
-          hunks,
+          ...conflict,
           before: commit,
         });
         await this.notes.note(
@@ -364,23 +407,6 @@ export class LaneMergeService implements IEventHandler<
     );
   }
 
-  private async hunksOf(
-    root: string,
-    { commit, paths }: { commit: string; paths: string[] },
-  ): Promise<number> {
-    let hunks = 0;
-    for (const path of paths) {
-      const blob = await this.git.treeFile({
-        root,
-        commit,
-        path,
-        maxBytes: CONFLICT_FILE_MAX_BYTES,
-      });
-      hunks += this.markers.hunksIn(blob?.bytes ?? null);
-    }
-    return hunks;
-  }
-
   private async documentsBack(
     work: StepWork,
     { runId, checked }: { runId: string; checked: LaneMergeOutcome[] },
@@ -400,7 +426,7 @@ export class LaneMergeService implements IEventHandler<
         lane,
       )) {
         const to = taken.has(name)
-          ? `${taskFolder}/${variantDocumentsOf(lane)}/${name}`
+          ? `${taskFolder}/${variantDocumentsOf({ key: work.step.key, slug: lane })}/${name}`
           : `${taskFolder}/${name}`;
         taken.add(name);
         if (!(await this.disk.copyFile({ from: path, to }))) {
