@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798311816329,
+  "lastUpdate": 1798327850012,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -92152,6 +92152,780 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 806.5139249999993,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e480fd68090acd2103e75f8741313722eb0d78f6",
+          "message": "build(deps): bump postcss-selector-parser from 7.1.7 to 7.2.1 (#504)\n\nBumps\n[postcss-selector-parser](https://github.com/postcss/postcss-selector-parser)\nfrom 7.1.7 to 7.2.1.\n<details>\n<summary>Release notes</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/postcss/postcss-selector-parser/releases\">postcss-selector-parser's\nreleases</a>.</em></p>\n<blockquote>\n<h2>7.2.1</h2>\n<ul>\n<li>revert: the class constructor writes <code>value</code> as given\nagain, as it did through 7.1.8. 7.2.0 escaped it, so the names CSS\nModules builds (postcss-modules-scope with css-loader) were escaped a\nsecond time and their selectors stopped matching (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/362\">#362</a>,\nreported by <a\nhref=\"https://github.com/denniskigen\"><code>@​denniskigen</code></a>)</li>\n<li>revert: assigning to an id's <code>value</code> writes it as given\nagain, as it did through 7.1.8, for the same reason. Both changes are\nparked for the next major (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/357\">#357</a>)</li>\n<li>fix(types): spell <code>Selector</code> without a self-referencing\ntype alias, which TypeScript 7.1 previews reject with TS5115, while its\nchildren still exclude <code>Selector</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/348\">#348</a>,\n<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/350\">#350</a>\nby <a\nhref=\"https://github.com/firefoxic\"><code>@​firefoxic</code></a>)</li>\n<li>docs: state the 7.x contract for <code>className</code> and\n<code>id</code> values in <code>API.md</code></li>\n</ul>\n<h2>7.2.0</h2>\n<ul>\n<li>feat: add the opt-in <code>maxInputLength</code> option, which\nrejects a selector longer than the limit before parsing it</li>\n<li>feat: support the case-sensitive attribute flag <code>s</code> per\nSelectors Level 4, on <code>Attribute#sensitive</code> and\n<code>Attribute#sensitiveFlag</code>. <code>[a=b s]</code> previously\nleft <code>insensitive: false</code> and filed the flag in\n<code>raws.insensitiveFlag</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/327\">#327</a>\nby <a href=\"https://github.com/abhu85\"><code>@​abhu85</code></a>)</li>\n<li>docs: add a threat model to <code>SECURITY.md</code>: resource\nconsumption caused by unbounded untrusted input is now handled as a\nregular bug</li>\n<li>docs: document the raw-value helpers\n(<code>stringifyProperty</code>, <code>valueToString</code>,\n<code>setPropertyAndEscape</code>,\n<code>appendToPropertyAndEscape</code>,\n<code>setPropertyWithoutEscape</code>), the seventeen type guards, and\nthe <code>clone()</code> overrides argument (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/231\">#231</a>)</li>\n<li>fix: forward the default options given to the parser factory, so\n<code>parser(fn, { maxInputLength })</code> and the other options take\neffect there as documented (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/345\">#345</a>\nby <a\nhref=\"https://github.com/Aurantium-47\"><code>@​Aurantium-47</code></a>)</li>\n<li>fix: preserve the spaces declared on selector and root containers,\nthrough <code>rawSpaceBefore</code> and <code>rawSpaceAfter</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/356\">#356</a>\nby <a\nhref=\"https://github.com/Aschenbath\"><code>@​Aschenbath</code></a>)</li>\n<li>fix: preserve selector delimiters after an escaped backslash, so\n<code>.a\\\\.b</code> parses as two classes (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/354\">#354</a>\nby <a\nhref=\"https://github.com/wozhenbang2004\"><code>@​wozhenbang2004</code></a>)</li>\n<li>fix: escape class values supplied to the constructor, matching what\nthe <code>value</code> setter already did (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/349\">#349</a>\nby <a href=\"https://github.com/SAY-5\"><code>@​SAY-5</code></a>)</li>\n<li>fix: escape values assigned to an id through the <code>value</code>\nsetter, and replace a stale <code>raws.value</code> on assignment (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/326\">#326</a>\nby <a\nhref=\"https://github.com/mahirhir\"><code>@​mahirhir</code></a>)</li>\n<li>fix: keep <code>$</code> in an attribute name inside a preprocessor\ninterpolation, so <code>[#{$attr}]</code> in SCSS and\n<code>[@{attr}]</code> in Less round-trip (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/336\">#336</a>\nby <a\nhref=\"https://github.com/theRizwan\"><code>@​theRizwan</code></a>)</li>\n<li>fix: reject an attribute selector with no valid attribute name,\ninstead of throwing a raw <code>TypeError</code> or emitting the literal\ntext <code>undefined</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/335\">#335</a>\nby <a\nhref=\"https://github.com/theRizwan\"><code>@​theRizwan</code></a>)</li>\n<li>fix: keep the processor's entry points usable when destructured, as\nin <code>const { process } = parser()</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/145\">#145</a>)</li>\n</ul>\n<h3>Behaviour notes</h3>\n<ul>\n<li><code>className</code> and <code>id</code> values are escaped when\npassed to a constructor or assigned through <code>value</code>, so an\nalready-escaped value is now escaped twice.\n<code>setPropertyWithoutEscape()</code> is the escape hatch.</li>\n<li><code>[a=b s]</code> sets <code>sensitive: true</code> rather than\nfiling the flag in <code>raws.insensitiveFlag</code>. Serialization is\nbyte-identical for <code>i</code>, <code>I</code>, <code>s</code>,\n<code>S</code> and non-standard flags.</li>\n<li><code>Selector</code> and <code>Root</code> emit their own\n<code>rawSpaceBefore</code> and <code>rawSpaceAfter</code>, which\nchanges serialization for ASTs that set them.</li>\n<li>An attribute selector with no attribute name raises the parser's own\nerror rather than throwing a raw <code>TypeError</code> or serializing\nthe text <code>undefined</code>: <code>[ns|*]</code> and <code>[ *\n]</code> are affected. A trailing <code>*</code>, <code>$</code>,\n<code>^</code>, <code>~</code> or <code>|</code> after a valid name is\ndropped, as <code>[href=]</code> already was.</li>\n</ul>\n<h2>7.1.8</h2>\n<ul>\n<li>fix: parse selectors in linear time on four more kinds of crafted\ninput, closing a CPU exhaustion vulnerability (reported by <a\nhref=\"https://github.com/zachariah-mithani\"><code>@​zachariah-mithani</code></a>)</li>\n<li>chore: replace the <code>cssesc</code> dependency with an internal\ncopy, whose redundant space removal is linear</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Changelog</summary>\n<p><em>Sourced from <a\nhref=\"https://github.com/postcss/postcss-selector-parser/blob/main/CHANGELOG.md\">postcss-selector-parser's\nchangelog</a>.</em></p>\n<blockquote>\n<h2>7.2.1 - 2026-11-10</h2>\n<ul>\n<li>revert: the class constructor writes <code>value</code> as given\nagain, as it did through 7.1.8. 7.2.0 escaped it, so the names CSS\nModules builds (postcss-modules-scope with css-loader) were escaped a\nsecond time and their selectors stopped matching (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/362\">#362</a>,\nreported by <a\nhref=\"https://github.com/denniskigen\"><code>@​denniskigen</code></a>)</li>\n<li>revert: assigning to an id's <code>value</code> writes it as given\nagain, as it did through 7.1.8, for the same reason. Both changes are\nparked for the next major (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/357\">#357</a>)</li>\n<li>fix(types): spell <code>Selector</code> without a self-referencing\ntype alias, which TypeScript 7.1 previews reject with TS5115, while its\nchildren still exclude <code>Selector</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/348\">#348</a>,\n<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/350\">#350</a>\nby <a\nhref=\"https://github.com/firefoxic\"><code>@​firefoxic</code></a>)</li>\n<li>docs: state the 7.x contract for <code>className</code> and\n<code>id</code> values in <code>API.md</code></li>\n</ul>\n<h2>7.2.0 - 2026-11-08</h2>\n<ul>\n<li>feat: add the opt-in <code>maxInputLength</code> option, which\nrejects a selector longer than the limit before parsing it</li>\n<li>feat: support the case-sensitive attribute flag <code>s</code> per\nSelectors Level 4, on <code>Attribute#sensitive</code> and\n<code>Attribute#sensitiveFlag</code>. <code>[a=b s]</code> previously\nleft <code>insensitive: false</code> and filed the flag in\n<code>raws.insensitiveFlag</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/327\">#327</a>\nby <a href=\"https://github.com/abhu85\"><code>@​abhu85</code></a>)</li>\n<li>docs: add a threat model to <code>SECURITY.md</code>: resource\nconsumption caused by unbounded untrusted input is now handled as a\nregular bug</li>\n<li>docs: document the raw-value helpers\n(<code>stringifyProperty</code>, <code>valueToString</code>,\n<code>setPropertyAndEscape</code>,\n<code>appendToPropertyAndEscape</code>,\n<code>setPropertyWithoutEscape</code>), the seventeen type guards, and\nthe <code>clone()</code> overrides argument (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/231\">#231</a>)</li>\n<li>fix: forward the default options given to the parser factory, so\n<code>parser(fn, { maxInputLength })</code> and the other options take\neffect there as documented (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/345\">#345</a>\nby <a\nhref=\"https://github.com/Aurantium-47\"><code>@​Aurantium-47</code></a>)</li>\n<li>fix: preserve the spaces declared on selector and root containers,\nthrough <code>rawSpaceBefore</code> and <code>rawSpaceAfter</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/356\">#356</a>\nby <a\nhref=\"https://github.com/Aschenbath\"><code>@​Aschenbath</code></a>)</li>\n<li>fix: preserve selector delimiters after an escaped backslash, so\n<code>.a\\\\.b</code> parses as two classes (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/354\">#354</a>\nby <a\nhref=\"https://github.com/wozhenbang2004\"><code>@​wozhenbang2004</code></a>)</li>\n<li>fix: escape class values supplied to the constructor, matching what\nthe <code>value</code> setter already did (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/349\">#349</a>\nby <a href=\"https://github.com/SAY-5\"><code>@​SAY-5</code></a>)</li>\n<li>fix: escape values assigned to an id through the <code>value</code>\nsetter, and replace a stale <code>raws.value</code> on assignment (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/326\">#326</a>\nby <a\nhref=\"https://github.com/mahirhir\"><code>@​mahirhir</code></a>)</li>\n<li>fix: keep <code>$</code> in an attribute name inside a preprocessor\ninterpolation, so <code>[#{$attr}]</code> in SCSS and\n<code>[@{attr}]</code> in Less round-trip (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/336\">#336</a>\nby <a\nhref=\"https://github.com/theRizwan\"><code>@​theRizwan</code></a>)</li>\n<li>fix: reject an attribute selector with no valid attribute name,\ninstead of throwing a raw <code>TypeError</code> or emitting the literal\ntext <code>undefined</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/pull/335\">#335</a>\nby <a\nhref=\"https://github.com/theRizwan\"><code>@​theRizwan</code></a>)</li>\n<li>fix: keep the processor's entry points usable when destructured, as\nin <code>const { process } = parser()</code> (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/145\">#145</a>)</li>\n</ul>\n<h3>Behaviour notes</h3>\n<ul>\n<li><code>className</code> and <code>id</code> values are escaped when\npassed to a constructor or assigned through <code>value</code>, so an\nalready-escaped value is now escaped twice.\n<code>setPropertyWithoutEscape()</code> is the escape hatch. Reverted in\n7.2.1.</li>\n<li><code>[a=b s]</code> sets <code>sensitive: true</code> rather than\nfiling the flag in <code>raws.insensitiveFlag</code>. Serialization is\nbyte-identical for <code>i</code>, <code>I</code>, <code>s</code>,\n<code>S</code> and non-standard flags.</li>\n<li><code>Selector</code> and <code>Root</code> emit their own\n<code>rawSpaceBefore</code> and <code>rawSpaceAfter</code>, which\nchanges serialization for ASTs that set them.</li>\n<li>An attribute selector with no attribute name raises the parser's own\nerror rather than throwing a raw <code>TypeError</code> or serializing\nthe text <code>undefined</code>: <code>[ns|*]</code> and <code>[ *\n]</code> are affected. A trailing <code>*</code>, <code>$</code>,\n<code>^</code>, <code>~</code> or <code>|</code> after a valid name is\ndropped, as <code>[href=]</code> already was.</li>\n</ul>\n<h2>7.1.8 - 2026-11-08</h2>\n<ul>\n<li>fix: parse selectors in linear time on four more kinds of crafted\ninput, closing a CPU exhaustion vulnerability (<a\nhref=\"https://github.com/advisories/GHSA-67xj-gfww-g738\">GHSA-67xj-gfww-g738</a>,\nreported by <a\nhref=\"https://github.com/zachariah-mithani\"><code>@​zachariah-mithani</code></a>)</li>\n<li>chore: replace the <code>cssesc</code> dependency with an internal\ncopy, whose redundant space removal is linear</li>\n</ul>\n</blockquote>\n</details>\n<details>\n<summary>Commits</summary>\n<ul>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/8d6323abe05e7b9405696e2d679a05f8097dae97\"><code>8d6323a</code></a>\n7.2.1</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/a49acbcd893fddd1d925d5eb8d472101aab4a77f\"><code>a49acbc</code></a>\ndocs: state the 7.x contract for className and id values</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/1cc0156b2b9a095252e83c5ff09d57c94df0dacb\"><code>1cc0156</code></a>\nrevert: escape class values supplied to the constructor (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/349\">#349</a>)</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/ab723838a9225786998bc6c7a31f4c6e8ebce715\"><code>ab72383</code></a>\nrevert: escape values assigned to an id through the value setter (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/326\">#326</a>)</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/e01e908efc89b2f2163cd5d6ac87e0d5033cafea\"><code>e01e908</code></a>\nfix(types): spell Selector without a self-referencing type alias (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/350\">#350</a>)</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/7591d8d67f42fde79490d5e9c8fac0b8deb43fa2\"><code>7591d8d</code></a>\n7.2.0</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/04925df870881f4b9995dfb68a6a71177ffac97a\"><code>04925df</code></a>\ndocs: document the raw-value helpers, the type guards and clone\noverrides</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/0d9397f5238213c26228d4521423756a6693632f\"><code>0d9397f</code></a>\nfeat: add maxInputLength option and document the threat model</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/a9fff88a260f9043875fd36269533ef01b2133b4\"><code>a9fff88</code></a>\nfix: reject attribute selectors with no valid attribute name (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/335\">#335</a>)</li>\n<li><a\nhref=\"https://github.com/postcss/postcss-selector-parser/commit/617c25b0bca5532531e900e538b368e6d8a55d94\"><code>617c25b</code></a>\nfix: keep <code>$</code> in an attribute name inside a preprocessor\ninterpolation (<a\nhref=\"https://redirect.github.com/postcss/postcss-selector-parser/issues/336\">#336</a>)</li>\n<li>Additional commits viewable in <a\nhref=\"https://github.com/postcss/postcss-selector-parser/compare/7.1.7...7.2.1\">compare\nview</a></li>\n</ul>\n</details>\n<br />\n\n\n[![Dependabot compatibility\nscore](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=postcss-selector-parser&package-manager=npm_and_yarn&previous-version=7.1.7&new-version=7.2.1)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)\n\nDependabot will resolve any conflicts with this PR as long as you don't\nalter it yourself. You can also trigger a rebase manually by commenting\n`@dependabot rebase`.\n\n[//]: # (dependabot-automerge-start)\n[//]: # (dependabot-automerge-end)\n\n---\n\n<details>\n<summary>Dependabot commands and options</summary>\n<br />\n\nYou can trigger Dependabot actions by commenting on this PR:\n- `@dependabot rebase` will rebase this PR\n- `@dependabot recreate` will recreate this PR, overwriting any edits\nthat have been made to it\n- `@dependabot show <dependency name> ignore conditions` will show all\nof the ignore conditions of the specified dependency\n- `@dependabot ignore this major version` will close this PR and stop\nDependabot creating any more for this major version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this minor version` will close this PR and stop\nDependabot creating any more for this minor version (unless you reopen\nthe PR or upgrade to it yourself)\n- `@dependabot ignore this dependency` will close this PR and stop\nDependabot creating any more for this dependency (unless you reopen the\nPR or upgrade to it yourself)\nYou can disable automated security fix PRs for this repo from the\n[Security Alerts\npage](https://github.com/verdikt-sh/verdikt/network/alerts).\n\n</details>\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-27T00:07:55+01:00",
+          "tree_id": "61e7b7490b647e023d074125e6602230932e2aed",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/e480fd68090acd2103e75f8741313722eb0d78f6"
+        },
+        "date": 1798327848032,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 33386,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 309122,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 17,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 856,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 530.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 3,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 77,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 11,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 108,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 724.6000000000349,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 14.265041999999994,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 3591.64425,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Flow launch to the first step (median of 5)",
+            "value": 369.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Flow launch to the task page (median of 5)",
+            "value": 104.79999999998836,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host lists the flows of 6 repos (one run)",
+            "value": 260.4884170000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host opens a flow, 6 repos (median of 9)",
+            "value": 55.08770800000093,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 591.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 413.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 436.2,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 86.94908299999952,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.139,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 1.185541999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 2.2792089999999803,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 2.650624999999991,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a terminal colour that never ends (one run)",
+            "value": 0.5577089999999885,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 1.2500410000000102,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.819792000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.6082499999999982,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of encoded slashes (one run)",
+            "value": 1.760959000000014,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.9032080000000065,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.2356659999999806,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 2.215958999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 8.312000000000012,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 17.286125000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts after an underscore (one run)",
+            "value": 24.068332999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 4.2342499999999745,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated keys in a query (one run)",
+            "value": 5.087874999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 3.967416999999955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated reset links (one run)",
+            "value": 2.3142919999999663,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 6.248958000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 9.038708000000042,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 1.0054159999999683,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.6987500000000182,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of terminal colours (one run)",
+            "value": 0.6112919999999917,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 86.86420800000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.3556670000000395,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 4.525125000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 12.295000000000073,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 2.88537499999984,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 11.855125000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 6.24087499999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 2.282750000000078,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.575458000000026,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %2B%2B%2B%2B in generated (one run)",
+            "value": 5.698374999999942,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %2B%2B%2B%2B in words (one run)",
+            "value": 2.6646250000001146,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %3Da%3Da%3Da in generated (one run)",
+            "value": 4.758749999999964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %3Da%3Da%3Da in words (one run)",
+            "value": 2.7642080000000533,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a.%2Ba.%2Ba. in generated (one run)",
+            "value": 4.947957999999971,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a.%2Ba.%2Ba. in words (one run)",
+            "value": 2.737333000000035,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 4.488458999999921,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 3.7140830000000733,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 17.072625000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.989000000000033,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 13.184291999999914,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.7660410000000866,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 10.74241700000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 7.537000000000035,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 11.33766700000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 8.023750000000064,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%401.1.1.1. in generated (one run)",
+            "value": 14.450166999999965,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%401.1.1.1. in words (one run)",
+            "value": 3.467583000000104,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a.a.a.a. in generated (one run)",
+            "value": 14.685249999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a.a.a.a. in words (one run)",
+            "value": 2.5847499999999854,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a%40a%40 in generated (one run)",
+            "value": 5.704999999999927,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a%40a%40 in words (one run)",
+            "value": 8.814374999999927,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 11.135999999999967,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 6.103875000000016,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 65.846542,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 69.407916,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 119.819792,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 97.45729200000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 70.49225000000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 73.99366699999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 61.193291000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 69.48487499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 120.499708,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 113.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 9,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 143,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 129,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 570,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 354.80000000004657,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 170.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 42.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 34.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 43.199999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 139.10000000009313,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 1.91697,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 325.705078125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.8000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 3.699999999953434,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.300000000046566,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 1,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 62,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 332,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 656,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 565.1652630000003,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
