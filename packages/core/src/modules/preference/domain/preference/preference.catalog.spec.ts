@@ -1,5 +1,9 @@
 import { VersionedJsonException } from "@repo/core/libs/exceptions/exception";
 import {
+  DARK_THEMES,
+  LIGHT_THEMES,
+} from "@repo/core/libs/themes/theme-ids.gen";
+import {
   isPreferenceName,
   PREFERENCE_CATALOG,
   PREFERENCE_NAMES,
@@ -8,9 +12,11 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
 describe("PREFERENCE_CATALOG", () => {
-  it("lists the theme, System by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, Claude, gh and the recent actions, and the load sharing, none until the member says yes", () => {
+  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, Claude, gh and the recent actions, and the load sharing, none until the member says yes", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
+      "lightTheme",
+      "darkTheme",
       "openIn",
       "firstLaunch",
       "localIdentity",
@@ -36,6 +42,8 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.organisationIdentities.defaultValue).toEqual({});
     expect(PREFERENCE_CATALOG.currentOrganisation.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.theme.defaultValue).toBe("system");
+    expect(PREFERENCE_CATALOG.lightTheme.defaultValue).toBe("light");
+    expect(PREFERENCE_CATALOG.darkTheme.defaultValue).toBe("dark");
     expect(PREFERENCE_CATALOG.openIn.defaultValue).toEqual([]);
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");
     expect(PREFERENCE_CATALOG.notifyReplyFinished.defaultValue).toBe(true);
@@ -192,6 +200,18 @@ describe("PREFERENCE_CATALOG", () => {
     ).toThrow(VersionedJsonException);
   });
 
+  it("refuses a stored theme it does not know, or of the other mode", () => {
+    for (const [name, stored] of [
+      ["lightTheme", '{"v":1,"value":"sepia"}'],
+      ["lightTheme", '{"v":1,"value":"nord"}'],
+      ["darkTheme", '{"v":1,"value":"paper"}'],
+    ] as const) {
+      expect(() => PREFERENCE_CATALOG[name].decode(stored)).toThrow(
+        VersionedJsonException,
+      );
+    }
+  });
+
   it("tells the default apart from a chosen value", () => {
     expect(PREFERENCE_CATALOG.theme.isDefault("system")).toBe(true);
     expect(PREFERENCE_CATALOG.theme.isDefault("light")).toBe(false);
@@ -205,6 +225,8 @@ describe("PREFERENCE_CATALOG", () => {
 
   it.each([
     ["theme", ["system", "light", "dark"]],
+    ["lightTheme", LIGHT_THEMES],
+    ["darkTheme", DARK_THEMES],
     ["firstLaunch", ["pending", "done"]],
     ["effort", ["low", "medium", "high", "xhigh", "max"]],
     ["permissionMode", ["own", "ask", "accept-edits", "auto", "full-access"]],

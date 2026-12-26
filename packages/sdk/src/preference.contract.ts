@@ -1,7 +1,13 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const themeSchema = z.enum(["system", "light", "dark"]);
+import { DARK_THEMES, LIGHT_THEMES } from "./themes.gen.js";
+
+export const themeModeSchema = z.enum(["system", "light", "dark"]);
+
+export const lightThemeSchema = z.enum(LIGHT_THEMES);
+
+export const darkThemeSchema = z.enum(DARK_THEMES);
 
 export const firstLaunchSchema = z.enum(["pending", "done"]);
 
@@ -25,7 +31,9 @@ export const permissionModeSchema = z.enum([
 export const reportWriterSchema = z.enum(["claude", "as-is"]);
 
 export const preferencesSchema = z.strictObject({
-  theme: themeSchema,
+  theme: themeModeSchema,
+  lightTheme: lightThemeSchema,
+  darkTheme: darkThemeSchema,
   firstLaunch: firstLaunchSchema,
   lastRepo: z.uuid().nullable(),
   model: modelSchema,
@@ -45,7 +53,9 @@ export const preferencesSchema = z.strictObject({
 });
 
 export const setPreferenceInputSchema = z.discriminatedUnion("name", [
-  z.object({ name: z.literal("theme"), value: themeSchema }),
+  z.object({ name: z.literal("theme"), value: themeModeSchema }),
+  z.object({ name: z.literal("lightTheme"), value: lightThemeSchema }),
+  z.object({ name: z.literal("darkTheme"), value: darkThemeSchema }),
   z.object({ name: z.literal("firstLaunch"), value: z.literal("done") }),
   z.object({ name: z.literal("lastRepo"), value: z.uuid() }),
   z.object({ name: z.literal("model"), value: modelSchema }),
@@ -67,14 +77,21 @@ export const setPreferenceInputSchema = z.discriminatedUnion("name", [
   }),
 ]);
 
+export const pickThemeInputSchema = z.object({
+  theme: z.union([lightThemeSchema, darkThemeSchema]),
+});
+
 export const preferenceDoneSchema = z.null();
 
 export const preferenceContract = {
   get: oc.output(preferencesSchema),
   set: oc.input(setPreferenceInputSchema).output(preferenceDoneSchema),
+  pickTheme: oc.input(pickThemeInputSchema).output(preferenceDoneSchema),
 };
 
-export type Theme = z.infer<typeof themeSchema>;
+export type ThemeMode = z.infer<typeof themeModeSchema>;
+export type LightTheme = z.infer<typeof lightThemeSchema>;
+export type DarkTheme = z.infer<typeof darkThemeSchema>;
 export type FirstLaunch = z.infer<typeof firstLaunchSchema>;
 export type Model = z.infer<typeof modelSchema>;
 export type Effort = z.infer<typeof effortSchema>;
@@ -82,4 +99,5 @@ export type PermissionMode = z.infer<typeof permissionModeSchema>;
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 export type SetPreferenceInput = z.infer<typeof setPreferenceInputSchema>;
+export type PickThemeInput = z.infer<typeof pickThemeInputSchema>;
 export type PreferenceDone = z.infer<typeof preferenceDoneSchema>;

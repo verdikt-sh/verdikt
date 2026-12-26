@@ -29,6 +29,7 @@ suite(rule, {
       "flow-step.ts",
       "variant-path.ts",
       "variant-path.spec.ts",
+      "themes.gen.ts",
       "system.contract.ts",
       "feature-flags.contract.ts",
       "electron-client.spec.ts",
