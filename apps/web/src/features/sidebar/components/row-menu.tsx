@@ -29,7 +29,7 @@ type RowMenuProps = {
   onRun: RunRowAction<unknown>;
   onClose: () => void;
   moveTargets: readonly MoveTarget[];
-  onMoveToOrganisation: (request: MoveRequest) => void;
+  onMove: (request: MoveRequest) => void;
   flowEntries: readonly FlowEntry[];
   onFlowEntry: (id: FlowEntryId) => void;
 };
@@ -90,7 +90,7 @@ export function RowMenu({
   onRun,
   onClose,
   moveTargets,
-  onMoveToOrganisation,
+  onMove,
   flowEntries,
   onFlowEntry,
 }: RowMenuProps) {
@@ -111,7 +111,7 @@ export function RowMenu({
       <MoveItems
         targets={moveTargets}
         onMove={(each) => {
-          onMoveToOrganisation({
+          onMove({
             taskId: target.task.id,
             target: each,
             opener: opener.current,

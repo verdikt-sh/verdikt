@@ -10,6 +10,7 @@ import {
   ServerService,
 } from "@repo/core/modules/server/server.service";
 import {
+  CONVERSATION_DELETION_FEATURE,
   CONVERSATIONS_FEATURE,
   MEMBER_NAMES_FEATURE,
 } from "@repo/server-contract/protocol";
@@ -36,6 +37,7 @@ export class GetServerQueryHandler implements IQueryHandler<GetServerQuery> {
     incompatibility,
   }: ServerConnection): Promise<ServerConnectionDto> {
     const names = await this.server.memberNames(orgId);
+    const connection = { orgId, link, incompatibility };
     return {
       orgId,
       organisation: { name: session.organisation },
@@ -51,22 +53,23 @@ export class GetServerQueryHandler implements IQueryHandler<GetServerQuery> {
       },
       link,
       incompatibility,
-      copiesConversations: this.copiesConversations({
-        orgId,
-        link,
-        incompatibility,
-      }),
+      copiesConversations: this.offers(CONVERSATIONS_FEATURE, connection),
+      deletesConversations: this.offers(
+        CONVERSATION_DELETION_FEATURE,
+        connection,
+      ),
     };
   }
 
-  private copiesConversations({
-    orgId,
-    link,
-    incompatibility,
-  }: Pick<ServerConnection, "orgId" | "link" | "incompatibility">):
-    | boolean
-    | null {
-    if (this.server.offers(orgId, CONVERSATIONS_FEATURE)) {
+  private offers(
+    feature: string,
+    {
+      orgId,
+      link,
+      incompatibility,
+    }: Pick<ServerConnection, "orgId" | "link" | "incompatibility">,
+  ): boolean | null {
+    if (this.server.offers(orgId, feature)) {
       return true;
     }
     const answered =

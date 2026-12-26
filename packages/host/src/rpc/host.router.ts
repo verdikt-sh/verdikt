@@ -114,7 +114,6 @@ import {
   toListTasksQuery,
   toListUncommittedQuery,
   toMoveTaskCommand,
-  toMoveTaskToOrganisationCommand,
   toPinTaskCommand,
   toRenameTaskCommand,
   toCreatedTask,
@@ -141,6 +140,7 @@ import { scriptRouter } from "@repo/host/rpc/script.router";
 import { sessionRouter } from "@repo/host/rpc/session.router";
 import { skillRouter } from "@repo/host/rpc/skill.router";
 import { syncRouter } from "@repo/host/rpc/sync.router";
+import { taskMoveRouter } from "@repo/host/rpc/task-move.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
@@ -241,14 +241,6 @@ export const hostRouter = os.router({
         await context.commandBus.execute(toRetryWorktreeCommand(input)),
       ),
     ),
-    moveToOrganisation: os.task.moveToOrganisation.handler(
-      async ({ context, input }) =>
-        toTaskDone(
-          await context.commandBus.execute(
-            toMoveTaskToOrganisationCommand(input),
-          ),
-        ),
-    ),
     archive: os.task.archive.handler(async ({ context, input }) =>
       toTaskDone(await context.commandBus.execute(toArchiveTaskCommand(input))),
     ),
@@ -265,6 +257,7 @@ export const hostRouter = os.router({
     watchRunning: os.task.watchRunning.handler(({ context, signal }) =>
       context.scripts.watchRunning({ signal }),
     ),
+    ...taskMoveRouter,
     ...taskRestoreRouter,
   },
   session: sessionRouter,

@@ -177,6 +177,14 @@ export const moveTaskToOrganisationInputSchema = z.object({
   orgId: z.uuid(),
 });
 
+export const moveTaskToPersonalInputSchema = z.object({
+  taskId: z.uuid(),
+});
+
+export const moveToPersonalFactsSchema = z.strictObject({
+  membersCommented: z.boolean(),
+});
+
 export const unpinTaskInputSchema = z.object({
   taskId: z.uuid(),
 });
@@ -325,6 +333,12 @@ export const taskContract = {
   moveToOrganisation: oc
     .input(moveTaskToOrganisationInputSchema)
     .output(taskDoneSchema),
+  moveToPersonal: oc
+    .input(moveTaskToPersonalInputSchema)
+    .output(taskDoneSchema),
+  moveToPersonalFacts: oc
+    .input(moveTaskToPersonalInputSchema)
+    .output(moveToPersonalFactsSchema),
   archive: oc.input(archiveTaskInputSchema).output(taskDoneSchema),
   archiveSettled: oc.input(archiveTaskInputSchema).output(archiveOutcomeSchema),
   uncommitted: oc.input(archiveTaskInputSchema).output(taskUncommittedSchema),
@@ -372,6 +386,10 @@ export type PinTaskInput = z.infer<typeof pinTaskInputSchema>;
 export type MoveTaskToOrganisationInput = z.infer<
   typeof moveTaskToOrganisationInputSchema
 >;
+export type MoveTaskToPersonalInput = z.infer<
+  typeof moveTaskToPersonalInputSchema
+>;
+export type MoveToPersonalFacts = z.infer<typeof moveToPersonalFactsSchema>;
 export type UnpinTaskInput = z.infer<typeof unpinTaskInputSchema>;
 export type ArchiveTaskInput = z.infer<typeof archiveTaskInputSchema>;
 export type ArchiveOutcome = z.infer<typeof archiveOutcomeSchema>;

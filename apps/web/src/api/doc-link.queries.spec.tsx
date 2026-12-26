@@ -54,6 +54,7 @@ function connected(
         link: "reachable",
         incompatibility,
         copiesConversations: true,
+        deletesConversations: true,
       },
     ],
     shown: NORTHWIND,

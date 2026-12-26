@@ -77,7 +77,7 @@ const AT_SESSION: Aim = {
 type Spies = {
   onRun: RunRowAction<void>;
   onClose: () => void;
-  onMoveToOrganisation: (request: MoveRequest) => void;
+  onMove: (request: MoveRequest) => void;
   onFlowEntry: (id: FlowEntryId) => void;
 };
 
@@ -118,7 +118,7 @@ function Harness({ aim, spies }: { aim: Aim; spies: Spies }) {
           setClosed(aim);
         }}
         moveTargets={aim.moveTargets ?? []}
-        onMoveToOrganisation={spies.onMoveToOrganisation}
+        onMove={spies.onMove}
         flowEntries={aim.flowEntries ?? []}
         onFlowEntry={spies.onFlowEntry}
       />
@@ -136,7 +136,7 @@ function renderMenu(aim: Aim) {
           : { kind: "ran" },
       ),
     onClose: vi.fn<Spies["onClose"]>(),
-    onMoveToOrganisation: vi.fn<Spies["onMoveToOrganisation"]>(),
+    onMove: vi.fn<Spies["onMove"]>(),
     onFlowEntry: vi.fn<Spies["onFlowEntry"]>(),
   };
   const view = render(<Harness aim={aim} spies={spies} />);
@@ -398,7 +398,7 @@ const CONTOSO = {
 };
 
 it("offers to move a Personal task to the one organisation connected, before Archive", async () => {
-  const { onMoveToOrganisation, onClose } = renderMenu({
+  const { onMove, onClose } = renderMenu({
     ...AT_TASK,
     moveTargets: [NORTHWIND],
   });
@@ -415,7 +415,7 @@ it("offers to move a Personal task to the one organisation connected, before Arc
 
   fireEvent.click(screen.getByRole("menuitem", { name: "Move to Northwind" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+  expect(onMove).toHaveBeenCalledWith({
     taskId: TASK.id,
     target: NORTHWIND,
     opener: null,
@@ -425,8 +425,24 @@ it("offers to move a Personal task to the one organisation connected, before Arc
   });
 });
 
+it("offers to move a task of an organisation to Personal, before Archive", async () => {
+  const personal = { orgId: null, name: "Personal", from: NORTHWIND } as const;
+  const { onMove } = renderMenu({ ...AT_TASK, moveTargets: [personal] });
+  await screen.findByRole("menu");
+
+  expect(itemNames().slice(-2)).toEqual(["Move to Personal", "Archive"]);
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move to Personal" }));
+
+  expect(onMove).toHaveBeenCalledWith({
+    taskId: TASK.id,
+    target: personal,
+    opener: null,
+  });
+});
+
 it("offers each organisation in a submenu when there are several", async () => {
-  const { onMoveToOrganisation } = renderMenu({
+  const { onMove } = renderMenu({
     ...AT_TASK,
     moveTargets: [NORTHWIND, CONTOSO],
   });
@@ -438,7 +454,7 @@ it("offers each organisation in a submenu when there are several", async () => {
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+  expect(onMove).toHaveBeenCalledWith({
     taskId: TASK.id,
     target: CONTOSO,
     opener: null,
@@ -446,7 +462,7 @@ it("offers each organisation in a submenu when there are several", async () => {
 });
 
 it("hands over what had the focus before the menu, for the question to give it back", async () => {
-  const { onMoveToOrganisation, aimAt } = renderMenu(CLOSED);
+  const { onMove, aimAt } = renderMenu(CLOSED);
   const before = screen.getByRole("textbox", { name: "Terminal" });
   before.focus();
 
@@ -454,7 +470,7 @@ it("hands over what had the focus before the menu, for the question to give it b
   await screen.findByRole("menu");
   fireEvent.click(screen.getByRole("menuitem", { name: "Move to Northwind" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+  expect(onMove).toHaveBeenCalledWith({
     taskId: TASK.id,
     target: NORTHWIND,
     opener: before,

@@ -65,6 +65,8 @@ describe("HostModule", () => {
         "ListArchivedQuery",
         "MoveTaskCommand",
         "MoveTaskToOrganisationCommand",
+        "MoveTaskToPersonalCommand",
+        "HasMemberCommentsQuery",
         "CreateTaskCommand",
         "AddSessionCommand",
         "RenameTaskCommand",
