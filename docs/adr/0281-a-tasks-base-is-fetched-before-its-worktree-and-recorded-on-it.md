@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0268 — A task's base is fetched before its worktree and recorded on it
+# 0281 — A task's base is fetched before its worktree and recorded on it
 
 A new task branched from `origin/HEAD` as the last fetch left it, which could be hours old, or from the clone's `HEAD` without saying so, and nothing kept which commit it started from. [ADR-0190](0190-project-flows-and-skills-are-read-at-the-base-ref.md) fetched a task's repo only once its worktree was made, at most once every five minutes. This ADR replaces, in ADR-0190, the fetch "for a task's repo once that task's worktree is made"; the rest of ADR-0190 stays, the fetch of every repo as the host starts included.
 
