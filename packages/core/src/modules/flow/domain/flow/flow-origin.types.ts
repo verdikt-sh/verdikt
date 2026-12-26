@@ -5,6 +5,7 @@ import type { SkillShelf } from "@repo/core/modules/skill/domain/skill/skill-ver
 export interface FlowOrigin {
   source: FlowSource | null;
   dir: string;
+  commit: string | null;
   servers: McpDeclarations;
   skills: string[];
   shelves: SkillShelf[];

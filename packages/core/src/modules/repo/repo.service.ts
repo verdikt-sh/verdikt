@@ -229,6 +229,10 @@ export class RepoService implements OnApplicationBootstrap {
       : this.mergeBase({ root, from, to });
   }
 
+  public async isBehind({ root, from, to }: GitCommitsInput): Promise<boolean> {
+    return from !== to && (await this.mergeBase({ root, from, to })) === from;
+  }
+
   public headOf(root: string): Promise<string | null> {
     return this.unlessGitFails(
       "the commit a checkout is on could not be read",

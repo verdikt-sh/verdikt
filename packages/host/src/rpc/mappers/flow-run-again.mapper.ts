@@ -36,6 +36,8 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
     })),
     flowGone: read.flowGone,
     unchanged: read.unchanged,
+    changed: read.changed,
+    inWorktree: read.inWorktree,
     ab:
       read.ab === null
         ? null

@@ -1,6 +1,7 @@
 import type {
   FlowChoices,
   FlowLaunchFrom,
+  FlowTaskRead,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StartQuestion } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -11,7 +12,7 @@ export interface ExpandInput {
   prompt: string;
   choices: FlowChoices;
   inputs: Readonly<Record<string, string>> | null;
-  from: FlowLaunchFrom;
+  from: FlowLaunchFrom | FlowTaskRead;
   startRef: string | null;
   taskId: string | null;
 }

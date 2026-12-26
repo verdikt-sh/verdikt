@@ -9,6 +9,7 @@ import {
   test,
 } from "@playwright/test";
 
+import { worktreeOnceAdded } from "./created-task.js";
 import { boxOf } from "./file-drop.js";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
@@ -222,7 +223,7 @@ test("a flow asks which skill to run: a skill of the repo, then one of the user'
   );
 });
 
-test("the picked skill edited in the checkout lets the modified flow run again", async () => {
+test("the picked skill edited in the worktree of the task lets the modified flow run again, and edited in the checkout it does not", async () => {
   const platform = repoWithFlows({ pick: PICK });
   git(platform.root, "update-ref", "refs/remotes/origin/main", "HEAD");
   await withApp(
@@ -244,20 +245,30 @@ test("the picked skill edited in the checkout lets the modified flow run again",
 
       const dialog = page.getByRole("dialog");
       const start = dialog.getByRole("button", { name: "Start run 2" });
-      await page.getByRole("button", { name: "Flow actions" }).click();
-      await page
-        .getByRole("menuitem", { name: /^Run again with the modified flow/u })
-        .click();
-      await expect(dialog.getByRole("listitem")).toContainText("work");
-      await expect(start).toBeDisabled();
-      await dialog.getByRole("button", { name: "Cancel" }).click();
+      const again = page.getByRole("menuitem", {
+        name: /^Run again with the modified flow/u,
+      });
+      const greyed = async () => {
+        await page.getByRole("button", { name: "Flow actions" }).click();
+        await expect(again).toContainText(
+          "The flow has not changed since this run",
+        );
+        await expect(again).toBeDisabled();
+        await page.keyboard.press("Escape");
+        await expect(again).toHaveCount(0);
+      };
+      await greyed();
+      putSkill(platform.root, "retitle", "Not in the task.");
+      await greyed();
 
-      putSkill(platform.root, "retitle", "Change the page title twice.");
+      const taskId = /\/tasks\/([\w-]+)\//u.exec(page.url())?.[1] ?? "";
+      putSkill(
+        worktreeOnceAdded(platform.root, taskId),
+        "retitle",
+        "Change the page title twice.",
+      );
       await page.getByRole("button", { name: "Flow actions" }).click();
-      await page
-        .getByRole("menuitem", { name: /^Run again with the modified flow/u })
-        .click();
-      await dialog.getByRole("button", { name: /1 file differs/u }).click();
+      await again.click();
       await expect(dialog.getByRole("listitem")).toContainText("runs again");
       await expect(start).toBeEnabled();
       await scanBothThemes(page);

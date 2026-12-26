@@ -135,6 +135,9 @@ export class FlowExpansionDomainService {
         level: flow.ref.level,
       }),
       launch: {
+        model: choices.model,
+        effort: choices.effort,
+        serverCode: [],
         permissionMode,
         fastMode: choices.fastMode,
       },

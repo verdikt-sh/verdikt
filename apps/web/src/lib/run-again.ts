@@ -6,7 +6,6 @@ import type {
   RunAgainView,
 } from "@repo/sdk";
 
-import { STEP } from "~/lib/flow-node";
 import { formatCompactCount, formatCount, formatCounted } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 
@@ -63,15 +62,10 @@ export function againNoteOf(reason: AgainReason, earlier: number): string {
   }
 }
 
-export function againSummaryOf(view: RunAgainView, earlier: number): string {
-  const run = `Run ${formatCount(earlier)}`;
-  const kept = view.rows.filter((row) => row.kept).length;
-  const next = `Run ${formatCount(view.number)}`;
-  const keeps =
-    kept === 0
-      ? `${next} starts from the first step`
-      : `${next} keeps ${formatCounted(kept, STEP)} of ${runNumberLabel(earlier)} and runs again from the first changed step`;
-  return `${keeps}, with today's flow frozen for it. ${run} stays as it was.`;
+export function modifiedRefusalOf(view: RunAgainView): string | null {
+  if (launchRefusalOf(view) !== null) return null;
+  if (!view.changed) return messageOf("FLOW.RUN_AGAIN_UNCHANGED").text;
+  return view.unchanged ? messageOf("FLOW.RUN_AGAIN_NOT_REACHED").text : null;
 }
 
 export function launchLabelOf(checked: number): string {

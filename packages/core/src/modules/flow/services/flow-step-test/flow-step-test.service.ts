@@ -111,6 +111,7 @@ export class FlowStepTestService {
       origin: {
         source: place.level === "project" ? { kind: "working-tree" } : null,
         dir: flowDirOf(place),
+        commit: null,
       },
       path: step.path,
     });

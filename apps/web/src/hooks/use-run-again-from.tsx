@@ -1,5 +1,4 @@
-import type { RunAgainInput, StartCheck } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
+import type { RunAgainInput, StartCheck, StepTarget } from "@repo/sdk";
 import { type ReactNode, useRef, useState } from "react";
 
 import {
@@ -10,18 +9,22 @@ import {
   useTrustRunAgain,
 } from "~/api/flow.mutations";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
+import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
 import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
-import { stepLink } from "~/lib/step-link";
 
-export type RunAgainFrom = {
+export type RunAgain = {
   starting: boolean;
   start: (input: RunAgainInput, onStarted: () => void) => void;
   dialog: ReactNode;
 };
 
-type Again = { input: RunAgainInput; onStarted: () => void };
+type Again = {
+  input: RunAgainInput;
+  onStarted: () => void;
+  goOnTo: (target: StepTarget | null) => void;
+};
 
 type StillAsked = () => boolean;
 
@@ -31,13 +34,13 @@ function notStarted(error: unknown): void {
   notifyFailure(error, "FLOW.RUN_NOT_STARTED_AGAIN");
 }
 
-export function useRunAgainFrom(taskId: string): RunAgainFrom {
+export function useRunAgainFrom(taskId: string): RunAgain {
   const prepare = usePrepareRunAgain();
   const trust = useTrustRunAgain();
   const signIn = useSignInServerAgain();
   const settle = useSignInSettledAgain();
   const runAgain = useRunFlowAgain();
-  const navigate = useNavigate();
+  const goOnFromHere = useGoOnFromHere();
   const [asked, setAskedState] = useState<Asked | null>(null);
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -62,12 +65,10 @@ export function useRunAgainFrom(taskId: string): RunAgainFrom {
       });
   };
 
-  const go = async ({ input, onStarted }: Again): Promise<void> => {
+  const go = async ({ input, onStarted, goOnTo }: Again): Promise<void> => {
     const { target } = await runAgain.mutateAsync(input);
     onStarted();
-    if (target !== null) {
-      await navigate(stepLink(taskId, target));
-    }
+    goOnTo(target);
   };
 
   const checked = async (
@@ -142,7 +143,8 @@ export function useRunAgainFrom(taskId: string): RunAgainFrom {
   return {
     starting: working || asked !== null,
     start: (input, onStarted) => {
-      alone(() => checked({ input, onStarted }, () => true));
+      const goOnTo = goOnFromHere(taskId);
+      alone(() => checked({ input, onStarted, goOnTo }, () => true));
     },
     dialog:
       asked === null ? null : (

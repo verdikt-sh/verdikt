@@ -993,6 +993,27 @@ it.each([
   },
 );
 
+it("says an interrupted script step whose script never ran was stopped before it ran", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "interrupted",
+      steps: RUN.steps.map((step, index) =>
+        index === 1 ? { ...step, status: "interrupted" } : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(null);
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByText("This step was stopped before it ran."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/may already have acted/u)).not.toBeInTheDocument();
+});
+
 it("says a skill step waiting for approval stopped before it ended when its flow is stopped by hand", async () => {
   host.runStep.mockResolvedValue({
     run: {

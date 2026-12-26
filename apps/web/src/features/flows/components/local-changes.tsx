@@ -102,7 +102,7 @@ function ViewTabs({
 
 function ChangesGraph({ flow }: { flow: FlowDetail }) {
   return (
-    <div className="px-4 pb-3">
+    <div className="px-4 py-3">
       <FlowChangesState flowId={flow.id}>
         {(changes) => <BaseComparison flowId={flow.id} changes={changes} />}
       </FlowChangesState>
@@ -158,16 +158,14 @@ export function LocalChangesCard({
 }) {
   const changes = flow.localChanges;
   const [chosen, setChosen] = useState<string | null>(null);
-  const [chosenView, setView] = useState<View | null>(null);
+  const [chosenView, setView] = useState<View>("graph");
   if (changes === null || changes.files.length === 0 || isLocalDraft(flow)) {
     return null;
   }
   const shown =
     changes.files.find((file) => file.path === chosen) ?? changes.files[0];
-  const stepsMayDiffer = changes.files.some(({ path }) => path === flow.path);
-  const view = readOnly
-    ? "text"
-    : (chosenView ?? (stepsMayDiffer ? "graph" : "text"));
+  const hasGraph = !readOnly && shown?.path === flow.path;
+  const view = hasGraph ? chosenView : "text";
   const base = baseRefLabel(flow);
   return (
     <PageSection
@@ -193,7 +191,6 @@ export function LocalChangesCard({
                 aria-current={file.path === shown?.path ? "page" : undefined}
                 onClick={() => {
                   setChosen(file.path);
-                  setView("text");
                 }}
               >
                 <span className="min-w-0 truncate font-mono">{file.path}</span>
@@ -205,7 +202,7 @@ export function LocalChangesCard({
               </SegmentedControlItem>
             ))}
           </SegmentedControl>
-          {!readOnly && <ViewTabs view={view} onView={setView} />}
+          {hasGraph && <ViewTabs view={view} onView={setView} />}
         </div>
         {view === "graph" ? (
           <ChangesGraph flow={flow} />

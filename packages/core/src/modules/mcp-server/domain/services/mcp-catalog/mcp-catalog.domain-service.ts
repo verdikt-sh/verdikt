@@ -6,6 +6,18 @@ import type {
 
 @Injectable()
 export class McpCatalogDomainService {
+  public changedBetween(
+    before: McpDeclarations,
+    after: McpDeclarations,
+  ): McpServer[] {
+    const known = new Map(
+      before.servers.map((server) => [server.name, JSON.stringify(server)]),
+    );
+    return after.servers.filter(
+      (server) => known.get(server.name) !== JSON.stringify(server),
+    );
+  }
+
   public merged(listed: readonly McpDeclarations[]): McpDeclarations {
     const byName = new Map<string, McpServer>();
     for (const server of listed.flatMap(({ servers }) => servers)) {

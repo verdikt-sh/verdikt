@@ -50,6 +50,7 @@ interface FrozenCallee {
   skills: FlowSkills;
   unread: UnreadScript[];
   brought: BroughtScript[];
+  keepsTaskChange: boolean;
 }
 
 export interface FrozenLaunch {
@@ -57,6 +58,7 @@ export interface FrozenLaunch {
   skills: FlowSkills;
   unread: UnreadScript[];
   brought: BroughtScript[];
+  keepsTaskChange: boolean;
 }
 
 @Injectable()
@@ -85,6 +87,7 @@ export class SubFlowFreezeService {
       this.skills.frozenOf({ flow, origin, picks }),
     ]);
     const skills = { ...ownSkills };
+    let { keepsTaskChange } = own;
     const brought = new Map(own.brought.map((one) => [one.path, one]));
     const unread = new Map(own.unread.map((one) => [one.path, one]));
     const frozen = new Map<string, FrozenFlow>();
@@ -107,6 +110,7 @@ export class SubFlowFreezeService {
         frozen.set(step.flow, called.flow);
         skills.frozen = [...skills.frozen, ...called.skills.frozen];
         skills.refusal ??= called.skills.refusal;
+        keepsTaskChange ||= called.keepsTaskChange;
         for (const one of called.brought) {
           brought.set(one.path, one);
         }
@@ -125,6 +129,7 @@ export class SubFlowFreezeService {
       skills,
       unread: [...unread.values()],
       brought: [...brought.values()],
+      keepsTaskChange,
     };
   }
 
@@ -135,10 +140,11 @@ export class SubFlowFreezeService {
     task,
   }: CalleeFreezeInput): Promise<FrozenCallee> {
     const definition = callee.definition;
-    const [{ scripts, unread, brought }, skills] = await Promise.all([
-      this.scripts.frozen({ flow: callee, origin, task }),
-      this.skills.frozenOf({ flow: callee, origin, picks: [] }),
-    ]);
+    const [{ scripts, unread, brought, keepsTaskChange }, skills] =
+      await Promise.all([
+        this.scripts.frozen({ flow: callee, origin, task }),
+        this.skills.frozenOf({ flow: callee, origin, picks: [] }),
+      ]);
     const steps =
       definition === null
         ? []
@@ -165,6 +171,7 @@ export class SubFlowFreezeService {
       skills,
       unread,
       brought,
+      keepsTaskChange,
     };
   }
 

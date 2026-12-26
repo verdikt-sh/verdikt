@@ -160,14 +160,23 @@ test("a local flow launches with a script nobody committed, and Run again lists 
     await expect(stepArea(page)).toContainText("hello");
     await expect(stepArea(page)).toContainText(/exit 0/u);
 
+    const again = page.getByRole("menuitem", {
+      name: /^Run again with the modified flow/u,
+    });
+    await page.getByRole("button", { name: "Flow actions" }).click();
+    await expect(again).toContainText(
+      "The flow has not changed since this run",
+    );
+    await expect(again).toBeDisabled();
+    await page.keyboard.press("Escape");
+
     put(platform.root, ".verdikt/flows/greet.yaml", GREET_THEN_WAVE);
     put(platform.root, "scripts/wave.sh", "#!/bin/sh\necho waved\n");
     await page.getByRole("button", { name: "Flow actions" }).click();
-    await page
-      .getByRole("menuitem", { name: /^Run again with the modified flow/u })
-      .click();
+    await again.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Compared with your local copy");
+    await expect(dialog).toContainText("New version read from your local copy");
+    await expect(runFrom(page)).toHaveCount(0);
     await expect(
       dialog.getByRole("listitem").filter({ hasText: "wave" }),
     ).toContainText("runs again");

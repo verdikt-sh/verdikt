@@ -31,6 +31,7 @@ export type FlowStepCode =
   | "FLOW_STEP.NOTIFY_FAILED"
   | "FLOW_STEP.LOG_NOT_KEPT"
   | "FLOW_STEP.NEVER_RAN"
+  | "FLOW_STEP.STOPPED_BEFORE"
   | "FLOW_STEP.NO_SESSION"
   | "FLOW_STEP.FAILED"
   | "FLOW_STEP.STEP_INTERRUPTED"
@@ -151,6 +152,7 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.NEVER_RAN": {
     text: "This step ended its run before it ran.",
   },
+  "FLOW_STEP.STOPPED_BEFORE": { text: "This step was stopped before it ran." },
   "FLOW_STEP.LOG_NOT_KEPT": { text: "The log of this run was not kept." },
   "FLOW_STEP.NO_SESSION": { text: "This step has no session to open." },
   "FLOW_STEP.RUNS_NOT_LOADED": {

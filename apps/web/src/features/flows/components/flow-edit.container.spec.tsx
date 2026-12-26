@@ -929,7 +929,7 @@ it("shows the local changes of a flow as a graph against its base, and as a text
   ).not.toBeInTheDocument();
 });
 
-it("dims every step of the local changes when only a script of the flow changed, as its legend says", async () => {
+it("dims every step of the local changes when only a script of the flow changed", async () => {
   host.changes.mockResolvedValue({
     ...CHANGES,
     base: {
@@ -942,6 +942,72 @@ it("dims every step of the local changes when only a script of the flow changed,
   await screen.findByLabelText("What changed");
   expect(nodeOf("research")).toHaveAttribute("data-dimmed", "true");
 });
+
+it("keeps the legend of the local changes to its three marks", async () => {
+  renderAt(detailOf(SHIP_ID));
+
+  const section = await screen.findByRole("region", { name: "Local changes" });
+  await within(section).findByLabelText("What changed");
+  expect(section).toHaveTextContent(
+    /\+ added ~ changed − removed1 step changed/u,
+  );
+});
+
+it.each(["Graph", "Text diff"])(
+  "shows the text of a script at once, then the flow file in the view it had: %s",
+  async (view) => {
+    const script = ".verdikt/scripts/lint.sh";
+    const { localChanges } = SHIP;
+    if (localChanges === null) {
+      throw new Error("the flow has local changes");
+    }
+    host.get.mockResolvedValue({
+      ...SHIP,
+      localChanges: {
+        ...localChanges,
+        files: [
+          ...localChanges.files,
+          {
+            path: script,
+            change: "changed",
+            discarded: true,
+            digest: "d2",
+            diff: {
+              added: 1,
+              removed: 0,
+              lines: [
+                { change: "added", before: null, after: 1, text: "pnpm lint" },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    renderAt(detailOf(SHIP_ID));
+    const section = await screen.findByRole("region", {
+      name: "Local changes",
+    });
+    await userEvent.click(within(section).getByRole("button", { name: view }));
+
+    await userEvent.click(
+      within(section).getByRole("button", { name: /lint\.sh/u }),
+    );
+    expect(
+      within(section).getByRole("region", { name: `Changes to ${script}` }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).queryByRole("button", { name: "Graph" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(section).getByRole("button", { name: /ship\.yaml/u }),
+    );
+    expect(within(section).getByRole("button", { name: view })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
 
 it("says there is no graph when one version of the file does not read", async () => {
   host.changes.mockResolvedValue({ ...CHANGES, base: null });
