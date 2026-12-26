@@ -163,7 +163,7 @@ export function LaunchScriptRow({
     <SettingRow label={LABEL}>
       {failed && <NotRead onRetry={reread} />}
       {found === true && (
-        <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+        <span className="flex min-w-0 items-center gap-1.5 pr-2.5 text-row text-foreground">
           <SquareTerminal
             aria-hidden="true"
             className="size-3.5 shrink-0 text-muted-foreground"
