@@ -14,6 +14,8 @@ const popoverContentVariants = cva(
         comments: "w-90 gap-0 p-0",
         branches:
           "max-h-[min(22rem,var(--radix-popover-content-available-height))] w-80 gap-0 p-0",
+        skills:
+          "max-h-[min(22rem,var(--radix-popover-content-available-height))] w-96 max-w-[calc(100vw-1.5rem)] gap-0 p-0",
         about: "w-80 max-w-[calc(100vw-1.5rem)] gap-3 p-4",
         report:
           "max-h-(--radix-popover-content-available-height) w-90 max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto p-0",

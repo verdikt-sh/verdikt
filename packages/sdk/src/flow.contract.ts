@@ -26,6 +26,7 @@ import {
   runAgainPreviewSchema,
   runAgainViewSchema,
   launchFromSchema,
+  inputTypeSchema,
 } from "./flow-local.js";
 import {
   agentNameSchema,
@@ -93,22 +94,6 @@ export const flowPermissionSchema = z.enum([
   "accept-edits",
   "auto",
   "full-access",
-]);
-
-export const inputTypeSchema = z.enum([
-  "prompt",
-  "text",
-  "number",
-  "choice",
-  "path",
-  "member",
-  "model",
-  "date",
-  "url",
-  "list",
-  "switch",
-  "file",
-  "branch",
 ]);
 
 export const flowInputSchema = z.strictObject({
@@ -479,7 +464,6 @@ export type FlowDetailRead = z.infer<typeof flowDetailReadSchema>;
 export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
 export type FlowInput = z.infer<typeof flowInputSchema>;
-export type InputType = z.infer<typeof inputTypeSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;

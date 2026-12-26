@@ -40,9 +40,10 @@ import {
   initialValuesOf,
   unmetOf,
   refusedOf,
-  takesPrompt,
+  offersSkills,
   waitsForSource,
 } from "~/features/new-task/lib/flow-form";
+import { goneSkillsOf } from "~/features/new-task/lib/skill-picks";
 import {
   branchGoneOf,
   flowMissingOf,
@@ -191,7 +192,7 @@ function shownFillOf(
 
 function wrongValuesOf(
   known: FlowDetail | FlowSummary,
-  { values }: FlowFill,
+  { values, skills }: Pick<FlowFill, "values"> & { skills: OfferedSkills },
 ): FormValues {
   const inputs =
     "source" in known
@@ -200,6 +201,7 @@ function wrongValuesOf(
   return {
     ...unmetOf({ token: known.token, inputs }, values),
     ...refusedOf(inputs, values),
+    ...goneSkillsOf(inputs, { values, skills }),
   };
 }
 
@@ -225,13 +227,6 @@ function problemOf({
   }
   const own = flow === null ? known.problem : launchProblemOf(flow, from);
   return own ?? repoProblemOf(known, chosen);
-}
-
-function hasPromptField(known: FlowDetail | FlowSummary | null): boolean {
-  return (
-    known !== null &&
-    (known.launchAsk === "text" || known.inputs.some(takesPrompt))
-  );
 }
 
 function LaunchLabel({
@@ -306,7 +301,7 @@ function FormBody({
           values={fill.values}
           errors={
             tried
-              ? { ...wrongValuesOf(known, fill), ...unread }
+              ? { ...wrongValuesOf(known, { ...fill, skills }), ...unread }
               : refusedOf(known.inputs, fill.values)
           }
           skills={skills}
@@ -337,7 +332,7 @@ export function FlowForm({
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
   const skills = useSkills(
-    hasPromptField(known) ? (chosen.repo?.id ?? null) : null,
+    offersSkills(known) ? (chosen.repo?.id ?? null) : null,
     startAskOf(chosen.repo),
   );
   const { repo } = useSearch({ from: "/_app/new-task" });
@@ -381,7 +376,10 @@ export function FlowForm({
     setTried(true);
     const unread = unreadNames();
     setUnfinished(unread);
-    const wrongValues = wrongValuesOf(known, shownFillOf(known, given));
+    const wrongValues = wrongValuesOf(known, {
+      ...shownFillOf(known, given),
+      skills,
+    });
     const wrong =
       unread[0] ?? known.inputs.find(({ name }) => name in wrongValues)?.name;
     if (wrong !== undefined) {

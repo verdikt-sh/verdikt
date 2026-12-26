@@ -12,6 +12,6 @@ export class ListSkillsQueryHandler implements IQueryHandler<ListSkillsQuery> {
   public async execute({
     props: { repoId, ...start },
   }: ListSkillsQuery): Promise<ListSkillsResponseDto> {
-    return { skills: await this.skills.list(repoId, start) };
+    return this.skills.list(repoId, start);
   }
 }

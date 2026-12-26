@@ -134,8 +134,12 @@ _Avoid_: output schema, output spec
 A named, typed value a flow takes when it starts, given after the flow token or by name in the New task form, or else its default (ADR-0207, ADR-0212).
 _Avoid_: argument, field, parameter
 
+**Skill pick**:
+The skill chosen at launch for a flow input of type `skill`, with its skill level unless it was given by name alone, which the steps that read the input run (ADR-0276).
+_Avoid_: selected skill, skill choice, dynamic skill
+
 **Reference**:
-A pointer in step args to a flow input (`${{ inputs.<name> }}`), to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`), to the answer of an earlier ask step (`${{ steps.<id>.answer.<field> }}`, `outcome` for the answer itself), to the round of the step (`${{ loop.round }}`) or to the item a foreach step plays (`${{ item }}`, `${{ item.<field> }}`), replaced by its value when the step starts; one that points at nothing is a flow problem (ADR-0207, ADR-0208, ADR-0211, ADR-0215).
+A pointer in step args, or in place of the skill a step names, to a flow input (`${{ inputs.<name> }}`), to an earlier step's step output (`${{ steps.<id>.outputs.<key> }}`), to the answer of an earlier ask step (`${{ steps.<id>.answer.<field> }}`, `outcome` for the answer itself), to the round of the step (`${{ loop.round }}`) or to the item a foreach step plays (`${{ item }}`, `${{ item.<field> }}`), replaced by its value when the step starts, or at launch where it stands for a skill (ADR-0276); one that points at nothing is a flow problem (ADR-0207, ADR-0208, ADR-0211, ADR-0215).
 _Avoid_: variable, template, placeholder
 
 **Held step**:
@@ -387,7 +391,7 @@ A flow named `<namespace>:<name>` that a past run played from an organisation's 
 _Avoid_: team flow, shared flow, plugin flow
 
 **Project flow**:
-A flow that belongs to one repo and is shared with it, read at the repo's base ref, or at its start branch in New task (ADR-0268), changed in that repo like its code, and calls the project skills of that repo, never a personal skill.
+A flow that belongs to one repo and is shared with it, read at the repo's base ref, or at its start branch in New task (ADR-0268), changed in that repo like its code, and calls the project skills of that repo, and a personal skill only as a **Skill pick**.
 _Avoid_: repo flow, local flow
 
 **Personal flow**:

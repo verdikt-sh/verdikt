@@ -20,12 +20,20 @@ export const TRANSITIONS = {
 
 const REFERENCE = /\$\{\{\s*(?:inputs\.)?(.+?)\s*\}\}/gu;
 
+const PICKED_SKILL = /^\$\{\{\s*inputs\.\w+\s*\}\}$/u;
+
 const TYPED = "$ARGUMENTS";
 
 type NamedStep = Pick<FlowStep, "id" | "kind" | "skill">;
 
+export function pickedSkillWords(skill: string): string | null {
+  return PICKED_SKILL.test(skill) ? "Skill you pick" : null;
+}
+
 function stepTitleOf(step: Pick<FlowStep, "kind" | "skill">): string {
-  return step.kind === "skill" ? `/${step.skill}` : step.skill;
+  return step.kind === "skill"
+    ? (pickedSkillWords(step.skill) ?? `/${step.skill}`)
+    : step.skill;
 }
 
 export function flowStepLabel(step: string, flowName: string): string {

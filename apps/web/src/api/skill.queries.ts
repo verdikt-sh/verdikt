@@ -6,6 +6,9 @@ import { AT_DEFAULT, type StartAsk } from "~/lib/start-ask";
 
 export type OfferedSkills = {
   skills: readonly Skill[];
+  outranked: readonly Skill[];
+  loading: boolean;
+  failed: boolean;
   reread: () => void;
 };
 
@@ -19,6 +22,9 @@ export function useSkills(
   });
   return {
     skills: query.data?.skills ?? [],
+    outranked: query.data?.outranked ?? [],
+    loading: repoId !== null && query.isPending,
+    failed: query.isError && query.data === undefined,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();

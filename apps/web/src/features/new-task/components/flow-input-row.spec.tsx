@@ -10,7 +10,13 @@ const NOTHING_SUGGESTED = {
   loading: false,
   search: () => {},
 };
-const NO_SKILLS = { skills: [], reread: () => {} };
+const NO_SKILLS = {
+  skills: [],
+  outranked: [],
+  loading: false,
+  failed: false,
+  reread: () => {},
+};
 
 function listInput(
   items: FlowInput["items"],
@@ -43,6 +49,7 @@ function rowed(input: FlowInput) {
       value=""
       onChange={onChange}
       error={undefined}
+      flowLevel="project"
       suggested={NOTHING_SUGGESTED}
       skills={NO_SKILLS}
       note={null}
@@ -177,6 +184,7 @@ it("wraps a long text on several lines, takes a pasted line break as a space, an
         value=""
         onChange={onChange}
         error={undefined}
+        flowLevel="project"
         suggested={NOTHING_SUGGESTED}
         skills={NO_SKILLS}
         note={null}
@@ -234,6 +242,7 @@ it("never sends the form from the buttons of a field, only changes the value", (
           value=""
           onChange={onChange}
           error={undefined}
+          flowLevel="project"
           suggested={NOTHING_SUGGESTED}
           skills={NO_SKILLS}
           note={null}
@@ -265,10 +274,11 @@ function typeSlashIn(input: FlowInput): HTMLInputElement | HTMLTextAreaElement {
       value="/"
       onChange={() => {}}
       error={undefined}
+      flowLevel="project"
       suggested={{ ...NOTHING_SUGGESTED, suggestions: [ADA] }}
       skills={{
+        ...NO_SKILLS,
         skills: [{ name: "tdd", description: null, level: "project" }],
-        reread: () => {},
       }}
       note={null}
     />,
