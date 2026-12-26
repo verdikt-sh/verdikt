@@ -318,6 +318,10 @@ _Avoid_: conflict agent, fixer session
 The conflict of a lane a merge step wrote in the task's files, markers included, until a check finds none left or the lane is left out; the step cannot be skipped meanwhile (ADR-0226).
 _Avoid_: open conflict, pending conflict, dirty merge
 
+**Left conflict**:
+The conflict a flow run that is over left in the task's files, said on the task until none of them holds a marker (ADR-0226).
+_Avoid_: remaining conflict, leftover markers
+
 **Leave out**:
 To go on with a merge step without a lane in conflict, the task's files put back as they were before that lane, whenever the run waits on that lane; a lane that failed or was skipped is left out from the start (ADR-0226).
 _Avoid_: drop the lane, discard the lane, abandon

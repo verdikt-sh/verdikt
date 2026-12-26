@@ -511,19 +511,19 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
   },
 };
 
-test("every fixed shortcut outside the reader does its action", async () => {
+test("every shortcut outside the reader does its action", async () => {
   expect(SHORTCUTS.map(({ id }) => id).filter((id) => !hasTarget(id))).toEqual([
-    "show-file-full-page",
     "find",
-    "copy-contents",
-    "copy-path",
-    "close-tab",
     "open-file",
+    "close-tab",
     "reopen-tab",
     "next-tab",
     "previous-tab",
     "go-to-tab",
+    "show-file-full-page",
     "switch-view",
+    "copy-contents",
+    "copy-path",
     "next-flow-step",
     "toggle-flow-graph",
     "copy-in-terminal",

@@ -1,4 +1,4 @@
-import type { SyncStatus } from "@repo/sdk";
+import type { ServerConnection, SyncStatus } from "@repo/sdk";
 
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useExportRunning } from "~/api/export.mutations";
@@ -15,6 +15,11 @@ import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { askProblemReport } from "~/lib/problem-report-ask";
+
+type ConnectedFooterProps = {
+  space: ReturnType<typeof useCurrentOrganisation>;
+  connections: readonly ServerConnection[];
+};
 
 const SYNCING: SidebarFooterStatus = { state: "syncing" };
 
@@ -46,9 +51,26 @@ function useUnreadSpaces(): ReadonlySet<string | null> {
 export function SidebarFooterContainer() {
   const space = useCurrentOrganisation();
   const connections = useServer().data?.connections;
+  if (space.isPending || connections === undefined) {
+    return null;
+  }
+  return connections.length === 0 ? (
+    <SoloFooter />
+  ) : (
+    <ConnectedFooter space={space} connections={connections} />
+  );
+}
+
+function SoloFooter() {
+  const exporting = useExportRunning();
+  return (
+    <SidebarFooter mode="solo" onReport={reportFrom} exporting={exporting} />
+  );
+}
+
+function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
-  const exporting = useExportRunning();
   const status = useSyncStatus(footerStatus).data ?? null;
   const offline = useShownUnreachable(
     status?.state === "offline" ? "unreachable" : "reachable",
@@ -56,14 +78,6 @@ export function SidebarFooterContainer() {
   const graced = status?.state === "offline" && !offline ? SYNCING : status;
   const syncing = useShownSyncing(graced?.state === "syncing");
   const shownStatus = graced?.state === "synced" && syncing ? SYNCING : graced;
-  if (space.isPending || connections === undefined) {
-    return null;
-  }
-  if (connections.length === 0) {
-    return (
-      <SidebarFooter mode="solo" onReport={reportFrom} exporting={exporting} />
-    );
-  }
   const shown = connections.find(({ orgId }) => orgId === space.current);
   return (
     <SidebarFooter

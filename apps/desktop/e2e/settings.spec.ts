@@ -436,7 +436,7 @@ test("Problem reports decides who writes a report, where it goes and what it car
 });
 
 test(
-  "Shortcuts lists the fixed shortcuts of the platform, General the version and its channel",
+  "Shortcuts lists the shortcuts of the platform and says which are fixed, General the version and its channel",
   { tag: MACOS_TAG },
   async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -445,16 +445,13 @@ test(
       const nav = page.getByRole("navigation", { name: "Settings" });
 
       await nav.getByRole("link", { name: "Shortcuts" }).click();
-      const shortcuts = page.getByRole("list", { name: "Shortcuts" });
+      const shortcuts = page.getByRole("region", { name: "Settings" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
         process.platform === "darwin" ? 26 : 28,
       );
-      await expect(
-        page.getByText(
-          `Every ${process.platform === "darwin" ? "⌘ and ⌃" : "Ctrl"} shortcut also works while Claude has focus`,
-          { exact: false },
-        ),
-      ).toBeVisible();
+      await expect(shortcuts.getByText("Fixed", { exact: true })).toHaveCount(
+        process.platform === "darwin" ? 5 : 7,
+      );
 
       await nav.getByRole("link", { name: "General" }).click();
       const { version, packaged } = await app.evaluate(

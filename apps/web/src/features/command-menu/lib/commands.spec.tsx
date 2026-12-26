@@ -112,6 +112,7 @@ const TASKS_ONLY: MenuContext = {
   shownDocument: null,
   spaces: { organisations: [], current: null, insightsOf: null },
   flow: null,
+  keymap: null,
   flows: [],
 };
 
@@ -133,6 +134,7 @@ function destinationOf(item: MenuItem): Destination | undefined {
   void item.run({
     go,
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -472,6 +474,7 @@ it("runs a task action through the menu's row actions, and takes a rename's outc
         ? { kind: "renamed", renamed: Promise.resolve("navigated") }
         : { kind: "ran" };
     },
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   };
@@ -698,6 +701,7 @@ it("runs the right copy, says what it copied, and stays where it is", async () =
   const effects: MenuEffects = {
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "ran" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   };
@@ -783,6 +787,7 @@ it("offers the flow of the task on screen in its own group, after Recent and bef
   void flow?.items[1]?.run({
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -859,6 +864,7 @@ it("lists the repository's flows only once something is typed, first, and opens 
       return Promise.resolve("navigated");
     },
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });
@@ -904,6 +910,7 @@ it("offers a flow whose working tree differs from its base twice, the base first
       return Promise.resolve("navigated");
     },
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo: () => Promise.resolve("stayed"),
     opener: null,
   });

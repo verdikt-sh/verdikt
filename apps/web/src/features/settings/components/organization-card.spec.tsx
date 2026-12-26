@@ -16,6 +16,7 @@ const CONNECTION: ServerConnection = {
   account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: true,
 };
 
 const SYNCED: OrganizationSync = {

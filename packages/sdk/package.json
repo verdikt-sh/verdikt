@@ -27,6 +27,7 @@
     "./task": "./src/task.contract.ts",
     "./task-panel": "./src/task-panel.contract.ts",
     "./task-title": "./src/task-title.ts",
+    "./themes": "./src/themes.gen.ts",
     "./uuid-v7": "./src/uuid-v7.ts",
     "./variant": "./src/variant.contract.ts",
     "./variant-path": "./src/variant-path.ts"

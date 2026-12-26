@@ -144,6 +144,19 @@ function shownSpace(page: Page, name: string): Locator {
   return sidebar(page).locator("footer").getByRole("button", { name });
 }
 
+export function moveQuestion(page: Page, organization: string): Locator {
+  return page.getByRole("dialog", { name: `Move to ${organization}?` });
+}
+
+export async function confirmMove(
+  page: Page,
+  organization: string,
+): Promise<void> {
+  const question = moveQuestion(page, organization);
+  await question.getByRole("button", { name: /^Move/u }).click();
+  await expect(question).toHaveCount(0);
+}
+
 export async function moveToOrganization(
   page: Page,
   { title, organization }: { title: string; organization: string },
@@ -159,6 +172,7 @@ export async function moveToOrganization(
     .getByRole("menu")
     .getByRole("menuitem", { name: `Move to ${organization}` })
     .click();
+  await confirmMove(page, organization);
   await page
     .getByRole("region", { name: "Notifications" })
     .getByRole("listitem")

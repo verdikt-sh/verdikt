@@ -38,6 +38,7 @@ import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler
 import type { EngineRequest } from "~/features/reader/lib/engine/engine-protocol";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { OpenFileContainer } from "~/features/shortcuts/open-file.container";
+import type { AskedShortcut } from "~/lib/host";
 import { documentListQuery, taskListQuery } from "~/lib/host-queries";
 import { keepTabsInTheirTask } from "~/lib/panel-owner";
 import {
@@ -54,7 +55,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   delete: vi.fn<(input: PathInput) => Promise<null>>(),
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
-  shortcuts: new Set<(fired: ShortcutFired) => void>(),
+  shortcuts: new Set<(fired: AskedShortcut) => void>(),
   typingReady: vi.fn<() => void>(),
 }));
 
@@ -95,7 +96,7 @@ vi.mock("~/lib/host", async () => {
     },
     {
       typingReady: host.typingReady,
-      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+      onShortcut: (listener: (fired: AskedShortcut) => void) => {
         host.shortcuts.add(listener);
         return () => {
           host.shortcuts.delete(listener);
@@ -768,7 +769,7 @@ describe("the keys and the full page", () => {
     expect(locationSearch()).toEqual({});
   });
 
-  it("leaves the tab and the find bar alone on ⌘W and ⌘F while a terminal has focus", async () => {
+  it("leaves the tab and the find bar alone on ⌘W and ⌘F while a terminal has focus, but closes the tab when the user chose it by name", async () => {
     openPanel(search({ tabs: [PLAN_PATH, NOTES_PATH], doc: NOTES_PATH }));
     await screen.findByRole("heading", { level: 1, name: "Notes" });
     const terminal = window.document.createElement("main");
@@ -786,6 +787,15 @@ describe("the keys and the full page", () => {
       doc: NOTES_PATH,
     });
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
+
+    act(() => {
+      for (const listener of host.shortcuts) {
+        listener({ id: "close-tab", index: 0, chosen: true });
+      }
+    });
+    await vi.waitFor(() => {
+      expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+    });
     terminal.remove();
   });
 

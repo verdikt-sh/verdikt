@@ -32,6 +32,7 @@ import {
   type RowMenuPoint,
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
+import { useMoveRequest } from "~/hooks/use-move-request";
 import { useSessionStatusActions } from "~/hooks/use-session-statuses";
 import { takeWake } from "~/lib/session-wake";
 import { rememberLastSession } from "~/lib/task-panels";
@@ -1119,13 +1120,13 @@ async function openTheSessionMenu() {
   return screen.findByRole("menu");
 }
 
-it("offers to move a Personal task to the organisation connected, from its menu", async () => {
+it("asks before it moves a Personal task to the organisation connected, from its menu", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST, "First")],
     flowConversations: [],
   });
   inPersonalWithNorthwind();
-  host.moveToOrganisation.mockReturnValue(new Promise(() => undefined));
+  const { result } = renderHook(() => useMoveRequest());
   renderSidebar();
 
   await openTheMenu();
@@ -1134,11 +1135,12 @@ it("offers to move a Personal task to the organisation connected, from its menu"
   );
 
   await vi.waitFor(() => {
-    expect(host.moveToOrganisation).toHaveBeenCalledWith({
+    expect(result.current).toMatchObject({
       taskId: FIRST,
-      orgId: NORTHWIND,
+      target: { orgId: NORTHWIND, name: "Northwind" },
     });
   });
+  expect(host.moveToOrganisation).not.toHaveBeenCalled();
 });
 
 async function openTheMenu() {

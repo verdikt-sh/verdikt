@@ -71,6 +71,7 @@ it("shows what was chosen before", async () => {
     reportWriter: "as-is",
     reportPostsWithGh: false,
     reportAttachesActions: false,
+    shortcuts: {},
   });
   await shown();
 

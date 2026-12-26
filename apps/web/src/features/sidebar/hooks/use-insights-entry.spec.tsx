@@ -37,6 +37,7 @@ function entryOf(
           account: { email: "alex@northwind.dev", role, name: null },
           link: "reachable",
           incompatibility: null,
+          copiesConversations: false,
         },
   );
   queryClient.setQueryData<InsightsStorageStatuses>(

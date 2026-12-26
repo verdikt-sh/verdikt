@@ -70,9 +70,7 @@ export function SidebarMenus({
       onRun={onRun}
       onClose={closeMenu}
       moveTargets={target === null ? [] : moves.targetsOf(target.task)}
-      onMoveToOrganisation={(task, organisation) => {
-        moves.move(task.id, organisation);
-      }}
+      onMoveToOrganisation={moves.ask}
       flowEntries={flowEntries.entries}
       onFlowEntry={flowEntries.run}
     />

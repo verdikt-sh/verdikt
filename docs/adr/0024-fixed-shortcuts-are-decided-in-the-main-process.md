@@ -19,3 +19,5 @@ We accept two known limits: under Dvorak, ⌥⌘B follows the QWERTY position of
 [ADR-0132](0132-every-command-shortcut-works-while-the-terminal-has-focus.md) replaces the terminal flag of the registry and the page's focus report: every shortcut decided here now works while the terminal has focus.
 
 [ADR-0146](0146-the-main-process-holds-the-keys-typed-after-a-shortcut-that-opens-a-field.md) holds the keys typed after a shortcut that opens a field, such as ⌘K, until the page can take them.
+
+[ADR-0266](0266-the-user-can-change-each-shortcut-and-the-main-process-follows-the-keymap.md) lets the user change most of these chords: the registry then holds the defaults, and the main process follows the user's.

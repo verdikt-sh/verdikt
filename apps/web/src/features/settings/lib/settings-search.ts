@@ -2,6 +2,7 @@ import {
   ADDITION_SETTINGS,
   AGENT_SETTINGS,
 } from "~/features/settings/lib/agent-settings";
+import { APPEARANCE_SETTINGS } from "~/features/settings/lib/appearance-settings";
 import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
 import { NOTIFICATION_SETTINGS } from "~/features/settings/lib/notification-settings";
 import type { Setting } from "~/features/settings/lib/setting";
@@ -44,6 +45,7 @@ export function searchableSettings({
 }: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
+    ...Object.values(APPEARANCE_SETTINGS),
     ...Object.values(NOTIFICATION_SETTINGS),
     ...shortcutSettings(platform),
     ...Object.values(AGENT_SETTINGS),

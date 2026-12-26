@@ -14,6 +14,7 @@ import { LoadingIndicator } from "~/components/loading-indicator";
 import { NoHost } from "~/components/no-host";
 import { trackAction, trackScreen } from "~/lib/activity";
 import { hostAvailable, onHostReconnect } from "~/lib/host";
+import { followChosenThemes } from "~/lib/page-theme";
 import { retryUnlessExceptionCode } from "~/lib/retry";
 import { routeTree } from "~/routeTree.gen";
 
@@ -25,6 +26,8 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: { queries: { retry: retryUnlessExceptionCode } },
 });
+
+followChosenThemes(queryClient);
 
 const router = createRouter({
   routeTree,

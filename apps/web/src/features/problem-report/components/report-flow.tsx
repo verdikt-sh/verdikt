@@ -27,7 +27,6 @@ import {
   type Writing,
 } from "~/features/problem-report/components/review-form";
 import { WrittenBy } from "~/features/problem-report/components/written-by";
-import { focusedElement } from "~/features/problem-report/lib/focused-element";
 import {
   hasDiagnostics,
   postedReport,
@@ -44,6 +43,7 @@ import {
   useReportStep,
   useReportWords,
 } from "~/hooks/use-problem-report";
+import { focusedElement } from "~/lib/focused-element";
 import { messageOf } from "~/lib/messages";
 import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
 
