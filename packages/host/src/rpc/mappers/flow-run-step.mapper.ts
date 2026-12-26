@@ -127,6 +127,7 @@ export function toFlowRunChooseStep(
     kind: "choose",
     id: step.id,
     question: step.question,
+    variants: step.variants,
     transition: step.transition,
     status: step.status,
     round: step.round,

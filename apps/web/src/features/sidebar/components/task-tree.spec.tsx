@@ -32,6 +32,7 @@ type TreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
+  onVariantOpen: (place: SessionPlace) => void;
   onTaskRename: (rename: RenameTaskInput) => void;
   onMenu: (point: RowMenuPoint) => void;
   onMarkUnread: (key: string) => void;
@@ -117,6 +118,7 @@ function Tree({
   onSessionWake,
   onSessionOpen,
   onSessionOpenAgain,
+  onVariantOpen,
   onTaskRename,
   onMenu,
   onMarkUnread,
@@ -156,6 +158,7 @@ function Tree({
       onSessionWake={onSessionWake}
       onSessionOpen={onSessionOpen}
       onSessionOpenAgain={onSessionOpenAgain}
+      onVariantOpen={onVariantOpen}
       onRunOpen={onRunOpen}
       onStepOpen={onStepOpen}
       onPhaseOpen={onPhaseOpen}
@@ -190,6 +193,7 @@ async function renderTree(
   const onSessionWake = vi.fn<(place: SessionPlace) => void>();
   const onSessionOpen = vi.fn<(place: SessionPlace) => void>();
   const onSessionOpenAgain = vi.fn<(sessionId: string) => void>();
+  const onVariantOpen = vi.fn<(place: SessionPlace) => void>();
   const onTaskRename = vi.fn<(rename: RenameTaskInput) => void>();
   const onMenu = vi.fn<(point: RowMenuPoint) => void>();
   const onMarkUnread = vi.fn<(key: string) => void>();
@@ -207,6 +211,7 @@ async function renderTree(
           onSessionWake={onSessionWake}
           onSessionOpen={onSessionOpen}
           onSessionOpenAgain={onSessionOpenAgain}
+          onVariantOpen={onVariantOpen}
           onTaskRename={onTaskRename}
           onMenu={onMenu}
           onMarkUnread={onMarkUnread}
@@ -240,6 +245,7 @@ async function renderTree(
     onSessionWake,
     onSessionOpen,
     onSessionOpenAgain,
+    onVariantOpen,
     onTaskRename,
     onMenu,
     onMarkUnread,
@@ -341,7 +347,7 @@ it("shows a task's flow run as a node of its steps, and opens a script step's lo
   });
 });
 
-it("nests the variants of a step under its line, and opens a variant that was not kept on Enter", async () => {
+function chosenRun(): TaskRun {
   const variants = [
     { label: "careful", rank: 1, status: "success" as const, seq: 0 },
     { label: "terse", rank: 2, status: "success" as const, seq: 1 },
@@ -357,7 +363,7 @@ it("nests the variants of a step under its line, and opens a variant that was no
     worktree: index === 0 ? "try-careful" : null,
     ...variant,
   }));
-  const run: TaskRun = {
+  return {
     agent: "claude",
     taskId: FIRST,
     runId: RUN,
@@ -396,8 +402,11 @@ it("nests the variants of a step under its line, and opens a variant that was no
       item: { index: seq, count: 2, label },
     })),
   };
+}
+
+it("nests the variants of a step under its line, and opens a variant that was not kept on Enter", async () => {
   withRoomForRows();
-  const { onStepOpen, tree } = await renderTree(null, [run]);
+  const { onStepOpen, tree } = await renderTree(null, [chosenRun()]);
 
   fireEvent.keyDown(tree, { key: "ArrowDown" });
   fireEvent.keyDown(tree, { key: "ArrowRight" });
@@ -406,6 +415,13 @@ it("nests the variants of a step under its line, and opens a variant that was no
     name: "try · 2 variants, careful kept",
   });
   expect(group).toHaveAttribute("aria-level", "3");
+  expect(group).toHaveAttribute("aria-expanded", "false");
+  expect(within(group).queryByRole("link")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("treeitem", { name: "terse, not kept" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(group).getByText("try · 2 variants"));
+  expect(group).toHaveAttribute("aria-expanded", "true");
   expect(within(group).getByText("careful kept")).toBeVisible();
   expect(
     within(group).queryByRole("img", { name: "Step failed" }),
@@ -436,6 +452,64 @@ it("nests the variants of a step under its line, and opens a variant that was no
     runId: RUN,
     seq: 1,
   });
+});
+
+it("folds and unfolds a group of variants with a click anywhere on it or Enter, and opens no page", async () => {
+  withRoomForRows();
+  const { onStepOpen, onVariantOpen, tree } = await renderTree(null, [
+    chosenRun(),
+  ]);
+  for (const key of ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown"]) {
+    fireEvent.keyDown(tree, { key });
+  }
+  const group = screen.getByRole("treeitem", { name: /^try · 2 variants/u });
+  expect(tree).toHaveAttribute("aria-activedescendant", group.id);
+
+  fireEvent.keyDown(tree, { key: "Enter" });
+  expect(group).toHaveAttribute("aria-expanded", "true");
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowLeft" });
+  expect(tree).toHaveAttribute("aria-activedescendant", group.id);
+  expect(group).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(group);
+  expect(group).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(group);
+  expect(group).toHaveAttribute("aria-expanded", "false");
+  expect(onStepOpen).not.toHaveBeenCalled();
+  expect(onVariantOpen).not.toHaveBeenCalled();
+});
+
+it("opens the menu of a variant that played in a session, and marks it unread with U", async () => {
+  withRoomForRows();
+  const { onMenu, onMarkUnread, onVariantOpen, onSessionOpen, tree } =
+    await renderTree(null, [chosenRun()]);
+  fireEvent.keyDown(tree, { key: "ArrowDown" });
+  fireEvent.keyDown(tree, { key: "ArrowRight" });
+  fireEvent.click(screen.getByRole("treeitem", { name: /^try · 2 variants/u }));
+
+  fireEvent.contextMenu(screen.getByRole("treeitem", { name: /^careful/u }), {
+    clientX: 12,
+    clientY: 34,
+  });
+  expect(onMenu).toHaveBeenCalledExactlyOnceWith({
+    key: `session:${FIRST}/${SESSION}`,
+    x: 12,
+    y: 34,
+  });
+  fireEvent.contextMenu(screen.getByRole("treeitem", { name: /^terse/u }));
+  expect(onMenu).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole("treeitem", { name: /^careful/u }));
+  fireEvent.keyDown(tree, { key: "u" });
+  expect(onMarkUnread).toHaveBeenCalledExactlyOnceWith(
+    `session:${FIRST}/${SESSION}`,
+  );
+  fireEvent.keyDown(tree, { key: "Enter" });
+  expect(onVariantOpen).toHaveBeenCalledExactlyOnceWith({
+    taskId: FIRST,
+    sessionId: SESSION,
+  });
+  expect(onSessionOpen).not.toHaveBeenCalled();
 });
 
 it("folds a flow with its chevron alone, and opens the task and unfolds its steps on its name", async () => {

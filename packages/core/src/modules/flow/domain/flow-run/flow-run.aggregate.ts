@@ -89,6 +89,7 @@ import type {
   VariantStep,
   VariantValues,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import {
   type Choice,
@@ -111,6 +112,8 @@ const choices = new StepChoiceDomainService();
 const variantSteps = new VariantStepDomainService();
 
 const forkNesting = new ForkNestingDomainService();
+
+const references = new FlowReferenceDomainService();
 
 function phaseStepOf(step: StepRunEntity): PhaseStep {
   return {
@@ -460,6 +463,21 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public keepsVariantStep(seq: number): boolean {
     const chosen = this.playChosenAt(seq);
     return chosen !== null && this.variantStepAt(chosen.seq) !== null;
+  }
+
+  public variantsLeftAt(seq: number): StepRunEntity[] {
+    const choice = this.stepAt(seq);
+    const play = this.playChosenAt(seq);
+    if (choice?.isIn("success") !== true || play === null) {
+      return [];
+    }
+    const kept = this.keptLabel(seq);
+    return this.keepsVariantStep(seq)
+      ? this.variantsOf(play).filter(
+          ({ item }) =>
+            item !== null && references.labelOf(item.value) !== kept,
+        )
+      : [];
   }
 
   public variantKeptAt(): Date | null {

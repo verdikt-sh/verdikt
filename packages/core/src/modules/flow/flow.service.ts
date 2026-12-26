@@ -542,8 +542,13 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(input.runId, () => this.variantSteps.setAside(input));
   }
 
-  public variantKept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
-    return this.queued(input.runId, () => this.variantSteps.kept(input));
+  public async variantKept(
+    input: VariantOutcomeInput<VariantKept>,
+  ): Promise<void> {
+    await this.queued(input.runId, () => this.variantSteps.kept(input));
+    if (input.outcome.kind === "kept") {
+      await this.stops.leftSessionsEnded(input);
+    }
   }
 
   public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {

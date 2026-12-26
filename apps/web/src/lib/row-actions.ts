@@ -11,7 +11,7 @@ import {
 
 export type RowTarget =
   | { kind: "task"; task: Task }
-  | { kind: "session"; task: Task; session: Session };
+  | { kind: "session"; task: Task; session: Session; titled?: false };
 
 export type RowActionId =
   | "open-in"
@@ -111,6 +111,19 @@ function pinActions(target: RowTarget): RowAction[] {
     {
       id: "pin",
       label: target.task.pinned ? "Unpin" : "Pin",
+      shortcut: null,
+      disabled: false,
+      detail: null,
+    },
+  ];
+}
+
+function renameActions(target: RowTarget): RowAction[] {
+  if (target.kind === "session" && target.titled === false) return [];
+  return [
+    {
+      id: "rename",
+      label: "Rename",
       shortcut: null,
       disabled: false,
       detail: null,
@@ -229,13 +242,7 @@ export function rowActions(
   const shared: RowAction[] = [
     turnAction(target, context),
     ...pinActions(target),
-    {
-      id: "rename",
-      label: "Rename",
-      shortcut: null,
-      disabled: false,
-      detail: null,
-    },
+    ...renameActions(target),
     ...markUnreadActions(target, context),
     ...markCommentsReadActions(target, context),
   ];

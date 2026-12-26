@@ -30,7 +30,7 @@ const ENTRIES: readonly FlowEntry[] = [
     id: "show-in-graph",
     label: "Show in the graph",
     shortcut: null,
-    link: graphLink(TASK_ID, "review"),
+    link: graphLink(TASK_ID, { step: "review" }),
   },
 ];
 

@@ -1,52 +1,39 @@
-import type {
-  AgentName,
-  SubFlowRun,
-  Task,
-  TaskRun,
-  TaskRunStep,
-} from "@repo/sdk";
+import type { SubFlowRun, Task, TaskRun } from "@repo/sdk";
 
 import {
   heldRowKey,
   rowKeysOf,
-  type RunRowKey,
   runRowKey,
   type SessionRowKey,
   sessionRowKey,
   type StepRowKey,
   stepRowKey,
   subRowKeysOf,
-  variantRowKey,
-  variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
   atLoopLimit,
   attentionOf,
-  groupAttention,
-  NO_ATTENTION,
   runIsOn,
   scopeIn,
 } from "~/features/sidebar/lib/run-attention";
-import type { TreeRow, VariantOpen } from "~/features/sidebar/lib/tree-rows";
-import { type AgentLabel, agentLabel } from "~/lib/agent";
+import {
+  agentShown,
+  type RowPosition,
+  type RowRun,
+  type RunLine,
+  runLinesOf,
+  type SubShown,
+  subStepsOf,
+} from "~/features/sidebar/lib/run-lines";
+import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
+import { variantRows } from "~/features/sidebar/lib/variant-rows";
 import { agentLabelOf } from "~/lib/agent-label";
-import { STEP } from "~/lib/flow-node";
 import {
   flowStepLabel,
   MERGE_ALL_PARTS,
   workflowStepName,
 } from "~/lib/flow-step";
-import { formatCounted } from "~/lib/format";
-import { LANE_OUTCOMES } from "~/lib/lanes";
-import { runNumberLabel } from "~/lib/run-again";
-import { stepLabel, subFlowAt } from "~/lib/step-runs";
-import {
-  type RunVariant,
-  variantCountOf,
-  variantDotOf,
-  variantMarkOf,
-  variantPlaceOf,
-} from "~/lib/step-variants";
+import { stepLabel } from "~/lib/step-runs";
 import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 export type RunsShown = {
@@ -56,150 +43,8 @@ export type RunsShown = {
   open: string | null;
 };
 
-type RunLine = { step: TaskRunStep; label: string | null; kept: boolean };
-
-type RowRun = Pick<
-  TaskRun,
-  "runId" | "taskId" | "agent" | "keptFrom" | "stop"
-> & {
-  steps: readonly TaskRunStep[];
-  on: boolean;
-  sessions: readonly Task["sessions"][number][];
-};
-
-type RowPosition = {
-  parent: RunRowKey | StepRowKey;
-  level: 3 | 4;
-  taskId: string;
-  taskOff: boolean;
-  setSize: number;
-  posInSet: number;
-};
-
-type SubShown = {
-  expanded: ReadonlySet<string>;
-  folded: ReadonlySet<string>;
-  open: string | null;
-};
-
-function runLinesOf(run: RowRun): RunLine[] {
-  const lines: RunLine[] = [];
-  let kept: TaskRunStep[] = [];
-  const fold = (): void => {
-    const [first] = kept;
-    if (first !== undefined) {
-      const from =
-        run.keptFrom === null ? "an earlier run" : runNumberLabel(run.keptFrom);
-      lines.push({
-        step: first,
-        label:
-          kept.length === 1
-            ? null
-            : `${formatCounted(kept.length, STEP)} from ${from}`,
-        kept: true,
-      });
-    }
-    kept = [];
-  };
-  for (const step of run.steps) {
-    const last = lines.at(-1)?.step;
-    if (
-      step.variants !== null &&
-      last?.variants !== null &&
-      last?.stepId === step.stepId
-    ) {
-      continue;
-    }
-    if (step.kept) {
-      kept.push(step);
-    } else {
-      fold();
-      lines.push({ step, label: null, kept: false });
-    }
-  }
-  fold();
-  return lines;
-}
-
-function asideOf(variants: readonly RunVariant[]): string | null {
-  const kept = variants.find((variant) => variant.kept === "kept");
-  return kept === undefined ? variantPlaceOf(variants) : `${kept.label} kept`;
-}
-
-function openOf(run: RowRun, variant: RunVariant): VariantOpen {
-  const { seq } = variant;
-  if (seq === null) return null;
-  const target = run.steps.find((step) => step.seq === seq)?.target;
-  return variant.kept !== "not-kept" && target?.kind === "session"
-    ? { kind: "session", sessionId: target.sessionId }
-    : { kind: "step", seq };
-}
-
-function laneMarksOf(run: RowRun, step: TaskRunStep): string[] | null {
-  if (step.join !== "all") return null;
-  const merge = run.steps.find(
-    (other) => other.seq > step.seq && other.merge !== null,
-  )?.merge;
-  return merge?.lanes.map(({ outcome }) => LANE_OUTCOMES[outcome]) ?? null;
-}
-
-function variantAgentOf(run: RowRun, { seq }: RunVariant): AgentLabel | null {
-  const played = run.steps.find((step) => step.seq === seq);
-  return played === undefined ? null : agentShown(run, played);
-}
-
-function variantRows(
-  { run, step }: { run: RowRun; step: TaskRunStep },
-  position: RowPosition,
-): TreeRow[] {
-  const variants = step.variants ?? [];
-  const key = variantsRowKey({ ...run, seq: step.seq });
-  const child = { ...position, runId: run.runId, setSize: variants.length };
-  const marks = laneMarksOf(run, step);
-  const attentions = variants.map((variant) =>
-    attentionOf(
-      run,
-      run.steps.filter(({ seq }) => seq === variant.seq),
-    ),
-  );
-  return [
-    {
-      kind: "variants",
-      key,
-      label: `${step.stepId} · ${variantCountOf(variants, step.join)}`,
-      aside: asideOf(variants),
-      attention: groupAttention([attentionOf(run, [step]), ...attentions]),
-      ...position,
-      runId: run.runId,
-    },
-    ...variants.map((variant, index): TreeRow => {
-      const open = openOf(run, variant);
-      return {
-        kind: "variant",
-        key:
-          open === null
-            ? variantRowKey({ ...run, seq: step.seq }, variant.rank)
-            : open.kind === "session"
-              ? sessionRowKey(run.taskId, open.sessionId)
-              : stepRowKey({ ...run, seq: open.seq }),
-        label: variant.label,
-        mark:
-          marks?.[index] ??
-          variantMarkOf(variant, subFlowAt(run.steps, variant.seq)),
-        agent: variantAgentOf(run, variant),
-        colour: variantDotOf(variant),
-        open,
-        worktree: variant.worktree,
-        attention: attentions[index] ?? NO_ATTENTION,
-        ...child,
-        posInSet: index + 1,
-      };
-    }),
-  ];
-}
-
 function agentRow(
-  { run, step }: { run: RowRun; step: TaskRunStep },
+  { run, step }: { run: RowRun; step: RunLine["step"] },
   position: RowPosition,
 ): TreeRow[] {
   const { resolving, target } = step;
@@ -293,7 +138,7 @@ function stepRowsOf(
   },
 ): TreeRow[] {
   if (step.variants !== null && !kept) {
-    return variantRows({ run, step }, position);
+    return variantRows({ run, step, shown }, position);
   }
   if (step.resolving !== null) {
     return agentRow({ run, step }, position);
@@ -403,22 +248,11 @@ function subRowsOf(
 
 function subRunOf(run: RowRun, sub: SubFlowRun): RowRun {
   return {
-    runId: sub.runId,
     taskId: run.taskId,
     agent: run.agent,
-    keptFrom: null,
     ...scopeIn(run, sub),
-    steps: sub.steps.map((subStep) => ({ ...subStep, sub: null })),
+    ...subStepsOf(sub),
   };
-}
-
-function agentShown(
-  run: Pick<TaskRun, "agent">,
-  step: { agent: AgentName | null },
-): AgentLabel | null {
-  return step.agent === null || step.agent === run.agent
-    ? null
-    : agentLabel(step.agent);
 }
 
 function subFlowOpen(

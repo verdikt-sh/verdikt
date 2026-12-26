@@ -590,7 +590,7 @@ steps:
     foreach: |
       careful
       terse
-    keep: artifacts # the default; `none` keeps nothing of the others
+    keep: artifacts # the default; `none` adds nothing of the others to the task
     state:
       - .cache/bench # goes back to the start after each variant
 
@@ -606,7 +606,7 @@ steps:
 
 - `${{ steps.<id>.dir }}` is the folder of the step's variants, relative to the worktree, `.verdikt/runs/r1/try`.
 - `${{ steps.<id>.variants }}` is a JSON list of the variants, each with its `label`, `status`, `dir` and `outputs`, handed to a skill step as a data block after the prompt. Both refuse a step that is not a variant step.
-- `keep:` on the flow or on the step says what stays of the variants not kept: with `artifacts`, the files of each one's folder become task documents under `variants/<slug>/` of the task folder; with `none`, nothing stays. The files of the kept variant's folder go there either way. A file in a folder of its own, such as `charts/a.html`, is kept too, but the task lists only the files right under `variants/<slug>/`. Their refs go either way. The start ref and the kept variant's ref stay until you archive the task: once the archive has removed its worktree, Verdikt drops every ref under `refs/verdikt/runs/<task>/`.
+- `keep:` on the flow or on the step says what stays of the variants not kept: with `artifacts`, the files of each one's folder become task documents under `variants/<slug>/` of the task folder; with `none`, they are not added to the task. The files of the kept variant's folder become task documents under their own name either way, beside the document already there of that name, which gets a number. A file in a folder of its own, such as `charts/a.html`, is kept too, but the task lists only the files right in the task folder or under `variants/<slug>/`. What each variant changed stays readable, kept or not, until you archive the task: once the archive has removed its worktree, Verdikt drops every ref under `refs/verdikt/runs/<task>/`.
 - `state:` lists paths of the worktree, relative and inside it, that go back to the start with the rest though git ignores them, such as a cache or a local database.
 
 ### A budget for each variant
@@ -628,9 +628,9 @@ When a variant reaches its budget, it is stopped: its session is turned off, or 
 
 When a flow's `foreach:` list reads one of its inputs, the New task form shows that input as a table of variants, all checked, with **Add a variant**; only the checked ones are played, sent as a JSON list, and with every one unchecked the form says `Check at least one variant.` and **Launch** stays disabled. A variant typed in the new row counts as checked, with or without **Add**. The budget each variant gets shows once in the header, `each: 30 min, 400k tokens`, or in a `budget` column when they differ. A **Steps** card, from the file, says which step plays the variants below one after another, each from the same start.
 
-In the run's step list, a click on a step opens its last round: the variant kept, the run that failed when the step failed, or else its last run. A `merge: all` step opens on the merge itself, not on the session that resolves its conflicts. While the step runs, the list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank. A variant that failed or reached its budget carries the failed mark, and so does the line of its step; the variants beside it do not.
+In the run's step list, a click on a step opens its last round: the variant kept, the run that failed when the step failed, or else its last run. A `merge: all` step opens on the merge itself, not on the session that resolves its conflicts. While the step runs, the list shows `try · 3 variants` and `variant 2 of 3`, then one line for each variant with its skill, its model, its state and its time; a variant that ran opens its session. In the sidebar the step is one line, `try · 3 variants`, with each variant under it marked `done`, `working`, `queued`, `failed` or `budget reached`, then `kept` or `not kept` once the choice is made, when each gets the colour of its rank. That line opens and closes, and leads to no page: it is open while nothing is chosen, folded once a variant is kept, `careful kept` beside it, and stays open while one of its conversations is on screen. A variant that failed or reached its budget carries the failed mark, and so does the line of its step; the variants beside it do not.
 
-A variant that was not kept opens a page of what is left of it: its worktree and its code are gone, but its artifacts stay as task documents under `variants/<slug>/` and its session stays, read only.
+Once the choice is made, by you, by a judge or by a script, the tabs the variants opened close and the conversations of those not kept turn off. The page of the choose step says which variant was kept, who chose and when, and lists the variants, each one step from its conversation. Nothing of a variant that was not kept is deleted: its conversation opens like any other and can be resumed, unless the variant ran in a worktree of its own, which is removed at the choice, under a line that says which version the worktree holds, with buttons to its changes and its documents. From its **Changes**, you still go from one variant to the other. A variant without a conversation, such as a script, opens a page that says the same.
 
 ## Run another flow: `flow:`
 

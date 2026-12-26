@@ -20,6 +20,11 @@ export interface KeptDocumentsInput {
   slug: string;
 }
 
+export interface WrittenArtifact {
+  name: string;
+  path: string;
+}
+
 const FIRST_NUMBER = 2;
 
 @Injectable()
@@ -75,10 +80,34 @@ export class VariantDocumentsService {
       const changedSince =
         (await this.disk.exists(to)) &&
         !(await this.same(to, `${start}/${name}`));
-      if (
-        (changedSince && !(await this.copiedBeside({ from: to, to }))) ||
-        !(await this.disk.copyFile({ from, to }))
-      ) {
+      const written = changedSince
+        ? await this.takenOver({ from, to })
+        : await this.disk.copyFile({ from, to });
+      if (!written) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public async artifactsAdopted(
+    { taskFolder, step, slug }: KeptDocumentsInput,
+    artifacts: readonly WrittenArtifact[],
+  ): Promise<boolean> {
+    const start = this.startOf(step);
+    const winner = this.places.documentsOf(this.places.folderOf(step, slug));
+    for (const { name, path: from } of artifacts) {
+      const to = `${taskFolder}/${name}`;
+      if (await this.same(from, to)) {
+        continue;
+      }
+      const winnersOwn =
+        (await this.disk.exists(`${winner}/${name}`)) &&
+        !(await this.same(`${winner}/${name}`, `${start}/${name}`));
+      const adopted = winnersOwn
+        ? await this.added({ from, to })
+        : await this.takenOver({ from, to });
+      if (!adopted) {
         return false;
       }
     }
@@ -92,6 +121,14 @@ export class VariantDocumentsService {
     return (await this.disk.exists(input.to))
       ? this.copiedBeside(input)
       : this.disk.copyFile(input);
+  }
+
+  private async takenOver({ from, to }: VariantCopyInput): Promise<boolean> {
+    return (
+      (!(await this.disk.exists(to)) ||
+        (await this.copiedBeside({ from: to, to }))) &&
+      this.disk.copyFile({ from, to })
+    );
   }
 
   private async copiedBeside({ from, to }: VariantCopyInput): Promise<boolean> {

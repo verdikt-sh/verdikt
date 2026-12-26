@@ -4,8 +4,6 @@ import type {
   VariantStep,
 } from "@repo/core/modules/flow/flow.service";
 import { type GitChange, GitService } from "@repo/core/modules/git/git.service";
-import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   VARIANT_DISK_PORT,
   type VariantCopyInput,
@@ -50,8 +48,6 @@ export class VariantWorkFailed extends Error {
 
 @Injectable()
 export class VariantWorkService {
-  private readonly logger: LoggerPort;
-
   public constructor(
     private readonly git: GitService,
     private readonly worktrees: WorktreeService,
@@ -59,10 +55,7 @@ export class VariantWorkService {
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
     private readonly artifacts: VariantArtifactsService,
     private readonly documents: VariantDocumentsService,
-    logging: LoggingService,
-  ) {
-    this.logger = logging.child({ context: "variant" });
-  }
+  ) {}
 
   public async workOf(
     props: { taskId: string; variantStep: VariantStep },
@@ -229,10 +222,10 @@ export class VariantWorkService {
       const { step } = work;
       const back =
         (await this.documents.merged({ taskFolder, step, slug })) &&
-        (await this.artifactsAdded(taskFolder, {
-          slug,
-          artifacts: await this.artifacts.writtenBy(step, slug),
-        }));
+        (await this.documents.artifactsAdopted(
+          { taskFolder, step, slug },
+          await this.artifacts.writtenBy(step, slug),
+        ));
       if (!back) {
         VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
       }
@@ -240,29 +233,20 @@ export class VariantWorkService {
     await this.stateBack(work, this.places.folderOf(work.step, slug));
   }
 
-  public async setLoserAside(
+  public async loserFiled(
     work: StepWork,
-    { runId, loser }: { runId: string; loser: VariantPlace },
+    { slug }: VariantPlace,
   ): Promise<void> {
-    const { worktree, taskFolder } = work.workspace;
-    const folder = this.places.folderOf(work.step, loser.slug);
+    const { taskFolder } = work.workspace;
     if (
       work.variantStep.keep === "artifacts" &&
       taskFolder !== null &&
       !(await this.artifactsAdded(taskFolder, {
-        slug: loser.slug,
-        artifacts: await this.artifacts.artifactsOf(work.step, loser.slug),
+        slug,
+        artifacts: await this.artifacts.artifactsOf(work.step, slug),
       }))
     ) {
       VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
-    }
-    await this.disk.remove(this.places.filesOf(folder));
-    const ref = this.places.refOf(work.step, loser.slug);
-    if (!(await this.git.deleteRefs({ root: worktree, prefix: ref }))) {
-      this.logger.warn("the run ref of a variant set aside stayed", {
-        runId,
-        ref,
-      });
     }
   }
 

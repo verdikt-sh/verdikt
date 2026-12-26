@@ -17,9 +17,11 @@ import { RadioGroup } from "~/components/ui/radio-group";
 import { ChoiceVariantBox } from "~/features/task-work/components/choice-variant-box";
 import { DocumentButtons } from "~/features/task-work/components/document-buttons";
 import { StepCard } from "~/features/task-work/components/step-card";
+import { answeredBy } from "~/features/task-work/lib/answered";
 import { formatDayTime } from "~/lib/date-format";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
+import { variantsOfChoice } from "~/lib/left-variants";
 import { messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
 import { variantColoursOf } from "~/lib/variant-colour";
@@ -29,41 +31,17 @@ const JUDGED_DOCUMENTS = 12;
 
 const DEFAULT_QUESTION = "Which one goes on?";
 
-const ANSWERERS: Record<RecordedAnswer["kind"], string> = {
-  person: "you, in the app",
-  step: "a judge step",
-  script: "a notify script",
-};
-
-function answeredOf(
-  answer: RecordedAnswer,
-  asked: FlowRunStep["kind"] | null,
-): string {
-  if (answer.choice === null) {
-    return "Answered";
-  }
-  if (asked === "choose") {
-    return `Kept ${answer.choice}`;
-  }
-  if (asked === "ask") {
-    return `Answered ${answer.choice}`;
-  }
-  return answer.choice === "rejected" ? "Rejected" : "Approved";
-}
-
 function budgetReachedOf(
   runs: readonly TaskRun[],
-  run: Pick<FlowRun, "runId" | "seq">,
+  run: Pick<FlowRun, "runId" | "seq" | "steps" | "stepIndex">,
 ): ReadonlySet<string> {
-  const step = runs
-    .find((candidate) => candidate.runId === run.runId)
-    ?.steps.findLast(
-      (candidate) => candidate.seq < run.seq && candidate.variants !== null,
-    );
+  const step = run.steps[run.stepIndex];
+  const offered =
+    step?.kind === "choose"
+      ? variantsOfChoice(runs, { ...run, stepId: step.variants })
+      : [];
   return new Set(
-    (step?.variants ?? [])
-      .filter((variant) => variant.budgetReached)
-      .map((variant) => variant.label),
+    offered.filter((one) => one.budgetReached).map(({ label }) => label),
   );
 }
 
@@ -227,24 +205,17 @@ export function NotifyLine({
   );
 }
 
-export function AnsweredLine({
-  answer,
-  asked,
-}: {
-  answer: RecordedAnswer;
-  asked: FlowRunStep["kind"] | null;
-}) {
-  const who = answer.by ?? ANSWERERS[answer.kind];
-  const where = answer.via ?? (answer.kind === "script" ? answer.script : null);
+export function AnsweredLine({ answer }: { answer: RecordedAnswer }) {
   return (
     <p
       aria-label="Answered"
       className="flex shrink-0 flex-wrap items-center gap-x-1.5 border-b px-4 py-1.5 text-muted-foreground"
     >
       <CheckCheck aria-hidden="true" className="size-3.5 text-success" />
-      <span className="text-foreground">{answeredOf(answer, asked)}</span>
-      <span>{`by ${who}`}</span>
-      {where === null ? null : <span>{`through ${where}`}</span>}
+      <span className="text-foreground">
+        {answer.choice === "rejected" ? "Rejected" : "Approved"}
+      </span>
+      <span>{answeredBy(answer)}</span>
       <time dateTime={answer.at}>{formatDayTime(Date.parse(answer.at))}</time>
       {answer.note === null ? null : (
         <span className="text-foreground">{`“${answer.note}”`}</span>
