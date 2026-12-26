@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChartColumn, HardDrive } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
@@ -12,10 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { WarningDot } from "~/components/ui/warning-dot";
 import { UnreadDot } from "~/components/unread-dot";
 import type { OrganisationMenuProps } from "~/features/sidebar/components/organisation-menu";
-import { MESSAGES } from "~/lib/messages";
+import { PersonalTile } from "~/features/sidebar/components/personal-tile";
 
 const PERSONAL = "personal";
 
@@ -25,12 +24,18 @@ type OrganisationDropdownProps = Omit<OrganisationMenuProps, "children"> & {
   startsFocused: boolean;
 };
 
+type SpaceItemProps = {
+  value: string;
+  name: string;
+  tile: ReactNode;
+  unread: boolean;
+  leaving?: boolean;
+};
+
 export function OrganisationDropdown({
   organisations,
   current,
   personalUnread,
-  insightsOf,
-  storageAlert,
   onSwitch,
   trigger,
   startsOpen,
@@ -47,63 +52,72 @@ export function OrganisationDropdown({
       <DropdownMenuTrigger ref={button} asChild>
         {trigger}
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" className="w-60" size="compact">
+      <DropdownMenuContent
+        side="top"
+        sideOffset={8}
+        className="w-60"
+        size="compact"
+      >
         <DropdownMenuRadioGroup
+          aria-label="Space"
           value={current ?? PERSONAL}
           onValueChange={(value) => {
             onSwitch(value === PERSONAL ? null : value);
           }}
         >
-          <DropdownMenuRadioItem value={PERSONAL}>
-            <HardDrive
-              aria-hidden="true"
-              className="size-3.5 text-muted-foreground"
-            />
-            <span className="min-w-0 flex-1 truncate">Personal</span>
-            {personalUnread && <UnreadDot aria-label="Unread activity" />}
-          </DropdownMenuRadioItem>
+          <SpaceItem
+            value={PERSONAL}
+            name="Personal"
+            tile={<PersonalTile />}
+            unread={personalUnread}
+          />
           {organisations.map(({ orgId, name, unread, leaving }) => (
-            <DropdownMenuRadioItem key={orgId} value={orgId} disabled={leaving}>
-              <OrganisationTile name={name} />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              {leaving && (
-                <span className="shrink-0 text-muted-foreground">Leaving…</span>
-              )}
-              {unread && !leaving && <UnreadDot aria-label="Unread activity" />}
-            </DropdownMenuRadioItem>
+            <SpaceItem
+              key={orgId}
+              value={orgId}
+              name={name}
+              tile={<OrganisationTile name={name} />}
+              unread={unread}
+              leaving={leaving}
+            />
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {insightsOf !== null && (
-          <DropdownMenuItem asChild>
-            <Link to="/insights">
-              <ChartColumn
-                aria-hidden="true"
-                className="size-3.5 text-muted-foreground"
-              />
-              <span className="flex flex-1 items-center gap-2">
-                Insights
-                {storageAlert && (
-                  <WarningDot
-                    label={MESSAGES["STORAGE.RUNNING_OUT_MARK"].text}
-                  />
-                )}
-              </span>
-              <span className="min-w-0 truncate text-muted-foreground">
-                {insightsOf}
-              </span>
-            </Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild variant="space-action">
           <Link to="/settings/organization/connect">
+            <span className="flex size-5 shrink-0 items-center justify-center">
+              <Plus aria-hidden="true" className="size-3.5" />
+            </span>
             Join another organization
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/settings/organization">Organization settings</Link>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function SpaceItem({
+  value,
+  name,
+  tile,
+  unread,
+  leaving = false,
+}: SpaceItemProps) {
+  return (
+    <DropdownMenuRadioItem variant="space" value={value} disabled={leaving}>
+      {tile}
+      <span title={name} className="min-w-0 flex-1 truncate">
+        {name}
+      </span>
+      {leaving && (
+        <span className="shrink-0 text-muted-foreground">Leaving…</span>
+      )}
+      {unread && !leaving && (
+        <UnreadDot
+          aria-label="Unread activity"
+          className="absolute right-[13px]"
+        />
+      )}
+    </DropdownMenuRadioItem>
   );
 }

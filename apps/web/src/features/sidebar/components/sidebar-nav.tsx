@@ -1,6 +1,13 @@
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import { Link } from "@tanstack/react-router";
-import { Archive, LayoutGrid, SquarePen, Workflow } from "lucide-react";
+import {
+  Archive,
+  ChartColumn,
+  LayoutGrid,
+  SquarePen,
+  TriangleAlert,
+  Workflow,
+} from "lucide-react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -9,19 +16,23 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import type { InsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
+import { MESSAGES } from "~/lib/messages";
 
 type SidebarNavProps = {
   newTaskDisabledReason: string | null;
   showBoard: boolean;
+  insights: InsightsEntry | null;
 };
 
 type NavRowProps = {
   icon: React.ReactNode;
   label: string;
   disabledReason: string | null;
-  to?: "/new-task" | "/board" | "/archived" | "/flows";
+  to?: "/new-task" | "/board" | "/archived" | "/flows" | "/insights";
   exact?: boolean;
   shortcut?: ShortcutId;
+  warning?: string | null;
 };
 
 function NavRow({
@@ -31,11 +42,19 @@ function NavRow({
   to,
   shortcut,
   exact = true,
+  warning = null,
 }: NavRowProps) {
   const content = (
     <>
       {icon}
       <span className="flex-1">{label}</span>
+      {warning !== null && (
+        <TriangleAlert
+          role="img"
+          aria-label={warning}
+          className="size-3.5 text-warning!"
+        />
+      )}
     </>
   );
   return (
@@ -60,7 +79,7 @@ function NavRow({
       <TooltipContent side="right">
         {disabledReason ?? (
           <>
-            <span>{label}</span>
+            <span>{warning ?? label}</span>
             {shortcut !== undefined && <ShortcutHint id={shortcut} />}
           </>
         )}
@@ -72,6 +91,7 @@ function NavRow({
 export function SidebarNav({
   newTaskDisabledReason,
   showBoard,
+  insights,
 }: SidebarNavProps) {
   return (
     <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1">
@@ -103,6 +123,20 @@ export function SidebarNav({
         to="/flows"
         exact={false}
       />
+      {insights !== null && (
+        <NavRow
+          icon={<ChartColumn aria-hidden="true" />}
+          label="Insights"
+          disabledReason={null}
+          to="/insights"
+          exact={false}
+          warning={
+            insights.runningOut
+              ? MESSAGES["STORAGE.RUNNING_OUT_MARK"].text
+              : null
+          }
+        />
+      )}
     </nav>
   );
 }

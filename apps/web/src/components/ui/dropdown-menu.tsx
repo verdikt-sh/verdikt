@@ -114,6 +114,7 @@ const dropdownMenuItemVariants = cva(
         default: "items-center gap-1.5 text-sm",
         destructive: "items-center gap-1.5 text-sm",
         muted: "items-center gap-1.5 text-sm text-muted-foreground",
+        "space-action": "items-center gap-2 px-1 text-sm text-muted-foreground",
         choice: "items-start gap-2 text-item",
       },
     },
@@ -193,6 +194,7 @@ const dropdownMenuRadioItemVariants = cva(
     variants: {
       variant: {
         default: "items-center gap-1.5 pr-8 text-sm",
+        space: "items-center gap-2 pr-8 pl-1 text-sm",
         choice: "items-start gap-2 pr-1.5 text-item",
       },
     },

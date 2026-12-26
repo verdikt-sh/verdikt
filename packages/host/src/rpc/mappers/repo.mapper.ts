@@ -2,24 +2,16 @@ import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-re
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
 import { ChooseStartBranchCommand } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
-import { OpenAgentFileCommand } from "@repo/core/modules/repo/commands/open-agent-file/open-agent-file.command";
-import type { OpenAgentFileResponseDto } from "@repo/core/modules/repo/commands/open-agent-file/open-agent-file.response.dto";
-import { ListAgentFilesQuery } from "@repo/core/modules/repo/queries/list-agent-files/list-agent-files.query";
-import type { ListAgentFilesResponseDto } from "@repo/core/modules/repo/queries/list-agent-files/list-agent-files.response.dto";
 import { ListBranchesQuery } from "@repo/core/modules/repo/queries/list-branches/list-branches.query";
 import type { ListBranchesResponseDto } from "@repo/core/modules/repo/queries/list-branches/list-branches.response.dto";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
 import type { ListReposResponseDto } from "@repo/core/modules/repo/queries/list-repos/list-repos.response.dto";
 import type { AddedRepo, RepoList } from "@repo/sdk";
 import type {
-  AgentFileOpened,
-  AgentFiles,
-  AgentFilesInput,
   BranchList,
   ChooseStartBranchInput,
   DisconnectRepoInput,
   ListBranchesInput,
-  OpenAgentFileInput,
   RepoDone,
 } from "@repo/sdk/repo";
 
@@ -95,28 +87,4 @@ export function toChooseStartBranchCommand(
 
 export function toRepoDone(_done: void): RepoDone {
   return null;
-}
-
-export function toListAgentFilesQuery(
-  input: AgentFilesInput,
-): ListAgentFilesQuery {
-  return new ListAgentFilesQuery({ repoId: input.repoId });
-}
-
-export function toAgentFiles(read: ListAgentFilesResponseDto): AgentFiles {
-  return {
-    files: read.files.map(({ path, lines }) => ({ path, lines })),
-  };
-}
-
-export function toOpenAgentFileCommand(
-  input: OpenAgentFileInput,
-): OpenAgentFileCommand {
-  return new OpenAgentFileCommand({ repoId: input.repoId, path: input.path });
-}
-
-export function toAgentFileOpened(
-  opened: OpenAgentFileResponseDto,
-): AgentFileOpened {
-  return { name: opened.name, shown: opened.shown };
 }

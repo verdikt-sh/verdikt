@@ -8,10 +8,6 @@ import {
   toAddRepoCommand,
   toDisconnectRepoCommand,
   toRepoDone,
-  toAgentFileOpened,
-  toAgentFiles,
-  toListAgentFilesQuery,
-  toOpenAgentFileCommand,
   toListReposQuery,
   toRepoList,
 } from "@repo/host/rpc/mappers/repo.mapper";
@@ -37,14 +33,6 @@ export const repoRouter = {
   startFrom: os.repo.startFrom.handler(async ({ context, input }) =>
     toRepoDone(
       await context.commandBus.execute(toChooseStartBranchCommand(input)),
-    ),
-  ),
-  agentFiles: os.repo.agentFiles.handler(async ({ context, input }) =>
-    toAgentFiles(await context.queryBus.execute(toListAgentFilesQuery(input))),
-  ),
-  openAgentFile: os.repo.openAgentFile.handler(async ({ context, input }) =>
-    toAgentFileOpened(
-      await context.commandBus.execute(toOpenAgentFileCommand(input)),
     ),
   ),
 };

@@ -25,12 +25,16 @@ import {
 } from "./reader-screen.js";
 import {
   connectTo,
-  ORGANIZATION,
   type RealServer,
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization, openSpaceMenu } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  insightsRow,
+  organizationCard,
+} from "./server-screen.js";
 import { openSessionView, sessionRow } from "./session-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 
@@ -61,7 +65,7 @@ async function connectedPage(
   const page = await openApp(app, "light");
   await openOrganization(app, page);
   await connectTo(page, server, account);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   await leaveSettings(page);
   await expect(syncStatus(page)).toHaveText("Synced");
   return page;
@@ -153,8 +157,7 @@ async function stopKeeping(
 }
 
 async function openStorage(page: Page): Promise<void> {
-  const menu = await openSpaceMenu(page, ORGANIZATION);
-  await menu.getByRole("menuitem", { name: /^Insights/u }).click();
+  await insightsRow(page).click();
   await page
     .getByRole("main", { name: "Insights" })
     .getByRole("tab", { name: "Storage" })

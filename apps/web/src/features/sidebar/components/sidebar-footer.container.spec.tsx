@@ -27,7 +27,6 @@ import {
   taskListQuery,
   unreadCommentsQuery,
 } from "~/lib/host-queries";
-import { notify, notifyWithAction } from "~/lib/notify";
 
 const CONNECTION = {
   orgId: NORTHWIND_ID,
@@ -43,8 +42,6 @@ const CONNECTION = {
 } as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({
-  run: vi.fn<() => Promise<unknown>>(),
-  reveal: vi.fn<(input: unknown) => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -68,34 +65,20 @@ vi.mock("~/lib/host", async () => {
       disconnect: () => new Promise(() => undefined),
     },
     export: {
-      run: () => host.run(),
-      reveal: (input: unknown) => host.reveal(input),
+      run: () => new Promise(() => undefined),
     },
   };
   return {
+    hostPlatform: "darwin",
     orpc: createTanstackQueryUtils(client as never),
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
   };
 });
 
-vi.mock("~/lib/notify", async () => {
-  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  const shown = vi.fn();
-  return {
-    notify: shown,
-    notifyWithAction: vi.fn(),
-    notifyFailure: failureNoticeOn(shown),
-  };
-});
-
 beforeEach(() => {
-  host.run.mockReset();
-  host.reveal.mockReset();
   host.setPreference.mockReset();
   host.setPreference.mockResolvedValue(null);
-  vi.mocked(notify).mockReset();
-  vi.mocked(notifyWithAction).mockReset();
 });
 
 type Seed = {
@@ -131,10 +114,7 @@ async function mount({ connection, status }: Seed, at = "/settings") {
 }
 
 function shownStatus(): string | null {
-  return (
-    screen.queryByTitle("Connected to verdikt.northwind.dev")?.textContent ??
-    null
-  );
+  return screen.queryByTitle(/verdikt\.northwind\.dev$/u)?.textContent ?? null;
 }
 
 afterEach(() => {
@@ -147,10 +127,10 @@ it("shows nothing until it knows the server", async () => {
   expect(view.container).toBeEmptyDOMElement();
 });
 
-it("says the only copy is local without a server", async () => {
+it("says the work is local only without a server", async () => {
   await mount({ connection: null, status: { state: "solo" } });
 
-  expect(screen.getByText("Only copy is local")).toBeInTheDocument();
+  expect(screen.getByText("Local only")).toBeInTheDocument();
 });
 
 it("shows the organisation with no status until the status is read", async () => {
@@ -243,52 +223,31 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
   expect(shownStatus()).toBe("Synced");
 });
 
-it("exports a copy from the footer without a server, then shows it in Finder from the toast", async () => {
-  const name = "verdikt-export-2026-11-13.zip";
-  host.run.mockResolvedValue({ name, shownPath: `~/Downloads/${name}` });
-  host.reveal.mockResolvedValue(null);
-  await mount({ connection: null, status: { state: "solo" } });
-
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
-
-  await waitFor(() => {
-    expect(notifyWithAction).toHaveBeenCalledWith("EXPORT.DONE", {
-      values: { file: `~/Downloads/${name}` },
-      onAction: expect.any(Function),
-    });
+async function openMenu(name: RegExp) {
+  fireEvent.pointerDown(await screen.findByRole("button", { name }), {
+    button: 0,
+    ctrlKey: false,
   });
-  vi.mocked(notifyWithAction).mock.calls[0]?.[1].onAction();
-  await waitFor(() => {
-    expect(host.reveal).toHaveBeenCalledWith({ name });
+  await screen.findByRole("menu");
+}
+
+it("says an export is being written until it ends", async () => {
+  const { queryClient } = await mount({
+    connection: null,
+    status: { state: "solo" },
   });
-});
+  const written = Promise.withResolvers<null>();
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, {
+      mutationKey: orpc.export.run.mutationKey(),
+      mutationFn: () => written.promise,
+    })
+    .execute(null);
 
-it("says an export that is no longer in Downloads by its code", async () => {
-  const name = "verdikt-export-2026-11-13.zip";
-  const { ORPCError } = await import("@orpc/client");
-  host.run.mockResolvedValue({ name, shownPath: `~/Downloads/${name}` });
-  host.reveal.mockRejectedValue(
-    new ORPCError("EXPORT.NOT_FOUND", { status: 404 }),
-  );
-  await mount({ connection: null, status: { state: "solo" } });
-
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
-  await waitFor(() => {
-    expect(notifyWithAction).toHaveBeenCalledOnce();
-  });
-  vi.mocked(notifyWithAction).mock.calls[0]?.[1].onAction();
-
-  await waitFor(() => {
-    expect(notify).toHaveBeenCalledWith("EXPORT.NOT_FOUND");
-  });
-});
-
-it("offers no export once connected", async () => {
-  await mount({ connection: CONNECTION, status: { state: "synced" } });
-
-  expect(
-    screen.queryByRole("button", { name: "Export" }),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByText("Exporting…")).toBeInTheDocument();
+  written.resolve(null);
+  expect(await screen.findByText("Local only")).toBeInTheDocument();
 });
 
 const ELSEWHERE = "Unread activity in another space";
@@ -311,14 +270,6 @@ async function inNorthwindAndContoso(at?: string) {
     });
   });
   return mounted;
-}
-
-async function openMenu(name: RegExp) {
-  fireEvent.pointerDown(await screen.findByRole("button", { name }), {
-    button: 0,
-    ctrlKey: false,
-  });
-  await screen.findByRole("menu");
 }
 
 it("switches to another organisation from the footer, and shows it", async () => {
@@ -365,23 +316,6 @@ it("leaves Insights for the home page when it switches to Personal", async () =>
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/");
   });
-});
-
-it.each([
-  ["owner", 1],
-  ["admin", 1],
-  ["member", 0],
-] as const)("offers Insights to %s: %i entry", async (role, entries) => {
-  await mount({
-    connection: { ...CONNECTION, account: { ...CONNECTION.account, role } },
-    status: { state: "synced" },
-  });
-
-  await openMenu(/Northwind/);
-
-  expect(screen.queryAllByRole("menuitem", { name: /^Insights/ })).toHaveLength(
-    entries,
-  );
 });
 
 it("shows an organisation being left as Leaving… in the footer's menu", async () => {

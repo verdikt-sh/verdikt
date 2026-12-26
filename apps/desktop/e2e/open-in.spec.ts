@@ -22,7 +22,7 @@ import { mockupTasks } from "./mockup-tasks.js";
 import { fakeClaude, heading } from "./new-task-screen.js";
 
 const APP_URL = "verdikt-app://app/";
-const EDITOR_URL = `${APP_URL}settings/editor`;
+const EDITOR_URL = `${APP_URL}settings/open-in`;
 const PINNED_FIRST_VIEW = `${APP_URL}tasks/00000000-0000-4000-8000-000000000000`;
 
 test.afterEach(() => {
@@ -38,7 +38,7 @@ async function openDefaultEditor(app: ElectronApplication): Promise<Page> {
   }).toPass();
   await page
     .getByRole("navigation", { name: "Settings" })
-    .getByRole("link", { name: "Default editor" })
+    .getByRole("link", { name: "Open in" })
     .click();
   await expect(page).toHaveURL(EDITOR_URL);
   await expect(openInList(page).getByRole("listitem").first()).toBeVisible();
@@ -146,9 +146,7 @@ test("a custom command added, renamed, dragged first then removed keeps that ord
     await expect
       .poll(() => names(page).then((list) => list[0]))
       .toBe("Lazygit tab");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Default editor",
-    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open in");
   });
 
   await withApp(userData, async (app) => {
@@ -504,7 +502,7 @@ test("a custom command of the header's menu runs in the user's shell with the wo
 
       await chooseInHeader(page, "Broken");
       await expect(toast(page, "Broken stopped with an error")).toContainText(
-        "Check its command in Settings › Default editor.",
+        "Check its command in Settings › Open in.",
       );
       expect(fake.calls()).toEqual([]);
     },

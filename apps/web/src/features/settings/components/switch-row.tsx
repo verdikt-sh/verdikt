@@ -1,11 +1,13 @@
 import type { LucideIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { Switch } from "~/components/ui/switch";
+import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
+import type { Setting } from "~/features/settings/lib/setting";
 import { cn } from "~/lib/cn";
 
 type SwitchRowProps = {
-  title: string;
+  setting: Setting;
   description: string;
   icon?: { glyph: LucideIcon; className: string };
   checked: boolean;
@@ -13,17 +15,23 @@ type SwitchRowProps = {
 };
 
 export function SwitchRow({
-  title,
+  setting,
   description,
   icon,
   checked,
   onCheckedChange,
 }: SwitchRowProps) {
+  const row = useRef<HTMLDivElement>(null);
+  useFoundSetting(row, setting.id);
   const titleId = useId();
   const descriptionId = useId();
   const Glyph = icon?.glyph;
   return (
-    <div className="flex min-h-12 items-center gap-3 px-4 py-2.5">
+    <div
+      ref={row}
+      data-setting={setting.id}
+      className="flex min-h-12 items-center gap-3 px-4 py-2.5"
+    >
       {Glyph !== undefined && (
         <Glyph
           aria-hidden="true"
@@ -32,7 +40,7 @@ export function SwitchRow({
       )}
       <div className="min-w-0 flex-1">
         <div id={titleId} className="text-item-title">
-          {title}
+          {setting.title}
         </div>
         <div id={descriptionId} className="mt-0.5 text-item-detail-muted">
           {description}

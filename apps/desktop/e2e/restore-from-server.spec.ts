@@ -15,7 +15,11 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  organizationCard,
+} from "./server-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 
 const TITLE = "Throttle the tokens";
@@ -151,9 +155,7 @@ test("a worktree deleted outside Verdikt gets back from the server every documen
         const page = await openApp(app, "light");
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
         const created = await createTask(app, page, TITLE);

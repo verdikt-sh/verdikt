@@ -12,7 +12,7 @@ import { expect, type Page } from "@playwright/test";
 
 const EXECUTABLE = 0o755;
 
-const EDITOR_URL = "verdikt-app://app/settings/editor";
+const EDITOR_URL = "verdikt-app://app/settings/open-in";
 
 export type FakeOpen = {
   env: Record<string, string>;
