@@ -53,10 +53,12 @@ export function takenEntries({
   tree,
   listed,
   paths,
+  renamed = new Map(),
 }: {
   tree: string;
   listed: Uint8Array;
   paths: readonly string[];
+  renamed?: ReadonlyMap<string, string> | undefined;
 }): Uint8Array {
   const wanted = new Set(paths);
   const nothing = "0".repeat(tree.length);
@@ -69,8 +71,13 @@ export function takenEntries({
         paths.some((folder) => path.startsWith(`${folder}/`)))
     );
   });
+  const moved = fieldsOf(listed).flatMap((entry) => {
+    const tab = entry.indexOf("\t");
+    const to = renamed.get(entry.slice(tab + 1)) ?? null;
+    return to === null ? [] : [`${entry.slice(0, tab)}\t${to}`];
+  });
   return encoder.encode(
-    [...gone, ...taken].map((entry) => `${entry}\0`).join(""),
+    [...gone, ...taken, ...moved].map((entry) => `${entry}\0`).join(""),
   );
 }
 

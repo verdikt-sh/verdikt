@@ -16,6 +16,8 @@ import type { DatabaseDialectPort } from "@repo/core/modules/database/adapters/d
 import { InMemoryDatabaseDialectAdapter } from "@repo/core/modules/database/adapters/database-dialect/in-memory-database-dialect.adapter";
 import { FakeFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/fake-file-watcher.adapter";
 import { FILE_WATCHER_PORT } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
+import { GIT_SWITCH_PORT } from "@repo/core/modules/git/adapters/git-switch/git-switch.port";
 import { CliGitAdapter } from "@repo/core/modules/git/adapters/git/cli-git.adapter";
 import { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 import {
@@ -136,17 +138,22 @@ export function realGitAndDisk({
 }: RealGitAndDiskInput): Override[] {
   const shell = new FakeShellEnvironmentAdapter();
   shell.launchEnv = { PATH: path };
-  const git = new CliGitAdapter({
+  const options = {
     processes,
     shell: {
       whenUsable: () => Promise.resolve(),
-      agentEnvironment: (extra) => ({ PATH: path, ...env, ...extra }),
+      agentEnvironment: (extra: Record<string, string>) => ({
+        PATH: path,
+        ...env,
+        ...extra,
+      }),
     },
     logger: new FakeLoggerAdapter(),
     needsDeveloperTools: false,
-  });
+  };
   return [
-    { provide: GIT_PORT, useValue: git },
+    { provide: GIT_PORT, useValue: new CliGitAdapter(options) },
+    { provide: GIT_SWITCH_PORT, useValue: new CliGitSwitchAdapter(options) },
     { provide: SHELL_ENVIRONMENT_PORT, useValue: shell },
     ...realDisks(keptDocuments),
   ];

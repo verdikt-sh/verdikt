@@ -6,6 +6,7 @@ import {
   type VersionedDocument,
   versionedDocumentsOf,
   isDeletable,
+  shownTitleOf,
   versionNoteOf,
 } from "~/lib/document-versions";
 
@@ -108,6 +109,52 @@ function named(
 ): VersionedDocument {
   return only(rows.filter((row) => row.name === name));
 }
+
+it("names the version a run left after its run alone, under the version of the worktree", () => {
+  const row = only(
+    rowsOf({ documents: [top("plan.md"), top("variants/_run@r1/plan.md")] }),
+  );
+
+  expect(told(row)).toEqual(["Current | in the worktree", "Run 1"]);
+  expect(row.front.path).toBe(`${FOLDER}/plan.md`);
+});
+
+it("names the version a run left after the variant it had kept", () => {
+  const left = "variants/_run@r1/summary.md";
+  const row = only(
+    rowsOf({
+      documents: [
+        top("summary.md", { fingerprint: "careful" }),
+        top(left, { fingerprint: "terse" }),
+      ],
+      variantDocuments: [
+        inVariant("r1/try/careful", { fingerprint: "careful" }),
+        inVariant("r1/try/terse", { fingerprint: "terse" }),
+        inVariant("r2/try/careful", { fingerprint: "careful" }),
+        inVariant("r2/try/terse", { fingerprint: "terse" }),
+      ],
+      runs: [
+        run("r1", { careful: "not-kept", terse: "kept" }),
+        run("r2", { careful: "kept", terse: "not-kept" }),
+      ],
+      comments: { [`${FOLDER}/${left}`]: 1 },
+    }),
+  );
+
+  expect(told(row)).toContain("Run 1 · terse | kept · 1 comment");
+  expect(told(row)).not.toContain("Run 1 | 1 comment");
+});
+
+it("titles a document a run left, without a title of its own, by its name and never by its folder", () => {
+  const name = "variants/_run@r1/report.md";
+  const untitled = only(rowsOf({ documents: [top(name, { title: name })] }));
+  const titled = only(
+    rowsOf({ documents: [top(name, { title: "The report" })] }),
+  );
+
+  expect(shownTitleOf(untitled)).toBe("report.md");
+  expect(shownTitleOf(titled)).toBe("The report");
+});
 
 describe("before the choice", () => {
   const variantDocuments = [

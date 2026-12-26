@@ -540,6 +540,22 @@ it.each([
   expect(await screen.findByText(text)).toBeInTheDocument();
 });
 
+it("says why the files of a task cannot change", async () => {
+  render(<Toaster />);
+  const reason =
+    "The session “Tidy up” is at work in this task: wait for its end or stop it first.";
+
+  notifyFailure(
+    new ORPCError("CHECKPOINT.CODE_STAYS", { data: { reason } }),
+    "FLOW.RUN_NOT_STARTED_AGAIN",
+  );
+
+  expect(
+    await screen.findByText("The files of this task cannot change now"),
+  ).toBeInTheDocument();
+  expect(screen.getByText(reason)).toBeInTheDocument();
+});
+
 it("keeps a notice about each task on screen until it is dismissed", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(<Toaster />);

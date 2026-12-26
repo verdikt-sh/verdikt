@@ -146,7 +146,9 @@ export interface GitSnapshotInput extends GitRepositoryInput {
   parent: string;
   message: string;
   whole?: { ignored: readonly string[] };
+  folders?: readonly string[];
   fromIndex?: boolean;
+  staged?: boolean;
 }
 
 export interface GitSetRefInput extends GitRepositoryInput {
@@ -177,6 +179,7 @@ export interface GitTakePathsInput extends GitRepositoryInput {
   tree: string;
   from: string;
   paths: readonly string[];
+  renamed?: ReadonlyMap<string, string>;
 }
 
 export interface GitCommitTreeInput extends GitRepositoryInput {

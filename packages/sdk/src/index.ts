@@ -1,3 +1,4 @@
+import { checkpointContract } from "./checkpoint.contract.js";
 import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
@@ -51,6 +52,7 @@ export const hostContract = {
   taskPanel: taskPanelContract,
   problemReport: problemReportContract,
   variant: variantContract,
+  checkpoint: checkpointContract,
 };
 
 export type HostContract = typeof hostContract;

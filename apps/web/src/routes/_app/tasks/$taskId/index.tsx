@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   documentListQuery,
   leftConflictQuery,
+  putBackQuery,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
 import { leavePutDownTask } from "~/lib/put-down-task";
@@ -25,6 +26,9 @@ export const Route = createFileRoute("/_app/tasks/$taskId/")({
       .catch(() => null);
     void context.queryClient
       .query(leftConflictQuery(params.taskId))
+      .catch(() => null);
+    void context.queryClient
+      .query(putBackQuery(params.taskId))
       .catch(() => null);
   },
 });

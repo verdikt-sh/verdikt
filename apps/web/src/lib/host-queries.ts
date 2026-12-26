@@ -255,6 +255,10 @@ export function leftConflictQuery(taskId: string) {
   });
 }
 
+export function putBackQuery(taskId: string) {
+  return orpc.checkpoint.putBack.queryOptions({ input: { taskId } });
+}
+
 export async function invalidatePresence(
   queryClient: QueryClient,
   taskId: string,

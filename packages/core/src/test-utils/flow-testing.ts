@@ -278,7 +278,7 @@ export async function disconnectBedRepo(bed: FlowBed): Promise<void> {
 }
 
 export function addFlowSession(
-  bed: FlowBed,
+  bed: Pick<FlowBed, "commands">,
   {
     from = "base",
     ...props

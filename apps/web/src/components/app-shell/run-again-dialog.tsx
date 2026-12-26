@@ -2,6 +2,7 @@ import type { LaunchFrom, RunAgainFrom, RunAgainView } from "@repo/sdk";
 import { useRef, useState } from "react";
 
 import { useFlow, useRunAgainView } from "~/api/flow.queries";
+import { RunAgainCodeNote } from "~/components/app-shell/run-again-code";
 import { RunFrom } from "~/components/run-from";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -22,10 +23,8 @@ import {
   launchRefusalOf,
   modifiedRefusalOf,
   runNumberLabel,
+  startsOf,
 } from "~/lib/run-again";
-
-export const WORKTREE_STAYS =
-  "The worktree stays as it is, and kept steps are not redone. A script you changed in this task keeps your change.";
 
 type RunAgainDialogProps = {
   runId: string;
@@ -51,6 +50,7 @@ export function RunAgainDialog({
   const { view } = useRunAgainView(runId, "worktree");
   const refusal =
     view === null ? null : (launchRefusalOf(view) ?? modifiedRefusalOf(view));
+  const offered = view !== null && startsOf(view, refusal);
   return (
     <Dialog
       open
@@ -111,7 +111,9 @@ export function RunAgainDialog({
                 ))}
               </ol>
             )}
-            <p className="text-muted-foreground">{WORKTREE_STAYS}</p>
+            {view === null || refusal !== null ? null : (
+              <ModifiedCodeNote view={view} earlier={earlier} />
+            )}
             {refusal === null ? null : (
               <p role="status" className="text-warning">
                 {refusal}
@@ -127,10 +129,10 @@ export function RunAgainDialog({
           </DialogClose>
           <Button
             size="sm"
-            disabled={view === null || refusal !== null}
+            disabled={!offered}
             aria-disabled={starting ? true : undefined}
             onClick={() => {
-              if (view !== null && refusal === null && !starting) {
+              if (offered && !starting) {
                 onStart();
               }
             }}
@@ -140,6 +142,26 @@ export function RunAgainDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ModifiedCodeNote({
+  view: { code, rows },
+  earlier,
+}: {
+  view: RunAgainView;
+  earlier: number;
+}) {
+  return (
+    <RunAgainCodeNote
+      code={code}
+      start={code?.start ?? "stays"}
+      after={rows.findLast(({ kept }) => kept)?.stepId ?? null}
+      earlier={earlier}
+    >
+      {" "}
+      The modified flow comes along, not committed.
+    </RunAgainCodeNote>
   );
 }
 

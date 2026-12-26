@@ -39,6 +39,7 @@ export const EXCEPTION_CODES = [
   "SCRIPT.WORKTREE_NOT_READY",
   "PORT.NONE_FREE",
   "SCRIPT.LAUNCH_NOT_PASSED",
+  "CHECKPOINT.CODE_STAYS",
   "TASK.OFF",
   "PROCESS.CWD_INVALID",
   "CLAUDE_CODE.MISSING",
@@ -153,10 +154,20 @@ function flowScriptsIn(data: object): FlowScriptsData | null {
   return Array.isArray(scripts) && scripts.every(isString) ? { scripts } : null;
 }
 
+interface CodeStaysData {
+  reason: string;
+}
+
+function codeStaysIn(data: object): CodeStaysData | null {
+  const reason: unknown = Reflect.get(data, "reason");
+  return isString(reason) ? { reason } : null;
+}
+
 interface DataByCode {
   "SERVER.OTHER_MEMBER": OtherMemberData;
   "FLOW_START.SCRIPT_GONE": FlowScriptsData;
   "FLOW_START.SCRIPT_UNREADABLE": FlowScriptsData;
+  "CHECKPOINT.CODE_STAYS": CodeStaysData;
 }
 
 const EXCEPTION_DATA_READERS: {
@@ -165,6 +176,7 @@ const EXCEPTION_DATA_READERS: {
   "SERVER.OTHER_MEMBER": otherMemberIn,
   "FLOW_START.SCRIPT_GONE": flowScriptsIn,
   "FLOW_START.SCRIPT_UNREADABLE": flowScriptsIn,
+  "CHECKPOINT.CODE_STAYS": codeStaysIn,
 };
 
 export type ExceptionCodeWithData = ExceptionCode & keyof DataByCode;

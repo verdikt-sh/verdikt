@@ -17,6 +17,7 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
+import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { WorktreeFailed } from "~/components/worktree-failed";
@@ -212,7 +213,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           </TaskMeta>
           {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
-          <div className="mt-4 empty:hidden">
+          <div className="mt-4 flex flex-col gap-2 empty:hidden">
+            <PutBackBanner taskId={task.id} />
             <LeftConflictBanner taskId={task.id} edge="around" />
           </div>
           <LastRunLine

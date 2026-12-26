@@ -126,6 +126,7 @@ export class LaneMergeService implements IEventHandler<
     if (work === null || props.start === null) {
       return GIT_FAILED;
     }
+    await this.flows.codeKept(props);
     const { worktree } = work.workspace;
     const head =
       (await this.git.head(worktree)) ??
@@ -279,7 +280,7 @@ export class LaneMergeService implements IEventHandler<
     from: MergeFrom,
   ): Promise<MergeReport> {
     const root = work.workspace.worktree;
-    const { props, start, now } = from;
+    const { props, now } = from;
     const checked = [...from.checked];
     let commit = from.commit;
     for (const { place, merges } of props.lanes.slice(checked.length)) {
@@ -294,6 +295,7 @@ export class LaneMergeService implements IEventHandler<
         checked.push({ lane, outcome: "left-out", conflict: null });
         continue;
       }
+      const start = await this.work.startOf(root, theirs);
       const merge = await this.git.mergeTrees({
         root,
         base: start,

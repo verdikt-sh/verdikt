@@ -825,6 +825,7 @@ const NOT_CHANGED: RunAgainView = {
   unchanged: true,
   changed: false,
   inWorktree: true,
+  code: null,
   ab: null,
 };
 

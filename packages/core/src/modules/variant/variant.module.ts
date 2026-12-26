@@ -27,6 +27,7 @@ import { MergeChoiceService } from "@repo/core/modules/variant/services/merge-ch
 import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
 import { UnmarkedConflictService } from "@repo/core/modules/variant/services/unmarked-conflict/unmarked-conflict.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import { VariantCarryService } from "@repo/core/modules/variant/services/variant-carry/variant-carry.service";
 import { VariantDocumentsService } from "@repo/core/modules/variant/services/variant-documents/variant-documents.service";
 import { VariantFolderDocumentService } from "@repo/core/modules/variant/services/variant-folder-document/variant-folder-document.service";
 import { VariantViewService } from "@repo/core/modules/variant/services/variant-view/variant-view.service";
@@ -63,6 +64,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     VariantArtifactsService,
     VariantWorkspaceService,
     VariantWorkService,
+    VariantCarryService,
     MergeNoteService,
     LeftConflictService,
     UnmarkedConflictService,
