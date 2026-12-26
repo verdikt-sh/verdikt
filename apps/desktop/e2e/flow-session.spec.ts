@@ -965,8 +965,9 @@ test("the variants checked at launch each run from the same start, the card show
         includeHidden: true,
       })
       .click();
-    await expect(taskPanel(page)).toContainText("No documents yet");
-    await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
+    await expect(taskDocumentList(page).getByRole("listitem")).toHaveText([
+      /task\.md/u,
+    ]);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
     await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();

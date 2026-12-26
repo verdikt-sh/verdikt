@@ -28,72 +28,37 @@ import {
   BranchGoneException,
   RepoGoneException,
 } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import type {
+  RepoView,
+  RepoIdentity,
+  RepoBase,
+  RepoBranch,
+  RepoStartInput,
+  StartRefAsk,
+  RepoBaseFilesInput,
+  RepoForkInput,
+  RepoWorktreeInput,
+  RepoFork,
+} from "@repo/core/modules/repo/domain/repo/repo.types";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
-export interface RepoView {
-  id: string;
-  root: string;
-  name: string;
-  startRef: string | null;
-}
-
-export interface RepoIdentity {
-  remote: string | null;
-  name: string;
-}
-
-export interface RepoBase {
-  ref: string;
-  commit: string;
-  refFile: string;
-}
-
-export interface RepoBranch {
-  ref: string;
-  name: string;
-  place: "remote" | "local";
-  isDefault: boolean;
-  checkedOut: boolean;
-}
-
-export interface RepoStartInput {
-  root: string;
-  ref: string | null;
-}
-
-export interface StartRefAsk {
-  startRef: string | null;
-  taskId: string | null;
-}
-
-export interface RepoBaseFilesInput {
-  root: string;
-  commit: string;
-  folder: string;
-  keep: (path: string) => boolean;
-  maxBytes: number;
-}
+export type {
+  RepoView,
+  RepoIdentity,
+  RepoBase,
+  RepoBranch,
+  RepoStartInput,
+  StartRefAsk,
+  RepoBaseFilesInput,
+  RepoForkInput,
+  RepoWorktreeInput,
+  RepoFork,
+} from "@repo/core/modules/repo/domain/repo/repo.types";
 
 export type RepoBaseFile = GitTreeFile;
 
 export type RepoCommitFile = GitTreeBlob;
-
-export interface RepoForkInput {
-  root: string;
-  base: Pick<RepoBase, "commit">;
-}
-
-export interface RepoWorktreeInput {
-  root: string;
-  worktree: string;
-  startRef: string | null;
-}
-
-export interface RepoFork {
-  head: string | null;
-  fork: string | null;
-}
 
 const ORIGIN_BRANCHES = "refs/remotes/origin/";
 
@@ -162,6 +127,24 @@ export class RepoService implements OnApplicationBootstrap {
       });
     }
     return { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async startNameOf({
+    root,
+    ref,
+  }: RepoStartInput): Promise<string | null> {
+    const chosen =
+      ref === null
+        ? null
+        : await this.unlessGitFails(
+            "the branch to start from could not be read",
+            () => this.git.refAt(root, ref),
+          );
+    return (
+      chosen?.name ??
+      (await this.base({ root }))?.ref ??
+      this.currentBranch({ root })
+    );
   }
 
   public async startRefOf(

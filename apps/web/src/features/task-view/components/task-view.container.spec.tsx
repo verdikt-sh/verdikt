@@ -602,6 +602,19 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
   ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
 });
 
+it("speaks of no worktree while the task of a flow that runs in the checkout is made", async () => {
+  openView({
+    tasks: [
+      task({ kind: "checkout", status: "creating", path: null, failure: null }),
+    ],
+    flowConversations: [],
+  });
+
+  const view = await screen.findByRole("main", { name: "Task" });
+  expect(view).toHaveTextContent("Repository platform");
+  expect(view).not.toHaveTextContent("Creating the worktree…");
+});
+
 it("says the worktree is being created, with no branch yet", async () => {
   openView({
     tasks: [

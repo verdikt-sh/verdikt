@@ -104,6 +104,7 @@ export function SessionComposer({
     };
     arrive({
       at: { taskId, sessionId },
+      flowWaitsOn: "this-page",
       asks:
         repo !== null && (newWorktree || mayStartAFlow(prompt, flows))
           ? {
@@ -128,13 +129,12 @@ export function SessionComposer({
         restore: () => {
           draft.restore(taskId, prompt);
         },
-        back: () => {
-          void navigate({
+        back: () =>
+          navigate({
             to: "/tasks/$taskId/new-session",
             params: { taskId },
             replace: true,
-          });
-        },
+          }),
       },
     });
   };

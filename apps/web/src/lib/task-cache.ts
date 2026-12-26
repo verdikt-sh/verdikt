@@ -16,7 +16,11 @@ import { taskListQuery } from "~/lib/host-queries";
 
 type SessionPlace = { taskId: string; sessionId: string };
 
-export type NewTask = CreateTaskInput & { repoName: string };
+export type NewTask = CreateTaskInput & {
+  repoName: string;
+  title: string;
+  worktreeKind: Task["worktree"]["kind"];
+};
 
 export type PickUp = PickUpInput & {
   title: string;
@@ -76,22 +80,23 @@ function keptUnlessChanged(list: TaskList, next: TaskList): TaskList {
 export function creatingTask({
   id,
   orgId,
-  prompt,
+  title: given,
   repoName,
+  worktreeKind,
   session,
 }: NewTask): Task {
-  const title = taskTitleOf(prompt);
+  const title = taskTitleOf(given);
   return {
     id,
     title,
     orgId,
     pinned: false,
     pickedUp: null,
-    sessions: [creatingSession({ id: session.id, prompt })],
+    sessions: [creatingSession({ id: session.id, prompt: given })],
     repoName,
     branch: null,
     worktree: {
-      kind: "worktree",
+      kind: worktreeKind,
       status: "creating",
       path: null,
       failure: null,

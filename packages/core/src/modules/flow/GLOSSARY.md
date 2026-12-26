@@ -442,6 +442,10 @@ _Avoid_: starting text, prompt of the flow
 What a flow asks for before it starts: its flow inputs, a launch text when it declares none and a step takes one, or nothing.
 _Avoid_: launch form, launch prompt
 
+**Launch note**:
+The account of the launch of a flow, kept as the **Initial prompt** of the task it makes, every secret input masked (ADR-0277).
+_Avoid_: launch summary, flow header
+
 **Checkout flow**:
 A flow whose launch from New task makes a checkout task rather than a task with a worktree of its own, as its `task: false` asks (ADR-0249).
 _Avoid_: worktree-less flow, in-place flow

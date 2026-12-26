@@ -50,6 +50,7 @@ import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/service
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
+import { LaunchNoteDomainService } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/local-copy/local-copy.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
@@ -191,6 +192,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
       inject: [CoreConfigService, LoggingService],
     },
     LaunchAskDomainService,
+    LaunchNoteDomainService,
     StepIdDomainService,
     StepChangeDomainService,
     FlowReferenceDomainService,
