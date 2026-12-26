@@ -4,6 +4,8 @@ status: accepted
 
 # 0241 — Stopping a flow run turns off what it ran, and archiving its task stops it
 
+[ADR-0284](0284-archiving-a-task-interrupts-its-unfinished-runs-and-a-restore-brings-them-back.md) replaces the section on archiving a task: its unfinished runs are interrupted, not stopped, and come back with it.
+
 A stopped flow run read canceled while its work went on: the claude of a step, the agents of its workflow or a `codex exec` kept running and spending tokens, and a lane worktree could be removed under a session or a script still writing in it. Archiving a task left its flow run unfinished for ever, and a child run stopped on its own showed as a failure of its parent.
 
 **Stop turns off the sessions of the steps it cancels.** This replaces, in [ADR-0216](0216-a-failed-step-stops-its-flow-run-which-the-user-retries-skips-restarts-pauses-or-stops.md), a step's session that stays open. Every step not yet over is canceled, those of all lanes included, and the session each one plays is turned off, whether it works or waits. Turning a session off ends its program with everything it started, a workflow's agents and `codex exec` included, and keeps its conversation, so the user can turn it on again and read it. A step that was already over keeps its session as it is.

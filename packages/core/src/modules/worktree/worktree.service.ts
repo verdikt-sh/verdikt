@@ -31,6 +31,7 @@ import type {
   LaneRequest,
   LaneStep,
   LaneSteps,
+  LanesCleared,
   LaneTeardown,
   RunIsOver,
 } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.types";
@@ -46,6 +47,7 @@ import type {
   WorktreeSettled,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.types";
 import { BroughtFilesService } from "@repo/core/modules/worktree/services/brought-files/brought-files.service";
+import { LaneArchiveService } from "@repo/core/modules/worktree/services/lane-archive/lane-archive.service";
 import { LaneWorktreeService } from "@repo/core/modules/worktree/services/lane-worktree/lane-worktree.service";
 import {
   type CheckoutTaskInput,
@@ -98,6 +100,7 @@ import {
 } from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
 import {
   type UncommittedCopyInput,
+  type TaskAndState,
   type UncommittedPutBack,
   type UndoWriteInput,
   WorktreeUncommittedService,
@@ -181,6 +184,7 @@ export class WorktreeService implements OnApplicationBootstrap {
     private readonly waits: WorktreeWaitService,
     private readonly places: WorktreePlaceService,
     private readonly lanes: LaneWorktreeService,
+    private readonly laneArchives: LaneArchiveService,
     private readonly brought: BroughtFilesService,
     private readonly heads: WorktreeHeadService,
     logging: LoggingService,
@@ -190,18 +194,14 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public async onApplicationBootstrap(): Promise<void> {
     try {
-      await this.failInterrupted();
+      await this.creation.failInterrupted();
+      await this.lanes.clearInterrupted();
     } catch (error) {
       this.logger.error(
         "the worktrees a stopped host left half made could not be marked",
         { err: error },
       );
     }
-  }
-
-  public async failInterrupted(): Promise<void> {
-    await this.creation.failInterrupted();
-    await this.lanes.clearInterrupted();
   }
 
   public async ownsFolder(taskId: string): Promise<boolean> {
@@ -219,14 +219,8 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.makings.create(input, keepTask);
   }
 
-  public async bring(
-    taskId: string,
-    files: readonly BroughtFile[],
-  ): Promise<void> {
-    const worktree = await this.worktrees.getById(taskId);
-    if (worktree?.isReady() === true && worktree.ownsFolder()) {
-      await this.brought.bring(worktree.path, files);
-    }
+  public bring(taskId: string, files: readonly BroughtFile[]): Promise<void> {
+    return this.brought.bringToTask(taskId, files);
   }
 
   public retry(
@@ -336,12 +330,12 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.removal.uncommittedOf(taskId);
   }
 
-  public keepUncommitted(taskId: string): Promise<boolean> {
-    return this.uncommitted.keep(taskId);
+  public keepUncommitted(input: TaskAndState): Promise<boolean> {
+    return this.uncommitted.keep(input);
   }
 
-  public putBackUncommitted(taskId: string): Promise<UncommittedPutBack> {
-    return this.uncommitted.putBack(taskId);
+  public putBackUncommitted(input: TaskAndState): Promise<UncommittedPutBack> {
+    return this.uncommitted.putBack(input);
   }
 
   public undoWrite(input: UndoWriteInput): Promise<UncommittedPutBack> {
@@ -451,6 +445,14 @@ export class WorktreeService implements OnApplicationBootstrap {
     repoRoot: string | null = null,
   ): Promise<void> {
     return this.lanes.remove(laneIds, repoRoot);
+  }
+
+  public clearLanes(lanes: LanesCleared): Promise<boolean> {
+    return this.laneArchives.clear(lanes);
+  }
+
+  public bringLanesBack(taskId: string): Promise<boolean> {
+    return this.laneArchives.bringBack(taskId);
   }
 
   public removeLanesOfSteps(steps: LaneSteps): Promise<void> {

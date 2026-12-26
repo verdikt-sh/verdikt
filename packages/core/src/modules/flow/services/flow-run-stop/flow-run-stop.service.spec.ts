@@ -89,7 +89,11 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       overrides: [
         {
           provide: FLOW_STOP_TIMINGS,
-          useValue: { archiveWaitMs: 100, shutdownWaitMs: 50 },
+          useValue: {
+            clearWaitMs: 100,
+            putAwayWaitMs: 100,
+            shutdownWaitMs: 50,
+          },
         },
       ],
     });
@@ -496,23 +500,6 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
     expect(told).toEqual([]);
   });
 
-  it("does not hold an archive for longer than its wait when a script does not end", async () => {
-    const { runId } = await onLanes();
-    scriptsHeld();
-
-    await bed.module.get(FlowService).stopRunsOf(TASK_ID);
-
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "canceled" });
-    expect(bed.logger.entries).toContainEqual(
-      expect.objectContaining({
-        level: "warn",
-        message:
-          "the archive of a task goes on before its flow runs are cleared",
-        fields: expect.objectContaining({ taskId: TASK_ID }),
-      }),
-    );
-  });
-
   it("keeps the lane worktrees while the session of a lane could not be ended, and turns off the others", async () => {
     const { runId, lanes } = await onLanes();
     const turn = sessions.turn.bind(sessions);
@@ -531,19 +518,5 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       await expect(onSessions()).resolves.not.toContain(lanes[1]);
     });
     await expect(laneCount()).resolves.toBe(2);
-  });
-
-  it("stops every unfinished run of a task, and leaves the runs of the others", async () => {
-    const { runId } = await onLanes();
-    const flows = bed.module.get(FlowService);
-
-    await flows.stopRunsOf("0190a3c2-7b1e-7c00-8000-000000000002");
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "running" });
-
-    await flows.stopRunsOf(TASK_ID);
-
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "canceled" });
-    await expect(onSessions()).resolves.toEqual([]);
-    expect(told).toEqual([]);
   });
 });

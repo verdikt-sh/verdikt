@@ -14,40 +14,34 @@ import {
 } from "~/components/ui/dialog";
 import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
-import { LANES_LOST } from "~/lib/lanes";
-
-type UnfinishedFlows = { flows: readonly string[]; lanes: boolean };
 
 type ArchiveConfirmDialogProps = {
   task: Task;
   documents: number | null;
   uncommitted: Uncommitted | undefined;
   teardown: boolean;
-  unfinished: UnfinishedFlows | null;
+  unfinished: readonly string[] | null;
   onClose: () => void;
   onConfirm: () => void;
 };
 
 function documentsOf(count: number | null): string {
-  if (count === null) {
+  if (count === null || count === 0) {
     return "documents";
   }
   return `${formatCount(count)} ${count === 1 ? "document" : "documents"}`;
 }
 
-function stopOf(unfinished: UnfinishedFlows | null): string | null {
+function stopOf(unfinished: readonly string[] | null): string | null {
   if (unfinished === null) {
-    return "A flow that is not finished will be stopped, with its sessions.";
+    return "What a flow still runs is stopped. Restore the task to go on with it.";
   }
-  const { flows, lanes } = unfinished;
-  if (flows.length === 0) {
+  if (unfinished.length === 0) {
     return null;
   }
-  const stop =
-    flows.length === 1
-      ? `The flow ${flows.join()} is not finished: it will be stopped, with its sessions.`
-      : `The flows ${flows.join(", ")} are not finished: they will be stopped, with their sessions.`;
-  return lanes ? `${stop} ${LANES_LOST}` : stop;
+  return unfinished.length === 1
+    ? `The flow ${unfinished.join()} is not finished: what it runs is stopped. Restore the task to go on with it.`
+    : `The flows ${unfinished.join(", ")} are not finished: what they run is stopped. Restore the task to go on with them.`;
 }
 
 function keptOf(uncommitted: Uncommitted | undefined): string | null {
@@ -66,22 +60,11 @@ function keptOf(uncommitted: Uncommitted | undefined): string | null {
     : `${formatCount(total)} uncommitted files are kept, and come back if you restore the task.`;
 }
 
-function StopWarning({
-  unfinished,
-}: Pick<ArchiveConfirmDialogProps, "unfinished">) {
-  const stop = stopOf(unfinished);
-  return stop === null ? null : (
-    <>
-      {" "}
-      <span className="text-destructive">{stop}</span>
-    </>
-  );
-}
-
 function CheckoutDescription({
   task,
   unfinished,
 }: Pick<ArchiveConfirmDialogProps, "task" | "unfinished">) {
+  const stop = stopOf(unfinished);
   return (
     <>
       This task works in the folder of {task.repoName} itself. The folder,{" "}
@@ -94,7 +77,7 @@ function CheckoutDescription({
         </>
       )}
       and its uncommitted files are kept as they are.
-      <StopWarning unfinished={unfinished} />
+      {stop !== null && ` ${stop}`}
     </>
   );
 }
@@ -112,6 +95,7 @@ function TaskDescription({
   if (task.worktree.kind === "checkout") {
     return <CheckoutDescription task={task} unfinished={unfinished} />;
   }
+  const stop = stopOf(unfinished);
   const kept = keptOf(uncommitted);
   return (
     <>
@@ -133,7 +117,7 @@ function TaskDescription({
           is kept.
         </>
       )}
-      <StopWarning unfinished={unfinished} />
+      {stop !== null && ` ${stop}`}
       {kept !== null && ` ${kept}`}
     </>
   );

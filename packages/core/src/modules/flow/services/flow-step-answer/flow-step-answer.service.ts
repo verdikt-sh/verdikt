@@ -176,6 +176,7 @@ export class FlowStepAnswerService {
       if (run?.rejected({ seq, answerer, at: this.clock.now() }) !== true) {
         return false;
       }
+      await this.turns.refuseWhileAway(run.taskId);
       await this.runs.save(run);
       this.notice.askClosed(run, seq);
       this.notice.runChanged(run);

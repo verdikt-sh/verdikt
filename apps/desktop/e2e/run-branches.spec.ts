@@ -26,7 +26,6 @@ import {
   type Remote,
   restoreTask,
   runRow,
-  shots,
   startButton,
   startedAgain,
   stateOf,
@@ -38,6 +37,7 @@ import {
 } from "./script-tasks.js";
 import { sessionTerminal } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
+import { shots } from "./shots.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const SHIP = `description: Plan, code, then push

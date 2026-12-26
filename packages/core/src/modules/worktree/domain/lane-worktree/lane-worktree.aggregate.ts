@@ -29,6 +29,7 @@ export interface StartLaneWorktreeInput {
 }
 
 const NOT_REMOVED = "Its worktree could not be removed yet.";
+const PUT_AWAY = "Its worktree is put away with its archived task.";
 
 export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
   public static start({
@@ -105,6 +106,24 @@ export class LaneWorktreeAggregate extends Entity<LaneWorktreeProps> {
 
   public isLeaving(): boolean {
     return this.props.status === "failed" && this.props.failure === NOT_REMOVED;
+  }
+
+  public isPutAway(): boolean {
+    return this.props.status === "failed" && this.props.failure === PUT_AWAY;
+  }
+
+  public putAway(at: Date): void {
+    this.props.status = "failed";
+    this.props.failure = PUT_AWAY;
+    this.touch(at);
+  }
+
+  public comesBack(at: Date): void {
+    if (this.isPutAway()) {
+      this.props.status = "ready";
+      this.props.failure = null;
+      this.touch(at);
+    }
   }
 
   public leaves(at: Date): void {

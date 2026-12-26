@@ -61,6 +61,11 @@ import {
   FlowNewService,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import {
+  FlowRunArchiveService,
+  type PutRunsAwayOptions,
+  type UnfinishedRunNeeds,
+} from "@repo/core/modules/flow/services/flow-run-archive/flow-run-archive.service";
 import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import type {
   VariantCarry,
@@ -139,6 +144,7 @@ import {
   type SuggesterInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import {
+  type ComingBack,
   type FlowTasks,
   FlowTaskTurnService,
 } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
@@ -284,6 +290,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly conflicts: FlowLeftConflictService,
     private readonly mergeChoices: FlowMergeChoiceService,
     private readonly code: FlowRunCodeService,
+    private readonly archives: FlowRunArchiveService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -303,9 +310,13 @@ export class FlowService implements OnApplicationBootstrap {
         error,
       });
     });
-    await this.code.recovered();
-    for (const runId of await this.recovery.unfinished()) {
-      await this.recovery.recovered(runId);
+    try {
+      await this.code.recovered();
+      for (const runId of await this.recovery.unfinished()) {
+        await this.recovery.recovered(runId);
+      }
+    } finally {
+      this.archives.recovered();
     }
   }
 
@@ -473,8 +484,23 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.refresher(input);
   }
 
-  public stopRunsOf(taskId: string): Promise<void> {
-    return this.control.stopRunsOf(taskId);
+  public putRunsAway(
+    taskId: string,
+    options: PutRunsAwayOptions,
+  ): Promise<boolean> {
+    return this.archives.putAway(taskId, options);
+  }
+
+  public bringRunsBack(taskId: string, signal: AbortSignal): Promise<boolean> {
+    return this.archives.bringBack(taskId, signal);
+  }
+
+  public reopensSession(sessionId: string): Promise<boolean> {
+    return this.archives.reopens(sessionId);
+  }
+
+  public unfinishedRunNeeds(taskId: string): Promise<UnfinishedRunNeeds> {
+    return this.archives.needsOf(taskId);
   }
 
   public stopsScriptsWith(stop: ScriptStop): void {
@@ -531,6 +557,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
     return this.stepOutputs.entered(input);
+  }
+
+  public waitsForTasksWith(comingBack: ComingBack): void {
+    this.taskTurns.waitsForTasksWith(comingBack);
   }
 
   public turnTasksWith(tasks: FlowTasks): void {

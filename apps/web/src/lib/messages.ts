@@ -365,6 +365,10 @@ const EXCEPTION_MESSAGES = {
     detail:
       "Relaunch it from the main flow: open that flow and restart it from the step that runs this sub-flow.",
   },
+  "FLOW.WORKTREE_NOT_BACK": {
+    text: "This task is still being restored",
+    detail: "Its worktree is not back yet. Try again once it is.",
+  },
   "FLOW.LOCAL_NOT_DISCARDED": {
     text: "Some local changes are still there",
     detail:

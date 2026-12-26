@@ -28,7 +28,7 @@ import type { LaneWorktreeAggregate } from "@repo/core/modules/worktree/domain/l
 import type { LaneTeardown } from "@repo/core/modules/worktree/domain/lane-worktree/lane-worktree.types";
 import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 
-export type LaneWork = "kept" | "discarded";
+export type LaneWork = "kept" | "discarded" | "put-away";
 
 type LaneEnd = "gone" | "held" | "stays";
 
@@ -42,6 +42,11 @@ const READERS = ["git", "worktree-files", "variant-clone"] as const;
 interface LaneRoots {
   root: string;
   taskWorktree: string | null;
+}
+
+interface LaneKept {
+  folder: LaneFolderState;
+  work: LaneWork;
 }
 
 interface LaneRemovalInput {
@@ -86,6 +91,11 @@ export class LaneRemovalService {
         }
       }
     }
+  }
+
+  public async holdsWork(lane: LaneWorktreeAggregate): Promise<boolean> {
+    const state = await this.folderStateOf(lane);
+    return state === "whole" || state === "unknown";
   }
 
   public async isLeftBy(
@@ -137,6 +147,9 @@ export class LaneRemovalService {
     } finally {
       this.processes.openFolders(folders);
     }
+    if (input.work === "put-away") {
+      return false;
+    }
     lane.leaves(this.clock.now());
     await this.lanes.save(lane);
     return false;
@@ -160,7 +173,7 @@ export class LaneRemovalService {
     if (sharing.length > 0 && lane.status === "creating") {
       return "gone";
     }
-    if (sharing.length > 0 && work === "kept") {
+    if (sharing.length > 0 && work !== "discarded") {
       return this.stays(lane, "another lane holds its folder");
     }
     await this.processes.whenReady();
@@ -174,9 +187,10 @@ export class LaneRemovalService {
     }
     const roots = await this.rootsOf(lane, repoRoot);
     if (
-      work === "kept" &&
+      work !== "discarded" &&
       !(await this.workKept(lane, {
         ...roots,
+        work,
         folder: await this.folderStateOf(lane),
       }))
     ) {
@@ -240,7 +254,12 @@ export class LaneRemovalService {
         ? await this.sharing(lane)
         : [];
     for (const gone of [lane, ...sharing]) {
-      await this.lanes.delete(gone);
+      if (work === "put-away") {
+        gone.putAway(this.clock.now());
+        await this.lanes.save(gone);
+      } else {
+        await this.lanes.delete(gone);
+      }
       this.events.publish(
         new LaneWorktreeRemovedEvent(gone.id, gone.taskId, gone.runId),
       );
@@ -324,7 +343,7 @@ export class LaneRemovalService {
 
   private async workKept(
     lane: LaneWorktreeAggregate,
-    { root, folder }: LaneRoots & { folder: LaneFolderState },
+    { root, folder, work }: LaneRoots & LaneKept,
   ): Promise<boolean> {
     if (lane.status === "creating") {
       return true;
@@ -361,7 +380,16 @@ export class LaneRemovalService {
     return (
       commit !== null &&
       (await this.git.setRef({ root, ref, commit })) &&
-      (await this.git.setRef({ root, ref: last, commit }))
+      (await this.git.setRef({ root, ref: last, commit })) &&
+      (work !== "put-away" ||
+        this.git.setRef({
+          root,
+          ref: this.laneFolders.awayHeadRefOf({
+            laneId: lane.id,
+            taskId: lane.taskId,
+          }),
+          commit: head,
+        }))
     );
   }
 

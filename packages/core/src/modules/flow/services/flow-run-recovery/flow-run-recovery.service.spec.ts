@@ -8,8 +8,10 @@ import {
 } from "@repo/core/modules/flow/database/flow.tables";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootFlows,
   createFlowTask,
@@ -165,6 +167,32 @@ describe("FlowRunRecoveryService", () => {
       "interrupted",
     ]);
   });
+
+  it.each(["archived", "restored with no worktree back yet"])(
+    "neither asks nor starts anything of a run whose task is %s",
+    async (state) => {
+      const requested = vi
+        .spyOn(bed.module.get(FlowRunNoticeService), "variantRequested")
+        .mockReturnValue(undefined);
+      await onSecondStep("/lanes");
+      if (state === "archived") {
+        await bed.module.get(TaskService).archive(TASK_ID, { documents: null });
+      } else {
+        bed.module
+          .get(FlowService)
+          .waitsForTasksWith((taskId) => Promise.resolve(taskId === TASK_ID));
+      }
+      const [before] = await storedRuns();
+      expect(before?.variantRequest()?.kind).toBe("starting");
+      requested.mockClear();
+
+      await bed.module.get(FlowRunRecoveryService).recovered(before?.id ?? "");
+
+      const [after] = await storedRuns();
+      expect(after?.version).toBe(before?.version);
+      expect(requested).not.toHaveBeenCalled();
+    },
+  );
 
   it("interrupts a child run whose first session was never created, and Retry gives it one", async () => {
     await onSecondStep("/parent");

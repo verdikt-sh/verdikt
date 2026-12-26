@@ -69,10 +69,11 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
   }
 
   public clearedInTime(): Promise<boolean> {
-    return this.endsWithin(
-      this.#clearing.settled(),
-      this.timings.archiveWaitMs,
-    );
+    return this.endsWithin(this.#clearing.settled(), this.timings.clearWaitMs);
+  }
+
+  public scriptsEnded(run: FlowRunAggregate): Promise<boolean> {
+    return this.scriptsGone(run, []);
   }
 
   public async neverCreated(
@@ -126,18 +127,6 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     });
   }
 
-  public async waitedByArchive(
-    taskId: string,
-    work: Promise<unknown>,
-  ): Promise<void> {
-    if (!(await this.endsWithin(work, this.timings.archiveWaitMs))) {
-      this.logger.warn(
-        "the archive of a task goes on before its flow runs are cleared",
-        { taskId },
-      );
-    }
-  }
-
   private async leftSessionsOf({
     runId,
     seq,
@@ -160,7 +149,7 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
 
   private async clear({ run, sessionIds }: CanceledRun): Promise<void> {
     const gone = await Promise.all([
-      this.scriptsGone(run),
+      this.scriptsGone(run, run.closingLanes()),
       ...sessionIds.map((sessionId) => this.sessionGone(run.id, sessionId)),
     ]);
     if (gone.every(Boolean)) {
@@ -173,12 +162,15 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     );
   }
 
-  private async scriptsGone(run: FlowRunAggregate): Promise<boolean> {
+  private async scriptsGone(
+    run: FlowRunAggregate,
+    laneSeqs: readonly number[],
+  ): Promise<boolean> {
     try {
       return await this.stopScripts({
         runId: run.id,
         taskId: run.taskId,
-        laneSeqs: run.closingLanes(),
+        laneSeqs,
       });
     } catch (error) {
       this.logger.error("the scripts of a stopped run could not be stopped", {
