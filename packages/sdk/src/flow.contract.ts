@@ -71,6 +71,7 @@ import {
 } from "./flow-step.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
 import { effortSchema } from "./preference.contract.js";
+import { startAskSchema } from "./repo.contract.js";
 import {
   flowSuggestedSchema,
   scriptDiffSchema,
@@ -125,7 +126,7 @@ export const flowInputSchema = z.strictObject({
 
 export const launchAskSchema = z.enum(["inputs", "text", "nothing"]);
 
-export const listFlowsInputSchema = z.object({ repoId: z.uuid() });
+export const listFlowsInputSchema = startAskSchema.extend({ repoId: z.uuid() });
 
 export const flowSummarySchema = z.strictObject({
   id: z.string(),
@@ -279,7 +280,8 @@ export const flowGroupsSchema = z.strictObject({
 
 export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
-export const getFlowInputSchema = flowIdInputSchema.extend({
+export const getFlowInputSchema = startAskSchema.extend({
+  id: z.string().min(1),
   from: launchFromSchema,
 });
 

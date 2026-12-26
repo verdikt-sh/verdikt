@@ -2,7 +2,10 @@ import { join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
-import { RepoService } from "@repo/core/modules/repo/repo.service";
+import {
+  RepoService,
+  type RepoStartInput,
+} from "@repo/core/modules/repo/repo.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   SKILL_DISK_PORT,
@@ -101,8 +104,15 @@ export class SkillFilesService {
         }));
   }
 
-  public async projectAtBase(root: string): Promise<SkillFile[]> {
-    const base = await this.repos.base({ root });
+  public projectAtBase(root: string): Promise<SkillFile[]> {
+    return this.projectAtStart({ root, ref: null });
+  }
+
+  public async projectAtStart({
+    root,
+    ref,
+  }: RepoStartInput): Promise<SkillFile[]> {
+    const base = await this.repos.startAt({ root, ref });
     return this.project({ root, commit: base?.commit ?? null });
   }
 }

@@ -19,6 +19,7 @@ import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
+  branchListQuery,
   claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
@@ -33,6 +34,7 @@ import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
+import { startAskOf } from "~/lib/start-ask";
 import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
 
 function paramOf(params: object, name: string): string | null {
@@ -116,8 +118,13 @@ export const Route = createFileRoute("/_app")({
         return repo === null
           ? null
           : Promise.all([
-              context.queryClient.query(skillListQuery(repo.id)),
-              context.queryClient.query(flowListQuery(repo.id)),
+              context.queryClient.query(branchListQuery(repo.id)),
+              context.queryClient.query(
+                skillListQuery(repo.id, startAskOf(repo)),
+              ),
+              context.queryClient.query(
+                flowListQuery(repo.id, startAskOf(repo)),
+              ),
             ]);
       })
       .catch(() => null);

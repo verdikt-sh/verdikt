@@ -413,7 +413,7 @@ it("shows where the run's flow was read: its base ref and commit, or the working
   renderStrip();
 
   const strip = await screen.findByRole("region", { name: "Flow" });
-  expect(strip).toHaveTextContent("/shiporigin/main · a1b2c3d");
+  expect(strip).toHaveTextContent("/shiporigin/main");
 });
 
 it("shows the version of the skill the step runs", async () => {
@@ -2505,6 +2505,7 @@ it("says to relaunch from the main flow when the child run ended before its rest
 
 const AGAIN: RunAgainView = {
   runId: "run-1",
+  taskId: "t1",
   flowId: "project:/code:ship",
   flowName: "ship",
   number: 2,

@@ -14,6 +14,7 @@ import { launchFromOf, launchProblemOf } from "~/lib/flow-launch-from";
 import { filteredFlows } from "~/lib/flows-from";
 import { launchesFromList } from "~/lib/launch-ask";
 import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
+import { AT_DEFAULT, type StartAsk, startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 export type OpenedFlow = { id: string; from: LaunchFrom; repo: string };
@@ -71,7 +72,10 @@ function isBlocked(flow: FlowDetail | null, from: LaunchFrom): boolean {
   return flow !== null && launchProblemOf(flow, from) !== null;
 }
 
-function usePreviewed(summary: FlowSummary | null): {
+function usePreviewed(
+  summary: FlowSummary | null,
+  start: StartAsk,
+): {
   detail: LaunchedFlow;
   from: LaunchFrom;
   onFrom: (from: LaunchFrom) => void;
@@ -83,7 +87,7 @@ function usePreviewed(summary: FlowSummary | null): {
   const own = chosen.id === id ? chosen.from : "base";
   const from = summary === null ? "base" : launchFromOf(summary, own);
   return {
-    detail: useLaunchedFlow(id, from),
+    detail: useLaunchedFlow(id, { from, start }),
     from,
     onFrom: (next) => {
       setChosen({ id, from: next });
@@ -102,14 +106,16 @@ export function useFlowPick({
   previewed: PreviewedFlow | null;
 } {
   const read = useFlowsFrom(pick);
-  usePreloadedFlows(read.flows);
+  const startAt =
+    read.from === "repository" ? startAskOf(read.chosen.repo) : AT_DEFAULT;
+  usePreloadedFlows(read.flows, startAt.startRef);
   const [typed, setTyped] = useState("");
   const [wanted, setWanted] = useState(pick);
   const flows = filteredFlows(read.flows, typed);
   const rows = rowsOf(flows, typed);
   const picked = pickedOf(rows, { wanted, loading: read.loading });
   const summary = flows.find(({ id }) => id === picked) ?? null;
-  const { detail, from, onFrom } = usePreviewed(summary);
+  const { detail, from, onFrom } = usePreviewed(summary, startAt);
   const { startOf, loading } = useFlowStart(summary?.id ?? "");
   const repo = read.chosen.repo?.id ?? "";
   const blocked = isBlocked(detail.flow, from);

@@ -10,7 +10,6 @@ import {
   READ_TIMEOUT_MS,
 } from "@repo/core/modules/git/adapters/git/git-executable.client";
 import {
-  lines,
   succeeded,
   text,
 } from "@repo/core/modules/git/adapters/git/git-output.mapper";
@@ -43,6 +42,8 @@ import type {
   GitBranchInput,
   GitBaseRef,
   GitBranchPlace,
+  GitBranchRef,
+  GitRefInput,
   GitFailure,
   GitLockInput,
   GitPort,
@@ -233,20 +234,12 @@ export class CliGitAdapter implements GitPort {
     return originUrlOf(await this.executable.internal({ git, args, cwd }));
   }
 
-  public async defaultBase(input: GitRepositoryInput): Promise<string | null> {
-    return (
-      (await this.bases.defaultBase(input)) ??
-      ((await this.resolves(input, "HEAD")) ? "HEAD" : null)
-    );
+  public defaultBase(input: GitRepositoryInput): Promise<string | null> {
+    return this.bases.defaultBase(input);
   }
 
-  public async branches({ git, root }: GitRepositoryInput): Promise<string[]> {
-    const ran = await this.executable.internal({
-      git,
-      args: ["for-each-ref", "--format=%(refname:short)", "refs/heads"],
-      cwd: root,
-    });
-    return succeeded(ran) ? lines(ran) : [];
+  public branches(input: GitRepositoryInput): Promise<string[]> {
+    return this.bases.branches(input);
   }
 
   public async addWorktree(
@@ -355,6 +348,14 @@ export class CliGitAdapter implements GitPort {
     input: GitUncommittedInput,
   ): Promise<GitUncommitted> {
     return this.changes.list(input);
+  }
+
+  public branchRefs(input: GitRepositoryInput): Promise<GitBranchRef[]> {
+    return this.bases.branchRefs(input);
+  }
+
+  public refAt(input: GitRefInput): Promise<GitBaseRef | null> {
+    return this.bases.refAt(input);
   }
 
   public branchPlace(input: GitBranchInput): Promise<GitBranchPlace | null> {

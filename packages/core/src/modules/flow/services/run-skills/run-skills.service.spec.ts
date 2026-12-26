@@ -67,6 +67,7 @@ describe("the skills a flow run freezes", () => {
     from: "base" | "local" = "base",
   ): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       id: TASK_ID,
       orgId: null,
       prompt,
@@ -279,6 +280,7 @@ describe("the skills a flow run freezes", () => {
 
     const check = await bed.queries.execute(
       new PrepareFlowQuery({
+        startRef: null,
         repoId: bed.repoId,
         prompt: "/pair the login",
         choices: CHOICES,
@@ -312,6 +314,7 @@ describe("the skills a flow run freezes", () => {
       });
 
     const launch = await bed.module.get(FlowService).expand({
+      startRef: null,
       repoId: bed.repoId,
       prompt: "/try",
       choices: CHOICES,

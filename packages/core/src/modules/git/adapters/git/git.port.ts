@@ -12,6 +12,12 @@ export interface GitRepository {
   root: string;
 }
 
+export interface GitBranchRef {
+  ref: string;
+  name: string;
+  place: "remote" | "local";
+}
+
 export interface GitRepositoryInput {
   git: string;
   root: string;
@@ -152,6 +158,10 @@ export interface GitRefPrefixInput extends GitRepositoryInput {
   prefix: string;
 }
 
+export interface GitRefInput extends GitRepositoryInput {
+  ref: string;
+}
+
 export interface GitBetweenInput extends GitRepositoryInput {
   from: string;
   to: string;
@@ -234,6 +244,8 @@ export interface GitPort {
   currentBranch(input: GitRepositoryInput): Promise<string | null>;
   restoreFiles(input: GitRestoreInput): Promise<boolean>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
+  refAt(input: GitRefInput): Promise<GitBaseRef | null>;
+  branchRefs(input: GitRepositoryInput): Promise<GitBranchRef[]>;
   mergeBase(input: GitBetweenInput): Promise<string | null>;
   remoteRefsFolder(input: GitRepositoryInput): Promise<string | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;

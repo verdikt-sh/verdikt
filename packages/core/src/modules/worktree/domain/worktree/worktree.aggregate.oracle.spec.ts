@@ -262,6 +262,7 @@ const ORACLE: Oracle<History> = {
               repoId: PLACE.repoId,
               path: PLACE.path,
               branch: PLACE.branch,
+              startRef: null,
               status: kind === "checkout" ? "ready" : "creating",
               kind,
               detachedCommit: null,

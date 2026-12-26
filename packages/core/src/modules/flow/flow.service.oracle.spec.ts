@@ -859,6 +859,7 @@ async function launchStage(
     prompt: `/${flowName} ${ARGUMENT}`,
     inputs: null,
     from: "base",
+    startRef: null,
     session,
   });
   return {

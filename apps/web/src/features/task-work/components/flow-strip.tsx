@@ -53,7 +53,7 @@ import {
   type FlowEntryId,
   flowEntriesOf,
 } from "~/lib/flow-entries";
-import { shortDigestOf, shortSourceOf } from "~/lib/flow-launch-from";
+import { shortDigestOf, sourceNameOf } from "~/lib/flow-launch-from";
 import { formatCount } from "~/lib/format";
 import { awaitsAChoice } from "~/lib/merge-choice";
 import {
@@ -143,7 +143,7 @@ export function FlowStrip({
         <ShownWithRoom className="flex-1 basis-0">
           {run.source !== null && (
             <span className="font-mono text-note-muted">
-              {shortSourceOf(run.source)}
+              {sourceNameOf(run.source)}
             </span>
           )}
           {current?.kind === "skill" && current.version !== null && (

@@ -1,10 +1,13 @@
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
+import { ChooseStartBranchCommand } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
 import { OpenAgentFileCommand } from "@repo/core/modules/repo/commands/open-agent-file/open-agent-file.command";
 import type { OpenAgentFileResponseDto } from "@repo/core/modules/repo/commands/open-agent-file/open-agent-file.response.dto";
 import { ListAgentFilesQuery } from "@repo/core/modules/repo/queries/list-agent-files/list-agent-files.query";
 import type { ListAgentFilesResponseDto } from "@repo/core/modules/repo/queries/list-agent-files/list-agent-files.response.dto";
+import { ListBranchesQuery } from "@repo/core/modules/repo/queries/list-branches/list-branches.query";
+import type { ListBranchesResponseDto } from "@repo/core/modules/repo/queries/list-branches/list-branches.response.dto";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
 import type { ListReposResponseDto } from "@repo/core/modules/repo/queries/list-repos/list-repos.response.dto";
 import type { AddedRepo, RepoList } from "@repo/sdk";
@@ -12,7 +15,10 @@ import type {
   AgentFileOpened,
   AgentFiles,
   AgentFilesInput,
+  BranchList,
+  ChooseStartBranchInput,
   DisconnectRepoInput,
+  ListBranchesInput,
   OpenAgentFileInput,
   RepoDone,
 } from "@repo/sdk/repo";
@@ -28,6 +34,10 @@ export function toRepoList(list: ListReposResponseDto): RepoList {
       name: repo.name,
       firstName: repo.firstName,
       root: repo.root,
+      startBranch: repo.startBranch && {
+        ref: repo.startBranch.ref,
+        name: repo.startBranch.name,
+      },
     })),
   };
 }
@@ -43,6 +53,10 @@ export function toAddedRepo(repo: AddRepoResponseDto | null): AddedRepo {
     name: repo.name,
     firstName: repo.firstName,
     root: repo.root,
+    startBranch: repo.startBranch && {
+      ref: repo.startBranch.ref,
+      name: repo.startBranch.name,
+    },
   };
 }
 
@@ -50,6 +64,33 @@ export function toDisconnectRepoCommand(
   input: DisconnectRepoInput,
 ): DisconnectRepoCommand {
   return new DisconnectRepoCommand({ repoId: input.repoId });
+}
+
+export function toListBranchesQuery(
+  input: ListBranchesInput,
+): ListBranchesQuery {
+  return new ListBranchesQuery({ repoId: input.repoId });
+}
+
+export function toBranchList(list: ListBranchesResponseDto): BranchList {
+  return {
+    branches: list.branches.map((branch) => ({
+      ref: branch.ref,
+      name: branch.name,
+      place: branch.place,
+      isDefault: branch.isDefault,
+      checkedOut: branch.checkedOut,
+    })),
+  };
+}
+
+export function toChooseStartBranchCommand(
+  input: ChooseStartBranchInput,
+): ChooseStartBranchCommand {
+  return new ChooseStartBranchCommand({
+    repoId: input.repoId,
+    ref: input.ref,
+  });
 }
 
 export function toRepoDone(_done: void): RepoDone {

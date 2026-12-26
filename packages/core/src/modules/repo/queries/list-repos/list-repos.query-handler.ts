@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { startBranchOf } from "@repo/core/modules/repo/domain/repo/start-branch.types";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
 import type { ListReposResponseDto } from "@repo/core/modules/repo/queries/list-repos/list-repos.response.dto";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -24,6 +25,7 @@ export class ListReposQueryHandler implements IQueryHandler<ListReposQuery> {
         name: repo.name,
         firstName: firstNames[index] ?? "",
         root: repo.root,
+        startBranch: startBranchOf(repo.startRef),
       })),
     };
   }

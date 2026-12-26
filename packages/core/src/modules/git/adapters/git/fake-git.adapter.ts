@@ -4,6 +4,8 @@ import { FakeGitCommits } from "@repo/core/modules/git/adapters/git/fake-git-com
 import {
   addTo,
   baseRefOf,
+  branchRefsIn,
+  readIn,
   detachedIn,
   entriesIn,
   type FakeGitRepositoryInput,
@@ -16,11 +18,15 @@ import {
   originMainOf,
   placeOf,
   linkedIn,
+  lockIn,
   type RegisteredWorktree,
   registeredIn,
   removalIn,
+  refIn,
   repositoryIn,
   switchedIn,
+  uncommittedIn,
+  unlockIn,
 } from "@repo/core/modules/git/adapters/git/fake-git-repository.mapper";
 import {
   type FakeCommitInput,
@@ -40,6 +46,8 @@ import type {
   GitBetweenInput,
   GitCommitTreeInput,
   GitBranchPlace,
+  GitBranchRef,
+  GitRefInput,
   GitChange,
   GitChangedFilesInput,
   GitFailure,
@@ -78,7 +86,6 @@ export type { FakeTree } from "@repo/core/modules/git/adapters/git/fake-git-tree
 
 export const FAKE_GIT = "/fake/bin/git";
 const FAKE_VERSION = "git version 2.50.0";
-const LISTED_FILES = 200;
 export { FAKE_HEAD } from "@repo/core/modules/git/adapters/git/fake-git-tree.mapper";
 const FAILED: GitMerge = { kind: "failed" };
 export class FakeGitAdapter implements GitPort {
@@ -102,6 +109,15 @@ export class FakeGitAdapter implements GitPort {
 
   public commitBase({ root, ...base }: FakeCommitInput): void {
     this.change(root, { base });
+  }
+
+  public commitBranch({
+    root,
+    ref,
+    ...branch
+  }: FakeCommitInput & { ref: string }): void {
+    const known = this.repositories.get(root)?.branchCommits ?? {};
+    this.change(root, { branchCommits: { ...known, [ref]: branch } });
   }
 
   public forkAt({ root, ...fork }: FakeCommitInput): void {
@@ -153,12 +169,11 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public locate(searchPath: string): Promise<string | null> {
-    const found =
-      searchPath
-        .split(":")
-        .map((folder) => join(folder, "git"))
-        .find((path) => this.executables.has(path)) ?? null;
-    return Promise.resolve(found);
+    const found = searchPath
+      .split(":")
+      .map((folder) => join(folder, "git"))
+      .find((path) => this.executables.has(path));
+    return Promise.resolve(found ?? null);
   }
 
   public developerToolsInstalled(): Promise<boolean> {
@@ -209,9 +224,8 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public branches({ root }: GitRepositoryInput): Promise<string[]> {
-    return Promise.resolve(
-      [...(this.repositories.get(root)?.branches ?? [])].toSorted(),
-    );
+    const { branches = [] } = this.repositories.get(root) ?? {};
+    return Promise.resolve(branches.toSorted());
   }
 
   public addWorktree(input: AddWorktreeInput): Promise<GitFailure | null> {
@@ -262,25 +276,11 @@ export class FakeGitAdapter implements GitPort {
   }
 
   public lockWorktree({ root, path, reason }: GitLockInput): Promise<boolean> {
-    const found = linkedIn(this.repositories, { root, path });
-    if (found?.lockReason !== null) {
-      return Promise.resolve(false);
-    }
-    found.lockReason = reason;
-    return Promise.resolve(true);
+    return Promise.resolve(lockIn(this.repositories, { root, path, reason }));
   }
 
-  public unlockWorktree({
-    root,
-    path,
-  }: GitWorktreePathInput): Promise<boolean> {
-    const found = linkedIn(this.repositories, { root, path });
-    if (found === null) {
-      return Promise.resolve(false);
-    }
-    const wasLocked = found.lockReason !== null;
-    found.lockReason = null;
-    return Promise.resolve(wasLocked);
+  public unlockWorktree(input: GitWorktreePathInput): Promise<boolean> {
+    return Promise.resolve(unlockIn(this.repositories, input));
   }
 
   public removeWorktree({
@@ -298,15 +298,7 @@ export class FakeGitAdapter implements GitPort {
   public uncommitted({
     worktree,
   }: GitUncommittedInput): Promise<GitUncommitted> {
-    const found = this.registered(worktree);
-    if (found?.folder !== true) {
-      return Promise.resolve({ kind: "unreadable" });
-    }
-    return Promise.resolve({
-      kind: "listed",
-      files: found.files.slice(0, LISTED_FILES),
-      total: found.files.length,
-    });
+    return Promise.resolve(uncommittedIn(this.registered(worktree)));
   }
 
   public moveHead(path: string, commit: string): void {
@@ -338,6 +330,14 @@ export class FakeGitAdapter implements GitPort {
   public baseRef({ root }: GitRepositoryInput): Promise<GitBaseRef | null> {
     const repository = this.repositories.get(root);
     return Promise.resolve(repository ? baseRefOf(repository) : null);
+  }
+
+  public refAt({ root, ref }: GitRefInput): Promise<GitBaseRef | null> {
+    return readIn(this.repositories.get(root), (found) => refIn(found, ref));
+  }
+
+  public branchRefs({ root }: GitRepositoryInput): Promise<GitBranchRef[]> {
+    return readIn(this.repositories.get(root), branchRefsIn);
   }
 
   public mergeBase(input: GitBetweenInput): Promise<string | null> {

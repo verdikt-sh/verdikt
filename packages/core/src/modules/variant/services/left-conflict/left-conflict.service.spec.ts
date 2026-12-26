@@ -162,6 +162,7 @@ describe("LeftConflictService", () => {
     await createFlowTask(bed, {
       inputs: null,
       from: "base",
+      startRef: null,
       orgId: null,
       id: TASK_ID,
       prompt: "/parts",

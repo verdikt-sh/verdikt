@@ -8,6 +8,8 @@ import type {
 
 import { formatCounted, pluralOf } from "~/lib/format";
 
+type Versioned = Pick<FlowDetail, "source" | "level">;
+
 const FILE = { one: "file", other: "files" };
 const DIFFER = { one: "differs", other: "differ" };
 
@@ -26,12 +28,20 @@ export function shortSourceOf(source: FlowSource): string {
     : WORKING_TREE;
 }
 
-export function versionNameOf({
-  source,
-  level,
-}: Pick<FlowDetail, "source" | "level">): string {
+export function sourceNameOf(source: FlowSource): string {
+  return source.kind === "base" ? source.ref : WORKING_TREE;
+}
+
+export function comparedVersionOf(flow: Versioned): string {
+  return versionNameOf(flow, shortSourceOf);
+}
+
+export function versionNameOf(
+  { source, level }: Versioned,
+  nameOf: (source: FlowSource) => string = sourceNameOf,
+): string {
   if (source !== null) {
-    return source.kind === "base" ? shortSourceOf(source) : LOCAL_COPY;
+    return source.kind === "base" ? nameOf(source) : LOCAL_COPY;
   }
   return level === "organisation"
     ? "the flow of your organisation"

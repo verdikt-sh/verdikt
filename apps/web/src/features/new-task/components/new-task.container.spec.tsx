@@ -93,12 +93,14 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -435,7 +437,7 @@ it("says which version a flow typed in the prompt runs, and nothing for a plain 
 
   expect(
     await screen.findByText(/runs from/u, { selector: "p" }),
-  ).toHaveTextContent("/checked runs from origin/main · a1b2c3d.");
+  ).toHaveTextContent("/checked runs from origin/main.");
 });
 
 it("offers the local copy of a flow typed in the prompt, and launches the version picked", async () => {
@@ -485,6 +487,7 @@ it("offers the local copy of a flow typed in the prompt, and launches the versio
 const CHECK_QUESTION = {
   level: "project",
   root: "/code/platform",
+  startBranch: null,
   script: "scripts/check.sh",
   reason: "new",
   fingerprint: "abc",
@@ -863,6 +866,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     repoId: PLATFORM.id,
     orgId: null,
     from: "base",
+    startRef: null,
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",
@@ -1033,6 +1037,7 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     name: "docs",
     firstName: "grace",
     root: "/code/docs",
+    startBranch: null,
   };
   host.add.mockResolvedValue(docs);
   host.listRepos.mockResolvedValue({ repos: [docs, PLATFORM, WIDGET] });
@@ -1415,7 +1420,11 @@ it("lists the skills of the chosen repo from what is loaded, without asking the 
     "/create-planWrite a phased plan.",
     "/tdd",
   ]);
-  expect(host.listSkills).toHaveBeenCalledWith({ repoId: PLATFORM.id });
+  expect(host.listSkills).toHaveBeenCalledWith({
+    repoId: PLATFORM.id,
+    startRef: null,
+    taskId: null,
+  });
 });
 
 it("launches with ⌘↵ while the skill list is open", async () => {

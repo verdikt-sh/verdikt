@@ -75,9 +75,10 @@ export function SessionComposer({
   const choose = useSavePreference(notifySaveRefused);
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
-  const skills = useSkills(repo?.id ?? null);
-  const flows = useFlows(repo?.id ?? null);
-  const version = useFlowVersion(prompt, flows.flows);
+  const start = { startRef: null, taskId: flowTaskId };
+  const skills = useSkills(repo?.id ?? null, start);
+  const flows = useFlows(repo?.id ?? null, start);
+  const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
   const choice = startChoiceOf(
@@ -108,7 +109,7 @@ export function SessionComposer({
               prompt,
               inputs: null,
               from: version.from,
-              taskId: flowTaskId,
+              ...start,
               ...started,
             }
           : null,

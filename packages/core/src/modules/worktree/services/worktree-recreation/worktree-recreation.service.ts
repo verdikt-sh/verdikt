@@ -151,9 +151,9 @@ export class WorktreeRecreationService {
         worktree.detachedCommit === null
           ? this.git.branchPlace({ root: repoRoot, branch: worktree.branch })
           : ("local" as const),
-        this.baseOf(repoRoot),
+        this.baseOf({ repoRoot, worktree }),
       ]);
-      return { name: worktree.branch, place, base };
+      return { name: worktree.branch, place, base: base.name };
     } catch (error) {
       this.logger.warn("the branch of a task could not be read", {
         taskId,
@@ -249,6 +249,8 @@ export class WorktreeRecreationService {
         await this.heads.remember(worktree, stale);
       }
     }
+    const kept = addition.branch === "kept";
+    const base = commit ?? (kept ? name : (await this.baseOf(addition)).ref);
     const held =
       stale !== null && stale.locked !== null
         ? { root: repoRoot, path: stale.path }
@@ -256,8 +258,6 @@ export class WorktreeRecreationService {
     if (held !== null && !(await this.git.unlockWorktree(held))) {
       return UNKNOWN;
     }
-    const kept = addition.branch === "kept";
-    const base = commit ?? (kept ? name : await this.baseOf(repoRoot));
     let failure: GitFailure | null = "unknown";
     try {
       failure = await this.git.addWorktree({
@@ -324,8 +324,20 @@ export class WorktreeRecreationService {
     return entry ?? null;
   }
 
-  private async baseOf(repoRoot: string): Promise<string> {
-    return (await this.git.defaultBase(repoRoot)) ?? "HEAD";
+  private async baseOf({
+    repoRoot,
+    worktree: { startRef },
+  }: Pick<RecreationInLine, "repoRoot" | "worktree">): Promise<{
+    name: string;
+    ref: string;
+  }> {
+    const started =
+      startRef === null ? null : await this.git.refAt(repoRoot, startRef);
+    if (startRef !== null && started !== null) {
+      return { name: started.name, ref: startRef };
+    }
+    const base = (await this.git.defaultBase(repoRoot)) ?? "HEAD";
+    return { name: base, ref: base };
   }
 
   private async unlisted(repoRoot: string): Promise<WorktreeRecreation> {

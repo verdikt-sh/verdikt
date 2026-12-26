@@ -42,6 +42,7 @@ export interface CreateWorktreeInput {
   repoName: string;
   title: string;
   prompt: string;
+  startRef?: string | null;
   brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
@@ -52,6 +53,7 @@ export interface CheckoutTaskInput {
   repoId: string | null;
   folder: string;
   branch: string | null;
+  startRef?: string | null;
 }
 
 interface RepositoryFacts {
@@ -153,12 +155,18 @@ export class WorktreeCreationService {
       repoId: input.repoId,
       path,
       branch,
+      startRef: input.startRef ?? null,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);
     const failure =
       unread ??
-      (await this.add({ input, branch, path, base: facts.base })) ??
+      (await this.add({
+        input,
+        branch,
+        path,
+        base: input.startRef ?? facts.base,
+      })) ??
       (await this.writeTaskFile({ path, slug, prompt: input.prompt })) ??
       (await this.bringFiles(path, input.brought ?? []));
     if (failure === null && shared !== null) {
@@ -185,6 +193,7 @@ export class WorktreeCreationService {
       repoId: input.repoId,
       path: input.folder,
       branch: input.branch ?? DETACHED,
+      startRef: input.startRef ?? null,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);

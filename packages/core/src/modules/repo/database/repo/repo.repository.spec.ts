@@ -68,6 +68,17 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(repos.getById("unknown")).resolves.toBeNull();
     });
 
+    it("keeps the branch chosen to start from, over a repo saved before it", async () => {
+      const saved = repo("1", "/code/platform");
+      await repos.save(saved);
+      saved.startFrom("refs/heads/fix/typo", ADDED);
+      await repos.save(saved);
+
+      const found = await repos.getById(saved.id);
+
+      expect(found?.startRef).toBe("refs/heads/fix/typo");
+    });
+
     it("lists the repos by name", async () => {
       await repos.save([repo("1", "/code/widget"), repo("2", "/code/docs")]);
 

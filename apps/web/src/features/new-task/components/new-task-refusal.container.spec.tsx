@@ -46,6 +46,7 @@ const REPO = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
