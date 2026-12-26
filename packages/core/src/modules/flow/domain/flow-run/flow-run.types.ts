@@ -13,7 +13,10 @@ import type {
   ItemValue,
   RunStatus,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  ChosenVersion,
+  MergeReport,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantStep,
   VariantPlace,
@@ -221,6 +224,13 @@ export interface LeaveLaneOutInput {
   seq: number;
   lane: string;
   at: Date;
+}
+
+export interface ChooseVersionInput {
+  seq: number;
+  lane: string;
+  path: string;
+  version: ChosenVersion;
 }
 
 export interface WorkStartInput {

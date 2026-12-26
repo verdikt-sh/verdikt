@@ -118,19 +118,43 @@ export class LeftConflictService {
     if (workspace === null) {
       return null;
     }
-    const files = await this.withMarkers(taskId, [
+    const task = { taskId, worktree: workspace.worktree };
+    const marked = await this.withMarkers(taskId, [
       ...new Set(conflicts.flatMap(({ paths }) => paths)),
     ]);
-    if (files.length === 0) {
-      return null;
+    const held: TaskLeftConflict[] = [];
+    const files = new Set(marked);
+    for (const conflict of conflicts) {
+      const unchosen = await this.unchosenOf(conflict, task);
+      for (const name of unchosen) {
+        files.add(name);
+      }
+      if (
+        unchosen.length > 0 ||
+        conflict.paths.some((path) => marked.includes(path))
+      ) {
+        held.push(conflict);
+      }
     }
-    const held = conflicts.filter(({ paths }) =>
-      paths.some((path) => files.includes(path)),
+    return files.size === 0
+      ? null
+      : { files: [...files], noted: await this.notedOf(held, task) };
+  }
+
+  private async unchosenOf(
+    { unmarked, place, seq, latest, playedSince }: TaskLeftConflict,
+    task: { taskId: string; worktree: string },
+  ): Promise<string[]> {
+    if (unmarked.length === 0 || place === null || !latest || playedSince) {
+      return [];
+    }
+    const kept = await this.notes.asWritten(
+      { step: this.places.stepOf(task, place), seq },
+      unmarked.flatMap(({ paths }) => paths),
     );
-    return {
-      files,
-      noted: await this.notedOf(held, { taskId, worktree: workspace.worktree }),
-    };
+    return unmarked
+      .filter(({ paths }) => paths.every((path) => kept.has(path)))
+      .flatMap(({ names }) => names);
   }
 
   private async withMarkers(

@@ -396,6 +396,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the unfinished runs stay as the app left them",
   "the user name could not be read",
   "the viewed session could not be forgotten",
+  "the version chosen for a file was not written",
   "the watch of a task folder could not be stopped",
   "the worktree of an archived task could not be cleaned",
   "the worktree starts without its locked copies",

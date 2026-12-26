@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 
 const LATER_MS = 60_000;
 
@@ -69,4 +70,18 @@ export async function restartRunOf(
   await app
     .get(FlowRunControlService, { strict: false })
     .restart({ runId, index, args: null });
+}
+
+export function leaveLaneOutOf(
+  app: INestApplicationContext,
+  lane: { runId: string; seq: number; lane: string },
+): Promise<boolean> {
+  return app.get(FlowRunControlService, { strict: false }).leaveLaneOut(lane);
+}
+
+export async function recoverRunOf(
+  app: INestApplicationContext,
+  runId: string,
+): Promise<void> {
+  await app.get(FlowRunRecoveryService, { strict: false }).recovered(runId);
 }

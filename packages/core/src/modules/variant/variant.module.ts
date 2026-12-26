@@ -10,6 +10,7 @@ import {
   VARIANT_DISK_PORT,
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { ChooseVersionCommandHandler } from "@repo/core/modules/variant/commands/choose-version/choose-version.command-handler";
 import { PutBackMergeCommandHandler } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command-handler";
 import { ConflictMarkerDomainService } from "@repo/core/modules/variant/domain/services/conflict-marker/conflict-marker.domain-service";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
@@ -20,7 +21,9 @@ import { GetVariantFileDiffQueryHandler } from "@repo/core/modules/variant/queri
 import { LaneMergeService } from "@repo/core/modules/variant/services/lane-merge/lane-merge.service";
 import { LaneWorkspaceService } from "@repo/core/modules/variant/services/lane-workspace/lane-workspace.service";
 import { LeftConflictService } from "@repo/core/modules/variant/services/left-conflict/left-conflict.service";
+import { MergeChoiceService } from "@repo/core/modules/variant/services/merge-choice/merge-choice.service";
 import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
+import { UnmarkedConflictService } from "@repo/core/modules/variant/services/unmarked-conflict/unmarked-conflict.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { VariantViewService } from "@repo/core/modules/variant/services/variant-view/variant-view.service";
 import { VariantWorkService } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
@@ -49,11 +52,14 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     VariantWorkService,
     MergeNoteService,
     LeftConflictService,
+    UnmarkedConflictService,
+    MergeChoiceService,
     LaneMergeService,
     LaneWorkspaceService,
     VariantViewService,
     GetLeftConflictQueryHandler,
     PutBackMergeCommandHandler,
+    ChooseVersionCommandHandler,
     GetVariantChangesQueryHandler,
     GetVariantFileDiffQueryHandler,
     GetVariantCompareQueryHandler,

@@ -1506,8 +1506,8 @@ describe("FlowService", () => {
     ).toStrictEqual({
       phase: "done",
       lanes: [
-        { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-        { lane: "web", outcome: "merged", paths: [], hunks: 0 },
+        { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+        { lane: "web", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
       ],
       next: { id: "check", does: "check" },
       failure: null,

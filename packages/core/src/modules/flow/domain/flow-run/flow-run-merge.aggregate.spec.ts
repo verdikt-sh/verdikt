@@ -3,6 +3,7 @@ import {
   FlowStepEndedWellException,
   FlowStepInConflictException,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import type {
   FlowSnapshot,
   SnapshotScriptStep,
@@ -11,6 +12,7 @@ import type {
 import type {
   MergeReport,
   SnapshotMergeStep,
+  UnmarkedConflict,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 import { describe, expect, it } from "vitest";
 
@@ -75,6 +77,7 @@ const DOCS_CONFLICT = {
   outcome: "conflict",
   paths: ["docs/api.md"],
   hunks: 1,
+  marked: ["docs/api.md"],
   before: "c8",
 } as const;
 
@@ -82,7 +85,12 @@ const CONFLICT: MergeReport = {
   checked: [
     { lane: "api", outcome: "merged", conflict: null },
     { lane: "web", outcome: "merged", conflict: null },
-    { ...DOCS_CONFLICT, paths: [...DOCS_CONFLICT.paths] },
+    {
+      ...DOCS_CONFLICT,
+      paths: [...DOCS_CONFLICT.paths],
+      marked: [...DOCS_CONFLICT.marked],
+      unmarked: [],
+    },
   ],
   commit: null,
   failure: null,
@@ -95,7 +103,12 @@ const RESOLVED: MergeReport = {
     {
       lane: "docs",
       outcome: "merged",
-      conflict: { paths: ["docs/api.md"], hunks: 1 },
+      conflict: {
+        paths: ["docs/api.md"],
+        hunks: 1,
+        marked: ["docs/api.md"],
+        unmarked: [],
+      },
     },
   ],
   commit: "c9",
@@ -109,7 +122,12 @@ const LEFT_OUT: MergeReport = {
     {
       lane: "docs",
       outcome: "left-out",
-      conflict: { paths: ["docs/api.md"], hunks: 1 },
+      conflict: {
+        paths: ["docs/api.md"],
+        hunks: 1,
+        marked: ["docs/api.md"],
+        unmarked: [],
+      },
     },
   ],
   commit: "c8",
@@ -421,6 +439,8 @@ describe("FlowRunAggregate, a merge: all step", () => {
             outcome: "conflict",
             paths: ["src/app.ts"],
             hunks: 2,
+            marked: ["src/app.ts"],
+            unmarked: [],
             before: "c7",
           },
         ],
@@ -437,9 +457,19 @@ describe("FlowRunAggregate, a merge: all step", () => {
           {
             lane: "web",
             outcome: "merged",
-            conflict: { paths: ["src/app.ts"], hunks: 2 },
+            conflict: {
+              paths: ["src/app.ts"],
+              hunks: 2,
+              marked: ["src/app.ts"],
+              unmarked: [],
+            },
           },
-          { ...DOCS_CONFLICT, paths: [...DOCS_CONFLICT.paths] },
+          {
+            ...DOCS_CONFLICT,
+            paths: [...DOCS_CONFLICT.paths],
+            marked: [...DOCS_CONFLICT.marked],
+            unmarked: [],
+          },
         ],
         commit: null,
         failure: null,
@@ -918,6 +948,7 @@ describe("FlowRunAggregate, a conflict a run that is over left in the files", ()
   const LEFT = {
     seq: 4,
     paths: ["docs/api.md"],
+    unmarked: [],
     lanes: ["api", "web", "docs"],
     playedSince: false,
   };
@@ -1000,5 +1031,187 @@ describe("FlowRunAggregate, a conflict a run that is over left in the files", ()
     run.cancel(LATER);
 
     expect(run.leftConflicts()).toMatchObject([{ ...LEFT, playedSince: true }]);
+  });
+});
+
+const LOGO: UnmarkedConflict = {
+  path: "logo.png",
+  paths: ["logo.png"],
+  names: ["logo.png"],
+  versions: { before: "deleted", lane: "changed" },
+  from: { kind: "lane", lane: "web" },
+  edited: false,
+  chosen: null,
+};
+
+const ICON: UnmarkedConflict = {
+  ...LOGO,
+  path: "icon.png",
+  paths: ["icon.png"],
+  names: ["icon.png"],
+};
+
+function unmarkedReport(
+  unmarked: UnmarkedConflict[],
+  marked: string[] = [],
+): MergeReport {
+  return {
+    ...CONFLICT,
+    checked: [
+      ...CONFLICT.checked.slice(0, 2),
+      {
+        lane: "docs",
+        outcome: "conflict",
+        paths: [...marked, ...unmarked.map(({ path }) => path)],
+        hunks: marked.length,
+        marked,
+        unmarked,
+        before: "c8",
+      },
+    ],
+  };
+}
+
+function awaitingAChoice(
+  unmarked: UnmarkedConflict[] = [LOGO],
+): FlowRunAggregate {
+  const run = lanesEnded();
+  expect(merged(run, { report: unmarkedReport(unmarked) })).toStrictEqual({
+    kind: "held",
+  });
+  return run;
+}
+
+const ASKED = {
+  seq: 4,
+  lane: "docs",
+  path: "logo.png",
+  version: "lane",
+} as const;
+
+function awaitedAt(run: FlowRunAggregate, seq: number): boolean {
+  const step = run.stepAt(seq);
+  return step !== null && MergeChoiceVO.of(step).isAwaited();
+}
+
+describe("FlowRunAggregate, a conflict git writes no marker for", () => {
+  it("waits for a person with no session when nothing but unmarked conflicts is left", () => {
+    const run = awaitingAChoice();
+
+    expect(run.stepAt(5)?.sessionId).toBeNull();
+    expect(awaitedAt(run, 5)).toBe(true);
+    expect(run.status).toBe("waiting");
+    expect(run.variantRequest()).toBeNull();
+    expect(run.unresolvedConflict()).toStrictEqual({
+      seq: 4,
+      lane: "docs",
+      leavable: true,
+    });
+    expect(run.runs().targetAt(5)).toStrictEqual(run.runs().targetAt(4));
+  });
+
+  it("opens a session for the marked files alone, then waits for the choice once they are resolved, whatever the agent says", () => {
+    const run = lanesEnded();
+    merged(run, { report: unmarkedReport([LOGO], ["docs/api.md"]) });
+
+    expect(run.stepAt(5)?.sessionId).toBe("s-next");
+    expect(run.resolvesAt(5)).toMatchObject({
+      paths: ["docs/api.md"],
+      hunks: 1,
+    });
+    expect(run.openChoiceAt(ASKED)).toBeNull();
+
+    run.replyEnded({ seq: 5, marker: true, at: LATER });
+    merged(run, {
+      report: unmarkedReport([LOGO]),
+    });
+
+    expect(awaitedAt(run, 5)).toBe(true);
+    expect(run.openChoiceAt(ASKED)).toMatchObject({
+      lane: "docs",
+      before: "c8",
+      place: { slug: "api" },
+      conflict: LOGO,
+    });
+    expect(run.rerun({ seq: 5, sessionId: "s-again", at: LATER })).toBeNull();
+  });
+
+  it("checks the lane again only once every file is chosen, and refuses a choice sent twice", () => {
+    const run = awaitingAChoice([LOGO, ICON]);
+
+    expect(run.versionChosen({ ...ASKED, at: LATER })).toBe(false);
+    expect(run.status).toBe("waiting");
+    expect(run.openChoiceAt(ASKED)).toBeNull();
+
+    const icon = { ...ASKED, path: "icon.png", version: "before" } as const;
+    expect(run.openChoiceAt(icon)).not.toBeNull();
+    expect(run.versionChosen({ ...icon, at: LATER })).toBe(true);
+
+    expect(run.status).toBe("running");
+    expect(checkOf(run)).toStrictEqual({ seq: 4, lane: "docs", leaves: false });
+    expect(run.openChoiceAt(icon)).toBeNull();
+    const request = run.variantRequest();
+    expect(
+      request?.kind === "checking" ? request.report.checked[2] : null,
+    ).toMatchObject({
+      unmarked: [
+        { path: "logo.png", chosen: "lane" },
+        { path: "icon.png", chosen: "before" },
+      ],
+    });
+    expect(merged(run, { report: RESOLVED })).toMatchObject({
+      kind: "next",
+      step: { stepId: "ship" },
+    });
+  });
+
+  it("reviews the merge after the choices with resolve: always", () => {
+    const run = lanesEnded(undefined, true);
+    merged(run, { report: unmarkedReport([LOGO]) });
+    run.versionChosen({ ...ASKED, at: LATER });
+
+    merged(run, { report: RESOLVED });
+
+    expect(run.currentStep()?.resolveTarget()).toStrictEqual({
+      kind: "review",
+    });
+  });
+
+  it("offers the files as they are only once a file was edited, or when git has no two versions to give", () => {
+    const run = awaitingAChoice([LOGO, { ...ICON, versions: null }]);
+    const asIs = { ...ASKED, version: "as-is" } as const;
+    expect(run.openChoiceAt(asIs)).toBeNull();
+
+    run.choiceFoundEdited({ ...ASKED, at: LATER });
+
+    expect(run.openChoiceAt(asIs)).not.toBeNull();
+    expect(run.openChoiceAt(ASKED)).not.toBeNull();
+    expect(run.openChoiceAt({ ...asIs, path: "icon.png" })).not.toBeNull();
+    expect(run.openChoiceAt({ ...ASKED, path: "icon.png" })).toBeNull();
+  });
+
+  it("refuses a choice for another lane, another file, another step, or once the lane is left out or the run stopped", () => {
+    const run = awaitingAChoice();
+    expect(run.openChoiceAt({ ...ASKED, lane: "web" })).toBeNull();
+    expect(run.openChoiceAt({ ...ASKED, path: "app.ts" })).toBeNull();
+    expect(run.openChoiceAt({ ...ASKED, seq: 0 })).toBeNull();
+
+    expect(run.leaveLaneOut({ seq: 4, lane: "docs", at: LATER })).toBe(true);
+    expect(run.openChoiceAt(ASKED)).toBeNull();
+
+    const stopped = awaitingAChoice();
+    stopped.cancel(LATER);
+    expect(stopped.openChoiceAt(ASKED)).toBeNull();
+  });
+
+  it("says only the files nobody chose a version of once the run is stopped", () => {
+    const run = awaitingAChoice([LOGO, ICON]);
+    run.versionChosen({ ...ASKED, at: LATER });
+
+    run.cancel(LATER);
+
+    expect(run.leftConflicts()).toMatchObject([
+      { seq: 4, paths: [], unmarked: [{ names: ["icon.png"] }] },
+    ]);
   });
 });
