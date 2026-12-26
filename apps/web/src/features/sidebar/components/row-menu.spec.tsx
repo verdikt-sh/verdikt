@@ -418,7 +418,7 @@ it("offers to move a Personal task to the one organisation connected, before Arc
   expect(onMoveToOrganisation).toHaveBeenCalledWith({
     taskId: TASK.id,
     target: NORTHWIND,
-    opener: document.body,
+    opener: null,
   });
   await waitFor(() => {
     expect(onClose).toHaveBeenCalled();
@@ -441,7 +441,7 @@ it("offers each organisation in a submenu when there are several", async () => {
   expect(onMoveToOrganisation).toHaveBeenCalledWith({
     taskId: TASK.id,
     target: CONTOSO,
-    opener: document.body,
+    opener: null,
   });
 });
 

@@ -51,10 +51,28 @@ export class GetServerQueryHandler implements IQueryHandler<GetServerQuery> {
       },
       link,
       incompatibility,
-      copiesConversations:
-        incompatibility === null && this.server.releaseOf(orgId) !== null
-          ? this.server.offers(orgId, CONVERSATIONS_FEATURE)
-          : null,
+      copiesConversations: this.copiesConversations({
+        orgId,
+        link,
+        incompatibility,
+      }),
     };
+  }
+
+  private copiesConversations({
+    orgId,
+    link,
+    incompatibility,
+  }: Pick<ServerConnection, "orgId" | "link" | "incompatibility">):
+    | boolean
+    | null {
+    if (this.server.offers(orgId, CONVERSATIONS_FEATURE)) {
+      return true;
+    }
+    const answered =
+      link === "reachable" &&
+      incompatibility === null &&
+      this.server.releaseOf(orgId) !== null;
+    return answered ? false : null;
   }
 }

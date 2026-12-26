@@ -1,3 +1,4 @@
+import type { Server } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -20,27 +21,34 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const NORTHWIND = { orgId: NORTHWIND_ID, name: "Northwind" };
 
 const host = vi.hoisted(() => ({
-  get: vi.fn<() => Promise<unknown>>(),
-  move: vi.fn<(input: unknown) => Promise<unknown>>(),
-  never: () => new Promise(() => undefined),
+  get: vi.fn<() => Promise<Server>>(),
+  move: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
-vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    server: { get: () => host.get() },
-    task: {
-      list: host.never,
-      moveToOrganisation: (input: unknown) => host.move(input),
-    },
-  };
-  return { orpc: createTanstackQueryUtils(client as never) };
-});
+vi.mock("~/lib/host", async () =>
+  (await import("~/__tests__/fake-host")).fakeHost({
+    server: { get: host.get },
+    task: { moveToOrganisation: host.move },
+  }),
+);
 
 beforeEach(() => {
   host.get.mockReset();
   host.get.mockResolvedValue(
-    serverWith({ organisation: { name: "Northwind" } }, null),
+    serverWith(
+      {
+        organisation: { name: "Northwind" },
+        server: {
+          origin: "https://verdikt.northwind.dev",
+          host: "verdikt.northwind.dev",
+        },
+        account: { email: "alex@northwind.dev", role: "member", name: null },
+        link: "reachable",
+        incompatibility: null,
+        copiesConversations: true,
+      },
+      null,
+    ),
   );
   host.move.mockReset();
 });

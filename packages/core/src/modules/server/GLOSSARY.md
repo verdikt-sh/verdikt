@@ -25,7 +25,7 @@ Ending, at the user's request, this device's session with one organisation, whil
 _Avoid_: log out, sign out
 
 **Connection**:
-What the page shows of the session of one organisation: the organisation, the server, the account, and whether the server copies conversations, unknown until a compatible server answers in this launch (ADR-0112). The app keeps one per organisation (ADR-0183).
+What the page shows of the session of one organisation: the organisation, the server, the account, and whether conversations are copied to that server, when known (ADR-0112). The app keeps one per organisation (ADR-0183).
 _Avoid_: membership, server status
 
 **Organisation**:

@@ -177,6 +177,29 @@ describe("GetServerQueryHandler", () => {
     ).resolves.toMatchObject({ connections: [{ copiesConversations: null }] });
   });
 
+  it.each([
+    { named: [], copies: null },
+    { named: [CONVERSATIONS_FEATURE], copies: true },
+  ])(
+    "no longer takes a server out of reach that named $named for one that copies no conversations",
+    async ({ named, copies }) => {
+      await connectedThenScripted({ features: named });
+      await writeFile(
+        scriptFile,
+        JSON.stringify({ ...SCRIPT, features: named, answers: "unreachable" }),
+      );
+      await module
+        .get(CommandBus)
+        .execute(new CheckServerCommand({ orgId: ORG }));
+
+      await expect(
+        module.get(QueryBus).execute(new GetServerQuery()),
+      ).resolves.toMatchObject({
+        connections: [{ link: "unreachable", copiesConversations: copies }],
+      });
+    },
+  );
+
   it("does not know whether an incompatible server copies conversations, since the copy may start once both are up to date", async () => {
     await connectedThenScripted({
       features: [CONVERSATIONS_FEATURE],

@@ -1,3 +1,4 @@
+import type { ServerConnection } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
@@ -11,6 +12,7 @@ import {
   useMoveRequest,
   useMoveRequestActions,
 } from "~/hooks/use-move-request";
+import { noticeSessionEnded } from "~/hooks/use-server-check";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
 
@@ -27,16 +29,52 @@ const MoveConfirmDialog = loadedComponent(
 export function MoveConfirmContainer() {
   const move = useMove();
   const request = useMoveRequest();
+  const { close } = useMoveRequestActions();
+  const connection = useAskedConnection(request);
   if (request === null) {
     return null;
   }
   return (
-    <MoveQuestion
+    <MoveConfirmDialog
       key={`${request.taskId} ${request.target.orgId}`}
-      request={request}
-      onMove={move}
+      organisation={request.target.name}
+      copiesConversations={connection?.copiesConversations ?? null}
+      opener={request.opener}
+      onClose={close}
+      onConfirm={() => {
+        move(request);
+      }}
     />
   );
+}
+
+function useAskedConnection(
+  request: MoveRequest | null,
+): ServerConnection | null {
+  const { close } = useMoveRequestActions();
+  const server = useServer().data;
+  const orgId = request?.target.orgId ?? null;
+  const connection = connectionOf(server, orgId);
+  const { check } = useCheckServer(false);
+  const checkAsked = useEffectEvent((asked: string) => {
+    check(asked, {
+      onError: (error) => {
+        noticeSessionEnded(error, connection);
+      },
+    });
+  });
+  useEffect(() => {
+    if (orgId !== null) {
+      checkAsked(orgId);
+    }
+  }, [orgId]);
+  const left = orgId !== null && server !== undefined && connection === null;
+  useEffect(() => {
+    if (left) {
+      close();
+    }
+  }, [left, close]);
+  return connection;
 }
 
 function useMove(): (request: MoveRequest) => void {
@@ -62,34 +100,4 @@ function useMove(): (request: MoveRequest) => void {
       },
     );
   };
-}
-
-function MoveQuestion({
-  request,
-  onMove,
-}: {
-  request: MoveRequest;
-  onMove: (request: MoveRequest) => void;
-}) {
-  const { close } = useMoveRequestActions();
-  const server = useServer().data;
-  const { target, opener } = request;
-  const { check } = useCheckServer(false);
-  const checkTarget = useEffectEvent(check);
-  useEffect(() => {
-    checkTarget(target.orgId);
-  }, [target.orgId]);
-  return (
-    <MoveConfirmDialog
-      organisation={target.name}
-      copiesConversations={
-        connectionOf(server, target.orgId)?.copiesConversations ?? null
-      }
-      opener={opener}
-      onClose={close}
-      onConfirm={() => {
-        onMove(request);
-      }}
-    />
-  );
 }

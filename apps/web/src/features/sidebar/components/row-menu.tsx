@@ -16,6 +16,7 @@ import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 import type { MoveRequest, MoveTarget } from "~/hooks/use-move-request";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
+import { focusedElement } from "~/lib/focused-element";
 import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
@@ -97,12 +98,9 @@ export function RowMenu({
   const opener = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
-    const focused = document.activeElement;
-    if (
-      menu !== null &&
-      focused instanceof HTMLElement &&
-      focused.closest("[role=menu]") === null
-    ) {
+    const focused = focusedElement();
+    const inAMenu = (focused?.closest("[role=menu]") ?? null) !== null;
+    if (menu !== null && !inAMenu) {
       opener.current = focused;
     }
   }, [menu]);

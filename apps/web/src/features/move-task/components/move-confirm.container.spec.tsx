@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type { Server } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -10,12 +11,12 @@ import {
 } from "@tanstack/react-router";
 import {
   act,
-  fireEvent,
   render,
   renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
@@ -138,7 +139,9 @@ async function openQuestion(): Promise<HTMLElement> {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "More actions" }),
+  );
   return screen.findByRole("dialog", { name: "Move to Northwind?" });
 }
 
@@ -197,6 +200,26 @@ it("asks the server again while it is open, and follows what it answers", async 
   });
 });
 
+it("closes and says so when the session of the organisation turns out to have ended", async () => {
+  const answered = Promise.withResolvers<null>();
+  host.check.mockReturnValue(answered.promise);
+  await openQuestion();
+
+  host.get.mockResolvedValue({ connections: [], shown: null });
+  answered.reject(new ORPCError("SERVER.SESSION_ENDED"));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(screen.getByText("Nothing asked")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(notify).toHaveBeenCalledWith("SERVER.SESSION_ENDED", {
+      organisation: "Northwind",
+    });
+  });
+  expect(host.move).not.toHaveBeenCalled();
+});
+
 it("offers Move as an ordinary action, not a destructive one", async () => {
   await openQuestion();
 
@@ -209,20 +232,20 @@ it("offers Move as an ordinary action, not a destructive one", async () => {
 it.each([
   [
     "Cancel",
-    () => {
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     },
   ],
   [
     "Escape",
-    () => {
-      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    async () => {
+      await userEvent.keyboard("{Escape}");
     },
   ],
 ])("moves nothing on %s and gives the focus back", async (_way, leave) => {
   await openQuestion();
 
-  leave();
+  await leave();
 
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -237,7 +260,7 @@ it.each([
 it("moves once confirmed, says where the task went, and opens it there from the toast", async () => {
   await openQuestion();
 
-  fireEvent.click(screen.getByRole("button", { name: /^Move/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Move/ }));
 
   await waitFor(() => {
     expect(notifyWithAction).toHaveBeenCalledWith("TASK.MOVED", {
@@ -266,7 +289,7 @@ it("says why a move failed by its code", async () => {
   host.move.mockRejectedValue(new Error("the host failed"));
   await openQuestion();
 
-  fireEvent.click(screen.getByRole("button", { name: /^Move/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Move/ }));
 
   await waitFor(() => {
     expect(notify).toHaveBeenCalledWith("UNEXPECTED");
