@@ -2,7 +2,7 @@
 
 Capability: gives the settings the host or the server was started with.
 
-`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads, except the settings a module declares itself, such as those of the blob store (ADR-0267). It is also the one reader of the host platform, which no other file of the core reads (ADR-0152).
+`CoreConfigService` reads and validates the environment once at boot; `config.config.ts` lists the keys each side reads, except the settings a module declares itself, such as those of the blob store (ADR-0268). It is also the one reader of the host platform, which no other file of the core reads (ADR-0152).
 
 ## Language
 
