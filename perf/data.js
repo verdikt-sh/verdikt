@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798280510444,
+  "lastUpdate": 1798281385109,
   "repoUrl": "https://github.com/verdikt-sh/verdikt",
   "entries": {
     "Verdikt": [
@@ -77572,6 +77572,768 @@ window.BENCHMARK_DATA = {
           {
             "name": "Server: cold start to its first /health answer (median of 5)",
             "value": 474.792195,
+            "unit": "ms",
+            "extra": "{\"group\":\"Server\"}"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "44836297+gaspardmoindrot@users.noreply.github.com",
+            "name": "gaspardmoindrot",
+            "username": "gaspardmoindrot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f91475ceb1dce4220f84bff5dcceaf957379ad0c",
+          "message": "feat(theme): choose among eighteen themes (#588)\n\nNo issue exists for this change yet.\n\n## What and why\n\nAppearance offered System, Light and Dark. It now has eighteen themes,\nseven light and eleven dark, among them a pure black and a pure white\none.\n\n- The user keeps one light theme and one dark theme. **Mode** picks\nwhich one shows, or follows the system.\n- Pointing at a theme previews it in a sample of the app; a click\napplies it to the whole app, the terminal, the code and the diagrams\nincluded.\n- Each theme is generated from a short list of colours, and a test holds\nevery pair of text and background to the contrast rules.\n- The window opens in the chosen theme, with no flash of another one in\nthe built app.\n- Picking a theme and the mode that shows it is one write,\n`preference.pickTheme`, so a refusal undoes both.\n\n## Special things to note\n\n- Seven palettes come from other projects and are credited in\n`THIRD_PARTY_NOTICES.txt`. Gruvbox ships no licence file: its README\nsays MIT/X11 and its `package.json` MIT, and the credit says so.\n- ADR 0265 collides with the number #571 and the editable shortcuts use.\nThe bot renumbers it.\n- In `pnpm dev`, a chosen theme still flashes for a moment at start.\n\n## How it is tested\n\n- Unit specs for the generator, the contrast of each theme, the\npreferences and the page.\n- End-to-end, on the built app: a theme previewed, picked and kept\nacross a relaunch, the terminal, and the keyboard through the tiles.\n\n## Screenshots\n\n| | Light | Dark |\n|---|---|---|\n| Before | <img width=\"420\"\nsrc=\"https://raw.githubusercontent.com/verdikt-sh/verdikt/38f038d71867d20d2729e2346ceb37962dfea581/before-appearance-light.png\">\n| <img width=\"420\"\nsrc=\"https://raw.githubusercontent.com/verdikt-sh/verdikt/38f038d71867d20d2729e2346ceb37962dfea581/before-appearance-dark.png\">\n|\n| After | <img width=\"420\"\nsrc=\"https://raw.githubusercontent.com/verdikt-sh/verdikt/38f038d71867d20d2729e2346ceb37962dfea581/after-appearance-light.png\">\n| <img width=\"420\"\nsrc=\"https://raw.githubusercontent.com/verdikt-sh/verdikt/38f038d71867d20d2729e2346ceb37962dfea581/after-appearance-dark.png\">\n|\n\n## Checklist\n\n- [ ] `pnpm check` passes. `pnpm check:push` does; the whole lint was\nnot run.\n- [x] The docs this change makes wrong are updated: glossary, ADR,\n`docs/`.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-26T11:17:17+01:00",
+          "tree_id": "01fb8edd0aad2937fd6ce01ef8bafc9924d1961b",
+          "url": "https://github.com/verdikt-sh/verdikt/commit/f91475ceb1dce4220f84bff5dcceaf957379ad0c"
+        },
+        "date": 1798281383235,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "initial CSS (gzip)",
+            "value": 32542,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "initial JS (gzip)",
+            "value": 296481,
+            "unit": "bytes",
+            "extra": "{\"group\":\"Sizes\"}"
+          },
+          {
+            "name": "⌘K over 5,000 tasks: main thread per keystroke (max of the per-key medians of 3 rounds)",
+            "value": 10.20000000006985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App launch: the host's boot (one launch)",
+            "value": 735.4,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "App relaunch connected to a server: the host's boot (one launch)",
+            "value": 579.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Archived page of 5,000 tasks: scroll and filter: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: long tasks (count)",
+            "value": 10,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board of 5,000 cards: scroll both ways: longest long task (max, 0 when none)",
+            "value": 89,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board scroll while 2,000 documents of a colleague are copied: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Board: open a colleague's document while 2,000 copy (one run)",
+            "value": 581.2000000000116,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Comments: re-anchor 200 threads after a rewrite: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Desktop: pass a hostile host output line to the log (max of its forms)",
+            "value": 11.423167000000035,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Export: write 10000 small entries to a zip (one run)",
+            "value": 1512.0673749999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "First upload of 1,000 tasks to a real server: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host lists the flows of 6 repos (one run)",
+            "value": 145.06420799999978,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "host opens a flow, 6 repos (median of 9)",
+            "value": 33.50237500000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: cold start (of 7 runs)",
+            "value": 570.7,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: second fastest warm start (of 7 runs)",
+            "value": 413.1,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host process boot: warm median (of 7 runs)",
+            "value": 447.9,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Host: serve a board of 5000 fake cards (one call)",
+            "value": 48.712540999998964,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Load: CPU time of one sampler tick over 500 processes",
+            "value": 6.19,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key full of dashes (one run)",
+            "value": 0.44991699999999923,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a key that never ends (one run)",
+            "value": 0.9671669999999892,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a run of letters (one run)",
+            "value": 3.299209000000019,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of a terminal colour that never ends (one run)",
+            "value": 0.5368750000000091,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of base64url (one run)",
+            "value": 0.9647910000000195,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dashes (one run)",
+            "value": 13.376834000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of dotted words (one run)",
+            "value": 0.658834000000013,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of encoded slashes (one run)",
+            "value": 0.5652499999999918,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated Bearer (one run)",
+            "value": 1.906374999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated cookies (one run)",
+            "value": 0.3072090000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated flags (one run)",
+            "value": 1.635249999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JSON keys (one run)",
+            "value": 6.200165999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts (one run)",
+            "value": 14.326333000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated JWT starts after an underscore (one run)",
+            "value": 17.27687499999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated key headers (one run)",
+            "value": 2.8957910000000027,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated keys in a query (one run)",
+            "value": 3.427917000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated passwords (one run)",
+            "value": 4.161958999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated reset links (one run)",
+            "value": 1.3126670000000047,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated secret keys (one run)",
+            "value": 6.269207999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs with a user (one run)",
+            "value": 6.548416000000003,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of repeated URLs without a user (one run)",
+            "value": 0.9018749999999898,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of spaces (one run)",
+            "value": 0.6465000000000032,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact 64 KiB of terminal colours (one run)",
+            "value": 0.5369579999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: redact a toJSON that multiplies itself (one run)",
+            "value": 49.70637500000001,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in generated (one run)",
+            "value": 4.608542000000057,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with 'a'a'a'a'a'a in words (one run)",
+            "value": 2.745457999999985,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in generated (one run)",
+            "value": 7.966292000000067,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with @@@@@@@@@@@@ in words (one run)",
+            "value": 2.8854579999999714,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in generated (one run)",
+            "value": 4.717584000000102,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /@a/@a/@a/@a in words (one run)",
+            "value": 4.926375000000007,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in generated (one run)",
+            "value": 1.840958999999998,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with /a/))))))))) in words (one run)",
+            "value": 2.3829580000000306,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %2B%2B%2B%2B in generated (one run)",
+            "value": 4.339500000000044,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %2B%2B%2B%2B in words (one run)",
+            "value": 2.9055829999999787,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %3Da%3Da%3Da in generated (one run)",
+            "value": 4.5502500000000055,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with %3Da%3Da%3Da in words (one run)",
+            "value": 3.529541999999992,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a.%2Ba.%2Ba. in generated (one run)",
+            "value": 4.543917000000079,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a.%2Ba.%2Ba. in words (one run)",
+            "value": 2.9109580000000506,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in generated (one run)",
+            "value": 4.574040999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a'a'a'a'a'a' in words (one run)",
+            "value": 2.5069169999999303,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in generated (one run)",
+            "value": 15.499459000000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3----- in words (one run)",
+            "value": 6.913374999999974,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in generated (one run)",
+            "value": 11.345916999999986,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1.2.3-a-a- in words (one run)",
+            "value": 2.61200000000008,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in generated (one run)",
+            "value": 7.751416999999947,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@1a@1a@1a@1 in words (one run)",
+            "value": 4.916999999999916,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in generated (one run)",
+            "value": 10.375958999999966,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a@a@a@a@a@a@ in words (one run)",
+            "value": 5.877375000000029,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%401.1.1.1. in generated (one run)",
+            "value": 11.11241700000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%401.1.1.1. in words (one run)",
+            "value": 2.1149999999998954,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a.a.a.a. in generated (one run)",
+            "value": 11.318209000000024,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a.a.a.a. in words (one run)",
+            "value": 2.370708000000036,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a%40a%40 in generated (one run)",
+            "value": 4.0887500000000045,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with a%40a%40a%40 in words (one run)",
+            "value": 2.61520900000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in generated (one run)",
+            "value": 5.631124999999997,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 32 KiB that start with janes-mac.a- in words (one run)",
+            "value": 5.659875000000056,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of @ (one run)",
+            "value": 49.543791000000056,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of a run of letters (one run)",
+            "value": 49.376165999999955,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of log lines (one run)",
+            "value": 80.49691700000002,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of nested folders (one run)",
+            "value": 56.10499999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of quoted nested folders (one run)",
+            "value": 57.95195899999999,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated addresses (one run)",
+            "value": 52.93829200000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated apostrophes (one run)",
+            "value": 49.31174999999996,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of repeated labels (one run)",
+            "value": 52.74800000000005,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Logging: scrub 64 KiB of words that start like the values (one run)",
+            "value": 84.172125,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Pull of 5,000 rows of another member: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader find: count after a keystroke (max of 6)",
+            "value": 125.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .md of 3,000 lines: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: long tasks (count)",
+            "value": 107,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: fast scroll through a .ts of 20,000 lines: longest long task (max, 0 when none)",
+            "value": 449,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .md of 3,000 lines, cold (one run)",
+            "value": 148.60000000003492,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Reader: open a .ts of 20,000 lines, cold (one run)",
+            "value": 332,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: long tasks (count)",
+            "value": 1,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Rewrite of a picked-up member document reaching my copy: longest long task (max, 0 when none)",
+            "value": 211,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back after a rest (p99)",
+            "value": 38.200000000186265,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, back to back (p99)",
+            "value": 35.5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Session switch, settled (p99)",
+            "value": 34.09999999997672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: long tasks (count)",
+            "value": 2,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Sidebar of 5,000 tasks: scroll to the end: longest long task (max, 0 when none)",
+            "value": 64,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Task switch (p99)",
+            "value": 155.40000000002328,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: CPU at rest (lowest of 3 windows of 10 s)",
+            "value": 0.8493399999999979,
+            "unit": "% of a core",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Ten idle sessions: memory footprint (one sample)",
+            "value": 327.783203125,
+            "unit": "MB",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo under a hook flood and heavy SQL (p99)",
+            "value": 5,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while another shown terminal floods (p99)",
+            "value": 1.8000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal echo while the host runs heavy SQL (p99)",
+            "value": 1.8000000000465661,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Terminal view: a keystroke's echo on the screen (p99)",
+            "value": 43.5999999998603,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Dark: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: layouts above Chromium's (one click)",
+            "value": 1,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to Light: style recalculations above Chromium's (one click)",
+            "value": 2,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: layouts above Chromium's (one click)",
+            "value": 0,
+            "unit": "layouts",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Theme switch to System: style recalculations above Chromium's (one click)",
+            "value": 0,
+            "unit": "recalculations",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: long tasks (count)",
+            "value": 0,
+            "unit": "long tasks",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Upload of 1,000 tasks in 40 steps: longest long task (max, 0 when none)",
+            "value": 0,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint (one load)",
+            "value": 348,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Web app: first contentful paint, 4x CPU slowdown (one load)",
+            "value": 672,
+            "unit": "ms",
+            "extra": "{\"group\":\"Desktop times\"}"
+          },
+          {
+            "name": "Server: cold start to its first /health answer (median of 5)",
+            "value": 804.58961,
             "unit": "ms",
             "extra": "{\"group\":\"Server\"}"
           }
