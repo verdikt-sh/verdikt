@@ -78,6 +78,8 @@ export class WorktreeRepository implements WorktreeRepositoryPort {
             kind: update.ref("excluded.kind"),
             status: update.ref("excluded.status"),
             failure: update.ref("excluded.failure"),
+            start_ref: update.ref("excluded.start_ref"),
+            launch_note: update.ref("excluded.launch_note"),
             updated_at: update.ref("excluded.updated_at"),
           })),
         )

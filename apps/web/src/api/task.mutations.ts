@@ -51,12 +51,22 @@ export function useCreateTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({ id, prompt, inputs, from, repoId, orgId, session }: NewTask) =>
+      call: ({
+        id,
+        prompt,
+        inputs,
+        from,
+        startRef,
+        repoId,
+        orgId,
+        session,
+      }: NewTask) =>
         orpc.task.create.call({
           id,
           prompt,
           inputs,
           from,
+          startRef,
           repoId,
           orgId,
           session,

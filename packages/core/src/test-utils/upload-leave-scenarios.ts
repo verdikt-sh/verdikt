@@ -79,7 +79,7 @@ export const UPLOAD_LEAVE_LAWS: readonly ServiceLaw<UploadLeaveSeen>[] = [
     statement:
       "once an organisation is left, no upload to it is kept, at once or after a start",
     authority:
-      'ADR-0183 "At start too, the conversation upload and organisation plugin modules delete what belongs to no connection, which also catches an event lost when the app quit after step 4"',
+      'ADR-0183 "At start too, the conversation upload module deletes what belongs to no connection, which also catches an event lost when the app quit after step 4"',
     offence: ({ leaving, rowsAtOnce, rowsLeft }) =>
       leaving && (rowsLeft > 0 || (rowsAtOnce ?? 0) > 0)
         ? { rowsAtOnce, rowsLeft }

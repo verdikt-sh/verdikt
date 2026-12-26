@@ -15,6 +15,13 @@ export function withoutTab(search: PanelSearch, path: string): PanelSearch {
   return withTab({ ...search, tabs: left }, { path: shown });
 }
 
+export function withoutTabs(
+  search: PanelSearch,
+  paths: readonly string[],
+): PanelSearch {
+  return paths.reduce(withoutTab, search);
+}
+
 export function withTabAt(
   search: PanelSearch,
   { path, index }: { path: string; index: number },
@@ -99,6 +106,22 @@ export function withAnchor(
   return { ...search, at: anchor ?? undefined };
 }
 
+export function withVersionGone(
+  search: PanelSearch,
+  { files, next }: { files: readonly string[]; next: string | null },
+): PanelSearch {
+  const gone = search.tabs?.find((tab) => files.includes(tab));
+  if (gone === undefined) return search;
+  if (next === null) return withoutTab(search, gone);
+  if (search.doc === gone) {
+    return withTabSwapped(search, { from: gone, to: next });
+  }
+  return {
+    ...search,
+    tabs: search.tabs?.map((tab) => (tab === gone ? next : tab)),
+  };
+}
+
 export function withTabSwapped(
   search: PanelSearch,
   { from, to }: { from: string; to: string },
@@ -108,11 +131,4 @@ export function withTabSwapped(
     return tab === to ? [] : [tab];
   });
   return withTab({ ...search, tabs }, { path: to });
-}
-
-export function withCompared(
-  search: PanelSearch,
-  slug: string | null,
-): PanelSearch {
-  return { ...search, cmp: slug ?? undefined };
 }

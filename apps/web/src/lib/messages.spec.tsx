@@ -184,6 +184,9 @@ it("says each state of a task's script the way the mockup does", () => {
     detail:
       "You chose not to run {file}. Nothing ran. The worktree is ready at {worktree}.",
   });
+  expect(MESSAGES["SCRIPT.LAUNCH_DECLINED_STEP"].text).toBe(
+    "launch did not run, so the step has not started",
+  );
   expect(MESSAGES["SCRIPT.RUNNING"].text).toBe(
     "Running {file}. The agent starts when it passes.",
   );
@@ -219,7 +222,7 @@ it("says an Open in item could not open, or stopped with an error, by its name",
   });
   expect(messageOf("OPEN_IN.COMMAND_FAILED", { name: "tmux" })).toEqual({
     text: "tmux stopped with an error",
-    detail: "Check its command in Settings › Default editor.",
+    detail: "Check its command in Settings › Open in.",
   });
 });
 

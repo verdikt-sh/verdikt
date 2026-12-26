@@ -6,7 +6,10 @@ import type {
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
 import type { StepEdge } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
-import type { FlowSummaryResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+import type {
+  FlowSummaryResponseDto,
+  NotReadyInResponseDto,
+} from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import type { SessionEffort } from "@repo/core/modules/session/session.service";
 import type { ScriptDiff } from "@repo/core/modules/trust/trust.service";
 
@@ -41,9 +44,14 @@ export interface FlowInWorkingTreeResponseDto {
   kind: "working-tree";
 }
 
+export interface FlowInWorktreeResponseDto {
+  kind: "worktree";
+}
+
 export type FlowSourceResponseDto =
   | FlowAtBaseResponseDto
-  | FlowInWorkingTreeResponseDto;
+  | FlowInWorkingTreeResponseDto
+  | FlowInWorktreeResponseDto;
 
 export interface LocalFileResponseDto {
   path: string;
@@ -64,6 +72,7 @@ export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   source: FlowSourceResponseDto | null;
   localChanges: LocalChangesResponseDto | null;
   deletable: boolean;
+  notReadyIn: NotReadyInResponseDto[];
   label: string;
   path: string;
   defaults: FlowDefaults;

@@ -24,6 +24,7 @@ import {
   comeToTheFront,
   openApp,
   openOrganization,
+  organizationCard,
   reopenApp,
 } from "./server-screen.js";
 import {
@@ -59,7 +60,7 @@ async function connectIn(
 ): Promise<void> {
   await openOrganization(app, page);
   await connectTo(page, server, OWNER);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   await leaveSettings(page);
   await expect(syncStatus(page)).toHaveText("Synced");
 }

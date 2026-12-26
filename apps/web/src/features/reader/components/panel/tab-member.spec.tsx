@@ -107,13 +107,14 @@ function memberTab(path = "plan.md") {
     >
       <TooltipProvider>
         <TabReader
+          document={null}
           taskId={TASK_ID}
           path={path}
           source={{ kind: "member", owner: { name: "Léa Martin" } }}
           shown
           live
           focusOnShow={false}
-          place={{ view: "source", lines: null, at: null, compare: null }}
+          place={{ view: "source", lines: null, at: null }}
           links={LINKS}
           actions={{
             leaveOut,
@@ -122,7 +123,6 @@ function memberTab(path = "plan.md") {
             clearLines: () => undefined,
             followAnchor: () => undefined,
             swap: () => undefined,
-            compare: () => undefined,
           }}
         />
       </TooltipProvider>

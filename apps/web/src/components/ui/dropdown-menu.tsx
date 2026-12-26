@@ -114,6 +114,7 @@ const dropdownMenuItemVariants = cva(
         default: "items-center gap-1.5 text-sm",
         destructive: "items-center gap-1.5 text-sm",
         muted: "items-center gap-1.5 text-sm text-muted-foreground",
+        "space-action": "items-center gap-2 px-1 text-sm text-muted-foreground",
         choice: "items-start gap-2 text-item",
       },
     },
@@ -193,6 +194,7 @@ const dropdownMenuRadioItemVariants = cva(
     variants: {
       variant: {
         default: "items-center gap-1.5 pr-8 text-sm",
+        space: "items-center gap-2 pr-8 pl-1 text-sm",
         choice: "items-start gap-2 pr-1.5 text-item",
       },
     },
@@ -335,32 +337,48 @@ const dropdownMenuSubContentClass =
 function DropdownMenuSubTrigger({
   className,
   inset,
+  variant = "default",
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & {
   inset?: boolean;
+  variant?: "default" | "choice";
 }) {
   return (
     <DropdownMenuPrimitive.SubTrigger
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
-      className={cn(dropdownMenuSubTriggerClass, className)}
+      className={cn(
+        dropdownMenuSubTriggerClass,
+        variant === "choice" && "gap-2 text-item",
+        className,
+      )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto" />
+      <ChevronRightIcon
+        className={variant === "choice" ? "size-3.5" : "ml-auto"}
+      />
     </DropdownMenuPrimitive.SubTrigger>
   );
 }
 
 function DropdownMenuSubContent({
   className,
+  size = "default",
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent> & {
+  size?: "default" | "branches";
+}) {
   return (
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(dropdownMenuSubContentClass, className)}
+      className={cn(
+        dropdownMenuSubContentClass,
+        size === "branches" &&
+          "max-h-[min(22rem,var(--radix-dropdown-menu-content-available-height))] w-80 p-0",
+        className,
+      )}
       {...props}
     />
   );

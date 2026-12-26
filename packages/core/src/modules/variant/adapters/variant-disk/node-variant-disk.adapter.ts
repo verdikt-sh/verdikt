@@ -1,16 +1,20 @@
+import { randomUUID } from "node:crypto";
+import type { Dirent } from "node:fs";
 import {
-  copyFile,
   cp,
   lstat,
   mkdir,
   readdir,
   readFile,
+  readlink,
+  rename,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { isNotThere } from "@repo/core/libs/fs/fs-errors";
 import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import type {
@@ -59,6 +63,17 @@ async function isFolder(path: string): Promise<boolean> {
   }
 }
 
+async function entriesOf(folder: string): Promise<Dirent[]> {
+  try {
+    return await readdir(folder, { withFileTypes: true });
+  } catch (error) {
+    if (isNotThere(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 async function emptyFolder(folder: string): Promise<void> {
   const names = await readdir(folder);
   await Promise.all(
@@ -72,7 +87,7 @@ export class NodeVariantDiskAdapter implements VariantDiskPort {
   public constructor(private readonly processes: Pick<ProcessService, "run">) {}
 
   public async exists(path: string): Promise<boolean> {
-    return settled(() => stat(path));
+    return settled(() => lstat(path));
   }
 
   public createFolder(path: string): Promise<boolean> {
@@ -89,15 +104,26 @@ export class NodeVariantDiskAdapter implements VariantDiskPort {
     }
     return settled(async () => {
       await mkdir(dirname(to), { recursive: true });
-      await cp(from, to, { recursive: true, force: true });
+      await cp(from, to, {
+        recursive: true,
+        force: true,
+        verbatimSymlinks: true,
+      });
     });
   }
 
-  public copyFile({ from, to }: VariantCopyInput): Promise<boolean> {
-    return settled(async () => {
-      await mkdir(dirname(to), { recursive: true });
-      await copyFile(from, to);
+  public async copyFile({ from, to }: VariantCopyInput): Promise<boolean> {
+    const folder = dirname(to);
+    const part = join(folder, `.verdikt-part-${randomUUID()}`);
+    const copied = await settled(async () => {
+      await mkdir(folder, { recursive: true });
+      await cp(from, part, { verbatimSymlinks: true });
+      await rename(part, to);
     });
+    if (!copied) {
+      await this.remove(part);
+    }
+    return copied;
   }
 
   public async clone(input: VariantCloneInput): Promise<boolean> {
@@ -153,16 +179,31 @@ export class NodeVariantDiskAdapter implements VariantDiskPort {
     });
   }
 
-  public async files(folder: string): Promise<string[]> {
-    try {
-      const entries = await readdir(folder, { withFileTypes: true });
-      return entries
-        .filter((entry) => entry.isFile())
-        .map((entry) => entry.name)
-        .toSorted();
-    } catch {
-      return [];
-    }
+  public async files(
+    folder: string,
+    except: readonly string[] = [],
+  ): Promise<string[]> {
+    const listed = await entriesOf(folder);
+    const inside = await Promise.all(
+      listed.map(async (entry) => {
+        if (!entry.isDirectory()) {
+          return entry.isFile() || entry.isSymbolicLink() ? [entry.name] : [];
+        }
+        return except.includes(entry.name)
+          ? []
+          : (await this.files(join(folder, entry.name))).map(
+              (path) => `${entry.name}/${path}`,
+            );
+      }),
+    );
+    return inside.flat().toSorted();
+  }
+
+  public async folders(folder: string): Promise<string[]> {
+    return (await entriesOf(folder))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
   }
 
   public async bytesOf(path: string): Promise<Uint8Array | null> {
@@ -186,6 +227,13 @@ export class NodeVariantDiskAdapter implements VariantDiskPort {
 
   public async sameFile({ from, to }: VariantCopyInput): Promise<boolean> {
     try {
+      const links = await Promise.all([lstat(from), lstat(to)]);
+      if (links.some((entry) => entry.isSymbolicLink())) {
+        return (
+          links.every((entry) => entry.isSymbolicLink()) &&
+          (await readlink(from)) === (await readlink(to))
+        );
+      }
       const [left, right] = await Promise.all([readFile(from), readFile(to)]);
       return left.equals(right);
     } catch {

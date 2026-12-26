@@ -11,10 +11,20 @@ import {
 import {
   type VariantDirPlace,
   VariantPlaceDomainService,
+  type VariantStepPlace,
 } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
-import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import {
+  type VariantArtifactFile,
+  VariantArtifactsService,
+} from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import { VariantDocumentsService } from "@repo/core/modules/variant/services/variant-documents/variant-documents.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import type { VariantDir } from "@repo/sdk/variant-path";
+import {
+  namesAVariant,
+  type VariantDir,
+  type VariantStepDir,
+} from "@repo/sdk/variant-path";
+import { documentKindOf } from "@repo/server-contract/document-path";
 
 export interface VariantChangedFile {
   path: string;
@@ -31,29 +41,28 @@ export interface VariantArtifact {
 }
 
 export interface VariantChanges {
+  slug: string;
   added: number;
   removed: number;
   files: VariantChangedFile[];
   artifacts: VariantArtifact[];
 }
 
-export interface VariantFile extends VariantDir {
-  file: string;
+export interface VariantStepRead {
+  fromStart: boolean;
+  variants: VariantChanges[];
+  documents: VariantArtifact[];
 }
 
-export interface VariantChangesInput {
+export interface VariantStepInput {
+  taskId: string;
+  step: VariantStepDir | null;
+}
+
+export interface VariantFileDiffInput {
   taskId: string;
   dir: VariantDir | null;
-}
-
-export interface VariantFileDiffInput extends VariantChangesInput {
   path: string;
-}
-
-export interface VariantCompareInput {
-  taskId: string;
-  left: VariantFile | null;
-  right: VariantFile | null;
 }
 
 export type VariantDiff = ScriptDiff;
@@ -61,10 +70,6 @@ export type VariantDiff = ScriptDiff;
 interface Commits {
   start: string;
   variant: string;
-}
-
-interface ChangedFilesInput extends Commits {
-  taskId: string;
 }
 
 const DIFFED_FILE_MAX_BYTES = 4 * 1024 * 1024;
@@ -89,27 +94,61 @@ export class VariantViewService {
     private readonly trust: TrustService,
     private readonly places: VariantPlaceDomainService,
     private readonly artifacts: VariantArtifactsService,
+    private readonly documents: VariantDocumentsService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
   ) {}
 
-  public async changes({
+  public async step({
     taskId,
-    dir,
-  }: VariantChangesInput): Promise<VariantChanges | null> {
-    const place = await this.placeOf({ taskId, dir });
-    if (place === null) {
+    step: dir,
+  }: VariantStepInput): Promise<VariantStepRead | null> {
+    const worktree = dir === null ? null : await this.worktreeOf(taskId);
+    if (worktree === null || dir === null) {
       return null;
     }
-    const commits = await this.commitsOf(place);
-    const listed = await this.artifactsOf(place);
-    if (commits === null && listed.length === 0) {
+    const step = { worktree, taskId, ...dir };
+    const root = this.places.stepFolder(step);
+    const slugs = (await this.disk.folders(root)).filter((slug) =>
+      namesAVariant({ ...dir, slug }),
+    );
+    const start = await this.git.commitOf({
+      root: worktree,
+      revision: this.places.startRef(step),
+    });
+    const [variants, documents] = await Promise.all([
+      Promise.all(slugs.map((slug) => this.changesOf({ step, slug }, start))),
+      start === null ? [] : this.documentsOf(step),
+    ]);
+    return {
+      fromStart: start !== null,
+      variants: variants.filter((variant) => variant !== null),
+      documents,
+    };
+  }
+
+  private async changesOf(
+    place: VariantDirPlace,
+    start: string | null,
+  ): Promise<VariantChanges | null> {
+    const { step, slug } = place;
+    const [variant, artifacts] = await Promise.all([
+      start === null
+        ? null
+        : this.git.commitOf({
+            root: step.worktree,
+            revision: this.places.refOf(step, slug),
+          }),
+      this.artifactsOf(place),
+    ]);
+    if (variant === null && artifacts.length === 0) {
       return null;
     }
     const files =
-      commits === null
+      start === null || variant === null
         ? []
-        : await this.changedFiles(place, { taskId, ...commits });
+        : await this.changedFiles(place, { start, variant });
     return {
+      slug,
       added: total(files, "added"),
       removed: total(files, "removed"),
       files: files.map(({ path, change, added, removed }) => ({
@@ -118,8 +157,25 @@ export class VariantViewService {
         added,
         removed,
       })),
-      artifacts: listed,
+      artifacts,
     };
+  }
+
+  private async documentsOf(
+    step: VariantStepPlace,
+  ): Promise<VariantArtifact[]> {
+    const folder = await this.worktrees.taskFolderOf(step.taskId);
+    if (folder === null) {
+      return [];
+    }
+    const taskFolder = `${step.worktree}/${folder}`;
+    const written = await this.documents.sinceStart(step, taskFolder);
+    return this.listed(
+      step,
+      written
+        .filter((name) => documentKindOf(name) !== null)
+        .map((name) => ({ name, path: `${taskFolder}/${name}` })),
+    );
   }
 
   public async fileDiff({
@@ -131,10 +187,7 @@ export class VariantViewService {
     if (place === null || commits === null) {
       return null;
     }
-    const changed = await this.changedFiles(place, {
-      taskId: input.taskId,
-      ...commits,
-    });
+    const changed = await this.changedFiles(place, commits);
     if (!changed.some((file) => file.path === path)) {
       return null;
     }
@@ -153,43 +206,6 @@ export class VariantViewService {
     return this.diffOf(before ?? null, after ?? null);
   }
 
-  public async compare({
-    taskId,
-    left,
-    right,
-  }: VariantCompareInput): Promise<ScriptDiff | null> {
-    const worktree = await this.worktreeOf(taskId);
-    const paths =
-      worktree === null
-        ? null
-        : [left, right].map((side) => this.pathOf({ worktree, taskId }, side));
-    const [leftPath = null, rightPath = null] = paths ?? [];
-    if (leftPath === null || rightPath === null) {
-      return null;
-    }
-    const [before, after] = await Promise.all(
-      [leftPath, rightPath].map(async (path) => {
-        const bytes = await this.disk.bytesOf(path);
-        return bytes === null ? "" : textOf(bytes);
-      }),
-    );
-    return this.diffOf(before ?? null, after ?? null);
-  }
-
-  private pathOf(
-    task: { worktree: string; taskId: string },
-    side: VariantFile | null,
-  ): string | null {
-    if (side === null) {
-      return null;
-    }
-    const { file, ...dir } = side;
-    const place = this.places.dirPlaceOf(task, dir);
-    return place === null
-      ? null
-      : `${this.places.folderOf(place.step, place.slug)}/${file}`;
-  }
-
   private diffOf(before: string | null, after: string | null): ScriptDiff {
     return before === null || after === null
       ? NO_LINES
@@ -203,7 +219,7 @@ export class VariantViewService {
   private async placeOf({
     taskId,
     dir,
-  }: VariantChangesInput): Promise<VariantDirPlace | null> {
+  }: Omit<VariantFileDiffInput, "path">): Promise<VariantDirPlace | null> {
     const worktree = dir === null ? null : await this.worktreeOf(taskId);
     return worktree === null || dir === null
       ? null
@@ -224,7 +240,7 @@ export class VariantViewService {
 
   private async changedFiles(
     { step }: VariantDirPlace,
-    { taskId, start, variant }: ChangedFilesInput,
+    { start, variant }: Commits,
   ): Promise<GitChange[]> {
     const [files, documents] = await Promise.all([
       this.git.changesBetween({
@@ -232,9 +248,12 @@ export class VariantViewService {
         from: start,
         to: variant,
       }),
-      this.worktrees.taskFolderOf(taskId),
+      this.worktrees.taskFolderOf(step.taskId),
     ]);
-    return (files ?? [])
+    if (files === null) {
+      throw new Error("Git could not list what the variant changed.");
+    }
+    return files
       .filter(
         ({ path }) => documents === null || !path.startsWith(`${documents}/`),
       )
@@ -245,17 +264,21 @@ export class VariantViewService {
     step,
     slug,
   }: VariantDirPlace): Promise<VariantArtifact[]> {
-    const listed: VariantArtifact[] = [];
-    for (const { name, path } of await this.artifacts.artifactsOf(step, slug)) {
-      const stat = await this.disk.statOf(path);
-      if (stat !== null) {
-        listed.push({
-          name,
-          path: this.places.pathIn(step.worktree, path),
-          ...stat,
-        });
-      }
-    }
-    return listed;
+    return this.listed(step, await this.artifacts.artifactsOf(step, slug));
+  }
+
+  private async listed(
+    step: VariantStepPlace,
+    files: readonly VariantArtifactFile[],
+  ): Promise<VariantArtifact[]> {
+    const read = await Promise.all(
+      files.map(async ({ name, path }) => {
+        const stat = await this.disk.statOf(path);
+        return stat === null
+          ? null
+          : { name, path: this.places.pathIn(step.worktree, path), ...stat };
+      }),
+    );
+    return read.filter((file) => file !== null);
   }
 }

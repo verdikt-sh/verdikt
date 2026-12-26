@@ -23,6 +23,10 @@ const SHIP = `steps:
   - flow: /final
 `;
 
+const SHIP_ON = `${SHIP}  - run: ./scripts/last.sh
+    id: last
+`;
+
 const FINAL = `steps:
   - run: ./scripts/tag.sh
     id: tag
@@ -69,12 +73,14 @@ describe("FlowRunReadService", () => {
       .subscribe((event) => started.push(event.props));
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP },
+      { name: "ship-on", text: SHIP_ON },
       { name: "final", text: FINAL },
     ]);
     const scripts = {
       "scripts/check.sh": CHECK,
       "scripts/tag.sh": CHECK,
       "scripts/tell.sh": CHECK,
+      "scripts/last.sh": CHECK,
     };
     bed.flowDisk.putScripts(FLOW_BED_ROOT, scripts);
     const trust = bed.module.get(TrustService);
@@ -105,6 +111,7 @@ describe("FlowRunReadService", () => {
 
   async function launch(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -114,8 +121,8 @@ describe("FlowRunReadService", () => {
     });
   }
 
-  async function playingChild() {
-    await launch("/ship v2");
+  async function playingChild(prompt = "/ship v2") {
+    await launch(prompt);
     const parent = await scriptStarted("scripts/check.sh");
     await bed.module.get(FlowService).scriptStepEnded({
       runId: parent.runId,
@@ -241,6 +248,59 @@ describe("FlowRunReadService", () => {
     ).resolves.toMatchObject({ run: { parent: null } });
   });
 
+  it("goes from the last step of an ended child run to the step of the parent after it, once it has one", async () => {
+    const { parentId, childId } = await playingChild("/ship-on v2");
+    const flows = bed.module.get(FlowService);
+    const nextOf = async (seq: number) =>
+      (await reads.runStep({ runId: childId, seq }))?.run.next;
+    await expect(nextOf(0)).resolves.toBeNull();
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+    await vi.waitFor(async () => {
+      await expect(nextOf(0)).resolves.toEqual({
+        kind: "step",
+        runId: childId,
+        seq: 1,
+      });
+    });
+    await expect(nextOf(1)).resolves.toBeNull();
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 1,
+      status: "success",
+      outputs: {},
+    });
+    await scriptStarted("scripts/last.sh");
+    await expect(nextOf(1)).resolves.toEqual({
+      kind: "step",
+      runId: parentId,
+      seq: 2,
+    });
+    await expect(nextOf(0)).resolves.toMatchObject({ runId: childId });
+  });
+
+  it("awaits the script of a running script step until that attempt began, and none for a step that ended or plays no script", async () => {
+    const { parentId, childId } = await playingChild();
+
+    await expect(
+      reads.awaitsScript({ runId: childId, seq: 0, begun: null }),
+    ).resolves.toBe(true);
+    await expect(
+      reads.awaitsScript({ runId: childId, seq: 0, begun: 0 }),
+    ).resolves.toBe(false);
+    for (const seq of [0, 1]) {
+      await expect(
+        reads.awaitsScript({ runId: parentId, seq, begun: null }),
+      ).resolves.toBe(false);
+    }
+  });
+
   it("tells the trail of a step of a child run, from the flow: step that started it, and none for a step of the parent", async () => {
     const { parentId, childId } = await playingChild();
 
@@ -276,6 +336,29 @@ describe("FlowRunReadService", () => {
     await expect(
       reads.itemLabelOf({ sessionId: "0190a3c2-7b1e-7c00-9000-0000000000ff" }),
     ).resolves.toBeNull();
+  });
+
+  it("gives the folder of each variant of a task once, not chosen yet while the run plays", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+
+    await vi.waitFor(async () => {
+      await expect(reads.variantFolders(TASK_ID)).resolves.toEqual(
+        ["careful", "terse"].map((slug) => ({
+          dir: `.verdikt/runs/r1/try/${slug}`,
+          kept: null,
+          over: false,
+        })),
+      );
+    });
+    await expect(
+      reads.variantFolders("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+    ).resolves.toEqual([]);
   });
 
   it("names the variant a step of a child run plays in", async () => {
@@ -323,6 +406,7 @@ describe("FlowRunReadService", () => {
       { name: "inner", text: "steps:\n  - ask: Which reviewer?\n" },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

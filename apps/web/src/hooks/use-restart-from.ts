@@ -1,9 +1,8 @@
 import type { RestartRunInput } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
 
 import { useRestartRun } from "~/api/flow.mutations";
+import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notifyFailure } from "~/lib/notify";
-import { stepLink } from "~/lib/step-link";
 
 export type RestartFrom = {
   restarting: boolean;
@@ -12,10 +11,11 @@ export type RestartFrom = {
 
 export function useRestartFrom(taskId: string): RestartFrom {
   const restartRun = useRestartRun();
-  const navigate = useNavigate();
+  const goOnFromHere = useGoOnFromHere();
   return {
     restarting: restartRun.isPending,
     restart: (input, onRestarted) => {
+      const goOnTo = goOnFromHere(taskId);
       restartRun.mutate(input, {
         onSuccess: ({ target }) => {
           if (target === null) {
@@ -23,7 +23,7 @@ export function useRestartFrom(taskId: string): RestartFrom {
             return;
           }
           onRestarted();
-          void navigate(stepLink(taskId, target));
+          goOnTo(target);
         },
         onError: (error) => {
           notifyFailure(error, "FLOW.RUN_NOT_RESTARTED");

@@ -1,22 +1,19 @@
 import type { ServerConnection, SyncStatus } from "@repo/sdk";
 
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
+import { useExportRunning } from "~/api/export.mutations";
 import { useServer } from "~/api/server.queries";
-import { useStorageStatus } from "~/api/storage-status.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
-import { ExportButton } from "~/components/export-button";
 import {
   SidebarFooter,
   type SidebarFooterStatus,
 } from "~/features/sidebar/components/sidebar-footer";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
-import { useExport } from "~/hooks/use-export";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
-import { readsInsights } from "~/lib/insights-access";
 import { askProblemReport } from "~/lib/problem-report-ask";
 
 type ConnectedFooterProps = {
@@ -65,24 +62,13 @@ export function SidebarFooterContainer() {
 }
 
 function SoloFooter() {
-  const work = useExport();
+  const exporting = useExportRunning();
   return (
-    <SidebarFooter
-      mode="solo"
-      onReport={reportFrom}
-      action={
-        <ExportButton
-          placement="footer"
-          pending={work.pending}
-          onExport={work.run}
-        />
-      }
-    />
+    <SidebarFooter mode="solo" onReport={reportFrom} exporting={exporting} />
   );
 }
 
 function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
-  const storage = useStorageStatus(space.current);
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
   const status = useSyncStatus(footerStatus).data ?? null;
@@ -110,8 +96,6 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
               orgId: shown.orgId,
               name: shown.organisation.name,
               server: shown.server.host,
-              readsInsights: readsInsights(shown),
-              storageAlert: storage?.runningOut === true,
               status: shownStatus,
             }
       }

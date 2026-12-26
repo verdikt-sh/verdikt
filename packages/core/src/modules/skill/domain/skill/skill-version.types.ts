@@ -35,8 +35,12 @@ export type SkillFolderRead =
 
 export type SkillShelf =
   | { level: "personal" }
-  | { level: "organisation" }
-  | { level: "project"; root: string; commit: string | null };
+  | {
+      level: "project";
+      root: string;
+      commit: string | null;
+      only: ReadonlySet<string> | null;
+    };
 
 export interface SkillVersion {
   skill: string;

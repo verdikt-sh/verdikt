@@ -15,13 +15,16 @@ import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import { TerminalPreloadContainer } from "~/features/terminal/terminal-preload.container";
+import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
+  branchListQuery,
   claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
+  launchScriptQuery,
   preferencesQuery,
   repoListQuery,
   skillListQuery,
@@ -33,6 +36,7 @@ import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
+import { startAskOf, startRefOf } from "~/lib/start-ask";
 import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
 
 function paramOf(params: object, name: string): string | null {
@@ -45,6 +49,7 @@ function AppLayout() {
     select: (matches) => matches.at(-1)?.staticData,
   });
   useRememberLastPlace();
+  useRememberAppScreen();
 
   return (
     <>
@@ -116,8 +121,19 @@ export const Route = createFileRoute("/_app")({
         return repo === null
           ? null
           : Promise.all([
-              context.queryClient.query(skillListQuery(repo.id)),
-              context.queryClient.query(flowListQuery(repo.id)),
+              context.queryClient.query(branchListQuery(repo.id)),
+              context.queryClient.query(
+                skillListQuery(repo.id, startAskOf(repo)),
+              ),
+              context.queryClient.query(
+                flowListQuery(repo.id, startAskOf(repo)),
+              ),
+              context.queryClient.query(
+                launchScriptQuery({
+                  repoId: repo.id,
+                  startRef: startRefOf(repo),
+                }),
+              ),
             ]);
       })
       .catch(() => null);

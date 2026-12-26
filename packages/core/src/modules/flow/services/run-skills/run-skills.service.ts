@@ -82,10 +82,14 @@ export class RunSkillsService
 
   public async pluginOf(
     run: FlowRunAggregate,
+    skill: string,
   ): Promise<FrozenSkillsPlugin | null> {
     const versions = run.snapshot.skillVersions;
-    if (versions.length === 0 || run.isOver()) {
+    if (run.isOver()) {
       return null;
+    }
+    if (versions.length === 0) {
+      return this.skills.keptPlugin(skill);
     }
     this.opened.set(run.id, run.taskId);
     return this.skills.openVersions({ id: run.id, skills: versions });
@@ -95,7 +99,7 @@ export class RunSkillsService
     run: FlowRunAggregate,
     skill: string,
   ): Promise<string | null> {
-    const plugin = await this.pluginOf(run);
+    const plugin = await this.pluginOf(run, skill);
     return plugin === null ? null : this.skills.versionFile(plugin, skill);
   }
 

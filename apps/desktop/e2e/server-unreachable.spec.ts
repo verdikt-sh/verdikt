@@ -8,6 +8,7 @@ import {
   connectedApp,
   openApp,
   openOrganization,
+  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -47,8 +48,7 @@ function deviceRow(page: Page, text: string): Locator {
 }
 
 function serverRow(page: Page): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
+  return organizationCard(page)
     .locator("> div")
     .filter({ has: page.getByText("Server", { exact: true }) });
 }
@@ -290,7 +290,7 @@ test("a session the server revoked brings the app back to solo, with a notice, a
         "Verdikt is in solo mode. Your work is on this device.",
       );
       await expect(
-        sidebar(page).locator("footer").getByText("Only copy is local"),
+        sidebar(page).locator("footer").getByText("Local only"),
       ).toBeVisible();
       await expect(
         sidebar(page).locator("footer").getByText("Northwind"),
@@ -309,7 +309,7 @@ test("a session the server revoked brings the app back to solo, with a notice, a
     async (app) => {
       const page = await openApp(app, "light");
       await expect(
-        sidebar(page).locator("footer").getByText("Only copy is local"),
+        sidebar(page).locator("footer").getByText("Local only"),
       ).toBeVisible();
       await openOrganization(app, page);
       await expect(page.getByRole("button", { name: "Connect" })).toBeVisible();

@@ -1,15 +1,15 @@
 import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
+import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
-import { LongText } from "~/features/flows/components/long-text";
 import { StepTestButton } from "~/features/flows/components/step-test";
 import { STEP_KINDS, stepNameOf } from "~/lib/flow-step";
 import { stepSettingsOf } from "~/lib/step-settings";
 
 type StepCardProps = {
-  test: { open: boolean; onToggle: () => void };
+  test: { open: boolean; onToggle: () => void } | null;
   index: number;
   step: FlowStep;
   defaults: FlowDefaults;
@@ -44,7 +44,7 @@ export function StepCard({
             </>
           )}
           <Badge variant="tag">{STEP_KINDS[step.kind]}</Badge>
-          {step.kind === "script" && (
+          {step.kind === "script" && test !== null && (
             <StepTestButton
               stepId={step.id}
               open={test.open}

@@ -19,8 +19,9 @@ import { Route as AppArchivedRouteImport } from './routes/_app/archived'
 import { Route as AppInsightsRouteImport } from './routes/_app/insights'
 import { Route as AppNewTaskRouteImport } from './routes/_app/new-task'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
-import { Route as SettingsEditorRouteImport } from './routes/settings/editor'
+import { Route as SettingsOpenInRouteImport } from './routes/settings/open-in'
 import { Route as AppBoardIndexRouteImport } from './routes/_app/board/index'
 import { Route as AppFlowsIndexRouteImport } from './routes/_app/flows/index'
 import { Route as AppFlowsFlowIdRouteImport } from './routes/_app/flows/$flowId'
@@ -35,20 +36,16 @@ import { Route as AppTasksTaskIdRunsRunIdStepsSeqRouteImport } from './routes/_a
 
 const FirstLaunchLazyRouteImport = createFileRoute('/first-launch')()
 const JoinLazyRouteImport = createFileRoute('/join')()
-const SettingsAboutLazyRouteImport = createFileRoute('/settings/about')()
 const SettingsAppearanceLazyRouteImport = createFileRoute(
   '/settings/appearance',
 )()
-const SettingsClaudeCodeLazyRouteImport = createFileRoute(
-  '/settings/claude-code',
-)()
+const SettingsGeneralLazyRouteImport = createFileRoute('/settings/general')()
 const SettingsNotificationsLazyRouteImport = createFileRoute(
   '/settings/notifications',
 )()
 const SettingsOrganizationLazyRouteImport = createFileRoute(
   '/settings/organization',
 )()
-const SettingsReportsLazyRouteImport = createFileRoute('/settings/reports')()
 const SettingsScriptsLazyRouteImport = createFileRoute('/settings/scripts')()
 const SettingsSecretsLazyRouteImport = createFileRoute('/settings/secrets')()
 const SettingsShortcutsLazyRouteImport = createFileRoute(
@@ -107,13 +104,11 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsAboutLazyRoute = SettingsAboutLazyRouteImport.update({
-  id: '/about',
-  path: '/about',
+const SettingsSectionRoute = SettingsSectionRouteImport.update({
+  id: '/$section',
+  path: '/$section',
   getParentRoute: () => SettingsRoute,
-} as any).lazy(() =>
-  import('./routes/settings/about.lazy').then((d) => d.Route),
-)
+} as any)
 const SettingsAgentsRoute = SettingsAgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
@@ -128,19 +123,12 @@ const SettingsAppearanceLazyRoute = SettingsAppearanceLazyRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings/appearance.lazy').then((d) => d.Route),
 )
-const SettingsClaudeCodeLazyRoute = SettingsClaudeCodeLazyRouteImport.update({
-  id: '/claude-code',
-  path: '/claude-code',
+const SettingsGeneralLazyRoute = SettingsGeneralLazyRouteImport.update({
+  id: '/general',
+  path: '/general',
   getParentRoute: () => SettingsRoute,
 } as any).lazy(() =>
-  import('./routes/settings/claude-code.lazy').then((d) => d.Route),
-)
-const SettingsEditorRoute = SettingsEditorRouteImport.update({
-  id: '/editor',
-  path: '/editor',
-  getParentRoute: () => SettingsRoute,
-} as any).lazy(() =>
-  import('./routes/settings/editor.lazy').then((d) => d.Route),
+  import('./routes/settings/general.lazy').then((d) => d.Route),
 )
 const SettingsNotificationsLazyRoute =
   SettingsNotificationsLazyRouteImport.update({
@@ -150,6 +138,13 @@ const SettingsNotificationsLazyRoute =
   } as any).lazy(() =>
     import('./routes/settings/notifications.lazy').then((d) => d.Route),
   )
+const SettingsOpenInRoute = SettingsOpenInRouteImport.update({
+  id: '/open-in',
+  path: '/open-in',
+  getParentRoute: () => SettingsRoute,
+} as any).lazy(() =>
+  import('./routes/settings/open-in.lazy').then((d) => d.Route),
+)
 const SettingsOrganizationLazyRoute =
   SettingsOrganizationLazyRouteImport.update({
     id: '/organization',
@@ -158,13 +153,6 @@ const SettingsOrganizationLazyRoute =
   } as any).lazy(() =>
     import('./routes/settings/organization.lazy').then((d) => d.Route),
   )
-const SettingsReportsLazyRoute = SettingsReportsLazyRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => SettingsRoute,
-} as any).lazy(() =>
-  import('./routes/settings/reports.lazy').then((d) => d.Route),
-)
 const SettingsScriptsLazyRoute = SettingsScriptsLazyRouteImport.update({
   id: '/scripts',
   path: '/scripts',
@@ -288,14 +276,13 @@ export interface FileRoutesByFullPath {
   '/archived': typeof AppArchivedRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
+  '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
-  '/settings/editor': typeof SettingsEditorRoute
-  '/settings/about': typeof SettingsAboutLazyRoute
+  '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
-  '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
+  '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
-  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
@@ -320,14 +307,13 @@ export interface FileRoutesByTo {
   '/archived': typeof AppArchivedRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
+  '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
-  '/settings/editor': typeof SettingsEditorRoute
-  '/settings/about': typeof SettingsAboutLazyRoute
+  '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
-  '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
+  '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
-  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
@@ -356,14 +342,13 @@ export interface FileRoutesById {
   '/_app/archived': typeof AppArchivedRoute
   '/_app/insights': typeof AppInsightsRoute
   '/_app/new-task': typeof AppNewTaskRoute
+  '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
-  '/settings/editor': typeof SettingsEditorRoute
-  '/settings/about': typeof SettingsAboutLazyRoute
+  '/settings/open-in': typeof SettingsOpenInRoute
   '/settings/appearance': typeof SettingsAppearanceLazyRoute
-  '/settings/claude-code': typeof SettingsClaudeCodeLazyRoute
+  '/settings/general': typeof SettingsGeneralLazyRoute
   '/settings/notifications': typeof SettingsNotificationsLazyRoute
   '/settings/organization': typeof SettingsOrganizationLazyRoute
-  '/settings/reports': typeof SettingsReportsLazyRoute
   '/settings/scripts': typeof SettingsScriptsLazyRoute
   '/settings/secrets': typeof SettingsSecretsLazyRoute
   '/settings/shortcuts': typeof SettingsShortcutsLazyRoute
@@ -393,14 +378,13 @@ export interface FileRouteTypes {
     | '/archived'
     | '/insights'
     | '/new-task'
+    | '/settings/$section'
     | '/settings/agents'
-    | '/settings/editor'
-    | '/settings/about'
+    | '/settings/open-in'
     | '/settings/appearance'
-    | '/settings/claude-code'
+    | '/settings/general'
     | '/settings/notifications'
     | '/settings/organization'
-    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/secrets'
     | '/settings/shortcuts'
@@ -425,14 +409,13 @@ export interface FileRouteTypes {
     | '/archived'
     | '/insights'
     | '/new-task'
+    | '/settings/$section'
     | '/settings/agents'
-    | '/settings/editor'
-    | '/settings/about'
+    | '/settings/open-in'
     | '/settings/appearance'
-    | '/settings/claude-code'
+    | '/settings/general'
     | '/settings/notifications'
     | '/settings/organization'
-    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/secrets'
     | '/settings/shortcuts'
@@ -460,14 +443,13 @@ export interface FileRouteTypes {
     | '/_app/archived'
     | '/_app/insights'
     | '/_app/new-task'
+    | '/settings/$section'
     | '/settings/agents'
-    | '/settings/editor'
-    | '/settings/about'
+    | '/settings/open-in'
     | '/settings/appearance'
-    | '/settings/claude-code'
+    | '/settings/general'
     | '/settings/notifications'
     | '/settings/organization'
-    | '/settings/reports'
     | '/settings/scripts'
     | '/settings/secrets'
     | '/settings/shortcuts'
@@ -566,11 +548,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/about': {
-      id: '/settings/about'
-      path: '/about'
-      fullPath: '/settings/about'
-      preLoaderRoute: typeof SettingsAboutLazyRouteImport
+    '/settings/$section': {
+      id: '/settings/$section'
+      path: '/$section'
+      fullPath: '/settings/$section'
+      preLoaderRoute: typeof SettingsSectionRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/agents': {
@@ -587,18 +569,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAppearanceLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/claude-code': {
-      id: '/settings/claude-code'
-      path: '/claude-code'
-      fullPath: '/settings/claude-code'
-      preLoaderRoute: typeof SettingsClaudeCodeLazyRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/editor': {
-      id: '/settings/editor'
-      path: '/editor'
-      fullPath: '/settings/editor'
-      preLoaderRoute: typeof SettingsEditorRouteImport
+    '/settings/general': {
+      id: '/settings/general'
+      path: '/general'
+      fullPath: '/settings/general'
+      preLoaderRoute: typeof SettingsGeneralLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/notifications': {
@@ -608,18 +583,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsNotificationsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/open-in': {
+      id: '/settings/open-in'
+      path: '/open-in'
+      fullPath: '/settings/open-in'
+      preLoaderRoute: typeof SettingsOpenInRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/organization': {
       id: '/settings/organization'
       path: '/organization'
       fullPath: '/settings/organization'
       preLoaderRoute: typeof SettingsOrganizationLazyRouteImport
-      parentRoute: typeof SettingsRoute
-    }
-    '/settings/reports': {
-      id: '/settings/reports'
-      path: '/reports'
-      fullPath: '/settings/reports'
-      preLoaderRoute: typeof SettingsReportsLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/scripts': {
@@ -771,14 +746,13 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface SettingsRouteChildren {
+  SettingsSectionRoute: typeof SettingsSectionRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
-  SettingsEditorRoute: typeof SettingsEditorRoute
-  SettingsAboutLazyRoute: typeof SettingsAboutLazyRoute
+  SettingsOpenInRoute: typeof SettingsOpenInRoute
   SettingsAppearanceLazyRoute: typeof SettingsAppearanceLazyRoute
-  SettingsClaudeCodeLazyRoute: typeof SettingsClaudeCodeLazyRoute
+  SettingsGeneralLazyRoute: typeof SettingsGeneralLazyRoute
   SettingsNotificationsLazyRoute: typeof SettingsNotificationsLazyRoute
   SettingsOrganizationLazyRoute: typeof SettingsOrganizationLazyRoute
-  SettingsReportsLazyRoute: typeof SettingsReportsLazyRoute
   SettingsScriptsLazyRoute: typeof SettingsScriptsLazyRoute
   SettingsSecretsLazyRoute: typeof SettingsSecretsLazyRoute
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
@@ -787,14 +761,13 @@ interface SettingsRouteChildren {
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsSectionRoute: SettingsSectionRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
-  SettingsEditorRoute: SettingsEditorRoute,
-  SettingsAboutLazyRoute: SettingsAboutLazyRoute,
+  SettingsOpenInRoute: SettingsOpenInRoute,
   SettingsAppearanceLazyRoute: SettingsAppearanceLazyRoute,
-  SettingsClaudeCodeLazyRoute: SettingsClaudeCodeLazyRoute,
+  SettingsGeneralLazyRoute: SettingsGeneralLazyRoute,
   SettingsNotificationsLazyRoute: SettingsNotificationsLazyRoute,
   SettingsOrganizationLazyRoute: SettingsOrganizationLazyRoute,
-  SettingsReportsLazyRoute: SettingsReportsLazyRoute,
   SettingsScriptsLazyRoute: SettingsScriptsLazyRoute,
   SettingsSecretsLazyRoute: SettingsSecretsLazyRoute,
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,

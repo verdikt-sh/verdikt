@@ -1,21 +1,29 @@
 import type { Preferences } from "@repo/sdk";
 import { THEMES } from "@repo/sdk/themes";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { usePickTheme, useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
-import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
-import { ModeChoice } from "~/features/settings/components/mode-choice";
+import { Page, PageHeader } from "~/components/app-shell/page";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { SettingChoice } from "~/features/settings/components/setting-line";
 import { ThemeSample } from "~/features/settings/components/theme-sample";
 import type { Theme } from "~/features/settings/components/theme-scope";
 import { ThemeTiles } from "~/features/settings/components/theme-tiles";
+import { APPEARANCE_SETTINGS } from "~/features/settings/lib/appearance-settings";
 import { usePageTheme } from "~/hooks/use-page-theme";
 import { notifySaveRefused } from "~/lib/notify";
 
 const SECTIONS = {
-  light: { mode: "light", title: "Light theme" },
-  dark: { mode: "dark", title: "Dark theme" },
+  light: { mode: "light", setting: APPEARANCE_SETTINGS["light-theme"] },
+  dark: { mode: "dark", setting: APPEARANCE_SETTINGS["dark-theme"] },
 } as const;
+
+const MODES = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+] as const;
 
 function usedIn(preferences: Preferences, mode: Theme["mode"]) {
   if (preferences.theme !== "system" && preferences.theme !== mode) {
@@ -25,7 +33,6 @@ function usedIn(preferences: Preferences, mode: Theme["mode"]) {
 }
 
 export function AppearanceContainer() {
-  const modeId = useId();
   const preferences = usePreferences().data;
   const save = useSavePreference(notifySaveRefused);
   const pickTheme = usePickTheme(notifySaveRefused);
@@ -52,40 +59,32 @@ export function AppearanceContainer() {
       >
         <ThemeSample theme={previewed ?? shown} />
       </div>
-      <div className="[@media(min-height:40rem)]:[&_button]:scroll-mt-72">
-        <div className="mb-9 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y py-2">
-          <div className="min-w-0">
-            <div id={modeId} className="text-item">
-              Mode
-            </div>
-            <div className="mt-0.5 text-item-detail-muted">
-              System follows your computer&apos;s light or dark setting.
-            </div>
-          </div>
-          <ModeChoice
-            mode={preferences.theme}
-            labelledBy={modeId}
-            onChange={(value) => {
+      <div className="[@media(min-height:40rem)]:[&_:is(button,[data-setting])]:scroll-mt-72">
+        <div className="mb-9 border-y">
+          <SettingChoice
+            setting={APPEARANCE_SETTINGS.mode}
+            detail="System follows your computer's light or dark setting."
+            value={preferences.theme}
+            options={MODES}
+            onValueChange={(value) => {
               save({ name: "theme", value });
             }}
           />
         </div>
-        <div className="space-y-9">
-          {sections.map(({ mode, title }) => (
-            <PageSection key={mode} title={title} titleRole="group">
-              <div className="border-t pt-4">
-                <ThemeTiles
-                  mode={mode}
-                  used={usedIn(preferences, mode)}
-                  onPick={({ id }) => {
-                    pickTheme({ theme: id });
-                  }}
-                  onPreview={setPreviewed}
-                />
-              </div>
-            </PageSection>
-          ))}
-        </div>
+        {sections.map(({ mode, setting }) => (
+          <SettingGroup key={mode} setting={setting}>
+            <div className="pt-4">
+              <ThemeTiles
+                mode={mode}
+                used={usedIn(preferences, mode)}
+                onPick={({ id }) => {
+                  pickTheme({ theme: id });
+                }}
+                onPreview={setPreviewed}
+              />
+            </div>
+          </SettingGroup>
+        ))}
       </div>
     </Page>
   );

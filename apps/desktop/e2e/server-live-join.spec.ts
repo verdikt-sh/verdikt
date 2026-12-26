@@ -17,6 +17,7 @@ import {
   joinScreen,
   openApp,
   openOrganization,
+  organizationCard,
 } from "./server-screen.js";
 
 const OWNER = { email: "marie@northwind.dev", password: "owner-password-1" };
@@ -55,7 +56,7 @@ test("the first admin's link opens Join, and the owner who creates a password is
 
       await expect(heading(page)).toBeVisible();
       await openOrganization(app, page);
-      const card = page.getByLabel("Organization", { exact: true });
+      const card = organizationCard(page);
       await expect(card).toContainText(OWNER.email);
       await expect(card).toContainText("Owner");
     });
@@ -95,7 +96,7 @@ test("the first admin's link pasted in Set up a new organization opens Join, and
 
       await expect(heading(page)).toBeVisible();
       await openOrganization(app, page);
-      const card = page.getByLabel("Organization", { exact: true });
+      const card = organizationCard(page);
       await expect(card).toContainText(OWNER.email);
       await expect(card).toContainText("Owner");
       await expect(
@@ -163,7 +164,7 @@ test("an invitation starts a second app on Join, connects the member, and works 
 
         await expect(heading(page)).toBeVisible();
         await openOrganization(app, page);
-        const card = page.getByLabel("Organization", { exact: true });
+        const card = organizationCard(page);
         await expect(card).toContainText(MEMBER.email);
         await expect(card).toContainText("Member");
 

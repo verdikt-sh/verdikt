@@ -8,6 +8,7 @@ import {
   newFlowLevelSchema,
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
+import { startRefSchema } from "./repo.contract.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,
@@ -134,6 +135,7 @@ export const createTaskInputSchema = z.object({
   inputs: filledInputsSchema,
   from: launchFromSchema,
   repoId: z.uuid(),
+  startRef: startRefSchema,
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });
 
@@ -241,6 +243,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "flow-not-back",
   "interrupted",
   "unknown",
 ]);

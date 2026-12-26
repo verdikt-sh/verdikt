@@ -357,13 +357,7 @@ function PersonalOrganization({ setUp }: { setUp: ReactNode }) {
         description="Verdikt works without a server. Connect to your organization's to share documents and see your team's work."
       />
       <OnlyCopyNotice
-        action={
-          <ExportButton
-            placement="notice"
-            pending={work.pending}
-            onExport={work.run}
-          />
-        }
+        action={<ExportButton pending={work.pending} onExport={work.run} />}
       />
       <div className="mt-8">
         <ConnectContainer />

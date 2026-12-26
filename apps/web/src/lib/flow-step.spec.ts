@@ -35,6 +35,19 @@ it("names a skill step by its command before and during a run, though its flow g
   ).toBe("/plan");
 });
 
+it("says a step whose skill an input picks runs the skill you pick", () => {
+  const step = {
+    kind: "skill",
+    id: "run",
+    skill: "${{ inputs.skill }}",
+  } as const;
+
+  expect(stepNameOf(step)).toBe("Skill you pick");
+  expect(stepNameOf({ ...step, skill: "${{ foreach.skill }}" })).toBe(
+    "/${{ foreach.skill }}",
+  );
+});
+
 it("shows what a prompt takes in place of its references", () => {
   expect(
     withShownReferences("${{ inputs.goal }} on ${{ inputs.branch }}"),

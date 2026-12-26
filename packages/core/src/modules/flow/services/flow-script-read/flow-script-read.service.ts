@@ -24,7 +24,7 @@ import { TrustService } from "@repo/core/modules/trust/trust.service";
 
 export interface FrozenScriptInput {
   flow: Flow;
-  origin: Pick<FlowOrigin, "source" | "dir">;
+  origin: Pick<FlowOrigin, "source" | "dir" | "commit">;
   path: string;
 }
 
@@ -36,12 +36,14 @@ export interface FrozenScripts {
   scripts: Map<string, FrozenScript>;
   unread: UnreadScript[];
   brought: BroughtScript[];
+  keepsTaskChange: boolean;
 }
 
 interface ProjectScriptRead {
   script: FrozenScript;
   unread: UnreadScript | null;
   isBrought: boolean;
+  keepsTaskChange: boolean;
 }
 
 @Injectable()
@@ -64,16 +66,23 @@ export class FlowScriptReadService {
       scripts: new Map(),
       unread: [],
       brought: [],
+      keepsTaskChange: false,
     };
     const reads = await Promise.all(
       this.copies.scriptsRunBy(definition, ref.level).map(async (path) => {
         const at = { flow, origin, path };
         return ref.level !== "project" || copied.has(path)
-          ? { script: await this.one(at), unread: null, isBrought: false }
+          ? {
+              script: await this.one(at),
+              unread: null,
+              isBrought: false,
+              keepsTaskChange: false,
+            }
           : await this.inProject(at, task);
       }),
     );
-    for (const { script, unread, isBrought } of reads) {
+    for (const { script, unread, isBrought, keepsTaskChange } of reads) {
+      found.keepsTaskChange ||= keepsTaskChange;
       const { path, fingerprint } = script;
       found.scripts.set(path, script);
       if (unread !== null) {
@@ -93,33 +102,42 @@ export class FlowScriptReadService {
     const { path, origin } = at;
     if (task === null) {
       const isBrought = origin.source?.kind === "working-tree";
-      return { script: await this.one(at), unread: null, isBrought };
+      return {
+        script: await this.one(at),
+        unread: null,
+        isBrought,
+        keepsTaskChange: false,
+      };
     }
     const there = await this.textIn(task.worktree, path);
     if (there.kind !== "file") {
       const missing = there.kind === "missing";
+      if (origin.commit === null && origin.dir === task.worktree) {
+        return {
+          script: this.frozenAs(at, ""),
+          unread: { path, missing },
+          isBrought: false,
+          keepsTaskChange: false,
+        };
+      }
       const isBrought = missing && task.ownsWorktree;
       return {
         script: await this.one(at),
         unread: isBrought ? null : { path, missing },
         isBrought,
+        keepsTaskChange: false,
       };
     }
     const held = this.frozenAs(at, there.content);
-    const script = (await this.newer(at, { held, task })) ?? held;
-    return { script, unread: null, isBrought: script !== held };
-  }
-
-  private async newer(
-    at: FrozenScriptInput,
-    { held, task }: { held: FrozenScript; task: TaskScripts },
-  ): Promise<FrozenScript | null> {
-    const bytes = await this.bytesOf(at.origin, at.path);
-    const content = bytes === null ? null : strictUtf8(bytes);
-    if (content === null || content === held.content) {
-      return null;
-    }
-    return (await task.isUntouched(held)) ? this.frozenAs(at, content) : null;
+    const content = this.readable(await this.bytesOf(origin, path));
+    const differs = content !== null && content !== held.content;
+    const isBrought = differs && (await task.isUntouched(held));
+    return {
+      script: isBrought ? this.frozenAs(at, content) : held,
+      unread: null,
+      isBrought,
+      keepsTaskChange: differs && !isBrought,
+    };
   }
 
   public async one(input: FrozenScriptInput): Promise<FrozenScript> {
@@ -168,13 +186,13 @@ export class FlowScriptReadService {
   }
 
   private async bytesOf(
-    { source, dir }: FrozenScriptInput["origin"],
+    { dir, commit }: FrozenScriptInput["origin"],
     path: string,
   ): Promise<Uint8Array | null> {
-    if (source?.kind === "base") {
+    if (commit !== null) {
       const blob = await this.repos.baseFile({
         root: dir,
-        commit: source.commit,
+        commit,
         path,
         maxBytes: SCRIPT_MAX_BYTES,
       });

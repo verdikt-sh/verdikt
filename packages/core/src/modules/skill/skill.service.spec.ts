@@ -2,14 +2,11 @@ import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exce
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import {
-  PLUGIN_CLONE,
-  PLUGIN_REPOSITORY,
-} from "@repo/core/test-utils/organisation-plugin-testing";
-import {
   bootSkills,
   enableClaudePlugins,
   IN_MEMORY_HOME,
   installClaudePlugins,
+  keepPlugin,
   SKILL_BED_ROOT,
   type SkillBed,
 } from "@repo/core/test-utils/skill-testing";
@@ -36,9 +33,37 @@ describe("SkillService", () => {
 
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([
-      { name: "deploy", description: "Ship it." },
-      { name: "tdd", description: "Personal TDD." },
+    ).resolves.toEqual({
+      skills: [
+        { name: "deploy", description: "Ship it.", level: "project" },
+        { name: "tdd", description: "Personal TDD.", level: "personal" },
+      ],
+      outranked: [
+        { name: "tdd", description: "Project TDD.", level: "project" },
+      ],
+    });
+  });
+
+  it("lists the repo's skills first, then the personal ones, each by name", async () => {
+    bed = await bootSkills();
+    bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
+      { folder: "ship", text: "" },
+      { folder: "review", text: "" },
+    ]);
+    bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
+      { folder: "tdd", text: "" },
+      { folder: "ask", text: "" },
+    ]);
+
+    const { skills: listed } = await bed.module
+      .get(SkillService)
+      .list(bed.repoId);
+
+    expect(listed.map(({ name }) => name)).toEqual([
+      "review",
+      "ship",
+      "ask",
+      "tdd",
     ]);
   });
 
@@ -53,36 +78,9 @@ describe("SkillService", () => {
 
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([{ name: "research", description: null }]);
-  });
-
-  it("lists the skills of the organisation plugin under its namespace", async () => {
-    bed = await bootSkills({ plugin: { namespace: "northwind" } });
-    bed.disk.put(`${PLUGIN_CLONE}/skills`, [
-      { folder: "review", text: "Review like Northwind.\n" },
-    ]);
-    bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
-      { folder: "review", text: "Project review.\n" },
-    ]);
-
-    await expect(
-      bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([
-      { name: "northwind:review", description: "Review like Northwind." },
-      { name: "review", description: "Project review." },
-    ]);
-  });
-
-  it("gives the organisation plugin's skills alone", async () => {
-    bed = await bootSkills({ plugin: { namespace: "northwind" } });
-    bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
-    bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
-      { folder: "tdd", text: "" },
-    ]);
-
-    await expect(bed.module.get(SkillService).organisation()).resolves.toEqual([
-      { name: "northwind:review", description: null },
-    ]);
+    ).resolves.toMatchObject({
+      skills: [{ name: "research", description: null, level: "personal" }],
+    });
   });
 
   it("gives the personal skills alone, and one skill per name among several lists, by name", async () => {
@@ -97,7 +95,9 @@ describe("SkillService", () => {
 
     const personal = await skills.personal();
 
-    expect(personal).toEqual([{ name: "tdd", description: "Personal TDD." }]);
+    expect(personal).toEqual([
+      { name: "tdd", description: "Personal TDD.", level: "personal" },
+    ]);
     expect(
       skills.unique([
         { name: "tdd", description: "Project TDD." },
@@ -106,17 +106,8 @@ describe("SkillService", () => {
       ]),
     ).toEqual([
       { name: "deploy", description: null },
-      { name: "tdd", description: "Personal TDD." },
+      { name: "tdd", description: "Personal TDD.", level: "personal" },
     ]);
-  });
-
-  it("lists no organisation skill while the plugin is not cloned", async () => {
-    bed = await bootSkills();
-    bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
-
-    await expect(
-      bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([]);
   });
 
   describe("the file of a skill called by name", () => {
@@ -147,15 +138,6 @@ describe("SkillService", () => {
       ).resolves.toBe(`${IN_MEMORY_HOME}/.claude/skills/tdd/SKILL.md`);
     });
 
-    it("finds an organisation skill under the plugin's namespace", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
-      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
-
-      await expect(
-        bed.module.get(SkillService).fileOf("northwind:review", null),
-      ).resolves.toBe(`${PLUGIN_CLONE}/skills/review/SKILL.md`);
-    });
-
     it("finds no file for a skill it does not know, nor for a project skill without a worktree", async () => {
       bed = await bootSkills();
       bed.disk.put(`${WORK_TREE}/.claude/skills`, [
@@ -168,16 +150,17 @@ describe("SkillService", () => {
     });
   });
 
-  describe("a skill that left with the organisation plugin", () => {
+  describe("a skill an older run calls that is no longer here", () => {
     const WORK_TREE = "/worktrees/fix-login";
+    const CLONE = "/data/organisation-plugins/northwind/agent-skills";
     const MIGRATE = [
       { folder: "migrate", text: "---\nname: db:migrate\n---\nMigrate.\n" },
     ];
 
-    function leavingOf(name: string) {
+    function hasLeft(name: string): Promise<boolean> {
       return bed.module
         .get(SkillService)
-        .leavingOf(name, { path: WORK_TREE, repoId: bed.repoId });
+        .hasLeft(name, { path: WORK_TREE, repoId: bed.repoId });
     }
 
     it.each([
@@ -188,7 +171,7 @@ describe("SkillService", () => {
       bed = await bootSkills();
       bed.disk.put(folder, MIGRATE);
 
-      await expect(leavingOf("db:migrate")).resolves.toBeNull();
+      await expect(hasLeft("db:migrate")).resolves.toBe(false);
     });
 
     it("is none of a plugin the user installed in Claude Code", async () => {
@@ -198,29 +181,39 @@ describe("SkillService", () => {
           {
             key: "tools@local",
             name: "tools",
-            githubRepository: null,
             skills: ["lint"],
           },
         ],
       });
 
-      await expect(leavingOf("tools:lint")).resolves.toBeNull();
-      await expect(leavingOf("tools:gone")).resolves.toBe("plugin");
+      await expect(hasLeft("tools:lint")).resolves.toBe(false);
+      await expect(hasLeft("tools:gone")).resolves.toBe(true);
     });
 
-    it("tells a plugin gone from a plugin that no longer has the skill", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
-      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+    it("is none the plugin folder an earlier Verdikt left on the device still holds", async () => {
+      bed = await bootSkills();
+      keepPlugin(bed.module, { namespace: "northwind", folder: CLONE });
+      bed.disk.put(`${CLONE}/skills`, [
+        { folder: "code-review", text: "---\nname: review\n---\nReview.\n" },
+      ]);
+      const skills = bed.module.get(SkillService);
 
-      await expect(leavingOf("northwind:review")).resolves.toBeNull();
-      await expect(leavingOf("northwind:gone")).resolves.toBe("skill");
-      await expect(leavingOf("eastwind:review")).resolves.toBe("plugin");
+      await expect(hasLeft("northwind:review")).resolves.toBe(false);
+      await expect(hasLeft("northwind:gone")).resolves.toBe(true);
+      await expect(hasLeft("eastwind:review")).resolves.toBe(true);
+      await expect(skills.fileOf("northwind:review", null)).resolves.toBe(
+        `${CLONE}/skills/code-review/SKILL.md`,
+      );
+      await expect(skills.list(bed.repoId)).resolves.toEqual({
+        skills: [],
+        outranked: [],
+      });
     });
 
     it("is never one whose name holds no colon", async () => {
       bed = await bootSkills();
 
-      await expect(leavingOf("review")).resolves.toBeNull();
+      await expect(hasLeft("review")).resolves.toBe(false);
     });
   });
 
@@ -268,9 +261,9 @@ describe("SkillService", () => {
         "docs/SKILL.md": "Elsewhere.\n",
       });
 
-      await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "deploy", description: "Ship it." },
-      ]);
+      await expect(skills.list(bed.repoId)).resolves.toMatchObject({
+        skills: [{ name: "deploy", description: "Ship it.", level: "project" }],
+      });
       await expect(skills.levelOf(bed.repoId, "deploy")).resolves.toBe(
         "project",
       );
@@ -282,15 +275,17 @@ describe("SkillService", () => {
     it("are those of the working tree when git cannot read the ref", async () => {
       const skills = await bootAtBase(null);
 
-      await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "draft", description: "On a branch." },
-      ]);
+      await expect(skills.list(bed.repoId)).resolves.toMatchObject({
+        skills: [
+          { name: "draft", description: "On a branch.", level: "project" },
+        ],
+      });
     });
   });
 
   describe("the level of a skill called by name", () => {
     it("tells a project skill, a personal one, which wins a shared name, and one it does not know", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed = await bootSkills();
       bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
         { folder: "deploy", text: "" },
         { folder: "tdd", text: "" },
@@ -310,39 +305,23 @@ describe("SkillService", () => {
       await expect(skills.levelOf(null, "deploy")).resolves.toBe("personal");
     });
 
-    it("gives a skill under the organisation plugin's namespace the organisation level, and another plugin's the personal one", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
-      const skills = bed.module.get(SkillService);
-
-      await expect(
-        skills.levelOf(bed.repoId, "northwind:review"),
-      ).resolves.toBe("organisation");
-      await expect(skills.levelOf(bed.repoId, "zp:okapi")).resolves.toBe(
-        "personal",
-      );
-    });
-
     it("reads the installed plugins and the ones the repo enables", async () => {
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
-      bed.disk.put(`${PLUGIN_CLONE}/skills`, [{ folder: "review", text: "" }]);
+      bed = await bootSkills();
       installClaudePlugins(bed.claudePlugins, {
         plugins: [
           {
             key: "nw-tools@northwind",
             name: "northwind-tools",
-            githubRepository: PLUGIN_REPOSITORY.toUpperCase(),
             skills: ["release"],
           },
           {
             key: "lab@local",
             name: "lab",
-            githubRepository: null,
             skills: ["probe", "review"],
           },
           {
             key: "zp@zoo",
             name: "zp",
-            githubRepository: "zoo/plugins",
             skills: ["okapi"],
           },
         ],
@@ -355,10 +334,7 @@ describe("SkillService", () => {
 
       await expect(
         skills.levelOf(bed.repoId, "northwind-tools:release"),
-      ).resolves.toBe("organisation");
-      await expect(skills.levelOf(bed.repoId, "release")).resolves.toBe(
-        "organisation",
-      );
+      ).resolves.toBe("personal");
       await expect(skills.levelOf(bed.repoId, "lab:probe")).resolves.toBe(
         "project",
       );
@@ -367,7 +343,7 @@ describe("SkillService", () => {
       );
       await expect(skills.levelOf(null, "probe")).resolves.toBe("personal");
       await expect(skills.levelOf(bed.repoId, "review")).resolves.toBe(
-        "personal",
+        "project",
       );
       await expect(skills.levelOf(bed.repoId, "okapi")).resolves.toBe(
         "personal",
@@ -376,7 +352,7 @@ describe("SkillService", () => {
 
     it("tells the level of a skill the user cannot invoke, which an agent may still call", async () => {
       const hidden = "---\nuser-invocable: false\n---\n";
-      bed = await bootSkills({ plugin: { namespace: "northwind" } });
+      bed = await bootSkills();
       bed.disk.put(`${SKILL_BED_ROOT}/.claude/skills`, [
         { folder: "conventions", text: hidden },
         { folder: "notes", text: "" },
@@ -384,10 +360,6 @@ describe("SkillService", () => {
       bed.disk.put(`${IN_MEMORY_HOME}/.claude/skills`, [
         { folder: "notes", text: hidden },
         { folder: "triage", text: hidden },
-      ]);
-      bed.disk.put(`${PLUGIN_CLONE}/skills`, [
-        { folder: "triage", text: "" },
-        { folder: "style", text: hidden },
       ]);
       const skills = bed.module.get(SkillService);
 
@@ -400,14 +372,10 @@ describe("SkillService", () => {
       await expect(skills.levelOf(bed.repoId, "triage")).resolves.toBe(
         "personal",
       );
-      await expect(skills.levelOf(bed.repoId, "style")).resolves.toBe(
-        "organisation",
-      );
     });
 
     it("reads the installed plugins under the folder CLAUDE_CONFIG_DIR names", async () => {
       bed = await bootSkills({
-        plugin: { namespace: "northwind" },
         launchEnv: { CLAUDE_CONFIG_DIR: "/elsewhere/claude" },
       });
       installClaudePlugins(bed.claudePlugins, {
@@ -416,23 +384,18 @@ describe("SkillService", () => {
           {
             key: "nw-tools@northwind",
             name: "northwind-tools",
-            githubRepository: PLUGIN_REPOSITORY,
             skills: ["release"],
           },
         ],
       });
+      enableClaudePlugins(bed.claudePlugins, {
+        repoRoot: SKILL_BED_ROOT,
+        keys: ["nw-tools@northwind"],
+      });
 
       await expect(
         bed.module.get(SkillService).levelOf(bed.repoId, "release"),
-      ).resolves.toBe("organisation");
-    });
-
-    it("gives every plugin skill the personal level while the organisation plugin is not cloned", async () => {
-      bed = await bootSkills();
-
-      await expect(
-        bed.module.get(SkillService).levelOf(bed.repoId, "northwind:review"),
-      ).resolves.toBe("personal");
+      ).resolves.toBe("project");
     });
   });
 

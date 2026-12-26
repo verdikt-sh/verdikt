@@ -31,6 +31,7 @@ import {
   openApp,
   openOrganization,
   openSpaceMenu,
+  organizationCard,
   sidebar,
 } from "./server-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
@@ -329,9 +330,7 @@ test.describe("against two real servers", () => {
             await catchSystemNotifications(app);
             await openOrganization(app, page);
             await connectTo(page, northwind, OWNER);
-            await expect(
-              page.getByRole("group", { name: "Organization" }),
-            ).toContainText(ORGANIZATION);
+            await expect(organizationCard(page)).toContainText(ORGANIZATION);
             await leaveSettings(page);
             await joinAnotherOrganization(page, contoso, {
               account: OWNER,

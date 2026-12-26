@@ -19,9 +19,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
   ) {}
 
   public async execute(query: ListFlowsQuery): Promise<ListFlowsResponseDto> {
-    const { flows, locals, deleted } = await this.flows.list(
-      query.props.repoId,
-    );
+    const { flows, locals, deleted } = await this.flows.list(query.props);
     return {
       flows: flows.map((flow) => {
         const { ref, definition, problem } = flow;

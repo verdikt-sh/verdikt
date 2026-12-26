@@ -2,8 +2,11 @@ import type { LaneToMerge } from "@repo/core/modules/flow/domain/flow-run/flow-r
 import type { VariantStep } from "@repo/core/modules/flow/domain/flow/variant.types";
 
 export type {
+  LaneConflict,
   LaneMergeOutcome,
+  MergedSide,
   MergeReport,
+  UnmarkedConflict,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 
 export class FlowMergeRequestedEvent {

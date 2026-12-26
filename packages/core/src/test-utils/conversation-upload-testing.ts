@@ -290,6 +290,7 @@ export async function bootUploads({
     const repoId = await repo;
     await commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId,

@@ -12,14 +12,17 @@ import {
   offersLocal,
   shortSourceOf,
 } from "~/lib/flow-launch-from";
+import { flowSearchOf } from "~/lib/flow-search";
+import type { StartAsk } from "~/lib/start-ask";
 
 type RunFromProps = {
   flow: FlowDetail;
   from: LaunchFrom;
+  start: StartAsk;
   onChange: (from: LaunchFrom) => void;
 };
 
-export function RunFrom({ flow, from, onChange }: RunFromProps) {
+export function RunFrom({ flow, from, start, onChange }: RunFromProps) {
   if (!offersLocal(flow) || flow.source === null || flow.local === null) {
     return null;
   }
@@ -64,6 +67,7 @@ export function RunFrom({ flow, from, onChange }: RunFromProps) {
         <Link
           to="/flows/$flowId"
           params={{ flowId: flow.id }}
+          search={flowSearchOf(start)}
           className="text-note-muted underline underline-offset-4 hover:text-foreground"
         >
           See what differs

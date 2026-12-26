@@ -59,13 +59,27 @@ export async function openOrganization(
   await expect(async () => {
     await leaveTheTerminal(page);
     await sendKeys(app, shortcut("settings").slice(0, 1));
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`, {
-      timeout: 1000,
-    });
+    await expect(page).toHaveURL(/\/settings\//u, { timeout: 1000 });
   }).toPass();
+  await openOrganizationSection(page);
+}
+
+async function openOrganizationSection(page: Page): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("group", { name: "Organization" })
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Organization",
   );
+}
+
+export function organizationCard(page: Page): Locator {
+  return page
+    .getByRole("region", { name: "Settings", exact: true })
+    .getByLabel("Organization", { exact: true });
 }
 
 export async function connect(
@@ -88,7 +102,7 @@ export async function connectedApp(
   const page = await openApp(app, theme);
   await openOrganization(app, page);
   await connect(page);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   return page;
 }
 
@@ -180,9 +194,18 @@ export async function openOrganizationFromFoot(
       ),
     )
     .toBe(false);
-  const menu = await openSpaceMenu(page, shown);
-  await menu.getByRole("menuitem", { name: "Organization settings" }).click();
-  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+  await expect(shownSpace(page, shown)).toBeVisible();
+  await sidebar(page)
+    .locator("footer")
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await openOrganizationSection(page);
+}
+
+export function insightsRow(page: Page): Locator {
+  return sidebar(page)
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /^Insights/u });
 }
 
 export async function publicScheme(app: ElectronApplication): Promise<string> {

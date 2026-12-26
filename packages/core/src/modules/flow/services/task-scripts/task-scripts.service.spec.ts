@@ -2,6 +2,7 @@ import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { stopRunOf } from "@repo/core/test-utils/flow-run-testing";
 import {
   addFlowSession,
   bootFlows,
@@ -59,6 +60,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
       from,
       inputs: null,
       choices: CHOICES,
+      startRef: null,
       taskId: null,
     };
     const { questions } = await bed.queries.execute(
@@ -68,6 +70,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
       new TrustFlowScriptsCommand({ start, questions }),
     );
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from,
       orgId: null,
@@ -177,6 +180,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
         scripts: { "scripts/ship.sh": content },
       });
       const launch = await bed.module.get(FlowService).expand({
+        startRef: null,
         repoId: bed.repoId,
         prompt: "/ship",
         choices: CHOICES,
@@ -216,6 +220,9 @@ describe("the scripts a flow brings into its task's worktree", () => {
   });
 
   async function stopped(): Promise<void> {
-    await bed.module.get(FlowService).stopRunsOf(TASK_ID);
+    const runs = await bed.module.get(FlowService).taskRuns([TASK_ID]);
+    for (const { runId } of runs) {
+      await stopRunOf(bed.module, runId);
+    }
   }
 });

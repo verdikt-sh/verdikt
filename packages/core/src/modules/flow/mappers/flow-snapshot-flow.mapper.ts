@@ -16,6 +16,7 @@ import {
   stepRouteSchema,
   variantStepSchema,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
+import { flowSourceSchema } from "@repo/core/modules/flow/mappers/flow-source.mapper";
 import { z } from "zod";
 
 const flowInputSchema: z.ZodType<FlowInput> = z.object({
@@ -60,16 +61,7 @@ function snapshotFlowStepSchemaOf<Step>(
         repoPath: z.string().nullable(),
         name: z.string(),
       }),
-      source: z
-        .discriminatedUnion("kind", [
-          z.object({
-            kind: z.literal("base"),
-            ref: z.string(),
-            commit: z.string(),
-          }),
-          z.object({ kind: z.literal("working-tree") }),
-        ])
-        .nullable(),
+      source: flowSourceSchema.nullable(),
       inputs: z.array(flowInputSchema),
       requires: z.array(z.string()),
       steps: z.array(frozenStepSchema),

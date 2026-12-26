@@ -6,6 +6,7 @@ import {
   nextStepOffered,
   rerunOffered,
   stepLabel,
+  sessionStepOf,
   stepSessionEntries,
   taskFlowEntries,
   taskRunOf,
@@ -242,7 +243,58 @@ describe("a task with a flow", () => {
     expect(
       stepSessionEntries({ run: taskRun(), step: review, flow: flowRun() })[0]
         ?.link?.search,
-    ).toMatchObject({ graph: true, graphStep: review.stepId });
+    ).toMatchObject({
+      graph: true,
+      graphStep: review.stepId,
+      run: taskRun().runId,
+    });
+  });
+
+  it("finds the step of a session in the run that played it, not only in the last one", () => {
+    const [step] = taskRun().steps;
+    if (step === undefined) throw new Error("no step");
+    const played = {
+      ...step,
+      target: { kind: "session" as const, sessionId: "played-before" },
+    };
+    const earlier = { ...taskRun(), runId: "earlier", steps: [played] };
+    const { taskId } = taskRun();
+    const runs = [earlier, taskRun()];
+
+    expect(sessionStepOf(runs, { taskId, sessionId: "played-before" })).toEqual(
+      { run: earlier, step: played },
+    );
+    expect(sessionStepOf(runs, { taskId, sessionId: "unknown" })).toBeNull();
+  });
+
+  it("answers the step that runs the sub-flow for a session played inside it", () => {
+    const { sub: _none, ...inner } = stepOf({
+      seq: 0,
+      stepId: "research",
+      target: { kind: "session", sessionId: "deep" },
+    });
+    const played: TaskRunStep = {
+      ...stepOf({
+        seq: 0,
+        stepId: "try",
+        target: { kind: "step", runId: "run-1", seq: 0 },
+      }),
+      sub: {
+        runId: "child",
+        flowName: "final",
+        status: "success",
+        stop: null,
+        paused: false,
+        stepIndex: 0,
+        stepCount: 1,
+        steps: [inner],
+      },
+    };
+    const run = taskRun({ steps: [played] });
+
+    expect(
+      sessionStepOf([run], { taskId: run.taskId, sessionId: "deep" }),
+    ).toEqual({ run, step: played });
   });
 });
 

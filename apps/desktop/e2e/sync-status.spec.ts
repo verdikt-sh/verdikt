@@ -8,6 +8,7 @@ import {
   connectedApp,
   openApp,
   openOrganization,
+  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -23,7 +24,7 @@ function footer(page: Page): Locator {
 }
 
 function footerStatus(page: Page): Locator {
-  return footer(page).getByTitle("Connected to verdikt.northwind.dev");
+  return footer(page).getByTitle(/ · verdikt\.northwind\.dev$/u);
 }
 
 function uploadCard(page: Page): Locator {
@@ -31,8 +32,7 @@ function uploadCard(page: Page): Locator {
 }
 
 function serverRow(page: Page): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
+  return organizationCard(page)
     .locator("> div")
     .filter({ has: page.getByText("Server", { exact: true }) });
 }
@@ -188,16 +188,126 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`with no server, the sidebar's foot says the only copy is local, in the ${theme} theme`, async () => {
+  test(`with no server, the sidebar's foot says the work is local only and leads to the settings, in the ${theme} theme`, async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await openApp(app, theme);
 
-      const said = footer(page).getByText("Only copy is local");
+      const said = footer(page).getByText("Local only");
       await expect(said).toBeVisible();
-      await expect(said).toHaveCSS("font-size", "12px");
+      await expect(said).toHaveCSS("font-size", "11px");
       await expect(footer(page)).toHaveCSS("height", "44px");
-      await expect(footer(page).getByRole("link")).toHaveCount(0);
+
       await expectNoAccessibilityViolations(page, { electron: true });
+
+      await footer(page).getByRole("link", { name: "Settings" }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "General",
+      );
     });
   });
 }
+
+const LONG_NAME = "Contoso Research and Development";
+
+const READABLE_NAME_PX = 45;
+
+async function sidebarAt(page: Page, width: number): Promise<void> {
+  const now = await sidebar(page).boundingBox();
+  const handle = await page
+    .getByRole("separator", { name: "Resize sidebar" })
+    .boundingBox();
+  if (now === null || handle === null) {
+    throw new Error("the sidebar is not shown");
+  }
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + width - now.width, y, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(async () =>
+      Math.round((await sidebar(page).boundingBox())?.width ?? 0),
+    )
+    .toBe(width);
+}
+
+async function expectTheFootHolds(page: Page): Promise<void> {
+  const name = await footer(page).getByText(LONG_NAME).boundingBox();
+  const status = await footerStatus(page).boundingBox();
+  const report = await footer(page)
+    .getByRole("button", { name: "Report a problem" })
+    .boundingBox();
+  if (name === null || status === null || report === null) {
+    throw new Error("the sidebar's foot is not whole");
+  }
+  expect(name.width).toBeGreaterThanOrEqual(READABLE_NAME_PX);
+  expect(name.x + name.width).toBeLessThanOrEqual(status.x);
+  expect(status.x + status.width).toBeLessThanOrEqual(report.x);
+  await expect
+    .poll(() =>
+      footer(page).evaluate((foot) => foot.scrollWidth - foot.clientWidth),
+    )
+    .toBe(0);
+}
+
+test("the sidebar's foot keeps the organisation's name readable beside each sync status, at the default and the least width", async () => {
+  const { server, sync } = scripted();
+  const northwind = { ...NORTHWIND, organisation: LONG_NAME };
+  server.write(northwind);
+  sync.write(UPLOADING);
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await connectedApp(app, "light");
+      await leaveSettings(page);
+
+      for (const [status, change] of [
+        ["Uploading 38%", () => undefined],
+        [
+          "Offline",
+          () => {
+            sync.write(NOTHING_TO_SEND);
+            server.write({ ...northwind, answers: "unreachable" });
+          },
+        ],
+        [
+          "Sync paused",
+          () => {
+            server.write({
+              ...northwind,
+              release: "0.4.0",
+              appFloor: { protocol: 2, release: "0.4.0" },
+            });
+          },
+        ],
+      ] as const) {
+        change();
+        await comeToTheFront(page);
+        await expect(footerStatus(page)).toHaveText(status);
+        await expect(footerStatus(page)).toHaveAttribute(
+          "title",
+          `${status} · verdikt.northwind.dev`,
+        );
+        for (const width of [200, 260]) {
+          await sidebarAt(page, width);
+          await expectTheFootHolds(page);
+        }
+      }
+    },
+    { env: { ...server.env, ...sync.env } },
+  );
+});
+
+test("solo, the sidebar's foot keeps Personal whole at the default and the least width", async () => {
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app, "light");
+    const name = footer(page).getByText("Personal", { exact: true });
+    for (const width of [200, 260]) {
+      await sidebarAt(page, width);
+      expect(
+        await name.evaluate((text) => text.scrollWidth - text.clientWidth),
+      ).toBe(0);
+    }
+  });
+});

@@ -4,6 +4,7 @@ import type { VariantRequest } from "@repo/core/modules/flow/domain/flow-run/flo
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type { SnapshotStep } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
+  LaneConflict,
   LaneMergeOutcome,
   MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
@@ -27,9 +28,14 @@ import {
 import { exhaustiveSuite } from "@repo/core/test-utils/oracle-exhaustive-suite";
 import * as fc from "fast-check";
 
+interface Left {
+  text: boolean;
+  files: readonly string[];
+}
+
 type Git =
   | { says: "clean" }
-  | { says: "conflict"; item: number }
+  | { says: "conflict"; item: number; left: Left }
   | { says: "markers" }
   | { says: "failure" }
   | { says: "failure while it wrote"; item: number };
@@ -40,6 +46,7 @@ type Action =
   | { kind: "reply fails" }
   | { kind: "next step" }
   | { kind: "prompt" }
+  | { kind: "choose"; item: number; file: string }
   | { kind: "leave out"; item: number }
   | { kind: "not started" }
   | { kind: "session not created" }
@@ -80,20 +87,22 @@ interface World {
   paused: boolean;
   work: Work;
   marked: number | null;
+  left: Left;
   refused: boolean;
   states: string[];
 }
 
 const LABELS = ["a", "b"];
+const TEXT: Left = { text: true, files: [] };
 const AT = new Date("2026-12-01T10:05:00.000Z");
 
 const LAWS: Law[] = [
   {
     id: "git-merges-the-lanes-in-file-order",
     statement:
-      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, and fails with the reason when git fails",
+      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, and fails with the reason when git fails; once the run is over, an answer that comes late starts nothing, and is kept only when it says a conflict was written in the task's files",
     authority:
-      'ADR-0226: "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session"; ADR-0216: "A failed step stops its run"',
+      'ADR-0226: "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session", "Stop leaves a conflict in the files, and the task says so"; ADR-0216: "A failed step stops its run"',
   },
   {
     id: "the-files-are-checked-at-each-reply",
@@ -108,6 +117,13 @@ const LAWS: Law[] = [
       "a prompt in the session of a held lane plays it again, and only the lane in conflict the run waits on, held, failed or interrupted, can be left out, which merges the next ones without it, whatever is typed in its session after",
     authority:
       'ADR-0226: "Resolve in a session lets a person finish in that session, and Leave out puts the task\'s files back as they were before that lane and merges the next ones without it", "Leave out is offered whenever the run waits on a lane in conflict"',
+  },
+  {
+    id: "a-person-chooses-what-git-cannot-mark",
+    statement:
+      "a file in conflict without a marker holds the step until a person chooses its version, with no session when no marker is there to resolve, whatever the agent answers; the last file chosen asks git to go on, and a choice of a file that does not wait changes nothing",
+    authority:
+      'ADR-0280: "A person always chooses the version, never the agent", "When no file holds a marker, no session opens", "Once every file is chosen, the merge goes on by itself", "A choice sent twice, or for a merge that no longer waits for it, is refused and writes nothing"',
   },
   {
     id: "no-unresolved-marker-is-left-by-a-skip",
@@ -163,6 +179,7 @@ const LAWS: Law[] = [
 const LIMITS = [
   "Two script lanes, both ended well and set aside, joined by one merge step, then a script: the lanes themselves are in the oracle of the variants, and a lane left out from the start in the hand specs.",
   "What git writes in the files, the lane worktrees and the refs are the variant module's specs; git answers what the last request asks, or late when it asks nothing.",
+  "Which version is chosen, a file edited while it waits and files git cannot tell apart are the hand specs of the aggregate and of the variant module.",
   "A prompt, Next step and the end of a reply are asked of a session that exists, a reply fails only while its session runs, and the reason shown for a failure is only told present.",
 ].join(" ");
 
@@ -254,11 +271,14 @@ function entersMerge(world: World): void {
   world.status = "running";
 }
 
-function opens(world: World, target: number | "review"): void {
+function opens(
+  world: World,
+  { target, session }: { target: number | "review"; session: boolean },
+): void {
   const play = playOf(world);
   const { seq, round } = play;
   play.status = "running";
-  added(world, { step: "merge", parent: seq, round, session: true, target });
+  added(world, { step: "merge", parent: seq, round, session, target });
   world.status = "running";
 }
 
@@ -274,6 +294,7 @@ function gitFails(world: World, wroteOn: number | null): void {
           : []
         : [...LABELS.slice(0, wroteOn).map(() => "merged"), "conflict"];
     world.marked = wroteOn ?? world.marked;
+    world.left = wroteOn === null ? world.left : TEXT;
     if (wroteOn !== null) world.states.push("git failed while it wrote");
   }
   if (world.work === "checking" && child !== null) ends(child, "failed");
@@ -283,6 +304,20 @@ function gitFails(world: World, wroteOn: number | null): void {
   world.status = "waiting";
   world.states.push(`git failed while ${String(world.work)}`);
   world.work = null;
+}
+
+function hearsLate(world: World, git: Git): void {
+  const wroteAConflict =
+    git.says === "conflict" || git.says === "failure while it wrote";
+  if (!isOver(world) || !wroteAConflict) return;
+  const merge = world.rows.findLast(
+    (row) => row.parent === null && row.step === "merge",
+  );
+  if (merge === undefined) throw new Error("the model merges nothing");
+  merge.report = [...LABELS.slice(0, git.item).map(() => "merged"), "conflict"];
+  merge.held = git.says === "conflict" ? null : "git";
+  world.marked = git.item;
+  world.states.push("a conflict written once the run is over");
 }
 
 function holds(world: World, reason: string): void {
@@ -297,7 +332,10 @@ function holds(world: World, reason: string): void {
   world.states.push(`held by ${reason}`);
 }
 
-function lanesMerge(world: World, conflict: number | null): void {
+function lanesMerge(
+  world: World,
+  conflict: { item: number; left: Left } | null,
+): void {
   const play = playOf(world);
   const child = agentOf(world);
   const decided = typeof child?.target === "number" ? child.target + 1 : 0;
@@ -305,7 +343,8 @@ function lanesMerge(world: World, conflict: number | null): void {
   const own =
     child === null ? [] : [world.work === "leaving" ? "left-out" : "merged"];
   if (world.work === "checking" && child !== null) ends(child, "success");
-  const stopsAt = conflict !== null && conflict >= decided ? conflict : null;
+  const stopsAt =
+    conflict !== null && conflict.item >= decided ? conflict.item : null;
   const rest = LABELS.slice(decided, stopsAt ?? undefined).map(() => "merged");
   play.report = [
     ...before,
@@ -315,10 +354,12 @@ function lanesMerge(world: World, conflict: number | null): void {
   ];
   world.work = null;
   world.marked = stopsAt;
+  world.left = conflict?.left ?? TEXT;
   play.held = null;
   if (stopsAt !== null) {
     if (child !== null) world.states.push("a second lane in conflict");
-    opens(world, stopsAt);
+    opens(world, { target: stopsAt, session: world.left.text });
+    if (!world.left.text) holds(world, "choice");
     return;
   }
   const isReviewed = world.rows.some(
@@ -326,7 +367,7 @@ function lanesMerge(world: World, conflict: number | null): void {
   );
   if (world.always && !isReviewed) {
     world.states.push("reviewed");
-    opens(world, "review");
+    opens(world, { target: "review", session: true });
     return;
   }
   ends(play, "success");
@@ -370,6 +411,11 @@ function isLeavable(world: World): boolean {
   );
 }
 
+function waitsForAChoice(world: World): boolean {
+  const child = agentOf(world);
+  return child?.held === "choice" && child.status === "waiting";
+}
+
 function endsUnfinished(world: World): void {
   for (const row of new Set([currentOf(world), playOf(world)])) {
     if (!row.ended || row.status === "waiting") ends(row, "canceled");
@@ -379,12 +425,15 @@ function endsUnfinished(world: World): void {
 
 const PLAYED: Handlers<Action, World, void> = {
   git: (world, { git }) => {
-    if (world.work === null) return;
-    if (git.says === "failure") gitFails(world, null);
+    if (world.work === null) hearsLate(world, git);
+    else if (git.says === "failure") gitFails(world, null);
     else if (git.says === "failure while it wrote") gitFails(world, git.item);
-    else if (git.says !== "markers") {
-      lanesMerge(world, git.says === "conflict" ? git.item : null);
-    } else if (world.work === "checking") holds(world, "markers");
+    else if (git.says === "markers") {
+      if (world.work === "checking" && world.left.text) holds(world, "markers");
+    } else if (world.work === "checking" && world.left.files.length > 0) {
+      holds(world, "choice");
+      world.states.push("the text resolved before the choice");
+    } else lanesMerge(world, git.says === "conflict" ? git : null);
   },
   "reply ends": (world) => {
     const child = talkingOf(world);
@@ -414,6 +463,23 @@ const PLAYED: Handlers<Action, World, void> = {
     play.explained = false;
     world.work = null;
     marks(world, "running");
+  },
+  choose: (world, { item, file }) => {
+    const child = agentOf(world);
+    const { text, files } = world.left;
+    const isWaiting = waitsForAChoice(world) && files.includes(file);
+    if (!isWaiting || child?.target !== item) return;
+    world.left = { text, files: files.filter((one) => one !== file) };
+    if (world.left.files.length > 0) {
+      world.states.push("a file chosen, another still waits");
+      return;
+    }
+    child.held = null;
+    child.ended = false;
+    playOf(world).status = "running";
+    world.status = "running";
+    world.work = "checking";
+    world.states.push("every file chosen");
   },
   "leave out": (world, { item }) => {
     const child = agentOf(world);
@@ -475,6 +541,7 @@ const PLAYED: Handlers<Action, World, void> = {
       return;
     }
     if (child?.status === "success" || child?.status === "canceled") return;
+    if (child?.held === "choice") return;
     if (stopOf(world) === "paused" && play.status === "success") return;
     marks(world, "running");
     if (child === null) {
@@ -543,6 +610,7 @@ function shownWorld(world: World): object {
     idle: false,
     stop: stopOf(world),
     refused: world.refused,
+    waits: waitsForAChoice(world) ? world.left.files : [],
     conflict:
       conflictOf(world) === null
         ? null
@@ -569,6 +637,7 @@ function simulate({ always, actions }: History): {
     paused: false,
     work: null,
     marked: null,
+    left: TEXT,
     refused: false,
     states: [],
   };
@@ -631,8 +700,18 @@ function requestOf(request: VariantRequest | null): object | null {
 
 function shownRun({ run, refused }: Pick<Play, "run" | "refused">): object {
   const conflict = run.unresolvedConflict();
+  const current = run.currentStep();
   return {
     refused,
+    waits:
+      current?.status === "waiting" && current.merge?.failure === "choice"
+        ? (run
+            .runs()
+            .parentOf(current)
+            ?.mergedLanes()
+            ?.waitingForAChoice()
+            .map(({ path }) => path) ?? [])
+        : [],
     conflict:
       conflict === null
         ? null
@@ -649,7 +728,39 @@ function shownRun({ run, refused }: Pick<Play, "run" | "refused">): object {
   };
 }
 
-const PATHS = { paths: ["app.ts"], hunks: 1 };
+function conflictWith({ text, files }: Left): LaneConflict {
+  const marked = text ? ["app.ts"] : [];
+  return {
+    paths: [...marked, ...files],
+    hunks: marked.length,
+    marked,
+    unmarked: files.map((file) => ({
+      path: file,
+      paths: [file],
+      names: [file],
+      versions: { before: "deleted", lane: "changed" },
+      from: null,
+      edited: false,
+      chosen: null,
+    })),
+  };
+}
+
+function checkedAgain(
+  { report, lane }: Extract<VariantRequest, { kind: "checking" }>,
+  isMarked: boolean,
+): MergeReport | null {
+  const last = report.checked.find((one) => one.lane === lane);
+  if (last?.outcome !== "conflict") return null;
+  const waits = last.unmarked.some(({ chosen }) => chosen === null);
+  if (isMarked ? last.marked?.length === 0 : !waits) return null;
+  return {
+    ...report,
+    checked: report.checked.map((one) =>
+      one === last ? { ...last, hunks: isMarked ? 1 : 0 } : one,
+    ),
+  };
+}
 
 function decidedBy(request: VariantRequest | null): LaneMergeOutcome[] {
   if (request?.kind !== "checking") return [];
@@ -661,7 +772,7 @@ function decidedBy(request: VariantRequest | null): LaneMergeOutcome[] {
     {
       lane: request.lane,
       outcome: request.leaves ? "left-out" : "merged",
-      conflict: PATHS,
+      conflict: conflictWith(TEXT),
     },
   ];
 }
@@ -683,18 +794,20 @@ function reportOf(
           lane: LABELS[git.item] ?? "",
           outcome: "conflict",
           before: "c1",
-          ...PATHS,
+          ...conflictWith(TEXT),
         },
       ],
       commit: null,
       failure: "git",
     };
   }
+  const checking =
+    request?.kind === "checking" && !request.leaves ? request : null;
   if (git.says === "markers") {
-    return request?.kind === "checking" && !request.leaves
-      ? request.report
-      : null;
+    return checking === null ? null : checkedAgain(checking, true);
   }
+  const waiting = checking === null ? null : checkedAgain(checking, false);
+  if (waiting !== null) return waiting;
   const decided = decidedBy(request);
   const at = git.says === "conflict" ? git.item : LABELS.length;
   const stopsAt = at >= decided.length ? at : LABELS.length;
@@ -702,7 +815,13 @@ function reportOf(
     (lane) => ({ lane, outcome: "merged", conflict: null }) as const,
   );
   const conflict = LABELS.slice(stopsAt, stopsAt + 1).map(
-    (lane) => ({ lane, outcome: "conflict", before: "c1", ...PATHS }) as const,
+    (lane) =>
+      ({
+        lane,
+        outcome: "conflict",
+        before: "c1",
+        ...conflictWith(git.says === "conflict" ? git.left : TEXT),
+      }) as const,
   );
   return {
     checked: [...decided, ...merged, ...conflict],
@@ -762,6 +881,16 @@ const DRIVE: Handlers<Action, Play, void> = {
   prompt: (play) => {
     const seq = talkingSeq(play);
     if (seq !== null) play.run.workStarted({ seq, at: AT });
+  },
+  choose: (play, { item, file }) => {
+    const choice = {
+      seq: mergeSeq(play),
+      lane: LABELS[item] ?? "",
+      path: file,
+      version: "lane" as const,
+    };
+    if (play.run.openChoiceAt(choice) === null) return;
+    play.run.versionChosen({ ...choice, at: AT });
   },
   "leave out": (play, { item }) => {
     const lane = LABELS[item] ?? "";
@@ -853,12 +982,14 @@ function mergingRun(always: boolean): FlowRunAggregate {
   return run;
 }
 
-function driverWith(heard: (action: Action) => Action | null): Driver<History> {
+function driverWith(
+  heard: (action: Action, run: FlowRunAggregate) => Action | null,
+): Driver<History> {
   return ({ always, actions }, observe) => {
     const run = mergingRun(always);
     observe("launched", shownRun({ run, refused: false }));
     for (const [turn, action] of actions.entries()) {
-      const played = heard(action);
+      const played = heard(action, run);
       const play: Play = { run, turn, refused: false };
       if (played !== null) {
         dispatch(DRIVE, { subject: play, action: played });
@@ -870,8 +1001,45 @@ function driverWith(heard: (action: Action) => Action | null): Driver<History> {
 
 const EVERY: Record<string, Action> = {
   clean: { kind: "git", git: { says: "clean" } },
-  "the first conflicts": { kind: "git", git: { says: "conflict", item: 0 } },
-  "the second conflicts": { kind: "git", git: { says: "conflict", item: 1 } },
+  "the first conflicts": {
+    kind: "git",
+    git: { says: "conflict", item: 0, left: TEXT },
+  },
+  "the second conflicts": {
+    kind: "git",
+    git: { says: "conflict", item: 1, left: TEXT },
+  },
+  "the first conflicts on two files with no marker": {
+    kind: "git",
+    git: {
+      says: "conflict",
+      item: 0,
+      left: { text: false, files: ["logo.svg", "icon.svg"] },
+    },
+  },
+  "the second conflicts on text and a file with no marker": {
+    kind: "git",
+    git: {
+      says: "conflict",
+      item: 1,
+      left: { text: true, files: ["logo.svg"] },
+    },
+  },
+  "choose the logo of the first": {
+    kind: "choose",
+    item: 0,
+    file: "logo.svg",
+  },
+  "choose the icon of the first": {
+    kind: "choose",
+    item: 0,
+    file: "icon.svg",
+  },
+  "choose the logo of the second": {
+    kind: "choose",
+    item: 1,
+    file: "logo.svg",
+  },
   "markers stay": { kind: "git", git: { says: "markers" } },
   "git fails": { kind: "git", git: { says: "failure" } },
   "git fails while it writes the second": {
@@ -921,6 +1089,7 @@ const ORACLE: Oracle<History> = {
     "reply fails": "the-files-are-checked-at-each-reply",
     "next step": "a-review-follows-the-merge-once",
     prompt: "a-person-finishes-or-leaves-the-lane-out",
+    choose: "a-person-chooses-what-git-cannot-mark",
     "leave out": "a-person-finishes-or-leaves-the-lane-out",
     "not started": "a-resolve-step-not-started-fails",
     "session not created": "a-session-not-created-leaves-its-lane",
@@ -943,6 +1112,11 @@ const ORACLE: Oracle<History> = {
             ...asked(
               "the first conflicts",
               "the second conflicts",
+              "the first conflicts on two files with no marker",
+              "the second conflicts on text and a file with no marker",
+              "choose the logo of the first",
+              "choose the icon of the first",
+              "choose the logo of the second",
               "markers stay",
               "clean",
               "reply ends",
@@ -1024,6 +1198,66 @@ const ORACLE: Oracle<History> = {
         "skip",
       ),
     },
+    "two files to choose, then a text the agent resolves before the choice": {
+      always: true,
+      actions: asked(
+        "the first conflicts on two files with no marker",
+        "retry",
+        "skip",
+        "prompt",
+        "choose the logo of the second",
+        "choose the logo of the first",
+        "choose the logo of the first",
+        "the app starts again",
+        "choose the icon of the first",
+        "markers stay",
+        "git fails",
+        "retry",
+        "the second conflicts on text and a file with no marker",
+        "choose the logo of the second",
+        "reply ends",
+        "markers stay",
+        "choose the logo of the second",
+        "prompt",
+        "reply ends",
+        "clean",
+        "prompt",
+        "reply ends",
+        "clean",
+        "choose the logo of the second",
+        "clean",
+        "next step",
+        "ship ends well",
+      ),
+    },
+    "a lane with a file to choose left out, then the run stopped on another": {
+      always: false,
+      actions: asked(
+        "the first conflicts on two files with no marker",
+        "choose the logo of the first",
+        "leave the first out",
+        "choose the icon of the first",
+        "the second conflicts on text and a file with no marker",
+        "reply ends",
+        "clean",
+        "stop",
+        "choose the logo of the second",
+      ),
+    },
+    "a conflict git wrote while the run was being stopped": {
+      always: false,
+      actions: asked(
+        "stop",
+        "clean",
+        "git fails",
+        "the second conflicts",
+        "skip",
+        "retry",
+        "git fails while it writes the second",
+        "restart",
+        "clean",
+      ),
+    },
     "git fails, an agent cut off, a skip": {
       always: false,
       actions: asked(
@@ -1063,6 +1297,10 @@ const ORACLE: Oracle<History> = {
       "git failed while leaving",
       "held by markers",
       "held by agent",
+      "held by choice",
+      "the text resolved before the choice",
+      "a file chosen, another still waits",
+      "every file chosen",
       "a second lane in conflict",
       "reviewed",
       "a prompt while checking",
@@ -1073,6 +1311,7 @@ const ORACLE: Oracle<History> = {
       "skip refused once waiting",
       "skip refused once interrupted",
       "git failed while it wrote",
+      "a conflict written once the run is over",
       "no session",
       "a resolve step not started",
       "git asked again",
@@ -1092,6 +1331,32 @@ const ORACLE: Oracle<History> = {
       name: "a skip nobody refuses",
       laws: ["no-unresolved-marker-is-left-by-a-skip"],
       driver: driverWith((action) => (action.kind === "skip" ? null : action)),
+    },
+    {
+      name: "a conflict written once the run is over nobody keeps",
+      laws: ["git-merges-the-lanes-in-file-order"],
+      driver: driverWith((action, run) =>
+        action.kind === "git" && run.isOver() ? null : action,
+      ),
+    },
+    {
+      name: "a choice nobody hears",
+      laws: ["a-person-chooses-what-git-cannot-mark"],
+      driver: driverWith((action) =>
+        action.kind === "choose" ? null : action,
+      ),
+    },
+    {
+      name: "a choice taken for another file",
+      laws: ["a-person-chooses-what-git-cannot-mark"],
+      driver: driverWith((action) =>
+        action.kind === "choose" && action.item === 0
+          ? {
+              ...action,
+              file: action.file === "logo.svg" ? "icon.svg" : "logo.svg",
+            }
+          : action,
+      ),
     },
     {
       name: "a reply end nobody checks",

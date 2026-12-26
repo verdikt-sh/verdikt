@@ -10,6 +10,7 @@ export interface McpFileAt {
 }
 
 export interface McpDiskPort {
+  home(): string;
   read(file: McpFileAt): Promise<string | null>;
   code(file: McpFileAt): Promise<McpCode>;
 }
