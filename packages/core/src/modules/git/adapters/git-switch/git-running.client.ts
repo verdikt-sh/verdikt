@@ -20,24 +20,34 @@ export class GitRunningClient {
   public constructor(private readonly options: GitRunningOptions) {}
 
   public async isAtWork(root: string): Promise<boolean> {
-    const listed = await this.options.tool(PS, ["-A", "-o", "pid=,comm="]);
-    if (listed === null || !succeeded(listed)) {
+    const pids = await this.gits();
+    if (pids === null) {
       return true;
     }
-    const pids = lines(listed).flatMap((line) => {
-      const { pid = "", command = "" } = ROW.exec(line)?.groups ?? {};
-      return GIT.test(basename(command.trim())) ? [pid] : [];
-    });
     if (pids.length === 0) {
       return false;
     }
     const folders = await this.foldersOf(pids);
     const real = await realpath(root);
-    return pids.some((pid) => {
-      const folder = folders.get(pid) ?? null;
-      return (
-        folder === null || folder === real || folder.startsWith(`${real}/`)
-      );
+    const isInside = [...folders.values()].some(
+      (folder) => folder === real || folder.startsWith(`${real}/`),
+    );
+    const untold = pids.filter((pid) => !folders.has(pid));
+    if (isInside || untold.length === 0) {
+      return isInside;
+    }
+    const left = await this.gits();
+    return left === null || untold.some((pid) => left.includes(pid));
+  }
+
+  private async gits(): Promise<string[] | null> {
+    const listed = await this.options.tool(PS, ["-A", "-o", "pid=,comm="]);
+    if (listed === null || !succeeded(listed)) {
+      return null;
+    }
+    return lines(listed).flatMap((line) => {
+      const { pid = "", command = "" } = ROW.exec(line)?.groups ?? {};
+      return GIT.test(basename(command.trim())) ? [pid] : [];
     });
   }
 
