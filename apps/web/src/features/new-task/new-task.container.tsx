@@ -28,13 +28,18 @@ import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
 import type { FlowView } from "~/lib/flow-view-storage";
-import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
+import {
+  NO_FLOW,
+  NO_FLOW_NAME,
+  type NewTaskSearch,
+} from "~/lib/new-task-search";
 import type { NewTask } from "~/lib/task-cache";
 
 type Started = {
   start: NewTask;
   onSent: () => void;
   onRefused: () => void;
+  back: Partial<NewTaskSearch>;
 };
 
 type Launch = {
@@ -59,15 +64,17 @@ export function NewTaskContainer() {
   );
 }
 
-function useLaunch(back: () => void): Launch {
+function useLaunch(): Launch {
+  const navigate = useNavigate();
   const { arrive, starting, dialog } = useSessionArrival();
   const createTask = useCreateTask();
   return {
     starting,
     dialog,
-    launch: ({ start, onSent, onRefused }) => {
+    launch: ({ start, onSent, onRefused, back }) => {
       arrive({
         at: { taskId: start.id, sessionId: start.session.id },
+        flowWaitsOn: "task-page",
         asks: {
           repoId: start.repoId,
           prompt: start.prompt,
@@ -85,7 +92,12 @@ function useLaunch(back: () => void): Launch {
           onSent();
           return created;
         },
-        refused: { code: "TASK.NOT_CREATED", restore: onRefused, back },
+        refused: {
+          code: "TASK.NOT_CREATED",
+          restore: onRefused,
+          back: () =>
+            navigate({ to: "/new-task", search: back, replace: true }),
+        },
       });
     },
   };
@@ -111,7 +123,7 @@ function NewTaskScreen() {
   const [effort, setEffort] = useState<Effort | null>(null);
   const shown = { view, onView: setView };
   if (flow === "") {
-    return <ChoiceScreen pick={pick} shown={shown} />;
+    return <ChoiceScreen pick={pick} from={from} shown={shown} />;
   }
   if (flow === NO_FLOW) {
     return (
@@ -132,26 +144,36 @@ function NewTaskScreen() {
   );
 }
 
-function ChoiceScreen({ pick, shown }: { pick: string; shown: ShownView }) {
+function ChoiceScreen({
+  pick,
+  from,
+  shown,
+}: {
+  pick: string;
+  from: LaunchFrom;
+  shown: ShownView;
+}) {
   const navigate = useNavigate();
-  const { launch, starting, dialog } = useLaunch(ignored);
+  const { launch, starting, dialog } = useLaunch();
   return (
     <>
       <FlowChoice
         pick={pick}
+        from={from}
         shown={shown}
         starting={starting}
-        onOpen={({ id, from, repo }) => {
+        onOpen={(opened) => {
           void navigate({
             to: "/new-task",
-            search: { flow: id, from, repo },
+            search: { flow: opened.id, from: opened.from, repo: opened.repo },
           });
         }}
-        onLaunch={(start) => {
+        onLaunch={(start, { id, from: launchedFrom, repo }) => {
           launch({
             start,
             onSent: ignored,
             onRefused: ignored,
+            back: { pick: id, from: launchedFrom, repo },
           });
         }}
       />
@@ -174,8 +196,8 @@ function FlowFormScreen({
   const navigate = useNavigate();
   const read = useLaunchedFlow(id, { from, start: useFlowStartAsk(id) });
   const summary = useFlowSummary(id);
-  const { clear } = useFlowFillActions();
-  const { launch, starting, dialog } = useLaunch(ignored);
+  const fills = useFlowFillActions();
+  const { launch, starting, dialog } = useLaunch();
   const back = { pick: id, repo };
   useBackOnEscape(back);
   return (
@@ -204,12 +226,14 @@ function FlowFormScreen({
         shown={shown}
         starting={starting}
         onLaunch={(start) => {
+          const launched = fills.read(id);
           launch({
             start,
             onSent: () => {
-              clear(id);
+              fills.clearUnlessChanged(id, launched);
             },
             onRefused: ignored,
+            back: { flow: id, from, repo },
           });
         }}
       />
@@ -225,16 +249,9 @@ function PromptScreen({
   repo: string;
   chosenEffort: ChosenEffort;
 }) {
-  const navigate = useNavigate();
   const draft = useDraftActions();
   const back = { pick: NO_FLOW, repo };
-  const { launch, starting, dialog } = useLaunch(() => {
-    void navigate({
-      to: "/new-task",
-      search: { flow: NO_FLOW, repo },
-      replace: true,
-    });
-  });
+  const { launch, starting, dialog } = useLaunch();
   useBackOnEscape(back);
   return (
     <LaunchFrame
@@ -256,6 +273,7 @@ function PromptScreen({
             onRefused: () => {
               draft.restore(start.prompt);
             },
+            back: { flow: NO_FLOW, repo },
           });
         }}
       />

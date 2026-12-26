@@ -156,12 +156,17 @@ export class TaskCreationService {
     const { startRef } = props;
     const prompt = launch?.title ?? props.prompt;
     const flowTitle = launch?.taskTitle ?? null;
-    const started = await this.started({
-      ...props,
-      repo,
-      title: flowTitle ?? prompt,
-      numbered: flowTitle !== null,
-    });
+    const [started, start] = await Promise.all([
+      this.started({
+        ...props,
+        repo,
+        title: flowTitle ?? prompt,
+        numbered: flowTitle !== null,
+      }),
+      launch === null || launch.onCheckout
+        ? null
+        : this.repos.startNameOf({ root: repo.root, ref: startRef }),
+    ]);
     const { task } = started;
     const newSession = { ...props.session, taskId: task.id, prompt };
     const { session, flowStep } =
@@ -190,6 +195,14 @@ export class TaskCreationService {
               repoName: repo.name,
               title: task.title,
               prompt,
+              launchNote:
+                launch === null
+                  ? null
+                  : this.flows.launchNote({
+                      title: task.title,
+                      start,
+                      flow: launch.flow,
+                    }),
               brought: launch === null ? [] : this.flows.broughtIn(launch),
               ...options,
             },
@@ -338,6 +351,16 @@ export class TaskCreationService {
       };
     }
     const prompt = await this.sessions.firstPromptOf(taskId);
+    const launchNote =
+      written === null
+        ? await this.flows.launchNoteOf(taskId, {
+            title: task.title,
+            start: await this.repos.startNameOf({
+              root: repo.root,
+              ref: repo.startRef,
+            }),
+          })
+        : written.launchNote;
     return {
       kind: "worktree",
       input: {
@@ -347,6 +370,7 @@ export class TaskCreationService {
         repoName: repo.name,
         title: task.title,
         prompt: prompt ?? task.title,
+        launchNote,
         startRef:
           written === null
             ? repo.startRef

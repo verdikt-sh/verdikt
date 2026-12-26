@@ -267,6 +267,7 @@ const ORACLE: Oracle<History> = {
               kind,
               detachedCommit: null,
               failure: null,
+              launchNote: null,
             },
             createdAt: at,
             updatedAt: at,

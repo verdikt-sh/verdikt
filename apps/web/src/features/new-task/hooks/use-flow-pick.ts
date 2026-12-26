@@ -21,11 +21,14 @@ export type OpenedFlow = { id: string; from: LaunchFrom; repo: string };
 
 type Picking = {
   pick: string;
+  from: LaunchFrom;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
   focusLaunch: () => void;
 };
+
+type Chosen = { id: string | null; from: LaunchFrom };
 
 export type FlowPick = {
   read: ReturnType<typeof useFlowsFrom>;
@@ -74,16 +77,14 @@ function isBlocked(flow: FlowDetail | null, from: LaunchFrom): boolean {
 
 function usePreviewed(
   summary: FlowSummary | null,
-  start: StartAsk,
+  { start, asked }: { start: StartAsk; asked: Chosen },
 ): {
   detail: LaunchedFlow;
   from: LaunchFrom;
   onFrom: (from: LaunchFrom) => void;
 } {
   const id = summary?.id ?? null;
-  const [chosen, setChosen] = useState<{ id: string | null; from: LaunchFrom }>(
-    { id: null, from: "base" },
-  );
+  const [chosen, setChosen] = useState<Chosen>(asked);
   const own = chosen.id === id ? chosen.from : "base";
   const from = summary === null ? "base" : launchFromOf(summary, own);
   return {
@@ -97,6 +98,7 @@ function usePreviewed(
 
 export function useFlowPick({
   pick,
+  from: asked,
   starting,
   onOpen,
   onLaunch,
@@ -115,7 +117,10 @@ export function useFlowPick({
   const rows = rowsOf(flows, typed);
   const picked = pickedOf(rows, { wanted, loading: read.loading });
   const summary = flows.find(({ id }) => id === picked) ?? null;
-  const { detail, from, onFrom } = usePreviewed(summary, startAt);
+  const { detail, from, onFrom } = usePreviewed(summary, {
+    start: startAt,
+    asked: { id: pick, from: asked },
+  });
   const { startOf, loading } = useFlowStart(summary?.id ?? "");
   const repo = read.chosen.repo?.id ?? "";
   const blocked = isBlocked(detail.flow, from);
@@ -140,11 +145,11 @@ export function useFlowPick({
       flow !== null && ready && !blocked
         ? startOf(flow, { from, fill: NO_FILL })
         : null;
-    if (start === null) {
+    if (start === null || flow === null) {
       openForm();
     } else if (!starting) {
       remember();
-      onLaunch(start);
+      onLaunch(start, { id: flow.id, from, repo });
     }
   };
 

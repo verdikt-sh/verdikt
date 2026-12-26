@@ -335,9 +335,7 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     const kept = await this.worktrees.putBackDocuments(taskId);
     this.assertAllBack(taskId, kept?.failed ?? []);
     const prompt = await this.sessions.firstPromptOf(taskId);
-    const written =
-      prompt !== null &&
-      (await this.worktrees.restoreTaskFile({ taskId, prompt }));
+    const written = await this.worktrees.restoreTaskFile({ taskId, prompt });
     if (kept === null && fetched === null) {
       return written ? 1 : null;
     }

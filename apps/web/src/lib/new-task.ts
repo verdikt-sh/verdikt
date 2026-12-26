@@ -1,20 +1,27 @@
-import type { Repo } from "@repo/sdk";
+import type { FlowDetail, Repo } from "@repo/sdk";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
 import type { StartChoice } from "~/lib/choices";
 import { startRefOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
-type Given = Pick<NewTask, "prompt" | "inputs" | "from">;
+type Given = Pick<NewTask, "prompt" | "inputs" | "from"> & {
+  flow: Pick<FlowDetail, "token" | "inputs" | "onCheckout"> | null;
+};
 
 type Within = { repo: Repo; choice: StartChoice; orgId: string | null };
 
 export function newTaskOf(
-  given: Given,
+  { flow, ...given }: Given,
   { repo, choice, orgId }: Within,
 ): NewTask {
   return {
     ...given,
+    title:
+      flow?.inputs.some(({ secret }) => secret) === true
+        ? flow.token
+        : given.prompt,
+    worktreeKind: flow?.onCheckout === true ? "checkout" : "worktree",
     id: createUuidV7(),
     repoId: repo.id,
     repoName: repo.name,
