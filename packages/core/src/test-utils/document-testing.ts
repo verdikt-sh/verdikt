@@ -18,6 +18,7 @@ import {
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import { vi } from "vitest";
 
 const DOCUMENT_TEST_ROOT = "/code/platform";
 const DOCUMENT_TEST_WORKTREES = "/fake/home/Verdikt/worktrees/platform";
@@ -107,4 +108,14 @@ export async function bootDocuments({
     taskFolderOf: (slug) =>
       `${DOCUMENT_TEST_WORKTREES}/${slug}/.verdikt/tasks/${slug}`,
   };
+}
+
+export function failDocumentsFollowing(
+  context: Pick<TaskCreationBed["module"], "get">,
+  error: Error,
+): void {
+  vi.spyOn(
+    context.get<symbol, DocumentRepositoryPort>(DOCUMENT_REPOSITORY),
+    "followTasks",
+  ).mockRejectedValueOnce(error);
 }

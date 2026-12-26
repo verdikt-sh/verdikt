@@ -10,6 +10,7 @@ import type { CommentTable } from "@repo/db/synced/tables/comment.table";
 import {
   type Expression,
   type ExpressionBuilder,
+  type Insertable,
   type Kysely,
   type OnConflictBuilder,
   type OnConflictDatabase,
@@ -91,6 +92,64 @@ export function leftBehind({
     ]);
 }
 
+interface StoredThread {
+  changed: ReadonlySet<string>;
+  thread: Selectable<CommentThreadTable>;
+  comments: readonly Selectable<CommentTable>[];
+}
+
+export function changedRows(stored: readonly StoredThread[]): {
+  threadRows: Selectable<CommentThreadTable>[];
+  commentRows: Selectable<CommentTable>[];
+} {
+  return {
+    threadRows: stored
+      .filter(({ changed, thread }) => changed.has(thread.id))
+      .map(({ thread }) => thread),
+    commentRows: stored.flatMap(({ changed, comments }) =>
+      comments.filter((comment) => changed.has(comment.id)),
+    ),
+  };
+}
+
+type Placed = Pick<Selectable<CommentTable>, "id" | "org_id">;
+
+export function outboxRows({
+  threads,
+  comments,
+}: {
+  threads: readonly Placed[];
+  comments: readonly Placed[];
+}): Selectable<CommentTables["comment_outbox"]>[] {
+  return [
+    ...threads.map((row) => ({ kind: "thread" as const, row })),
+    ...comments.map((row) => ({ kind: "comment" as const, row })),
+  ].map(({ kind, row }) => ({
+    org_id: row.org_id,
+    kind,
+    row_id: row.id,
+    revision: 1,
+  }));
+}
+
+export function resolutionRow(
+  thread: Selectable<CommentThreadTable>,
+): Insertable<CommentTables["comment_resolution_outbox"]> {
+  return {
+    org_id: thread.org_id,
+    thread_id: thread.id,
+    resolved_at: thread.resolved_at,
+    updated_at: thread.updated_at,
+    revision: 1,
+  };
+}
+
+export function idsToMatch(
+  rows: readonly Pick<Placed, "id">[],
+): [string, ...string[]] {
+  return ["", ...rows.map(({ id }) => id)];
+}
+
 export function bumpRevision(
   conflict: OnConflictBuilder<CommentTables, "comment_outbox">,
 ): Bumped<"comment_outbox"> {
@@ -109,7 +168,7 @@ export function bumpResolution(
   }));
 }
 
-export function updateThread(
+function updateThread(
   conflict: OnConflictBuilder<CommentTables, "comment_thread">,
 ): Bumped<"comment_thread"> {
   return conflict.column("id").doUpdateSet((update) => ({
@@ -135,6 +194,48 @@ export function updateComment(
       edited_at: update.ref("excluded.edited_at"),
     }))
     .whereRef("comment.thread_id", "=", "excluded.thread_id");
+}
+
+export function updateLiveThread(
+  conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+): Bumped<"comment_thread"> {
+  return updateThread(conflict).where("comment_thread.deleted_at", "is", null);
+}
+
+export function updatePulledThread(
+  conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+): Bumped<"comment_thread"> {
+  return updateThread(conflict).whereRef(
+    "comment_thread.updated_at",
+    "<>",
+    "excluded.updated_at",
+  );
+}
+
+export function updatePulledComment(
+  conflict: OnConflictBuilder<CommentTables, "comment">,
+): Bumped<"comment"> {
+  return updateComment(conflict).whereRef(
+    "comment.updated_at",
+    "<>",
+    "excluded.updated_at",
+  );
+}
+
+export function resolutionsWaiting(
+  threadIds: readonly string[],
+): (
+  eb: ExpressionBuilder<CommentTables, never>,
+) => SelectQueryBuilder<
+  CommentTables,
+  "comment_resolution_outbox",
+  { id: string }
+> {
+  return (eb) =>
+    eb
+      .selectFrom("comment_resolution_outbox")
+      .select("thread_id as id")
+      .where("thread_id", "in", ["", ...threadIds]);
 }
 
 export function commentsNamed(

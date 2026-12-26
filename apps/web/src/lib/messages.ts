@@ -245,6 +245,9 @@ const EXCEPTION_MESSAGES = {
   "TASK.ORGANISATION_NOT_CONNECTED": {
     text: "This organisation is no longer connected.",
   },
+  "TASK.FOLDER_MISSING": {
+    text: "This task's folder is missing, and its documents may only be on the server. Restore the folder, then move it.",
+  },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
   },

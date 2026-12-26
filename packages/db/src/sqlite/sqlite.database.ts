@@ -141,6 +141,10 @@ import {
   type RestoreRunTable,
 } from "@repo/db/sqlite/tables/restore-run.table";
 import {
+  RETURNED_TASK_COLUMNS,
+  type ReturnedTaskTable,
+} from "@repo/db/sqlite/tables/returned-task.table";
+import {
   SCRIPT_RUN_COLUMNS,
   type ScriptRunTable,
 } from "@repo/db/sqlite/tables/script-run.table";
@@ -227,6 +231,7 @@ export interface HostTables {
   document_file: DocumentFileTable;
   sync_organisation: SyncOrganisationTable;
   sync_withdrawal: SyncWithdrawalTable;
+  returned_task: ReturnedTaskTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -284,6 +289,7 @@ export const SQLITE_COLUMNS = {
   document_file: DOCUMENT_FILE_COLUMNS,
   sync_organisation: SYNC_ORGANISATION_COLUMNS,
   sync_withdrawal: SYNC_WITHDRAWAL_COLUMNS,
+  returned_task: RETURNED_TASK_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

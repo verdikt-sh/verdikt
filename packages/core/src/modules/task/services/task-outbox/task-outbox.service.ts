@@ -84,6 +84,15 @@ export class TaskOutboxService implements SyncOutbox<TaskSaveArgs> {
     return Number(row.waiting);
   }
 
+  public async waitsForServer(taskId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom("task_outbox")
+      .select("task_id")
+      .where("task_id", "=", taskId)
+      .executeTakeFirst();
+    return row !== undefined;
+  }
+
   public async uploadPage({
     after,
     limit,

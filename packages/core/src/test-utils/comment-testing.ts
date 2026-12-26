@@ -10,6 +10,10 @@ import {
   type RemoteCommentRows,
 } from "@repo/core/modules/comment/comment.service";
 import {
+  COMMENT_THREAD_REPOSITORY,
+  type CommentThreadRepositoryPort,
+} from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import {
   COMMENT_DB,
   type CommentDb,
 } from "@repo/core/modules/comment/database/comment.tables";
@@ -26,6 +30,10 @@ import {
   type TaskCreationBed,
   type TaskCreationBedOptions,
 } from "@repo/core/test-utils/task-creation-testing";
+import type { CommentThreadTable } from "@repo/db/synced/tables/comment-thread.table";
+import type { CommentTable } from "@repo/db/synced/tables/comment.table";
+import type { Selectable } from "kysely";
+import { vi } from "vitest";
 
 export const COMMENT_TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000c1";
 
@@ -96,6 +104,59 @@ export async function handCommentTo(
     .execute();
 }
 
+export function failCommentsReturn(
+  context: Pick<INestApplicationContext, "get">,
+  error: Error,
+): void {
+  vi.spyOn(
+    context.get<symbol, CommentThreadRepositoryPort>(COMMENT_THREAD_REPOSITORY),
+    "returnTask",
+  ).mockRejectedValueOnce(error);
+}
+
+type CommentRow = Pick<
+  Selectable<CommentTable>,
+  "id" | "org_id" | "owner" | "body" | "deleted_at"
+>;
+
+type CommentThreadRow = Pick<
+  Selectable<CommentThreadTable>,
+  "id" | "org_id" | "owner" | "path" | "anchor_json" | "deleted_at"
+>;
+
+export interface CommentRowsOnDevice {
+  threads: CommentThreadRow[];
+  comments: CommentRow[];
+  memberThreads: { id: string }[];
+  memberComments: { id: string }[];
+}
+
+export async function commentRowsOnDevice(
+  context: Pick<INestApplicationContext, "get">,
+): Promise<CommentRowsOnDevice> {
+  const db = context.get<symbol, CommentDb>(COMMENT_DB);
+  return {
+    threads: await db
+      .selectFrom("comment_thread")
+      .select(["id", "org_id", "owner", "path", "anchor_json", "deleted_at"])
+      .orderBy("id")
+      .execute(),
+    comments: await db
+      .selectFrom("comment")
+      .select(["id", "org_id", "owner", "body", "deleted_at"])
+      .orderBy("id")
+      .execute(),
+    memberThreads: await db
+      .selectFrom("member_comment_thread")
+      .select("id")
+      .execute(),
+    memberComments: await db
+      .selectFrom("member_comment")
+      .select("id")
+      .execute(),
+  };
+}
+
 export async function writeCommentThread(
   commands: CommandBus,
   {
@@ -156,6 +217,7 @@ export function sharedTasks(
       flowConversations: new Set(),
       mine: new Set(taskIds),
       mineAnywhere: new Set(taskIds),
+      returned: new Set(),
     });
 }
 

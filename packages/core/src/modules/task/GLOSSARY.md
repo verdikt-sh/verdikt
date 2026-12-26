@@ -67,5 +67,5 @@ A **Picked-up task** whose member archived or removed the member task it comes f
 _Avoid_: closed task, orphaned task
 
 **Move to an organisation**:
-The one-way change of a Personal task of mine, neither picked up nor a flow conversation (ADR-0259), into a task of one connected organisation, keeping its id, threads, comments and documents, which the sync module has follow it. Unlike a move of its **Position** in a **Section**, it changes the space the task is in, which `TaskAggregate.spaceOf` alone decides: Personal while the organisation it is written under is not one this device is attached to (ADR-0183).
+The change of a Personal task of mine, neither picked up nor a flow conversation (ADR-0259), into a task of one connected organisation, keeping its id, threads, comments and documents, which the sync module has follow it, and which its Return takes back (ADR-0268). Unlike a move of its **Position** in a **Section**, it changes the space the task is in, which `TaskAggregate.spaceOf` alone decides: Personal while the organisation it is written under is not one this device is attached to (ADR-0183).
 _Avoid_: share, transfer, publish

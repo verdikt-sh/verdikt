@@ -7,25 +7,33 @@ import {
   bumpResolution,
   bumpRevision,
   byPathThenId,
+  changedRows,
   commentsIn,
   commentsNamed,
+  idsToMatch,
   leftBehind,
   liveThreadEntry,
   myThreadsMatching,
+  outboxRows,
   placesOfComments,
   replyEntry,
+  resolutionRow,
+  resolutionsWaiting,
   tasksToMove,
   theirThreadsMatching,
   type ThreadFilter,
   threadsNamed,
   updateComment,
-  updateThread,
+  updateLiveThread,
+  updatePulledComment,
+  updatePulledThread,
   writtenBy,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.model";
 import type {
   CommentThreadRepositoryPort,
   CommentWriter,
   PulledCommentThreads,
+  TaskCommentsReturn,
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import {
@@ -102,30 +110,20 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   public async save(
     threads: CommentThreadAggregate | readonly CommentThreadAggregate[],
   ): Promise<void> {
-    const saved =
-      threads instanceof CommentThreadAggregate ? [threads] : threads;
-    const stored = saved.map((thread) => ({
+    const stored = [threads].flat().map((thread) => ({
       changed: thread.changed,
       ...this.#mapper.toPersistence(thread),
     }));
-    const threadRows = stored
-      .filter(({ changed, thread }) => changed.has(thread.id))
-      .map(({ thread }) => thread);
-    const commentRows = stored.flatMap(({ changed, comments }) =>
-      comments.filter((comment) => changed.has(comment.id)),
-    );
+    const { threadRows, commentRows } = changedRows(stored);
     if (threadRows.length === 0 && commentRows.length === 0) {
       return;
     }
     await this.db.transaction().execute(async (trx) => {
-      const targets = new Set(
-        (
-          await trx
-            .selectFrom("comment_outbox_target")
-            .select("org_id")
-            .execute()
-        ).map(({ org_id }) => org_id),
-      );
+      const open = await trx
+        .selectFrom("comment_outbox_target")
+        .select("org_id")
+        .execute();
+      const targets = new Set(open.map(({ org_id }) => org_id));
       const held = await trx
         .selectFrom("member_comment_thread")
         .select("id")
@@ -140,13 +138,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         const written = await trx
           .insertInto("comment_thread")
           .values(mine)
-          .onConflict((conflict) =>
-            updateThread(conflict).where(
-              "comment_thread.deleted_at",
-              "is",
-              null,
-            ),
-          )
+          .onConflict(updateLiveThread)
           .returning("id")
           .execute();
         if (written.length !== mine.length) {
@@ -179,33 +171,16 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       if (resolved.length > 0) {
         await trx
           .insertInto("comment_resolution_outbox")
-          .values(
-            resolved.map((row) => ({
-              org_id: row.org_id,
-              thread_id: row.id,
-              resolved_at: row.resolved_at,
-              updated_at: row.updated_at,
-              revision: 1,
-            })),
-          )
+          .values(resolved.map(resolutionRow))
           .onConflict(bumpResolution)
           .execute();
       }
-      const entries = [
-        ...mine.map((row) => ({ kind: "thread" as const, row })),
-        ...commentRows.map((row) => ({ kind: "comment" as const, row })),
-      ].filter(({ row }) => targets.has(row.org_id));
-      if (entries.length > 0) {
+      const entries = outboxRows({ threads: mine, comments: commentRows });
+      const queued = entries.filter(({ org_id }) => targets.has(org_id));
+      if (queued.length > 0) {
         await trx
           .insertInto("comment_outbox")
-          .values(
-            entries.map(({ kind, row }) => ({
-              org_id: row.org_id,
-              kind,
-              row_id: row.id,
-              revision: 1,
-            })),
-          )
+          .values(queued)
           .onConflict(bumpRevision)
           .execute();
       }
@@ -218,30 +193,28 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   }
 
   public async applyRemote(pulled: PulledCommentThreads): Promise<void> {
-    const { threads, strays, away } = pulled;
-    const stored = threads.map((thread) => this.#mapper.toPersistence(thread));
+    const stored = pulled.threads.map((thread) =>
+      this.#mapper.toPersistence(thread),
+    );
     const ids = stored.flatMap(({ thread, comments }) => [
       thread.id,
       ...comments.map(({ id }) => id),
     ]);
-    if (ids.length === 0 && strays.length === 0 && away.length === 0) {
+    if (
+      ids.length === 0 &&
+      pulled.strays.length === 0 &&
+      pulled.away.length === 0
+    ) {
       return;
     }
     await this.db.transaction().execute(async (trx) => {
       const pending = await trx
         .selectFrom("comment_outbox")
-        .select("row_id")
+        .select("row_id as id")
         .where("row_id", "in", ["", ...ids])
+        .unionAll(resolutionsWaiting(ids))
         .execute();
-      const resolving = await trx
-        .selectFrom("comment_resolution_outbox")
-        .select("thread_id")
-        .where("thread_id", "in", ["", ...ids])
-        .execute();
-      const waiting = new Set([
-        ...pending.map(({ row_id }) => row_id),
-        ...resolving.map(({ thread_id }) => thread_id),
-      ]);
+      const waiting = new Set(pending.map(({ id }) => id));
       const kept = await trx
         .selectFrom("comment_thread")
         .select(["id", "org_id"])
@@ -254,26 +227,14 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         await trx
           .insertInto("comment_thread")
           .values(freeThreads)
-          .onConflict((conflict) =>
-            updateThread(conflict).whereRef(
-              "comment_thread.updated_at",
-              "<>",
-              "excluded.updated_at",
-            ),
-          )
+          .onConflict(updatePulledThread)
           .execute();
       }
       if (freeComments.length > 0) {
         await trx
           .insertInto("comment")
           .values(freeComments)
-          .onConflict((conflict) =>
-            updateComment(conflict).whereRef(
-              "comment.updated_at",
-              "<>",
-              "excluded.updated_at",
-            ),
-          )
+          .onConflict(updatePulledComment)
           .execute();
       }
       if (theirThreads.length > 0) {
@@ -307,18 +268,14 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     }
     await this.db.transaction().execute(async (trx) => {
       const threads = await trx
-        .selectFrom("member_comment_thread")
-        .select("id")
+        .deleteFrom("member_comment_thread")
         .where("task_id", "in", taskIds)
+        .returning("id")
         .execute();
-      const ids = ["", ...threads.map(({ id }) => id)];
+      const ids = idsToMatch(threads);
       await trx
         .deleteFrom("member_comment")
         .where("thread_id", "in", ids)
-        .execute();
-      await trx
-        .deleteFrom("member_comment_thread")
-        .where("id", "in", ids)
         .execute();
     });
   }
@@ -337,31 +294,24 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
           .set(writtenBy({ orgId, owner }))
           .where("task_id", "=", taskId)
           .where("org_id", "<>", orgId)
-          .returning("id")
+          .returning(["id", "org_id"])
           .execute();
-        const ids = ["", ...threads.map(({ id }) => id)];
         const comments = await trx
           .updateTable("comment")
           .set({ org_id: orgId, owner })
-          .where(leftBehind({ taskId, orgId, threadIds: ids }))
-          .returning("id")
+          .where(leftBehind({ taskId, orgId, threadIds: idsToMatch(threads) }))
+          .returning(["id", "org_id"])
           .execute();
         const target = await trx
           .selectFrom("comment_outbox_target")
           .select("org_id")
           .where("org_id", "=", orgId)
           .executeTakeFirst();
-        const rows = [
-          ...threads.map(({ id }) => ({ kind: "thread" as const, row_id: id })),
-          ...comments.map(({ id }) => ({
-            kind: "comment" as const,
-            row_id: id,
-          })),
-        ];
+        const rows = outboxRows({ threads, comments });
         if (target !== undefined && rows.length > 0) {
           await trx
             .insertInto("comment_outbox")
-            .values(rows.map((row) => ({ ...row, org_id: orgId, revision: 1 })))
+            .values(rows)
             .onConflict(bumpRevision)
             .execute();
         }
@@ -401,6 +351,56 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       }
     });
     this.announce([...new Set(moved)]);
+  }
+
+  public async returnTask({
+    taskId,
+    orgId,
+    to,
+  }: TaskCommentsReturn): Promise<void> {
+    const touched: string[] = [];
+    await this.db.transaction().execute(async (trx) => {
+      const theirs = await trx
+        .deleteFrom("member_comment_thread")
+        .where("task_id", "=", taskId)
+        .where("org_id", "=", orgId)
+        .returning("id")
+        .execute();
+      const mine = await trx
+        .updateTable("comment_thread")
+        .set(writtenBy(to))
+        .where("task_id", "=", taskId)
+        .returning("id")
+        .execute();
+      const replies = await trx
+        .deleteFrom("comment")
+        .where("thread_id", "in", idsToMatch(theirs))
+        .returning("id")
+        .execute();
+      const comments = await trx
+        .updateTable("comment")
+        .set({ org_id: to.orgId, owner: to.owner })
+        .where("thread_id", "in", idsToMatch(mine))
+        .returning("id")
+        .execute();
+      await trx
+        .deleteFrom("member_comment")
+        .where("org_id", "=", orgId)
+        .where("thread_id", "in", idsToMatch([...theirs, ...mine]))
+        .execute();
+      await trx
+        .deleteFrom("comment_outbox")
+        .where("org_id", "=", orgId)
+        .where("row_id", "in", idsToMatch([...mine, ...replies, ...comments]))
+        .execute();
+      await trx
+        .deleteFrom("comment_resolution_outbox")
+        .where("org_id", "=", orgId)
+        .where("thread_id", "in", idsToMatch(theirs))
+        .execute();
+      touched.push(...[...theirs, ...mine].map(({ id }) => id));
+    });
+    this.announce(touched);
   }
 
   public async leaveOrganisation(
