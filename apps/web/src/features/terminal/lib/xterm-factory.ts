@@ -1,4 +1,5 @@
 import type { TerminalSize } from "@repo/sdk";
+import { type Keymap, keymapOf } from "@repo/sdk/electron-bridge";
 import { type ISearchOptions, SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import type { WebglAddon } from "@xterm/addon-webgl";
@@ -31,6 +32,7 @@ import {
   loadWebgl,
 } from "~/features/terminal/lib/xterm-webgl";
 import { attachSgrWheel } from "~/features/terminal/lib/xterm-wheel";
+import { themeOfPage, watchPageTheme } from "~/lib/page-theme";
 
 export type XtermCallbacks = {
   resize(grid: TerminalSize): Promise<void>;
@@ -39,6 +41,7 @@ export type XtermCallbacks = {
   onPasteUnsafe(shown: readonly PastePart[], paste: () => void): void;
   onFindResults?(results: FindResults): void;
   shiftEnter?(): string | null;
+  keymap?(): Keymap | null;
 } & LinkCallbacks;
 
 export type FindResults = { current: number; total: number };
@@ -215,7 +218,6 @@ export function createXterm(
   container: HTMLElement,
   { theme = xtermTheme, platform, ...callbacks }: XtermCallbacks & XtermOptions,
 ): Xterm {
-  const root = document.documentElement;
   const term = new Terminal({
     ...fontOf(container),
     allowProposedApi: true,
@@ -227,7 +229,8 @@ export function createXterm(
   term.open(container);
   const output = guardOutput(term, callbacks);
   term.attachCustomKeyEventHandler(
-    keyHandler(platform, {
+    keyHandler({
+      keymap: () => callbacks.keymap?.() ?? keymapOf(platform ?? "", {}),
       copy: () => {
         if (term.hasSelection()) {
           output.copy(term.getSelection());
@@ -358,15 +361,14 @@ export function createXterm(
     fitOrResend();
   });
 
-  let dark = root.classList.contains("dark");
-  const themeObserver = new MutationObserver(() => {
-    const nowDark = root.classList.contains("dark");
-    if (nowDark !== dark) {
-      dark = nowDark;
+  let shown = themeOfPage();
+  const stopWatchingTheme = watchPageTheme(() => {
+    const next = themeOfPage();
+    if (next !== shown) {
+      shown = next;
       term.options.theme = theme();
     }
   });
-  themeObserver.observe(root, { attributes: true, attributeFilter: ["class"] });
 
   return {
     write: output.write,
@@ -482,7 +484,7 @@ export function createXterm(
       stopReading();
       resizeObserver.disconnect();
       stopWatchingRatio();
-      themeObserver.disconnect();
+      stopWatchingTheme();
       resizing.dispose();
       links.dispose();
       wheel.dispose();

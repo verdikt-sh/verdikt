@@ -28,8 +28,8 @@ function useTabKeys(state: PanelState, actions: PanelActions): void {
     actions.showNumbered(index);
     tabOpened();
   });
-  useShortcut("close-tab", () => {
-    if (doc !== null && !terminalHasFocus()) actions.close(doc);
+  useShortcut("close-tab", (_index, chosen) => {
+    if (doc !== null && (chosen || !terminalHasFocus())) actions.close(doc);
   });
   useShortcut("show-file-full-page", () => {
     if (doc !== null) actions.toggleFullPage();

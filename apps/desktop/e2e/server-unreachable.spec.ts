@@ -181,7 +181,7 @@ for (const theme of ["light", "dark"] as const) {
         );
         await expect(banner).toHaveText(`${CANT_REACH} ${WORK_IS_SAVED}Retry`);
         await expect(banner).toHaveAttribute("data-tone", "warning");
-        await expect(banner).toHaveCSS("height", "36px");
+        await expect(banner).toHaveCSS("height", "40px");
         await expect(banner).toHaveCSS(
           "background-color",
           await tokenColor(

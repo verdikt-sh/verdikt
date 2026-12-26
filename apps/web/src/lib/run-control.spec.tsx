@@ -14,6 +14,15 @@ import {
   stopOffered,
 } from "~/lib/run-control";
 
+const PARENT: FlowRun["parent"] = {
+  runId: "run-0",
+  seq: 0,
+  flowName: "ship",
+  stepId: "final",
+  stepIndex: 1,
+  stepCount: 2,
+};
+
 function flowRun(overrides: Partial<FlowRun> = {}): FlowRun {
   return {
     runId: "run-1",
@@ -83,6 +92,10 @@ function interruptedRun(status: "interrupted" | "success"): FlowRun {
   };
 }
 
+function childRun(status: FlowRun["status"]): FlowRun {
+  return flowRun({ status, parent: PARENT });
+}
+
 describe("the controls of a run", () => {
   it("names a skill step by its skill, though its flow gives it an id, and a script by its id", () => {
     const { steps } = flowRun();
@@ -99,14 +112,7 @@ describe("the controls of a run", () => {
     expect(againOffered(flowRun())).toBe(false);
     const child = flowRun({
       status: "success",
-      parent: {
-        runId: "run-0",
-        seq: 0,
-        flowName: "ship",
-        stepId: "final",
-        stepIndex: 1,
-        stepCount: 2,
-      },
+      parent: PARENT,
     });
     expect(againOffered(child)).toBe(false);
   });
@@ -153,10 +159,19 @@ describe("the controls of a run", () => {
     expect(stopOffered(flowRun({ status: "canceled" }))).toBe(false);
   });
 
+  it("never restarts a child run that is over, whatever its end, but still one under way that waits", () => {
+    expect(restartOffered(childRun("success"))).toBe(false);
+    expect(restartOffered(childRun("failed"))).toBe(false);
+    expect(restartOffered(childRun("canceled"))).toBe(false);
+    expect(restartOffered(childRun("running"))).toBe(false);
+    expect(restartOffered(childRun("waiting"))).toBe(true);
+    expect(restartOffered(childRun("interrupted"))).toBe(true);
+  });
+
   it("restarts from a played step while no step runs, an ended run too", () => {
-    expect(restartOffered("running")).toBe(false);
-    expect(restartOffered("waiting")).toBe(true);
-    expect(restartOffered("success")).toBe(true);
+    expect(restartOffered(flowRun({ status: "running" }))).toBe(false);
+    expect(restartOffered(flowRun({ status: "waiting" }))).toBe(true);
+    expect(restartOffered(flowRun({ status: "success" }))).toBe(true);
     expect(playedSteps(flowRun()).map(({ index }) => index)).toEqual([0, 1]);
   });
 });

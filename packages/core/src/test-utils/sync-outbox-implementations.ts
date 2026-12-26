@@ -3,6 +3,9 @@ import {
   syncOutboxNamed,
   type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
+import { EditCommentCommand } from "@repo/core/modules/comment/commands/edit-comment/edit-comment.command";
+import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
+import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -12,14 +15,17 @@ import {
   type DocumentRepositoryPort,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
-import {
-  TASK_ACTIVITY_REPOSITORY,
-  type TaskActivityRepositoryPort,
-} from "@repo/core/modules/task-activity/database/task-activity/task-activity.repository.port";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
-import { TaskService } from "@repo/core/modules/task/task.service";
+import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/rename-task.command";
 import {
+  TASK_REPOSITORY,
+  type TaskRepositoryPort,
+} from "@repo/core/modules/task/database/task/task.repository.port";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import { taskBedResetOf } from "@repo/core/test-utils/bed-reset";
+import {
+  deleteComment,
   resolveTheirThread,
   writeCommentThread,
 } from "@repo/core/test-utils/comment-testing";
@@ -29,15 +35,24 @@ import {
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
 import { soloServerModules } from "@repo/core/test-utils/server-testing";
+import {
+  changeActivity,
+  deleteActivity,
+  writeActivity,
+} from "@repo/core/test-utils/task-activity-testing";
 import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
-import { vi } from "vitest";
 
 export interface SyncOutboxBed {
   outbox: SyncOutbox;
   attach: (writer: SyncWriter) => Promise<void>;
   write: (index: number) => Promise<string>;
+  rewrite: (index: number) => Promise<void>;
+  erase: (index: number) => Promise<void>;
+  advance: (ms: number) => void;
+  now: () => Date;
   close: () => Promise<void>;
+  resets: () => Promise<() => Promise<void>>;
 }
 
 export interface SyncOutboxImplementation {
@@ -46,6 +61,9 @@ export interface SyncOutboxImplementation {
   writableWhenClosed: boolean;
   uploads: boolean;
   byMember: boolean;
+  writeTakesMs: number;
+  sendsDroppedAgain: boolean;
+  erases: boolean;
   boot: () => Promise<SyncOutboxBed>;
 }
 
@@ -58,6 +76,8 @@ interface WriteContext {
 }
 
 type Writer = (context: WriteContext) => Promise<string>;
+
+type Rewriter = (context: WriteContext) => Promise<void>;
 
 const SOLO_WRITER: SyncWriter = {
   orgId: "0193f5a0-7c1e-7a00-8000-0000000000aa",
@@ -95,7 +115,22 @@ function documentAt(index: number): Choose {
   };
 }
 
-async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
+interface BedOptions {
+  choose: Choose;
+  write: Writer;
+  rewrite: Rewriter;
+  erase?: Rewriter;
+}
+
+const ERASES_NOTHING: Rewriter = () =>
+  Promise.reject(new Error("this bed deletes no row"));
+
+async function bootWith({
+  choose,
+  write,
+  rewrite,
+  erase = ERASES_NOTHING,
+}: BedOptions): Promise<SyncOutboxBed> {
   const bed = await bootDocuments({
     imports: [
       ...soloServerModules(),
@@ -103,9 +138,16 @@ async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
       CoreTaskActivityModule,
     ],
   });
-  const watching = new AbortController();
+  let watching = new AbortController();
   let writer = SOLO_WRITER;
   const outbox = choose(outboxesOf(bed));
+  const at = (index: number): WriteContext => ({
+    bed,
+    outbox,
+    index,
+    writer,
+    signal: watching.signal,
+  });
   return {
     outbox,
     attach: async (attached) => {
@@ -116,17 +158,25 @@ async function bootWith(choose: Choose, write: Writer): Promise<SyncOutboxBed> {
       });
       await bed.module.get(PreferenceService).attachOrganisation(attached);
     },
-    write: (index) =>
-      write({
-        bed,
-        outbox,
-        index,
-        writer,
-        signal: watching.signal,
-      }),
+    write: (index) => write(at(index)),
+    rewrite: (index) => rewrite(at(index)),
+    erase: (index) => erase(at(index)),
+    advance: (ms) => {
+      bed.clock.advance(ms);
+    },
+    now: () => bed.clock.now(),
     close: async () => {
       watching.abort();
       await bed.module.close();
+    },
+    resets: async () => {
+      const reset = await taskBedResetOf(bed);
+      return async () => {
+        watching.abort();
+        watching = new AbortController();
+        writer = SOLO_WRITER;
+        await reset();
+      };
     },
   };
 }
@@ -152,17 +202,61 @@ async function writeTask({
   return documentTaskId(index);
 }
 
-async function writeActivity(context: WriteContext): Promise<string> {
-  const taskId = await writeTask(context);
-  const activities = context.bed.module.get<symbol, TaskActivityRepositoryPort>(
-    TASK_ACTIVITY_REPOSITORY,
+async function renameTask({ bed, index }: WriteContext): Promise<void> {
+  await bed.commands.execute(
+    new RenameTaskCommand({
+      taskId: documentTaskId(index),
+      title: `Task ${String(index)} at ${bed.clock.now().toISOString()}`,
+    }),
   );
-  await vi.waitFor(async () => {
-    if ((await activities.getById(taskId)) === null) {
-      throw new Error(`the activity of ${taskId} is not recorded yet`);
+}
+
+async function deleteTask({ bed, index }: WriteContext): Promise<void> {
+  const tasks = bed.module.get<symbol, TaskRepositoryPort>(TASK_REPOSITORY);
+  const task = await tasks.getById(documentTaskId(index));
+  if (task === null) {
+    throw new Error(`no task to delete at ${String(index)}`);
+  }
+  task.delete(bed.clock.now());
+  await tasks.delete(task);
+}
+
+function threadToggler(kind: number, theirs: boolean): Rewriter {
+  const toggled = new Set<number>();
+  return async ({ bed, outbox, index, writer }) => {
+    if (theirs) {
+      await outbox.open(writer.orgId);
     }
+    const threadId = rowId(kind, index);
+    const resolving = toggled.has(index) === theirs;
+    await bed.commands.execute(
+      resolving
+        ? new ResolveCommentThreadCommand({ threadId })
+        : new ReopenCommentThreadCommand({ threadId }),
+    );
+    if (toggled.has(index)) {
+      toggled.delete(index);
+    } else {
+      toggled.add(index);
+    }
+  };
+}
+
+async function editComment({ bed, index }: WriteContext): Promise<void> {
+  await bed.commands.execute(
+    new EditCommentCommand({
+      threadId: rowId(1, index),
+      commentId: rowId(2, index),
+      body: `Edited at ${bed.clock.now().toISOString()}`,
+    }),
+  );
+}
+
+async function eraseComment({ bed, index }: WriteContext): Promise<void> {
+  await deleteComment(bed.commands, {
+    threadId: rowId(1, index),
+    commentId: rowId(2, index),
   });
-  return taskId;
 }
 
 async function writeThread(context: WriteContext): Promise<string> {
@@ -250,6 +344,22 @@ function documentWriter(extra: string | null, watched: boolean): Writer {
   };
 }
 
+function documentRewriter(extra: string | null): Rewriter {
+  const edits = new Map<number, number>();
+  return async ({ bed, index, writer }) => {
+    const slug = `document-${String(index)}`;
+    const edit = (edits.get(index) ?? 0) + 1;
+    edits.set(index, edit);
+    bed.disk.writeFile({
+      path: `${bed.taskFolderOf(slug)}/${extra ?? "task.md"}`,
+      content: `<p>Document ${String(index)}</p>${"<p>Edited.</p>".repeat(edit)}`,
+    });
+    await bed.shareable.scan(documentTaskId(index));
+    await bed.shareable.inventory({ ...writer, since: null });
+    bed.clock.advance(1000);
+  };
+}
+
 export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
   {
     name: "the task outbox",
@@ -257,23 +367,16 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: true,
     uploads: true,
     byMember: true,
-    boot: () => bootWith(named("task.save"), writeTask),
-  },
-  {
-    name: "the comment thread outbox",
-    queues: true,
-    writableWhenClosed: true,
-    uploads: true,
-    byMember: true,
-    boot: () => bootWith(named("commentThread.save"), writeThread),
-  },
-  {
-    name: "the comment outbox",
-    queues: true,
-    writableWhenClosed: true,
-    uploads: true,
-    byMember: true,
-    boot: () => bootWith(named("comment.save"), writeComment),
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: true,
+    boot: () =>
+      bootWith({
+        choose: named("task.save"),
+        write: writeTask,
+        rewrite: renameTask,
+        erase: deleteTask,
+      }),
   },
   {
     name: "the task activity outbox",
@@ -281,7 +384,49 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: true,
     uploads: true,
     byMember: true,
-    boot: () => bootWith(named("taskActivity.save"), writeActivity),
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: true,
+    boot: () =>
+      bootWith({
+        choose: named("taskActivity.save"),
+        write: writeActivity,
+        rewrite: changeActivity,
+        erase: deleteActivity,
+      }),
+  },
+  {
+    name: "the comment thread outbox",
+    queues: true,
+    writableWhenClosed: true,
+    uploads: true,
+    byMember: true,
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: named("commentThread.save"),
+        write: writeThread,
+        rewrite: threadToggler(1, false),
+      }),
+  },
+  {
+    name: "the comment outbox",
+    queues: true,
+    writableWhenClosed: true,
+    uploads: true,
+    byMember: true,
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: true,
+    boot: () =>
+      bootWith({
+        choose: named("comment.save"),
+        write: writeComment,
+        rewrite: editComment,
+        erase: eraseComment,
+      }),
   },
   {
     name: "the resolution outbox",
@@ -289,7 +434,15 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: false,
     uploads: false,
     byMember: false,
-    boot: () => bootWith(named("commentThread.resolve"), resolveTheirs),
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: named("commentThread.resolve"),
+        write: resolveTheirs,
+        rewrite: threadToggler(3, true),
+      }),
   },
   {
     name: "the document outbox, with the displayed documents",
@@ -297,7 +450,15 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: true,
     uploads: true,
     byMember: true,
-    boot: () => bootWith(documentAt(0), documentWriter(null, true)),
+    writeTakesMs: 1000,
+    sendsDroppedAgain: true,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: documentAt(0),
+        write: documentWriter(null, true),
+        rewrite: documentRewriter(null),
+      }),
   },
   {
     name: "the Markdown documents",
@@ -305,7 +466,15 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: true,
     uploads: true,
     byMember: true,
-    boot: () => bootWith(documentAt(1), documentWriter(null, false)),
+    writeTakesMs: 1000,
+    sendsDroppedAgain: true,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: documentAt(1),
+        write: documentWriter(null, false),
+        rewrite: documentRewriter(null),
+      }),
   },
   {
     name: "the HTML documents",
@@ -313,6 +482,14 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
     writableWhenClosed: true,
     uploads: true,
     byMember: true,
-    boot: () => bootWith(documentAt(2), documentWriter("page.html", false)),
+    writeTakesMs: 1000,
+    sendsDroppedAgain: true,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: documentAt(2),
+        write: documentWriter("page.html", false),
+        rewrite: documentRewriter("page.html"),
+      }),
   },
 ];

@@ -807,9 +807,6 @@ importers:
       '@xterm/headless':
         specifier: 'catalog:'
         version: 6.0.0
-      fast-check:
-        specifier: 'catalog:'
-        version: 5.0.1
       kysely:
         specifier: 'catalog:'
         version: 0.29.7
@@ -877,6 +874,9 @@ importers:
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.0.3
+      fast-check:
+        specifier: 'catalog:'
+        version: 5.0.1
       koffi:
         specifier: 'catalog:'
         version: 3.3.6

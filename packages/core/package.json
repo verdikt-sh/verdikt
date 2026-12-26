@@ -24,7 +24,8 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.without-oracles.json",
+    "typecheck:oracles": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:watch": "vitest --silent=false --project unit",
     "test:integration": "vitest run --project \"integration*\"",
@@ -59,7 +60,6 @@
     "@parcel/watcher": "catalog:",
     "@vscode/ripgrep": "catalog:",
     "better-sqlite3": "^13.0.3",
-    "fast-check": "catalog:",
     "koffi": "catalog:",
     "node-pty": "catalog:",
     "pg": "^8.23.1"
@@ -100,6 +100,7 @@
     "@types/yazl": "catalog:",
     "@vscode/ripgrep": "catalog:",
     "better-sqlite3": "catalog:",
+    "fast-check": "catalog:",
     "koffi": "catalog:",
     "node-pty": "catalog:",
     "pg": "catalog:",

@@ -9,7 +9,7 @@ import { notify } from "~/lib/notify";
 const noticedErrors = new WeakSet<object>();
 const noticedConnections = new WeakSet<ServerConnection>();
 
-function noticeSessionEnded(
+export function noticeSessionEnded(
   error: unknown,
   connection: ServerConnection | null,
 ): void {

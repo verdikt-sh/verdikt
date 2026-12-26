@@ -25,6 +25,11 @@ export interface ArrivedChunk {
   policy: StoragePolicy;
 }
 
+export interface MemberTask {
+  memberId: string;
+  taskId: string;
+}
+
 @Injectable()
 export class ConversationPruningService {
   public constructor(
@@ -71,6 +76,40 @@ export class ConversationPruningService {
     }
   }
 
+  public async deleteCopiesOfTask({
+    memberId,
+    taskId,
+  }: MemberTask): Promise<void> {
+    const organizationId = this.accounts.organizationId();
+    const emptied = await this.copies.emptyCopiesOfTask(
+      { organizationId, owner: memberId, taskId },
+      this.clock.now(),
+    );
+    await this.deleteCopies(organizationId, emptied);
+  }
+
+  private async deleteCopies(
+    organizationId: string,
+    copyIds: readonly string[],
+  ): Promise<void> {
+    const errors: unknown[] = [];
+    for (const copyId of copyIds) {
+      try {
+        await this.copies.deleteCopy(copyId, () =>
+          this.eraseFolder(organizationId, copyId),
+        );
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        "conversation copies being deleted could not be erased",
+      );
+    }
+  }
+
   private async isUnder(maxBytes: number): Promise<boolean> {
     const bytes = await this.copies.countBytes(this.accounts.organizationId());
     return bytes <= maxBytes;
@@ -100,10 +139,18 @@ export class ConversationPruningService {
   }
 
   private async sweep(organizationId: string): Promise<void> {
+    await this.deleteCopies(
+      organizationId,
+      await this.copies.listBeingDeleted(organizationId),
+    );
     for (const copyId of await this.copies.listEmptied(organizationId)) {
       await this.copies.whileEmpty(copyId, () =>
-        this.blobs.deletePrefix(copyFolderOf({ organizationId, copyId })),
+        this.eraseFolder(organizationId, copyId),
       );
     }
+  }
+
+  private eraseFolder(organizationId: string, copyId: string): Promise<void> {
+    return this.blobs.deletePrefix(copyFolderOf({ organizationId, copyId }));
   }
 }

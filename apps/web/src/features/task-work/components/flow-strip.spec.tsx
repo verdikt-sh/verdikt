@@ -12,6 +12,7 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -148,6 +149,8 @@ const host = vi.hoisted(() => ({
         args: string | null;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leftConflict:
+    vi.fn<(input: { taskId: string }) => Promise<LeftConflictRead>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun:
@@ -211,6 +214,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
+      variant: { leftConflict: host.leftConflict },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -311,6 +315,8 @@ beforeEach(() => {
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
   host.leaveLaneOut.mockReset();
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -2437,6 +2443,66 @@ it("restarts the run from a step it played, with that step's input changed", asy
   });
 });
 
+it("offers no restart and no new run on a child run that is over, whose main flow alone plays it again", async () => {
+  const parent = {
+    runId: "run-parent",
+    seq: 3,
+    flowName: "ship-compare",
+    stepId: "final",
+    stepIndex: 3,
+    stepCount: 4,
+  };
+  host.run.mockResolvedValue({ ...overRun(), parent });
+  renderStrip();
+
+  await openFlowActions();
+
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual([expect.stringContaining("Open flow graph")]);
+  expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+  expect(host.runAgainView).not.toHaveBeenCalled();
+});
+
+it("says to relaunch from the main flow when the child run ended before its restart was confirmed", async () => {
+  const waiting = runAt({ stepIndex: 0 });
+  host.run.mockResolvedValue({
+    ...waiting,
+    status: "waiting",
+    steps: waiting.steps.map((step, index) => ({
+      ...step,
+      status: index === 0 ? "failed" : null,
+    })),
+    stop: { kind: "failed" },
+    parent: {
+      runId: "run-parent",
+      seq: 3,
+      flowName: "ship-compare",
+      stepId: "final",
+      stepIndex: 3,
+      stepCount: 4,
+    },
+  });
+  host.restartRun.mockRejectedValue(new ORPCError("FLOW.CHILD_RUN_OVER"));
+  renderStrip();
+
+  await openFlowActions();
+  fireEvent.keyDown(
+    screen.getByRole("menuitem", { name: "Restart from step…" }),
+    { key: "ArrowRight" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "1. research" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Restart from research",
+    }),
+  );
+
+  expect(
+    await screen.findByText(/Relaunch it from the main flow/u),
+  ).toBeInTheDocument();
+});
+
 const AGAIN: RunAgainView = {
   runId: "run-1",
   flowId: "project:/code:ship",
@@ -3310,4 +3376,20 @@ it("shows no sub-step heading on a top-level step", async () => {
   expect(strip).not.toHaveTextContent("›");
   expect(strip).not.toHaveTextContent("sub-step");
   expect(strip).toHaveTextContent("Step 2 of 3");
+});
+
+it("says under the strip of a stopped run which file still has a conflict", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "canceled",
+  });
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Put the files back" }),
+  ).toBeEnabled();
 });

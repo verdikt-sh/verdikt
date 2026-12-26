@@ -1,3 +1,4 @@
+import { keymapOf } from "@repo/sdk/electron-bridge";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -7,6 +8,7 @@ import { keyHandler } from "~/features/terminal/lib/xterm-keys";
 
 const opened: Xterm[] = [];
 const NO_KEYS = {
+  keymap: () => keymapOf("darwin", {}),
   copy: () => undefined,
   shiftEnter: () => null,
   send: () => undefined,
@@ -63,7 +65,7 @@ function openTerminal(shiftEnter: string | null = null): {
 }
 
 function handler(platform: string | null = "darwin") {
-  return keyHandler(platform, NO_KEYS);
+  return keyHandler({ ...NO_KEYS, keymap: () => keymapOf(platform ?? "", {}) });
 }
 
 function press(init: KeyboardEventInit): KeyboardEvent {
@@ -84,6 +86,8 @@ it.each([
     expect(left).toBe(false);
   },
 );
+
+const ON_LINUX = { ...NO_KEYS, keymap: () => keymapOf("linux", {}) };
 
 const ENTER = { key: "Enter", code: "Enter", keyCode: 13 };
 
@@ -121,7 +125,7 @@ it("leaves ⇧↵ to an input method that is composing", () => {
   const event = press({ ...ENTER, shiftKey: true, isComposing: true });
 
   expect(
-    keyHandler("darwin", {
+    keyHandler({
       ...NO_KEYS,
       shiftEnter: () => CLAUDE_CODE_NEW_LINE,
       send,
@@ -136,8 +140,8 @@ it("sends ⇧↵ to a session's program alone on Linux too", () => {
   const event = press({ ...ENTER, shiftKey: true });
 
   expect(
-    keyHandler("linux", {
-      ...NO_KEYS,
+    keyHandler({
+      ...ON_LINUX,
       shiftEnter: () => CLAUDE_CODE_NEW_LINE,
       send,
     })(event),
@@ -233,9 +237,9 @@ it.each([
 ])(
   "keeps $name, which the app takes on Linux, away from the terminal",
   (chord) => {
-    expect(
-      keyHandler("linux", NO_KEYS)(press({ ctrlKey: true, ...chord })),
-    ).toBe(false);
+    expect(keyHandler(ON_LINUX)(press({ ctrlKey: true, ...chord }))).toBe(
+      false,
+    );
   },
 );
 
@@ -247,16 +251,14 @@ it.each([
   { name: "Ctrl+R", key: "r", code: "KeyR" },
   { name: "Ctrl+Shift+V", key: "V", code: "KeyV", shiftKey: true },
 ])("leaves $name to the terminal on Linux", (chord) => {
-  expect(keyHandler("linux", NO_KEYS)(press({ ctrlKey: true, ...chord }))).toBe(
-    true,
-  );
+  expect(keyHandler(ON_LINUX)(press({ ctrlKey: true, ...chord }))).toBe(true);
 });
 
 it("copies the selection on Ctrl+Shift+C on Linux, and sends nothing to the program", () => {
   const copy = vi.fn();
   const down = press({ key: "C", code: "KeyC", ctrlKey: true, shiftKey: true });
 
-  expect(keyHandler("linux", { ...NO_KEYS, copy })(down)).toBe(false);
+  expect(keyHandler({ ...ON_LINUX, copy })(down)).toBe(false);
   expect(copy).toHaveBeenCalledOnce();
   expect(down.defaultPrevented).toBe(true);
 });
@@ -265,9 +267,30 @@ it("leaves ⌘C to the menu's copy on macOS", () => {
   const copy = vi.fn();
 
   expect(
-    keyHandler("darwin", { ...NO_KEYS, copy })(
+    keyHandler({ ...NO_KEYS, copy })(
       press({ key: "c", code: "KeyC", metaKey: true }),
     ),
   ).toBe(true);
   expect(copy).not.toHaveBeenCalled();
+});
+
+it("holds back the chords the user gave the app, and sends the program those they took from it", () => {
+  const chord = {
+    key: "j",
+    code: "KeyJ",
+    match: "key",
+    meta: true,
+    alt: false,
+    shift: false,
+    ctrl: false,
+  } as const;
+  const handle = keyHandler({
+    ...NO_KEYS,
+    keymap: () =>
+      keymapOf("darwin", { darwin: { "command-menu": [chord], find: [] } }),
+  });
+
+  expect(handle(press({ key: "j", code: "KeyJ", metaKey: true }))).toBe(false);
+  expect(handle(press({ key: "k", code: "KeyK", metaKey: true }))).toBe(true);
+  expect(handle(press({ key: "f", code: "KeyF", metaKey: true }))).toBe(true);
 });

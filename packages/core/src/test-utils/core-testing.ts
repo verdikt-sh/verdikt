@@ -14,6 +14,7 @@ import {
   type SecretCipher,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { SharedDatabaseDialect } from "@repo/core/test-utils/whole-database";
 import type { Migrations } from "@repo/db/migrator/database-migrator";
 import type { ColumnsByTable } from "@repo/db/table-columns/table-columns";
 
@@ -63,7 +64,7 @@ export async function createCoreTestingModule(options: {
       }),
       CoreClockModule,
       CoreDatabaseModule.forRoot({
-        useFactory: () => options.dialect,
+        useFactory: () => new SharedDatabaseDialect(options.dialect),
         ...(options.migrations === undefined
           ? {}
           : { migrations: options.migrations }),

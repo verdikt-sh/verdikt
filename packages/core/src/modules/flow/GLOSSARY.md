@@ -107,7 +107,7 @@ The flow a flow step runs, frozen in its parent's flow snapshot when the parent 
 _Avoid_: nested flow, called flow
 
 **Child run**:
-A flow run of a sub-flow that belongs to one pass or item of a flow step rather than to the task, which never lists it among its runs (ADR-0228).
+A flow run of a sub-flow that belongs to one pass or item of a flow step rather than to the task, which never lists it among its runs. Once it is over, only its parent plays its sub-flow again, in a new child run (ADR-0228).
 _Avoid_: nested run
 
 **Workflow**:
@@ -179,7 +179,7 @@ Ending the step a flow run waits on as skipped, with no step outputs, and going 
 _Avoid_: ignore, bypass, continue on error
 
 **Restart from a step**:
-Playing again a step the flow run already played, and every step after it, in a new round of each, from the flow snapshot of the run; the step runs played before stay as old rounds, and a skill step may get other step args. Refused while a step runs (ADR-0216).
+Playing again a step the flow run already played, and every step after it, in a new round of each, from the flow snapshot of the run; the step runs played before stay as old rounds, and a skill step may get other step args. Refused while a step runs, and on a **Child run** that is over (ADR-0216, ADR-0228).
 _Avoid_: rerun the run, reset, start over
 
 **Paused**:
@@ -317,6 +317,10 @@ _Avoid_: conflict agent, fixer session
 **Unresolved conflict**:
 The conflict of a lane a merge step wrote in the task's files, markers included, until a check finds none left or the lane is left out; the step cannot be skipped meanwhile (ADR-0226).
 _Avoid_: open conflict, pending conflict, dirty merge
+
+**Left conflict**:
+The conflict a flow run that is over left in the task's files, said on the task until none of them holds a marker (ADR-0226).
+_Avoid_: remaining conflict, leftover markers
 
 **Leave out**:
 To go on with a merge step without a lane in conflict, the task's files put back as they were before that lane, whenever the run waits on that lane; a lane that failed or was skipped is left out from the start (ADR-0226).

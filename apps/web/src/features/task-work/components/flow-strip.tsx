@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useRunPausing } from "~/api/flow.mutations";
 import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
+import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
@@ -164,6 +165,7 @@ export function FlowStrip({
           }}
         />
       </section>
+      <LeftConflictBanner taskId={taskId} edge="top" />
       {earlier ? null : <AnsweredStep run={run} />}
       {earlier ? null : (
         <HeldStepBanner
@@ -205,7 +207,7 @@ function FlowRunMenu({
   const pause = usePauseFlow();
   const pausing = useRunPausing(run.runId);
   const resumeFlow = useResumeFlow(taskId);
-  const played = restartOffered(run.status) ? playedSteps(run) : [];
+  const played = restartOffered(run) ? playedSteps(run) : [];
   const [again, setAgain] = useState<"ab" | "modified" | null>(null);
   const runAgain = useRunAgainFrom(taskId);
   const over = againOffered(run);
@@ -228,7 +230,9 @@ function FlowRunMenu({
         </Tooltip>
         <DropdownMenuContent align="end" className="w-56">
           <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
-          <DropdownMenuSeparator />
+          {stopOffered(run) || played.length > 0 || over ? (
+            <DropdownMenuSeparator />
+          ) : null}
           {pauseOffered(run) ? (
             <DropdownMenuItem
               onSelect={() => {

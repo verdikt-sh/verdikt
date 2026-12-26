@@ -6,6 +6,10 @@ import {
   type ConversationsDb,
 } from "~/conversations/database/conversations.tables";
 import {
+  lockCopiesToDelete,
+  type TaskCopies,
+} from "~/conversations/database/task-copies-lock.repository";
+import {
   leaving,
   type RowPrune,
   type StoredSize,
@@ -189,6 +193,71 @@ export class ConversationPruningRepository {
       if (copy?.stored_bytes === 0) {
         await work();
       }
+    });
+  }
+
+  public emptyCopiesOfTask(copies: TaskCopies, at: Date): Promise<string[]> {
+    return this.db.transaction().execute(async (trx) => {
+      await lockCopiesToDelete(trx, copies);
+      const rows = await trx
+        .selectFrom("conversation_copy")
+        .select("id")
+        .where("org_id", "=", copies.organizationId)
+        .where("owner", "=", copies.owner)
+        .where("task_id", "=", copies.taskId)
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      const ids = rows.map(({ id }) => id);
+      if (ids.length === 0) {
+        return [];
+      }
+      await trx
+        .deleteFrom("conversation_chunk")
+        .where("copy_id", "in", ids)
+        .execute();
+      await trx
+        .updateTable("conversation_copy")
+        .set((eb) => ({
+          pruned_chunks: eb.ref("chunks"),
+          stored_bytes: 0,
+          deletion_asked_at: at,
+        }))
+        .where("id", "in", ids)
+        .execute();
+      return ids;
+    });
+  }
+
+  public async listBeingDeleted(organizationId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom("conversation_copy")
+      .select("id")
+      .where("org_id", "=", organizationId)
+      .where("deletion_asked_at", "is not", null)
+      .execute();
+    return rows.map(({ id }) => id);
+  }
+
+  public async deleteCopy(
+    copyId: string,
+    eraseBlobs: () => Promise<void>,
+  ): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      const copy = await trx
+        .selectFrom("conversation_copy")
+        .select("id")
+        .where("id", "=", copyId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (copy === undefined) {
+        return;
+      }
+      await eraseBlobs();
+      await trx
+        .deleteFrom("conversation_copy")
+        .where("id", "=", copyId)
+        .execute();
     });
   }
 }

@@ -1,0 +1,23 @@
+---
+status: accepted
+---
+
+# 0267 — A member deletes the server's copies of their conversations, by task
+
+[ADR-0112](0112-conversations-are-copied-to-the-server.md) copies each member's conversations to the server of the organization and set aside a deletion from the product. A task taken back from an organization needs one: its author must be able to have the server delete what it holds of their conversations of that task. This record adds that deletion; the rest of ADR-0112 and [ADR-0194](0194-what-the-server-keeps-and-how-it-deletes.md) stays as it is, and no app calls it yet.
+
+**The member names a task, never a copy.** `POST /api/v1/conversations/delete`, open to members, takes one task id and deletes every conversation copy the member signed in holds of it, in the organization of the server. The app cannot name them all: a rewritten conversation starts a new copy, and the app forgets the old one. Nobody deletes the copies of another member, an administrator included, who has the storage policy of ADR-0194 for that. The server offers it under a feature of its own, `conversation-deletion`, even when it keeps no conversation any more, since older copies may remain.
+
+**The rows let go first, the blobs next, the row of the copy last.** One transaction deletes the chunks of all these copies, empties each copy, which gives its room back at once, and marks it with `deletion_asked_at`. Then, one copy at a time and under the lock of its row, the server erases the folder of its blobs and deletes the row. Unlike a prune, no row stays: its counters would still say who worked on the task, and how much. A copy whose blobs cannot be erased does not hold back the others: the call answers an error and leaves that marked row, which names the folder still to erase. The same call finishes it, and so does the next prune, which runs only once someone confirmed a storage policy of the conversations. The app therefore repeats the call until it succeeds, and a call with nothing to delete succeeds.
+
+**A deleted copy never comes back in part.** Opening a copy takes a shared advisory lock on its organization, member and task, and the deletion takes it alone: it waits for a first chunk being written, then deletes it too. Any chunk of a marked copy, and any chunk but the first of a copy already gone, meets `CONVERSATIONS.CONFLICT`. An app answers a conflict with a new copy from the first byte, after it asked again which organization the task belongs to, so a task that left sends nothing more.
+
+**A new copy is accepted.** A first chunk that arrives after the deletion opens a whole new copy, since the server cannot tell a late send from a task that went back to the organization. The app must stop sending the conversations of the task, and wait for the answer to the chunk on its way, before it asks for the deletion.
+
+**What stays holds nothing computed from a copy.** The server reads no copy, so it keeps no search text, summary or outcome of one, and Insights counts the copies as they are, so the deleted ones leave its figures. The skill uses, the flow step starts and the load history of the task stay: names, dates and figures. So do the storage snapshots, a daily total for the organization. A **Friction** stays too: it is a sentence the agent wrote to be shared with the team, sent apart from the conversation and kept under a storage policy of its own. The backups the operator took still hold the copies until they expire, and restoring one brings them back.
+
+**The blobs are erased inside the transaction that deletes the row.** It is the exception to [ADR-0018](0018-a-transaction-is-opened-by-one-repository-method.md) the prune and the chunks already make, for the same reason: the lock of the row keeps a chunk from landing in a folder being erased, against one connection held for the time of the erasure.
+
+The trade-off: a device of the member still sending the task at that moment can put a copy back, which another call deletes, in exchange for a server that remembers no conversation of the task. One gap is older than this decision and stays: a server that stops between writing the first blob of a copy and committing its row leaves a blob no row names, which no deletion finds unless the app sends that chunk again.
+
+Set aside: a lasting mark that refuses the conversations of a task from then on, which would have to be lifted when the task goes back to the organization, and would itself be a trace of it; deleting by copy id, for the copies the app no longer knows; erasing the blobs before the rows, where a cut would leave rows that promise chunks no longer there.

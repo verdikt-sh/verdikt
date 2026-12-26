@@ -41,6 +41,7 @@ export default defineConfig({
         "src/test-utils/synced-schema.spec.ts",
       ],
       perf: ["src/**/*.perf.spec.ts"],
+      oracle: ["src/**/*.oracle.spec.ts"],
       alsoOnIntegration: {
         name: "repositories",
         include: ["src/**/*.repository.spec.ts"],

@@ -18,6 +18,7 @@ import {
   HOST_SECRET_REQUEST,
   HOST_SERVICE,
   HOST_SHUTDOWN,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   type HostFatalReason,
   type HostSecretAnswer,
@@ -37,6 +38,7 @@ import type {
   Notification,
   NotificationPermission,
   NotificationScope,
+  ShortcutChanges,
 } from "@repo/sdk/electron-bridge";
 import type { MessagePortMain } from "electron";
 
@@ -102,6 +104,7 @@ export class HostSupervisor {
   private readonly readyListeners = listeners<HostReadyEvent>();
   private readonly fatalListeners = listeners<HostFatalReason>();
   private readonly themeListeners = listeners<HostTheme>();
+  private readonly shortcutChangesListeners = listeners<ShortcutChanges>();
   private readonly secretListeners = listeners<HostSecretRequest>();
   private readonly pickFolderListeners = listeners<string>();
   private readonly notifyListeners = listeners<Notification>();
@@ -161,6 +164,10 @@ export class HostSupervisor {
 
   public onTheme(listener: (theme: HostTheme) => void): void {
     this.themeListeners.add(listener);
+  }
+
+  public onShortcutChanges(listener: (changes: ShortcutChanges) => void): void {
+    this.shortcutChangesListeners.add(listener);
   }
 
   public onSecretRequest(listener: (request: HostSecretRequest) => void): void {
@@ -286,6 +293,10 @@ export class HostSupervisor {
     }
     if (message.type === HOST_THEME) {
       this.themeListeners.fire(message.theme);
+      return;
+    }
+    if (message.type === HOST_SHORTCUT_CHANGES) {
+      this.shortcutChangesListeners.fire(message.changes);
       return;
     }
     if (message.type === HOST_SECRET_REQUEST) {
