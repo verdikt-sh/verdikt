@@ -1,9 +1,11 @@
 import type {
+  ClaudeCode,
   Document,
   DocumentList,
   FlowRun,
   MemberDocument,
   MemberTaskView,
+  OpenInOpened,
   OpenCommentCounts,
   ScriptRun,
   Task,
@@ -59,13 +61,13 @@ import {
 } from "~/lib/task-view-search";
 
 const host = vi.hoisted(() => ({
-  list: vi.fn<() => Promise<unknown>>(),
+  list: vi.fn<() => Promise<TaskList>>(),
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   turn: vi.fn<(input: unknown) => Promise<null>>(),
   retryWorktree: vi.fn<(input: unknown) => Promise<null>>(),
-  find: vi.fn<() => Promise<unknown>>(),
+  find: vi.fn<() => Promise<ClaudeCode>>(),
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
-  openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
+  openTask: vi.fn<(input: unknown) => Promise<OpenInOpened>>(),
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
   listUnread: vi.fn<() => Promise<UnreadComments>>(),
   memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
@@ -78,93 +80,76 @@ const host = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
+  const { fakeHost } = await import("~/__tests__/fake-host");
   const { serverWith, SHOWING_NORTHWIND } =
     await import("~/__tests__/server-state");
-  const client = {
-    preference: {
-      get: () => Promise.resolve(SHOWING_NORTHWIND),
-      set: () => new Promise(() => undefined),
-    },
-    task: {
-      list: () => host.list(),
-      moveToOrganisation: () => new Promise(() => undefined),
-      create: () => host.list(),
-      rename: (input: unknown) => host.rename(input),
-      turn: (input: unknown) => host.turn(input),
-      retryWorktree: (input: unknown) => host.retryWorktree(input),
-      worktreePresence: (input: unknown) => host.presence(input),
-      restore: () => new Promise(() => undefined),
-      restoreSettled: () => new Promise(() => undefined),
-      restoreRun: () => new Promise(() => undefined),
-      restoreWorktree: () => new Promise(() => undefined),
-    },
-    session: { restore: () => new Promise(() => undefined) },
-    claudeCode: { find: () => host.find() },
-    server: {
-      get: () =>
-        Promise.resolve(
-          serverWith({
-            organisation: { name: "Northwind" },
-            incompatibility: null,
+  return fakeHost(
+    {
+      preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
+      task: {
+        list: () => host.list(),
+        rename: (input) => host.rename(input),
+        turn: (input) => host.turn(input),
+        retryWorktree: (input) => host.retryWorktree(input),
+        worktreePresence: (input) => host.presence(input),
+      },
+      claudeCode: { find: () => host.find() },
+      server: {
+        get: () =>
+          Promise.resolve(
+            serverWith({
+              organisation: { name: "Northwind" },
+              server: {
+                origin: "https://verdikt.northwind.dev",
+                host: "verdikt.northwind.dev",
+              },
+              account: {
+                email: "alex@northwind.dev",
+                role: "member",
+                name: "Alex",
+              },
+              link: "reachable",
+              incompatibility: null,
+              copiesConversations: null,
+            }),
+          ),
+      },
+      team: { task: (input) => host.memberTask(input) },
+      comment: {
+        countOpen: (input) => host.countOpen(input),
+        listUnread: () => host.listUnread(),
+      },
+      flow: {
+        taskRuns: (input) => host.taskRuns(input),
+        run: (input) => host.flowRun(input),
+        next: (input) => host.nextStep(input),
+      },
+      variant: { leftConflict: (input) => host.leftConflict(input) },
+      document: {
+        sharing: () => Promise.resolve({ items: [] }),
+        list: (input) => host.documents(input),
+      },
+      openIn: {
+        list: () =>
+          Promise.resolve({
+            items: [
+              { id: "zed", kind: "editor", name: "Zed", hidden: false },
+              { id: "finder", kind: "finder", name: "Finder", hidden: false },
+            ],
+            detected: true,
           }),
-        ),
+        openTask: (input) => host.openTask(input),
+      },
     },
-    sync: { mode: () => Promise.resolve({ mode: "organisation" }) },
-    team: {
-      pickUp: () => new Promise(() => undefined),
-      task: (input: unknown) => host.memberTask(input),
-      watchTask: () => new Promise(() => undefined),
+    {
+      onShortcut: (listener: (fired: ShortcutFired) => void) => {
+        host.shortcuts.add(listener);
+        return () => {
+          host.shortcuts.delete(listener);
+        };
+      },
     },
-    comment: {
-      countOpen: (input: unknown) => host.countOpen(input),
-      listUnread: () => host.listUnread(),
-    },
-    script: {
-      get: () => new Promise(() => undefined),
-      runs: () => new Promise(() => undefined),
-      refreshOutput: () => new Promise(() => undefined),
-    },
-    variant: {
-      leftConflict: (input: unknown) => host.leftConflict(input),
-      putBackMerge: () => new Promise(() => undefined),
-    },
-    flow: {
-      taskRuns: (input: unknown) => host.taskRuns(input),
-      stepsOfRun: () => new Promise(() => undefined),
-      run: (input: unknown) => host.flowRun(input),
-      next: (input: unknown) => host.nextStep(input),
-      rerunStep: () => new Promise(() => undefined),
-    },
-    document: {
-      sharing: () => Promise.resolve({ items: [] }),
-      list: (input: unknown) => host.documents(input),
-      watchList: () => new Promise(() => undefined),
-    },
-    openIn: {
-      list: () =>
-        Promise.resolve({
-          items: [
-            { id: "zed", kind: "editor", name: "Zed", hidden: false },
-            { id: "finder", kind: "finder", name: "Finder", hidden: false },
-          ],
-          detected: true,
-        }),
-      openTask: (input: unknown) => host.openTask(input),
-    },
-  };
-  return {
-    hostPlatform: "darwin",
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-    onShortcut: (listener: (fired: ShortcutFired) => void) => {
-      host.shortcuts.add(listener);
-      return () => {
-        host.shortcuts.delete(listener);
-      };
-    },
-    orpc: createTanstackQueryUtils(client as never),
-  };
+  );
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";

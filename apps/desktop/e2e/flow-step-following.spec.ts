@@ -410,7 +410,9 @@ test("quitting just after Keep, as the agent of the next step starts, starts tha
       const page = await reopenApp(app);
       await expect.poll(() => claudeStarts().length).toBeGreaterThan(seen);
       await openTaskView(page, taskId);
-      await runCard(page).getByRole("link", { name: "Open step" }).click();
+      await stepRow(page, /research/u)
+        .getByRole("link")
+        .click();
       await agentEnds(page);
       await expect(runRow(page)).toContainText("done");
       await shot(page, "agent-goes-on");
@@ -561,7 +563,9 @@ test("Turn off during an agent step stops it, and Retry takes the run to its end
       await expect.poll(() => claudeStarts()).toHaveLength(1);
       await expectTerminalText(page, "fake claude");
       await turnOff(page, taskId);
-      await runCard(page).getByRole("link", { name: "Open step" }).click();
+      await stepRow(page, /research/u)
+        .getByRole("link")
+        .click();
       await expect(stoppedBanner(page)).toContainText("Step 2 was stopped");
       await shot(page, "session-stopped");
 

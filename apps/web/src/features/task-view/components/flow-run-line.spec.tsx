@@ -2,9 +2,11 @@ import type {
   CommentAuthor,
   FlowRun,
   FlowRunStepRead,
+  RunAgainView,
   StepsOfRun,
   StepsOfRunRead,
   StepScriptRuns,
+  StepHandled,
   StepRerun,
   SubFlowRun,
   TaskRun,
@@ -19,6 +21,7 @@ import {
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -43,6 +46,8 @@ const host = vi.hoisted(() => ({
       (input: { runId: string; seq: number }) => Promise<FlowRunStepRead>
     >(),
   resumeRun: vi.fn<(input: { runId: string }) => Promise<StepRerun>>(),
+  pauseRun: vi.fn<(input: { runId: string }) => Promise<StepHandled>>(),
+  runAgainView: vi.fn<(input: { runId: string }) => Promise<RunAgainView>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -56,6 +61,8 @@ vi.mock("~/lib/host", async () => {
         stepsOfRun: host.stepsOfRun,
         runStep: host.runStep,
         resumeRun: host.resumeRun,
+        pauseRun: host.pauseRun,
+        runAgainView: host.runAgainView,
       },
       script: { runs: host.runs },
       comment: { author: host.author },
@@ -235,7 +242,11 @@ beforeEach(() => {
       },
     ],
   });
+  host.runStep.mockReset();
+  host.runStep.mockResolvedValue(null);
   host.resumeRun.mockReset();
+  host.pauseRun.mockReset();
+  host.runAgainView.mockReset();
   host.author.mockReset();
   host.author.mockResolvedValue({
     id: "0190a4c0-0000-7000-8000-0000000000cc",
@@ -250,13 +261,17 @@ function press(id: ShortcutFired["id"]): void {
 }
 
 function renderLine(run: TaskRun = RUN, graphAsk: GraphAskProps = NO_ASK) {
+  let showNext: ((next: TaskRun) => void) | null = null;
+  function ShownLine() {
+    const [shown, setShown] = useState(run);
+    showNext = setShown;
+    return <FlowRunLine taskId={TASK_ID} run={shown} now={NOW} {...graphAsk} />;
+  }
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const rootRoute = createRootRoute({
-    component: () => (
-      <FlowRunLine taskId={TASK_ID} run={run} now={NOW} {...graphAsk} />
-    ),
+    component: ShownLine,
   });
   const router = createRouter({
     routeTree: rootRoute,
@@ -269,6 +284,11 @@ function renderLine(run: TaskRun = RUN, graphAsk: GraphAskProps = NO_ASK) {
       </TooltipProvider>
     </QueryClientProvider>,
   );
+  return {
+    showRun: (next: TaskRun): void => {
+      act(() => showNext?.(next));
+    },
+  };
 }
 
 async function line() {
@@ -285,14 +305,13 @@ it("arrives folded, naming the flow, its current step and its place", async () =
   expect(
     within(button).getByRole("img", { name: "step 2 of 3" }),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Open step" })).toHaveAttribute(
-    "href",
-    `/tasks/${TASK_ID}/runs/run-1/steps/2`,
-  );
+  expect(
+    screen.queryByRole("link", { name: /^(?:Open step|Answer)$/u }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
 });
 
-it("says Answer on the button of a step that waits for an answer", async () => {
+it("leads to the step that waits for an answer", async () => {
   renderLine({
     ...RUN,
     status: "suspended",
@@ -305,9 +324,6 @@ it("says Answer on the button of a step that waits for an answer", async () => {
     "href",
     `/tasks/${TASK_ID}/runs/run-1/steps/2`,
   );
-  expect(
-    screen.queryByRole("link", { name: "Open step" }),
-  ).not.toBeInTheDocument();
 });
 
 it("unfolds with a click and with →, and folds back with ←", async () => {
@@ -387,14 +403,11 @@ it("opens the log of each round of a step played more than once", async () => {
   );
 });
 
-it("says Done once the run succeeded, with no step to open", async () => {
+it("says Done once the run succeeded, with nothing to answer", async () => {
   renderLine({ ...RUN, status: "success", stepIndex: 3 });
 
   const button = await line();
   expect(within(button).getByText("Done")).toBeVisible();
-  expect(
-    screen.queryByRole("link", { name: "Open step" }),
-  ).not.toBeInTheDocument();
 });
 
 it("says where a failed run stopped", async () => {
@@ -793,6 +806,187 @@ it("restarts the run from a node it played, from its right click, once no step r
 
   fireEvent.contextMenu(node(graph, /ship/));
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+});
+
+const NOT_CHANGED: RunAgainView = {
+  runId: "run-1",
+  taskId: TASK_ID,
+  flowId: "project:/code:ship",
+  flowName: "ship",
+  number: 2,
+  from: "worktree",
+  level: "project",
+  source: null,
+  commitBefore: null,
+  commitAfter: null,
+  refused: null,
+  rows: [],
+  flowGone: false,
+  unchanged: true,
+  changed: false,
+  inWorktree: true,
+  ab: null,
+};
+
+const PAUSED: Partial<TaskRun> = {
+  status: "waiting",
+  paused: true,
+  stop: { kind: "paused" },
+};
+
+const AGAIN_GREYED =
+  "Run again with the modified flow…The flow has not changed since this run";
+
+async function openFlowActions(): Promise<void> {
+  const trigger = await screen.findByRole("button", { name: "Flow actions" });
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  await screen.findByRole("menu");
+}
+
+function entries(): (string | null)[] {
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+}
+
+it.each<[string, Partial<TaskRun>, string[]]>([
+  ["works", {}, ["Pause flow", "Stop flow…"]],
+  ["is paused", PAUSED, ["Resume flow", "Restart from step…", "Stop flow…"]],
+  [
+    "waits for an answer",
+    { status: "suspended" },
+    ["Pause flow", "Restart from step…", "Stop flow…"],
+  ],
+  [
+    "waits on a failed step",
+    { status: "waiting", stop: { kind: "failed" } },
+    ["Restart from step…", "Stop flow…"],
+  ],
+  ["is done", { status: "success" }, ["Restart from step…", AGAIN_GREYED]],
+  ["was stopped", { status: "canceled" }, ["Restart from step…", AGAIN_GREYED]],
+])(
+  "offers in its menu what a run that %s allows",
+  async (_state, over, all) => {
+    host.runAgainView.mockResolvedValue(NOT_CHANGED);
+    host.runStep.mockResolvedValue({
+      run: { ...WAITING_FLOW, status: over.status ?? "running" },
+      seq: 2,
+      taskId: TASK_ID,
+    });
+    renderLine({ ...RUN, ...over });
+    await vi.waitFor(() => {
+      expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 2 });
+    });
+
+    await openFlowActions();
+
+    await expect.poll(entries).toEqual(all);
+  },
+);
+
+it("offers to pause or stop a run no step of which was read yet", async () => {
+  renderLine({ ...RUN, steps: [] });
+
+  await openFlowActions();
+
+  expect(entries()).toEqual(["Pause flow", "Stop flow…"]);
+});
+
+it("resumes from its menu the sub-flow that is paused, not the run above it", async () => {
+  host.resumeRun.mockResolvedValue({ target: null });
+  renderLine(withPausedChild());
+
+  await openFlowActions();
+  expect(entries()).toEqual(["Resume flow", "Stop flow…"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Resume flow" }));
+
+  await vi.waitFor(() => {
+    expect(host.resumeRun).toHaveBeenCalledExactlyOnceWith({ runId: "child" });
+  });
+});
+
+it("says the run is pausing as soon as Pause is picked, before the host answers", async () => {
+  host.pauseRun.mockReturnValue(new Promise(() => undefined));
+  renderLine();
+  await openFlowActions();
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Pause flow" }));
+
+  expect(
+    await within(await line()).findByRole("img", { name: "Pausing" }),
+  ).toBeVisible();
+  await openFlowActions();
+  expect(entries()).toEqual(["Stop flow…"]);
+});
+
+it("leaves Resume out of reach until the host has paused the run", async () => {
+  host.pauseRun.mockReturnValue(new Promise(() => undefined));
+  renderLine({
+    ...RUN,
+    status: "waiting",
+    steps: RUN.steps.map((step) => ({ ...step, status: "success" })),
+  });
+  await openFlowActions();
+
+  fireEvent.click(screen.getByRole("menuitem", { name: "Pause flow" }));
+
+  expect(await screen.findByRole("button", { name: "Resume" })).toBeDisabled();
+});
+
+it("keeps the input typed in the restart dialog when the run moves on meanwhile", async () => {
+  host.runStep.mockResolvedValueOnce({
+    run: { ...WAITING_FLOW, status: "suspended" },
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  const waiting: TaskRun = { ...RUN, status: "suspended" };
+  const { showRun } = renderLine(waiting);
+  await openFlowActions();
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Restart from step…" }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name: /build/ }));
+  const typed = await screen.findByRole("textbox", { name: /Input of build/ });
+  await userEvent.type(typed, "with care");
+
+  host.runStep.mockReturnValue(new Promise(() => undefined));
+  const last = RUN.steps.at(-1);
+  if (last === undefined) throw new Error("the run has no step");
+  showRun({ ...waiting, steps: [...RUN.steps, { ...last, seq: 3 }] });
+  await vi.waitFor(() => {
+    expect(host.runStep).toHaveBeenCalledWith({ runId: "run-1", seq: 3 });
+  });
+
+  expect(screen.getByRole("textbox", { name: /Input of build/ })).toHaveValue(
+    "with care",
+  );
+});
+
+it("stays folded when Resume or its menu is clicked", async () => {
+  host.resumeRun.mockResolvedValue({ target: null });
+  renderLine({
+    ...RUN,
+    ...PAUSED,
+    steps: RUN.steps.map((step) => ({ ...step, status: "success" })),
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  await openFlowActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Resume flow" }));
+
+  expect(await line()).toHaveAttribute("aria-expanded", "false");
+});
+
+it("stays folded when Answer is clicked", async () => {
+  renderLine({
+    ...RUN,
+    status: "suspended",
+    steps: RUN.steps.map((step) =>
+      step.seq === 2 ? { ...step, status: "suspended" } : step,
+    ),
+  });
+
+  await userEvent.click(await screen.findByRole("link", { name: "Answer" }));
+
+  expect(await line()).toHaveAttribute("aria-expanded", "false");
 });
 
 const WITH_OUTPUT: StepsOfRun = {
@@ -1271,10 +1465,9 @@ it("says on the run and on the step that a sub-flow stopped on a failure waits f
   expect(
     await within(button).findByText("ship · sub-flow waits for a decision"),
   ).toHaveClass("text-destructive");
-  expect(screen.getByRole("link", { name: "Open step" })).toHaveAttribute(
-    "href",
-    `/tasks/${TASK_ID}/runs/child/steps/1`,
-  );
+  expect(
+    screen.queryByRole("link", { name: /^(?:Open step|Answer)$/u }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Resume" }),
   ).not.toBeInTheDocument();

@@ -843,12 +843,11 @@ describe("runSummary", () => {
     expect(runSummary(run, LOOPED)).toEqual({
       text: "review · round 2 of 3",
       place: "Step 4 of 5",
-      open: { kind: "session", sessionId: "s-review-2" },
-      answers: false,
+      answers: null,
     });
   });
 
-  it("says a run stopped on its failed step failed there, and what its sub-flow waits for, opening the sub-step", () => {
+  it("says a run stopped on its failed step failed there, and what its sub-flow waits for", () => {
     const [plan] = run.steps;
     if (plan === undefined) throw new Error("no step");
     const failed = { ...plan, status: "failed" as const };
@@ -877,8 +876,7 @@ describe("runSummary", () => {
     ).toEqual({
       text: "Failed at plan",
       place: null,
-      open: plan.target,
-      answers: false,
+      answers: null,
     });
     expect(
       runSummary(
@@ -892,8 +890,7 @@ describe("runSummary", () => {
     ).toEqual({
       text: "plan · sub-flow waits for a decision",
       place: "Step 1 of 5",
-      open: { kind: "step", runId: "child", seq: 0 },
-      answers: false,
+      answers: null,
     });
   });
 
@@ -919,27 +916,25 @@ describe("runSummary", () => {
       runSummary(
         { ...run, steps: [{ ...plan, status: "running", sub: child }] },
         LOOPED,
-      ).open,
+      ).answers,
     ).toEqual(target);
   });
 
-  it("says Done once the run succeeded, with nothing to open", () => {
+  it("says Done once the run succeeded, with nothing to answer", () => {
     expect(runSummary({ ...run, status: "success" }, LOOPED)).toEqual({
       text: "Done",
       place: null,
-      open: null,
-      answers: false,
+      answers: null,
     });
   });
 
-  it("says where a failed run stopped and opens that step", () => {
+  it("says where a failed run stopped", () => {
     expect(
       runSummary({ ...run, status: "failed", stepIndex: 2 }, LOOPED),
     ).toEqual({
       text: "Failed at tests",
       place: null,
-      open: { kind: "step", runId: "run-1", seq: 5 },
-      answers: false,
+      answers: null,
     });
   });
 });

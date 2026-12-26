@@ -51,6 +51,8 @@ const buttonVariants = cva(
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":
           "text-foreground hover:bg-accent focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-open:bg-accent",
+        "file-row-cover":
+          "text-foreground before:absolute before:inset-0 before:-z-10 before:rounded-md before:transition-colors before:duration-75 hover:before:bg-accent focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:ring-2 focus-visible:before:ring-ring/60 active:not-aria-[haspopup]:translate-none",
         "step-row":
           "text-foreground hover:bg-muted/60 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
         "file-band":

@@ -640,7 +640,9 @@ test("Next step on a task that is off turns it on, and the script of the next st
       page.getByRole("button", { name: "Turn on", exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: "Open step" }).click();
+    await stepSessionRow(page, /research/u)
+      .getByRole("link")
+      .click();
     await flowStrip(page)
       .getByRole("button", { name: "Next step: check" })
       .click();

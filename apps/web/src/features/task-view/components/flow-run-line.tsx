@@ -4,9 +4,10 @@ import { ChevronRight, Workflow } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 
 import { useCommentAuthor } from "~/api/comment.queries";
-import { useRunResuming } from "~/api/flow.mutations";
-import { useStepsOfRun } from "~/api/flow.queries";
+import { useRunPausing, useRunResuming } from "~/api/flow.mutations";
+import { useFlowRunStep, useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
+import { FlowRunMenu } from "~/components/app-shell/flow-run-menu";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { RunGlyph } from "~/components/run-glyph";
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -35,7 +36,7 @@ import {
 } from "~/lib/flow-view-storage";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { MESSAGES } from "~/lib/messages";
-import { pausedRunOf, runLook } from "~/lib/run-look";
+import { pausedRunOf, resumableRunOf, runLook } from "~/lib/run-look";
 import { failureClass, statusLook } from "~/lib/run-status";
 import { runSummary } from "~/lib/run-summary";
 import { stepLink } from "~/lib/step-link";
@@ -197,7 +198,7 @@ function RunPanel({
           taskId={taskId}
           run={{
             runId: run.runId,
-            seq: run.steps.at(-1)?.seq ?? 0,
+            seq: lastSeqOf(run),
             status: run.status,
           }}
           steps={read.steps}
@@ -247,18 +248,42 @@ function useFlowView(taskId: string) {
 function ResumeButton({ taskId, runId }: { taskId: string; runId: string }) {
   const resumeFlow = useResumeFlow(taskId);
   const resuming = useRunResuming(runId);
+  const pausing = useRunPausing(runId);
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={resuming}
-      onClick={() => {
-        resumeFlow.resume(runId);
-      }}
-    >
-      Resume
-    </Button>
+    <span className="flex shrink-0">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={resuming || pausing}
+        onClick={() => {
+          resumeFlow.resume(runId);
+        }}
+      >
+        Resume
+      </Button>
+    </span>
   );
+}
+
+function lastSeqOf(run: TaskRun): number {
+  return run.steps.at(-1)?.seq ?? 0;
+}
+
+function RunMenu({ run }: { run: TaskRun }) {
+  const { step } = useFlowRunStep({ runId: run.runId, seq: lastSeqOf(run) });
+  return (
+    <FlowRunMenu
+      taskId={run.taskId}
+      run={{ ...run, parent: null }}
+      flow={step?.run ?? null}
+      resumable={resumableRunOf(run)}
+    />
+  );
+}
+
+function useShownRun(run: TaskRun): TaskRun {
+  const pausing = useRunPausing(run.runId);
+  return pausing ? { ...run, paused: true } : run;
 }
 
 function askKeyOf(ask: GraphAsk | null): string | null {
@@ -267,11 +292,12 @@ function askKeyOf(ask: GraphAsk | null): string | null {
 
 export function FlowRunLine({
   taskId,
-  run,
+  run: listed,
   now,
   graphAsk,
   onGraphAsked,
 }: FlowRunLineProps) {
+  const run = useShownRun(listed);
   const [expanded, setExpanded] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
@@ -328,9 +354,9 @@ export function FlowRunLine({
       aria-label="Flow run"
       className="@container mt-6 rounded-lg border"
     >
-      <div className="flex h-12 items-center gap-2 pr-2">
+      <div className="relative isolate flex h-12 items-center gap-2 pr-2">
         <Button
-          variant="file-row"
+          variant="file-row-cover"
           size="file-row"
           aria-expanded={expanded}
           aria-controls={listId}
@@ -380,20 +406,19 @@ export function FlowRunLine({
             </>
           )}
         </Button>
-        <span className="shrink-0 text-detail-muted tabular-nums">
+        <span className="pointer-events-none shrink-0 text-detail-muted tabular-nums">
           <span className="sr-only">Last activity </span>
           {live ? "now" : at === null ? "" : formatAge(new Date(at), now)}
         </span>
         {pausedRun !== null && (
           <ResumeButton taskId={taskId} runId={pausedRun} />
         )}
-        {summary.open !== null && (
+        {summary.answers !== null && (
           <Button asChild variant="outline" size="sm">
-            <Link {...stepLink(taskId, summary.open)}>
-              {summary.answers ? "Answer" : "Open step"}
-            </Link>
+            <Link {...stepLink(taskId, summary.answers)}>Answer</Link>
           </Button>
         )}
+        <RunMenu run={run} />
       </div>
       <div ref={setArea} id={listId} hidden={!expanded}>
         {expanded && (

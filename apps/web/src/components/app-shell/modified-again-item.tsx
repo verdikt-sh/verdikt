@@ -35,7 +35,7 @@ export function ModifiedAgainItem({
           Run again with the modified flow…
         </span>
         {reason === null ? null : (
-          <span className="text-detail-muted">{reason}</span>
+          <span className="text-note-muted">{reason}</span>
         )}
       </span>
     </Item>

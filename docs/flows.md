@@ -487,7 +487,7 @@ Quitting Verdikt, or closing its window, while an agent works or a script runs, 
 
 ## Taking a run in hand
 
-The **…** menu of the flow strip holds:
+The **…** menu of the flow strip, and of the run in the task view, holds what the run allows:
 
 - **Pause flow**: the step under way ends as it would, and the flow holds before the next one, until **Resume** (on the banner, on the run in the task view, or **Resume flow** in the menu of the flow, or of its row in the sidebar). The flow says `Pausing` as long as a step, or a part beside it, still works, then `Paused`; a step that failed, was stopped, asks a question or needs the outputs of a skipped step is shown first. Pausing from a sub-step pauses its sub-flow alone: the run says so in the task view, and so does a banner on the steps of the run, both with **Resume** for the sub-flow.
 - **Restart from step…**: picks a step the run played, and opens the same dialog as **Restart the run from here…** on a node of the graph. That step and every step after it play again, with the flow as it was when the run started, and the steps before it keep their results. The dialog lists what replays and lets you change the input of a skill step. The steps played before stay in their old round. Scripts get a new `VERDIKT_STEP_RUN_ID` and may act again. A restart is not offered while a step runs.
@@ -689,7 +689,7 @@ The sub-flow is frozen with the run, like the flow itself: its file, the bytes o
 
 A sub-flow runs one level deep. The flow is listed with its problem, and cannot start, when a `flow:` step names a flow that does not exist, names the flow it is in, or names a flow that has a problem of its own or holds a `flow:` step.
 
-The task shows the sub-flow under its step: in the sidebar, the step unfolds into its sub-steps, open while the sub-flow runs; in the task view, the sub-steps sit under the step, each opening its session or its log; in the graph, the sub-flow's steps are drawn in a frame named `final · /final`, while a `flow:` step with `foreach:` stays one node. When the sub-flow waits on a sub-step that failed, was stopped, asks a question or reached its limit, the step above it says `Sub-flow waits for a decision`; **Open step** on the run in the task view, which reads **Answer** when the sub-step waits for an answer, and **Open sub-step** on the banner of the steps of the run, open that sub-step.
+The task shows the sub-flow under its step: in the sidebar, the step unfolds into its sub-steps, open while the sub-flow runs; in the task view, the sub-steps sit under the step, each opening its session or its log; in the graph, the sub-flow's steps are drawn in a frame named `final · /final`, while a `flow:` step with `foreach:` stays one node. When the sub-flow waits on a sub-step that failed, was stopped, asks a question or reached its limit, the step above it says `Sub-flow waits for a decision`; **Open sub-step** on the banner of the steps of the run opens that sub-step, and so does **Answer** on the run in the task view when the sub-step waits for an answer.
 
 ## Run a Claude Code workflow: `workflow:`
 

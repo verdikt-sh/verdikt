@@ -24,6 +24,7 @@ const SESSION = "0190a4c0-0000-7000-9000-00000000000a";
 
 let router: ReturnType<typeof createRouter>;
 let queryClient: QueryClient;
+let taskViewLoaded: Promise<void> = Promise.resolve();
 
 const host = vi.hoisted(() => ({
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -139,6 +140,8 @@ async function mount(path: string, { cached = true } = {}) {
     createRoute({
       getParentRoute: () => rootRoute,
       path: routePath,
+      loader: ({ params }) =>
+        Reflect.get(params, "taskId") === FIRST ? taskViewLoaded : undefined,
       component: () => <p>{text}</p>,
     }),
   );
@@ -175,6 +178,7 @@ function pathname(): string {
 }
 
 beforeEach(() => {
+  taskViewLoaded = Promise.resolve();
   host.openTask.mockReset();
   host.openTask.mockResolvedValue({ shown: "~/Verdikt/fix-login" });
   host.taskList.mockReset();
@@ -292,6 +296,22 @@ describe("ShortcutsContainer", () => {
 
       expect(router.history.length).toBe(entries);
       rememberLastSession(SECOND, null);
+    });
+
+    it("go back to the task just left while the next one is still loading", async () => {
+      await mount(`/tasks/${PINNED}`);
+      await screen.findByText("Task view");
+      taskViewLoaded = new Promise(() => undefined);
+
+      fire("go-to-task", 1);
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${FIRST}`);
+      });
+      fire("go-to-task", 0);
+
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${PINNED}`);
+      });
     });
 
     it("work from Settings too", async () => {
