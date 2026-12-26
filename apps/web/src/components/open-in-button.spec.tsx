@@ -80,8 +80,8 @@ function show(
       }),
       createRoute({
         getParentRoute: () => rootRoute,
-        path: "/settings/editor",
-        component: () => <p>Default editor settings</p>,
+        path: "/settings/open-in",
+        component: () => <p>Open in settings</p>,
       }),
     ]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -180,15 +180,13 @@ it("says only Open in, with no chord, when no item is shown", async () => {
 it.each([
   ["a click", (link: HTMLElement) => fireEvent.click(link)],
   ["Enter", (link: HTMLElement) => fireEvent.keyDown(link, { key: "Enter" })],
-])("leads to Settings › Default editor on %s", async (_case, press) => {
+])("leads to Settings › Open in on %s", async (_case, press) => {
   show([ZED]);
 
   const menu = await openMenu();
   press(within(menu).getByRole("menuitem", { name: "Edit this list…" }));
 
-  expect(
-    await screen.findByText("Default editor settings"),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("Open in settings")).toBeInTheDocument();
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 

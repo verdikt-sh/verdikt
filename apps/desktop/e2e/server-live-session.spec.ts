@@ -12,7 +12,12 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization, sidebar } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  organizationCard,
+  sidebar,
+} from "./server-screen.js";
 
 const OWNER = { email: "marie@northwind.dev", password: "owner-password-1" };
 
@@ -33,7 +38,7 @@ test(
 
         await connectTo(page, server, OWNER);
 
-        const card = page.getByLabel("Organization", { exact: true });
+        const card = organizationCard(page);
         await expect(card).toContainText(ORGANIZATION);
         await expect(card).toContainText(host);
         await expect(card).toContainText(OWNER.email);
@@ -62,7 +67,7 @@ test(
           sidebar(page).locator("footer").getByText("Northwind"),
         ).toBeVisible();
         await openOrganization(app, page);
-        const card = page.getByLabel("Organization", { exact: true });
+        const card = organizationCard(page);
         await expect(card).toContainText(OWNER.email);
         await expect(card).toContainText("Owner");
 

@@ -12,7 +12,10 @@ import {
 import { clearedShortcutsSource } from "~/features/command-menu/lib/cleared-shortcuts-source";
 import { flowsSource } from "~/features/command-menu/lib/flows-source";
 import { insightsSource } from "~/features/command-menu/lib/insights-source";
-import { pagesSource } from "~/features/command-menu/lib/pages-source";
+import {
+  pagesSource,
+  settingsSource,
+} from "~/features/command-menu/lib/pages-source";
 import {
   namesTheReport,
   reportSource,
@@ -128,6 +131,7 @@ const LISTINGS: readonly Listing[] = [
   listingOf(insightsSource),
   listingOf(createSource),
   listingOf(actionsSource),
+  listingOf(() => settingsSource),
   listingOf(documentSource),
   listingOf(clearedShortcutsSource),
   listingOf(switchSource),

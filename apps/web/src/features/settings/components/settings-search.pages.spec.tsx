@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import {
+  CONNECTED_TO_NORTHWIND,
+  preferencesShowing,
+} from "~/__tests__/server-state";
+import { TooltipProvider } from "~/components/ui/tooltip";
+import { AgentsContainer } from "~/features/settings/agents.container";
+import { AppearanceContainer } from "~/features/settings/appearance.container";
+import { GeneralContainer } from "~/features/settings/general.container";
+import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
+import { searchableSettings } from "~/features/settings/lib/settings-search";
+import { NotificationsContainer } from "~/features/settings/notifications.container";
+import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
+import type { SettingsSection } from "~/lib/settings-section";
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
+    preference: { get: () => Promise.resolve(preferencesShowing(null)) },
+    server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
+    session: {
+      agentInstruction: () => Promise.resolve({ text: "Text", lines: 1 }),
+      additions: () =>
+        Promise.resolve({
+          additions: [
+            { kind: "flow-step", parts: [] },
+            { kind: "flow-change", parts: [] },
+            { kind: "flow-new", parts: [] },
+          ],
+        }),
+    },
+  });
+});
+
+const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
+  general: GeneralContainer,
+  appearance: AppearanceContainer,
+  notifications: NotificationsContainer,
+  shortcuts: ShortcutsContainer,
+  agents: AgentsContainer,
+};
+
+const EVERYTHING = searchableSettings({
+  platform: "darwin",
+  organization: "Northwind",
+  inOrganisation: true,
+});
+
+const ROWS = EVERYTHING.filter(({ id }) => !id.startsWith("page-"));
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.animate = vi.fn<Element["animate"]>();
+  return () => {
+    vi.unstubAllGlobals();
+  };
+});
+
+it("gives each setting an id of its own", () => {
+  expect(new Set(EVERYTHING.map(({ id }) => id)).size).toBe(EVERYTHING.length);
+});
+
+it.each(ROWS)(
+  "shows $title on the page $section when it is found",
+  async (setting) => {
+    const Shown = PAGES[setting.section];
+    if (Shown === undefined) {
+      throw new Error(`add the page ${setting.section} to PAGES`);
+    }
+    const onShown = vi.fn();
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <TooltipProvider>
+            <FoundSettingContext value={{ setting, onShown }}>
+              <Shown />
+            </FoundSettingContext>
+          </TooltipProvider>
+        ),
+      }),
+      history: createMemoryHistory(),
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    await vi.waitFor(() => {
+      expect(onShown).toHaveBeenCalled();
+    });
+  },
+);

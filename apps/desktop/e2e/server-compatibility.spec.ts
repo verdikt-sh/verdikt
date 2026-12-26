@@ -20,11 +20,12 @@ import {
   joinScreen,
   openApp,
   openOrganization,
+  organizationCard,
   publicScheme,
   reopenApp,
   sidebar,
-  tokenColor,
   type Theme,
+  tokenColor,
 } from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
@@ -104,11 +105,11 @@ const ADMIN_OF_AN_OLD_SERVER: TestServerScript = {
 };
 
 const SETTINGS_SECTIONS = [
+  "General",
   "Appearance",
-  "Default editor",
+  "Open in",
   "Shortcuts",
-  "Organization",
-  "About",
+  "Northwind",
 ] as const;
 
 const JOIN_LINK = {
@@ -129,10 +130,6 @@ function pausedMemberList(page: Page): Locator {
   return page
     .locator('[data-slot="empty"]')
     .filter({ hasText: MEMBER_LIST_PAUSED });
-}
-
-function organizationCard(page: Page): Locator {
-  return page.getByLabel("Organization", { exact: true });
 }
 
 function serverBanner(page: Page): Locator {
@@ -428,9 +425,7 @@ test("Check again takes the banner away once the versions go together, on the sa
         .click();
 
       await expect(compatibilityBanner(page)).toHaveCount(0);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
       expect(page.url()).toBe(settingsUrl);
     },
     { env: server.env },

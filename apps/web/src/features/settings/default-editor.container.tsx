@@ -50,7 +50,6 @@ export function DefaultEditorContainer() {
     <Page>
       <OpenInList
         items={openIn.data.items}
-        detected={openIn.data.detected}
         platform={hostPlatform}
         form={form}
         onReorder={(order) => {
