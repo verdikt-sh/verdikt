@@ -408,6 +408,25 @@ it("starts a session without a flow from the branch chosen in the repository men
   });
 });
 
+it("names the default branch beside the repository once the branches are read, and does not ask for them", async () => {
+  openNewTask(`/new-task?flow=${NO_FLOW}`);
+  const user = userEvent.setup();
+  expect(
+    await screen.findByRole("button", { name: "Repository: platform" }),
+  ).toBeVisible();
+  expect(host.branches).not.toHaveBeenCalled();
+
+  await openBranchesFrom(/^Repository: platform/u);
+  await screen.findByRole("option", { name: "try" });
+  await user.keyboard("{Escape}");
+
+  expect(
+    await screen.findByRole("button", {
+      name: "Repository: platform origin/main",
+    }),
+  ).toBeVisible();
+});
+
 it("chooses the branch from the form of a flow, and reads that flow at the branch", async () => {
   openNewTask("/new-task?flow=project:/code/platform:ship");
   const user = userEvent.setup();

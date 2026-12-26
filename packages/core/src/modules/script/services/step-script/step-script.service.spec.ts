@@ -1,3 +1,5 @@
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
+import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowBudgetReachedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-budget-reached.event";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
@@ -22,6 +24,7 @@ import { StepScriptRunAggregate } from "@repo/core/modules/script/domain/step-sc
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import type { StepScriptRunResponseDto } from "@repo/core/modules/script/script.service";
 import { FrozenScriptGateService } from "@repo/core/modules/script/services/frozen-script-gate/frozen-script-gate.service";
+import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/lane-place.service";
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
@@ -40,6 +43,10 @@ import {
   settledScript,
 } from "@repo/core/test-utils/script-testing";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
+
+class FolderGoneException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.PROCESS_CWD_INVALID;
+}
 
 const CHECK = "#!/usr/bin/env bash\nset -euo pipefail\npnpm test\n";
 const LAUNCH = "#!/usr/bin/env bash\npnpm install\n";
@@ -356,6 +363,41 @@ describe("StepScriptService", () => {
       }),
     );
   });
+
+  it.each([
+    { owner: "a lane", lane: true, failure: LANE_GONE },
+    {
+      owner: "a task",
+      lane: false,
+      failure: "The folder this step runs in is gone.",
+    },
+  ])(
+    "says that the folder is gone when the script of $owner finds none to start in",
+    async ({ lane, failure }) => {
+      await boot();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+      vi.spyOn(bed.module.get(LanePlaceService), "placeFor").mockResolvedValue({
+        path: WORKTREE,
+        repoId: null,
+      });
+      vi.spyOn(bed.module.get(LanePlaceService), "rangeFor").mockResolvedValue(
+        await bed.module.get(PortService).claim(scriptTaskId(1)),
+      );
+      vi.spyOn(bed.module.get(ProcessService), "start").mockRejectedValue(
+        new FolderGoneException("no such directory"),
+      );
+
+      start(script, { lane });
+
+      await vi.waitFor(() => {
+        expect(ended).toHaveBeenCalledWith(
+          expect.objectContaining({ status: "error", failure }),
+        );
+      });
+    },
+  );
 
   it("runs the repository's trusted launch once in a lane, on the lane's port range, before the lane's first script", async () => {
     await boot();

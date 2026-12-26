@@ -46,23 +46,25 @@ function FlowOption({
       icon={<Workflow aria-hidden="true" />}
       onClick={onPick}
     >
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
         <span
           title={flow.token}
-          className="min-w-0 truncate font-mono text-item"
+          className="col-span-2 truncate font-mono text-item @xl/launch:col-span-1"
         >
           {flow.token}
         </span>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-detail-muted">
+        <span className="col-start-2 row-start-2 flex items-center gap-1.5 text-detail-muted @xl/launch:row-start-1">
           <FlowVersionBadge flow={flow} />
           <span className="hidden @xl/launch:inline">
             {stepCountOf(flow.stepCount)}
           </span>
         </span>
+        {flow.description !== null && (
+          <span className="col-start-1 row-start-2 truncate text-note-muted @xl/launch:col-span-2">
+            {flow.description}
+          </span>
+        )}
       </span>
-      {flow.description !== null && (
-        <span className="truncate text-note-muted">{flow.description}</span>
-      )}
     </PickListOption>
   );
 }

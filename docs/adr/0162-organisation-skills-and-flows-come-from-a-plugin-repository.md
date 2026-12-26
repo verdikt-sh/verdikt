@@ -1,5 +1,5 @@
 ---
-status: superseded by ADR-0268
+status: superseded by ADR-0273
 ---
 
 # 0162 — Organisation skills and flows come from a plugin repository the device clones

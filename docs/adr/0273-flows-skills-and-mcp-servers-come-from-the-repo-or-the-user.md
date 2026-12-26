@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0268 — Flows, skills and MCP servers come from the repo or the user
+# 0273 — Flows, skills and MCP servers come from the repo or the user
 
 [ADR-0162](0162-organisation-skills-and-flows-come-from-a-plugin-repository.md) let an organisation publish a plugin repository, which each device cloned and offered in every repo. It gave a third place to look for a flow, a skill or an MCP server, a clone to fetch in the background, a server variable to set and names with a namespace, for what a team already shares by committing it to its repos. This replaces ADR-0162 whole.
 

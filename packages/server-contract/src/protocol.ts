@@ -29,6 +29,7 @@ export const FRICTIONS_FEATURE = "frictions";
 export const INSIGHTS_FEATURE = "insights";
 export const FLOW_STEP_STARTS_FEATURE = "flow-step-starts";
 export const TASK_ACTIVITY_FEATURE = "task-activity";
+export const CONVERSATION_DELETION_FEATURE = "conversation-deletion";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -39,6 +40,7 @@ export const FEATURES: readonly string[] = [
   INSIGHTS_FEATURE,
   FLOW_STEP_STARTS_FEATURE,
   TASK_ACTIVITY_FEATURE,
+  CONVERSATION_DELETION_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

@@ -32,18 +32,22 @@ export interface TaskActivity {
   unread: number;
 }
 
+export interface ActivityRunState {
+  status: RunStatus;
+  failedStop: boolean;
+  paused: boolean;
+}
+
 export interface ActivityRunStep {
   seq: number;
   stepId: string;
   round: number;
+  sub: ActivityRunState | null;
 }
 
-export interface ActivityRun {
+export interface ActivityRun extends ActivityRunState {
   flowName: string;
   personal: boolean;
-  status: RunStatus;
-  failedStop: boolean;
-  paused: boolean;
   currentSeq: number | null;
   stepIndex: number;
   stepCount: number;

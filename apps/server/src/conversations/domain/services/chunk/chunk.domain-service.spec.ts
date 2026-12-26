@@ -25,6 +25,7 @@ const HEAD: CopyHead = {
   chunks: 2,
   prunedChunks: 0,
   rawBytes: 2000,
+  isBeingDeleted: false,
 };
 
 function claim(overrides: Partial<ChunkClaim> = {}): ChunkClaim {
@@ -53,6 +54,19 @@ describe("ChunkDomainService.judge", () => {
     ).toBe("already");
     expect(chunks.judge({ head, claim: claim(), held: null })).toBe("append");
   });
+
+  it.each([1, 2])(
+    "refuses chunk %i of a copy being deleted, pruned or next",
+    (seq) => {
+      expect(
+        chunks.judge({
+          head: { ...HEAD, prunedChunks: 2, isBeingDeleted: true },
+          claim: claim({ seq }),
+          held: null,
+        }),
+      ).toBe("conflict");
+    },
+  );
 
   it("refuses a pruned chunk another member sends", () => {
     expect(

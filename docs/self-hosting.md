@@ -202,6 +202,8 @@ The server keeps a copy of each member's conversations with their agents, under 
 
 Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, to make room for the new ones; it refuses a chunk only when its disk is full.
 
+A member can have the server delete its copies of their own conversations of one task, chunks, files and rows, through `POST /api/v1/conversations/delete`; no version of the app asks for it yet. The deletion does not reach your backups: they hold those conversations until they expire, and restoring one brings them back. Nor does it reach what a bucket keeps of deleted objects, with soft delete or object versioning on: set how long it does so accordingly.
+
 ### What the server keeps
 
 An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses and load history, in the app, on the **Storage** tab of **Insights**: whether to keep them, for how long, and up to what size. The app shows how much a change deletes and asks before it applies it. What the server deletes is gone for every member: only a backup brings it back.

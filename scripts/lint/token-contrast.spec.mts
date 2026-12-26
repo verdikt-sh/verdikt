@@ -11,10 +11,13 @@ import {
 import {
   brandHues,
   contrast,
+  contrastOf,
+  modesOf,
   nameOf,
   pairsOf,
   rgbaOf,
   STYLESHEET,
+  themesOf,
   tokenContrast,
 } from "./token-contrast.mts";
 
@@ -488,6 +491,48 @@ describe("token-contrast", () => {
       LIGHT.replace("--card: oklch(1 0 0)", "--card: var(--background)"),
     );
     assert.deepEqual(messagesOf(css), []);
+  });
+});
+
+describe("token-contrast of the themes", () => {
+  const base = modesOf(sheet(LIGHT));
+  const theme = (selector: string, tokens: string) =>
+    themesOf(`${selector} {${tokens}}\n`, { base, file: "themes.css" });
+
+  test("measures a theme over the tokens of its mode, which it only changes in part", () => {
+    const [nord] = theme(
+      '.dark[data-dark-theme="nord"]',
+      "\n  --background: oklch(0.32 0.02 264);\n",
+    );
+
+    assert.equal(nord?.name, "dark");
+    assert.equal(nord?.tokens.get("background")?.value, "oklch(0.32 0.02 264)");
+    assert.equal(nord?.tokens.get("card")?.value, "oklch(0.205 0 0)");
+  });
+
+  test("rejects an unreadable ink of a theme, in its file and under its selector", () => {
+    const themes = theme(
+      '[data-light-theme="paper"]:not(.dark)',
+      "\n  --muted-foreground: oklch(0.8 0 0);\n",
+    );
+    const [violation] = contrastOf(themes).violations;
+
+    assert.equal(violation?.file, "themes.css");
+    assert.equal(violation?.line, 2);
+    assert.match(
+      violation?.message ?? "",
+      /^light \(\[data-light-theme="paper"\]:not\(\.dark\)\): muted-foreground/,
+    );
+    assert.equal(violation?.fix?.token, "muted-foreground");
+  });
+
+  test("reads a block shared by both modes in both", () => {
+    const [light, dark] = modesOf(
+      `:root {${LIGHT}}\n:root,\n.dark {\n  --primary: var(--ring);\n}\n.dark {${DARK}}\n`,
+    );
+
+    assert.equal(light?.tokens.get("primary")?.value, "var(--ring)");
+    assert.equal(dark?.tokens.get("primary")?.value, "var(--ring)");
   });
 });
 

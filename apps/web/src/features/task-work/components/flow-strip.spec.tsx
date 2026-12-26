@@ -12,6 +12,7 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -148,6 +149,8 @@ const host = vi.hoisted(() => ({
         args: string | null;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leftConflict:
+    vi.fn<(input: { taskId: string }) => Promise<LeftConflictRead>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun:
@@ -211,6 +214,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
+      variant: { leftConflict: host.leftConflict },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -311,6 +315,8 @@ beforeEach(() => {
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
   host.leaveLaneOut.mockReset();
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -3371,4 +3377,91 @@ it("shows no sub-step heading on a top-level step", async () => {
   expect(strip).not.toHaveTextContent("›");
   expect(strip).not.toHaveTextContent("sub-step");
   expect(strip).toHaveTextContent("Step 2 of 3");
+});
+
+it("says under the strip of a stopped run which file still has a conflict", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "canceled",
+  });
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Put the files back" }),
+  ).toBeEnabled();
+});
+
+it("offers no Next step while a file of the merge waits for a person to choose its version", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    conflict: { seq: 0, lane: "design", leavable: true },
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "waiting",
+        stop: null,
+        paused: false,
+        stepIndex: 0,
+        stepCount: 3,
+        steps: [
+          {
+            ...PLAYED,
+            seq: 0,
+            stepId: "merge",
+            status: "waiting",
+            target: { kind: "step", runId: "run-1", seq: 0 },
+            merge: {
+              phase: "held",
+              lanes: [
+                {
+                  lane: "design",
+                  outcome: "conflict",
+                  paths: ["icon.png"],
+                  hunks: 0,
+                  unmarked: [
+                    {
+                      path: "icon.png",
+                      names: ["icon.png"],
+                      versions: { before: "changed", lane: "changed" },
+                      from: { kind: "lane", lane: "docs" },
+                      edited: false,
+                      chosen: null,
+                    },
+                  ],
+                },
+              ],
+              next: null,
+              failure: "choice",
+              resolve: { model: "sonnet", effort: "medium", always: false },
+              agent: null,
+            },
+            sub: null,
+          },
+        ],
+        outputs: [],
+      },
+    ],
+  });
+  renderStrip();
+
+  expect(
+    await screen.findByText("docs and design both changed icon.png"),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Next step/u }),
+  ).not.toBeInTheDocument();
+  press("next-flow-step");
+  expect(host.next).not.toHaveBeenCalled();
 });

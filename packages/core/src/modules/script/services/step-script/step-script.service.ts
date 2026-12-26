@@ -72,8 +72,6 @@ interface SpawnInput {
   outputs: Record<string, string>;
 }
 
-const SCRIPT_NOT_RUN = "The script of this step could not run.";
-
 const NOT_RUN = {
   exitCode: null,
   signal: null,
@@ -248,7 +246,7 @@ export class StepScriptService
         {
           ending: "code",
           ...NOT_RUN,
-          failure: SCRIPT_NOT_RUN,
+          failure: this.lanes.failureOf(error, step),
         },
       );
     }
