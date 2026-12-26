@@ -161,7 +161,7 @@ export const FLOW_STEP_MESSAGES = {
     text: 'Step {step} answered "{answer}", which its next: does not list',
   },
   "FLOW_STEP.FAILED": { text: "Step {step} failed" },
-  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
+  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was stopped" },
   "FLOW_STEP.MAY_HAVE_ACTED": {
     text: "This step may already have acted.",
   },

@@ -479,6 +479,79 @@ it("says a step that is still running is running, and follows its log", async ()
   });
 });
 
+function runningStep(): FlowRun {
+  return {
+    ...RUN,
+    status: "running",
+    steps: RUN.steps.map((step, index) =>
+      index === 1 ? { ...step, status: "running" } : step,
+    ),
+  };
+}
+
+it.each([
+  ["no script yet", null],
+  ["the end of the attempt before", stepRun({ attempt: 0 })],
+])(
+  "follows the log of a running step opened before its script starts, on %s",
+  async (_name, read) => {
+    host.runStep.mockResolvedValue({
+      run: runningStep(),
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    host.step.mockResolvedValue(read);
+    const begun = Promise.withResolvers<StepScriptRun>();
+    host.watchStep.mockResolvedValue(
+      (async function* started() {
+        yield await begun.promise;
+      })(),
+    );
+    openStep({ tasks: [task()], flowConversations: [] });
+    await vi.waitFor(() => {
+      expect(host.watchStep).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        attempt: null,
+        after: 0,
+      });
+    });
+
+    begun.resolve(
+      stepRun({
+        id: `${RUN_ID}/1/2`,
+        attempt: 1,
+        status: "running",
+        ending: null,
+        exitCode: null,
+        endedAt: null,
+        log: {
+          lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }],
+          dropped: 0,
+          next: 1,
+        },
+      }),
+    );
+
+    expect(await screen.findByText("Second 1 of 30")).toBeInTheDocument();
+    expect(screen.queryByText(/failed \| 211/u)).not.toBeInTheDocument();
+  },
+);
+
+it("waits for no script on the page of an earlier attempt", async () => {
+  host.runStep.mockResolvedValue({
+    run: runningStep(),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()], flowConversations: [] }, "1?attempt=0");
+
+  await screen.findByRole("log");
+
+  expect(host.watchStep).not.toHaveBeenCalled();
+});
+
 function openWaitingStep(
   state: ScriptRun["state"],
   { starting }: { starting: boolean } = { starting: true },

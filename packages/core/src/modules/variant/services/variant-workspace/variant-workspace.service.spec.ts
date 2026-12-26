@@ -1,6 +1,7 @@
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
 import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -373,6 +374,75 @@ describe("VariantWorkspaceService", () => {
       outcome: { kind: "kept" },
     });
     expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+  });
+
+  it("finishes a keep Verdikt quit in the middle of writing, from the worktree as it was before", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "careful\n",
+      plan: "careful plan\n",
+    });
+    const quitting = vi
+      .spyOn(bed.module.get(FlowService), "isQuitting")
+      .mockReturnValue(true);
+    const cut = vi
+      .spyOn(bed.git, "writeTree")
+      .mockImplementationOnce(({ root }) => {
+        bed.git.filesOf(root).set("careful.ts", "car");
+        return Promise.resolve(false);
+      });
+    await keep(CAREFUL);
+    expect(cut).toHaveBeenCalledOnce();
+    quitting.mockReturnValue(false);
+    kept.mockClear();
+
+    await keep(CAREFUL);
+
+    expect(kept).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: { kind: "kept" } }),
+    );
+    expect(bed.git.filesOf(worktree).get("careful.ts")).toBe("careful\n");
+    expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+  });
+
+  it("leaves no marker of a keep that ends while Verdikt quits", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "careful\n",
+      plan: "careful plan\n",
+    });
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    await keep(CAREFUL);
+
+    expect(bed.git.refsOf(worktree)).toEqual([
+      `${REFS}/careful`,
+      `${REFS}/start`,
+    ]);
+  });
+
+  it("keeps what the user changed between a keep git failed and its retry", async () => {
+    await start();
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "careful\n",
+      plan: "careful plan\n",
+    });
+    vi.spyOn(bed.git, "writeTree").mockResolvedValueOnce(false);
+    await keep(CAREFUL);
+    kept.mockClear();
+    bed.git.filesOf(worktree).set("app.ts", "mine\n");
+
+    await keep(CAREFUL);
+
+    expect(bed.git.filesOf(worktree).get("app.ts")).toBe("mine\n");
+    expect(bed.git.filesOf(worktree).get("careful.ts")).toBe("careful\n");
   });
 
   it("fails to keep a winner played in this run that has no ref", async () => {

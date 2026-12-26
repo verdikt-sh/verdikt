@@ -289,9 +289,36 @@ describe("a flow step answered on a task that is off", () => {
     await expect(statusesOf()).resolves.toEqual(["failed"]);
   });
 
-  it("fails a script step alone whose script its task stops", async () => {
+  it("interrupts a script step alone whose script its task stops, and Retry plays it to the next step", async () => {
     const runId = await launched("/checked add a button");
+    const flows = bed.module.get(FlowService);
     await tasks.turnOff(TASK_ID);
+
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
+      stopped: true,
+    });
+
+    const view = await flows.runStep({ runId, seq: 0 });
+    expect(view?.run).toMatchObject({ status: "interrupted", stop: null });
+    await expect(statusesOf()).resolves.toEqual(["interrupted"]);
+
+    await bed.module.get(FlowStepOutputService).rerun({ runId, seq: 0 });
+    await expect(tasks.stateOf(TASK_ID)).resolves.toBe("on");
+    await flows.scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+    await expect(statusesOf()).resolves.toEqual(["success", "suspended"]);
+  });
+
+  it("interrupts a script its task stopped, though the task is on again before the script is gone", async () => {
+    const runId = await launched("/checked add a button");
 
     await bed.module.get(FlowService).scriptStepEnded({
       runId,
@@ -299,6 +326,19 @@ describe("a flow step answered on a task that is off", () => {
       status: "failed",
       outputs: {},
       stopped: true,
+    });
+
+    await expect(statusesOf()).resolves.toEqual(["interrupted"]);
+  });
+
+  it("fails a script step whose script ends on an error", async () => {
+    const runId = await launched("/checked add a button");
+
+    await bed.module.get(FlowService).scriptStepEnded({
+      runId,
+      seq: 0,
+      status: "failed",
+      outputs: {},
     });
 
     await expect(statusesOf()).resolves.toEqual(["failed"]);

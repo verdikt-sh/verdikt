@@ -7,6 +7,7 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the session of a flow step ended before the step",
   "the end of a session could not fail its flow step",
   "a flow step could not go on",
+  "a flow step was cut as Verdikt quit",
   "a flow step that could not go on stays as it was",
   "the session of a failed flow step stays on",
   "the session a flow step leaves stays on",
@@ -94,4 +95,8 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a lane worktree left behind stays",
   "a lane worktree stays",
   "the reset marker of a variant stayed",
+  "the marker of a kept variant stayed",
+  "the steps cut right after a kept variant stay interrupted",
+  "a flow run a kept variant leads on could not go on",
+  "the launch of a task that goes on could not be asked for",
 ]);

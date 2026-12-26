@@ -39,6 +39,10 @@ import {
   type FlowConversationView,
   FlowConversationsService,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+import {
+  FlowKeptRunService,
+  type ScriptBegan,
+} from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   FlowLeftConflictService,
@@ -70,6 +74,7 @@ import {
   type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -236,6 +241,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
+    private readonly keptRuns: FlowKeptRunService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -422,12 +428,32 @@ export class FlowService implements OnApplicationBootstrap {
     this.stops.stopsScriptsWith(stop);
   }
 
+  public tellsBegunScriptsWith(began: ScriptBegan): void {
+    this.keptRuns.tellsBegunScriptsWith(began);
+  }
+
+  public tasksOfKeptRuns(): string[] {
+    return this.keptRuns.taskIds();
+  }
+
+  public keptRunsGoOn(): Promise<void> {
+    return this.keptRuns.goOn();
+  }
+
+  public isQuitting(): boolean {
+    return this.sessions.isQuitting();
+  }
+
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
     return this.reads.runStep(input);
   }
 
   public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
     return this.reads.placeOfStep(input);
+  }
+
+  public awaitsScript(input: AwaitsScriptInput): Promise<boolean> {
+    return this.reads.awaitsScript(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {

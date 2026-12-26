@@ -278,7 +278,10 @@ function StepWork({
 }) {
   const { id: taskId, title: taskTitle, worktree } = task;
   const worktreeRetry = useRetryWorktree(task);
-  const { script, loading, failed } = useStepScriptRun({ runId, seq, attempt });
+  const { script, loading, failed } = useStepScriptRun(
+    { runId, seq, attempt },
+    { stepRuns: step.status === "running" },
+  );
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
