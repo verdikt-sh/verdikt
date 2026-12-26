@@ -94,6 +94,7 @@ describe("ConversationCopyRepository.withCopy", () => {
         chunks: 0,
         prunedChunks: 0,
         rawBytes: 0,
+        isBeingDeleted: false,
       });
     });
   });

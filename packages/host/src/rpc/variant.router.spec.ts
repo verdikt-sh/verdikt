@@ -16,6 +16,9 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
+import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
+import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
 import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
 import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query";
 import { HostModule } from "@repo/host/host.module";
@@ -180,5 +183,75 @@ describe("the variants", () => {
         right: ".verdikt/runs/r1/try/terse/plan.md",
       }),
     ).resolves.toEqual(DIFF);
+  });
+});
+
+describe("the conflict a merge left in a task", () => {
+  it("answers the files that still hold it, or nothing", async () => {
+    await expect(
+      client.variant.leftConflict({ taskId: TASK }),
+    ).resolves.toBeNull();
+    const execute = vi
+      .spyOn(app.get(QueryBus), "execute")
+      .mockResolvedValue({ files: ["prix.ts"], restorable: true });
+
+    await expect(
+      client.variant.leftConflict({ taskId: TASK }),
+    ).resolves.toEqual({ files: ["prix.ts"], restorable: true });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      new GetLeftConflictQuery({ taskId: TASK }),
+    );
+  });
+
+  it.each([
+    { outcome: "put-back", kept: { paths: ["prix.ts"], commit: "c1" } },
+    { outcome: "put-back", kept: null },
+    { outcome: "playing", kept: null },
+    { outcome: "failed", kept: null },
+  ])("answers what became of the files: %o", async (answer) => {
+    const execute = vi
+      .spyOn(app.get(CommandBus), "execute")
+      .mockResolvedValue(answer);
+
+    await expect(
+      client.variant.putBackMerge({ taskId: TASK }),
+    ).resolves.toEqual(answer);
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      new PutBackMergeCommand({ taskId: TASK }),
+    );
+  });
+
+  it.each(["chosen", "edited", "refused", "failed"] as const)(
+    "answers what became of a version chosen for a file: %s",
+    async (outcome) => {
+      const execute = vi
+        .spyOn(app.get(CommandBus), "execute")
+        .mockResolvedValue(outcome);
+      const asked = {
+        runId: "r1",
+        seq: 4,
+        lane: "design",
+        path: "logo.svg",
+        version: "lane",
+      } as const;
+
+      await expect(client.variant.chooseVersion(asked)).resolves.toEqual({
+        outcome,
+      });
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        new ChooseVersionCommand(asked),
+      );
+    },
+  );
+
+  it("refuses a version nobody offers, and one of a run that does not exist", async () => {
+    const asked = { runId: "r1", seq: 4, lane: "design", path: "logo.svg" };
+
+    await expect(
+      client.variant.chooseVersion({ ...asked, version: "lane" }),
+    ).resolves.toEqual({ outcome: "refused" });
+    await expect(
+      client.variant.chooseVersion({ ...asked, version: "both" as "lane" }),
+    ).rejects.toThrow("Input validation failed");
   });
 });

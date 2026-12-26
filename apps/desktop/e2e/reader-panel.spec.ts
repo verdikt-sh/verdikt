@@ -303,7 +303,7 @@ test("a tab closed within a task stays closed when the user steps back", async (
       await expect(tab(page, "plan.md")).toHaveCount(0);
       await page.goBack();
 
-      await expect(page).toHaveURL(/\/sessions\/[^/?]+(?:\?.*)?$/u);
+      await expect(page).toHaveURL(/\/work(?:\?.*)?$/u);
       await expect(taskDocumentList(page)).toBeVisible();
       await expect(tab(page, "plan.md")).toHaveCount(0);
       await expect.poll(() => search(page)).toEqual({});

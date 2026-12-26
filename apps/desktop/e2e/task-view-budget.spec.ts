@@ -5,7 +5,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
-import { hostCalls, watchHostCalls } from "./host-calls.js";
+import {
+  awaitedProcedures,
+  type HostCall,
+  hostCalls,
+  watchHostCalls,
+} from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { countCallbacks, rest } from "./rest-budget.js";
@@ -13,6 +18,7 @@ import { countCallbacks, rest } from "./rest-budget.js";
 const PROMPT = "Rate limit the public API";
 const ADDED = 199;
 const LAST = "note-199.md";
+const WORKTREE_CHECK = "task.worktreePresence";
 
 const OVERSCAN = { grid: 2, list: 5 } as const;
 
@@ -38,6 +44,12 @@ function writeDocuments(folder: string): void {
     const at = new Date(newest - index * 60 * 1000);
     utimesSync(path, at, at);
   }
+}
+
+async function callsBeyondTheWorktreeCheck(page: Page): Promise<HostCall[]> {
+  return (await hostCalls(page)).filter(
+    ({ procedure }) => procedure !== WORKTREE_CHECK,
+  );
 }
 
 function scroller(page: Page): Locator {
@@ -73,26 +85,25 @@ async function boundOf(page: Page, overscan: number): Promise<number> {
   return (Math.ceil(height / rowHeight) + 2 * overscan + 2) * perRow;
 }
 
-function scrollTo(page: Page, end: "top" | "bottom"): Promise<void> {
-  return scroller(page).evaluate(
-    (element, toBottom) =>
-      new Promise<void>((resolve) => {
-        const step = element.clientHeight * 2;
-        const scroll = (): void => {
-          element.scrollTop += toBottom ? step : -step;
-          const done = toBottom
-            ? element.scrollTop + element.clientHeight >= element.scrollHeight
-            : element.scrollTop <= 0;
-          if (done) {
-            resolve();
-            return;
-          }
-          requestAnimationFrame(scroll);
-        };
-        requestAnimationFrame(scroll);
-      }),
-    end === "bottom",
-  );
+async function scrollTo(page: Page, end: "top" | "bottom"): Promise<void> {
+  const place = await scroller(page).boundingBox();
+  if (place === null) throw new Error("The task view is not on screen");
+  await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2);
+  const step = place.height * 2;
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.wheel(0, end === "bottom" ? step : -step);
+        return scroller(page).evaluate((element, toBottom) => {
+          const { scrollTop, clientHeight, scrollHeight } = element;
+          return toBottom
+            ? scrollTop + clientHeight >= scrollHeight - 1
+            : scrollTop <= 0;
+        }, end === "bottom");
+      },
+      { intervals: [50] },
+    )
+    .toBe(true);
 }
 
 async function expectOnlyVisibleRows(
@@ -129,10 +140,12 @@ test("the view of a task with 200 documents mounts only the rows it shows, asks 
       await expect(section.getByText("200", { exact: true })).toBeVisible();
       await expect
         .poll(async () =>
-          (await hostCalls(page)).every((call) => call.answeredAt !== null),
+          (await awaitedProcedures(page)).filter(
+            (procedure) => procedure !== WORKTREE_CHECK,
+          ),
         )
-        .toBe(true);
-      const asked = (await hostCalls(page)).length;
+        .toEqual([]);
+      const asked = (await callsBeyondTheWorktreeCheck(page)).length;
 
       await expectOnlyVisibleRows(page, OVERSCAN.grid);
 
@@ -145,7 +158,7 @@ test("the view of a task with 200 documents mounts only the rows it shows, asks 
       await expect(page).not.toHaveURL(/view=/u);
       await scrollTo(page, "bottom");
       await expect(items(page).filter({ hasText: LAST })).toBeVisible();
-      expect((await hostCalls(page)).length).toBe(asked);
+      expect((await callsBeyondTheWorktreeCheck(page)).length).toBe(asked);
 
       await page.mouse.move(0, 0);
       await sleep(1000);

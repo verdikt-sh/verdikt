@@ -11,6 +11,7 @@ import { useTaskRuns } from "~/api/flow.queries";
 import { useCachedOpenIn } from "~/api/open-in.queries";
 import { useServer } from "~/api/server.queries";
 import { useCachedTasksIn } from "~/api/task-list.queries";
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import {
   CommandDialog,
   CommandGroup,
@@ -44,6 +45,7 @@ import { type FlowEntries, useFlowEntries } from "~/hooks/use-flow-entries";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
+import { chooseShortcut } from "~/lib/host";
 import { readsInsights } from "~/lib/insights-access";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
@@ -157,6 +159,7 @@ export function CommandMenu({
   onFieldFocus,
 }: CommandMenuProps) {
   const chosen = useRef<Promise<RunOutcome> | null>(null);
+  const onceClosed = useRef<(() => void) | null>(null);
   const agentLaunchBlock = useAgentLaunchBlock();
   const openIn = useCachedOpenIn().data;
   const rowContext = rowContextOf(
@@ -177,6 +180,12 @@ export function CommandMenu({
   const switchTo: MenuEffects["switchTo"] = (space) => {
     showSpace(space);
     return go({ to: "/" });
+  };
+  const fireOnceClosed: MenuEffects["fireShortcut"] = (id) => {
+    onceClosed.current = () => {
+      chooseShortcut(id);
+    };
+    return Promise.resolve("stayed");
   };
   const runs = useTaskRuns(onScreen === null ? [] : [onScreen.taskId]);
   const flow = useFlowEntries(
@@ -202,7 +211,13 @@ export function CommandMenu({
     onFieldFocus,
     onChoose: (item: MenuItem) => {
       trackCommand(item.id);
-      chosen.current = item.run({ go, runRowAction, switchTo, opener });
+      chosen.current = item.run({
+        go,
+        runRowAction,
+        fireShortcut: fireOnceClosed,
+        switchTo,
+        opener,
+      });
       onOpenChange(false);
     },
   };
@@ -223,6 +238,8 @@ export function CommandMenu({
           if (ran === "stayed" && opener?.isConnected === true) {
             opener.focus();
           }
+          onceClosed.current?.();
+          onceClosed.current = null;
         });
       }}
     >
@@ -303,6 +320,7 @@ function CommandMenuBody({
   } | null>(null);
   const searchable = prepared?.archived ?? null;
   const spaces = useSpaceChoices();
+  const keymap = useKeymap();
   const tasks = useCachedTasksIn(spaces.current);
   const { flows } = useChosenRepo();
   const listed = useDeferredValue(true, false);
@@ -322,6 +340,7 @@ function CommandMenuBody({
     spaces,
     flow,
     flows: flows.flows,
+    keymap,
   };
   const shown = listed && link === null && indexed;
   const groups = shown

@@ -34,5 +34,6 @@ export function conversationsRouterOf(
       );
       return { stored: true };
     }),
+    deleteCopies: os.deleteCopies.handler(() => ({})),
   };
 }

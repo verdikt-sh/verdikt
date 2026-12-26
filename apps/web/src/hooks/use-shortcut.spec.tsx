@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { useShortcut } from "~/hooks/use-shortcut";
+import { chooseShortcut } from "~/lib/host";
 
 function fire(shortcut: unknown): void {
   act(() => {
@@ -24,7 +25,21 @@ it("calls its handler for its own shortcut only, with the chord's index", () => 
   fire({ id: "toggle-sidebar", index: 0 });
   fire({ id: "go-to-task", index: 4 });
 
-  expect(handler).toHaveBeenCalledExactlyOnceWith(4);
+  expect(handler).toHaveBeenCalledExactlyOnceWith(4, false);
+});
+
+it("tells a shortcut chosen by its name from a pressed one", () => {
+  const handler = vi.fn();
+  const { unmount } = renderHook(() => {
+    useShortcut("close-tab", handler);
+  });
+
+  chooseShortcut("close-tab");
+  expect(handler).toHaveBeenCalledExactlyOnceWith(0, true);
+
+  unmount();
+  chooseShortcut("close-tab");
+  expect(handler).toHaveBeenCalledOnce();
 });
 
 it("calls the handler of the latest render", () => {

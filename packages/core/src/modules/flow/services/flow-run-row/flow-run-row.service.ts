@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   ItemValue,
@@ -61,6 +62,7 @@ export class FlowRunRowService {
     const target = run.runs().targetAt(step.seq);
     if (
       target === null ||
+      MergeChoiceVO.of(step).hasNoSession() ||
       (step.items !== null && !run.variantsNeverStarted(step.seq))
     ) {
       return null;

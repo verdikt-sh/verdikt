@@ -43,6 +43,7 @@ function contextIn(current: string | null): MenuContext {
     shownDocument: null,
     spaces,
     flow: null,
+    keymap: null,
     flows: [],
   };
 }
@@ -81,6 +82,7 @@ it("finds a space by its name, and switches to it", async () => {
   await item?.run({
     go: () => Promise.resolve("navigated"),
     runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
     switchTo,
     opener: null,
   });

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { FlowMergeCheckEvent } from "@repo/core/modules/flow/domain/flow-run/flow-merge-check.event";
 import {
   FlowMergeRequestedEvent,
@@ -16,6 +15,8 @@ import {
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
+import { UnmarkedConflictService } from "@repo/core/modules/variant/services/unmarked-conflict/unmarked-conflict.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
   type StepWork,
@@ -28,6 +29,8 @@ import { variantDocumentsOf } from "@repo/server-contract/document-path";
 type MergeRequest = FlowMergeRequestedEvent["props"];
 
 type MergeCheck = FlowMergeCheckEvent["props"];
+
+type LaneInConflict = Extract<LaneMergeOutcome, { outcome: "conflict" }>;
 
 interface MergeFrom {
   props: MergeRequest;
@@ -44,10 +47,6 @@ interface LeftOutLane {
   before: string;
 }
 
-const CONFLICT_FILE_MAX_BYTES = 16 * 1024 * 1024;
-
-const CONFLICT_MARKER = "<<<<<<<";
-
 const GIT_FAILED: MergeReport = { checked: [], commit: null, failure: "git" };
 
 @EventsHandler(FlowMergeRequestedEvent, FlowMergeCheckEvent)
@@ -56,7 +55,6 @@ export class LaneMergeService implements IEventHandler<
   FlowMergeRequestedEvent | FlowMergeCheckEvent
 > {
   private readonly logger: LoggerPort;
-  private readonly queue = new KeyedQueue();
 
   public constructor(
     private readonly flows: FlowService,
@@ -64,6 +62,8 @@ export class LaneMergeService implements IEventHandler<
     private readonly worktrees: WorktreeService,
     private readonly work: VariantWorkService,
     private readonly places: VariantPlaceDomainService,
+    private readonly unmarked: UnmarkedConflictService,
+    private readonly notes: MergeNoteService,
     private readonly artifacts: VariantArtifactsService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
     logging: LoggingService,
@@ -74,7 +74,7 @@ export class LaneMergeService implements IEventHandler<
   public handle(
     event: FlowMergeRequestedEvent | FlowMergeCheckEvent,
   ): Promise<void> {
-    return this.queue.run(event.props.runId, () =>
+    return this.notes.queued(event.props.runId, () =>
       this.mergedAndReported(event),
     );
   }
@@ -169,7 +169,12 @@ export class LaneMergeService implements IEventHandler<
         parent: lane.before,
         name: `resolve ${lane.lane}`,
       }));
-    const conflict = { paths: lane.paths, hunks: lane.hunks };
+    const conflict = {
+      paths: lane.paths,
+      hunks: lane.hunks,
+      marked: lane.marked,
+      unmarked: lane.unmarked,
+    };
     const before = props.report.checked.slice(0, index);
     if (props.leaves) {
       await this.work.reffed(root, { ref, commit: now });
@@ -193,13 +198,9 @@ export class LaneMergeService implements IEventHandler<
         now: files,
       });
     }
-    const hunks = await this.hunksOf(root, { commit: now, paths: lane.paths });
-    if (hunks > 0) {
-      return {
-        checked: [...before, { ...lane, hunks }],
-        commit: null,
-        failure: null,
-      };
+    const left = await this.leftIn(work, { seq: props.seq, lane, now });
+    if (left !== null) {
+      return { checked: [...before, left], commit: null, failure: null };
     }
     await this.work.reffed(root, { ref, commit: now });
     return this.mergedFrom(work, {
@@ -209,6 +210,34 @@ export class LaneMergeService implements IEventHandler<
       commit: now,
       now,
     });
+  }
+
+  private async leftIn(
+    { step }: StepWork,
+    { seq, lane, now }: { seq: number; lane: LaneInConflict; now: string },
+  ): Promise<LaneInConflict | null> {
+    const root = step.worktree;
+    const hunks = await this.unmarked.hunksLeft(root, {
+      commit: now,
+      conflict: lane,
+    });
+    if (lane.unmarked.every(({ chosen }) => chosen !== null)) {
+      return hunks === 0 ? null : { ...lane, hunks };
+    }
+    return {
+      ...lane,
+      hunks,
+      unmarked: await this.unmarked.withEdits(root, {
+        unmarked: lane.unmarked,
+        now,
+        noted: await this.notes.of({ step, seq }),
+        before: lane.before,
+        theirs: await this.git.commitOf({
+          root,
+          revision: this.places.refOf(step, lane.lane),
+        }),
+      }),
+    };
   }
 
   private async withoutLane(
@@ -230,23 +259,12 @@ export class LaneMergeService implements IEventHandler<
     if (work === null) {
       return;
     }
-    const refs = this.places.mergeRefs(work.step, {
+    await this.notes.dropped({
+      step: work.step,
       seq: props.seq,
+      runId: props.runId,
       lanes: props.lanes.map(({ place }) => place.slug),
     });
-    for (const ref of refs) {
-      if (
-        !(await this.git.deleteRefs({
-          root: work.workspace.worktree,
-          prefix: ref,
-        }))
-      ) {
-        this.logger.warn("the start of a merge stayed", {
-          runId: props.runId,
-          ref,
-        });
-      }
-    }
   }
 
   private workOf(props: MergeRequest): Promise<StepWork | null> {
@@ -291,17 +309,33 @@ export class LaneMergeService implements IEventHandler<
         lane,
       });
       if (merge.kind === "conflict") {
-        const hunks = await this.hunksOf(root, {
-          commit: next,
-          paths: merge.paths,
+        const conflict = await this.unmarked.conflictOf({
+          step: work.step,
+          merge,
+          written: next,
+          start,
+          mergeStart: await this.git.commitOf({
+            root,
+            revision: this.places.mergeRef(work.step, {
+              seq: props.seq,
+              lane: null,
+              attempt: props.attempt,
+            }),
+          }),
+          before: commit,
+          theirs,
+          checked,
         });
         checked.push({
           lane,
           outcome: "conflict",
-          paths: merge.paths,
-          hunks,
+          ...conflict,
           before: commit,
         });
+        await this.notes.note(
+          { step: work.step, seq: props.seq },
+          { from: now, to: next },
+        );
         const failure = await this.written(root, { from: now, to: next }).then(
           () => null,
           (error: unknown) => {
@@ -369,29 +403,6 @@ export class LaneMergeService implements IEventHandler<
         message: `Verdikt lane merge: ${lane}`,
       })) ?? VariantWorkFailed.because("Git could not commit a merged lane.")
     );
-  }
-
-  private async hunksOf(
-    root: string,
-    { commit, paths }: { commit: string; paths: string[] },
-  ): Promise<number> {
-    let hunks = 0;
-    for (const path of paths) {
-      const blob = await this.git.treeFile({
-        root,
-        commit,
-        path,
-        maxBytes: CONFLICT_FILE_MAX_BYTES,
-      });
-      const text =
-        blob?.bytes === null || blob === null
-          ? ""
-          : new TextDecoder().decode(blob.bytes);
-      hunks += text
-        .split("\n")
-        .filter((line) => line.startsWith(CONFLICT_MARKER)).length;
-    }
-    return hunks;
   }
 
   private async documentsBack(

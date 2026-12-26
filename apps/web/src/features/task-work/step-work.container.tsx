@@ -32,7 +32,7 @@ import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { runStepTitleOf } from "~/lib/flow-step";
 import { formatCount } from "~/lib/format";
 import { itemPlayedAt } from "~/lib/item-runs";
-import { laneAt } from "~/lib/lanes";
+import { failureAt, laneAt } from "~/lib/lanes";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
 import { stepLink } from "~/lib/step-link";
@@ -472,7 +472,7 @@ function StepScriptArea({ script }: { script: StepScriptRun }) {
             command: `./${script.script}`,
             log: script.log,
             head: headOf(script, inLane),
-            ending: stepScriptEnding(script),
+            ending: stepScriptEnding(script, failureAt(steps, script)),
             running: script.status === "running",
           }}
         />

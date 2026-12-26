@@ -9,12 +9,25 @@ export type ShortcutBinding = {
   yieldsTo: readonly string[];
 };
 
+export const SHORTCUT_GROUPS = [
+  "General",
+  "Window",
+  "Tasks",
+  "Tabs",
+  "Open file",
+  "Flows",
+  "Terminal",
+] as const;
+
+export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number];
+
 export type Shortcut = {
   id: string;
   label: string;
+  group: ShortcutGroup;
   route: "main" | "page" | "local";
   acts: boolean;
-  replacesMenuRole: "close" | null;
+  editable: boolean;
   holdsTyping: boolean;
   darwin: readonly ShortcutBinding[];
   linux: readonly ShortcutBinding[] | null;
@@ -38,9 +51,11 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const USUAL = {
   route: "main",
   acts: true,
-  replacesMenuRole: null,
+  editable: true,
   holdsTyping: false,
 } as const;
+
+const FIXED = { ...USUAL, editable: false } as const;
 
 const ASCII = /^[ -~]+$/;
 
@@ -85,70 +100,32 @@ export const SHORTCUTS = [
   {
     id: "command-menu",
     label: "Command menu",
+    group: "General",
     ...USUAL,
     holdsTyping: true,
     darwin: [command("k", "KeyK", "key")],
     linux: [controlShift("k", "KeyK", "key")],
   },
   {
-    id: "new-task",
-    label: "New task",
-    ...USUAL,
-    darwin: [command("n", "KeyN", "key")],
-    linux: [controlShift("n", "KeyN", "key")],
-  },
-  {
-    id: "toggle-sidebar",
-    label: "Show or hide the sidebar",
-    ...USUAL,
-    darwin: [command("b", "KeyB", "key")],
-    linux: [controlShift("b", "KeyB", "key")],
-  },
-  {
-    id: "toggle-right-panel",
-    label: "Show or hide the right panel",
-    ...USUAL,
-    darwin: [{ ...command("b", "KeyB", "code"), alt: true }],
-    linux: null,
-  },
-  {
-    id: "open-in-editor",
-    label: "Open the task in the first item of Open in",
-    ...USUAL,
-    darwin: [command("o", "KeyO", "key")],
-    linux: [controlShift("o", "KeyO", "key")],
-  },
-  {
-    id: "open-in-finder",
-    label: "Open the task's folder",
-    ...USUAL,
-    darwin: [{ ...command("o", "KeyO", "key"), shift: true }],
-    linux: [controlAlt("o", "KeyO", "key")],
-  },
-  {
-    id: "show-file-full-page",
-    label: "Show the open file full page",
-    ...USUAL,
-    darwin: [{ ...command("Enter", "Enter", "key"), shift: true }],
-    linux: null,
-  },
-  {
     id: "settings",
     label: "Settings",
+    group: "General",
     ...USUAL,
     darwin: [command(",", "Comma", "key")],
     linux: null,
   },
   {
-    id: "go-to-task",
-    label: "Go to task 1 to 9",
+    id: "find",
+    label: "Find in the document or the terminal",
+    group: "General",
     ...USUAL,
-    darwin: DIGITS.map((digit) => command(digit, `Digit${digit}`, "code")),
-    linux: null,
+    darwin: [command("f", "KeyF", "key")],
+    linux: [controlShift("f", "KeyF", "key")],
   },
   {
     id: "back",
     label: "Back",
+    group: "General",
     ...USUAL,
     darwin: [command("[", "BracketLeft", "code")],
     linux: [controlShift("[", "BracketLeft", "code")],
@@ -156,52 +133,107 @@ export const SHORTCUTS = [
   {
     id: "forward",
     label: "Forward",
+    group: "General",
     ...USUAL,
     darwin: [{ ...command("]", "BracketRight", "code"), yieldsTo: ["+"] }],
     linux: [controlShift("]", "BracketRight", "code")],
   },
   {
-    id: "find",
-    label: "Find in the document or the terminal",
-    ...USUAL,
-    darwin: [command("f", "KeyF", "key")],
-    linux: [controlShift("f", "KeyF", "key")],
-  },
-  {
-    id: "copy-contents",
-    label: "Copy the contents of the open file",
-    ...USUAL,
-    darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
-    linux: [{ ...controlShift("c", "KeyC", "code"), alt: true }],
-  },
-  {
-    id: "copy-path",
-    label: "Copy the path of the open file",
-    ...USUAL,
-    darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
+    id: "confirm",
+    label: "Confirm (except in the terminal)",
+    group: "General",
+    ...FIXED,
+    route: "local",
+    darwin: [command("Enter", "Enter", "key")],
     linux: null,
   },
   {
-    id: "close-tab",
-    label: "Close the tab",
-    route: "main",
-    acts: true,
-    replacesMenuRole: "close",
-    holdsTyping: false,
-    darwin: [command("w", "KeyW", "key")],
-    linux: [controlShift("w", "KeyW", "key")],
+    id: "close",
+    label: "Close, or go back",
+    group: "General",
+    ...FIXED,
+    route: "page",
+    darwin: [{ ...command("Escape", "Escape", "key"), meta: false }],
+    linux: null,
+  },
+  {
+    id: "toggle-sidebar",
+    label: "Show or hide the sidebar",
+    group: "Window",
+    ...USUAL,
+    darwin: [command("b", "KeyB", "key")],
+    linux: [controlShift("b", "KeyB", "key")],
+  },
+  {
+    id: "toggle-right-panel",
+    label: "Show or hide the right panel",
+    group: "Window",
+    ...USUAL,
+    darwin: [{ ...command("b", "KeyB", "code"), alt: true }],
+    linux: null,
+  },
+  {
+    id: "new-task",
+    label: "New task",
+    group: "Tasks",
+    ...USUAL,
+    darwin: [command("n", "KeyN", "key")],
+    linux: [controlShift("n", "KeyN", "key")],
+  },
+  {
+    id: "go-to-task",
+    label: "Go to task 1 to 9",
+    group: "Tasks",
+    ...FIXED,
+    darwin: DIGITS.map((digit) => command(digit, `Digit${digit}`, "code")),
+    linux: null,
+  },
+  {
+    id: "open-in-editor",
+    label: "Open the task in your editor",
+    group: "Tasks",
+    ...USUAL,
+    darwin: [command("o", "KeyO", "key")],
+    linux: [controlShift("o", "KeyO", "key")],
+  },
+  {
+    id: "open-in-finder",
+    label: "Open the task's folder",
+    group: "Tasks",
+    ...USUAL,
+    darwin: [{ ...command("o", "KeyO", "key"), shift: true }],
+    linux: [controlAlt("o", "KeyO", "key")],
+  },
+  {
+    id: "mark-unread",
+    label: "Mark as unread",
+    group: "Tasks",
+    ...FIXED,
+    route: "local",
+    darwin: [{ ...command("u", "KeyU", "key"), meta: false }],
+    linux: null,
   },
   {
     id: "open-file",
     label: "Open a file in a tab",
+    group: "Tabs",
     ...USUAL,
     holdsTyping: true,
     darwin: [command("t", "KeyT", "key"), command("p", "KeyP", "key")],
     linux: [controlShift("t", "KeyT", "key"), controlShift("p", "KeyP", "key")],
   },
   {
+    id: "close-tab",
+    label: "Close the tab",
+    group: "Tabs",
+    ...USUAL,
+    darwin: [command("w", "KeyW", "key")],
+    linux: [controlShift("w", "KeyW", "key")],
+  },
+  {
     id: "reopen-tab",
     label: "Reopen the last closed tab",
+    group: "Tabs",
     ...USUAL,
     darwin: [{ ...command("t", "KeyT", "key"), shift: true }],
     linux: [{ ...controlAlt("t", "KeyT", "key"), shift: true }],
@@ -209,6 +241,7 @@ export const SHORTCUTS = [
   {
     id: "next-tab",
     label: "Next tab",
+    group: "Tabs",
     ...USUAL,
     darwin: [
       control(command("Tab", "Tab", "key")),
@@ -219,6 +252,7 @@ export const SHORTCUTS = [
   {
     id: "previous-tab",
     label: "Previous tab",
+    group: "Tabs",
     ...USUAL,
     darwin: [
       controlShift("Tab", "Tab", "key"),
@@ -229,22 +263,49 @@ export const SHORTCUTS = [
   {
     id: "go-to-tab",
     label: "Go to tab 1 to 8, or the last with 9",
-    ...USUAL,
+    group: "Tabs",
+    ...FIXED,
     darwin: DIGITS.map((digit) =>
       control(command(digit, `Digit${digit}`, "code")),
     ),
     linux: DIGITS.map((digit) => controlAlt(digit, `Digit${digit}`, "code")),
   },
   {
+    id: "show-file-full-page",
+    label: "Show the open file full page",
+    group: "Open file",
+    ...USUAL,
+    darwin: [{ ...command("Enter", "Enter", "key"), shift: true }],
+    linux: null,
+  },
+  {
     id: "switch-view",
     label: "Switch the active tab between rendered and source",
+    group: "Open file",
     ...USUAL,
     darwin: [{ ...command("u", "KeyU", "code"), alt: true }],
     linux: null,
   },
   {
+    id: "copy-contents",
+    label: "Copy the contents of the open file",
+    group: "Open file",
+    ...USUAL,
+    darwin: [{ ...command("c", "KeyC", "key"), shift: true }],
+    linux: [{ ...controlShift("c", "KeyC", "code"), alt: true }],
+  },
+  {
+    id: "copy-path",
+    label: "Copy the path of the open file",
+    group: "Open file",
+    ...USUAL,
+    darwin: [{ ...command("c", "KeyC", "code"), alt: true }],
+    linux: null,
+  },
+  {
     id: "next-flow-step",
     label: "Next step of the flow",
+    group: "Flows",
     ...USUAL,
     darwin: [{ ...command("Enter", "Enter", "key"), alt: true }],
     linux: null,
@@ -252,30 +313,16 @@ export const SHORTCUTS = [
   {
     id: "toggle-flow-graph",
     label: "Open or close the flow graph",
+    group: "Flows",
     ...USUAL,
     darwin: [{ ...command("g", "KeyG", "code"), alt: true }],
     linux: null,
   },
   {
-    id: "close",
-    label: "Close, or go back",
-    ...USUAL,
-    route: "page",
-    darwin: [{ ...command("Escape", "Escape", "key"), meta: false }],
-    linux: null,
-  },
-  {
-    id: "confirm",
-    label: "Confirm (except in the terminal)",
-    ...USUAL,
-    route: "local",
-    darwin: [command("Enter", "Enter", "key")],
-    linux: null,
-  },
-  {
     id: "copy-in-terminal",
     label: "Copy the selection in the terminal",
-    ...USUAL,
+    group: "Terminal",
+    ...FIXED,
     route: "local",
     darwin: [],
     linux: [controlShift("c", "KeyC", "key")],
@@ -283,18 +330,11 @@ export const SHORTCUTS = [
   {
     id: "paste-in-terminal",
     label: "Paste in the terminal",
-    ...USUAL,
+    group: "Terminal",
+    ...FIXED,
     route: "local",
     darwin: [],
     linux: [controlShift("v", "KeyV", "key")],
-  },
-  {
-    id: "mark-unread",
-    label: "Mark as unread",
-    ...USUAL,
-    route: "local",
-    darwin: [{ ...command("u", "KeyU", "key"), meta: false }],
-    linux: null,
   },
 ] as const satisfies readonly Shortcut[];
 

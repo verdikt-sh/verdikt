@@ -34,6 +34,7 @@ const MERGE_FAILURES = {
   markers: "FLOW_STEP.MERGE_MARKERS",
   agent: "FLOW_STEP.MERGE_AGENT_FAILED",
   documents: "FLOW_STEP.MERGE_DOCUMENTS",
+  choice: "FLOW_STEP.MERGE_CHOICE",
 } as const satisfies Record<MergeFailure, MessageCode>;
 
 export function mergeFailureText(failure: MergeFailure): string {
@@ -44,6 +45,18 @@ export function heldOnAgent(
   failure: RunMerge["failure"],
 ): failure is "markers" | "agent" {
   return failure === "markers" || failure === "agent";
+}
+
+export function failureAt(
+  steps: StepsOfRunRead,
+  { seq, attempt }: { seq: number; attempt: number },
+): string | null {
+  const played = steps?.steps
+    .flatMap(({ stepRuns }) => stepRuns)
+    .find((stepRun) => stepRun.seq === seq);
+  return (
+    played?.attempts.find((one) => one.attempt === attempt)?.failure ?? null
+  );
 }
 
 export function laneAt(steps: StepsOfRunRead, seq: number): PlayedLane | null {

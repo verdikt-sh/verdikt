@@ -10,6 +10,8 @@ import { ANSWERER_KINDS } from "@repo/core/modules/flow/domain/flow/answerer.typ
 import { FlowRunUnreadableException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type { ItemValue } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
+  CHOSEN_VERSIONS,
+  type LaneConflict,
   MERGE_FAILURES,
   type MergeReport,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
@@ -82,44 +84,98 @@ export const RECORDED_ANSWER_JSON = versionedJson<RecordedAnswer>(
   }),
 );
 
-const LANE_CONFLICT = z
-  .object({
-    paths: z.array(z.string()),
-    hunks: z.number().int().nonnegative(),
-  })
-  .nullable()
-  .default(null);
+const VERSION_STATE = z.enum(["changed", "deleted"]);
 
-interface StoredMerge extends MergeReport {
-  reopened: number;
-}
+const CONFLICT_V1 = {
+  paths: z.array(z.string()),
+  hunks: z.number().int().nonnegative(),
+};
 
-const MERGE_JSON = versionedJson<StoredMerge>(
-  z.object({
+const CONFLICT = {
+  ...CONFLICT_V1,
+  marked: z.array(z.string()),
+  unmarked: z.array(
+    z.object({
+      path: z.string(),
+      paths: z.array(z.string()),
+      names: z.array(z.string()),
+      versions: z
+        .object({ before: VERSION_STATE, lane: VERSION_STATE })
+        .nullable(),
+      from: z
+        .discriminatedUnion("kind", [
+          z.object({ kind: z.literal("task") }),
+          z.object({ kind: z.literal("lane"), lane: z.string() }),
+        ])
+        .nullable(),
+      edited: z.boolean(),
+      chosen: z.enum(CHOSEN_VERSIONS).nullable(),
+    }),
+  ),
+};
+
+function storedMergeOf<
+  Conflict extends z.ZodRawShape,
+  Failure extends z.ZodType,
+>(conflict: Conflict, failure: Failure) {
+  const withConflict = z.object(conflict).nullable().default(null);
+  return z.object({
     checked: z.array(
       z.discriminatedUnion("outcome", [
         z.object({
           lane: z.string(),
           outcome: z.literal("merged"),
-          conflict: LANE_CONFLICT,
+          conflict: withConflict,
         }),
         z.object({
+          ...conflict,
           lane: z.string(),
           outcome: z.literal("conflict"),
-          paths: z.array(z.string()),
-          hunks: z.number().int().nonnegative(),
           before: z.string(),
         }),
         z.object({
           lane: z.string(),
           outcome: z.literal("left-out"),
-          conflict: LANE_CONFLICT,
+          conflict: withConflict,
         }),
       ]),
     ),
     commit: z.string().nullable(),
-    failure: z.enum(MERGE_FAILURES).nullable(),
+    failure: failure.nullable(),
     reopened: z.number().int().nonnegative().default(0),
+  });
+}
+
+interface StoredMerge extends MergeReport {
+  reopened: number;
+}
+
+type ConflictV1 = z.infer<z.ZodObject<typeof CONFLICT_V1>>;
+
+function withMarkersOnly<Conflict extends ConflictV1>(
+  conflict: Conflict,
+): Conflict & Pick<LaneConflict, "marked" | "unmarked"> {
+  return { ...conflict, marked: conflict.paths, unmarked: [] };
+}
+
+const MERGE_JSON = versionedJson(
+  storedMergeOf(
+    CONFLICT_V1,
+    z.enum(["conflict", "git", "markers", "agent", "documents"]),
+  ),
+).nextVersion<StoredMerge>(
+  storedMergeOf(CONFLICT, z.enum(MERGE_FAILURES)),
+  (stored) => ({
+    ...stored,
+    checked: stored.checked.map((lane) =>
+      lane.outcome === "conflict"
+        ? withMarkersOnly(lane)
+        : {
+            ...lane,
+            conflict:
+              lane.conflict === null ? null : withMarkersOnly(lane.conflict),
+          },
+    ),
   }),
 );
 

@@ -1,4 +1,4 @@
-import type { SyncStatus } from "@repo/sdk";
+import type { ServerConnection, SyncStatus } from "@repo/sdk";
 
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useServer } from "~/api/server.queries";
@@ -18,6 +18,11 @@ import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { readsInsights } from "~/lib/insights-access";
 import { askProblemReport } from "~/lib/problem-report-ask";
+
+type ConnectedFooterProps = {
+  space: ReturnType<typeof useCurrentOrganisation>;
+  connections: readonly ServerConnection[];
+};
 
 const SYNCING: SidebarFooterStatus = { state: "syncing" };
 
@@ -49,10 +54,37 @@ function useUnreadSpaces(): ReadonlySet<string | null> {
 export function SidebarFooterContainer() {
   const space = useCurrentOrganisation();
   const connections = useServer().data?.connections;
+  if (space.isPending || connections === undefined) {
+    return null;
+  }
+  return connections.length === 0 ? (
+    <SoloFooter />
+  ) : (
+    <ConnectedFooter space={space} connections={connections} />
+  );
+}
+
+function SoloFooter() {
+  const work = useExport();
+  return (
+    <SidebarFooter
+      mode="solo"
+      onReport={reportFrom}
+      action={
+        <ExportButton
+          placement="footer"
+          pending={work.pending}
+          onExport={work.run}
+        />
+      }
+    />
+  );
+}
+
+function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const storage = useStorageStatus(space.current);
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
-  const work = useExport();
   const status = useSyncStatus(footerStatus).data ?? null;
   const offline = useShownUnreachable(
     status?.state === "offline" ? "unreachable" : "reachable",
@@ -60,24 +92,6 @@ export function SidebarFooterContainer() {
   const graced = status?.state === "offline" && !offline ? SYNCING : status;
   const syncing = useShownSyncing(graced?.state === "syncing");
   const shownStatus = graced?.state === "synced" && syncing ? SYNCING : graced;
-  if (space.isPending || connections === undefined) {
-    return null;
-  }
-  if (connections.length === 0) {
-    return (
-      <SidebarFooter
-        mode="solo"
-        onReport={reportFrom}
-        action={
-          <ExportButton
-            placement="footer"
-            pending={work.pending}
-            onExport={work.run}
-          />
-        }
-      />
-    );
-  }
   const shown = connections.find(({ orgId }) => orgId === space.current);
   return (
     <SidebarFooter
