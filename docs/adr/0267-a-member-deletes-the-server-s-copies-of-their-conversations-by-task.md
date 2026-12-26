@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0266 — A member deletes the server's copies of their conversations, by task
+# 0267 — A member deletes the server's copies of their conversations, by task
 
 [ADR-0112](0112-conversations-are-copied-to-the-server.md) copies each member's conversations to the server of the organization and set aside a deletion from the product. A task taken back from an organization needs one: its author must be able to have the server delete what it holds of their conversations of that task. This record adds that deletion; the rest of ADR-0112 and [ADR-0194](0194-what-the-server-keeps-and-how-it-deletes.md) stays as it is, and no app calls it yet.
 
