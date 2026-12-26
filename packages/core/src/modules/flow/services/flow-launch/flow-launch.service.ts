@@ -8,23 +8,30 @@ import {
   FlowExpansionDomainService,
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
-import {
-  FlowCatalogService,
-  type LaunchableFlows,
-} from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
+import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
+
+type ChosenInput = Pick<
+  ExpandInput,
+  "repoId" | "prompt" | "from" | "startRef" | "taskId"
+>;
 
 @Injectable()
 export class FlowLaunchService {
   public constructor(
     private readonly catalog: FlowCatalogService,
     private readonly expansion: FlowExpansionDomainService,
+    private readonly skillPicks: FlowSkillPickDomainService,
     private readonly freeze: SubFlowFreezeService,
     private readonly serverApprovals: FlowServerApprovalService,
     private readonly scripts: FlowScriptReadService,
+    private readonly launchScripts: LaunchScriptService,
   ) {}
 
   public addition(): StepAddition {
@@ -37,27 +44,40 @@ export class FlowLaunchService {
     choices,
     inputs,
     from,
+    startRef,
     taskId,
   }: ExpandInput): Promise<FlowLaunch | null> {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const { flow, listed } = await this.chosenIn({ repoId, prompt, from });
+    const { flow, listed } = await this.chosenIn({
+      repoId,
+      prompt,
+      from,
+      startRef,
+      taskId,
+    });
     const origin =
       flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }
-    const { steps, unread, brought, skills } = await this.freeze.frozenOf({
-      ...listed,
-      flow,
-      origin,
-      choices,
-      taskId,
+    const played = this.skillPicks.pickedIn(flow, {
+      prompt,
+      filled: inputs,
     });
+    const { steps, unread, brought, skills, keepsTaskChange } =
+      await this.freeze.frozenOf({
+        ...listed,
+        flow,
+        origin,
+        picks: played.picks,
+        choices,
+        taskId,
+      });
     const launch = this.expansion.expanded({
       prompt,
-      flows: listed.flows,
+      flows: [played.flow],
       filled: inputs,
       skills: origin.skills.filter((skill) => !skills.unread.has(skill)),
       ...steps,
@@ -65,35 +85,51 @@ export class FlowLaunchService {
     if (launch === null) {
       return this.refuseFilledInputs(inputs);
     }
-    const servers = await this.serverApprovals.launched({
-      steps: launch.flow.steps,
-      repoId,
-      taskId,
-    });
+    const [servers, launchScript] = await Promise.all([
+      this.serverApprovals.launched({
+        steps: launch.flow.steps,
+        repoId,
+        startRef: listed.startRef,
+        taskId,
+      }),
+      launch.onCheckout
+        ? null
+        : this.launchScripts.of({ repoId, startRef, taskId }),
+    ]);
     return {
       ...launch,
-      flow: { ...launch.flow, brought, skillVersions: skills.versions },
+      flow: {
+        ...launch.flow,
+        brought,
+        skillVersions: skills.versions,
+        launch:
+          launch.flow.launch === null
+            ? null
+            : { ...launch.flow.launch, serverCode: servers.code },
+      },
       refused: launch.refused ?? skills.refusal,
       skills: skills.frozen,
-      source: origin.source,
+      source:
+        keepsTaskChange &&
+        typeof from !== "string" &&
+        origin.source?.kind === "working-tree"
+          ? { kind: "worktree", launched: origin.source }
+          : origin.source,
+      launchScript,
       serverScripts: servers.scripts,
       suggestScripts: await this.scripts.suggesting({ flow, origin }),
       unread: [...unread, ...servers.unread],
     };
   }
 
-  private async chosenIn({
-    repoId,
-    prompt,
-    from,
-  }: Pick<ExpandInput, "repoId" | "prompt" | "from">): Promise<{
+  private async chosenIn({ prompt, ...asked }: ChosenInput): Promise<{
     flow: Flow | null;
     listed: LaunchableFlows;
   }> {
-    const listed = await this.catalog.launchable(repoId, from);
+    const listed = await this.catalog.launchable(asked);
     const flow = this.expansion.chosen({ prompt, flows: listed.flows });
-    return from === "base" && flow?.draft === true
-      ? this.chosenIn({ repoId, prompt, from: "local" })
+    return asked.from === "base" && flow?.draft === true
+      ? this.chosenIn({ ...asked, prompt, from: "local" })
       : { flow, listed };
   }
 

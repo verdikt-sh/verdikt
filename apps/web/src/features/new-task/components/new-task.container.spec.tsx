@@ -46,7 +46,6 @@ const host = vi.hoisted(() => ({
   listSkills: vi.fn<(input: unknown) => Promise<unknown>>(),
   findClaudeCode: vi.fn<() => Promise<unknown>>(),
   listModels: vi.fn<() => Promise<unknown>>(),
-  refreshPlugin: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
   signIn: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -73,13 +72,15 @@ vi.mock("~/lib/host", async () => {
       find: () => host.findClaudeCode(),
       models: () => host.listModels(),
     },
-    organisationPlugin: { refresh: () => host.refreshPlugin() },
     flow: {
       list: () => host.listFlows(),
       get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
+      runStep: () => Promise.resolve(null),
+      taskRuns: () => Promise.resolve({ runs: [] }),
     },
+    script: { step: () => Promise.resolve(null) },
     mcpServer: {
       signIn: (input: unknown) => host.signIn(input),
       signInSettled: (input: unknown) => host.signInSettled(input),
@@ -93,15 +94,19 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -117,6 +122,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 const ALIAS = {
@@ -172,6 +178,7 @@ beforeEach(() => {
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
   host.prepare.mockResolvedValue({
+    flow: null,
     refused: null,
     missing: [],
     secrets: [],
@@ -183,7 +190,6 @@ beforeEach(() => {
   host.getFlow.mockResolvedValue(null);
   host.getPreferences.mockReturnValue(new Promise(() => undefined));
   host.setPreference.mockResolvedValue(null);
-  host.refreshPlugin.mockResolvedValue(null);
   host.listSkills.mockReturnValue(new Promise(() => undefined));
   host.findClaudeCode.mockReturnValue(new Promise(() => undefined));
   host.listModels.mockReturnValue(new Promise(() => undefined));
@@ -197,10 +203,15 @@ afterEach(() => {
 
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "create-plan", description: "Write a phased plan." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    {
+      name: "create-plan",
+      description: "Write a phased plan.",
+      level: "project",
+    },
+    { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 
 type Opening = {
@@ -269,6 +280,11 @@ async function openNewTask({
       ]),
       createRoute({
         getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId",
+        component: () => <p>Task</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
         component: () => <p>Session</p>,
       }),
@@ -297,6 +313,7 @@ async function openNewTask({
   return {
     prompt,
     leave: view.unmount,
+    goHome: () => act(() => router.navigate({ to: "/" })),
     search: () => router.state.location.search,
     pathname: () => router.state.location.pathname,
     tasks: () => queryClient.getQueryData<TaskList>(taskListQuery().queryKey),
@@ -349,14 +366,8 @@ it("asks what we are working on, with the prompt focused and the first repo chos
   expect(
     screen.getByRole("button", { name: "Repository: platform" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("ada/…")).toBeInTheDocument();
-});
-
-it("leaves the fetch of the organisation plugin to the host as it opens", async () => {
-  const { prompt } = await openNewTask();
-
-  expect(prompt).toHaveFocus();
-  expect(host.refreshPlugin).not.toHaveBeenCalled();
+  expect(screen.getByText("Runs in its own worktree.")).toBeInTheDocument();
+  expect(screen.queryByText(/launch\.sh/u)).not.toBeInTheDocument();
 });
 
 it("warns that a local draft may be missing from the task's worktree, and still launches it", async () => {
@@ -410,9 +421,21 @@ const CHECKED: FlowSummary = {
   deletedLocally: false,
 };
 
+it("says a prompt that starts a flow of the checkout runs there, not in a worktree", async () => {
+  const { prompt } = await openNewTask({
+    flows: { flows: [{ ...CHECKED, onCheckout: true }] },
+  });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+
+  expect(
+    screen.getByText("Runs in your checkout, with no worktree."),
+  ).toBeInTheDocument();
+});
+
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
   deletable: false,
+  notReadyIn: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
@@ -432,7 +455,7 @@ it("says which version a flow typed in the prompt runs, and nothing for a plain 
 
   expect(
     await screen.findByText(/runs from/u, { selector: "p" }),
-  ).toHaveTextContent("/checked runs from origin/main · a1b2c3d.");
+  ).toHaveTextContent("/checked runs from origin/main.");
 });
 
 it("offers the local copy of a flow typed in the prompt, and launches the version picked", async () => {
@@ -480,8 +503,10 @@ it("offers the local copy of a flow typed in the prompt, and launches the versio
 });
 
 const CHECK_QUESTION = {
+  role: "flow",
   level: "project",
   root: "/code/platform",
+  startBranch: null,
   script: "scripts/check.sh",
   reason: "new",
   fingerprint: "abc",
@@ -543,7 +568,6 @@ it("opens the first step of a flow the host started though the loaded flow list 
   await vi.waitFor(() => {
     expect(pathname()).toMatch(/\/runs\/run-1\/steps\/0$/u);
   });
-  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -587,7 +611,131 @@ it("starts a skill typed while the flow list still loads, once the host says it 
   expect(host.create).toHaveBeenCalledOnce();
 });
 
-it("opens the session of a plain prompt at once while the flow list still loads", async () => {
+const LAUNCH_QUESTION = {
+  ...CHECK_QUESTION,
+  role: "launch",
+  script: ".verdikt/launch.sh",
+  fingerprint: "def",
+  content: "#!/bin/sh\npnpm install\n",
+} as const;
+const ASKS_LAUNCH = {
+  flow: null,
+  refused: null,
+  missing: [],
+  secrets: [],
+  signIns: [],
+  questions: [LAUNCH_QUESTION],
+};
+const ASKS_NOTHING = { ...ASKS_LAUNCH, questions: [] };
+
+it("asks about launch.sh before it creates the task of a plain prompt, whose text Cancel keeps", async () => {
+  host.prepare.mockResolvedValue(ASKS_LAUNCH);
+  const { prompt, pathname } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the script of this task?");
+  expect(dialog).toHaveTextContent("project, new · prepares the worktree");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveTextContent(
+    "Fix the logout",
+  );
+  expect(pathname()).toBe("/new-task");
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("creates the task of a plain prompt and opens its session once launch.sh is trusted", async () => {
+  host.prepare.mockResolvedValue(ASKS_LAUNCH);
+  host.trust.mockResolvedValue({ trusted: 1 });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt, pathname } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and start/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(pathname()).toMatch(/\/sessions\//u);
+  });
+  expect(host.trust).toHaveBeenCalledWith(
+    expect.objectContaining({ questions: [LAUNCH_QUESTION] }),
+  );
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("asks again when launch.sh changed while the question was read, and creates nothing before the new answer", async () => {
+  host.prepare.mockResolvedValueOnce(ASKS_LAUNCH).mockResolvedValueOnce({
+    ...ASKS_LAUNCH,
+    questions: [{ ...LAUNCH_QUESTION, content: "#!/bin/sh\npnpm ci\n" }],
+  });
+  host.trust.mockResolvedValue({ trusted: 0 });
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Trust and start/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("gives the prompt back when the screen is left while the host is asked again about a refused flow", async () => {
+  const again = Promise.withResolvers<unknown>();
+  host.prepare
+    .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
+    .mockReturnValueOnce(again.promise);
+  host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+  await vi.waitFor(() => {
+    expect(host.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  pressEscape(await screen.findByRole("textbox", { name: "Prompt" }));
+  await screen.findByRole("listbox", { name: "Flows" });
+  await act(async () => {
+    again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
+    await again.promise;
+  });
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+      "/checked the logout",
+    );
+  });
+});
+
+it("asks again when the host refuses a flow whose script changed after the check", async () => {
+  host.prepare
+    .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
+    .mockResolvedValueOnce({ ...ASKS_LAUNCH, flow: "checked" });
+  host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  fireEvent.change(prompt, { target: { value: "/checked the logout" } });
+  fireEvent.click(launchButton());
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  expect(host.create).toHaveBeenCalledOnce();
+});
+
+it("opens the session of a plain prompt while the flow list still loads, before the host created the task", async () => {
   host.listFlows.mockReturnValue(new Promise(() => undefined));
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt, pathname } = await openNewTask();
@@ -597,7 +745,6 @@ it("opens the session of a plain prompt at once while the flow list still loads"
   await vi.waitFor(() => {
     expect(pathname()).toMatch(/\/sessions\//u);
   });
-  expect(host.prepare).not.toHaveBeenCalled();
 });
 
 it("creates nothing and gives the prompt back when the question of a flow is cancelled", async () => {
@@ -772,15 +919,14 @@ it("says a flow could not be launched even once the screen was left while it was
     questions: [],
   });
   host.create.mockReturnValue(sent.promise);
-  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt, goHome } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
     expect(host.create).toHaveBeenCalledOnce();
   });
 
-  pressEscape(prompt);
-  await screen.findByRole("listbox", { name: "Flows" });
+  await goHome();
   sent.reject(new ORPCError("REPO.GONE", { message: "REPO.GONE" }));
 
   expect(
@@ -860,6 +1006,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     repoId: PLATFORM.id,
     orgId: null,
     from: "base",
+    startRef: null,
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",
@@ -1030,6 +1177,7 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     name: "docs",
     firstName: "grace",
     root: "/code/docs",
+    startBranch: null,
   };
   host.add.mockResolvedValue(docs);
   host.listRepos.mockResolvedValue({ repos: [docs, PLATFORM, WIDGET] });
@@ -1048,7 +1196,6 @@ it("adds a repository from the end of the menu, chooses it, and keeps it as the 
     "platform",
     "widget",
   ]);
-  expect(screen.getByText("grace/…")).toBeInTheDocument();
   expect(host.setPreference).toHaveBeenCalledWith({
     name: "lastRepo",
     value: docs.id,
@@ -1412,7 +1559,11 @@ it("lists the skills of the chosen repo from what is loaded, without asking the 
     "/create-planWrite a phased plan.",
     "/tdd",
   ]);
-  expect(host.listSkills).toHaveBeenCalledWith({ repoId: PLATFORM.id });
+  expect(host.listSkills).toHaveBeenCalledWith({
+    repoId: PLATFORM.id,
+    startRef: null,
+    taskId: null,
+  });
 });
 
 it("launches with ⌘↵ while the skill list is open", async () => {

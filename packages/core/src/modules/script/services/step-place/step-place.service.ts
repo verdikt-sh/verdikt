@@ -66,24 +66,25 @@ export class StepPlaceService {
   }
 
   private async launched(key: string, taskId: string): Promise<StepPlace> {
-    const place = await this.worktrees.placeOf(taskId);
-    if (place !== null) {
-      return { kind: "ready", place };
-    }
     const waiting = new AbortController();
     this.waits.set(key, waiting);
     try {
-      const settled = await this.worktrees.settled(taskId, waiting.signal);
-      if (settled === null) {
-        return this.offOf(taskId);
+      const place = await this.worktrees.placeOf(taskId);
+      if (place === null) {
+        const settled = await this.worktrees.settled(taskId, waiting.signal);
+        if (settled === null) {
+          return this.offOf(taskId);
+        }
+        if (settled.kind === "failed") {
+          return { kind: "worktree-failed" };
+        }
       }
-      if (settled.kind === "failed") {
-        return { kind: "worktree-failed" };
-      }
-      const end = await this.launches.ended(taskId, {
-        signal: waiting.signal,
-        start: () => Promise.resolve(),
-      });
+      const end = await (place === null
+        ? this.launches.ended(taskId, {
+            signal: waiting.signal,
+            start: () => Promise.resolve(),
+          })
+        : this.launches.endedInWorktree(taskId, waiting.signal));
       const ready = end === "off" ? null : await this.worktrees.placeOf(taskId);
       return ready === null
         ? this.offOf(taskId)

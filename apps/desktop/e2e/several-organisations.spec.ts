@@ -19,6 +19,9 @@ import {
 import {
   APP_URL,
   commandMenu,
+  confirmMove,
+  disconnectButton,
+  moveQuestion,
   openApp,
   openOrganization,
   openOrganizationFromFoot,
@@ -30,7 +33,7 @@ import { taskRow } from "./session-status-screen.js";
 import { idsOf, leaveSettings, OWNER, rowsOf } from "./sync-screen.js";
 
 const CREATES_A_TASK = 120_000;
-const SECTION_GAP_PX = 32;
+const SECTION_GAP_PX = 36;
 
 const IN_NORTHWIND = "Rate card for Northwind";
 const IN_CONTOSO = "Onboarding for Contoso";
@@ -79,16 +82,22 @@ async function switchFromCommandMenu(
   await expect(shownSpace(page, to)).toBeVisible();
 }
 
+async function askToMove(page: Page, to: string): Promise<Locator> {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Move to organization" }).hover();
+  await page.getByRole("menuitem", { name: to }).click();
+  const question = moveQuestion(page, to);
+  await expect(question).toBeVisible();
+  return question;
+}
+
 async function tasksOn(server: RealServer): Promise<string[]> {
   return idsOf(rowsOf(await server.dump(), "task")).toSorted();
 }
 
 async function disconnectFrom(page: Page, organisation: string): Promise<void> {
   await openOrganizationFromFoot(page, organisation);
-  await page
-    .getByRole("group", { name: "Disconnect" })
-    .getByRole("button", { name: "Disconnect" })
-    .click();
+  await disconnectButton(page).click();
   const dialog = page.getByRole("dialog", {
     name: `Disconnect from ${organisation}?`,
   });
@@ -139,9 +148,9 @@ test.describe("against two real servers", () => {
             const page = await openApp(app, "light");
             await openOrganization(app, page);
             await connectTo(page, northwind, OWNER);
-            await expect(
-              page.getByRole("group", { name: "Organization" }),
-            ).toContainText("Northwind");
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+              "Northwind",
+            );
             await leaveSettings(page);
             await expect(shownSpace(page, "Northwind")).toBeVisible();
 
@@ -184,11 +193,20 @@ test.describe("against two real servers", () => {
             await expect(page).toHaveURL(
               new RegExp(`tasks/${personalTask.taskId}`, "u"),
             );
-            await page.getByRole("button", { name: "More actions" }).click();
-            await page
-              .getByRole("menuitem", { name: "Move to organization" })
-              .hover();
-            await page.getByRole("menuitem", { name: "Northwind" }).click();
+            const keepsNone = await askToMove(page, "Contoso");
+            await expect(keepsNone).toContainText("to the Contoso space");
+            await expect(keepsNone).not.toContainText("conversations");
+            await page.keyboard.press("Escape");
+            await expect(keepsNone).toHaveCount(0);
+            await expect(
+              page.getByRole("button", { name: "More actions" }),
+            ).toBeFocused();
+            await expect(taskRow(page, IN_PERSONAL)).toBeVisible();
+
+            await expect(await askToMove(page, "Northwind")).toContainText(
+              "Its conversations are copied to the server, and no other member sees them.",
+            );
+            await confirmMove(page, "Northwind");
 
             const moved = toast(page, "Moved to Northwind");
             await expect(moved).toBeVisible();
@@ -246,13 +264,18 @@ test.describe("against two real servers", () => {
             const gap = await gapBetween(
               page.getByRole("region", { name: "Your organizations" }),
               page.getByRole("region", {
-                name: "Connect with an existing account",
+                name: "Sign in",
               }),
             );
             expect(gap).toBe(SECTION_GAP_PX);
           });
         },
-        { env: { VERDIKT_ORGANIZATION_NAME: "Contoso" } },
+        {
+          env: {
+            VERDIKT_ORGANIZATION_NAME: "Contoso",
+            VERDIKT_CONVERSATIONS_MAX_GB: "0",
+          },
+        },
       );
     });
   });

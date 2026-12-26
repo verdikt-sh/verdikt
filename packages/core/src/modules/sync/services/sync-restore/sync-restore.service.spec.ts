@@ -75,7 +75,6 @@ const CONNECTION = {
     token: "token",
     organisation: "Northwind",
     organisationId: MEMBER.orgId,
-    pluginRepository: null,
     documents: null,
     memberId: MEMBER.owner,
     email: "alex@northwind.dev",

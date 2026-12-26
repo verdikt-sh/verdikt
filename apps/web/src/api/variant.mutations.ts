@@ -1,4 +1,4 @@
-import type { TaskMergeInput } from "@repo/sdk/variant";
+import type { ChooseVersionInput, TaskMergeInput } from "@repo/sdk/variant";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
@@ -14,5 +14,13 @@ export function usePutBackMerge() {
       queryClient.invalidateQueries({
         queryKey: leftConflictQuery(taskId).queryKey,
       }),
+  });
+}
+
+export function useChooseVersion() {
+  return useMutation({
+    mutationKey: orpc.variant.chooseVersion.mutationKey(),
+    mutationFn: (input: ChooseVersionInput) =>
+      orpc.variant.chooseVersion.call(input),
   });
 }

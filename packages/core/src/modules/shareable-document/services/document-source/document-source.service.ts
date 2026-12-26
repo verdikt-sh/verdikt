@@ -4,7 +4,10 @@ import {
   inBatches,
 } from "@repo/core/libs/async/in-batches";
 import { DocumentService } from "@repo/core/modules/document/document.service";
-import type { DocumentReadInput } from "@repo/core/modules/shareable-document/domain/document/document.types";
+import type {
+  DocumentReadInput,
+  DocumentSaveArgs,
+} from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { ShareableContentService } from "@repo/core/modules/shareable-document/services/shareable-content/shareable-content.service";
 import type { ShareableTask } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -27,6 +30,10 @@ export interface DocumentSourceBytes {
   stamp: string;
 }
 
+export type DocumentPlace = "here" | "missing" | "unknown";
+
+type StoredDocument = Pick<DocumentSaveArgs, "contentHash" | "path" | "size">;
+
 interface Stated {
   size: number;
   modifiedAt: Date;
@@ -46,6 +53,25 @@ export class DocumentSourceService {
 
   private isShareable(name: string): boolean {
     return this.documents.isDocument(name);
+  }
+
+  public async placeOf(
+    taskId: string,
+    documents: readonly StoredDocument[],
+  ): Promise<DocumentPlace> {
+    const presence = await this.worktrees.taskFolderPresence(taskId);
+    if (presence === "present" || documents.length === 0) {
+      return "here";
+    }
+    for (const { path, contentHash, size } of documents) {
+      const bytes = await this.readKept({ taskId, path, maxBytes: size });
+      const kept =
+        bytes === null ? null : await this.shareable.contentOf(path, bytes);
+      if (kept?.contentHash !== contentHash) {
+        return presence;
+      }
+    }
+    return "here";
   }
 
   private async isPresent(taskId: string): Promise<boolean> {

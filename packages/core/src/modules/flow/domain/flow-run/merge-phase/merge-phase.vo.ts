@@ -9,6 +9,7 @@ import type {
 export interface MergeAgentState {
   status: RunStatus;
   held: boolean;
+  chooses: boolean;
 }
 
 export interface MergePhaseProps {
@@ -34,7 +35,11 @@ export class MergePhaseVO extends ValueObject<MergePhaseProps> {
     if (report === null || isFailed) {
       return "checking";
     }
-    if (agent?.status === "running" || agent?.status === "waiting") {
+    if (
+      agent !== null &&
+      !agent.chooses &&
+      (agent.status === "running" || agent.status === "waiting")
+    ) {
       return "resolving";
     }
     return report.checked.some((lane) => lane.outcome === "conflict")
@@ -51,6 +56,10 @@ export class MergePhaseVO extends ValueObject<MergePhaseProps> {
         outcome: checked.outcome,
         paths: [...(conflict?.paths ?? [])],
         hunks: conflict?.hunks ?? 0,
+        unmarked:
+          conflict === null || checked.outcome === "left-out"
+            ? []
+            : conflict.unmarked.map(({ paths: _paths, ...shown }) => shown),
       };
     });
   }

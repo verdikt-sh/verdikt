@@ -1,6 +1,9 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import type { StrayComment } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import type {
+  PulledCommentThreads,
+  StrayComment,
+} from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import {
   COMMENT_ANCHOR_UNITS,
   type CommentAnchorProps,
@@ -70,12 +73,10 @@ export interface StoredCommentThread {
   comments: readonly Selectable<CommentTable>[];
 }
 
-export interface PulledInput {
+export interface PulledInput extends Omit<PulledCommentThreads, "threads"> {
   stored: readonly StoredCommentThread[];
-  owner: string;
   waiting: ReadonlySet<string>;
-  strays: readonly StrayComment[];
-  away: readonly string[];
+  kept: readonly Pick<Selectable<CommentTable>, "id" | "org_id">[];
 }
 
 export interface PulledRows {
@@ -269,17 +270,26 @@ export class CommentThreadMapper implements PersistenceMapper<
     waiting,
     strays,
     away,
+    threadsOnMyTasks,
+    kept,
   }: PulledInput): PulledRows {
     const threads = stored.map(({ thread }) => thread);
     const comments = stored.flatMap((one) => one.comments);
-    const theirs = threads.filter((row) => row.owner !== owner);
+    const keptIn = new Map(kept.map(({ id, org_id }) => [id, org_id]));
+    const theirs = threads.filter(
+      (row) => row.owner !== owner && !keptIn.has(row.id),
+    );
+    const writable = (
+      row: Pick<Selectable<CommentThreadTable>, "id" | "org_id" | "owner">,
+      threadId: string,
+    ): boolean =>
+      row.owner === owner &&
+      !waiting.has(row.id) &&
+      (!threadsOnMyTasks.has(threadId) ||
+        (keptIn.get(row.id) ?? row.org_id) === row.org_id);
     return {
-      freeThreads: threads.filter(
-        (row) => row.owner === owner && !waiting.has(row.id),
-      ),
-      freeComments: comments.filter(
-        (row) => row.owner === owner && !waiting.has(row.id),
-      ),
+      freeThreads: threads.filter((row) => writable(row, row.id)),
+      freeComments: comments.filter((row) => writable(row, row.thread_id)),
       theirThreads: theirs
         .filter((row) => row.deleted_at === null && !waiting.has(row.id))
         .map((row) => this.toMemberThread(row)),

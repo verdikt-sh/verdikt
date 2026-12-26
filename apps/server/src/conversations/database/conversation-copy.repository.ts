@@ -5,6 +5,7 @@ import {
   type ConversationsDb,
   type ConversationsTransaction,
 } from "~/conversations/database/conversations.tables";
+import { lockCopiesToOpen } from "~/conversations/database/task-copies-lock.repository";
 import type {
   ChunkClaim,
   CopyHead,
@@ -52,6 +53,7 @@ function toHead(row: {
   chunks: number;
   pruned_chunks: number;
   raw_bytes: number;
+  deletion_asked_at: Date | null;
 }): CopyHead {
   return {
     organizationId: row.org_id,
@@ -62,6 +64,7 @@ function toHead(row: {
     chunks: row.chunks,
     prunedChunks: row.pruned_chunks,
     rawBytes: row.raw_bytes,
+    isBeingDeleted: row.deletion_asked_at !== null,
   };
 }
 
@@ -83,6 +86,7 @@ class TransactionCopy implements LockedCopy {
         "chunks",
         "pruned_chunks",
         "raw_bytes",
+        "deletion_asked_at",
       ])
       .where("id", "=", this.copyId)
       .forUpdate()
@@ -101,6 +105,7 @@ class TransactionCopy implements LockedCopy {
   }
 
   public async open(copy: NewCopy): Promise<boolean> {
+    await lockCopiesToOpen(this.trx, copy);
     const created = await this.trx
       .insertInto("conversation_copy")
       .values({

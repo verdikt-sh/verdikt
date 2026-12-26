@@ -62,6 +62,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -83,6 +84,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -102,6 +104,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -152,6 +155,7 @@ describe("TaskService", () => {
     for (const index of [1, 2, 3]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           id: id(index),
@@ -179,6 +183,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -204,6 +209,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -265,14 +271,13 @@ describe("TaskService", () => {
       .where("id", "=", TASK_ID)
       .executeTakeFirstOrThrow();
 
-    await expect(tasks.sharingOf(TASK_ID)).resolves.toEqual({
-      orgId: identity.orgId,
-      owner: identity.owner,
-      visibility,
-    });
     await expect(
-      tasks.sharingOf("0190a3c2-7b1e-7c00-8000-0000000000ff"),
-    ).resolves.toBeNull();
+      tasks.sharingsOf([TASK_ID, "0190a3c2-7b1e-7c00-8000-0000000000ff"]),
+    ).resolves.toEqual(
+      new Map([
+        [TASK_ID, { orgId: identity.orgId, owner: identity.owner, visibility }],
+      ]),
+    );
   });
 
   it("sums up every live task, then every archived one", async () => {
@@ -280,6 +285,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -410,6 +416,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,
@@ -552,6 +559,7 @@ describe("TaskService", () => {
         id: id(2),
         prompt: "Add dark mode",
         repoId: repo.id,
+        startRef: null,
         inputs: null,
         from: "base",
         session: firstSessionOf(id(2)),
@@ -595,7 +603,7 @@ describe("TaskService", () => {
     const saved: string[] = [];
     bed.events
       .pipe(ofType(TaskSavedEvent))
-      .subscribe(({ taskId }) => saved.push(taskId));
+      .subscribe(({ taskIds }) => saved.push(...taskIds));
 
     await tasks.onApplicationBootstrap();
 
@@ -610,7 +618,6 @@ describe("TaskService", () => {
       session: {
         organisation: "Northwind",
         organisationId: ORG_ID,
-        pluginRepository: null,
         memberId: OWNER,
         email: "ada@northwind.test",
         role: "member",

@@ -1,6 +1,7 @@
 import { createLazyFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { Page, PageHeader } from "~/components/app-shell/page";
+import { AccessLinkContainer } from "~/features/settings/access-link.container";
 import { ConnectContainer } from "~/features/settings/connect.container";
 
 export const Route = createLazyFileRoute("/settings/organization_/connect")({
@@ -20,6 +21,7 @@ function JoinAnotherRoute() {
           void navigate({ to: "/" });
         }}
       />
+      <AccessLinkContainer />
     </Page>
   );
 }

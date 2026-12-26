@@ -188,6 +188,7 @@ const LONG_NAME = "a-file-of-the-build-with-a-name-longer-than-the-card.txt";
 
 const LONG_NAMES = `${BUILD_WAY}echo built > "${LONG_NAME}"
 echo built > "another-${LONG_NAME}"
+echo built > "$VERDIKT_ARTIFACTS_DIR/${LONG_NAME}"
 `;
 
 const SHIP = `#!/bin/sh
@@ -610,7 +611,7 @@ test("a flow goes from a skill step to a script step that exits 0, then to one t
       "Read-only log. This step runs a command; there is nothing to answer.",
     );
     await expect(stepArea(page)).toContainText(/exit 1 · \d+s/u);
-    await expect(page.getByRole("banner")).toContainText("verify · run 1");
+    await expect(page.getByRole("banner")).toContainText("verify");
     const failed = page.getByRole("alert").filter({ hasText: "Step 3 failed" });
     await expect(failed.getByRole("button", { name: "Retry" })).toBeVisible();
     for (const scheme of ["light", "dark"] as const) {
@@ -639,7 +640,9 @@ test("Next step on a task that is off turns it on, and the script of the next st
       page.getByRole("button", { name: "Turn on", exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("link", { name: "Open step" }).click();
+    await stepSessionRow(page, /research/u)
+      .getByRole("link")
+      .click();
     await flowStrip(page)
       .getByRole("button", { name: "Next step: check" })
       .click();
@@ -757,12 +760,12 @@ test("a version 2 flow follows the answer of a step past the step it skips, goes
       .getByRole("button", { name: /^test · round 3$/u })
       .click();
     const runs = page.getByRole("menu");
-    await expect(runs).toContainText("Runs of test");
+    await expect(runs).toContainText("Rounds of test");
     await expect(runs.getByRole("menuitemradio")).toHaveCount(3);
     await expect(
-      runs.getByRole("menuitemradio", { name: /^Run 3 ?,/u }),
+      runs.getByRole("menuitemradio", { name: /^Round 3 ?,/u }),
     ).toHaveAttribute("aria-checked", "true");
-    await runs.getByRole("menuitemradio", { name: /^Run 2 ?,/u }).click();
+    await runs.getByRole("menuitemradio", { name: /^Round 2 ?,/u }).click();
     await expect(page).toHaveURL(/\/tasks\/[\w-]+\/runs\/[\w-]+\/steps\/3$/u);
     await expect(
       flowStrip(page).getByRole("button", { name: /^test · round 2 of 2/u }),
@@ -788,7 +791,7 @@ test("the flow strip keeps the round and the whole name of the next step at ever
     const next = flowStrip(page).getByRole("link", {
       name: "Open step 3: check-it-all",
     });
-    const round = flowStrip(page).getByRole("button", { name: /^Run 1/u });
+    const round = flowStrip(page).getByRole("button", { name: /^Round 1/u });
     const place = flowStrip(page).getByRole("button", { name: "Step 1 of 3" });
     await expect(place).toBeInViewport({ ratio: 1 });
     for (const width of [1000, 900, 800, 720]) {
@@ -851,7 +854,7 @@ test("a choose: step suspends the run on a card that lists the variants of the f
     await page.keyboard.press("ControlOrMeta+Enter");
 
     await expect(choiceCard(page)).toContainText("Which build goes on?");
-    await expect(choiceCard(page)).toContainText("Step pick of /chosen, run 1");
+    await expect(choiceCard(page)).toContainText("Step pick of /chosen");
     const keep = choiceCard(page).getByRole("button", { name: /^Keep/u });
     await expect(keep).toBeDisabled();
     await choiceCard(page).getByRole("radio", { name: "fancy" }).check();
@@ -887,7 +890,7 @@ test("a notify: script answers a choose: step with the agent command, and the ru
   });
 });
 
-test("the choice card shows the long file names of its variants whole while the changes of one are open beside it, at every width", async () => {
+test("the choice card holds the long names of its variants' documents while the changes of one are open beside it, at every width", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -898,9 +901,11 @@ test("the choice card shows the long file names of its variants whole while the 
     await prompt(page).fill(`/chosen ${ARGUMENT}`);
     await page.keyboard.press("ControlOrMeta+Enter");
 
-    await expect(choiceCard(page)).toContainText(LONG_NAME);
+    await expect(
+      choiceCard(page).getByRole("button", { name: `${LONG_NAME} of plain` }),
+    ).toBeVisible();
     await choiceCard(page)
-      .getByRole("button", { name: "Changes of plain" })
+      .getByRole("button", { name: /^Changes of plain/u })
       .click();
     await expect(
       taskPanel(page).getByRole("region", { name: "Changed files" }),
@@ -912,7 +917,7 @@ test("the choice card shows the long file names of its variants whole while the 
   });
 });
 
-test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the others' artifacts as task documents", async () => {
+test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the artifacts of each as task documents, the winner's under their own name", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   writeFileSync(join(platform.root, "notes.txt"), "start\n");
@@ -933,12 +938,15 @@ test("the variants checked at launch each run from the same start, the card show
 
     const variants = choiceCard(page)
       .getByRole("radiogroup", { name: "Variants" })
-      .locator(":scope > div");
-    await expect(variants).toHaveText([
-      /careful.*\+2 −1 · 2 files/u,
-      /terse.*\+2 −1 · 2 files/u,
-      /quick.*\+2 −1 · 2 files/u,
-    ]);
+      .getByRole("group");
+    await expect(variants).toHaveText(
+      [
+        /careful.*2 files \+2 −1/u,
+        /terse.*2 files \+2 −1/u,
+        /quick.*2 files \+2 −1/u,
+      ],
+      { timeout: 45_000 },
+    );
     expect(readFileSync(seen, "utf8")).toBe(
       [
         "careful saw start with []",
@@ -951,19 +959,21 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(tasksTree(page)).not.toContainText("wild");
 
     await choiceCard(page)
-      .getByRole("button", { name: "Changes of careful" })
+      .getByRole("button", { name: /^Changes of careful/u })
       .click();
     await expect(
       taskPanel(page).getByRole("region", { name: "Changed files" }),
     ).toContainText("variant-careful.txt");
     await taskPanel(page)
       .getByRole("button", {
-        name: "Close changes · careful",
+        name: "Close Changes",
         includeHidden: true,
       })
       .click();
-    await expect(taskPanel(page)).toContainText("No documents yet");
-    await expect(taskDocumentRow(page, "task.md")).toHaveCount(0);
+    await expect(taskDocumentRow(page, "summary.md")).toContainText(
+      "3 variants",
+    );
+    await expect(taskDocumentRow(page, "task.md")).toHaveCount(1);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
     await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();
@@ -976,12 +986,9 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(stepArea(page)).not.toContainText("variant-careful.txt");
     await expect(stepArea(page)).not.toContainText("variant-quick.txt");
 
-    for (const loser of ["careful", "quick"]) {
-      await expect(taskDocumentRow(page, `variants/${loser}`)).toContainText(
-        "summary.md",
-      );
-    }
-    await expect(taskDocumentRow(page, "variants/terse")).toHaveCount(0);
+    await expect(taskDocumentRow(page, "summary.md")).toHaveText(
+      /^summary\.mdRun 1 · terse3/u,
+    );
   });
 });
 
@@ -1103,13 +1110,13 @@ test("the page of a task shows its run folded, unfolds into its steps with the r
     await expect(line).not.toContainText("working tree");
     await expect(steps.getByRole("listitem")).toHaveCount(3);
     await expect(steps).toContainText("Skipped");
-    await expect(steps).toContainText("2 runs");
+    await expect(steps).toContainText("2 rounds");
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expectNoAccessibilityViolations(page, { electron: true });
     }
 
-    const first = steps.getByRole("link", { name: /^Failed Run 1 /u });
+    const first = steps.getByRole("link", { name: /^Failed Round 1 /u });
     await expect(first).toContainText(/exit 1 · \d+s/u);
     await first.click();
     await expect(page).toHaveURL(
@@ -1154,9 +1161,9 @@ test("the run of a task shows as a read-only graph of the flow it started with, 
 
     await graph.getByRole("button", { name: /^Failed test\b/u }).click();
     const panel = line.getByRole("region", { name: "Step test" });
-    await expect(panel).toContainText("Runs · 2");
+    await expect(panel).toContainText("Rounds · 2");
     await expect(
-      panel.getByRole("list", { name: "Runs" }).getByRole("listitem"),
+      panel.getByRole("list", { name: "Rounds" }).getByRole("listitem"),
     ).toHaveCount(2);
 
     await page.keyboard.press("Escape");

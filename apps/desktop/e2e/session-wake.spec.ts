@@ -124,8 +124,7 @@ async function startSessionAfterLaunch(
 ): Promise<string> {
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
-  await submitSession(page, TITLE);
-  await page.getByRole("button", { name: /Trust and run/u }).click();
+  await submitSession(page, TITLE, { trusting: true });
   return argumentAfter((await nextClaudeStart(0)).args, "--session-id");
 }
 

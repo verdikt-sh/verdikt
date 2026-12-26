@@ -13,10 +13,11 @@ import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-r
 import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
+  FlowAgainFrom,
   FlowLaunch,
-  FlowLaunchFrom,
   FlowSnapshot,
   FlowSource,
+  InputValue,
   SnapshotSkillStep,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -24,7 +25,9 @@ import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-sc
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
+import { shownSourceOf } from "@repo/core/modules/flow/services/flow-detail-view/flow-detail-view.service";
 import type {
   AbAgain,
   AgainExpand,
@@ -34,6 +37,8 @@ import type {
   FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
+import type { CodeLeaving } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.types";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
@@ -45,6 +50,12 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+
+const LAUNCHED_FROM: Readonly<Record<FlowSource["kind"], FlowAgainFrom>> = {
+  base: "base",
+  "working-tree": "local",
+  worktree: "worktree",
+};
 
 function commitOf(source: FlowSource | null): string | null {
   return source?.kind === "base" ? source.commit : null;
@@ -64,6 +75,17 @@ function refusalOf({ refused, unread }: FlowLaunch): string | null {
     : `Verdikt cannot read ${listed(unread)}: a script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB.`;
 }
 
+function givenAgain(
+  { type, value }: InputValue,
+  { skillVersions }: FlowSnapshot,
+): string {
+  const version =
+    type === "skill"
+      ? (skillVersions.find(({ skill }) => skill === value) ?? null)
+      : null;
+  return version === null ? value : SkillPickVO.textOf(version);
+}
+
 @Injectable()
 export class FlowRunAgainService {
   public constructor(
@@ -81,6 +103,7 @@ export class FlowRunAgainService {
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
     private readonly tasks: FlowTaskTurnService,
+    private readonly code: FlowRunCodeService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -102,9 +125,9 @@ export class FlowRunAgainService {
 
   public fromOf(
     run: FlowRunAggregate,
-    asked: FlowLaunchFrom | null,
-  ): FlowLaunchFrom {
-    return asked ?? (run.source?.kind === "working-tree" ? "local" : "base");
+    asked: FlowAgainFrom | null,
+  ): FlowAgainFrom {
+    return asked ?? LAUNCHED_FROM[run.source?.kind ?? "base"];
   }
 
   public async startOf(target: FlowStartTarget): Promise<ExpandInput> {
@@ -138,16 +161,23 @@ export class FlowRunAgainService {
       repoId: place.repoId,
       prompt: `/${run.ref.name} ${argument}`.trim(),
       choices: {
-        model: skill?.model ?? AGENT_DEFAULT_MODEL,
-        effort: skill?.effort ?? "high",
+        model: launch?.model ?? skill?.model ?? AGENT_DEFAULT_MODEL,
+        effort: launch?.effort ?? skill?.effort ?? "high",
         permissionMode: launch?.permissionMode ?? "ask",
         fastMode: launch?.fastMode ?? false,
       },
       inputs:
         argument === "" && inputs.length > 0
-          ? Object.fromEntries(inputs.map(({ name, value }) => [name, value]))
+          ? Object.fromEntries(
+              inputs.map((input) => [
+                input.name,
+                givenAgain(input, run.snapshot),
+              ]),
+            )
           : null,
-      from,
+      from:
+        from === "worktree" ? { kind: "worktree", launched: run.source } : from,
+      startRef: null,
       taskId: run.taskId,
     };
   }
@@ -156,7 +186,12 @@ export class FlowRunAgainService {
     run: FlowRunAggregate,
     { repoId, from }: Pick<ExpandInput, "repoId" | "from">,
   ): Promise<BrokenFlow | null> {
-    const { flows, origins } = await this.catalog.launchable(repoId, from);
+    const { flows, origins } = await this.catalog.launchable({
+      repoId,
+      from,
+      startRef: null,
+      taskId: run.taskId,
+    });
     const flow = flows.find(({ ref }) => ref.name === run.ref.name) ?? null;
     const problem = flow?.problem ?? null;
     if (flow === null || problem === null) {
@@ -177,20 +212,30 @@ export class FlowRunAgainService {
         ? this.again.abOf(run)
         : this.again.abWith(run, launch.flow);
     const plan = launch === null ? null : this.again.modified(run, launch.flow);
+    const refused =
+      launch === null ? (broken?.refusal ?? null) : refusalOf(launch);
+    const number = await this.nextNumberOf(run);
     return {
       runId: run.id,
+      taskId: run.taskId,
       flowId: this.catalog.idOf(run.ref),
       flowName: run.snapshot.name,
-      number: await this.nextNumberOf(run),
+      number,
       from,
       level: run.ref.level,
-      source: launch?.source ?? broken?.source ?? null,
+      source: shownSourceOf(launch?.source ?? broken?.source ?? null),
       commitBefore: commitOf(run.source),
       commitAfter: launch === null ? null : commitOf(launch.source),
-      refused: launch === null ? (broken?.refusal ?? null) : refusalOf(launch),
+      refused,
       rows: plan?.rows ?? [],
       flowGone: launch === null && broken === null,
       unchanged: plan?.start === null,
+      changed:
+        launch === null ||
+        refused !== null ||
+        this.again.isChanged(run, launch.flow),
+      inWorktree: from === "worktree" && this.readsWorktree(launch),
+      code: await this.code.viewOf(run, { plan, number }),
       ab: target === null ? null : { ...target, goal: run.snapshot.argument },
     };
   }
@@ -221,9 +266,9 @@ export class FlowRunAgainService {
         at,
         ...start,
       });
-      await this.taskScripts.bring(run.taskId, snapshot);
+      const inWorktree = this.readsWorktree(launch);
       await this.queue.queued(again.id, async () => {
-        await this.runs.save(again);
+        await this.savedInItsCode(run, { again, start, launch, inWorktree });
         const current = again.currentStep();
         if (
           current !== null &&
@@ -242,6 +287,24 @@ export class FlowRunAgainService {
     });
     const last = next.currentStep();
     return last === null ? null : next.runs().targetAt(last.seq);
+  }
+
+  private async savedInItsCode(
+    run: FlowRunAggregate,
+    leaving: CodeLeaving,
+  ): Promise<void> {
+    const { again } = leaving;
+    await this.code.savedWith(run.taskId, async () => {
+      await this.code.leaves(run, leaving);
+      await this.taskScripts.bring(run.taskId, again.snapshot);
+      await this.runs.save(again);
+    });
+  }
+
+  private readsWorktree(launch: FlowLaunch | null): boolean {
+    return launch?.source === null
+      ? this.again.runsOfRepo(launch.flow)
+      : launch?.source.kind === "worktree";
   }
 
   private planOf(

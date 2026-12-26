@@ -101,15 +101,19 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -125,6 +129,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 const MODELS: ClaudeModels = {
@@ -159,9 +164,10 @@ const MODELS: ClaudeModels = {
 };
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 const CHECKED: FlowSummary = {
   id: "project:/code/widget:checked",
@@ -234,6 +240,7 @@ beforeEach(() => {
   host.listModels.mockReturnValue(new Promise(() => undefined));
   host.getScript.mockReturnValue(new Promise(() => undefined));
   host.prepare.mockResolvedValue({
+    flow: null,
     refused: null,
     missing: [],
     secrets: [],
@@ -289,9 +296,12 @@ async function openNewSession({
   if (models !== null) {
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   }
-  queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
+  const start = { startRef: null, taskId: at === TASK_ID ? at : null };
+  queryClient.setQueryData(skillListQuery(WIDGET.id, start).queryKey, SKILLS);
   if (flows !== null) {
-    queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+    queryClient.setQueryData(flowListQuery(WIDGET.id, start).queryKey, {
+      flows,
+    });
   }
   queryClient.setQueryData(taskRunsQuery([at]).queryKey, { runs });
   const router = routerAt(
@@ -741,7 +751,11 @@ it("lists the skills of the task's repo from what is loaded, without asking the 
   expect(
     screen.getAllByRole("option").map((option) => option.textContent ?? ""),
   ).toEqual(["/code-reviewReview a branch.", "/tdd"]);
-  expect(host.listSkills).toHaveBeenCalledWith({ repoId: WIDGET.id });
+  expect(host.listSkills).toHaveBeenCalledWith({
+    repoId: WIDGET.id,
+    startRef: null,
+    taskId: TASK_ID,
+  });
 });
 
 it("offers to load the models again when the host could not list them", async () => {
@@ -793,6 +807,14 @@ it("says the task is not found when it is not in the list", async () => {
 });
 
 it("asks the host about a flow before it adds it, and opens its first script step once the host answers", async () => {
+  host.prepare.mockResolvedValue({
+    flow: "checked",
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
   const { promise, resolve } = Promise.withResolvers<unknown>();
   host.createSession.mockReturnValue(promise);
   const { prompt, pathname } = await openNewSession({
@@ -822,8 +844,10 @@ it("asks the host about a flow before it adds it, and opens its first script ste
 });
 
 const CHECK_QUESTION = {
+  role: "flow",
   level: "project",
   root: "/code/widget",
+  startBranch: null,
   script: "scripts/check.sh",
   reason: "new",
   fingerprint: "abc",
@@ -900,6 +924,7 @@ it("opens the session of a skill at once, asking the host nothing, once the flow
 const CHECKED_DETAIL: FlowDetail = {
   ...CHECKED,
   deletable: false,
+  notReadyIn: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: null,
   label: "widget",
@@ -914,7 +939,7 @@ it.each([
   {
     kind: "a project flow",
     detail: CHECKED_DETAIL,
-    version: "origin/main · a1b2c3d",
+    version: "origin/main",
   },
   {
     kind: "a flow only on this computer",
@@ -1085,6 +1110,33 @@ it("starts a session on the task of a member in its repository, known here: the 
     pickedUp: { memberName: "Sam Rivera" },
     sessions: [{ title: "Review the plan" }],
   });
+});
+
+it("asks about launch.sh before it makes a worktree for the task of a member, and Cancel starts nothing", async () => {
+  host.prepare.mockResolvedValue({
+    flow: null,
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [
+      { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },
+    ],
+  });
+  const { prompt } = await openOnMemberTask(HERE);
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.change(prompt, { target: { value: "Review the plan" } });
+  pressConfirm();
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => {
+    expect(prompt).toHaveValue("Review the plan");
+  });
+  expect(host.pickUp).not.toHaveBeenCalled();
+  expect(host.createSession).not.toHaveBeenCalled();
 });
 
 it("asks for the repository when its own is not here: Launch opens the list, and starts once one is chosen", async () => {

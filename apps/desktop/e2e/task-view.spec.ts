@@ -95,9 +95,7 @@ test("a click on a task opens its view and unfolds it, the chevron only folds it
     ).toHaveAttribute("title", "Click to rename");
     await expect(meta(page)).toContainText("platform");
     await expect(meta(page)).toContainText(BRANCH);
-    await expect(
-      page.getByRole("complementary", { name: "Task panel" }),
-    ).toHaveCount(0);
+    await expect(taskPanel(page)).toBeVisible();
 
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
@@ -105,6 +103,11 @@ test("a click on a task opens its view and unfolds it, the chevron only folds it
     }
   });
 });
+
+async function hideRightPanel(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Hide right panel" }).click();
+  await expect(taskPanel(page)).toHaveAttribute("inert");
+}
 
 function taskView(page: Page): Locator {
   return page.getByRole("main", { name: "Task" });
@@ -283,6 +286,8 @@ test("the layout toggle stays visible beside the sessions, panel closed or open,
   await withCreatedTask(async (_app, page) => {
     const sessions = page.getByRole("region", { name: "Sessions" });
     await expectLayoutUncovered(meta(page), sessions);
+    await hideRightPanel(page);
+    await expectLayoutUncovered(meta(page), sessions);
 
     await page
       .getByRole("list", { name: "Documents" })
@@ -298,8 +303,9 @@ test("the layout toggle stays visible beside the sessions, panel closed or open,
   });
 });
 
-test("the Documents and Sessions titles sit on the same line at 1440 px wide", async () => {
+test("the Documents and Sessions titles sit on the same line at 1440 px wide, once the right panel is hidden", async () => {
   await withCreatedTask(async (_app, page) => {
+    await hideRightPanel(page);
     await atWideWindow(page, async () => {
       const top = (name: string) =>
         page
@@ -347,12 +353,9 @@ type Box = { x: number; y: number; width: number; height: number };
 
 type Layout = { sessions: Box; documents: Box; card: Box };
 
-function layoutOf(page: Page): Promise<Layout> {
+function layoutOf(page: Page): Promise<Layout | null> {
   return page.evaluate(() => {
-    const box = (element: Element | null | undefined): Box => {
-      if (element === null || element === undefined) {
-        throw new Error("the task view is not laid out");
-      }
+    const box = (element: Element): Box => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x, y, width, height };
     };
@@ -360,14 +363,16 @@ function layoutOf(page: Page): Promise<Layout> {
       [...document.querySelectorAll("section")].find(
         (section) => section.querySelector("h2")?.textContent === name,
       ) ?? null;
+    const sessions = region("Sessions");
+    const documents = region("Documents");
+    const card = document.querySelector(
+      '[role="list"][aria-label="Documents"] [role="listitem"]',
+    );
+    if (sessions === null || documents === null || card === null) return null;
     return {
-      sessions: box(region("Sessions")),
-      documents: box(region("Documents")),
-      card: box(
-        document.querySelector(
-          '[role="list"][aria-label="Documents"] [role="listitem"]',
-        ),
-      ),
+      sessions: box(sessions),
+      documents: box(documents),
+      card: box(card),
     };
   });
 }
@@ -380,7 +385,7 @@ async function settledLayout(page: Page, width: number): Promise<Layout> {
     .poll(async () => {
       layout = await layoutOf(page);
       const now = JSON.stringify(layout);
-      const settled = now === last;
+      const settled = layout !== null && now === last;
       last = now;
       return settled && (await page.evaluate(() => window.innerWidth));
     })
@@ -413,6 +418,7 @@ async function stepAt(page: Page, width: number): Promise<Step> {
 
 test("as the window narrows, the sessions move above the documents before the documents lose their second column", async () => {
   await withCreatedTask(async (_app, page) => {
+    await hideRightPanel(page);
     const seen: Step[] = [];
     for (let width = 1440; width >= 560; width -= 40) {
       seen.push(await stepAt(page, width));

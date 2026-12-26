@@ -29,7 +29,7 @@ import {
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
 const ANNOUNCED = "Connecting shares what is already on this device";
-const ONLY_COPY = "The only copy of your work is on this device.";
+const ONLY_COPY = "The only copy of your work is on this device";
 const LIVE = "Fix the login";
 const QUOTES = ["We throttle every token by key.", "Then we ship it."];
 const PLAN = ["# The plan", "", ...QUOTES.flatMap((quote) => [quote, ""])].join(
@@ -157,30 +157,25 @@ test("in solo, a document offers no Copy link and shows my own comments", async 
 });
 
 for (const theme of ["light", "dark"] satisfies Theme[]) {
-  test(`settings-solo warns of the only copy above the Connect form, which announces nothing more, in the ${theme} theme`, async () => {
+  test(`settings-solo offers a copy of the only work below the two ways to join, which announce nothing more, in the ${theme} theme`, async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
       const page = await openApp(app, theme);
       await openOrganization(app, page);
 
-      const notice = page.getByRole("note", { name: ONLY_COPY });
-      await expect(notice).toContainText(
-        "Export it from time to time, or connect to a server.",
-      );
-      await expect(notice.getByRole("button")).toHaveCount(1);
+      const until = page.getByRole("region", { name: "Until then" });
+      await expect(until.getByText(ONLY_COPY)).toHaveCSS("font-size", "13px");
+      await expect(until).toContainText("Export it from time to time.");
       await expect(
-        notice.getByRole("button", { name: "Export a copy" }),
+        until.getByRole("button", { name: "Export a copy" }),
       ).toBeVisible();
-      await expect(notice).toHaveCSS("border-radius", "8px");
-      await expect(notice.getByText(ONLY_COPY)).toHaveCSS(
-        "font-size",
-        "12.5px",
-      );
-      const heading = page.getByRole("heading", {
-        name: "Connect with an existing account",
-      });
-      const noticeBox = await notice.boundingBox();
-      const headingBox = await heading.boundingBox();
-      expect(headingBox?.y ?? 0).toBeGreaterThan(noticeBox?.y ?? 0);
+      const tops = [];
+      for (const name of ["Sign in", "Use a link", "Until then"]) {
+        const box = await page
+          .getByRole("region", { name, exact: true })
+          .boundingBox();
+        tops.push(box?.y ?? 0);
+      }
+      expect(tops).toEqual(tops.toSorted((a, b) => a - b));
 
       await expect(announcement(page)).toHaveCount(0);
       await expectNoAccessibilityViolations(page, { electron: true });

@@ -29,6 +29,10 @@ export const conversationChunkInputSchema = z.object({
 
 export const conversationChunkStoredSchema = z.object({ stored: z.boolean() });
 
+export const conversationCopiesDeletionSchema = z.object({
+  taskId: syncedIdSchema,
+});
+
 export const conversationsContract = {
   appendChunk: serverProcedure
     .meta({ access: "member" })
@@ -40,10 +44,19 @@ export const conversationsContract = {
     .errors(conversationChunkErrors)
     .input(conversationChunkInputSchema)
     .output(conversationChunkStoredSchema),
+  deleteCopies: serverProcedure
+    .meta({ access: "member" })
+    .route({ method: "POST", path: "/conversations/delete" })
+    .input(conversationCopiesDeletionSchema)
+    .output(z.object({})),
 };
 
 export type ConversationChunkInput = z.infer<
   typeof conversationChunkInputSchema
+>;
+
+export type ConversationCopiesDeletion = z.infer<
+  typeof conversationCopiesDeletionSchema
 >;
 
 export type ConversationChunkStored = z.infer<

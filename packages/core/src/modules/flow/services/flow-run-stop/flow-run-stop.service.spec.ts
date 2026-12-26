@@ -1,4 +1,5 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
 import {
   FLOW_RUN_REPOSITORY,
@@ -89,7 +90,11 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       overrides: [
         {
           provide: FLOW_STOP_TIMINGS,
-          useValue: { archiveWaitMs: 100, shutdownWaitMs: 50 },
+          useValue: {
+            clearWaitMs: 100,
+            putAwayWaitMs: 100,
+            shutdownWaitMs: 50,
+          },
         },
       ],
     });
@@ -130,6 +135,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
 
   async function launched(prompt: string): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -208,6 +214,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
 
   function pairMade(): Promise<unknown> {
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -396,8 +403,21 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
     await expect(laneCount()).resolves.toBe(2);
   });
 
-  it("leaves the lane worktrees a restart made while the stopped ones were still going", async () => {
+  it("refuses to give the files back while a stopped step is still ending", async () => {
     const { runId } = await onLanes();
+    const { release } = scriptsHeld();
+    await control.stop(runId);
+
+    await expect(
+      control.restart({ runId, index: 1, args: null }),
+    ).rejects.toThrow("A step that was stopped is still ending");
+
+    release(true);
+  });
+
+  it("leaves the lane worktrees a restart without checkpoints made while the stopped ones were still going", async () => {
+    const { runId } = await onLanes();
+    vi.spyOn(bed.module.get(CheckpointService), "ofRun").mockResolvedValue([]);
     const { release } = scriptsHeld();
     await control.stop(runId);
 
@@ -494,23 +514,6 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
     expect(told).toEqual([]);
   });
 
-  it("does not hold an archive for longer than its wait when a script does not end", async () => {
-    const { runId } = await onLanes();
-    scriptsHeld();
-
-    await bed.module.get(FlowService).stopRunsOf(TASK_ID);
-
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "canceled" });
-    expect(bed.logger.entries).toContainEqual(
-      expect.objectContaining({
-        level: "warn",
-        message:
-          "the archive of a task goes on before its flow runs are cleared",
-        fields: expect.objectContaining({ taskId: TASK_ID }),
-      }),
-    );
-  });
-
   it("keeps the lane worktrees while the session of a lane could not be ended, and turns off the others", async () => {
     const { runId, lanes } = await onLanes();
     const turn = sessions.turn.bind(sessions);
@@ -529,19 +532,5 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       await expect(onSessions()).resolves.not.toContain(lanes[1]);
     });
     await expect(laneCount()).resolves.toBe(2);
-  });
-
-  it("stops every unfinished run of a task, and leaves the runs of the others", async () => {
-    const { runId } = await onLanes();
-    const flows = bed.module.get(FlowService);
-
-    await flows.stopRunsOf("0190a3c2-7b1e-7c00-8000-000000000002");
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "running" });
-
-    await flows.stopRunsOf(TASK_ID);
-
-    await expect(statuses(runId)).resolves.toMatchObject({ run: "canceled" });
-    await expect(onSessions()).resolves.toEqual([]);
-    expect(told).toEqual([]);
   });
 });

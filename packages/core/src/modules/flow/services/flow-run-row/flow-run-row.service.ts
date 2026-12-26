@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import type {
   ItemValue,
@@ -23,8 +24,7 @@ import type {
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
-import { variantDirOf } from "@repo/sdk/variant-path";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDirOf, variantDocumentsOf } from "@repo/sdk/variant-path";
 
 @Injectable()
 export class FlowRunRowService {
@@ -61,6 +61,7 @@ export class FlowRunRowService {
     const target = run.runs().targetAt(step.seq);
     if (
       target === null ||
+      MergeChoiceVO.of(step).hasNoSession() ||
       (step.items !== null && !run.variantsNeverStarted(step.seq))
     ) {
       return null;
@@ -156,7 +157,7 @@ export class FlowRunRowService {
         skill: started?.skill ?? null,
         model: started?.model ?? null,
         dir: place === null ? null : variantDirOf(place),
-        documents: place === null ? null : variantDocumentsOf(place.slug),
+        documents: place === null ? null : variantDocumentsOf(place),
         seq: played?.seq ?? null,
         budget: this.overrides.budgetOf(step, value),
         budgetReached: (played?.budgetReachedAt ?? null) !== null,

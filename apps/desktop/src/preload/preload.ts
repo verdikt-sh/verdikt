@@ -17,6 +17,8 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
+  SHORTCUT_PRESS_MESSAGE,
+  SHORTCUT_RECORDING_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
   UPDATE_CHECK_MESSAGE,
@@ -61,6 +63,11 @@ window.addEventListener("message", (event: MessageEvent) => {
     ipcRenderer.send(QUIT_ANSWER_MESSAGE, Reflect.get(data, "answer"));
   } else if (type === TYPING_READY_MESSAGE) {
     ipcRenderer.send(TYPING_READY_MESSAGE);
+  } else if (type === SHORTCUT_RECORDING_MESSAGE) {
+    ipcRenderer.send(
+      SHORTCUT_RECORDING_MESSAGE,
+      Reflect.get(data, "recording"),
+    );
   } else if (type === UPDATE_REQUEST) {
     ipcRenderer.send(UPDATE_REQUEST, Reflect.get(data, "version"));
   } else if (type === UPDATE_INSTALL_REQUEST) {
@@ -84,6 +91,10 @@ ipcRenderer.on(HOST_LOST_MESSAGE, () => {
 
 ipcRenderer.on(SHORTCUT_MESSAGE, (_event, shortcut: unknown) => {
   window.postMessage({ type: SHORTCUT_MESSAGE, shortcut }, "*");
+});
+
+ipcRenderer.on(SHORTCUT_PRESS_MESSAGE, (_event, press: unknown) => {
+  window.postMessage({ type: SHORTCUT_PRESS_MESSAGE, press }, "*");
 });
 
 ipcRenderer.on(NOTIFICATION_MESSAGE, (_event, notification: unknown) => {

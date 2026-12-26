@@ -12,7 +12,11 @@ import {
   useRealPostgres,
   withRealServer,
 } from "./real-server.js";
-import { openApp, openOrganization } from "./server-screen.js";
+import {
+  openApp,
+  openOrganization,
+  organizationCard,
+} from "./server-screen.js";
 import { leaveSettings, OWNER, syncStatus } from "./sync-screen.js";
 
 const IDLE_MS = 30_000;
@@ -104,9 +108,7 @@ test(
         const page = await openApp(app, "light");
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
         await settledAfterTheFirstPull(server);

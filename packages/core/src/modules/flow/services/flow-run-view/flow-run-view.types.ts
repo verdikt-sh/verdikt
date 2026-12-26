@@ -7,7 +7,6 @@ import type { AnswererKind } from "@repo/core/modules/flow/domain/flow/answerer.
 import type {
   AskField,
   FlowLevel,
-  FlowSource,
   FrozenScript,
   OutputType,
   RunStatus,
@@ -30,6 +29,7 @@ import type {
   RuledOut,
   VariantKind,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
   RunLanes,
   RunLaneView,
@@ -89,6 +89,7 @@ export interface FlowRunChooseStepView {
   kind: "choose";
   id: string;
   question: string | null;
+  variants: string;
   transition: "goes-on";
   status: StepStatus;
   round: number;
@@ -190,7 +191,7 @@ export interface FlowRunView {
   runId: string;
   status: RunStatus;
   flowName: string;
-  source: FlowSource | null;
+  source: FlowSourceResponseDto | null;
   steps: FlowRunStepView[];
   seq: number;
   stepIndex: number;
@@ -246,6 +247,12 @@ export interface RunVariantView {
   budgetReached: boolean;
   failure: string | null;
   worktree: string | null;
+}
+
+export interface VariantFolderView {
+  dir: string;
+  kept: RunVariantView["kept"];
+  over: boolean;
 }
 
 export interface SubStepView {
@@ -387,7 +394,7 @@ export interface StepWithRunsView {
 
 export interface StepsOfRunView {
   startedAt: string;
-  source: FlowSource | null;
+  source: FlowSourceResponseDto | null;
   steps: StepWithRunsView[];
 }
 
@@ -415,6 +422,10 @@ export interface FlowRunStepRead {
 export interface RunStepInput {
   runId: string;
   seq: number;
+}
+
+export interface AwaitsScriptInput extends RunStepInput {
+  begun: number | null;
 }
 
 export interface StepPlayPlace {

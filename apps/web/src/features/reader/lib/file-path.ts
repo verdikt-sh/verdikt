@@ -1,28 +1,25 @@
 import type { DocumentKind } from "@repo/sdk";
 
-import type { FileIconKind } from "~/components/ui/document-thumbnail";
+import { documentNameOf } from "~/lib/document-name";
+import type { VersionedDocument } from "~/lib/document-versions";
 import { pathInTaskFolder } from "~/lib/task-folder";
-
-const MARKDOWN = /\.(?:md|markdown)$/i;
-
-const HTML = /\.html?$/i;
 
 export function fileName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
 export function shownPathOf(path: string): string {
-  return pathInTaskFolder(path) ?? path;
+  return documentNameOf(path) ?? pathInTaskFolder(path) ?? path;
 }
 
-export function iconKindOf(path: string): FileIconKind {
-  if (MARKDOWN.test(path)) return "markdown";
-  if (HTML.test(path)) return "html";
-  return "text";
-}
-
-export function kindsByPath(
-  documents: readonly { path: string; kind: DocumentKind }[],
+export function kindsOfFiles(
+  documents: readonly VersionedDocument[],
 ): ReadonlyMap<string, DocumentKind> {
-  return new Map(documents.map(({ path, kind }) => [path, kind]));
+  return new Map(
+    documents
+      .flatMap(({ versions }) => versions)
+      .flatMap(({ files, document }) =>
+        files.map((path) => [path, document.kind]),
+      ),
+  );
 }

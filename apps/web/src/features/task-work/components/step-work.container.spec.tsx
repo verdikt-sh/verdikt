@@ -1,5 +1,6 @@
 import type {
   FlowRun,
+  RestoreRun,
   ScriptRun,
   StepScriptRun,
   StepsOfRun,
@@ -17,7 +18,7 @@ import {
   RouterProvider,
   useParams,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -36,14 +37,18 @@ const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
+  restoreRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   launch: vi.fn<(input: unknown) => Promise<unknown>>(),
   stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
   runLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trustLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  declineLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
+    task: { restoreRun: (input: unknown) => host.restoreRun(input) },
     flow: {
       runStep: (input: unknown) => host.runStep(input),
       taskRuns: (input: unknown) => host.taskRuns(input),
@@ -56,6 +61,8 @@ vi.mock("~/lib/host", async () => {
       get: (input: unknown) => host.launch(input),
       stop: (input: unknown) => host.stopLaunch(input),
       run: (input: unknown) => host.runLaunch(input),
+      trust: (input: unknown) => host.trustLaunch(input),
+      decline: (input: unknown) => host.declineLaunch(input),
       watchRun: () => Promise.resolve(noChange()),
     },
     openIn: {
@@ -67,6 +74,8 @@ vi.mock("~/lib/host", async () => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const RUN_ID = "0190a4c0-0000-7000-8000-00000000f10e";
+
+const SESSION_ID = "0190a4c0-0000-7000-9000-000000000002";
 
 const RUN = {
   runId: RUN_ID,
@@ -199,6 +208,23 @@ function task(): Task {
   };
 }
 
+function withSession(): Task {
+  return {
+    ...task(),
+    sessions: [
+      {
+        id: SESSION_ID,
+        title: "implement · terse",
+        status: "idle",
+        markedUnread: false,
+        state: "off",
+        lastActiveAt: "2026-12-18T10:53:00.000Z",
+        conversationMissing: false,
+      },
+    ],
+  };
+}
+
 function stepRun(over: Partial<StepScriptRun>): StepScriptRun {
   return {
     id: `${RUN_ID}/1/1`,
@@ -239,6 +265,7 @@ beforeEach(() => {
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.stepsOfRun.mockResolvedValue(CHECKED_TWICE);
   host.documents.mockResolvedValue({ documents: [] });
+  host.restoreRun.mockResolvedValue({ run: null, next: 0 });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
@@ -299,6 +326,7 @@ function openStep(list: TaskList, at: number | string = 1) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 it("reads a script step that failed: its title and round, its log with how it ended, and a bar with nothing to answer", async () => {
@@ -314,7 +342,7 @@ it("reads a script step that failed: its title and round, its log with how it en
     name: "./scripts/check.sh log",
   });
   await vi.waitFor(() => {
-    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 2");
+    expect(screen.getByRole("banner")).toHaveTextContent("tests · round 2");
   });
   expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
   expect(log).toHaveTextContent(
@@ -396,7 +424,7 @@ it("reads an earlier attempt of a script step on its own page, with nothing to a
 
   await screen.findByRole("log", { name: "./scripts/check.sh log" });
   await vi.waitFor(() => {
-    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 1");
+    expect(screen.getByRole("banner")).toHaveTextContent(/tests$/u);
   });
   expect(host.step).toHaveBeenCalledWith({
     runId: RUN_ID,
@@ -479,10 +507,96 @@ it("says a step that is still running is running, and follows its log", async ()
   });
 });
 
+function runningStep(): FlowRun {
+  return {
+    ...RUN,
+    status: "running",
+    steps: RUN.steps.map((step, index) =>
+      index === 1 ? { ...step, status: "running" } : step,
+    ),
+  };
+}
+
+it.each([
+  ["no script yet", null],
+  ["the end of the attempt before", stepRun({ attempt: 0 })],
+])(
+  "follows the log of a running step opened before its script starts, on %s",
+  async (_name, read) => {
+    host.runStep.mockResolvedValue({
+      run: runningStep(),
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    host.step.mockResolvedValue(read);
+    const begun = Promise.withResolvers<StepScriptRun>();
+    host.watchStep.mockResolvedValue(
+      (async function* started() {
+        yield await begun.promise;
+      })(),
+    );
+    openStep({ tasks: [task()], flowConversations: [] });
+    await vi.waitFor(() => {
+      expect(host.watchStep).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        attempt: null,
+        after: 0,
+      });
+    });
+
+    begun.resolve(
+      stepRun({
+        id: `${RUN_ID}/1/2`,
+        attempt: 1,
+        status: "running",
+        ending: null,
+        exitCode: null,
+        endedAt: null,
+        log: {
+          lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }],
+          dropped: 0,
+          next: 1,
+        },
+      }),
+    );
+
+    expect(await screen.findByText("Second 1 of 30")).toBeInTheDocument();
+    expect(screen.queryByText(/failed \| 211/u)).not.toBeInTheDocument();
+  },
+);
+
+it("waits for no script on the page of an earlier attempt", async () => {
+  host.runStep.mockResolvedValue({
+    run: runningStep(),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()], flowConversations: [] }, "1?attempt=0");
+
+  await screen.findByRole("log");
+
+  expect(host.watchStep).not.toHaveBeenCalled();
+});
+
+const WAITING_LAUNCH = {
+  status: "waiting",
+  question: {
+    kind: "first",
+    fingerprint: "abc",
+    content: "#!/bin/sh\npnpm install\n",
+    lineCount: 2,
+    diff: null,
+  },
+  end: null,
+  runningSince: null,
+} satisfies ScriptRun["state"];
+
 function openWaitingStep(
   state: ScriptRun["state"],
   { starting }: { starting: boolean } = { starting: true },
-): void {
+): ScriptRun {
   const launch = {
     taskId: TASK_ID,
     script: "launch",
@@ -518,7 +632,55 @@ function openWaitingStep(
   host.stopLaunch.mockResolvedValue(launch);
   host.runLaunch.mockResolvedValue(launch);
   openStep({ tasks: [task()], flowConversations: [] });
+  return launch;
 }
+
+it("asks for launch.sh on a step that waits for it, with one question and no log, then shows the log once it is trusted", async () => {
+  const launch = openWaitingStep(WAITING_LAUNCH);
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run launch.sh from platform?");
+  expect(dialog).toHaveTextContent("pnpm install");
+  expect(screen.queryByText(/^running ·/u)).not.toBeInTheDocument();
+  host.trustLaunch.mockResolvedValue({
+    ...launch,
+    state: { status: "passed", question: null, end: null, runningSince: null },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Trust and run/u }));
+
+  expect(await screen.findByText(/^running ·/u)).toBeInTheDocument();
+  expect(host.trustLaunch).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    script: "launch",
+    fingerprint: "abc",
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("says nothing ran once launch.sh is refused on a step, and offers to review it", async () => {
+  const launch = openWaitingStep(WAITING_LAUNCH);
+  const declined = {
+    ...launch,
+    state: {
+      status: "declined",
+      question: null,
+      end: null,
+      runningSince: null,
+    },
+  } satisfies ScriptRun;
+  host.declineLaunch.mockResolvedValue(declined);
+  host.runLaunch.mockResolvedValue({ ...launch, state: WAITING_LAUNCH });
+  fireEvent.click(await screen.findByRole("button", { name: /Don't run/u }));
+
+  expect(
+    await screen.findByText("launch did not run, so the step has not started"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/^running ·/u)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review the script" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run launch.sh from platform?",
+  );
+});
 
 it("says on a step that waits for a launch.sh of more than ten minutes that it is still running, and stops it", async () => {
   openWaitingStep({
@@ -617,35 +779,33 @@ it("says the script of the step could not be loaded when the host fails to read 
   ).toBeInTheDocument();
 });
 
+const ASKING = {
+  ...RUN,
+  status: "suspended",
+  steps: RUN.steps.map((step, index) =>
+    index === 1
+      ? {
+          kind: "ask",
+          id: "scope",
+          question: "Which scope?",
+          transition: "goes-on",
+          status: "suspended",
+          round: 0,
+        }
+      : step,
+  ),
+  suspension: {
+    kind: "ask",
+    question: "Which scope?",
+    fields: [],
+    buttons: ["ok"],
+    continues: true,
+    notify: null,
+  },
+};
+
 it("shows a suspended ask step with its question", async () => {
-  host.runStep.mockResolvedValue({
-    run: {
-      ...RUN,
-      status: "suspended",
-      steps: RUN.steps.map((step, index) =>
-        index === 1
-          ? {
-              kind: "ask",
-              id: "scope",
-              question: "Which scope?",
-              transition: "goes-on",
-              status: "suspended",
-              round: 0,
-            }
-          : step,
-      ),
-      suspension: {
-        kind: "ask",
-        question: "Which scope?",
-        fields: [],
-        buttons: ["ok"],
-        continues: true,
-        notify: null,
-      },
-    },
-    seq: 1,
-    taskId: TASK_ID,
-  });
+  host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
   openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
@@ -653,6 +813,58 @@ it("shows a suspended ask step with its question", async () => {
   ).toHaveTextContent("Which scope?");
   expect(screen.getByRole("banner")).toHaveTextContent("scope");
   expect(host.step).not.toHaveBeenCalled();
+});
+
+const RESTORING = {
+  kind: "task",
+  step: "worktree",
+  failure: null,
+  sessionId: null,
+  worktree: {
+    path: "/repos/platform/fix-the-login",
+    shown: "/repos/platform/fix-the-login",
+    branch: "fix",
+    base: null,
+  },
+  documents: { count: null, folder: "docs" },
+  port: 4310,
+} satisfies RestoreRun;
+
+it.each([
+  { ...RESTORING, step: "worktree" },
+  { ...RESTORING, step: "documents" },
+  {
+    ...RESTORING,
+    step: "documents",
+    failure: { cause: "unknown", reason: "" },
+  },
+])(
+  "shows the restore of the task, not a question nobody can answer yet: %j",
+  async (run) => {
+    host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
+    host.restoreRun.mockResolvedValue({ run, next: 1 });
+    openStep({ tasks: [task()], flowConversations: [] });
+
+    expect(
+      await screen.findByText(/^Recreating the worktree|^Worktree recreated/u),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("form", { name: "Answer the step" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("asks the question again as soon as the worktree of the restored task is back", async () => {
+  host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
+  host.restoreRun.mockResolvedValue({
+    run: { ...RESTORING, step: "launch" },
+    next: 1,
+  });
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("form", { name: "Answer the step" }),
+  ).toBeInTheDocument();
 });
 
 it("shows the choice card of a suspended choose step, and nothing of an approval", async () => {
@@ -666,6 +878,7 @@ it("shows the choice card of a suspended choose step, and nothing of an approval
               kind: "choose",
               id: "pick",
               question: "Which build goes on?",
+              variants: "build",
               transition: "goes-on",
               status: "suspended",
               round: 0,
@@ -704,6 +917,7 @@ it("shows a choose step already answered with who kept which variant, rather tha
               kind: "choose",
               id: "pick",
               question: "Which build goes on?",
+              variants: "build",
               transition: "goes-on",
               status: "success",
               round: 0,
@@ -725,9 +939,14 @@ it("shows a choose step already answered with who kept which variant, rather tha
   });
   openStep({ tasks: [task()], flowConversations: [] });
 
-  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
-    "Kept fancy",
+  expect(
+    await screen.findByRole("heading", { name: "Kept fancy" }),
+  ).toBeVisible();
+  expect(screen.getByRole("region", { name: "Step" })).toHaveTextContent(
+    /by you, in the app · 19 Dec/u,
   );
+  expect(screen.queryByLabelText("Answered")).not.toBeInTheDocument();
+  expect(screen.queryByText(/it is over/u)).not.toBeInTheDocument();
   expect(screen.getByRole("banner")).toHaveTextContent("pick");
   expect(host.step).not.toHaveBeenCalled();
 });
@@ -828,6 +1047,27 @@ it.each([
   },
 );
 
+it("says an interrupted script step whose script never ran was stopped before it ran", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "interrupted",
+      steps: RUN.steps.map((step, index) =>
+        index === 1 ? { ...step, status: "interrupted" } : step,
+      ),
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(null);
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByText("This step was stopped before it ran."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/may already have acted/u)).not.toBeInTheDocument();
+});
+
 it("says a skill step waiting for approval stopped before it ended when its flow is stopped by hand", async () => {
   host.runStep.mockResolvedValue({
     run: {
@@ -910,7 +1150,7 @@ it("says a script step rejected before it ran ended its run, rather than loading
   ).not.toBeInTheDocument();
 });
 
-it("shows what is left of a variant that was not kept, rather than its step", async () => {
+function listsAVariantLeft(target: (label: string) => string): void {
   const variants = [
     { label: "careful", rank: 1, kept: "kept" as const, seq: 0 },
     { label: "terse", rank: 2, kept: "not-kept" as const, seq: 1 },
@@ -946,12 +1186,118 @@ it("shows what is left of a variant that was not kept, rather than its step", as
           kept: false,
           variants,
           status: "success",
-          target: { kind: "session", sessionId: `gone-${label}` },
+          target: { kind: "session", sessionId: target(label) },
           item: { index: seq, count: 2, label },
+          sub: null,
         })),
       },
     ],
   });
+}
+
+it("lists the variants of an answered choice, and a click opens the conversation of one", async () => {
+  listsAVariantLeft((label) => (label === "terse" ? SESSION_ID : "gone"));
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "failed",
+      seq: 2,
+      stepIndex: 1,
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: null,
+              variants: "try",
+              transition: "goes-on",
+              status: "success",
+              round: 0,
+            }
+          : step,
+      ),
+      answer: {
+        kind: "script",
+        by: "@ana",
+        via: "Slack #ship",
+        note: "Shorter is better",
+        script: "scripts/notify.sh",
+        choice: "careful",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [withSession()], flowConversations: [] }, "2");
+
+  const list = await screen.findByRole("list", { name: "Variants" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["carefulkept", "tersenot kept"]);
+  expect(within(list).getByRole("link", { name: /terse/u })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
+  );
+  const page = screen.getByRole("region", { name: "Step" });
+  expect(page).toHaveTextContent("by @ana through Slack #ship");
+  expect(page).toHaveTextContent("“Shorter is better”");
+});
+
+it("does not say a variant is kept while it could not be applied", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: null,
+              variants: "try",
+              transition: "goes-on",
+              status: "failed",
+              round: 0,
+            }
+          : step,
+      ),
+      answer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+        choice: "careful",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("heading", { name: "Picked careful" }),
+  ).toBeVisible();
+});
+
+it("goes from the step of a variant that was not kept to its conversation", async () => {
+  listsAVariantLeft(() => SESSION_ID);
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  const router = openStep({ tasks: [withSession()], flowConversations: [] });
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
+    );
+  });
+});
+
+it("shows what is left of a variant that was not kept and has no conversation, rather than its step", async () => {
+  listsAVariantLeft((label) => `gone-${label}`);
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
   host.documents.mockResolvedValue({
     documents: ["variants/terse/plan.md", "variants/careful/plan.md"].map(
       (name) => ({
@@ -1015,9 +1361,18 @@ it("shows the join block of a merge step that joins every part, from the merge i
             status: "success",
             target: { kind: "step", runId: RUN_ID, seq: 1 },
             item: null,
+            sub: null,
             merge: {
               phase: "done",
-              lanes: [{ lane: "api", outcome: "merged", paths: [], hunks: 0 }],
+              lanes: [
+                {
+                  lane: "api",
+                  outcome: "merged",
+                  paths: [],
+                  hunks: 0,
+                  unmarked: [],
+                },
+              ],
               next: { id: "tests", does: "scripts/check.sh" },
               failure: null,
               resolve: { model: "sonnet", effort: "medium", always: false },

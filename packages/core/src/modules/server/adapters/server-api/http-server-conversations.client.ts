@@ -52,4 +52,16 @@ export class HttpServerConversationsClient {
       schemaOf: () => doneSchema,
     });
   }
+
+  public deleteCopies(
+    key: HttpSessionKey,
+    taskId: string,
+  ): Promise<HttpOutcome<null>> {
+    return this.http.call({
+      key,
+      send: (client, options) =>
+        client.conversations.deleteCopies({ taskId }, options),
+      schemaOf: () => doneSchema,
+    });
+  }
 }

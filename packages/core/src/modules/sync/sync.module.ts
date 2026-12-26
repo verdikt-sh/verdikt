@@ -14,6 +14,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { DisconnectCommandHandler } from "@repo/core/modules/sync/commands/disconnect/disconnect.command-handler";
 import { MoveTaskToOrganisationCommandHandler } from "@repo/core/modules/sync/commands/move-task-to-organisation/move-task-to-organisation.command-handler";
+import { MoveTaskToPersonalCommandHandler } from "@repo/core/modules/sync/commands/move-task-to-personal/move-task-to-personal.command-handler";
 import { WakeSyncCommandHandler } from "@repo/core/modules/sync/commands/wake-sync/wake-sync.command-handler";
 import { SyncOrganisationRepository } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository";
 import { SYNC_ORGANISATION_REPOSITORY } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
@@ -35,6 +36,8 @@ import { SyncPullService } from "@repo/core/modules/sync/services/sync-pull/sync
 import { SyncPushService } from "@repo/core/modules/sync/services/sync-push/sync-push.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import { SyncRestoreService } from "@repo/core/modules/sync/services/sync-restore/sync-restore.service";
+import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
+import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
 import { SyncRunnersService } from "@repo/core/modules/sync/services/sync-runners/sync-runners.service";
 import { FakeSyncSessionService } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
@@ -105,6 +108,8 @@ export class CoreSyncModule {
         SyncLeaveService,
         SyncHolderService,
         SyncMoveService,
+        SyncReturnedTaskService,
+        SyncReturnService,
         SyncPullService,
         SyncRefusalService,
         SyncRestoreService,
@@ -121,6 +126,7 @@ export class CoreSyncModule {
         DisconnectCommandHandler,
         WakeSyncCommandHandler,
         MoveTaskToOrganisationCommandHandler,
+        MoveTaskToPersonalCommandHandler,
       ],
       exports: [SyncService],
     };

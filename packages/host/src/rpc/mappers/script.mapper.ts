@@ -172,7 +172,10 @@ export function toTrustedRepos(
         script: trusted.script,
         file: trusted.file,
       })),
+      flowScripts: repo.flowScripts,
+      mcpServers: repo.mcpServers,
     })),
+    personalMcpServers: list.personalMcpServers,
     portRangeSize: list.portRangeSize,
   };
 }

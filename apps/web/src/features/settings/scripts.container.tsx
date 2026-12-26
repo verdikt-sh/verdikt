@@ -1,49 +1,102 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
+import { useRef } from "react";
 
-import { Page, PageHeader, PageSection } from "~/components/app-shell/page";
+import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { Button } from "~/components/ui/button";
 import { useRevokeTrust } from "~/features/settings/api/trust.mutations";
 import { ScriptsExplained } from "~/features/settings/components/scripts-explained";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
 import { TrustedRepos } from "~/features/settings/components/trusted-repos";
+import { SCRIPT_SETTINGS } from "~/features/settings/lib/script-settings";
 import { trustedReposQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
-import { notifyFailure } from "~/lib/notify";
+import { notify, notifyFailure } from "~/lib/notify";
+import { SCRIPTS_HELP_HASH } from "~/lib/scripts-help";
+
+function NotLoaded({
+  reading,
+  onReadAgain,
+}: {
+  reading: boolean;
+  onReadAgain: (button: HTMLElement) => void;
+}) {
+  const { text, action } = MESSAGES["SCRIPT.TRUSTED_NOT_LOADED"];
+  return (
+    <SettingLine title={text}>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-disabled={reading}
+        onClick={(event) => {
+          if (!reading) onReadAgain(event.currentTarget);
+        }}
+      >
+        {action}
+      </Button>
+    </SettingLine>
+  );
+}
 
 export function ScriptsContainer() {
   const trusted = useQuery(trustedReposQuery());
-  const revoke = useRevokeTrust();
+  const revoke = useRevokeTrust((error) => {
+    notifyFailure(error, "UNEXPECTED");
+  });
+  const title = useRef<HTMLHeadingElement>(null);
+  const askedFor = useLocation({
+    select: ({ hash }) => hash === SCRIPTS_HELP_HASH,
+  });
+  const list = trusted.data;
+  const failed =
+    trusted.isError || (list === undefined && trusted.errorUpdateCount > 0);
+  const readAgain = async (button: HTMLElement) => {
+    const { isSuccess } = await trusted.refetch();
+    const focused = document.activeElement;
+    if (isSuccess && (focused === button || focused === document.body)) {
+      title.current?.focus();
+    }
+  };
   return (
     <Page>
       <PageHeader
         title="Scripts"
-        description="Each task gets its own worktree. Two scripts in the repo prepare it and clean it up."
+        description="A repository can prepare the worktree of each task, and clean it up."
       />
-      <div className="flex flex-col gap-4">
-        <ScriptsExplained portRangeSize={trusted.data?.portRangeSize} />
-        <PageSection title="Repositories you trust">
-          {trusted.isPending && <LoadingIndicator />}
-          {trusted.isError && (
-            <p className="text-row-muted">
-              {MESSAGES["SCRIPT.TRUSTED_NOT_LOADED"].text}
-            </p>
-          )}
-          {trusted.isSuccess && (
-            <TrustedRepos
-              repos={trusted.data.repos}
-              onRevoke={(repoId) => {
-                revoke.mutate(repoId, {
-                  onError: (error) => {
-                    notifyFailure(error, "UNEXPECTED");
-                  },
-                });
-              }}
-            />
-          )}
-          <p className="mt-2 text-note-muted">
-            Verdikt asks again, with the diff, as soon as a script changes.
-          </p>
-        </PageSection>
-      </div>
+      <SettingGroup
+        setting={SCRIPT_SETTINGS["trusted-repos"]}
+        titleRef={title}
+        note="Verdikt asks again when a script or an MCP server changes"
+      >
+        {trusted.isPending && !failed && <LoadingIndicator />}
+        {failed && (
+          <NotLoaded
+            reading={trusted.isFetching}
+            onReadAgain={(button) => {
+              void readAgain(button);
+            }}
+          />
+        )}
+        {list !== undefined && (
+          <TrustedRepos
+            trusted={list}
+            onRevoke={(repoId) => {
+              revoke.mutate(repoId);
+            }}
+          />
+        )}
+      </SettingGroup>
+      {(failed || list !== undefined) && (
+        <ScriptsExplained
+          askedFor={askedFor}
+          portRangeSize={list?.portRangeSize}
+          onNotCopied={() => {
+            notify("SCRIPT.EXAMPLE_NOT_COPIED");
+          }}
+        />
+      )}
     </Page>
   );
 }

@@ -9,7 +9,7 @@ import type {
   Flow,
   FlowChoices,
   FlowDefinition,
-  FlowLaunch,
+  ExpandedLaunch,
   FlowSnapshot,
   ItemValue,
   SnapshotSkillStep,
@@ -80,11 +80,6 @@ export interface FlowExpansionInput
   skills: readonly string[];
 }
 
-export type ExpandedLaunch = Omit<
-  FlowLaunch,
-  "source" | "serverScripts" | "suggestScripts" | "skills" | "unread"
->;
-
 @Injectable()
 export class FlowExpansionDomainService {
   public constructor(
@@ -140,6 +135,9 @@ export class FlowExpansionDomainService {
         level: flow.ref.level,
       }),
       launch: {
+        model: choices.model,
+        effort: choices.effort,
+        serverCode: [],
         permissionMode,
         fastMode: choices.fastMode,
       },

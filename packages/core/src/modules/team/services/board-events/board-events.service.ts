@@ -48,7 +48,7 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
 
   public handle(event: BoardEvent): void {
     if (event instanceof TaskActivityChangedEvent) {
-      this.board.edited([event.taskId]);
+      this.board.edited(event.taskIds);
       return;
     }
     if (event instanceof MemberDirectoryChangedEvent) {
@@ -89,6 +89,10 @@ export class BoardEventsService implements IEventHandler<BoardEvent> {
   private async touch(
     event: TaskSavedEvent | DocumentSavedEvent | CommentThreadSavedEvent,
   ): Promise<void> {
+    if (event instanceof TaskSavedEvent) {
+      this.board.edited(event.taskIds);
+      return;
+    }
     const taskId =
       event instanceof CommentThreadSavedEvent
         ? await this.comments.taskOfThread(event.threadId)

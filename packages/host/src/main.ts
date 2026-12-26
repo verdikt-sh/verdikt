@@ -10,7 +10,10 @@ import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
-import { PreferenceService } from "@repo/core/modules/preference/preference.service";
+import {
+  type PreferenceName,
+  PreferenceService,
+} from "@repo/core/modules/preference/preference.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
 import { PtyService } from "@repo/core/modules/pty/pty.service";
@@ -36,6 +39,7 @@ import {
   HOST_PTY_CHANNEL,
   HOST_SECRET_ANSWER,
   HOST_SERVICE,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   HOST_WAKE,
   type HostFatalReason,
@@ -61,6 +65,11 @@ import {
 import { SecretChannel } from "@repo/host/transport/secret-channel";
 import { createPinoLogger } from "@repo/logging/logger";
 
+const THEME_PREFERENCES: ReadonlySet<PreferenceName> = new Set([
+  "theme",
+  "lightTheme",
+  "darkTheme",
+]);
 const SHUTDOWN_TIMEOUT_MS = 3000;
 const SECRET_TIMEOUT_MS = 60_000;
 
@@ -293,22 +302,40 @@ async function main({
   channel.send({ type: HOST_READY, bootMs, pid: process.pid });
   const preferences = app.get(PreferenceService);
   const announceTheme = (): void => {
-    preferences
-      .get("theme")
-      .then((theme) => {
-        channel.send({ type: HOST_THEME, theme });
+    Promise.all([
+      preferences.get("theme"),
+      preferences.get("lightTheme"),
+      preferences.get("darkTheme"),
+    ])
+      .then(([mode, lightTheme, darkTheme]) => {
+        channel.send({
+          type: HOST_THEME,
+          theme: { mode, lightTheme, darkTheme },
+        });
       })
       .catch((error: unknown) => {
         logger.error("the theme could not be announced", { err: error });
+      });
+  };
+  const announceShortcuts = (): void => {
+    preferences
+      .get("shortcuts")
+      .then((changes) => {
+        channel.send({ type: HOST_SHORTCUT_CHANGES, changes });
+      })
+      .catch((error: unknown) => {
+        logger.error("the shortcuts could not be announced", { err: error });
       });
   };
   app
     .get(EventBus)
     .pipe(ofType(PreferenceChangedEvent))
     .subscribe((event) => {
-      if (event.name === "theme") announceTheme();
+      if (THEME_PREFERENCES.has(event.name)) announceTheme();
+      if (event.name === "shortcuts") announceShortcuts();
     });
   announceTheme();
+  announceShortcuts();
   const testAgents = process.env[HOST_ENV.testAgents];
   if (testAgents !== undefined && testAgents !== "") {
     const seam = await import("@repo/host/test-agents").catch(

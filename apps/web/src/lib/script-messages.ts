@@ -14,6 +14,10 @@ export const SCRIPT_MESSAGES = {
     text: "launch did not run, so the agent has not started",
     detail: SCRIPT_DECLINED_DETAIL,
   },
+  "SCRIPT.LAUNCH_DECLINED_STEP": {
+    text: "launch did not run, so the step has not started",
+    detail: SCRIPT_DECLINED_DETAIL,
+  },
   "SCRIPT.TEARDOWN_DECLINED": {
     text: "teardown did not run",
     detail: SCRIPT_DECLINED_DETAIL,
@@ -60,6 +64,11 @@ export const SCRIPT_MESSAGES = {
   "SCRIPT.PATH_SEEN": { text: "PATH seen by {file}:" },
   "SCRIPT.TRUSTED_NOT_LOADED": {
     text: "The repositories you trust could not be read.",
+    action: "Try again",
+  },
+  "SCRIPT.EXAMPLE_NOT_COPIED": {
+    text: "Couldn't copy the example",
+    detail: "Try again in a moment.",
   },
   "SCRIPT.NOT_PREPARED": {
     text: "{file} could not be prepared to run",

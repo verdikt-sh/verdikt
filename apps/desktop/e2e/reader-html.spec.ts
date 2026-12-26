@@ -11,6 +11,7 @@ import {
   showView,
   tab,
   taskPanel,
+  taskDocumentList,
   taskDocumentRow,
   writeTaskDocument,
 } from "./reader-screen.js";
@@ -269,7 +270,7 @@ test("puts a report back where it was after another task and a reload", async ()
       await page.waitForTimeout(600);
 
       await showTaskView(page, "First task");
-      await expect(taskPanel(page)).toHaveCount(0);
+      await expect(taskDocumentList(page)).toBeVisible();
       await taskRow(page, "Read a report").click();
       await expect(
         frame.getByRole("heading", { name: "Rate limits" }),

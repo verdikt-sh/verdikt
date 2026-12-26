@@ -5,7 +5,10 @@ import type {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
-import type { FlowDetailResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
+import type {
+  FlowDetailResponseDto,
+  FlowSourceResponseDto,
+} from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import type { Place } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
@@ -37,6 +40,12 @@ export function flowSourceOf({
     : { kind: "base", ref: base.ref, commit: base.commit };
 }
 
+export function shownSourceOf(
+  source: FlowSource | null,
+): FlowSourceResponseDto | null {
+  return source?.kind === "worktree" ? { kind: source.kind } : source;
+}
+
 @Injectable()
 export class FlowDetailViewService {
   public constructor(
@@ -50,7 +59,10 @@ export class FlowDetailViewService {
     servers,
     file,
     ...found
-  }: ShownFlow): Omit<FlowDetailResponseDto, "localChanges" | "deletable"> {
+  }: ShownFlow): Omit<
+    FlowDetailResponseDto,
+    "localChanges" | "deletable" | "notReadyIn"
+  > {
     const { place, flow } = found;
     const known = new Set(skills.map((skill) => skill.name));
     const descriptions = new Map(
@@ -72,15 +84,15 @@ export class FlowDetailViewService {
           : this.resolution.stepProblem({
               step,
               index,
+              inputs: definition?.inputs ?? [],
               skills: known,
-              level: place.level,
               servers,
             }),
     });
     return {
       ...summary,
-      source: flowSourceOf(found),
-      label: place.plugin?.repository ?? place.label,
+      source: shownSourceOf(flowSourceOf(found)),
+      label: place.label,
       path: `${place.shown}${file}`,
       defaults: {
         model: definition?.model ?? null,

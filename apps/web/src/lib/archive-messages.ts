@@ -17,6 +17,7 @@ export type ArchiveCode =
   | "RESTORE.BRANCH_MISSING_KEPT"
   | "RESTORE.LOCKED_BY_OTHER"
   | "RESTORE.UNCOMMITTED_NOT_PUT_BACK"
+  | "RESTORE.FLOW_NOT_BACK"
   | "RESTORE.INTERRUPTED"
   | "RESTORE.UNKNOWN"
   | "RESTORE.CHECKOUT_UNKNOWN"
@@ -103,6 +104,9 @@ export const ARCHIVE_MESSAGES = {
   },
   "RESTORE.UNCOMMITTED_NOT_PUT_BACK": {
     text: "Its uncommitted files could not be put back. They are still kept.",
+  },
+  "RESTORE.FLOW_NOT_BACK": {
+    text: "Its flow could not come back. What it kept is still there.",
   },
   "RESTORE.INTERRUPTED": {
     text: "Verdikt stopped before this step finished.",

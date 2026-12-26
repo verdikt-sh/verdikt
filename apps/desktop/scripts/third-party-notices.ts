@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readJsonFile, stringsField } from "./lib/json-fields.js";
+import { readPaletteCredits } from "./lib/palette-credits.js";
 import {
   LICENSE_FALLBACKS_DIR,
   noticesProblems,
@@ -76,5 +77,8 @@ if (problems.length > 0) {
   throw new Error(`no notices for this build:\n${problems.join("\n")}`);
 }
 
-writeFileSync(target, renderNotices(packages));
+writeFileSync(
+  target,
+  renderNotices(packages, readPaletteCredits(fallbacksDir)),
+);
 console.log(`third-party notices of this build: ${target}`);

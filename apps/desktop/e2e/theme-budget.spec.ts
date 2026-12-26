@@ -56,8 +56,8 @@ function holdTheDarkClass(): void {
   );
 }
 
-function themeCards(page: Page) {
-  return page.getByRole("radiogroup", { name: "Theme" });
+function modes(page: Page) {
+  return page.getByRole("radiogroup", { name: "Mode" });
 }
 
 async function work(cdp: CDPSession): Promise<Work> {
@@ -86,8 +86,8 @@ async function click(
   page: Page,
   name: ThemeName,
 ): Promise<void> {
-  await themeCards(page).getByRole("radio", { name }).click();
-  await expect(themeCards(page).getByRole("radio", { name })).toBeChecked();
+  await modes(page).getByRole("radio", { name }).click();
+  await expect(modes(page).getByRole("radio", { name })).toBeChecked();
   await expect
     .poll(() =>
       app.evaluate(({ nativeTheme }) => nativeTheme.themeSource as string),
@@ -141,7 +141,7 @@ async function recordRecalculationsAndNoRenderOutside(
   await startRecordingRenders(page);
   const switched = await workDuring(cdp, () => click(app, page, move.to));
   const renders = await stopRecordingRenders(page, [
-    themeCards(page).locator(".."),
+    page.getByRole("region", { name: "Settings" }),
   ]);
   await expectThePageLook(app, page);
   const after = await workDuring(cdp, () => Promise.resolve());
@@ -165,7 +165,7 @@ async function recordRecalculationsAndNoRenderOutside(
   expect(renders.outside).toEqual([]);
 }
 
-test("a click on a theme card records the style recalculations it costs the app above Chromium's own, and renders nothing outside the Appearance page", async () => {
+test("a click on a mode records the style recalculations it costs the app above Chromium's own, and renders nothing outside the Appearance page", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -174,7 +174,7 @@ test("a click on a theme card records the style recalculations it costs the app 
       await expect(heading(page)).toBeVisible();
       const systemIsDark = await isDark(app);
       await page.goto(`${APP_URL}settings/appearance`);
-      await expect(themeCards(page)).toBeVisible();
+      await expect(modes(page)).toBeVisible();
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Performance.enable");
 

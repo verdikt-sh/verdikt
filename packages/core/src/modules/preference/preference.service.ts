@@ -16,25 +16,30 @@ import {
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { PreferenceAggregate } from "@repo/core/modules/preference/domain/preference/preference.aggregate";
 import {
+  isDarkTheme,
   type LocalIdentity,
   type OrganisationIdentities,
   PREFERENCE_CATALOG,
   type PreferenceName,
   type PreferenceValues,
+  type ThemeName,
   type WriteIdentity,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
 export type {
+  DarkTheme,
   Effort,
   FirstLaunch,
+  LightTheme,
   LocalIdentity,
   Model,
   PermissionMode,
   PreferenceName,
   PreferenceValues,
   ReportWriter,
+  ShortcutChanges,
   StoredOpenIn,
-  Theme,
+  ThemeMode,
   WriteIdentity,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
@@ -103,12 +108,36 @@ export class PreferenceService {
       value,
       at: this.clock.now(),
     });
-    if (preference.isDefault()) {
-      await this.preferences.delete(preference);
-    } else {
-      await this.preferences.save(preference);
-    }
+    await this.preferences.save(preference);
     this.events.publish(new PreferenceChangedEvent(name));
+  }
+
+  public async pickTheme(theme: ThemeName): Promise<void> {
+    const at = this.clock.now();
+    const mode = await this.get("theme");
+    const worn = isDarkTheme(theme) ? "dark" : "light";
+    const chosen: PreferenceAggregate[] = [
+      isDarkTheme(theme)
+        ? PreferenceAggregate.choose({
+            name: "darkTheme",
+            value: theme,
+            at,
+          })
+        : PreferenceAggregate.choose({
+            name: "lightTheme",
+            value: theme,
+            at,
+          }),
+    ];
+    if (mode !== "system" && mode !== worn) {
+      chosen.push(
+        PreferenceAggregate.choose({ name: "theme", value: worn, at }),
+      );
+    }
+    await this.preferences.save(chosen);
+    for (const { name } of chosen) {
+      this.events.publish(new PreferenceChangedEvent(name));
+    }
   }
 
   public localIdentity(at: Date): Promise<WriteIdentity> {

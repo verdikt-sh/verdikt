@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import {
   ContextMenuItem,
   ContextMenuShortcut,
@@ -9,7 +10,6 @@ import {
   DropdownMenuShortcut,
 } from "~/components/ui/dropdown-menu";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
-import { hostPlatform } from "~/lib/host";
 import { shortcutText } from "~/lib/shortcut-keys";
 
 type FlowEntryItemsProps = {
@@ -25,10 +25,11 @@ const MENUS = {
 
 export function FlowEntryItems({ menu, entries, onRun }: FlowEntryItemsProps) {
   const { Item, Shortcut } = MENUS[menu];
+  const keymap = useKeymap();
   return entries.map((entry) => {
     const shortcut =
-      entry.shortcut === null || hostPlatform === null ? null : (
-        <Shortcut>{shortcutText(entry.shortcut, hostPlatform)}</Shortcut>
+      entry.shortcut === null ? null : (
+        <Shortcut>{shortcutText(entry.shortcut, keymap)}</Shortcut>
       );
     return entry.link === null ? (
       <Item

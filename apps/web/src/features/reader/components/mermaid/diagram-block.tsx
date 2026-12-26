@@ -22,7 +22,7 @@ import {
   type DiagramFace,
   useDiagramFace,
 } from "~/features/reader/stores/diagram-faces";
-import { useColorScheme } from "~/hooks/use-color-scheme";
+import { usePageTheme } from "~/hooks/use-page-theme";
 import { formatCount } from "~/lib/format";
 import { MESSAGES, messageOf } from "~/lib/messages";
 import type { PageCode } from "~/lib/page-messages";
@@ -269,8 +269,8 @@ function useOverlay(result: DiagramResult | null): Overlay {
 }
 
 export function DiagramBlock({ block, part, name }: DiagramBlockProps) {
-  const scheme = useColorScheme();
-  const result = useDiagram(block.code, scheme);
+  const theme = usePageTheme();
+  const result = useDiagram(block.code, theme);
   const [face] = useDiagramFace(part);
   const overlay = useOverlay(result);
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null);

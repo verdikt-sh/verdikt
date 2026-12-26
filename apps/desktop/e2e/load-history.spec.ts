@@ -93,8 +93,7 @@ test("with a task running its launch, the launch's processes and Verdikt itself 
         const home = await homeOf(app);
         await openNewTask(app, page);
         await addGitRepository(app, page, platform.root);
-        await submitTask(page, "Fix the login");
-        await page.getByRole("button", { name: /Trust and run/u }).click();
+        await submitTask(page, "Fix the login", { trusting: true });
         await expect(taskShell(page)).toBeVisible();
         sleeper = Number(
           readFileSync(

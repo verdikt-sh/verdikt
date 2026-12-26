@@ -14,6 +14,7 @@ export interface ConversationCopyTable {
   stored_bytes: number;
   created_at: Date;
   updated_at: Date;
+  deletion_asked_at: Generated<Date | null>;
 }
 
 export const CONVERSATION_COPY_COLUMNS = {
@@ -29,4 +30,5 @@ export const CONVERSATION_COPY_COLUMNS = {
   stored_bytes: { kind: "number", nullable: false, optional: false },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
+  deletion_asked_at: { kind: "timestamp", nullable: true, optional: true },
 } as const satisfies TableColumns<ConversationCopyTable>;

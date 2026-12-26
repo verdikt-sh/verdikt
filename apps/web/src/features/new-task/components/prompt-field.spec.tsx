@@ -13,9 +13,13 @@ import { PromptField } from "~/features/new-task/components/prompt-field";
 import type { MenuFlow } from "~/features/new-task/lib/skill-tokens";
 
 const SKILLS: Skill[] = [
-  { name: "code-review", description: "Review a branch." },
-  { name: "create-plan", description: "Write a phased plan." },
-  { name: "tdd", description: null },
+  { name: "code-review", description: "Review a branch.", level: "project" },
+  {
+    name: "create-plan",
+    description: "Write a phased plan.",
+    level: "project",
+  },
+  { name: "tdd", description: null, level: "project" },
 ];
 
 const DROP_TITLE = "Drop to insert its path";
@@ -50,6 +54,7 @@ function Field({
       onListOpen={onListOpen}
       pathOfFile={pathOfFile}
       onNoPath={onNoPath}
+      aria-label="Prompt"
       placeholder="Describe the task."
     />
   );
@@ -126,7 +131,9 @@ it("opens the Skills list under a / that starts the prompt, the first row highli
   type(prompt, "/");
 
   const list = screen.getByRole("listbox", { name: "Skills" });
-  expect(list).toHaveTextContent("Skills.claude/skills/↵ or Tab to insert");
+  expect(list).toHaveTextContent(
+    "This repository .claude/skills/↵ or Tab to insert",
+  );
   expect(names()).toEqual(["/code-review", "/create-plan", "/tdd"]);
   expect(highlighted()).toBe("/code-review");
   expect(screen.getByText("Write a phased plan.")).toBeInTheDocument();
@@ -166,7 +173,7 @@ it("lists the launchable flows under Flows before the Skills, with their step co
   type(prompt, "/");
 
   const list = screen.getByRole("listbox", { name: "Flows and skills" });
-  expect(list).toHaveTextContent(/^Flows.*Skills/u);
+  expect(list).toHaveTextContent(/^Flows.*This repository/u);
   expect(names()).toEqual([
     "/ship",
     "/pair",
@@ -187,6 +194,56 @@ it("marks a flow only this computer has as new in the menu", () => {
 
   expect(screen.getByRole("option", { name: /^\/pair/u })).toHaveTextContent(
     "/pairNew1 step",
+  );
+});
+
+const OF_BOTH_LEVELS: Skill[] = [
+  { name: "say-word", description: "Say a word.", level: "project" },
+  { name: "second-word", description: "Add a fruit.", level: "project" },
+  { name: "ask", description: null, level: "personal" },
+  { name: "secure-endpoint", description: null, level: "personal" },
+];
+
+it("lists the skills of the repository first, then the user's own, each under where they are kept", () => {
+  const { prompt } = open(OF_BOTH_LEVELS);
+
+  type(prompt, "Use /");
+
+  const [repository, own] = screen.getAllByRole("group");
+  expect(repository).toHaveAccessibleName("This repository .claude/skills/");
+  expect(own).toHaveAccessibleName("Your skills ~/.claude/skills/");
+  expect(names()).toEqual([
+    "/say-word",
+    "/second-word",
+    "/ask",
+    "/secure-endpoint",
+  ]);
+  expect(screen.getAllByText("to insert", { exact: false })).toHaveLength(1);
+});
+
+it("keeps the skills of the repository first while a name is typed, and goes from one group to the next with the arrows", () => {
+  const { prompt } = open([
+    { name: "my-second", description: null, level: "project" },
+    { name: "secure", description: null, level: "personal" },
+  ]);
+
+  type(prompt, "Use /sec");
+
+  expect(names()).toEqual(["/my-second", "/secure"]);
+  press(prompt, { key: "ArrowDown" });
+  expect(highlighted()).toBe("/secure");
+  press(prompt, { key: "Enter" });
+  expect(prompt).toHaveValue("Use /secure ");
+});
+
+it("names no group without a skill in it", () => {
+  const { prompt } = open(OF_BOTH_LEVELS);
+
+  type(prompt, "Use /ask");
+
+  expect(screen.getAllByRole("group")).toHaveLength(1);
+  expect(screen.getByRole("group")).toHaveAccessibleName(
+    "Your skills ~/.claude/skills/",
   );
 });
 
@@ -333,7 +390,7 @@ it("leaves the keys alone while the list is closed", () => {
   expect(press(prompt, { key: "Tab" })).toBe(true);
 });
 
-it("highlights a row the mouse moves over, not one that opened under a resting mouse, and inserts it on press, keeping the focus", () => {
+it("highlights a row the mouse moves over, not one that opened under a resting mouse, and inserts it on a click, keeping the focus", () => {
   const { prompt } = open();
   type(prompt, "/");
   const [, , tdd] = screen.getAllByRole("option");
@@ -346,6 +403,7 @@ it("highlights a row the mouse moves over, not one that opened under a resting m
   fireEvent.mouseMove(tdd, { movementX: 2, movementY: 1 });
   expect(highlighted()).toBe("/tdd");
   expect(fireEvent.mouseDown(tdd)).toBe(false);
+  fireEvent.click(tdd);
 
   expect(prompt).toHaveValue("/tdd ");
   expect(prompt).toHaveFocus();

@@ -93,6 +93,7 @@ describe("FlowStepHandoverService, through FlowService", () => {
 
   async function onResolveSession(): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

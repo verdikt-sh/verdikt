@@ -8,6 +8,7 @@ import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-r
 import {
   FlowService,
   type VariantKept,
+  type VariantPlace,
   type VariantSetAside,
   type VariantsReady,
 } from "@repo/core/modules/flow/flow.service";
@@ -45,6 +46,12 @@ interface StartReset {
   now: string;
   start: string;
   head: string;
+}
+
+interface KeepApplied {
+  props: FlowVariantKeepRequestedEvent["props"];
+  winner: VariantPlace;
+  merge: { start: string; theirs: string; marker: string };
 }
 
 interface StartWait {
@@ -201,6 +208,7 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     if (settled.kind === "failed") {
       return NO_WORKTREE;
     }
+    await this.flows.codeKept(props);
     const outcome = await this.started(props);
     await this.artifacts.foldersMade({
       worktree: settled.place.path,
@@ -342,22 +350,43 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     const ref = this.places.refOf(work.step, winner.slug);
     const theirs = await this.git.commitOf({ root: worktree, revision: ref });
     if (theirs === null) {
-      if (!props.keptResult) {
-        VariantWorkFailed.because(
-          `The kept variant ${winner.label} has no snapshot to merge.`,
-        );
-      }
-      return { kind: "kept" };
-    }
-    const head =
-      (await this.git.head(worktree)) ??
       VariantWorkFailed.because(
-        "Git could not read the commit the worktree is on.",
+        props.keptResult
+          ? `Verdikt no longer holds the code of ${winner.label}, which an earlier run made, so it cannot be put in the worktree.`
+          : `The kept variant ${winner.label} has no snapshot to merge.`,
       );
-    const now = await this.work.snapshot(worktree, {
-      parent: head,
-      name: "keep",
-    });
+    }
+    await this.flows.codeKept(props);
+    const marker = this.places.keepRef(work.step, props.seq);
+    const forget = () => this.forgotten(work, { runId: props.runId, marker });
+    try {
+      const outcome = await this.applied(work, {
+        props,
+        merge: {
+          start: await this.work.startOf(worktree, theirs),
+          theirs,
+          marker,
+        },
+        winner,
+      });
+      await forget();
+      return outcome;
+    } catch (error) {
+      if (!this.flows.isQuitting()) {
+        await forget();
+      }
+      throw error;
+    }
+  }
+
+  private async applied(
+    work: StepWork,
+    { props, merge: { start, theirs, marker }, winner }: KeepApplied,
+  ): Promise<VariantKept> {
+    const { worktree } = work.workspace;
+    const now =
+      (await this.git.commitOf({ root: worktree, revision: marker })) ??
+      (await this.beforeKeep(worktree, marker));
     const merge = await this.git.mergeTrees({
       root: worktree,
       base: start,
@@ -379,14 +408,38 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
         "Git could not write the kept variant into the worktree.",
       );
     }
-    await this.work.copiedIn(
-      work,
-      this.places.folderOf(work.step, winner.slug),
-    );
+    await this.work.winnerBack(work, winner.slug);
     for (const loser of props.losers) {
-      await this.work.setLoserAside(work, { runId: props.runId, loser });
+      await this.work.loserFiled(work, loser);
     }
     return { kind: "kept" };
+  }
+
+  private async beforeKeep(worktree: string, marker: string): Promise<string> {
+    const head =
+      (await this.git.head(worktree)) ??
+      VariantWorkFailed.because(
+        "Git could not read the commit the worktree is on.",
+      );
+    const commit = await this.work.snapshot(worktree, {
+      parent: head,
+      name: "keep",
+    });
+    await this.work.reffed(worktree, { ref: marker, commit });
+    return commit;
+  }
+
+  private async forgotten(
+    work: StepWork,
+    { runId, marker }: { runId: string; marker: string },
+  ): Promise<void> {
+    const root = work.workspace.worktree;
+    if (!(await this.git.deleteRefs({ root, prefix: marker }))) {
+      this.logger.warn("the marker of a kept variant stayed", {
+        runId,
+        ref: marker,
+      });
+    }
   }
 
   private async outcomeOf<Outcome>(
