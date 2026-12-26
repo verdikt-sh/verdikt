@@ -150,6 +150,10 @@ async function stopKeeping(
   await dialog.getByRole("button", { name: /^Delete and apply/u }).click();
   await expect(dialog).toHaveCount(0);
   await expect(keep).not.toBeChecked();
+  await expect(page.getByRole("row").filter({ has: keep })).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
 }
 
 async function openStorage(page: Page): Promise<void> {
