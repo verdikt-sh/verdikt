@@ -3,6 +3,10 @@ import {
   type ArchiveRunTable,
 } from "@repo/db/sqlite/tables/archive-run.table";
 import {
+  CODE_SWITCH_COLUMNS,
+  type CodeSwitchTable,
+} from "@repo/db/sqlite/tables/code-switch.table";
+import {
   COMMENT_OUTBOX_TARGET_COLUMNS,
   type CommentOutboxTargetTable,
 } from "@repo/db/sqlite/tables/comment-outbox-target.table";
@@ -141,6 +145,14 @@ import {
   type RestoreRunTable,
 } from "@repo/db/sqlite/tables/restore-run.table";
 import {
+  RETURNED_TASK_COLUMNS,
+  type ReturnedTaskTable,
+} from "@repo/db/sqlite/tables/returned-task.table";
+import {
+  RUN_BRANCH_COLUMNS,
+  type RunBranchTable,
+} from "@repo/db/sqlite/tables/run-branch.table";
+import {
   SCRIPT_RUN_COLUMNS,
   type ScriptRunTable,
 } from "@repo/db/sqlite/tables/script-run.table";
@@ -217,6 +229,8 @@ export interface HostTables {
   session: SessionTable;
   session_event: SessionEventTable;
   archive_run: ArchiveRunTable;
+  code_switch: CodeSwitchTable;
+  run_branch: RunBranchTable;
   restore_run: RestoreRunTable;
   task_outbox: TaskOutboxTable;
   task_outbox_target: TaskOutboxTargetTable;
@@ -227,6 +241,7 @@ export interface HostTables {
   document_file: DocumentFileTable;
   sync_organisation: SyncOrganisationTable;
   sync_withdrawal: SyncWithdrawalTable;
+  returned_task: ReturnedTaskTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -274,6 +289,8 @@ export const SQLITE_COLUMNS = {
   session: SESSION_COLUMNS,
   session_event: SESSION_EVENT_COLUMNS,
   archive_run: ARCHIVE_RUN_COLUMNS,
+  code_switch: CODE_SWITCH_COLUMNS,
+  run_branch: RUN_BRANCH_COLUMNS,
   restore_run: RESTORE_RUN_COLUMNS,
   task_outbox: TASK_OUTBOX_COLUMNS,
   task_outbox_target: TASK_OUTBOX_TARGET_COLUMNS,
@@ -284,6 +301,7 @@ export const SQLITE_COLUMNS = {
   document_file: DOCUMENT_FILE_COLUMNS,
   sync_organisation: SYNC_ORGANISATION_COLUMNS,
   sync_withdrawal: SYNC_WITHDRAWAL_COLUMNS,
+  returned_task: RETURNED_TASK_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

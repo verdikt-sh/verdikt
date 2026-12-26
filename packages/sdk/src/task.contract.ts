@@ -8,6 +8,7 @@ import {
   newFlowLevelSchema,
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
+import { startRefSchema } from "./repo.contract.js";
 import {
   sessionChoicesSchema,
   sessionPromptSchema,
@@ -134,6 +135,7 @@ export const createTaskInputSchema = z.object({
   inputs: filledInputsSchema,
   from: launchFromSchema,
   repoId: z.uuid(),
+  startRef: startRefSchema,
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });
 
@@ -175,6 +177,14 @@ export const pinTaskInputSchema = z.object({
 export const moveTaskToOrganisationInputSchema = z.object({
   taskId: z.uuid(),
   orgId: z.uuid(),
+});
+
+export const moveTaskToPersonalInputSchema = z.object({
+  taskId: z.uuid(),
+});
+
+export const moveToPersonalFactsSchema = z.strictObject({
+  membersCommented: z.boolean(),
 });
 
 export const unpinTaskInputSchema = z.object({
@@ -241,6 +251,7 @@ export const restoreFailureCauseSchema = z.enum([
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "flow-not-back",
   "interrupted",
   "unknown",
 ]);
@@ -325,6 +336,12 @@ export const taskContract = {
   moveToOrganisation: oc
     .input(moveTaskToOrganisationInputSchema)
     .output(taskDoneSchema),
+  moveToPersonal: oc
+    .input(moveTaskToPersonalInputSchema)
+    .output(taskDoneSchema),
+  moveToPersonalFacts: oc
+    .input(moveTaskToPersonalInputSchema)
+    .output(moveToPersonalFactsSchema),
   archive: oc.input(archiveTaskInputSchema).output(taskDoneSchema),
   archiveSettled: oc.input(archiveTaskInputSchema).output(archiveOutcomeSchema),
   uncommitted: oc.input(archiveTaskInputSchema).output(taskUncommittedSchema),
@@ -372,6 +389,10 @@ export type PinTaskInput = z.infer<typeof pinTaskInputSchema>;
 export type MoveTaskToOrganisationInput = z.infer<
   typeof moveTaskToOrganisationInputSchema
 >;
+export type MoveTaskToPersonalInput = z.infer<
+  typeof moveTaskToPersonalInputSchema
+>;
+export type MoveToPersonalFacts = z.infer<typeof moveToPersonalFactsSchema>;
 export type UnpinTaskInput = z.infer<typeof unpinTaskInputSchema>;
 export type ArchiveTaskInput = z.infer<typeof archiveTaskInputSchema>;
 export type ArchiveOutcome = z.infer<typeof archiveOutcomeSchema>;

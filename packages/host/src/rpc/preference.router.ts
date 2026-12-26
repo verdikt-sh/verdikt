@@ -2,6 +2,7 @@ import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toGetPreferencesQuery,
+  toPickThemeCommand,
   toPreferenceDone,
   toPreferences,
   toSetPreferenceCommand,
@@ -17,6 +18,11 @@ export const preferenceRouter = {
   set: os.preference.set.handler(async ({ context, input }) =>
     toPreferenceDone(
       await context.commandBus.execute(toSetPreferenceCommand(input)),
+    ),
+  ),
+  pickTheme: os.preference.pickTheme.handler(async ({ context, input }) =>
+    toPreferenceDone(
+      await context.commandBus.execute(toPickThemeCommand(input)),
     ),
   ),
 };

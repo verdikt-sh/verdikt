@@ -4,9 +4,10 @@ import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
+import { LongText } from "~/components/long-text";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { LongText } from "~/features/flows/components/long-text";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
+import { versionNameOf } from "~/lib/flow-launch-from";
 
 function OpenInEditor({ id }: { id: string }) {
   const editor = useOpenFlowInEditor();
@@ -26,7 +27,13 @@ function OpenInEditor({ id }: { id: string }) {
   );
 }
 
-export function FlowHeading({ flow }: { flow: FlowDetail }) {
+export function FlowHeading({
+  flow,
+  readOnly,
+}: {
+  flow: FlowDetail;
+  readOnly: boolean;
+}) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-4">
@@ -34,9 +41,9 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
           <PageHeader scale="view" title={flow.token} />
           <FlowVersionBadge flow={flow} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <OpenInEditor id={flow.id} />
-          {flow.level !== "organisation" && (
+        {!readOnly && (
+          <div className="flex shrink-0 items-center gap-2">
+            <OpenInEditor id={flow.id} />
             <Link
               to="/flows/$flowId/edit"
               params={{ flowId: flow.id }}
@@ -44,14 +51,15 @@ export function FlowHeading({ flow }: { flow: FlowDetail }) {
             >
               Edit with Claude
             </Link>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {flow.description !== null && (
         <LongText className="text-intro-muted">{flow.description}</LongText>
       )}
       <p className="font-mono text-note-muted">
         {flow.label} · {flow.path}
+        {readOnly && ` · ${versionNameOf(flow)}`}
         {flow.onCheckout && " · runs in your checkout"}
       </p>
     </div>

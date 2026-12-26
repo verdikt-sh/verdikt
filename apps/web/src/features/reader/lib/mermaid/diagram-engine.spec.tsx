@@ -5,10 +5,9 @@ import {
   type DiagramEngine,
   type MermaidModule,
 } from "~/features/reader/lib/mermaid/diagram-engine";
-import type { ColorScheme } from "~/hooks/use-color-scheme";
 
 type Call =
-  | { kind: "initialize"; scheme: unknown }
+  | { kind: "initialize"; theme: unknown }
   | { kind: "parse"; text: string }
   | { kind: "render"; id: string; text: string; inHost: boolean };
 
@@ -18,7 +17,7 @@ let host: HTMLElement;
 let module: FakeMermaid;
 let loads: number;
 let failLoad: boolean;
-let shown: ColorScheme | null;
+let shown: string | null;
 let loading: Promise<void>;
 
 function drawingOf(id: string): string {
@@ -37,7 +36,7 @@ class FakeMermaid implements MermaidModule {
   public initialize(config: object): void {
     this.calls.push({
       kind: "initialize",
-      scheme: Reflect.get(config, "scheme"),
+      theme: Reflect.get(config, "theme"),
     });
   }
 
@@ -88,15 +87,15 @@ function engine(): DiagramEngine {
       if (failLoad) throw new Error("chunk failed");
       return module;
     },
-    config: (scheme: ColorScheme) =>
-      shown === null || shown === scheme ? ({ scheme } as never) : null,
+    config: (theme: string) =>
+      shown === null || shown === theme ? ({ theme } as never) : null,
     host: () => host,
     settled: () => Promise.resolve(),
   });
 }
 
-function ask(source: string, scheme: ColorScheme = "light") {
-  return { source, scheme };
+function ask(source: string, theme: string = "light") {
+  return { source, theme };
 }
 
 function live(): AbortSignal {
@@ -127,7 +126,7 @@ it("parses before it renders, in the attached host", async () => {
   const result = await engine().draw(ask(VALID), live());
 
   expect(module.calls).toEqual([
-    { kind: "initialize", scheme: "light" },
+    { kind: "initialize", theme: "light" },
     { kind: "parse", text: VALID },
     { kind: "render", id: "vkd1b", text: VALID, inHost: true },
   ]);
@@ -158,7 +157,7 @@ it("draws one diagram at a time, each with its own id", async () => {
   ).toEqual(["vkd1b", "vkd2b", "vkd3b"]);
 });
 
-it("initializes again only when the scheme changes", async () => {
+it("initializes again only when the theme changes", async () => {
   const diagrams = engine();
   await diagrams.draw(ask("flowchart LR\n  A"), live());
   await diagrams.draw(ask("flowchart LR\n  B"), live());
@@ -166,9 +165,20 @@ it("initializes again only when the scheme changes", async () => {
   await diagrams.draw(ask("flowchart LR\n  C", "dark"), live());
 
   expect(module.calls.filter((call) => call.kind === "initialize")).toEqual([
-    { kind: "initialize", scheme: "light" },
-    { kind: "initialize", scheme: "dark" },
+    { kind: "initialize", theme: "light" },
+    { kind: "initialize", theme: "dark" },
   ]);
+});
+
+it("gives the last drawing of a source, whatever its theme", async () => {
+  const diagrams = engine();
+  expect(diagrams.lastOf("flowchart LR\n  A")).toBeNull();
+  await diagrams.draw(ask("flowchart LR\n  A", "paper"), live());
+  const nord = await diagrams.draw(ask("flowchart LR\n  A", "nord"), live());
+  await diagrams.draw(ask("flowchart LR\n  B", "dark"), live());
+
+  expect(diagrams.lastOf("flowchart LR\n  A")).toBe(nord);
+  expect(diagrams.lastOf("  A")).toBeNull();
 });
 
 it("answers a known diagram from memory, without calling mermaid", async () => {
@@ -338,7 +348,7 @@ it("fails to draw under a configuration mermaid refused, and configures it again
     status: "drawn",
   });
   expect(module.calls.filter((call) => call.kind === "initialize")).toEqual([
-    { kind: "initialize", scheme: "light" },
+    { kind: "initialize", theme: "light" },
   ]);
 });
 
@@ -369,7 +379,7 @@ it("gives up a request whose page turned to another theme while mermaid loaded",
     status: "drawn",
   });
   expect(module.calls.filter((call) => call.kind === "initialize")).toEqual([
-    { kind: "initialize", scheme: "dark" },
+    { kind: "initialize", theme: "dark" },
   ]);
 });
 

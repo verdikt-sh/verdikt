@@ -3,6 +3,17 @@ export interface Skill {
   description: string | null;
 }
 
+export type ListedSkillLevel = "project" | "personal";
+
+export interface ListedSkill extends Skill {
+  level: ListedSkillLevel;
+}
+
+export interface OfferedSkills {
+  skills: ListedSkill[];
+  outranked: ListedSkill[];
+}
+
 export interface SkillFile {
   folder: string;
   text: string;
@@ -15,12 +26,5 @@ export type SkillLevel = (typeof SKILL_LEVELS)[number];
 export interface InstalledClaudePlugin {
   key: string;
   name: string;
-  githubRepository: string | null;
-  skills: readonly string[];
-}
-
-export interface OrganisationPluginFacts {
-  namespace: string;
-  repository: string;
   skills: readonly string[];
 }

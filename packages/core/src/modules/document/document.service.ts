@@ -1,3 +1,5 @@
+import { basename } from "node:path";
+
 import { Injectable } from "@nestjs/common";
 import type { DocumentReading } from "@repo/core/modules/document/domain/document/document.types";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
@@ -117,7 +119,8 @@ export class DocumentService {
 
   public archivableCount(taskId: string): Promise<number | null> {
     return this.list.read(taskId).then(
-      (listed) => listed.documents.length,
+      ({ documents }) =>
+        new Set(documents.map(({ name }) => basename(name))).size,
       (error: unknown) => {
         this.logger.error("the documents of a task could not be counted", {
           taskId,

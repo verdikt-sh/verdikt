@@ -26,6 +26,7 @@ import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-r
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -172,6 +173,7 @@ describe("SubFlowService, through FlowService", () => {
 
   async function launched(prompt = "/ship v2"): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -306,6 +308,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: { token: "s3cret" },
       from: "base",
       orgId: null,
@@ -349,6 +352,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -391,6 +395,7 @@ steps:
       },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -442,6 +447,7 @@ steps:
       { name: "final", text: FINAL },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -549,6 +555,59 @@ steps:
       runId: parentId,
       steps: { final: { outputs: { tag: '["alpha-tag","beta-tag"]' } } },
     });
+  });
+
+  it("asks for the lanes of a sub-flow that starts on variants, and never runs its first step outside one", async () => {
+    const asked: FlowVariantsStartingEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowVariantsStartingEvent))
+      .subscribe((event) => asked.push(event.props));
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP },
+      {
+        name: "final",
+        text: `version: 2
+inputs:
+  version: { type: text, required: true }
+steps:
+  - run: ./scripts/tag.sh
+    id: tags
+    workspace: own
+    foreach: |
+      alpha
+      beta
+  - choose: \${{ steps.tags.outputs }}
+    id: pick
+    ask: Which one ships?
+    merge: winner
+`,
+      },
+    ]);
+    const parentId = await launched();
+    await flows.scriptStepEnded({
+      runId: parentId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(asked[0]).toMatchObject({ seq: 0, places: [{}, {}] });
+    expect(asked[0]?.runId).not.toBe(parentId);
+    await vi.waitFor(() => {
+      expect(started.map(({ seq }) => seq)).toContain(2);
+    });
+    expect(
+      started
+        .filter(({ script }) => script.path === "scripts/tag.sh")
+        .map(({ seq, variant }) => ({ seq, inVariant: variant !== null })),
+    ).toEqual([
+      { seq: 1, inVariant: true },
+      { seq: 2, inVariant: true },
+    ]);
   });
 
   it("refuses to run a child run again on its own: its parent's flow: step runs it again", async () => {
@@ -1058,6 +1117,38 @@ steps:
     );
   });
 
+  it("holds the parent before its next step when its child run is paused on its last step, until it is resumed", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    const control = bed.module.get(FlowRunControlService);
+    await expect(control.pause(childId)).resolves.toBe(true);
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toMatchObject([
+        { id: parentId, status: "waiting" },
+        { id: childId, status: "success" },
+      ]);
+    });
+    expect(
+      started.filter(({ script }) => script.path === "scripts/check.sh"),
+    ).toHaveLength(1);
+    await expect(control.resume(childId)).resolves.toBeNull();
+
+    await control.resume(parentId);
+
+    await expect(scriptStarted("scripts/check.sh", 2)).resolves.toMatchObject({
+      runId: parentId,
+      seq: 2,
+    });
+  });
+
   it("catches up on restart: a parent waiting on a finished child goes on, and one whose child is gone starts it again", async () => {
     const parentId = await launched();
     const childId = await onChild(parentId);
@@ -1100,6 +1191,7 @@ steps:
 
   it("fails the flow: step, and leaves the parent waiting, when the sub-flow's required input has no value", async () => {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1132,6 +1224,7 @@ steps:
 
   async function compared(): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -1221,6 +1314,7 @@ steps:
 
     it("rules out the variant whose sub-flow has a failed step, and plays the next one", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -1262,6 +1356,7 @@ steps:
 
     it("rules no variant out when the task turns off, and plays the interrupted one again on a Retry", async () => {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,

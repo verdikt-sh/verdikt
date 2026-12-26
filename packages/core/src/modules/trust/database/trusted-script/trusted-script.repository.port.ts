@@ -7,5 +7,5 @@ export interface TrustedScriptRepositoryPort extends RepositoryPort<TrustedScrip
   findByRoot(root: string): Promise<TrustedScriptAggregate[]>;
   findLatestOfEachScript(): Promise<TrustedScriptAggregate[]>;
   approve(version: TrustedScriptAggregate, kept: number): Promise<void>;
-  deleteByRoot(root: string): Promise<void>;
+  deleteScripts(root: string, scripts: readonly string[]): Promise<void>;
 }

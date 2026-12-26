@@ -20,6 +20,7 @@ import type {
 vi.mock("~/features/reader/lib/mermaid/page-diagram-engine", () => ({
   diagramEngine: () => ({
     known: () => null,
+    lastOf: () => null,
     draw: () => Promise.resolve(null),
   }),
 }));

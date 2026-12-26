@@ -7,13 +7,16 @@ import {
   type VariantStep,
   type VariantPlace,
 } from "@repo/core/modules/flow/flow.service";
+import type { ProcessService } from "@repo/core/modules/process/process.service";
 import { InMemoryVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/in-memory-variant-disk.adapter";
+import { NodeVariantDiskAdapter } from "@repo/core/modules/variant/adapters/variant-disk/node-variant-disk.adapter";
 import { VARIANT_DISK_PORT } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   bootFlows,
   createFlowTask,
   type FlowBed,
+  type FlowBedOptions,
 } from "@repo/core/test-utils/flow-testing";
 import { seedFlowRun } from "@repo/core/test-utils/script-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
@@ -36,6 +39,7 @@ export interface VariantKeepOptions {
   rule?: KeepRule;
   taskId?: string;
   keptResult?: boolean;
+  losers?: readonly VariantPlace[];
 }
 
 export interface VariantBed {
@@ -48,7 +52,7 @@ export interface VariantBed {
   kept: MockInstance<FlowService["variantKept"]>;
   merged: MockInstance<FlowService["lanesMerged"]>;
   startCommit: () => string | null;
-  start: (taskId?: string) => Promise<void>;
+  start: (taskId?: string, places?: readonly VariantPlace[]) => Promise<void>;
   play: (place: VariantPlace, writes: VariantPlayOptions) => Promise<void>;
   keep: (
     winner: VariantPlace | null,
@@ -56,8 +60,8 @@ export interface VariantBed {
   ) => Promise<void>;
 }
 
-export function variantPlaceOf(label: string): VariantPlace {
-  return { key: "r1", stepId: "try", folder: "try", label, slug: label };
+export function variantPlaceOf(label: string, key = "r1"): VariantPlace {
+  return { key, stepId: "try", folder: "try", label, slug: label };
 }
 
 export const CAREFUL = variantPlaceOf("careful");
@@ -84,6 +88,15 @@ export function inMemoryDiskOf(
   return port;
 }
 
+export function realVariantDisk(
+  processes: Pick<ProcessService, "run">,
+): NonNullable<FlowBedOptions["overrides"]>[number] {
+  return {
+    provide: VARIANT_DISK_PORT,
+    useValue: new NodeVariantDiskAdapter(processes),
+  };
+}
+
 export async function bootVariants(): Promise<VariantBed> {
   const bed = await bootFlows();
   const disk = inMemoryDiskOf(bed);
@@ -92,7 +105,9 @@ export async function bootVariants(): Promise<VariantBed> {
   const setAside = vi.spyOn(flows, "variantSetAside").mockResolvedValue();
   const kept = vi.spyOn(flows, "variantKept").mockResolvedValue();
   const merged = vi.spyOn(flows, "lanesMerged").mockResolvedValue();
+  vi.spyOn(flows, "variantFolders").mockResolvedValue([]);
   await createFlowTask(bed, {
+    startRef: null,
     inputs: null,
     from: "base",
     id: VARIANT_TASK_ID,
@@ -127,14 +142,14 @@ export async function bootVariants(): Promise<VariantBed> {
     kept,
     merged,
     startCommit,
-    start: async (taskId = VARIANT_TASK_ID) => {
+    start: async (taskId = VARIANT_TASK_ID, places = [CAREFUL, TERSE]) => {
       bed.events.publish(
         new FlowVariantsStartingEvent({
           runId: VARIANT_RUN_ID,
           taskId,
           seq: 1,
           variantStep: variantStepRules(),
-          places: [CAREFUL, TERSE],
+          places: [...places],
         }),
       );
       await vi.waitFor(() => {
@@ -166,7 +181,12 @@ export async function bootVariants(): Promise<VariantBed> {
     },
     keep: async (
       winner,
-      { rule = "artifacts", taskId = VARIANT_TASK_ID, keptResult = false } = {},
+      {
+        rule = "artifacts",
+        taskId = VARIANT_TASK_ID,
+        keptResult = false,
+        losers = [CAREFUL, TERSE].filter((place) => place !== winner),
+      } = {},
     ) => {
       bed.events.publish(
         new FlowVariantKeepRequestedEvent({
@@ -177,7 +197,7 @@ export async function bootVariants(): Promise<VariantBed> {
           start: startCommit(),
           winner,
           keptResult,
-          losers: [CAREFUL, TERSE].filter((place) => place !== winner),
+          losers: [...losers],
           laneSeqs: [],
         }),
       );

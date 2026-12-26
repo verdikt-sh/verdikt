@@ -64,6 +64,7 @@ describe("CreateTaskCommandHandler", () => {
   function create(id = TASK_ID, prompt = PROMPT) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -131,6 +132,7 @@ describe("CreateTaskCommandHandler", () => {
     });
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -159,6 +161,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: null,
@@ -211,6 +214,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,
@@ -316,6 +320,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId: organisation.orgId,
@@ -346,6 +351,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        startRef: null,
         inputs: null,
         from: "base",
         orgId,
@@ -418,6 +424,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,
@@ -454,6 +461,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,

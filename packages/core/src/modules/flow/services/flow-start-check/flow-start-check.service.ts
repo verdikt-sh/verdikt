@@ -15,16 +15,13 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
+  FlowLevel,
   FrozenScript,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
-import {
-  type AskedLevel,
-  type AskedScript,
-  AskedScriptsDomainService,
-} from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
+import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   type McpServer,
@@ -37,8 +34,11 @@ import {
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
 
+export type StartQuestionRole = "launch" | "flow";
+
 export interface StartQuestion {
-  level: AskedLevel;
+  role: StartQuestionRole;
+  level: FlowLevel;
   root: string;
   script: string;
   reason: "new" | "changed";
@@ -99,20 +99,26 @@ export class FlowStartCheckService {
     private readonly agents: StepAgentDomainService,
   ) {}
 
-  public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
-    if (launch !== null) {
-      this.refuseUnread(launch.unread);
-    }
-    if (launch === null) {
-      return {
-        flow: null,
-        refused: null,
-        missing: [],
-        questions: [],
-        secrets: [],
-        signIns: [],
-      };
-    }
+  public async prepareTask(
+    launchScript: FrozenScript | null,
+  ): Promise<StartCheck> {
+    return {
+      flow: null,
+      refused: null,
+      missing: [],
+      questions: this.withRoles(
+        await this.questionsOf(
+          this.asked.unique(launchScript === null ? [] : [launchScript]),
+        ),
+        launchScript,
+      ),
+      secrets: [],
+      signIns: [],
+    };
+  }
+
+  public async prepare(launch: FlowLaunch): Promise<StartCheck> {
+    this.refuseUnread(launch.unread);
     const [missing, questions, secrets, signIns] = await Promise.all([
       this.shell.missing([
         ...launch.requires,
@@ -138,7 +144,7 @@ export class FlowStartCheckService {
       flow: launch.flow.name,
       refused: launch.refused,
       missing,
-      questions,
+      questions: this.withRoles(questions, launch.launchScript),
       secrets,
       signIns,
     };
@@ -180,7 +186,7 @@ export class FlowStartCheckService {
   }
 
   public async questionsOf(
-    scripts: readonly AskedScript[],
+    scripts: readonly FrozenScript[],
   ): Promise<StartQuestion[]> {
     const questions = await Promise.all(
       scripts.map((script) => this.questionOf(script)),
@@ -189,7 +195,7 @@ export class FlowStartCheckService {
   }
 
   public async approve(
-    scripts: readonly AskedScript[],
+    scripts: readonly FrozenScript[],
     questions: readonly StartQuestion[],
   ): Promise<number> {
     const approved = await Promise.all(
@@ -263,6 +269,20 @@ export class FlowStartCheckService {
         );
   }
 
+  private withRoles(
+    questions: readonly StartQuestion[],
+    launchScript: FrozenScript | null,
+  ): StartQuestion[] {
+    return questions.map((question) => ({
+      ...question,
+      role:
+        question.root === launchScript?.root &&
+        question.script === launchScript.path
+          ? "launch"
+          : "flow",
+    }));
+  }
+
   private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
       step.kind === "flow" ? [step, ...step.flow.steps] : [step],
@@ -275,12 +295,15 @@ export class FlowStartCheckService {
     );
   }
 
-  private askedOf(launch: FlowLaunch): AskedScript[] {
-    return this.asked.unique([
-      ...this.asked.scriptsOf(launch.flow.steps),
-      ...launch.serverScripts,
-      ...launch.suggestScripts,
-    ]);
+  private askedOf(launch: FlowLaunch): FrozenScript[] {
+    return this.asked.unique(
+      [
+        ...(launch.launchScript === null ? [] : [launch.launchScript]),
+        ...this.asked.scriptsOf(launch.flow.steps),
+        ...launch.suggestScripts,
+      ],
+      launch.serverScripts,
+    );
   }
 
   private secretsOf(launch: FlowLaunch): string[] {
@@ -326,7 +349,9 @@ export class FlowStartCheckService {
     return found;
   }
 
-  private async questionOf(script: AskedScript): Promise<StartQuestion | null> {
+  private async questionOf(
+    script: FrozenScript,
+  ): Promise<StartQuestion | null> {
     const { question } = await this.trusts.check({
       root: script.root,
       script: script.path,
@@ -335,6 +360,7 @@ export class FlowStartCheckService {
     return question === null
       ? null
       : {
+          role: "flow",
           level: script.level,
           root: script.root,
           script: script.path,

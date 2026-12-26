@@ -60,6 +60,12 @@ export type {
   CommentThreadResponseDto,
 } from "@repo/core/modules/comment/mappers/comment-thread.response.dto";
 
+export interface CommentedDocumentMove {
+  taskId: string;
+  from: string;
+  to: string;
+}
+
 export interface CommentCountInput {
   taskIds: readonly string[];
 }
@@ -69,12 +75,21 @@ export interface CommentTaskPlaces {
   away: ReadonlySet<string>;
   flowConversations: ReadonlySet<string>;
   mine: ReadonlySet<string>;
+  mineAnywhere: ReadonlySet<string>;
+  returned: ReadonlySet<string>;
 }
 
 export interface CommentRowsOfTasks {
   threads: CommentThreadSaveArgs[];
   comments: CommentSaveArgs[];
   resolutionIds: string[];
+}
+
+export interface TaskCommentsReturnInput {
+  taskId: string;
+  from: SyncWriter;
+  to: CommentWriter;
+  withdraw: (rows: CommentRowsOfTasks) => Promise<void>;
 }
 
 export interface RemoteCommentChange {
@@ -115,7 +130,11 @@ export class CommentService {
     this.logger = logging.child({ context: "comment" });
   }
 
-  public async applyRemote(
+  public applyRemote(rows: RemoteCommentRows): Promise<ReadonlySet<string>> {
+    return this.owners.write(() => this.applyPulled(rows));
+  }
+
+  private async applyPulled(
     rows: RemoteCommentRows,
   ): Promise<ReadonlySet<string>> {
     const pulled = new Map<string, CommentThreadAggregate>();
@@ -173,6 +192,13 @@ export class CommentService {
         );
         continue;
       }
+      if (places.returned.has(thread.taskId)) {
+        this.logger.info(
+          "a pulled comment thread's task was taken back from the organisation, it is skipped",
+          { threadId: thread.id, taskId: thread.taskId },
+        );
+        continue;
+      }
       const lands =
         thread.owner === rows.owner
           ? places.shared.has(thread.taskId)
@@ -205,6 +231,11 @@ export class CommentService {
       threads: applied,
       strays,
       away,
+      threadsOnMyTasks: new Set(
+        applied
+          .filter(({ taskId }) => places.mineAnywhere.has(taskId))
+          .map(({ id }) => id),
+      ),
     });
     this.events.publish(
       new CommentsPulledEvent(rows.orgId, {
@@ -226,6 +257,30 @@ export class CommentService {
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
     return this.owners.followTasks(tasks.map(({ taskId }) => taskId));
+  }
+
+  public returnTask({
+    taskId,
+    from,
+    to,
+    withdraw,
+  }: TaskCommentsReturnInput): Promise<void> {
+    return this.owners.write(async () => {
+      const left = await this.rowsOfTasks(from, [taskId]);
+      const followed = await this.rowsOfTasks(to, [taskId]);
+      await withdraw({
+        threads: [...left.threads, ...followed.threads],
+        comments: [...left.comments, ...followed.comments],
+        resolutionIds: left.resolutionIds,
+      });
+      await this.threads.returnTask({ taskId, orgId: from.orgId, to });
+    });
+  }
+
+  public moveDocument(move: CommentedDocumentMove): Promise<void> {
+    return this.owners.write(() =>
+      this.threads.moveDocument({ ...move, at: this.clock.now() }),
+    );
   }
 
   public async rowsOfTasks(

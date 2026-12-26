@@ -72,11 +72,11 @@ async function typeLine(page: Page, text: string): Promise<void> {
 async function startSession(
   app: ElectronApplication,
   page: Page,
-  platform: ScriptRepo,
+  { platform, trusting = false }: { platform: ScriptRepo; trusting?: boolean },
 ): Promise<{ taskId: string; sessionId: string }> {
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
-  return submitSession(page, PROMPT);
+  return submitSession(page, PROMPT, { trusting });
 }
 
 async function openTaskView(page: Page): Promise<void> {
@@ -92,7 +92,7 @@ test("New task starts the session's claude in the worktree, with the conversatio
   const userData = test.info().outputPath("user-data");
   await withApp(userData, async (app) => {
     const page = await app.firstWindow();
-    const { taskId, sessionId } = await startSession(app, page, platform);
+    const { taskId, sessionId } = await startSession(app, page, { platform });
 
     await expect(page).toHaveURL(SESSION_URL);
     await expect(sessionTerminal(page)).toBeVisible();
@@ -193,8 +193,7 @@ test("turning the task off kills its claude and a tool it detached, and a click 
   const platform = keep(repoWithLaunch(COUNTS_LAUNCHES));
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
-    await startSession(app, page, platform);
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await startSession(app, page, { platform, trusting: true });
     await expectTerminalText(page, "fake claude");
     const first = await nextClaudeStart(0);
     const conversation = argumentAfter(first.args, "--session-id");
@@ -238,7 +237,7 @@ test("a click on a session of a task that is off starts claude again when the cl
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
-      await startSession(app, page, platform);
+      await startSession(app, page, { platform });
       await expectTerminalText(page, "fake claude");
       const conversation = argumentAfter(
         (await nextClaudeStart(0)).args,
@@ -265,7 +264,7 @@ test("a claude that exits by itself with an error turns its session off, and Ret
   const platform = keep(repoWithoutLaunch());
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
-    await startSession(app, page, platform);
+    await startSession(app, page, { platform });
     await expectTerminalText(page, "fake claude");
     const conversation = argumentAfter(
       (await nextClaudeStart(0)).args,
@@ -289,7 +288,7 @@ test("a resumed claude is given the size of the panel, the one the first claude 
   const platform = keep(repoWithoutLaunch());
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
-    await startSession(app, page, platform);
+    await startSession(app, page, { platform });
     const sizeAfter = async (marker: string): Promise<string | null> =>
       new RegExp(`echo:${marker}[\\s\\S]*?size:(\\d+x\\d+)`, "u").exec(
         (await terminalScreen(page).textContent()) ?? "",
@@ -325,7 +324,7 @@ test("after a relaunch of the app the session is off, and a click on it resumes 
       userData,
       async (app) => {
         const page = await app.firstWindow();
-        await startSession(app, page, platform);
+        await startSession(app, page, { platform });
         await expectTerminalText(page, "fake claude");
         conversation = argumentAfter(
           (await nextClaudeStart(0)).args,
@@ -387,7 +386,7 @@ for (const stopped of ["quit", "killed"] as const) {
         userData,
         async (app) => {
           const page = await app.firstWindow();
-          await startSession(app, page, platform);
+          await startSession(app, page, { platform });
           await typeLine(page, "the redirect is fixed");
           await expectTerminalText(page, "the redirect is fixed");
           if (stopped === "killed") {
@@ -431,7 +430,7 @@ test("a relaunch opens on the session looked at last, off behind its bar and sel
       userData,
       async (app) => {
         const page = await app.firstWindow();
-        place = await startSession(app, page, platform);
+        place = await startSession(app, page, { platform });
         await expectTerminalText(page, "fake claude");
       },
       { home: testHome },

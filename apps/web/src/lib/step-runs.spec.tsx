@@ -10,9 +10,9 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import { lanesOf } from "~/lib/lanes";
+import { leftVariantAt, variantsPickedFrom } from "~/lib/left-variants";
 import { runSummary } from "~/lib/run-summary";
 import {
-  leftVariantAt,
   stepRunsAt,
   roundText,
   stepLabel,
@@ -224,11 +224,11 @@ describe("stepLines", () => {
     ]);
   });
 
-  it("counts rounds of one session, sessions, and runs of a script", () => {
+  it("counts rounds of one session, sessions, and rounds of a script", () => {
     expect(lines.map((line) => line.pill)).toEqual([
       null,
       "2 rounds",
-      "2 runs",
+      "2 rounds",
       "2 sessions",
       null,
     ]);
@@ -246,8 +246,8 @@ describe("stepLines", () => {
         ["Round 2", "after review · 1 asked for rework"],
       ],
       [
-        ["Run 1", "exit 1 · 48s"],
-        ["Run 2", "exit 0"],
+        ["Round 1", "exit 1 · 48s"],
+        ["Round 2", "exit 0"],
       ],
       [
         ["review · 1", "rework"],
@@ -707,13 +707,97 @@ describe("leftVariantAt", () => {
     },
   ];
 
-  it("finds the variant a step run played when it was not kept, with the target of its run", () => {
-    expect(leftVariantAt(runs, { runId: "run-1", seq: 2 })).toEqual({
+  it("finds the variant a page shows when it was not kept, by its step or its session, and which one was", () => {
+    const left = {
       variant: variants[1],
+      kept: "careful",
       target: { kind: "session", sessionId: "s2" },
-    });
-    expect(leftVariantAt(runs, { runId: "run-1", seq: 1 })).toBeNull();
-    expect(leftVariantAt(runs, { runId: "run-2", seq: 2 })).toBeNull();
+      isStep: true,
+    };
+    const at = (runId: string, seq: number) =>
+      leftVariantAt(runs, { kind: "step", runId, seq });
+
+    expect(at("run-1", 2)).toEqual(left);
+    expect(leftVariantAt(runs, { kind: "session", sessionId: "s2" })).toEqual(
+      left,
+    );
+    expect(at("run-1", 1)).toBeNull();
+    expect(at("run-2", 2)).toBeNull();
+    expect(
+      leftVariantAt(runs, { kind: "session", sessionId: "s1" }),
+    ).toBeNull();
+  });
+
+  it("finds it from a step of the sub-flow the variant ran", () => {
+    const [run] = runs;
+    const [, terse] = run?.steps ?? [];
+    if (run === undefined || terse === undefined) throw new Error("no step");
+    const { sub: _none, ...inner } = terse;
+    const nested: TaskRun = {
+      ...run,
+      steps: [
+        {
+          ...terse,
+          target: { kind: "step", runId: "run-1", seq: 2 },
+          sub: {
+            runId: "child",
+            flowName: "final",
+            status: "success",
+            stop: null,
+            paused: false,
+            stepIndex: 0,
+            stepCount: 1,
+            steps: [
+              {
+                ...inner,
+                seq: 0,
+                variants: null,
+                item: null,
+                target: { kind: "session", sessionId: "deep" },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    expect(
+      leftVariantAt([nested], { kind: "session", sessionId: "deep" }),
+    ).toMatchObject({ kept: "careful", isStep: false });
+    expect(
+      leftVariantAt([nested], { kind: "step", runId: "child", seq: 0 }),
+    ).toMatchObject({ variant: { label: "terse" } });
+  });
+
+  it("lists the variants a choice picked from, each with the page it opens", () => {
+    const picked = (sessions: { id: string }[]) =>
+      variantsPickedFrom(runs, {
+        runId: "run-1",
+        seq: 3,
+        stepId: "try",
+        sessions,
+      }).map((one) => [one.variant.label, one.target]);
+
+    expect(picked([{ id: "s1" }, { id: "s2" }])).toEqual([
+      ["careful", { kind: "session", sessionId: "s1" }],
+      ["terse", { kind: "session", sessionId: "s2" }],
+    ]);
+    expect(picked([{ id: "s2" }])[0]).toEqual([
+      "careful",
+      { kind: "step", runId: "run-1", seq: 1 },
+    ]);
+    expect(picked([{ id: "s1" }])[1]).toEqual([
+      "terse",
+      { kind: "step", runId: "run-1", seq: 2 },
+    ]);
+    expect(
+      variantsPickedFrom(runs, {
+        runId: "run-1",
+        seq: 3,
+        stepId: "other",
+        sessions: [],
+      }),
+    ).toEqual([]);
   });
 
   it("tells the landing of a variant step and its variants apart from the other step runs", () => {
@@ -759,12 +843,11 @@ describe("runSummary", () => {
     expect(runSummary(run, LOOPED)).toEqual({
       text: "review · round 2 of 3",
       place: "Step 4 of 5",
-      open: { kind: "session", sessionId: "s-review-2" },
-      answers: false,
+      answers: null,
     });
   });
 
-  it("says a run stopped on its failed step failed there, and what its sub-flow waits for, opening the sub-step", () => {
+  it("says a run stopped on its failed step failed there, and what its sub-flow waits for", () => {
     const [plan] = run.steps;
     if (plan === undefined) throw new Error("no step");
     const failed = { ...plan, status: "failed" as const };
@@ -793,8 +876,7 @@ describe("runSummary", () => {
     ).toEqual({
       text: "Failed at plan",
       place: null,
-      open: plan.target,
-      answers: false,
+      answers: null,
     });
     expect(
       runSummary(
@@ -808,8 +890,7 @@ describe("runSummary", () => {
     ).toEqual({
       text: "plan · sub-flow waits for a decision",
       place: "Step 1 of 5",
-      open: { kind: "step", runId: "child", seq: 0 },
-      answers: false,
+      answers: null,
     });
   });
 
@@ -835,27 +916,25 @@ describe("runSummary", () => {
       runSummary(
         { ...run, steps: [{ ...plan, status: "running", sub: child }] },
         LOOPED,
-      ).open,
+      ).answers,
     ).toEqual(target);
   });
 
-  it("says Done once the run succeeded, with nothing to open", () => {
+  it("says Done once the run succeeded, with nothing to answer", () => {
     expect(runSummary({ ...run, status: "success" }, LOOPED)).toEqual({
       text: "Done",
       place: null,
-      open: null,
-      answers: false,
+      answers: null,
     });
   });
 
-  it("says where a failed run stopped and opens that step", () => {
+  it("says where a failed run stopped", () => {
     expect(
       runSummary({ ...run, status: "failed", stepIndex: 2 }, LOOPED),
     ).toEqual({
       text: "Failed at tests",
       place: null,
-      open: { kind: "step", runId: "run-1", seq: 5 },
-      answers: false,
+      answers: null,
     });
   });
 });
@@ -905,7 +984,7 @@ describe("stepRunsAt", () => {
   it("titles a first round without a round by its step run's label", () => {
     const rounds = stepRunsAt({ run: LOOPED, scripts: SCRIPTS, seq: 2 });
 
-    expect(rounds?.title).toBe("Run 1");
+    expect(rounds?.title).toBe("Round 1");
     expect(rounds?.kind).toBe("log");
   });
 
@@ -995,17 +1074,17 @@ describe("the attempts of a step run", () => {
         target,
       ]),
     ).toEqual([
-      ["Run 1", 0, "exit 1 · 4s", { kind: "step", runId: "run-1", seq: 0 }],
+      ["Attempt 1", 0, "exit 1 · 4s", { kind: "step", runId: "run-1", seq: 0 }],
       [
-        "Run 2",
+        "Attempt 2",
         1,
         "how it ended was not kept",
         { kind: "step", runId: "run-1", seq: 0 },
       ],
-      ["Run 3", null, "exit 0", { kind: "step", runId: "run-1", seq: 0 }],
-      ["Run 4", null, "exit 0", { kind: "step", runId: "run-1", seq: 3 }],
+      ["Attempt 3", null, "exit 0", { kind: "step", runId: "run-1", seq: 0 }],
+      ["Attempt 4", null, "exit 0", { kind: "step", runId: "run-1", seq: 3 }],
     ]);
-    expect(lines[0]?.pill).toBe("4 runs");
+    expect(lines[0]?.pill).toBe("4 attempts");
   });
 
   it("opens an earlier attempt of an agent in the session it had", () => {
@@ -1016,8 +1095,8 @@ describe("the attempts of a step run", () => {
         target,
       ]),
     ).toEqual([
-      ["Run 1", "exit 143 · 4s", { kind: "session", sessionId: "s-first" }],
-      ["Run 2", "Failed", { kind: "session", sessionId: "s-second" }],
+      ["Attempt 1", "exit 143 · 4s", { kind: "session", sessionId: "s-first" }],
+      ["Attempt 2", "Failed", { kind: "session", sessionId: "s-second" }],
     ]);
   });
 

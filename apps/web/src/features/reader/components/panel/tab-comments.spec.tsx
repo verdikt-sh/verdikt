@@ -186,13 +186,14 @@ function tabOf(
       <TooltipProvider>
         <CommentsSlotProvider value={slot}>
           <TabReader
+            document={null}
             taskId={TASK_ID}
             path={path}
             source={{ kind: "task" }}
             shown={shown}
             live
             focusOnShow={false}
-            place={{ view: "rendered", lines: null, at: null, compare: null }}
+            place={{ view: "rendered", lines: null, at: null }}
             links={LINKS}
             actions={{
               leaveOut: () => undefined,
@@ -201,7 +202,6 @@ function tabOf(
               clearLines: () => undefined,
               followAnchor: () => undefined,
               swap: () => undefined,
-              compare: () => undefined,
             }}
           />
         </CommentsSlotProvider>

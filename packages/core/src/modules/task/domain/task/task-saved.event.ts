@@ -1,3 +1,3 @@
 export class TaskSavedEvent {
-  public constructor(public readonly taskId: string) {}
+  public constructor(public readonly taskIds: readonly string[]) {}
 }

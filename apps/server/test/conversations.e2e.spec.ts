@@ -7,6 +7,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
 import { SERVER_API_PREFIX } from "@repo/server-contract/index";
+import { CONVERSATION_DELETION_FEATURE } from "@repo/server-contract/protocol";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
@@ -364,6 +365,38 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
     }
   });
 
+  it("deletes the copies a member holds of one task, and no other", async () => {
+    const mine = newCopy();
+    const rewritten = { ...newCopy(), task: mine.task };
+    const elsewhere = newCopy();
+    const theirs = { ...newCopy(), task: mine.task };
+    const first = { seq: 0, start: 0, bytes: conversationOf(500) };
+    for (const copy of [mine, rewritten, elsewhere]) {
+      await send(owner, { ...copy, ...first });
+    }
+    await send(alex.client, { ...theirs, ...first });
+
+    await expect(
+      owner.conversations.deleteCopies({ taskId: mine.task }),
+    ).resolves.toEqual({});
+
+    for (const { copy } of [mine, rewritten]) {
+      expect(await blobsOf(copy)).toEqual([]);
+    }
+    for (const { copy } of [elsewhere, theirs]) {
+      expect(await blobsOf(copy)).toHaveLength(1);
+    }
+    const rows = await db
+      .selectFrom("conversation_copy")
+      .select("id")
+      .where("task_id", "=", mine.task)
+      .execute();
+    expect(rows).toEqual([{ id: theirs.copy }]);
+    await expect(
+      owner.conversations.deleteCopies({ taskId: mine.task }),
+    ).resolves.toEqual({});
+  });
+
   async function storedBytes(): Promise<number> {
     const rows = await db
       .selectFrom("conversation_copy")
@@ -481,6 +514,28 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
       const { features } = await owner.compatibility.get();
 
       expect(features).not.toContain("conversations");
+    });
+
+    it("still offers a member the deletion of the copies it keeps", async () => {
+      const { features } = await alex.client.compatibility.get();
+      expect(features).toContain(CONVERSATION_DELETION_FEATURE);
+      const left = newCopy();
+      await send(alex.client, {
+        ...left,
+        seq: 0,
+        start: 0,
+        bytes: conversationOf(100),
+      });
+
+      await alex.client.conversations.deleteCopies({ taskId: left.task });
+
+      await expect(
+        db
+          .selectFrom("conversation_copy")
+          .select("id")
+          .where("id", "=", left.copy)
+          .execute(),
+      ).resolves.toEqual([]);
     });
   });
 });

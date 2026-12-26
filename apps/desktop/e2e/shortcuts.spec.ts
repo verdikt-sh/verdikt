@@ -466,7 +466,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
   },
   "go-to-task": async (scene) => {
     const { app, page } = scene;
-    await page.goto(`${APP_URL}settings/about`);
+    await page.goto(`${APP_URL}settings/general`);
     await sendKeys(app, shortcut("go-to-task", 0));
     await expect(page).toHaveURL(taskViewOf(scene));
   },
@@ -483,7 +483,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     await expect(flowOption(page, "No flow")).toBeVisible();
   },
   confirm: async ({ app, page }) => {
-    await page.goto(`${APP_URL}settings/editor`);
+    await page.goto(`${APP_URL}settings/open-in`);
     await page.getByRole("button", { name: "Add a custom command" }).click();
     await page.getByLabel("Name", { exact: true }).fill("Lazygit");
     await page.getByLabel("Command", { exact: true }).fill("lazygit -p {path}");
@@ -511,19 +511,19 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
   },
 };
 
-test("every fixed shortcut outside the reader does its action", async () => {
+test("every shortcut outside the reader does its action", async () => {
   expect(SHORTCUTS.map(({ id }) => id).filter((id) => !hasTarget(id))).toEqual([
-    "show-file-full-page",
     "find",
-    "copy-contents",
-    "copy-path",
-    "close-tab",
     "open-file",
+    "close-tab",
     "reopen-tab",
     "next-tab",
     "previous-tab",
     "go-to-tab",
+    "show-file-full-page",
     "switch-view",
+    "copy-contents",
+    "copy-path",
     "next-flow-step",
     "toggle-flow-graph",
     "copy-in-terminal",

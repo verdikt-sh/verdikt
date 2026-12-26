@@ -1,5 +1,4 @@
-import type { FlowRun, StepTarget } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
+import type { FlowRun } from "@repo/sdk";
 import { Info, Pause, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
@@ -16,6 +15,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { StoppedStepBanner } from "~/features/task-work/components/stopped-step-banner";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
+import { useGoOnTo } from "~/hooks/use-go-on-to";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { formatCount, formatNames } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
@@ -25,7 +25,6 @@ import {
   retryOffered,
   skipOffered,
 } from "~/lib/run-control";
-import { stepLink } from "~/lib/step-link";
 
 export function HeldStepBanner({
   taskId,
@@ -37,13 +36,8 @@ export function HeldStepBanner({
   const [entering, setEntering] = useState(false);
   const rerunAction = useRerunAction(taskId, run);
   const oneMoreRound = useOneMoreRound();
-  const navigate = useNavigate();
+  const goTo = useGoOnTo(taskId);
   const [key] = run.missing;
-  const goTo = (target: StepTarget | null) => {
-    if (target !== null) {
-      void navigate(stepLink(taskId, target));
-    }
-  };
   const step = formatCount(run.stepIndex + 1);
   if (retryOffered(run) || skipOffered(run)) {
     return <StoppedStepBanner key={run.seq} taskId={taskId} run={run} />;

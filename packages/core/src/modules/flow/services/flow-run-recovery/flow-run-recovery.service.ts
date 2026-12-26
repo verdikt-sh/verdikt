@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   FLOW_RUN_REPOSITORY,
@@ -7,12 +8,14 @@ import {
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import type { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
+import { FlowKeptRunService } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import {
   FlowStepFailureService,
   type StepFailure,
 } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -35,6 +38,9 @@ export class FlowRunRecoveryService {
     private readonly queue: FlowRunQueueService,
     private readonly notice: FlowRunNoticeService,
     private readonly failures: FlowStepFailureService,
+    private readonly keptRuns: FlowKeptRunService,
+    private readonly checkpoints: CheckpointService,
+    private readonly turns: FlowTaskTurnService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -59,10 +65,14 @@ export class FlowRunRecoveryService {
     for (const run of await this.runs.ofTasks([taskId])) {
       await this.runs.delete(run);
     }
+    await this.checkpoints.drop(taskId);
   }
 
   public async recovered(runId: string): Promise<void> {
     try {
+      if (await this.isAway(runId)) {
+        return;
+      }
       const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
       for (const failure of failed) {
         await this.failures.failed(failure);
@@ -76,9 +86,18 @@ export class FlowRunRecoveryService {
     }
   }
 
+  private async isAway(runId: string): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    return run !== null && (await this.turns.isAway(run.taskId));
+  }
+
   private async pickedUp(runId: string): Promise<StepFailure[]> {
     const run = await this.runs.getById(runId);
-    if (run?.variantRequest() !== null) {
+    if (run === null) {
+      return [];
+    }
+    if (run.variantRequest() !== null) {
+      await this.keptRuns.leadsOn(run);
       return [];
     }
     try {
@@ -87,6 +106,9 @@ export class FlowRunRecoveryService {
         return [];
       }
       if (await this.subFlows.stoppedWithParent(run)) {
+        return [];
+      }
+      if (await this.keptRuns.leadsOn(run)) {
         return [];
       }
       await this.repaired(run);
@@ -120,7 +142,7 @@ export class FlowRunRecoveryService {
 
   private async askedAgain(runId: string): Promise<void> {
     const run = await this.runs.getById(runId);
-    if (run !== null) {
+    if (run !== null && !this.keptRuns.isLeft(runId)) {
       this.notice.variantRequested(run);
       this.notice.askOpenedAgain(run);
     }

@@ -120,12 +120,17 @@ export class TaskCreationService {
     options: CreateTaskOptions,
   ): Promise<CreateTaskResponseDto> {
     const repo = await this.repos.get(props.repoId);
+    const { startRef } = props;
+    if (startRef !== null) {
+      await this.repos.startAt({ root: repo.root, ref: startRef });
+    }
     const launch = await this.flows.expand({
       repoId: repo.id,
       prompt: props.prompt,
       choices: props.session,
       inputs: props.inputs,
       from: props.from,
+      startRef,
       taskId: null,
     });
     const creation = { props, options, repo, launch };
@@ -148,14 +153,20 @@ export class TaskCreationService {
     { props, options, repo, launch }: TaskCreation,
     saved: () => void,
   ): Promise<CreateTaskResponseDto> {
+    const { startRef } = props;
     const prompt = launch?.title ?? props.prompt;
     const flowTitle = launch?.taskTitle ?? null;
-    const started = await this.started({
-      ...props,
-      repo,
-      title: flowTitle ?? prompt,
-      numbered: flowTitle !== null,
-    });
+    const [started, start] = await Promise.all([
+      this.started({
+        ...props,
+        repo,
+        title: flowTitle ?? prompt,
+        numbered: flowTitle !== null,
+      }),
+      launch === null || launch.onCheckout
+        ? null
+        : this.repos.startNameOf({ root: repo.root, ref: startRef }),
+    ]);
     const { task } = started;
     const newSession = { ...props.session, taskId: task.id, prompt };
     const { session, flowStep } =
@@ -166,7 +177,7 @@ export class TaskCreationService {
       await this.organisations.saveNew(task, props.orgId);
       saved();
     };
-    const place = { taskId: task.id, repoId: repo.id };
+    const place = { taskId: task.id, repoId: repo.id, startRef };
     const worktree =
       launch?.onCheckout === true
         ? await this.worktrees.onCheckout(
@@ -184,6 +195,14 @@ export class TaskCreationService {
               repoName: repo.name,
               title: task.title,
               prompt,
+              launchNote:
+                launch === null
+                  ? null
+                  : this.flows.launchNote({
+                      title: task.title,
+                      start,
+                      flow: launch.flow,
+                    }),
               brought: launch === null ? [] : this.flows.broughtIn(launch),
               ...options,
             },
@@ -244,7 +263,12 @@ export class TaskCreationService {
       }),
     });
     const worktree = await this.worktrees.onCheckout(
-      { taskId: task.id, repoId: repo?.id ?? null, folder: target.dir, branch },
+      {
+        taskId: task.id,
+        repoId: repo?.id ?? null,
+        folder: target.dir,
+        branch,
+      },
       async () => {
         await this.flows.conversationStarted({
           target,
@@ -282,7 +306,7 @@ export class TaskCreationService {
 
   private async retryPlanOf(
     taskId: string,
-    { repoId, neverMade }: WorktreeRetryRead,
+    { repoId, written, neverMade }: WorktreeRetryRead,
   ): Promise<WorktreeRetryPlan> {
     const task = await this.tasks.getById(taskId);
     if (task === null || task.isArchived()) {
@@ -296,7 +320,12 @@ export class TaskCreationService {
       const folder = this.flows.personalFolder();
       return {
         kind: "checkout",
-        input: { taskId, repoId: null, folder, branch: null },
+        input: {
+          taskId,
+          repoId: null,
+          folder,
+          branch: null,
+        },
       };
     }
     const repo =
@@ -313,10 +342,25 @@ export class TaskCreationService {
       const branch = await this.repos.currentBranch(repo);
       return {
         kind: "checkout",
-        input: { taskId, repoId: repo.id, folder: repo.root, branch },
+        input: {
+          taskId,
+          repoId: repo.id,
+          folder: repo.root,
+          branch,
+        },
       };
     }
     const prompt = await this.sessions.firstPromptOf(taskId);
+    const launchNote =
+      written === null
+        ? await this.flows.launchNoteOf(taskId, {
+            title: task.title,
+            start: await this.repos.startNameOf({
+              root: repo.root,
+              ref: repo.startRef,
+            }),
+          })
+        : written.launchNote;
     return {
       kind: "worktree",
       input: {
@@ -326,6 +370,11 @@ export class TaskCreationService {
         repoName: repo.name,
         title: task.title,
         prompt: prompt ?? task.title,
+        launchNote,
+        startRef:
+          written === null
+            ? repo.startRef
+            : await this.repos.startRefOf(repo, { startRef: null, taskId }),
         brought: await this.flows.broughtOf(taskId),
       },
     };

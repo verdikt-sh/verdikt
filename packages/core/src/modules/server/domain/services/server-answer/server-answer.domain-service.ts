@@ -4,6 +4,8 @@ import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
   DocumentContent,
+  ConversationCopiesDeletion,
+  DeleteConversationCopiesRefusal,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
   PutFrictionsRefusal,
@@ -43,6 +45,11 @@ export const CONVERSATION_CHUNK_REFUSALS: Refusals<
   conflict: () => ({ value: "conflict" }),
   "store-full": () => ({ value: "store-full" }),
 };
+
+export const CONVERSATION_DELETION_REFUSALS: Refusals<
+  ConversationCopiesDeletion,
+  DeleteConversationCopiesRefusal
+> = { unfinished: () => ({ value: "unfinished" }) };
 
 export const APPEND_SKILL_USES_REFUSALS: Refusals<
   AppendedSkillUses,

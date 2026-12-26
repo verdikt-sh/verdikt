@@ -19,6 +19,8 @@ const CONFLICT: MergeReport = {
       outcome: "conflict",
       paths: ["docs/api.md"],
       hunks: 2,
+      marked: ["docs/api.md"],
+      unmarked: [],
       before: "c8",
     },
   ],
@@ -69,28 +71,28 @@ describe("MergePhaseVO", () => {
       phaseOf({
         status: "running",
         report: CONFLICT,
-        agent: { status: "running", held: false },
+        agent: { status: "running", chooses: false, held: false },
       }),
     ).toBe("resolving");
     expect(
       phaseOf({
         status: "running",
         report: CONFLICT,
-        agent: { status: "waiting", held: false },
+        agent: { status: "waiting", chooses: false, held: false },
       }),
     ).toBe("resolving");
     expect(
       phaseOf({
         status: "running",
         report: MERGED,
-        agent: { status: "running", held: false },
+        agent: { status: "running", chooses: false, held: false },
       }),
     ).toBe("resolving");
     expect(
       phaseOf({
         status: "running",
         report: CONFLICT,
-        agent: { status: "canceled", held: false },
+        agent: { status: "canceled", chooses: false, held: false },
       }),
     ).toBe("merging");
     expect(phaseOf({ status: "running", report: CONFLICT })).toBe("merging");
@@ -101,7 +103,7 @@ describe("MergePhaseVO", () => {
       phaseOf({
         status: "waiting",
         report: CONFLICT,
-        agent: { status: "waiting", held: true },
+        agent: { status: "waiting", chooses: false, held: true },
       }),
     ).toBe("held");
   });
@@ -114,7 +116,13 @@ describe("MergePhaseVO", () => {
         agent: null,
       }).lanes(),
     ).toStrictEqual([
-      { lane: "docs", outcome: "conflict", paths: ["docs/api.md"], hunks: 2 },
+      {
+        lane: "docs",
+        outcome: "conflict",
+        paths: ["docs/api.md"],
+        hunks: 2,
+        unmarked: [],
+      },
     ]);
     expect(
       new MergePhaseVO({
@@ -125,7 +133,12 @@ describe("MergePhaseVO", () => {
             {
               lane: "docs",
               outcome: "merged",
-              conflict: { paths: ["docs/api.md"], hunks: 1 },
+              conflict: {
+                paths: ["docs/api.md"],
+                hunks: 1,
+                marked: ["docs/api.md"],
+                unmarked: [],
+              },
             },
             { lane: "web", outcome: "left-out", conflict: null },
           ],
@@ -135,9 +148,15 @@ describe("MergePhaseVO", () => {
         agent: null,
       }).lanes(),
     ).toStrictEqual([
-      { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-      { lane: "docs", outcome: "merged", paths: ["docs/api.md"], hunks: 1 },
-      { lane: "web", outcome: "left-out", paths: [], hunks: 0 },
+      { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+      {
+        lane: "docs",
+        outcome: "merged",
+        paths: ["docs/api.md"],
+        hunks: 1,
+        unmarked: [],
+      },
+      { lane: "web", outcome: "left-out", paths: [], hunks: 0, unmarked: [] },
     ]);
     expect(
       new MergePhaseVO({

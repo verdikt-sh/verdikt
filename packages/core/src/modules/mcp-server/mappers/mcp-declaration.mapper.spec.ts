@@ -46,7 +46,7 @@ describe("declarationsOf", () => {
   });
 
   it("reads no server from an empty file", () => {
-    expect(declarationsOf("", { ...PROJECT, origin: "organisation" })).toEqual({
+    expect(declarationsOf("", { ...PROJECT, origin: "personal" })).toEqual({
       servers: [],
       problem: null,
     });

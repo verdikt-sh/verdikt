@@ -14,12 +14,14 @@ import {
   FillHeader,
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
+import { LaunchScriptRow } from "~/features/new-task/components/launch-script-row";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptField } from "~/features/new-task/components/prompt-field";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
+import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
   isTooLong,
@@ -29,9 +31,10 @@ import {
   retryOf,
 } from "~/features/new-task/lib/composer";
 import {
+  flowNamedIn,
   localDraftOf,
-  mayStartAFlow,
 } from "~/features/new-task/lib/skill-tokens";
+import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
@@ -41,6 +44,7 @@ import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
+import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 export type ChosenEffort = {
@@ -51,12 +55,14 @@ export type ChosenEffort = {
 type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
-  onLaunch: (start: NewTask, startsFlow: boolean) => void;
+  starting: boolean;
+  onLaunch: (start: NewTask) => void;
 };
 
 export function PromptForm({
   back,
   chosenEffort: { effort, onEffort },
+  starting,
   onLaunch,
 }: PromptFormProps) {
   const prompt = useDraft();
@@ -66,15 +72,19 @@ export function PromptForm({
   const [tried, setTried] = useState(false);
   const missing = tried && prompt.trim() === "";
   const { repos, preferences, lastRepo, repo, flows } = useTaskRepo();
+  const start = startAskOf(repo);
+  const startBranch = useStartBranch(repo);
+  const gone = branchGoneOf(repo, flows);
   const models = useClaudeModels();
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
   const choose = useSavePreference(notifySaveRefused);
-  const skills = useSkills(repo?.id ?? null);
-  const version = useFlowVersion(prompt, flows.flows);
+  const skills = useSkills(repo?.id ?? null, start);
+  const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
+  const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
   const choice = startChoiceOf(
     withEffort(preferences.data, effort),
@@ -89,6 +99,7 @@ export function PromptForm({
       prompt.trim() === "" ||
       tooLong ||
       repo === null ||
+      gone !== null ||
       choice?.offered !== true
     ) {
       setTried(true);
@@ -98,10 +109,14 @@ export function PromptForm({
     setTried(false);
     onLaunch(
       newTaskOf(
-        { prompt, inputs: null, from: version.from },
+        {
+          prompt,
+          inputs: null,
+          from: version.from,
+          flow: version.flow,
+        },
         { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
       ),
-      mayStartAFlow(prompt, flows),
     );
   };
   useConfirm(launch, true);
@@ -120,9 +135,15 @@ export function PromptForm({
                 chosen={repo?.id ?? null}
                 onChoose={chooseRepo}
                 onAdd={addRepository}
+                start={startBranch}
               />
             </div>
-            <Button size="sm" disabled={prompt.trim() === ""} onClick={launch}>
+            <Button
+              size="sm"
+              aria-busy={starting ? true : undefined}
+              disabled={prompt.trim() === "" || gone !== null}
+              onClick={launch}
+            >
               Launch
               <ShortcutHint
                 id="confirm"
@@ -138,7 +159,9 @@ export function PromptForm({
             <PromptField
               ref={field}
               size="fill"
-              errorId={missing ? errorId : null}
+              aria-label="Prompt"
+              aria-invalid={missing || undefined}
+              aria-describedby={missing ? errorId : undefined}
               value={prompt}
               onChange={draft.change}
               skills={skills.skills}
@@ -157,6 +180,11 @@ export function PromptForm({
           {localDraft === null && (
             <div className="px-4 pb-3 empty:hidden">
               <FlowVersion version={version} />
+            </div>
+          )}
+          {gone !== null && (
+            <div className="px-4 pb-3">
+              <ErrorLine id="start-branch-gone" text={gone} />
             </div>
           )}
           {missing && (
@@ -180,7 +208,7 @@ export function PromptForm({
           <NewTaskNote
             notOffered={choice?.offered === false}
             tooLong={tooLong}
-            firstName={repo?.firstName ?? null}
+            onCheckout={onCheckout}
             localDraftName={localDraft}
           />
         }
@@ -196,6 +224,13 @@ export function PromptForm({
             extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
             modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
             onChoose={choose}
+          />
+          <LaunchScriptRow
+            start={startBranch}
+            onCheckout={onCheckout}
+            empty={prompt.trim() === ""}
+            onWrite={draft.change}
+            field={field}
           />
         </div>
       </LaunchPane>

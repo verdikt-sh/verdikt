@@ -22,6 +22,12 @@ export interface Comparison {
   worse: boolean;
 }
 
+export interface MissingFigure {
+  name: string;
+  seen: number;
+  runs: number;
+}
+
 const SIZES_GROUP = "Sizes";
 const BYTES = "bytes";
 const SIZE_NOISE = 0.01;
@@ -139,33 +145,61 @@ export function figureOfEntry(entry: unknown): Figure | null {
 
 export const RECENT_RUNS = 5;
 
+const MISSING_RUNS = 20;
+
+function runsIn(
+  dataJs: string,
+  { benchmark, count }: { benchmark: string; count: number },
+): Figure[][] {
+  let data: unknown;
+  try {
+    data = JSON.parse(dataJs.replace(BENCHMARK_DATA, "").replace(/;\s*$/u, ""));
+  } catch {
+    return [];
+  }
+  if (!isJsonObject(data) || !isJsonObject(data.entries)) return [];
+  const runs = data.entries[benchmark];
+  if (!Array.isArray(runs)) return [];
+  return runs
+    .slice(-count)
+    .map((run: unknown) =>
+      isJsonObject(run) && Array.isArray(run.benches)
+        ? run.benches.flatMap((entry: unknown) => figureOfEntry(entry) ?? [])
+        : [],
+    );
+}
+
 export function recentRecorded(
   dataJs: string,
   benchmark: string,
   count = RECENT_RUNS,
 ): Map<string, number[]> {
   const recent = new Map<string, number[]>();
-  let data: unknown;
-  try {
-    data = JSON.parse(dataJs.replace(BENCHMARK_DATA, "").replace(/;\s*$/u, ""));
-  } catch {
-    return recent;
-  }
-  if (!isJsonObject(data) || !isJsonObject(data.entries)) return recent;
-  const runs = data.entries[benchmark];
-  if (!Array.isArray(runs)) return recent;
-  for (const run of runs.slice(-count)) {
-    if (!isJsonObject(run) || !Array.isArray(run.benches)) continue;
-    for (const entry of run.benches) {
-      const figure = figureOfEntry(entry);
-      if (figure === null) continue;
-      recent.set(figure.name, [
-        ...(recent.get(figure.name) ?? []),
-        figure.value,
-      ]);
-    }
+  for (const { name, value } of runsIn(dataJs, { benchmark, count }).flat()) {
+    recent.set(name, [...(recent.get(name) ?? []), value]);
   }
   return recent;
+}
+
+export function noLongerMeasured(
+  current: readonly BenchmarkEntry[],
+  { dataJs, benchmark }: { dataJs: string; benchmark: string },
+): MissingFigure[] {
+  const runs = runsIn(dataJs, { benchmark, count: MISSING_RUNS });
+  const measured = new Set(current.map(({ name }) => name));
+  const seen = new Map<string, number>();
+  for (const run of runs) {
+    for (const name of new Set(run.map((figure) => figure.name))) {
+      if (!measured.has(name)) {
+        seen.set(name, (seen.get(name) ?? 0) + 1);
+      }
+    }
+  }
+  return [...seen].map(([name, count]) => ({
+    name,
+    seen: count,
+    runs: runs.length,
+  }));
 }
 
 export function median(values: readonly number[]): number {

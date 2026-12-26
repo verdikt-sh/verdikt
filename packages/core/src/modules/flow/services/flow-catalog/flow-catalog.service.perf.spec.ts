@@ -122,7 +122,7 @@ it(`opens a flow among ${String(REPOS)} repos of ${String(FLOWS)} flows and ${St
     spent.push(
       await timed(async () => {
         const detail = await bed.queries.execute(
-          new GetFlowQuery({ id, from: "base" }),
+          new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
         );
         expect(detail?.steps).toHaveLength(3);
       }),

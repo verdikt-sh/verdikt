@@ -2,6 +2,7 @@ import type { FlowDetail } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import {
+  comparedVersionOf,
   continuesWith,
   filesDiffer,
   launchFromOf,
@@ -10,6 +11,8 @@ import {
   offersLocal,
   localSourceOf,
   shortSourceOf,
+  sourceNameOf,
+  versionNameOf,
 } from "~/lib/flow-launch-from";
 
 const BASE = {
@@ -108,4 +111,13 @@ it("names a source read from no base ref the working tree", () => {
 it("names a local copy by the branch of the checkout, or the working tree on none", () => {
   expect(localSourceOf(CHANGED)).toBe("feat/ship");
   expect(localSourceOf({ ...CHANGED, branch: null })).toBe("working tree");
+});
+
+it("names a version by its branch alone, and with its commit only where two versions are compared", () => {
+  const flow = { source: BASE, level: "project" } as const;
+
+  expect(sourceNameOf(BASE)).toBe("origin/main");
+  expect(sourceNameOf({ kind: "working-tree" })).toBe("working tree");
+  expect(versionNameOf(flow)).toBe("origin/main");
+  expect(comparedVersionOf(flow)).toBe("origin/main · a1b2c3d");
 });

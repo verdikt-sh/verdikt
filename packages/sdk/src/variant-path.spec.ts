@@ -2,15 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import {
   absoluteVariantDirOf,
+  filedDocumentIn,
   isPathSegment,
   isVariantDir,
   namesAVariant,
+  playedRunIn,
+  playedRunKeyOf,
+  runDocumentsOf,
+  RUN_DOCUMENTS,
   VARIANT_START_FOLDER,
   variantDirIn,
   variantDirOf,
-  variantFileIn,
+  variantDocumentsOf,
   variantPathOf,
   variantStepDirOf,
+  variantStepIn,
+  withoutNumber,
   withVariant,
 } from "./variant-path.js";
 
@@ -123,15 +130,17 @@ it("reads a variant's folder with or without its last slash, and nothing deeper"
   expect(variantDirIn("docs")).toBeNull();
 });
 
-it("reads a file inside a variant's folder, and not the folder itself", () => {
-  expect(variantFileIn(`${STEP}/careful/documents/plan.md`)).toEqual({
-    key: "run-1",
-    folder: "implement",
-    slug: "careful",
-    file: "documents/plan.md",
-  });
-  expect(variantFileIn(`${STEP}/careful/`)).toBeNull();
-  expect(variantFileIn("state.json")).toBeNull();
+it("reads the folder of a variant step, and nothing above or below it", () => {
+  expect(variantStepIn(STEP)).toEqual({ key: "run-1", folder: "implement" });
+  for (const path of [
+    `${STEP}/careful`,
+    `${STEP}/`,
+    ".verdikt/runs/run-1",
+    ".verdikt/runs/run-1/..",
+    "docs/run-1/implement",
+  ]) {
+    expect(variantStepIn(path)).toBeNull();
+  }
 });
 
 it("tells a variant's changes tab from a file of the variant", () => {
@@ -157,4 +166,72 @@ it.each([
   ["a/b", false],
 ])("takes %j as one path segment: %s", (segment, taken) => {
   expect(isPathSegment(segment)).toBe(taken);
+});
+
+it.each([
+  ["variants/careful/plan.md", { key: null, slug: "careful", file: "plan.md" }],
+  [
+    "variants/careful@r2/plan.md",
+    { key: "r2", slug: "careful", file: "plan.md" },
+  ],
+  ["variants/me@home/plan.md", { key: null, slug: "me@home", file: "plan.md" }],
+  ["plan.md", null],
+  ["variants/plan.md", null],
+  ["variants/careful/deep/plan.md", null],
+  ["notes/careful/plan.md", null],
+])(
+  "reads the variant a document of the task folder is filed under: %s",
+  (name, filed) => {
+    expect(filedDocumentIn(name)).toEqual(filed);
+  },
+);
+
+it.each([
+  [{ key: "r1", slug: "terse" }, "variants/terse", null],
+  [{ key: "r12", slug: "terse" }, "variants/terse@r12", "r12"],
+])(
+  "files the documents of the variant %o in %s, and reads its run back",
+  (variant, folder, key) => {
+    expect(variantDocumentsOf(variant)).toBe(folder);
+    expect(filedDocumentIn(`${folder}/plan.md`)).toEqual({
+      key,
+      slug: "terse",
+      file: "plan.md",
+    });
+  },
+);
+
+it.each([
+  ["r2", { key: "r2", beforeRestart: null }],
+  ["r2-1", { key: "r2", beforeRestart: 1 }],
+])("names a run, or what it was before a restart: %s", (name, played) => {
+  expect(playedRunKeyOf(played)).toBe(name);
+  expect(playedRunIn(name)).toEqual(played);
+  expect(filedDocumentIn(`${runDocumentsOf(name)}/plan.md`)).toEqual({
+    key: name,
+    slug: RUN_DOCUMENTS,
+    file: "plan.md",
+  });
+});
+
+it("reads no run in another name", () => {
+  expect(playedRunIn("0190a3c2-7b1e-7c00-8000-000000000001")).toBeNull();
+});
+
+it("files the documents of a run left apart from those of its variants, and reads its run back", () => {
+  expect(runDocumentsOf("r1")).toBe("variants/_run@r1");
+  expect(filedDocumentIn(`${runDocumentsOf("r1")}/plan.md`)).toEqual({
+    key: "r1",
+    slug: RUN_DOCUMENTS,
+    file: "plan.md",
+  });
+});
+
+it.each([
+  ["plan-2.md", "plan.md"],
+  ["plan-12", "plan"],
+  ["plan.md", "plan.md"],
+  ["2026-plan.md", "2026-plan.md"],
+])("reads the name %s without its number as %s", (name, plain) => {
+  expect(withoutNumber(name)).toBe(plain);
 });

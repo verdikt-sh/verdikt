@@ -116,6 +116,7 @@ describe("FlowStepOutputService, through FlowService", () => {
 
   async function launch(prompt: string): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -187,6 +188,7 @@ describe("FlowStepOutputService, through FlowService", () => {
         ready({ ...input, outcome: { kind: "failed", reason: "git failed" } }),
       );
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

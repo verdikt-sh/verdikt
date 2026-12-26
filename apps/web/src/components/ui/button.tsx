@@ -37,6 +37,7 @@ const buttonVariants = cva(
           "rounded-full border-border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/stack:opacity-100 hover:text-foreground focus-visible:opacity-100 active:not-aria-[haspopup]:translate-y-0 dark:border-input dark:bg-muted",
         unread:
           "bg-brand text-brand-foreground hover:bg-brand/90 aria-expanded:bg-brand/90",
+        "ghost-locked": "cursor-default text-foreground/40",
         "ghost-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":
@@ -45,11 +46,14 @@ const buttonVariants = cva(
           "border-border font-normal text-foreground hover:border-foreground/20 aria-pressed:border-ring aria-pressed:ring-1 aria-pressed:ring-ring",
         "ghost-toggle":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground dark:hover:bg-muted/50",
-        "sidebar-nav": `text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium ${SIDEBAR_ROW}`,
+        "sidebar-nav": `text-foreground aria-expanded:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium ${SIDEBAR_ROW}`,
+        "sidebar-result": `text-foreground data-selected:bg-sidebar-accent ${SIDEBAR_ROW}`,
         "sidebar-nav-muted": `text-muted-foreground ${SIDEBAR_NAV}`,
         "sidebar-entry": `text-sidebar-foreground/85 aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-foreground aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/85 ${SIDEBAR_NAV}`,
         "file-row":
           "text-foreground hover:bg-accent focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-open:bg-accent",
+        "file-row-cover":
+          "text-foreground before:absolute before:inset-0 before:-z-10 before:rounded-md before:transition-colors before:duration-75 hover:before:bg-accent focus-visible:border-transparent focus-visible:ring-0 focus-visible:before:ring-2 focus-visible:before:ring-ring/60 active:not-aria-[haspopup]:translate-none",
         "step-row":
           "text-foreground hover:bg-muted/60 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
         "file-band":
@@ -67,6 +71,9 @@ const buttonVariants = cva(
           "border-foreground/25 bg-muted text-left font-normal text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60",
         "output-chip":
           "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
+        keys: "text-foreground after:absolute after:-inset-x-2 after:inset-y-0 after:rounded-md hover:after:bg-foreground/5 focus-visible:border-transparent focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/60 active:not-aria-[haspopup]:translate-none data-[recording=true]:after:bg-foreground/5 data-[recording=true]:after:ring-1 data-[recording=true]:after:ring-foreground",
+        "picture-tile":
+          "text-left font-normal text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 aria-pressed:font-medium aria-pressed:text-foreground",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -85,6 +92,7 @@ const buttonVariants = cva(
         "icon-lg": "size-9 text-sm",
         "nav-row":
           "h-7 w-full justify-start gap-2 rounded-md border-0 px-2 text-left font-normal",
+        note: "h-6 min-w-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
@@ -97,8 +105,11 @@ const buttonVariants = cva(
         inline: "h-auto rounded-sm p-0 font-normal",
         dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         "edge-zone": "h-auto w-4 rounded-none p-0",
+        "picture-tile":
+          "h-auto w-full flex-col items-stretch gap-2 rounded-md border-0 p-0",
         cover: "h-auto p-0",
         chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
+        keys: "h-7 justify-end gap-1.5 rounded-md border-0 px-0 font-normal",
         "graph-node":
           "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },
@@ -119,6 +130,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "file-row": "text-item",
   "file-band": "text-item",
   chip: "text-tag",
+  note: "text-label",
 };
 
 function Button({

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { usePageVisibility } from "~/features/terminal/hooks/use-page-visibility";
 import { Acknowledger } from "~/features/terminal/lib/acknowledger";
 import { keepsFocusOutside } from "~/features/terminal/lib/focus-within";
@@ -101,9 +102,12 @@ export function useXterm(
   const [findResults, setFindResults] = useState<FindResults>(NO_RESULTS);
   const terminal = useRef<Xterm | undefined>(undefined);
   const latestPaths = useRef(paths);
+  const keymap = useKeymap();
+  const latestKeymap = useRef(keymap);
   const visible = usePageVisibility();
   useLayoutEffect(() => {
     latestPaths.current = paths;
+    latestKeymap.current = keymap;
   });
   const drawn = useEffectEvent(() => {
     onDrawn?.();
@@ -129,6 +133,7 @@ export function useXterm(
         },
         pathLinks: () => latestPaths.current,
         shiftEnter: () => shiftEnter,
+        keymap: () => latestKeymap.current,
       },
     );
     const acknowledger = new Acknowledger(handle);

@@ -117,8 +117,9 @@ async function taskWithoutItsWorktree(
   scratch.push(platform);
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
-  const { taskId, sessionId } = await submitSession(page, TITLE);
-  await page.getByRole("button", { name: /Trust and run/u }).click();
+  const { taskId, sessionId } = await submitSession(page, TITLE, {
+    trusting: true,
+  });
   const conversation = argumentAfter(
     (await nextClaudeStart(0)).args,
     "--session-id",

@@ -10,6 +10,8 @@ import type {
   WatchRefusalNoticesOptions,
 } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.types";
 import { SyncRestoreService } from "@repo/core/modules/sync/services/sync-restore/sync-restore.service";
+import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
+import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
 import {
   SyncStatusService,
   type WatchSyncStatusInput,
@@ -29,6 +31,8 @@ export class SyncService {
     private readonly statuses: SyncStatusService,
     private readonly restores: SyncRestoreService,
     private readonly refusals: SyncRefusalService,
+    private readonly returns: SyncReturnService,
+    private readonly returned: SyncReturnedTaskService,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
     private readonly organisations: SyncOrganisationRepositoryPort,
   ) {}
@@ -49,6 +53,24 @@ export class SyncService {
     options: WatchRefusalNoticesOptions = {},
   ): AsyncGenerator<RefusalNotice> {
     return this.refusals.watch(options);
+  }
+
+  public returnedTasksInOrganisationAgain(): Promise<string[]> {
+    return this.returns.tasksInOrganisationAgain();
+  }
+
+  public tasksWithCopiesToDelete(member: {
+    orgId: string;
+    owner: string;
+  }): Promise<string[]> {
+    return this.returned.withCopiesToDelete(member);
+  }
+
+  public markCopiesDeleted(task: {
+    orgId: string;
+    taskId: string;
+  }): Promise<void> {
+    return this.returned.markCopiesDeleted(task);
   }
 
   public putBackDocuments(taskId: string): Promise<string[] | null> {

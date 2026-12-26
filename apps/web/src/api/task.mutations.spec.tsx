@@ -6,11 +6,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   useMoveTaskToOrganisation,
+  useMoveTaskToPersonal,
   usePinTask,
   useRestoreFlowConversationTask,
   useTurnTask,
 } from "~/api/task.mutations";
-import { taskListQuery } from "~/lib/host-queries";
+import { openCommentCountsQuery, taskListQuery } from "~/lib/host-queries";
+import { withOrganisation } from "~/lib/task-cache";
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<unknown>>(),
@@ -18,6 +20,7 @@ const host = vi.hoisted(() => ({
   pin: vi.fn<(input: unknown) => Promise<unknown>>(),
   unpin: vi.fn<(input: unknown) => Promise<unknown>>(),
   moveToOrganisation: vi.fn<(input: unknown) => Promise<unknown>>(),
+  moveToPersonal: vi.fn<(input: unknown) => Promise<unknown>>(),
   restore: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -30,11 +33,13 @@ vi.mock("~/lib/host", async () => {
       pin: (input: unknown) => host.pin(input),
       unpin: (input: unknown) => host.unpin(input),
       moveToOrganisation: (input: unknown) => host.moveToOrganisation(input),
+      moveToPersonal: (input: unknown) => host.moveToPersonal(input),
       restore: (input: unknown) => host.restore(input),
       archived: () => new Promise(() => undefined),
       restoreRun: () => new Promise(() => undefined),
     },
     script: { get: () => new Promise(() => undefined) },
+    comment: { countOpen: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
@@ -229,6 +234,70 @@ describe("useMoveTaskToOrganisation", () => {
       expect(result.current.isError).toBe(true);
     });
     expect(spaces().every(({ orgId }) => orgId === null)).toBe(true);
+  });
+});
+
+describe("useMoveTaskToPersonal", () => {
+  const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
+
+  function seedInNorthwind(): void {
+    queryClient.setQueryData<TaskList>(taskListQuery().queryKey, (list) =>
+      list === undefined
+        ? list
+        : withOrganisation(list, { taskId: SECOND_ID, orgId: NORTHWIND }),
+    );
+  }
+
+  it("moves the task to Personal at once, before the host answers", async () => {
+    seedInNorthwind();
+    host.moveToPersonal.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useMoveTaskToPersonal(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, from: NORTHWIND });
+    });
+
+    await vi.waitFor(() => {
+      expect(host.moveToPersonal).toHaveBeenCalledWith({ taskId: SECOND_ID });
+    });
+    expect(spaces().every(({ orgId }) => orgId === null)).toBe(true);
+  });
+
+  it("reads the comments again once moved, since the teammates' ones left the task", async () => {
+    seedInNorthwind();
+    const { queryKey } = openCommentCountsQuery(SECOND_ID);
+    queryClient.setQueryData(queryKey, {
+      counts: [{ path: "plan.md", open: 1 }],
+    });
+    host.moveToPersonal.mockResolvedValue(null);
+    const { result } = renderHook(() => useMoveTaskToPersonal(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, from: NORTHWIND });
+    });
+
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    });
+  });
+
+  it("puts the task back in its organisation when the host refuses", async () => {
+    seedInNorthwind();
+    host.moveToPersonal.mockRejectedValue(new Error("folder missing"));
+    const { result } = renderHook(() => useMoveTaskToPersonal(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ taskId: SECOND_ID, from: NORTHWIND });
+    });
+
+    await vi.waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+    expect(spaces()).toEqual([
+      { id: FIRST_ID, orgId: null },
+      { id: SECOND_ID, orgId: NORTHWIND },
+      { id: THIRD_ID, orgId: null },
+    ]);
   });
 });
 

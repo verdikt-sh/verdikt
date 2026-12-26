@@ -123,8 +123,47 @@ describe("the repos and the real tasks over the host router", () => {
       name: "platform",
       firstName: "ada",
       root: ROOT,
+      startBranch: null,
     });
     await expect(client.repo.list()).resolves.toEqual({ repos: [added] });
+  });
+
+  it("lists the branches of a repo, and starts its tasks from the one chosen", async () => {
+    const ref = "refs/remotes/origin/feat/login";
+    fakes.git.addRepository({
+      root: ROOT,
+      userName: "Ada Lovelace",
+      remotes: { origin: ["main", "feat/login"] },
+    });
+    fakes.picker.answer(ROOT);
+    const repoId = (await client.repo.add())?.id ?? "";
+
+    const { branches } = await client.repo.branches({ repoId });
+    await client.repo.startFrom({ repoId, ref });
+
+    expect(branches.map(({ name, isDefault }) => [name, isDefault])).toEqual([
+      ["origin/main", true],
+      ["origin/feat/login", false],
+      ["main", false],
+    ]);
+    const { repos } = await client.repo.list();
+    expect(repos[0]?.startBranch).toEqual({ ref, name: "origin/feat/login" });
+  });
+
+  it("refuses a branch that is gone with a code the sdk knows, and what is no branch at all", async () => {
+    fakes.picker.answer(ROOT);
+    const repoId = (await client.repo.add())?.id ?? "";
+
+    const gone = await safe(
+      client.repo.startFrom({ repoId, ref: "refs/heads/gone" }),
+    );
+    expect(asError(gone.error).code).toBe("REPO.BRANCH_GONE");
+    expect(isExceptionCode("REPO.BRANCH_GONE")).toBe(true);
+
+    for (const ref of ["main", "refs/heads/../../config", "refs/heads/a..b"]) {
+      const { error } = await safe(client.repo.startFrom({ repoId, ref }));
+      expect(asError(error).code).toBe("BAD_REQUEST");
+    }
   });
 
   it("adds nothing when the pick is cancelled", async () => {
@@ -365,6 +404,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "Reproduce on Safari first.",
         modifiedAt: "2099-01-01T00:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
       {
         name: "notes.html",
@@ -374,6 +414,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "Cookies",
         modifiedAt: "2098-01-01T00:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
       },
       {
         name: "task.md",
@@ -383,6 +424,7 @@ describe("the repos and the real tasks over the host router", () => {
         excerpt: "It fails on Safari.",
         modifiedAt: expect.any(String),
         initialPrompt: true,
+        fingerprint: null,
       },
     ]);
   });
@@ -390,6 +432,7 @@ describe("the repos and the real tasks over the host router", () => {
   it("lists no document for a task it does not know, and refuses an id that is not one", async () => {
     await expect(client.document.list({ taskId: TASK_ID })).resolves.toEqual({
       documents: [],
+      variantDocuments: [],
     });
 
     const malformed = await safe(
@@ -414,9 +457,14 @@ describe("the repos and the real tasks over the host router", () => {
       client.skill.list({ repoId: repo?.id ?? "" }),
     ).resolves.toEqual({
       skills: [
-        { name: "create-plan", description: "Write a plan." },
-        { name: "tdd", description: "Red, then green." },
+        { name: "tdd", description: "Red, then green.", level: "project" },
+        {
+          name: "create-plan",
+          description: "Write a plan.",
+          level: "personal",
+        },
       ],
+      outranked: [],
     });
   });
 

@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
+import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { FlowService, LANE_GONE } from "@repo/core/modules/flow/flow.service";
 import {
   PortService,
   type PortRange,
@@ -28,6 +30,9 @@ interface PlayedStep extends LaneStep {
 const LANE_NOT_LAUNCHED =
   "The launch script could not run in the worktree of this lane.";
 
+const SCRIPT_NOT_RUN = "The script of this step could not run.";
+const FOLDER_GONE = "The folder this step runs in is gone.";
+
 export interface LaneShell {
   path: string;
   range: PortRange;
@@ -53,6 +58,16 @@ export class LanePlaceService implements IEventHandler<LaneWorktreeRemovedEvent>
     }
     await this.launched(lane, place);
     return { path: lane.path, repoId: place.repoId };
+  }
+
+  public failureOf(error: unknown, { lane }: PlayedStep): string {
+    const folderGone =
+      error instanceof ExceptionBase &&
+      error.code === EXCEPTION_CODES.PROCESS_CWD_INVALID;
+    if (!folderGone) {
+      return SCRIPT_NOT_RUN;
+    }
+    return lane ? LANE_GONE : FOLDER_GONE;
   }
 
   public async shellOf(

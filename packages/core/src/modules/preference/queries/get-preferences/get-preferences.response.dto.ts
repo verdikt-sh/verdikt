@@ -1,14 +1,19 @@
 import type {
+  DarkTheme,
   Effort,
   FirstLaunch,
+  LightTheme,
   Model,
   PermissionMode,
   ReportWriter,
-  Theme,
+  ShortcutChanges,
+  ThemeMode,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
 export interface GetPreferencesResponseDto {
-  theme: Theme;
+  theme: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   firstLaunch: FirstLaunch;
   lastRepo: string | null;
   model: Model;
@@ -25,4 +30,5 @@ export interface GetPreferencesResponseDto {
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
   currentOrganisation: string | null;
+  shortcuts: ShortcutChanges;
 }

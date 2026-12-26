@@ -64,7 +64,7 @@ async function findCall(page: Page): Promise<HostCall | undefined> {
   return calls.find((call) => call.procedure === "claudeCode.find");
 }
 
-test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and About says it is not found", async () => {
+test("without Claude Code, New task is greyed out with its reason, New task's screen says it in place of its form, and the Agents page says it is not found", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
@@ -84,7 +84,7 @@ test("without Claude Code, New task is greyed out with its reason, New task's sc
       ).toBeVisible();
       await scanBothThemes(page);
 
-      await page.goto(`${APP_URL}settings/about`);
+      await page.goto(`${APP_URL}settings/agents`);
       await expect(page.getByText("Not found on this device")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "Check again" }),
@@ -175,7 +175,7 @@ test("First launch says it is looking for Claude Code for as long as the search 
   });
 });
 
-test("with Claude Code, About gives its version and path, and nothing is greyed out", async () => {
+test("with Claude Code, the Agents page gives its version and path, and nothing is greyed out", async () => {
   const directory = test.info().outputPath("claude");
   mkdirSync(directory, { recursive: true });
   const bin = installFakeClaude(directory, join(directory, "state.jsonl"));
@@ -184,7 +184,7 @@ test("with Claude Code, About gives its version and path, and nothing is greyed 
     async (app) => {
       const page = await app.firstWindow();
       await expect(heading(page)).toBeVisible();
-      await page.goto(`${APP_URL}settings/about`);
+      await page.goto(`${APP_URL}settings/agents`);
 
       await expect(
         page.getByText(`${FAKE_CLAUDE_VERSION} · ${join(bin, "claude")}`),
@@ -230,7 +230,7 @@ test(
         expect(tookMs).toBeGreaterThanOrEqual(FIND_DEADLINE_MS - 100);
         expect(tookMs).toBeLessThanOrEqual(FIND_DEADLINE_MS + FIND_MARGIN_MS);
 
-        await page.goto(`${APP_URL}settings/about`);
+        await page.goto(`${APP_URL}settings/agents`);
         await expect(page.getByText(script, { exact: true })).toBeVisible();
         await expect(heading(page)).toHaveCount(0);
       },

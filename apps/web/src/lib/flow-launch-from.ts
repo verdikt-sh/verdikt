@@ -4,15 +4,21 @@ import type {
   FlowSummary,
   LaunchFrom,
   LocalCopy,
+  RunAgainView,
 } from "@repo/sdk";
 
 import { formatCounted, pluralOf } from "~/lib/format";
+
+type Versioned = Pick<RunAgainView, "source" | "level">;
 
 const FILE = { one: "file", other: "files" };
 const DIFFER = { one: "differs", other: "differ" };
 
 const SHORT = 7;
 const WORKING_TREE = "working tree";
+const WORKTREE = "worktree";
+const TASK_WORKTREE = "the worktree of this task";
+const PERSONAL_FLOW = "your personal flow";
 
 export const LOCAL_COPY = "your local copy";
 
@@ -23,19 +29,35 @@ export function shortDigestOf(digest: string): string {
 export function shortSourceOf(source: FlowSource): string {
   return source.kind === "base"
     ? `${source.ref} · ${shortDigestOf(source.commit)}`
-    : WORKING_TREE;
+    : sourceNameOf(source);
 }
 
-export function versionNameOf({
-  source,
-  level,
-}: Pick<FlowDetail, "source" | "level">): string {
+export function sourceNameOf(source: FlowSource): string {
+  if (source.kind === "base") return source.ref;
+  return source.kind === "worktree" ? WORKTREE : WORKING_TREE;
+}
+
+export function comparedVersionOf(flow: Versioned): string {
+  return versionNameOf(flow, shortSourceOf);
+}
+
+export function versionNameOf(
+  { source, level }: Versioned,
+  nameOf: (source: FlowSource) => string = sourceNameOf,
+): string {
   if (source !== null) {
-    return source.kind === "base" ? shortSourceOf(source) : LOCAL_COPY;
+    if (source.kind === "base") return nameOf(source);
+    return source.kind === "worktree" ? TASK_WORKTREE : LOCAL_COPY;
   }
-  return level === "organisation"
-    ? "the flow of your organisation"
-    : "your personal flow";
+  return level === "personal" ? PERSONAL_FLOW : "the flow it started with";
+}
+
+export function newVersionOf(
+  view: Versioned & Pick<RunAgainView, "inWorktree">,
+): string {
+  return view.source === null && view.level === "personal" && view.inWorktree
+    ? `${PERSONAL_FLOW} and ${TASK_WORKTREE}`
+    : versionNameOf(view);
 }
 
 export function localSourceOf(local: LocalCopy): string {

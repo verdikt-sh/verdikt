@@ -33,6 +33,8 @@ export const serverConnectionSchema = z.strictObject({
   }),
   link: serverLinkSchema,
   incompatibility: serverIncompatibilitySchema.nullable(),
+  copiesConversations: z.boolean().nullable(),
+  deletesConversations: z.boolean().nullable(),
 });
 
 export const serverSchema = z.strictObject({
@@ -88,6 +90,7 @@ export const accessLinkSchema = z.strictObject({
   server: z.strictObject({ host: z.string(), origin: z.string().nullable() }),
   invitedBy: z.string().nullable(),
   email: z.string().nullable(),
+  copiesConversations: z.boolean(),
 });
 
 export const openedAccessLinkSchema = z.strictObject({

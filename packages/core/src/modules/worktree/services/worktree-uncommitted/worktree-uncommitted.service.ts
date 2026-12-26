@@ -12,6 +12,7 @@ import {
   WORKTREE_REPOSITORY,
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
+import { LaneFolderDomainService } from "@repo/core/modules/worktree/domain/services/lane-folder/lane-folder.domain-service";
 import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktree-line/worktree-line.service";
 
 const ARCHIVED_REFS = "refs/verdikt/archived";
@@ -26,6 +27,11 @@ export interface UncommittedConflict {
 export type UncommittedPutBack =
   | { kind: "put-back"; conflict: UncommittedConflict | null }
   | { kind: "failed" };
+
+export interface TaskAndState {
+  taskId: string;
+  state: readonly string[];
+}
 
 export interface UncommittedCopyInput {
   taskId: string;
@@ -46,6 +52,7 @@ interface UncommittedPlace {
   root: string;
   ref: string;
   head: string;
+  state: readonly string[];
 }
 
 @Injectable()
@@ -58,13 +65,14 @@ export class WorktreeUncommittedService {
     @Inject(WORKTREE_DISK_PORT) private readonly disk: WorktreeDiskPort,
     private readonly git: GitService,
     private readonly line: WorktreeLineService,
+    private readonly laneFolders: LaneFolderDomainService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "worktree" });
   }
 
-  public async keep(taskId: string): Promise<boolean> {
-    const kept = await this.inLine(taskId, async (place) => {
+  public async keep(input: TaskAndState): Promise<boolean> {
+    const kept = await this.inLine(input, async (place) => {
       if (place === null) {
         return NOTHING_THERE;
       }
@@ -79,8 +87,8 @@ export class WorktreeUncommittedService {
     return kept.kind === "put-back";
   }
 
-  public putBack(taskId: string): Promise<UncommittedPutBack> {
-    return this.inLine(taskId, async (place) => {
+  public putBack(input: TaskAndState): Promise<UncommittedPutBack> {
+    return this.inLine(input, async (place) => {
       if (place === null) {
         return FAILED;
       }
@@ -93,7 +101,7 @@ export class WorktreeUncommittedService {
     taskId,
     wrote,
   }: UndoWriteInput): Promise<UncommittedPutBack> {
-    return this.inLine(taskId, async (place) =>
+    return this.inLine({ taskId, state: [] }, async (place) =>
       place === null ? FAILED : this.undone(place, wrote),
     );
   }
@@ -172,12 +180,22 @@ export class WorktreeUncommittedService {
     );
   }
 
-  private snapshotOf({ root, head }: UncommittedPlace): Promise<string | null> {
+  private async snapshotOf({
+    root,
+    head,
+    state,
+  }: UncommittedPlace): Promise<string | null> {
+    const paths = this.laneFolders.archivedKeptOf(state);
+    const presences = await Promise.all(
+      paths.map((path) => this.disk.presence(`${root}/${path}`)),
+    );
     return this.git.snapshot({
       root,
       parent: head,
       message: "verdikt: uncommitted files of an archived task",
-      whole: { ignored: [] },
+      whole: {
+        ignored: paths.filter((_, index) => presences[index] !== "missing"),
+      },
       fromIndex: true,
     });
   }
@@ -292,7 +310,7 @@ export class WorktreeUncommittedService {
   }
 
   private async inLine(
-    taskId: string,
+    { taskId, state }: TaskAndState,
     work: (place: UncommittedPlace | null) => Promise<UncommittedPutBack>,
   ): Promise<UncommittedPutBack> {
     const queued = await this.folderOf(taskId);
@@ -316,6 +334,7 @@ export class WorktreeUncommittedService {
               root,
               ref: `${ARCHIVED_REFS}/${taskId}`,
               head,
+              state,
             });
       } catch (error) {
         this.logger.error(

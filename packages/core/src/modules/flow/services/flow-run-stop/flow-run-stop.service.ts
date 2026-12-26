@@ -14,6 +14,7 @@ import {
   FLOW_STOP_TIMINGS,
   type FlowStopTimings,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.config";
+import type { StepRunInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -68,10 +69,11 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
   }
 
   public clearedInTime(): Promise<boolean> {
-    return this.endsWithin(
-      this.#clearing.settled(),
-      this.timings.archiveWaitMs,
-    );
+    return this.endsWithin(this.#clearing.settled(), this.timings.clearWaitMs);
+  }
+
+  public scriptsEnded(run: FlowRunAggregate): Promise<boolean> {
+    return this.scriptsGone(run, []);
   }
 
   public async neverCreated(
@@ -107,21 +109,47 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     );
   }
 
-  public async waitedByArchive(
-    taskId: string,
-    work: Promise<unknown>,
-  ): Promise<void> {
-    if (!(await this.endsWithin(work, this.timings.archiveWaitMs))) {
-      this.logger.warn(
-        "the archive of a task goes on before its flow runs are cleared",
-        { taskId },
-      );
+  public leftSessionsEnded(choice: StepRunInput): Promise<void> {
+    return this.#clearing.track(async () => {
+      const { runId, seq } = choice;
+      try {
+        await Promise.all(
+          (await this.leftSessionsOf(choice)).map((sessionId) =>
+            this.sessionGone(runId, sessionId),
+          ),
+        );
+      } catch (error) {
+        this.logger.error(
+          "the sessions of the variants not kept could not be turned off",
+          { runId, seq, err: error },
+        );
+      }
+    });
+  }
+
+  private async leftSessionsOf({
+    runId,
+    seq,
+  }: StepRunInput): Promise<string[]> {
+    const run = await this.runs.getById(runId);
+    if (run === null) {
+      return [];
     }
+    const left = run.variantsLeftAt(seq);
+    const sessionIds = left.flatMap((step) => step.sessionIds());
+    let above = (await this.runs.childrenOf([runId])).filter((child) =>
+      left.some((step) => step.seq === child.parent()?.seq),
+    );
+    while (above.length > 0) {
+      sessionIds.push(...above.flatMap((child) => child.runs().sessionIds()));
+      above = await this.runs.childrenOf(above.map((child) => child.id));
+    }
+    return sessionIds;
   }
 
   private async clear({ run, sessionIds }: CanceledRun): Promise<void> {
     const gone = await Promise.all([
-      this.scriptsGone(run),
+      this.scriptsGone(run, run.closingLanes()),
       ...sessionIds.map((sessionId) => this.sessionGone(run.id, sessionId)),
     ]);
     if (gone.every(Boolean)) {
@@ -134,12 +162,15 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     );
   }
 
-  private async scriptsGone(run: FlowRunAggregate): Promise<boolean> {
+  private async scriptsGone(
+    run: FlowRunAggregate,
+    laneSeqs: readonly number[],
+  ): Promise<boolean> {
     try {
       return await this.stopScripts({
         runId: run.id,
         taskId: run.taskId,
-        laneSeqs: run.closingLanes(),
+        laneSeqs,
       });
     } catch (error) {
       this.logger.error("the scripts of a stopped run could not be stopped", {

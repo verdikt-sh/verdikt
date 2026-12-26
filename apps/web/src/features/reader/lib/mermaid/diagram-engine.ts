@@ -9,7 +9,6 @@ import {
 } from "~/features/reader/lib/mermaid/diagram-failure";
 import { loadsUrl } from "~/features/reader/lib/mermaid/loads-url";
 import { sanitizeSvg } from "~/features/reader/lib/mermaid/sanitize-svg";
-import type { ColorScheme } from "~/hooks/use-color-scheme";
 
 export type Drawing = {
   status: "drawn";
@@ -23,7 +22,7 @@ export type { Failure, FailureReason, FaultDetail };
 
 export type DiagramResult = Drawing | Failure;
 
-export type DiagramRequest = { source: string; scheme: ColorScheme };
+export type DiagramRequest = { source: string; theme: string };
 
 export type MermaidModule = {
   initialize(config: MermaidConfig): void;
@@ -38,13 +37,14 @@ export type MermaidModule = {
 export type DiagramPorts = {
   version: string;
   load(): Promise<MermaidModule>;
-  config(scheme: ColorScheme): MermaidConfig | null;
+  config(theme: string): MermaidConfig | null;
   host(): HTMLElement;
   settled(): Promise<unknown>;
 };
 
 export type DiagramEngine = {
   known(request: DiagramRequest): DiagramResult | null;
+  lastOf(source: string): DiagramResult | null;
   draw(
     request: DiagramRequest,
     signal: AbortSignal,
@@ -54,9 +54,11 @@ export type DiagramEngine = {
 type Drawer = {
   ports: DiagramPorts;
   module(): Promise<MermaidModule>;
-  initialized: ColorScheme | null;
+  initialized: string | null;
   drawn: number;
 };
+
+type Remembered = { source: string; result: DiagramResult };
 
 type Turn = DiagramRequest & { signal: AbortSignal };
 
@@ -89,24 +91,24 @@ async function rendered(
 
 function configured(
   drawer: Drawer,
-  { module, scheme }: { module: MermaidModule; scheme: ColorScheme },
+  { module, theme }: { module: MermaidModule; theme: string },
 ): boolean {
-  if (drawer.initialized === scheme) return true;
-  const config = drawer.ports.config(scheme);
+  if (drawer.initialized === theme) return true;
+  const config = drawer.ports.config(theme);
   if (config === null) return false;
   drawer.initialized = null;
   module.initialize(config);
-  drawer.initialized = scheme;
+  drawer.initialized = theme;
   return true;
 }
 
 async function readyToRender(
   drawer: Drawer,
-  { module, source, scheme, signal }: Turn & { module: MermaidModule },
+  { module, source, theme, signal }: Turn & { module: MermaidModule },
 ): Promise<Readiness> {
   try {
     await drawer.ports.settled();
-    if (signal.aborted || !configured(drawer, { module, scheme })) {
+    if (signal.aborted || !configured(drawer, { module, theme })) {
       return "given-up";
     }
   } catch {
@@ -162,7 +164,7 @@ function loader(ports: DiagramPorts): () => Promise<MermaidModule> {
 }
 
 export function createDiagramEngine(ports: DiagramPorts): DiagramEngine {
-  const remembered = new Map<string, DiagramResult>();
+  const remembered = new Map<string, Remembered>();
   const drawer: Drawer = {
     ports,
     module: loader(ports),
@@ -171,23 +173,29 @@ export function createDiagramEngine(ports: DiagramPorts): DiagramEngine {
   };
   let turns: Promise<unknown> = Promise.resolve();
 
-  const keyOf = ({ source, scheme }: DiagramRequest) =>
-    `${ports.version}\n${scheme}\n${source}`;
+  const keyOf = ({ source, theme }: DiagramRequest) =>
+    `${ports.version}\n${theme}\n${source}`;
 
   const recall = (key: string): DiagramResult | null => {
-    const result = remembered.get(key) ?? null;
-    if (result !== null) {
-      remembered.delete(key);
-      remembered.set(key, result);
-    }
-    return result;
+    const kept = remembered.get(key) ?? null;
+    if (kept === null) return null;
+    remembered.delete(key);
+    remembered.set(key, kept);
+    return kept.result;
   };
 
-  const remember = (key: string, result: DiagramResult): DiagramResult => {
+  const lastOf = (source: string): DiagramResult | null =>
+    [...remembered.values()].findLast((kept) => kept.source === source)
+      ?.result ?? null;
+
+  const remember = (
+    request: DiagramRequest,
+    result: DiagramResult,
+  ): DiagramResult => {
     if (result.status === "failed" && result.reason === "not-loaded") {
       return result;
     }
-    remembered.set(key, result);
+    remembered.set(keyOf(request), { source: request.source, result });
     for (const oldest of remembered.keys()) {
       if (remembered.size <= REMEMBERED) break;
       remembered.delete(oldest);
@@ -202,7 +210,7 @@ export function createDiagramEngine(ports: DiagramPorts): DiagramEngine {
       const known = recall(key);
       if (known !== null) return known;
       const result = await drawNow(drawer, { ...request, signal });
-      return result === null ? null : remember(key, result);
+      return result === null ? null : remember(request, result);
     });
     turns = turn.catch(() => null);
     return turn;
@@ -210,12 +218,13 @@ export function createDiagramEngine(ports: DiagramPorts): DiagramEngine {
 
   return {
     known: (request) => recall(keyOf(request)),
+    lastOf,
     draw: async (request, signal) => {
       const key = keyOf(request);
       const known = recall(key);
       if (known !== null) return known;
       const refusal = refusalOf(request.source);
-      if (refusal !== null) return remember(key, refusal);
+      if (refusal !== null) return remember(request, refusal);
       return turnOf(request, signal);
     },
   };

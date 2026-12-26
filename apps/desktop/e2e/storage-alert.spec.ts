@@ -11,8 +11,9 @@ import { withApp } from "./launch-app.js";
 import {
   connectedApp,
   EMAIL,
-  openSpaceMenu,
+  insightsRow,
   reopenApp,
+  sidebar,
 } from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
@@ -83,22 +84,17 @@ function adminBanner(page: Page): Locator {
     .filter({ hasText: "Conversations are at 85% of their limit" });
 }
 
-async function insightsEntry(page: Page): Promise<Locator> {
-  const menu = await openSpaceMenu(page, "Northwind");
-  return menu.getByRole("menuitem", { name: /^Insights/u });
-}
-
-function warningDot(within: Locator): Locator {
+function warningMark(within: Locator): Locator {
   return within.getByRole("img", { name: "Running out of storage" });
 }
 
-test("an admin finds the alert from the dot of the menu to the Storage tab, in both themes", async () => {
+test("an admin finds the alert from the mark on Insights to the Storage tab, in both themes", async () => {
   await withServer({
     script: READ_BY_AN_ADMIN,
     first: async (page) => {
       await expect(memberBanner(page)).toBeVisible();
-      const entry = await insightsEntry(page);
-      await expect(warningDot(entry)).toBeVisible();
+      const entry = insightsRow(page);
+      await expect(warningMark(entry)).toBeVisible();
       await entry.click();
 
       const main = page.getByRole("main", { name: "Insights" });
@@ -109,7 +105,7 @@ test("an admin finds the alert from the dot of the menu to the Storage tab, in b
       );
       await expect(memberBanner(page)).toHaveCount(0);
       const tab = main.getByRole("tab", { name: /^Storage/u });
-      await expect(warningDot(tab)).toBeVisible();
+      await expect(warningMark(tab)).toBeVisible();
       await expectNoAccessibilityViolations(page, { electron: true });
       await page.emulateMedia({ colorScheme: "dark" });
       await expect(page.locator("html")).toHaveClass(/\bdark\b/u);
@@ -126,7 +122,7 @@ test("an admin finds the alert from the dot of the menu to the Storage tab, in b
   });
 });
 
-test("a member is asked to contact an admin, with no dot and no figure", async () => {
+test("a member is asked to contact an admin, with no mark and no figure", async () => {
   await withServer({
     script: READ_BY_A_MEMBER,
     first: async (page) => {
@@ -136,12 +132,11 @@ test("a member is asked to contact an admin, with no dot and no figure", async (
       );
       await expect(adminBanner(page)).toHaveCount(0);
 
-      const menu = await openSpaceMenu(page, "Northwind");
       await expect(
-        menu.getByRole("menuitem", { name: "Organization settings" }),
+        sidebar(page).getByRole("link", { name: "Board" }),
       ).toBeVisible();
-      await expect(warningDot(menu)).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await expect(insightsRow(page)).toHaveCount(0);
+      await expect(warningMark(sidebar(page))).toHaveCount(0);
 
       await banner.getByRole("button", { name: "Dismiss" }).click();
       await expect(banner).toHaveCount(0);
@@ -157,8 +152,7 @@ test("the banner of every member, once dismissed, stays so after a relaunch", as
       await expect(memberBanner(page)).toHaveCount(0);
     },
     relaunched: async (page) => {
-      const entry = await insightsEntry(page);
-      await expect(warningDot(entry)).toBeVisible();
+      await expect(warningMark(insightsRow(page))).toBeVisible();
 
       await expect(memberBanner(page)).toHaveCount(0);
     },

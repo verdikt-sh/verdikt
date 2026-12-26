@@ -8,8 +8,8 @@ function mergeOf(more: Partial<RunMerge>): RunMerge {
   return {
     phase: "done",
     lanes: [
-      { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-      { lane: "ui", outcome: "merged", paths: [], hunks: 0 },
+      { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+      { lane: "ui", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
     ],
     next: { id: "check", does: "pnpm test" },
     failure: null,
@@ -51,8 +51,14 @@ it("says a lane left out of the merge and leaves it out of what was merged", () 
     <JoinBlock
       merge={mergeOf({
         lanes: [
-          { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-          { lane: "docs", outcome: "left-out", paths: [], hunks: 0 },
+          { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+          {
+            lane: "docs",
+            outcome: "left-out",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
         ],
         next: null,
       })}
@@ -69,8 +75,14 @@ it("says why the merge stopped, on a conflict or on a git failure, and that noth
   const conflict = mergeOf({
     phase: "held",
     lanes: [
-      { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-      { lane: "docs", outcome: "conflict", paths: ["docs/api.md"], hunks: 1 },
+      { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+      {
+        lane: "docs",
+        outcome: "conflict",
+        paths: ["docs/api.md"],
+        hunks: 1,
+        unmarked: [],
+      },
     ],
     failure: "conflict",
   });
@@ -107,12 +119,13 @@ it("adds the agent that resolves a conflicting part, with the model and effort o
       merge={mergeOf({
         phase: "resolving",
         lanes: [
-          { lane: "api", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 1,
+            unmarked: [],
           },
         ],
         agent: RESOLVING,
@@ -138,12 +151,13 @@ it("says a part an agent resolved was merged, and holds on the agent's step when
       merge={mergeOf({
         phase: "held",
         lanes: [
-          { lane: "api", outcome: "merged", paths: [], hunks: 0 },
+          { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
           {
             lane: "docs",
             outcome: "conflict",
             paths: ["docs/api.md"],
             hunks: 2,
+            unmarked: [],
           },
         ],
         failure: "markers",
@@ -184,6 +198,7 @@ it("says a part an agent resolved merged with the conflicts it had", () => {
             outcome: "merged",
             paths: ["docs/api.md"],
             hunks: 1,
+            unmarked: [],
           },
         ],
         agent: { ...RESOLVING, sessionId: null },
@@ -200,4 +215,125 @@ it("says a part an agent resolved merged with the conflicts it had", () => {
       .getAllByRole("listitem")
       .map((item) => item.getAttribute("data-state")),
   ).toEqual(["done", "done", "done"]);
+});
+
+const LOGO = {
+  path: "logo.svg",
+  names: ["logo.svg"],
+  versions: { before: "deleted", lane: "changed" },
+  from: { kind: "lane", lane: "api" },
+  edited: false,
+  chosen: null,
+} as const;
+
+function states(): (string | null)[] {
+  return screen
+    .getAllByRole("listitem")
+    .map((item) => item.getAttribute("data-state"));
+}
+
+function lanesWith(
+  outcome: "conflict" | "merged",
+  unmarked: RunMerge["lanes"][number]["unmarked"],
+): RunMerge["lanes"] {
+  return [
+    { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+    {
+      lane: "docs",
+      outcome,
+      paths: unmarked.flatMap(({ names }) => names),
+      hunks: 0,
+      unmarked,
+    },
+  ];
+}
+
+it("makes the choice of a person the active step while a file waits for one, before the review of resolve: always", () => {
+  render(
+    <JoinBlock
+      merge={mergeOf({
+        phase: "held",
+        failure: "choice",
+        lanes: lanesWith("conflict", [{ ...LOGO, names: ["logo.svg"] }]),
+        resolve: { model: "sonnet", effort: "medium", always: true },
+      })}
+    />,
+  );
+
+  expect(stepTexts()).toEqual([
+    "1Checked with git merge-treeapi clean · docs: 1 conflict in logo.svg",
+    "2api merged into the taskno agent: nothing rewritten, costs nothing",
+    "3You choose a version of logo.svglogo.svg waits for your choice",
+    "4An agent reviews the mergeSonnet · medium, from resolve: always",
+    "5Then check runspnpm test, the flow's next step",
+  ]);
+  expect(states()).toEqual(["done", "done", "active", "next", "next"]);
+});
+
+function file(
+  name: string,
+  more: Partial<RunMerge["lanes"][number]["unmarked"][number]>,
+) {
+  return { ...LOGO, path: name, names: [name], ...more };
+}
+
+it("still counts the text an agent resolved beside a file a person chose", () => {
+  const [api, docs] = lanesWith("merged", [
+    file("logo.svg", { chosen: "lane" }),
+  ]);
+  const lanes = [api, docs].filter((lane) => lane !== undefined);
+  render(
+    <JoinBlock
+      merge={mergeOf({
+        lanes: lanes.map((lane) =>
+          lane.lane === "docs"
+            ? { ...lane, paths: ["guide.md", "logo.svg"] }
+            : lane,
+        ),
+      })}
+    />,
+  );
+
+  expect(stepTexts()[0]).toContain("docs: 2 conflicts in guide.md, logo.svg");
+});
+
+it("says which version was kept of each file once the merge is done", () => {
+  render(
+    <JoinBlock
+      merge={mergeOf({
+        lanes: lanesWith("merged", [
+          file("a.svg", { chosen: "lane" }),
+          file("b.svg", { chosen: "before" }),
+          file("c.svg", {
+            chosen: "before",
+            versions: { before: "changed", lane: "changed" },
+          }),
+          file("d.svg", { chosen: "as-is", versions: null, from: null }),
+          file("g.svg", { chosen: "as-is", edited: true }),
+          file("e.svg", {
+            chosen: "before",
+            versions: { before: "changed", lane: "changed" },
+            from: { kind: "task" },
+          }),
+          file("f.svg", {
+            chosen: "before",
+            versions: { before: "changed", lane: "changed" },
+            from: null,
+          }),
+        ]),
+      })}
+    />,
+  );
+
+  expect(stepTexts()[2]).toContain(
+    [
+      "kept a.svg from docs",
+      "deleted b.svg",
+      "kept c.svg from api",
+      "kept d.svg as the merge left it",
+      "kept g.svg as it was in the task",
+      "kept e.svg from the task",
+      "kept f.svg as merged so far",
+    ].join(" · "),
+  );
 });

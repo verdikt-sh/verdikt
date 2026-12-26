@@ -3,13 +3,13 @@ import { useParams, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
 import { useGatherDiagnostics } from "~/features/problem-report/api/problem-report.queries";
-import { focusedElement } from "~/features/problem-report/lib/focused-element";
 import {
   useProblemReportActions,
   useReportOpening,
   useReportStep,
 } from "~/hooks/use-problem-report";
 import { writeClipboard } from "~/lib/clipboard";
+import { focusedElement } from "~/lib/focused-element";
 import { onProblemReportAsk } from "~/lib/host";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notify, notifyFailure } from "~/lib/notify";

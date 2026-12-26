@@ -1,7 +1,10 @@
 import { EventEmitter } from "node:events";
 
 import {
+  keymapOf,
   SHORTCUT_MESSAGE,
+  SHORTCUT_PRESS_MESSAGE,
+  SHORTCUT_RECORDING_MESSAGE,
   TYPING_READY_MESSAGE,
 } from "@repo/sdk/electron-bridge";
 import {
@@ -19,7 +22,9 @@ import { ShortcutBroker } from "./shortcut-broker.js";
 import type { KeyInput } from "./shortcut-matcher.js";
 
 const listen = vi.hoisted(() =>
-  vi.fn<(channel: string, handler: (event: unknown) => void) => void>(),
+  vi.fn<
+    (channel: string, handler: (event: unknown, sent?: unknown) => void) => void
+  >(),
 );
 
 vi.mock("electron", () => ({
@@ -89,6 +94,17 @@ function typingReady(
     ([channel]) => channel === TYPING_READY_MESSAGE,
   )?.[1];
   handler?.({ sender: contents, senderFrame: frame });
+}
+
+function record(
+  contents: FakeContents,
+  recording: unknown,
+  frame: { origin: string } = contents.mainFrame,
+): void {
+  const handler = listen.mock.calls.find(
+    ([channel]) => channel === SHORTCUT_RECORDING_MESSAGE,
+  )?.[1];
+  handler?.({ sender: contents, senderFrame: frame }, recording);
 }
 
 function typeText(contents: FakeContents, text: string): boolean[] {
@@ -326,5 +342,156 @@ describe("ShortcutBroker", () => {
 
     expect(contents.sendInputEvent).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("fires the chord the user gave a shortcut, and lets the one it had through", () => {
+    const contents = attached();
+    broker.follow(
+      keymapOf("darwin", {
+        darwin: {
+          "toggle-sidebar": [
+            {
+              key: "j",
+              code: "KeyJ",
+              match: "key",
+              meta: true,
+              alt: false,
+              shift: false,
+              ctrl: false,
+            },
+          ],
+          "command-menu": [],
+        },
+      }),
+    );
+
+    expect(press(contents, { key: "j", code: "KeyJ", meta: true })).toBe(true);
+    expect(press(contents, TOGGLE_SIDEBAR)).toBe(false);
+    expect(press(contents, COMMAND_MENU)).toBe(false);
+
+    expect(contents.send.mock.calls).toEqual([
+      [SHORTCUT_MESSAGE, { id: "toggle-sidebar", index: 0 }],
+    ]);
+  });
+
+  describe("while the page records a shortcut", () => {
+    const PRESS_K = {
+      key: "k",
+      code: "KeyK",
+      meta: true,
+      alt: false,
+      shift: false,
+      ctrl: false,
+    };
+
+    it("holds back every key and tells the page each press, its modifiers and repeats left out", () => {
+      const contents = attached();
+      record(contents, true);
+
+      expect(press(contents, { key: "Meta", code: "MetaLeft" })).toBe(true);
+      expect(press(contents, COMMAND_MENU)).toBe(true);
+      expect(press(contents, { ...COMMAND_MENU, isAutoRepeat: true })).toBe(
+        true,
+      );
+      expect(press(contents, { ...COMMAND_MENU, type: "keyUp" })).toBe(true);
+      expect(press(contents, { key: "q", code: "KeyQ", meta: true })).toBe(
+        true,
+      );
+      expect(typeText(contents, "a")).toEqual([true, true]);
+
+      expect(contents.send.mock.calls).toEqual([
+        [SHORTCUT_PRESS_MESSAGE, PRESS_K],
+        [SHORTCUT_PRESS_MESSAGE, { ...PRESS_K, key: "q", code: "KeyQ" }],
+        [
+          SHORTCUT_PRESS_MESSAGE,
+          { ...PRESS_K, key: "a", code: "", meta: false },
+        ],
+      ]);
+    });
+
+    it("keeps the repeats and the release of a recorded key once the page has what it wants", () => {
+      const contents = attached();
+      const escape = { key: "Escape", code: "Escape" };
+      record(contents, true);
+      press(contents, escape);
+      record(contents, false);
+
+      expect(press(contents, { ...escape, isAutoRepeat: true })).toBe(true);
+      expect(press(contents, { ...escape, type: "keyUp" })).toBe(true);
+      expect(press(contents, escape)).toBe(false);
+      expect(press(contents, COMMAND_MENU)).toBe(true);
+      expect(contents.send).toHaveBeenLastCalledWith(SHORTCUT_MESSAGE, {
+        id: "command-menu",
+        index: 0,
+      });
+    });
+
+    it("lets Tab leave, in both directions, which ends the recording", () => {
+      const contents = attached();
+      for (const shift of [false, true]) {
+        contents.send.mockClear();
+        record(contents, true);
+
+        expect(press(contents, { key: "Tab", code: "Tab", shift })).toBe(false);
+
+        expect(contents.send.mock.calls).toEqual([
+          [SHORTCUT_PRESS_MESSAGE, null],
+        ]);
+        expect(typeText(contents, "a")).toEqual([false, false]);
+      }
+    });
+
+    it("records ⌃Tab as a chord", () => {
+      const contents = attached();
+      record(contents, true);
+
+      expect(press(contents, { key: "Tab", code: "Tab", control: true })).toBe(
+        true,
+      );
+      expect(contents.send).toHaveBeenCalledExactlyOnceWith(
+        SHORTCUT_PRESS_MESSAGE,
+        { ...PRESS_K, key: "Tab", code: "Tab", meta: false, ctrl: true },
+      );
+    });
+
+    it("ends, and tells the page, when the window loses the focus", () => {
+      const contents = attached();
+      record(contents, true);
+
+      contents.emit("blur");
+      contents.emit("blur");
+
+      expect(contents.send.mock.calls).toEqual([
+        [SHORTCUT_PRESS_MESSAGE, null],
+      ]);
+      expect(typeText(contents, "a")).toEqual([false, false]);
+    });
+
+    it.each(["did-navigate", "render-process-gone", "destroyed"])(
+      "ends on %s",
+      (gone) => {
+        const contents = attached();
+        record(contents, true);
+
+        contents.emit(gone);
+
+        expect(typeText(contents, "a")).toEqual([false, false]);
+      },
+    );
+
+    it("starts from the page alone, never from a subframe or another origin, and only in its window", () => {
+      const contents = attached();
+      const other = attached();
+
+      record(contents, true, { origin: ORIGIN });
+      record(contents, true, { origin: "https://evil.example" });
+      record(contents, "yes");
+      expect(typeText(contents, "a")).toEqual([false, false]);
+      expect(warn).toHaveBeenCalledTimes(2);
+
+      record(contents, true);
+      expect(typeText(other, "a")).toEqual([false, false]);
+      expect(typeText(contents, "a")).toEqual([true, true]);
+    });
   });
 });

@@ -49,6 +49,7 @@ type SessionComposerProps = {
   standalone: boolean;
   repo: Pick<Repo, "id"> | null;
   flowTaskId: string | null;
+  newWorktree: boolean;
   repositoryMenu?: React.ReactNode;
   onRepositoryMissing?: (() => void) | null;
   note: React.ReactNode;
@@ -63,6 +64,7 @@ export function SessionComposer({
   standalone,
   repo,
   flowTaskId,
+  newWorktree,
   repositoryMenu,
   onRepositoryMissing = null,
   note,
@@ -75,9 +77,10 @@ export function SessionComposer({
   const choose = useSavePreference(notifySaveRefused);
   const prompt = useSessionDraft(taskId);
   const draft = useSessionDraftActions();
-  const skills = useSkills(repo?.id ?? null);
-  const flows = useFlows(repo?.id ?? null);
-  const version = useFlowVersion(prompt, flows.flows);
+  const start = { startRef: null, taskId: flowTaskId };
+  const skills = useSkills(repo?.id ?? null, start);
+  const flows = useFlows(repo?.id ?? null, start);
+  const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
   const choice = startChoiceOf(
@@ -101,14 +104,15 @@ export function SessionComposer({
     };
     arrive({
       at: { taskId, sessionId },
-      flow:
-        repo !== null && mayStartAFlow(prompt, flows)
+      flowWaitsOn: "this-page",
+      asks:
+        repo !== null && (newWorktree || mayStartAFlow(prompt, flows))
           ? {
               repoId: repo.id,
               prompt,
               inputs: null,
               from: version.from,
-              taskId: flowTaskId,
+              ...start,
               ...started,
             }
           : null,
@@ -125,13 +129,12 @@ export function SessionComposer({
         restore: () => {
           draft.restore(taskId, prompt);
         },
-        back: () => {
-          void navigate({
+        back: () =>
+          navigate({
             to: "/tasks/$taskId/new-session",
             params: { taskId },
             replace: true,
-          });
-        },
+          }),
       },
     });
   };

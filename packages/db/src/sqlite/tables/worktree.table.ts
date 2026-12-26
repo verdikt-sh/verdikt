@@ -19,6 +19,8 @@ export interface WorktreeTable {
   failure: string | null;
   created_at: Date;
   updated_at: Date;
+  start_ref: string | null;
+  launch_note: string | null;
 }
 
 export const WORKTREE_COLUMNS = {
@@ -32,4 +34,6 @@ export const WORKTREE_COLUMNS = {
   failure: { kind: "text", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
+  start_ref: { kind: "text", nullable: true, optional: true },
+  launch_note: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<WorktreeTable>;

@@ -48,4 +48,33 @@ describe("setPreferenceInputSchema", () => {
         .success,
     ).toBe(false);
   });
+
+  it("takes the shortcuts the user changed, for each platform, and refuses a malformed chord", () => {
+    const chord = {
+      key: "j",
+      code: "KeyJ",
+      match: "key",
+      meta: true,
+      alt: false,
+      shift: false,
+      ctrl: false,
+    };
+    const input = {
+      name: "shortcuts",
+      value: { darwin: { "command-menu": [chord], find: [] } },
+    };
+
+    expect(setPreferenceInputSchema.parse(input)).toEqual(input);
+    for (const value of [
+      { win32: {} },
+      { darwin: { find: [{ ...chord, code: "" }] } },
+      { darwin: { find: [{ ...chord, extra: 1 }] } },
+      { darwin: { find: chord } },
+    ]) {
+      expect(
+        setPreferenceInputSchema.safeParse({ name: "shortcuts", value })
+          .success,
+      ).toBe(false);
+    }
+  });
 });

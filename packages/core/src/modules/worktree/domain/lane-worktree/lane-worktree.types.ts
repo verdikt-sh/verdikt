@@ -25,6 +25,12 @@ export interface LanePlace extends LaneStep {
   path: string;
 }
 
+export interface LanesCleared {
+  taskId: string;
+  runIds: readonly string[];
+  repoRoot: string;
+}
+
 export type RunIsOver = (runId: string) => Promise<boolean>;
 
 export type LaneTeardown = (lane: LanePlace) => Promise<void>;

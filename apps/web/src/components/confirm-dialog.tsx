@@ -19,10 +19,18 @@ export type ConfirmFocus = {
   moveOn: () => void;
 };
 
+type ConfirmVariant = "default" | "destructive";
+
+const HINT_TONES = {
+  default: "on-primary",
+  destructive: "on-destructive",
+} as const;
+
 type ConfirmDialogProps = {
   title: string;
   description: string;
   confirmLabel: string;
+  variant?: ConfirmVariant;
   focus: ConfirmFocus;
   children?: ReactNode;
   onClose: () => void;
@@ -33,6 +41,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  variant = "destructive",
   focus,
   children,
   onClose,
@@ -81,11 +90,11 @@ export function ConfirmDialog({
               Cancel
             </Button>
           </DialogClose>
-          <Button variant="destructive" size="sm" onClick={confirm}>
+          <Button variant={variant} size="sm" onClick={confirm}>
             {confirmLabel}
             <ShortcutHint
               id="confirm"
-              tone="on-destructive"
+              tone={HINT_TONES[variant]}
               className="ml-0.5"
             />
           </Button>

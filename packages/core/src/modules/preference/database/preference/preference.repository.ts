@@ -42,13 +42,29 @@ export class PreferenceRepository implements PreferenceRepositoryPort {
   public async save(
     preferences: PreferenceAggregate | readonly PreferenceAggregate[],
   ): Promise<void> {
-    const rows = (
-      preferences instanceof PreferenceAggregate ? [preferences] : preferences
-    ).map((preference) => this.#mapper.toPersistence(preference));
-    if (rows.length === 0) {
+    const saved =
+      preferences instanceof PreferenceAggregate ? [preferences] : preferences;
+    const defaults = saved.filter((preference) => preference.isDefault());
+    const rows = saved
+      .filter((preference) => !preference.isDefault())
+      .map((preference) => this.#mapper.toPersistence(preference));
+    if (saved.length === 0) {
       return;
     }
     await this.db.transaction().execute(async (trx) => {
+      if (defaults.length > 0) {
+        await trx
+          .deleteFrom("preference")
+          .where(
+            "name",
+            "in",
+            defaults.map(({ name }) => name),
+          )
+          .execute();
+      }
+      if (rows.length === 0) {
+        return;
+      }
       await trx
         .insertInto("preference")
         .values(rows)

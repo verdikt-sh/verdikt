@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { renderAt } from "~/__tests__/render-at";
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 import { orpc } from "~/lib/host";
@@ -77,53 +78,29 @@ function openOrganization(): QueryClient {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <OrganizationContainer upload={null} setUp={<p>Set up slot</p>} />
-    </QueryClientProvider>,
-  );
+  renderAt({
+    path: "/settings/organization",
+    queryClient,
+    screen: <OrganizationContainer upload={null} />,
+  });
   return queryClient;
 }
 
-it("says this device holds the only copy, above the Connect form", async () => {
+it("offers to sign in, then to use a link, then says this device holds the only copy", async () => {
   openOrganization();
 
-  const notice = await screen.findByRole("note", {
-    name: "The only copy of your work is on this device.",
-  });
+  await screen.findByRole("region", { name: "Sign in" });
   expect(
-    notice.compareDocumentPosition(
-      screen.getByRole("heading", { name: "Connect with an existing account" }),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-});
-
-it("offers to set up a new organization below the Connect form", async () => {
-  openOrganization();
-
-  const connect = await screen.findByRole("heading", {
-    name: "Connect with an existing account",
-  });
-  expect(
-    connect.compareDocumentPosition(screen.getByText("Set up slot")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-});
-
-it("announces nothing of what is on this device, since connecting shares no Personal task", async () => {
-  openOrganization();
-
-  expect(
-    await screen.findByRole("heading", {
-      name: "Connect with an existing account",
-    }),
-  ).toBeInTheDocument();
-  expect(screen.getByRole("note")).toHaveAccessibleName(
-    "The only copy of your work is on this device.",
+    screen
+      .getAllByRole("heading", { level: 2 })
+      .map(({ textContent }) => textContent),
+  ).toEqual(["Sign in", "Use a link", "Until then"]);
+  expect(screen.getByRole("region", { name: "Until then" })).toHaveTextContent(
+    "The only copy of your work is on this device",
   );
 });
 
-it("exports a copy from the notice, then shows it in Finder from the toast", async () => {
+it("exports a copy, then shows it in Finder from the toast", async () => {
   const name = "verdikt-export-2026-11-13.zip";
   const written = Promise.withResolvers<unknown>();
   host.run.mockReturnValue(written.promise);
@@ -162,7 +139,7 @@ it("says an export failed by its code", async () => {
   expect(notifyWithAction).not.toHaveBeenCalled();
 });
 
-it("in Personal, lists the organizations above the Connect form and opens one in place", async () => {
+it("in Personal, lists the organizations above the sign-in form and opens one in place", async () => {
   host.get.mockResolvedValue(
     serverWith(
       {

@@ -64,7 +64,7 @@ async function openSettings(app: ElectronApplication, page: Page) {
   await expect(page).toHaveURL(/\/settings\//u);
 }
 
-test("a relaunch opens straight on the task view of the task looked at last, and leaving Settings goes back to the task looked at last", async () => {
+test("a relaunch opens straight on the task view of the task looked at last, and leaving Settings goes back to the task it was opened from", async () => {
   const userData = test.info().outputPath("user-data");
   const looked = await withApp(userData, async (app) => {
     const page = await app.firstWindow();

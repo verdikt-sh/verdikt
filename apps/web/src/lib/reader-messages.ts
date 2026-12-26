@@ -19,8 +19,7 @@ export type ReaderCode =
   | "READER.DIAGRAM_EMPTY"
   | "READER.DIAGRAM_UNKNOWN_TYPE"
   | "READER.VARIANT_NOT_READ"
-  | "READER.VARIANT_GONE"
-  | "READER.VARIANT_BINARY";
+  | "READER.VARIANT_GONE";
 
 export const READER_MESSAGES = {
   "READER.TOO_LARGE": {
@@ -66,9 +65,6 @@ export const READER_MESSAGES = {
   "READER.VARIANT_GONE": {
     text: "{file} has nothing left to show",
     detail: "Its changes and its artifacts are no longer in the worktree.",
-  },
-  "READER.VARIANT_BINARY": {
-    text: "{file} is a binary file: no line to show.",
   },
 } as const satisfies Record<
   ReaderCode,

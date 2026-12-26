@@ -1,7 +1,8 @@
 import { Query } from "@nestjs/cqrs";
+import type { StartRefAsk } from "@repo/core/modules/repo/repo.service";
 import type { ListSkillsResponseDto } from "@repo/core/modules/skill/queries/list-skills/list-skills.response.dto";
 
-export interface ListSkillsProps {
+export interface ListSkillsProps extends StartRefAsk {
   repoId: string;
 }
 

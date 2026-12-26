@@ -36,6 +36,17 @@ vi.mock("~/lib/host", async () => {
     repo: { list: () => host.pending(), add: () => host.pending() },
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
+    flow: {
+      prepare: () =>
+        Promise.resolve({
+          flow: null,
+          refused: null,
+          missing: [],
+          secrets: [],
+          signIns: [],
+          questions: [],
+        }),
+    },
     claudeCode: { find: () => host.pending(), models: () => host.pending() },
   };
   return fakeHost(client as never);
@@ -46,9 +57,12 @@ const REPO = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "claude-opus-4-1",
@@ -64,6 +78,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 const OPUS: ClaudeModel = {
@@ -97,7 +112,10 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
   });
   queryClient.setQueryData(repoListQuery().queryKey, { repos: [REPO] });
   queryClient.setQueryData(preferencesQuery().queryKey, PREFERENCES);
-  queryClient.setQueryData(skillListQuery(REPO.id).queryKey, { skills: [] });
+  queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
+    skills: [],
+    outranked: [],
+  });
   queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
   queryClient.setQueryData(taskListQuery().queryKey, {
