@@ -187,6 +187,31 @@ it.each([
   },
 );
 
+it.each([
+  ["a deletion and a change", LOGO, ["Delete the file", "Keep design"]],
+  [
+    "a file changed by hand",
+    { ...LOGO, edited: true },
+    ["Keep the file as it is", "Delete the file", "Keep design"],
+  ],
+] satisfies [string, UnmarkedConflict, string[]][])(
+  "puts no version forward for %s: they all look the same, and none has the focus",
+  (_, conflict, versions) => {
+    render(banner(heldOn([conflict])));
+
+    for (const name of versions) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      );
+    }
+    expect(
+      screen.getByRole("button", { name: "Leave design out" }),
+    ).toHaveAttribute("data-variant", "ghost");
+    expect(document.body).toHaveFocus();
+  },
+);
+
 it("lists the files that still wait one by one, each with its own versions, chosen from the keyboard", async () => {
   host.chooseVersion.mockResolvedValue({ outcome: "chosen" });
   const user = userEvent.setup();

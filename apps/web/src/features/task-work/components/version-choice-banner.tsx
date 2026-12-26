@@ -119,6 +119,7 @@ function FileChoice({
       actions={[
         ...versionOffers(lane, conflict).map(({ version, label }) => ({
           label,
+          outlined: true,
           busy: choosing === version,
           disabled: choosing !== null,
           onClick: () => {
