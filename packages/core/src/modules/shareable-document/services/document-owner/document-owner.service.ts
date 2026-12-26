@@ -11,6 +11,8 @@ import {
   type DocumentWriter,
 } from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import type { DocumentAggregate } from "@repo/core/modules/shareable-document/domain/document/document.aggregate";
+import type { DocumentSaveArgs } from "@repo/core/modules/shareable-document/domain/document/document.types";
+import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
 const OWNERS = "owners";
@@ -19,6 +21,13 @@ export interface DocumentScanWrites {
   taskId: string;
   documents: readonly DocumentAggregate[];
   uploading: string | null;
+}
+
+export interface TaskDocumentsReturn {
+  taskId: string;
+  from: DocumentWriter;
+  to: DocumentWriter;
+  withdraw: (documents: readonly DocumentSaveArgs[]) => Promise<void>;
 }
 
 @Injectable()
@@ -31,6 +40,7 @@ export class DocumentOwnerService {
     private readonly tasks: TaskService,
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
+    private readonly outbox: DocumentOutboxService,
   ) {}
 
   public async of(taskId: string): Promise<WriteIdentity> {
@@ -64,6 +74,21 @@ export class DocumentOwnerService {
       await this.documents.followTasks(
         owners.filter(({ taskId }) => asked.has(taskId)),
       );
+    });
+  }
+
+  public returnTask({
+    taskId,
+    from,
+    to,
+    withdraw,
+  }: TaskDocumentsReturn): Promise<void> {
+    return this.turns.run(OWNERS, async () => {
+      await withdraw([
+        ...(await this.outbox.ofTasks(from, [taskId])),
+        ...(await this.outbox.ofTasks(to, [taskId])),
+      ]);
+      await this.documents.followTasks([{ taskId, ...to }]);
     });
   }
 

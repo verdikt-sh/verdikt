@@ -31,6 +31,12 @@ export interface TaskWriter extends CommentWriter {
   taskId: string;
 }
 
+export interface TaskCommentsReturn {
+  taskId: string;
+  orgId: string;
+  to: CommentWriter;
+}
+
 export interface DocumentMove {
   taskId: string;
   from: string;
@@ -51,6 +57,7 @@ export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThrea
   applyRemote(pulled: PulledCommentThreads): Promise<void>;
   forgetMemberTasks(taskIds: readonly string[]): Promise<void>;
   followTasks(tasks: readonly TaskWriter[]): Promise<void>;
+  returnTask(input: TaskCommentsReturn): Promise<void>;
   moveDocument(move: DocumentMove): Promise<void>;
   leaveOrganisation(orgId: string, to: CommentWriter): Promise<void>;
 }

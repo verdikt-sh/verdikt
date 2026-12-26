@@ -17,6 +17,8 @@ import {
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import { StorageSeqPulledEvent } from "@repo/core/modules/sync/domain/sync-organisation/storage-seq-pulled.event";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
+import { SyncReturnService } from "@repo/core/modules/sync/services/sync-return/sync-return.service";
+import { SyncReturnedTaskService } from "@repo/core/modules/sync/services/sync-returned-task/sync-returned-task.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
@@ -30,6 +32,10 @@ function rowsOf(
   table: SyncTable,
 ): SyncChange["row"][] {
   return from.filter((change) => change.table === table).map(({ row }) => row);
+}
+
+function isDeleted(row: SyncChange["row"]): boolean {
+  return typeof row.deletedAt === "string";
 }
 
 export interface SyncPullRun {
@@ -56,6 +62,8 @@ export class SyncPullService {
     private readonly clock: ClockService,
     private readonly statuses: SyncStatusService,
     private readonly events: EventBus,
+    private readonly returns: SyncReturnService,
+    private readonly returned: SyncReturnedTaskService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -141,13 +149,7 @@ export class SyncPullService {
         ),
       ),
     });
-    const owners = await this.tasks.owners();
-    const mineAnywhere = new Set(owners.map(({ taskId }) => taskId));
-    const here = new Set(
-      owners
-        .filter(({ orgId }) => orgId === identity.orgId)
-        .map(({ taskId }) => taskId),
-    );
+    const { here } = await this.myTasks(identity.orgId);
     const flowConversations = new Set(
       (await this.tasks.flowConversationOwners()).map(({ taskId }) => taskId),
     );
@@ -163,7 +165,13 @@ export class SyncPullService {
       }
       return true;
     });
-    await this.tasks.applyRemote({ orgId: identity.orgId, rows: tasks });
+    for (const { id } of tasks.filter(isDeleted)) {
+      await this.returns.followWithdrawal(String(id), identity.orgId);
+    }
+    await this.tasks.applyRemote({
+      orgId: identity.orgId,
+      rows: tasks.filter((row) => !isDeleted(row)),
+    });
     const applied = await this.team.applyRemote({
       orgId: identity.orgId,
       tasks: rowsOf(theirs, "task"),
@@ -185,10 +193,16 @@ export class SyncPullService {
         .filter(({ table }) => table === "comment")
         .map(({ seq, row }) => ({ seq, row })),
       places: async (taskIds) => {
-        const team = await this.team.placed(identity.orgId, taskIds);
+        const [team, tasksNow, returned] = await Promise.all([
+          this.team.placed(identity.orgId, taskIds),
+          this.myTasks(identity.orgId),
+          this.returned.idsOf(identity.orgId),
+        ]);
         return {
           shared: new Set(
-            taskIds.filter((id) => here.has(id) || team.mirrored.has(id)),
+            taskIds.filter(
+              (id) => tasksNow.here.has(id) || team.mirrored.has(id),
+            ),
           ),
           away: new Set(
             taskIds.filter(
@@ -196,8 +210,13 @@ export class SyncPullService {
             ),
           ),
           flowConversations,
-          mine: new Set(taskIds.filter((id) => here.has(id))),
-          mineAnywhere: new Set(taskIds.filter((id) => mineAnywhere.has(id))),
+          mine: new Set(taskIds.filter((id) => tasksNow.here.has(id))),
+          mineAnywhere: new Set(
+            taskIds.filter((id) => tasksNow.anywhere.has(id)),
+          ),
+          returned: new Set(
+            taskIds.filter((id) => returned.has(id) && !tasksNow.here.has(id)),
+          ),
         };
       },
     });
@@ -213,5 +232,19 @@ export class SyncPullService {
       this.statuses.notePulled();
     }
     return applied.replay;
+  }
+
+  private async myTasks(
+    orgId: string,
+  ): Promise<Record<"here" | "anywhere", ReadonlySet<string>>> {
+    const owners = await this.tasks.owners();
+    return {
+      here: new Set(
+        owners
+          .filter((task) => task.orgId === orgId)
+          .map(({ taskId }) => taskId),
+      ),
+      anywhere: new Set(owners.map(({ taskId }) => taskId)),
+    };
   }
 }

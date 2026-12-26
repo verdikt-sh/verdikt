@@ -1,23 +1,30 @@
 import { Injectable } from "@nestjs/common";
 import {
   syncOutboxNamed,
-  type SyncRow,
   type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { CommentService } from "@repo/core/modules/comment/comment.service";
+import {
+  type CommentRowsOfTasks,
+  CommentService,
+} from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
-import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
+import {
+  type DocumentSaveArgs,
+  ShareableDocumentService,
+} from "@repo/core/modules/shareable-document/shareable-document.service";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
-import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
+import {
+  SyncWithdrawalOutboxService,
+  type WithdrawnRows,
+} from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   SYNC_MUTATION_NAMES,
   type CommentThreadSaveArgs,
-  type SyncMutationName,
   type TaskActivitySaveArgs,
 } from "@repo/server-contract/sync.contract";
 
@@ -95,63 +102,105 @@ export class SyncWithdrawalService {
     }
   }
 
+  public async withdrawTasks(
+    writer: SyncWriter,
+    {
+      taskIds,
+      writtenAs,
+    }: { taskIds: readonly string[]; writtenAs: SyncWriter },
+  ): Promise<void> {
+    const at = this.clock.now().toISOString();
+    const tasks = await this.tasks.rowsOfTasks(writtenAs, taskIds);
+    await this.keep(writer, {
+      name: SYNC_MUTATION_NAMES.TASK_SAVE,
+      rows: tasks.map((task) => ({
+        ...task,
+        title: WITHDRAWN_TEXT,
+        repoName: WITHDRAWN_TEXT,
+        repoRemote: null,
+        branch: null,
+      })),
+    });
+    await this.keep(writer, {
+      name: SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
+      rows: taskIds.map((id) => activityOf(id, at)),
+    });
+  }
+
+  public async withdrawComments(
+    writer: SyncWriter,
+    { threads, comments, resolutionIds }: CommentRowsOfTasks,
+  ): Promise<void> {
+    await syncOutboxNamed(
+      this.outboxes.all(),
+      SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
+    ).drop(writer, resolutionIds);
+    await this.keep(writer, {
+      name: SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
+      rows: threads.map((thread) => ({
+        ...thread,
+        path: WITHDRAWN_THREAD_PATH,
+        anchor: WITHDRAWN_ANCHOR,
+      })),
+    });
+    await this.keep(writer, {
+      name: SYNC_MUTATION_NAMES.COMMENT_SAVE,
+      rows: comments.map((comment) => ({ ...comment, body: "" })),
+    });
+  }
+
+  public withdrawDocuments(
+    writer: SyncWriter,
+    documents: readonly DocumentSaveArgs[],
+  ): Promise<void> {
+    return this.keep(writer, {
+      name: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+      rows: documents.map((document) => ({
+        ...document,
+        path: WITHDRAWN_TEXT,
+      })),
+    });
+  }
+
+  public cancelDocuments(
+    writer: SyncWriter,
+    documents: readonly DocumentSaveArgs[],
+  ): Promise<void> {
+    return this.withdrawals.remove(writer, {
+      name: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
+      ids: documents.map(({ id }) => id),
+    });
+  }
+
   private async withdraw(
     writer: SyncWriter,
     taskIds: readonly string[],
   ): Promise<void> {
+    await this.withdrawTasks(writer, { taskIds, writtenAs: writer });
+    await this.withdrawComments(
+      writer,
+      await this.comments.rowsOfTasks(writer, taskIds),
+    );
+    await this.withdrawDocuments(
+      writer,
+      await this.documents.rowsOfTasks(writer, taskIds),
+    );
+  }
+
+  private async keep(
+    writer: SyncWriter,
+    { name, rows }: Omit<WithdrawnRows, "at">,
+  ): Promise<void> {
     const at = this.clock.now();
     const deletedAt = at.toISOString();
-    const outboxes = this.outboxes.all();
-    const { threads, comments, resolutionIds } =
-      await this.comments.rowsOfTasks(writer, taskIds);
-    await syncOutboxNamed(
-      outboxes,
-      SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE,
-    ).drop(writer, resolutionIds);
-    const tasks = await this.tasks.rowsOfTasks(writer, taskIds);
-    const documents = await this.documents.rowsOfTasks(writer, taskIds);
-    const withdrawn: readonly [SyncMutationName, readonly SyncRow[]][] = [
-      [
-        SYNC_MUTATION_NAMES.TASK_SAVE,
-        tasks.map((task) => ({
-          ...task,
-          title: WITHDRAWN_TEXT,
-          repoName: WITHDRAWN_TEXT,
-          repoRemote: null,
-          branch: null,
-        })),
-      ],
-      [
-        SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE,
-        threads.map((thread) => ({
-          ...thread,
-          path: WITHDRAWN_THREAD_PATH,
-          anchor: WITHDRAWN_ANCHOR,
-        })),
-      ],
-      [
-        SYNC_MUTATION_NAMES.COMMENT_SAVE,
-        comments.map((comment) => ({ ...comment, body: "" })),
-      ],
-      [
-        SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
-        documents.map((document) => ({ ...document, path: WITHDRAWN_TEXT })),
-      ],
-      [
-        SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
-        taskIds.map((id) => activityOf(id, deletedAt)),
-      ],
-    ];
-    for (const [name, rows] of withdrawn) {
-      await syncOutboxNamed(outboxes, name).drop(
-        writer,
-        rows.map(({ id }) => id),
-      );
-      await this.withdrawals.keep(writer, {
-        name,
-        rows: rows.map((row) => ({ ...row, updatedAt: deletedAt, deletedAt })),
-        at,
-      });
-    }
+    await syncOutboxNamed(this.outboxes.all(), name).drop(
+      writer,
+      rows.map(({ id }) => id),
+    );
+    await this.withdrawals.keep(writer, {
+      name,
+      rows: rows.map((row) => ({ ...row, updatedAt: deletedAt, deletedAt })),
+      at,
+    });
   }
 }

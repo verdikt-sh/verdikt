@@ -15,10 +15,14 @@ import type {
   NotShared,
 } from "@repo/core/modules/shareable-document/domain/document/document.types";
 import { DocumentFactsService } from "@repo/core/modules/shareable-document/services/document-facts/document-facts.service";
-import { DocumentOwnerService } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
+import {
+  DocumentOwnerService,
+  type TaskDocumentsReturn,
+} from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
 import { DocumentScanService } from "@repo/core/modules/shareable-document/services/document-scan/document-scan.service";
 import { DocumentSharingService } from "@repo/core/modules/shareable-document/services/document-sharing/document-sharing.service";
 import {
+  type DocumentPlace,
   type DocumentSourceFile,
   DocumentSourceService,
 } from "@repo/core/modules/shareable-document/services/document-source/document-source.service";
@@ -63,6 +67,23 @@ export class ShareableDocumentService {
 
   public followTasks(tasks: readonly TaskWriter[]): Promise<void> {
     return this.owners.followTasks(tasks.map(({ taskId }) => taskId));
+  }
+
+  public returnTask(input: TaskDocumentsReturn): Promise<void> {
+    return this.owners.returnTask(input);
+  }
+
+  public async placeOf(
+    taskId: string,
+    writers: readonly DocumentWriter[],
+  ): Promise<DocumentPlace> {
+    const rows = await Promise.all(
+      writers.map((writer) => this.syncs.ofTasks(writer, [taskId])),
+    );
+    return this.source.placeOf(
+      taskId,
+      rows.flat().filter(({ deletedAt }) => deletedAt === null),
+    );
   }
 
   public followMove(taskId: string): Promise<void> {
