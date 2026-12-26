@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0265 — The user can change each shortcut, and the main process follows the keymap
+# 0266 — The user can change each shortcut, and the main process follows the keymap
 
 Amends [ADR-0024](0024-fixed-shortcuts-are-decided-in-the-main-process.md): the main process still decides every chord, but a chord is no longer fixed. Amends [ADR-0075](0075-a-fixed-shortcut-that-replaces-a-menu-role-moves-that-roles-accelerator.md) and [ADR-0148](0148-on-linux-a-shortcut-is-ctrl-and-ctrl-shift-where-the-terminal-needs-ctrl.md) on when Close Window moves.
 

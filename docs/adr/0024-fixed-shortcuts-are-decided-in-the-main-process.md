@@ -20,4 +20,4 @@ We accept two known limits: under Dvorak, ⌥⌘B follows the QWERTY position of
 
 [ADR-0146](0146-the-main-process-holds-the-keys-typed-after-a-shortcut-that-opens-a-field.md) holds the keys typed after a shortcut that opens a field, such as ⌘K, until the page can take them.
 
-[ADR-0265](0265-the-user-can-change-each-shortcut-and-the-main-process-follows-the-keymap.md) lets the user change most of these chords: the registry then holds the defaults, and the main process follows the user's.
+[ADR-0266](0266-the-user-can-change-each-shortcut-and-the-main-process-follows-the-keymap.md) lets the user change most of these chords: the registry then holds the defaults, and the main process follows the user's.
