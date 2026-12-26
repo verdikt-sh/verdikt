@@ -1,9 +1,28 @@
 import { ReadPutBackCommand } from "@repo/core/modules/checkpoint/commands/read-put-back/read-put-back.command";
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
+import { CountRunCodesQuery } from "@repo/core/modules/flow/queries/count-run-codes/count-run-codes.query";
+import type { CountRunCodesResponseDto } from "@repo/core/modules/flow/queries/count-run-codes/count-run-codes.response.dto";
+import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.query";
+import type { GetRunCodeFileResponseDto } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.response.dto";
+import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
+import type { GetRunCodeResponseDto } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.response.dto";
+import { ListRunCodesQuery } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query";
+import type { ListRunCodesResponseDto } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.response.dto";
+import {
+  CHANGE_LETTERS,
+  toDiffLine,
+} from "@repo/host/rpc/mappers/file-diff.mapper";
 import type {
   PutBackInput,
   PutBackRead,
   PutBackSeen,
+  RunCodeCountsRead,
+  RunCodeFileDiffRead,
+  RunCodeFileInput,
+  RunCodeInput,
+  RunCodeRead,
+  RunCodesInput,
+  RunCodesRead,
 } from "@repo/sdk/checkpoint";
 
 export function toGetPutBackQuery(input: PutBackInput): GetPutBackQuery {
@@ -20,4 +39,94 @@ export function toReadPutBackCommand(input: PutBackInput): ReadPutBackCommand {
 
 export function toPutBackSeen(_seen: void): PutBackSeen {
   return { seen: true };
+}
+
+export function toListRunCodesQuery(input: RunCodesInput): ListRunCodesQuery {
+  return new ListRunCodesQuery({ taskId: input.taskId });
+}
+
+export function toRunCodes(runs: ListRunCodesResponseDto): RunCodesRead {
+  if (runs === null) return null;
+  return {
+    runs: runs.map((run) => ({
+      runId: run.runId,
+      branch: run.branch,
+      source: run.source,
+    })),
+  };
+}
+
+export function toCountRunCodesQuery(input: RunCodesInput): CountRunCodesQuery {
+  return new CountRunCodesQuery({ taskId: input.taskId });
+}
+
+export function toRunCodeCounts(
+  runs: CountRunCodesResponseDto,
+): RunCodeCountsRead {
+  return {
+    runs: runs.map((run) => ({
+      runId: run.runId,
+      files: run.files,
+      added: run.added,
+      removed: run.removed,
+      uncommitted: run.uncommitted,
+      documents: run.documents,
+    })),
+  };
+}
+
+export function toGetRunCodeQuery(input: RunCodeInput): GetRunCodeQuery {
+  return new GetRunCodeQuery({
+    taskId: input.taskId,
+    runId: input.runId,
+    against: input.against,
+  });
+}
+
+export function toRunCode(code: GetRunCodeResponseDto): RunCodeRead {
+  if (code === null) return null;
+  return {
+    from: code.from,
+    to: code.to,
+    files: code.files.map((file) => ({
+      path: file.path,
+      change: CHANGE_LETTERS[file.change],
+      added: file.added,
+      removed: file.removed,
+      committed: file.committed,
+    })),
+    documents: code.documents.map((document) => ({
+      name: document.name,
+      path: document.path,
+      onDisk: document.onDisk,
+    })),
+  };
+}
+
+export function toGetRunCodeFileQuery(
+  input: RunCodeFileInput,
+): GetRunCodeFileQuery {
+  return new GetRunCodeFileQuery({
+    taskId: input.taskId,
+    from: input.from,
+    to: input.to,
+    path: input.path,
+  });
+}
+
+export function toRunCodeFileDiff(
+  file: GetRunCodeFileResponseDto,
+): RunCodeFileDiffRead {
+  if (file === null) return null;
+  return {
+    kind: file.kind,
+    diff:
+      file.diff === null
+        ? null
+        : {
+            added: file.diff.added,
+            removed: file.diff.removed,
+            lines: file.diff.lines.map(toDiffLine),
+          },
+  };
 }

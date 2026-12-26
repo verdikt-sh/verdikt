@@ -24,7 +24,11 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import type { FlowAgainFrom } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { CountRunCodesQuery } from "@repo/core/modules/flow/queries/count-run-codes/count-run-codes.query";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.query";
+import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
+import { ListRunCodesQuery } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -285,6 +289,51 @@ describe("the code of a flow run, on this device's git and disk", () => {
       { taskId: TASK_ID, runKey: "r1", branch },
       { taskId: TASK_ID, runKey: "r2", branch: `${branch}-run-2` },
     ]);
+  });
+
+  it("answers the code of each run by the id of the run, and the lines two runs do not share", async () => {
+    const first = await shipped();
+    const branch = branchNow();
+    await put(root, { [SHIP]: CHANGED });
+    await again(first);
+    await put(root, { "app.ts": "coded otherwise\n" });
+    const second = await runOf("r2");
+    const { queries } = bed;
+
+    await expect(
+      queries.execute(new ListRunCodesQuery({ taskId: TASK_ID })),
+    ).resolves.toEqual([
+      { runId: first.id, branch, source: "checkpoint" },
+      { runId: second.id, branch: `${branch}-run-2`, source: "worktree" },
+    ]);
+    await expect(
+      queries.execute(new CountRunCodesQuery({ taskId: TASK_ID })),
+    ).resolves.toEqual([
+      expect.objectContaining({ runId: first.id, files: 4 }),
+      expect.objectContaining({ runId: second.id, files: 3 }),
+    ]);
+    const asked = { taskId: TASK_ID, runId: second.id, against: first.id };
+    const code = await queries.execute(new GetRunCodeQuery(asked));
+    expect(code?.files.map(({ path }) => path)).toEqual(["app.ts", "code.ts"]);
+    const { from = "", to = "" } = code ?? {};
+    await expect(
+      queries.execute(
+        new GetRunCodeFileQuery({ taskId: TASK_ID, from, to, path: "app.ts" }),
+      ),
+    ).resolves.toEqual({
+      kind: "lines",
+      diff: {
+        added: 1,
+        removed: 1,
+        lines: [
+          { change: "removed", before: 1, after: null, text: "coded" },
+          { change: "added", before: null, after: 1, text: "coded otherwise" },
+        ],
+      },
+    });
+    await expect(
+      queries.execute(new GetRunCodeQuery({ ...asked, against: "gone" })),
+    ).resolves.toBeNull();
   });
 
   it("takes a modified skill of the project along, not committed", async () => {

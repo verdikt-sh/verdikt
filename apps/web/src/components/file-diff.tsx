@@ -6,7 +6,16 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
-import { messageOf } from "~/lib/messages";
+import { type MessageCode, messageOf } from "~/lib/messages";
+
+export type UnshownFile = "binary" | "large" | "no-content" | "not-read";
+
+const UNSHOWN = {
+  binary: "FILE.BINARY",
+  large: "FILE.TOO_LARGE_TO_COMPARE",
+  "no-content": "FILE.NO_CONTENT",
+  "not-read": "FILE.NOT_READ",
+} as const satisfies Record<UnshownFile, MessageCode>;
 
 type DiffLayout = "unified" | "split";
 
@@ -24,6 +33,22 @@ function diffSideOf(diff: ScriptDiff, kept: "added" | "removed"): ScriptDiff {
   };
 }
 
+function SameLines({ path, diff }: { path: string; diff: ScriptDiff }) {
+  const isEmpty = diff.lines.length === 0;
+  return (
+    <>
+      <p className="text-row-muted">
+        {
+          messageOf(isEmpty ? "FILE.NO_LINE" : "FILE.SAME_LINES", {
+            file: path,
+          }).text
+        }
+      </p>
+      {!isEmpty && <ScriptLines label={path} content="" diff={diff} />}
+    </>
+  );
+}
+
 function DiffBody({
   path,
   diff,
@@ -33,6 +58,9 @@ function DiffBody({
   diff: ScriptDiff;
   layout: DiffLayout;
 }) {
+  if (diff.added + diff.removed === 0) {
+    return <SameLines path={path} diff={diff} />;
+  }
   return layout === "unified" ? (
     <ScriptLines label={path} content="" diff={diff} hunks />
   ) : (
@@ -53,23 +81,24 @@ function DiffBody({
   );
 }
 
-export function VariantFileDiff({
+export function FileDiff({
   path,
   diff,
-  binary,
+  unshown = null,
   heading = null,
 }: {
   path: string;
   diff: ScriptDiff | null;
-  binary: boolean;
+  unshown?: UnshownFile | null;
   heading?: ReactNode;
 }) {
+  const hasChanges = diff !== null && diff.added + diff.removed > 0;
   const [layout, setLayout] = useState<DiffLayout>("unified");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center gap-2">
         {heading}
-        {!binary && (
+        {unshown === null && hasChanges && (
           <SegmentedControl
             size="label"
             aria-label="Layout"
@@ -90,12 +119,12 @@ export function VariantFileDiff({
           </SegmentedControl>
         )}
       </div>
-      {binary ? (
-        <p className="py-3 text-row-muted">
-          {messageOf("READER.VARIANT_BINARY", { file: path }).text}
-        </p>
-      ) : (
+      {unshown === null ? (
         diff !== null && <DiffBody path={path} diff={diff} layout={layout} />
+      ) : (
+        <p className="py-3 text-row-muted">
+          {messageOf(UNSHOWN[unshown], { file: path }).text}
+        </p>
       )}
     </div>
   );

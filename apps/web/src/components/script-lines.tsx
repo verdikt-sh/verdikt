@@ -93,17 +93,22 @@ function headerOf({ lines, before, after }: Hunk): string {
 }
 
 function hunksOf(lines: readonly ScriptDiffLine[]): Hunk[] {
-  const changed = lines.flatMap((line, index) =>
-    line.change === "same" ? [] : [index],
-  );
-  const kept = (index: number) =>
-    changed.some((at) => Math.abs(at - index) <= HUNK_CONTEXT);
+  const near = lines.map((line) => line.change !== "same");
+  lines.forEach((line, index) => {
+    if (line.change !== "same") {
+      near.fill(
+        true,
+        Math.max(0, index - HUNK_CONTEXT),
+        index + HUNK_CONTEXT + 1,
+      );
+    }
+  });
   const hunks: Hunk[] = [];
   let before = 0;
   let after = 0;
   let open: Hunk | null = null;
   lines.forEach((line, index) => {
-    if (!kept(index)) {
+    if (near[index] !== true) {
       open = null;
     } else if (open === null) {
       open = { lines: [line], before, after };

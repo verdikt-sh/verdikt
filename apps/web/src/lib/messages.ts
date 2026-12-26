@@ -19,6 +19,7 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import { RUN_CODE_MESSAGES, type RunCodeCode } from "~/lib/run-code-messages";
 import {
   RUN_PLACE_MESSAGES,
   type RunPlaceCode,
@@ -123,6 +124,7 @@ export type MessageCode =
   | FlowStepCode
   | FlowRunCode
   | RunPlaceCode
+  | RunCodeCode
   | StepTestCode
   | StorageCode
   | InsightsCode
@@ -416,6 +418,7 @@ export const MESSAGES = {
   ...FLOW_STEP_MESSAGES,
   ...FLOW_RUN_MESSAGES,
   ...RUN_PLACE_MESSAGES,
+  ...RUN_CODE_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,

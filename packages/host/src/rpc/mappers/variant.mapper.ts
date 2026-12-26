@@ -12,9 +12,12 @@ import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-
 import type { GetVariantFileDiffResponseDto } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.response.dto";
 import { GetVariantStepQuery } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.query";
 import type { GetVariantStepResponseDto } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.response.dto";
+import {
+  CHANGE_LETTERS,
+  toDiffLine,
+} from "@repo/host/rpc/mappers/file-diff.mapper";
 import type {
   VariantArtifact,
-  VariantFileChange,
   VariantDiffRead,
   VariantFileDiffInput,
   VariantStepInput,
@@ -26,15 +29,6 @@ import type {
   VersionChoice,
 } from "@repo/sdk/variant";
 import { variantDirIn, variantStepIn } from "@repo/sdk/variant-path";
-
-const CHANGE_LETTERS: Record<
-  GetVariantStepResponseDto["variants"][number]["files"][number]["change"],
-  VariantFileChange
-> = {
-  added: "A",
-  modified: "M",
-  deleted: "D",
-};
 
 export function toGetVariantStepQuery(
   input: VariantStepInput,
@@ -93,12 +87,7 @@ export function toVariantDiff(
   return {
     added: diff.added,
     removed: diff.removed,
-    lines: diff.lines.map((line) => ({
-      change: line.change,
-      before: line.before,
-      after: line.after,
-      text: line.text,
-    })),
+    lines: diff.lines.map(toDiffLine),
   };
 }
 

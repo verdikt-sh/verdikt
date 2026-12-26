@@ -88,7 +88,7 @@ type Joined = {
 type Placed = { step: StepWithRuns; played: PlayedAttempt };
 
 const ITEM: Noun = { one: "item", other: "items" };
-const RUN: Noun = { one: "run", other: "runs" };
+const ATTEMPT: Noun = { one: "attempt", other: "attempts" };
 const ROUND: Noun = { one: "round", other: "rounds" };
 
 export function subFlowAt(
@@ -244,9 +244,8 @@ function pillOf(step: StepWithRuns): string | null {
     return formatCounted(step.stepRuns.length, ITEM);
   }
   if (count < 2) return null;
-  if (step.session === null || hasEarlierAttempts(step)) {
-    return formatCounted(count, RUN);
-  }
+  if (hasEarlierAttempts(step)) return formatCounted(count, ATTEMPT);
+  if (step.session === null) return formatCounted(count, ROUND);
   const sessions = sessionCount(step);
   return sessions > 1 ? formatSessions(sessions) : formatCounted(count, ROUND);
 }
@@ -299,13 +298,13 @@ function stepRunNote({ step, played }: Placed, joined: Joined): string {
 
 function placeLabel({ step, played }: Placed): string {
   const { stepRun, number } = played;
-  const run = `run ${formatCount(number)}`;
+  const attempt = `attempt ${formatCount(number)}`;
   if (stepRun.item !== null) {
     const label = stepLabel(step.id, stepRun);
-    return stepRun.attempts.length > 1 ? `${label} · ${run}` : label;
+    return stepRun.attempts.length > 1 ? `${label} · ${attempt}` : label;
   }
-  return step.session === null || hasEarlierAttempts(step)
-    ? capitalized(run)
+  return hasEarlierAttempts(step)
+    ? capitalized(attempt)
     : `Round ${formatCount(number)}`;
 }
 

@@ -1,6 +1,6 @@
 # Checkpoint
 
-Keeps the code of each flow run of a task, and puts the task's worktree back on it. `CheckpointService` takes a **Checkpoint** before each step a run plays and one more when the run is left, says on which branch the next run would start, and makes the **Code switch** that puts the worktree on it. It knows a run by its key only: the flow module tells it which run plays, which step comes and which files the next run takes along. A task worked on in the user's own checkout has no checkpoint and never changes branch.
+Keeps the code of each flow run of a task, and puts the task's worktree back on it. `CheckpointService` takes a **Checkpoint** before each step a run plays and one more when the run is left, says on which branch the next run would start, and makes the **Code switch** that puts the worktree on it. It also reads the **Code of a run** without touching the worktree, the index, a branch or a ref. It knows a run by its key only: the flow module tells it which run plays, which step comes and which files the next run takes along. A task worked on in the user's own checkout has no checkpoint and never changes branch.
 
 The invariants of ADR-0282 hold here: taking a checkpoint moves neither the branch, the commits nor the index; a file git ignores is neither kept nor deleted, not even one only the code the switch goes to ignores; a switch writes nothing before everything it would replace is kept; and one cut short at any moment is put back at the next start. A last checkpoint is never lost: the one it takes the place of stays under a ref of the task.
 
@@ -14,6 +14,14 @@ _Avoid_: photo, backup, snapshot of a step, restore point
 The checkpoint of a run taken when the worktree leaves it for another run, which holds everything the run and the user did there.
 _Avoid_: final snapshot, end state
 
+**Code of a run**:
+The files a flow run holds now, the task's documents aside, uncommitted and deleted ones included: those of the worktree when the worktree is on that run, those of its last checkpoint otherwise.
+_Avoid_: run diff, result of a run
+
+**Start of a task**:
+The commit at which the branch of a task left the branch it came from.
+_Avoid_: base, origin
+
 **Run branch**:
 The branch the worktree was on the last time a run played a step there.
 _Avoid_: working branch, run ref
@@ -23,5 +31,5 @@ The change of the worktree's files and branch from those of one run to those ano
 _Avoid_: checkout, rollback, reset
 
 **Documents of a run**:
-The documents a run left behind, held apart from those of the run that follows it (ADR-0282).
+The task's documents as a flow run holds them; those the next run does not take along are held apart from its own (ADR-0282).
 _Avoid_: archived documents, old documents

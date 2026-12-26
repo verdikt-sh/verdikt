@@ -20,10 +20,10 @@ import { StepCard } from "~/features/task-work/components/step-card";
 import { answeredBy } from "~/features/task-work/lib/answered";
 import { formatDayTime } from "~/lib/date-format";
 import { runStepTitleOf } from "~/lib/flow-step";
-import { formatCount } from "~/lib/format";
 import { variantsOfChoice } from "~/lib/left-variants";
 import { messageOf } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
+import { flowRunSuffix } from "~/lib/run-title";
 import { variantColoursOf } from "~/lib/variant-colour";
 import { stepOfVariants } from "~/lib/variant-step";
 
@@ -65,7 +65,8 @@ export function ChoiceCard({
   const read = useVariantStep(
     variantStep === null ? null : { taskId, step: variantStep },
   );
-  const reached = budgetReachedOf(useTaskRuns([taskId]), run);
+  const runs = useTaskRuns([taskId]);
+  const reached = budgetReachedOf(runs, run);
   const [picked, setPicked] = useState<string | null>(choice.suggested);
   const [stopping, setStopping] = useState(false);
   const answer = useAnswerStep();
@@ -73,6 +74,8 @@ export function ChoiceCard({
   const colours = variantColoursOf(choice.variants);
   const step = run.steps[run.stepIndex];
   const stepId = step?.kind === "choose" ? step.id : "";
+  const place = `Step ${stepId} of /${run.flowName}`;
+  const ofRun = flowRunSuffix(runs, run.runId);
   const keep = (label: string): void => {
     answer.mutate(
       { runId: run.runId, seq: run.seq, answer: label, fields: {} },
@@ -94,7 +97,7 @@ export function ChoiceCard({
         label="Choose a variant"
         icon={ListChecks}
         title={choice.question ?? DEFAULT_QUESTION}
-        description={`Step ${stepId} of /${run.flowName}, run ${formatCount(run.round + 1)}`}
+        description={ofRun === null ? place : `${place}, ${ofRun}`}
         notify={<NotifyLine choice={choice} />}
         buttons={
           <>

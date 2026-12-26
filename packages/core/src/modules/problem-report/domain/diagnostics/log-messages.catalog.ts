@@ -277,6 +277,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the export could not be written",
   "the failure of a restore could not be written",
   "the files of a repo's base ref could not be read",
+  "the files of a run were not counted",
   "the files of a worktree could not be listed",
   "the folder dialog failed",
   "the folder of a task could not be watched",

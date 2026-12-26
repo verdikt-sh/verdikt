@@ -338,7 +338,7 @@ it("reads a script step that failed: its title and round, its log with how it en
     name: "./scripts/check.sh log",
   });
   await vi.waitFor(() => {
-    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 2");
+    expect(screen.getByRole("banner")).toHaveTextContent("tests · round 2");
   });
   expect(screen.getByRole("img", { name: "Failed" })).toBeInTheDocument();
   expect(log).toHaveTextContent(
@@ -420,7 +420,7 @@ it("reads an earlier attempt of a script step on its own page, with nothing to a
 
   await screen.findByRole("log", { name: "./scripts/check.sh log" });
   await vi.waitFor(() => {
-    expect(screen.getByRole("banner")).toHaveTextContent("tests · run 1");
+    expect(screen.getByRole("banner")).toHaveTextContent(/tests$/u);
   });
   expect(host.step).toHaveBeenCalledWith({
     runId: RUN_ID,

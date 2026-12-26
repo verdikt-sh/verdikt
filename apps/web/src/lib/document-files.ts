@@ -2,6 +2,7 @@ import type { Document, TaskRun } from "@repo/sdk";
 import {
   FIRST_RUN,
   filedDocumentIn,
+  runNumberOf,
   variantDirIn,
   variantDirOf,
   variantPathOf,
@@ -42,10 +43,6 @@ export type DocumentFiles = {
   filed: readonly Filed[];
   written: readonly Written[];
 };
-
-export function runNumberOf(key: string): number {
-  return Number.parseInt(key.slice(1), 10) || 1;
-}
 
 export function placesOf(runs: readonly TaskRun[]): ReadonlyMap<string, Place> {
   const places = new Map<string, Place>();

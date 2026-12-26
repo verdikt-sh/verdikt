@@ -382,6 +382,12 @@ async function follow(
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.script.step.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodes.key(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodeCounts.key(),
+    });
   }
 }
 

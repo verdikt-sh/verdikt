@@ -23,9 +23,11 @@ import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain
 import { CodeRefusalDomainService } from "@repo/core/modules/checkpoint/domain/services/code-refusal/code-refusal.domain-service";
 import { BranchChoiceService } from "@repo/core/modules/checkpoint/services/branch-choice/branch-choice.service";
 import { CheckpointTakingService } from "@repo/core/modules/checkpoint/services/checkpoint-taking/checkpoint-taking.service";
+import { CodeFileService } from "@repo/core/modules/checkpoint/services/code-file/code-file.service";
 import { CodeMoveService } from "@repo/core/modules/checkpoint/services/code-move/code-move.service";
 import { CodeSwitchJournalService } from "@repo/core/modules/checkpoint/services/code-switch-journal/code-switch-journal.service";
 import { RunBranchesService } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
+import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -144,6 +146,8 @@ describe("CheckpointService, on this device's git and disk", () => {
       module.get(BranchChoiceService),
       module.get(CodeSwitchJournalService),
       module.get(CodeMoveService),
+      module.get(RunCodeService),
+      module.get(CodeFileService),
       module.get(LoggingService),
     );
   }

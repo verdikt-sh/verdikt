@@ -127,10 +127,11 @@ export class FakeGitSwitchAdapter implements GitSwitchPort {
       refs.map(async (ref) => ({
         ref,
         commit: await this.git.commitOf({ git, root, revision: ref }),
+        parent: await this.git.commitOf({ git, root, revision: `${ref}^1` }),
       })),
     );
-    return listed.flatMap(({ ref, commit }) =>
-      commit === null ? [] : [{ ref, commit, at: new Date(0) }],
+    return listed.flatMap(({ ref, commit, parent }) =>
+      commit === null ? [] : [{ ref, commit, parent, at: new Date(0) }],
     );
   }
 

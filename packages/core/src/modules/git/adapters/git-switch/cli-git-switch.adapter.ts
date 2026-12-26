@@ -244,7 +244,7 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
     const ran = await this.write(repo, {
       args: [
         "for-each-ref",
-        "--format=%(refname) %(objectname) %(creatordate:iso-strict)",
+        "--format=%(refname) %(objectname) %(creatordate:iso-strict) %(parent)",
         prefix,
       ],
     });
@@ -252,8 +252,17 @@ export class CliGitSwitchAdapter implements GitSwitchPort {
       throw unreadError("git could not list the refs", ran);
     }
     return lines(ran).flatMap((line) => {
-      const [ref = "", commit = "", at = ""] = line.split(" ");
-      return ref === "" ? [] : [{ ref, commit, at: new Date(at) }];
+      const [ref = "", commit = "", at = "", parent = ""] = line.split(" ");
+      return ref === ""
+        ? []
+        : [
+            {
+              ref,
+              commit,
+              parent: parent === "" ? null : parent,
+              at: new Date(at),
+            },
+          ];
     });
   }
 

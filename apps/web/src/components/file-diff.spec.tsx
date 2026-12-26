@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import { VariantFileDiff } from "~/features/reader/components/variant/variant-file-diff";
+import { FileDiff } from "~/components/file-diff";
 
 const DIFF: ScriptDiff = {
   added: 1,
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 it("shows the diff of a file in one column, its removed and added lines together", () => {
-  render(<VariantFileDiff path="src/login.ts" diff={DIFF} binary={false} />);
+  render(<FileDiff path="src/login.ts" diff={DIFF} />);
 
   expect(screen.getByRole("button", { name: "Unified" })).toHaveAttribute(
     "aria-current",
@@ -40,8 +40,8 @@ it("shows the diff of a file in one column, its removed and added lines together
   expect(unified).toHaveTextContent("return check();");
 });
 
-it("splits the diff into the file before and after the variant", () => {
-  render(<VariantFileDiff path="src/login.ts" diff={DIFF} binary={false} />);
+it("splits the diff into the file before and after", () => {
+  render(<FileDiff path="src/login.ts" diff={DIFF} />);
 
   fireEvent.click(screen.getByRole("button", { name: "Split" }));
 
@@ -60,10 +60,10 @@ it("splits the diff into the file before and after the variant", () => {
 
 it("says a binary file has no line to show, instead of an empty diff", () => {
   render(
-    <VariantFileDiff
+    <FileDiff
       path="docs/logo.png"
       diff={{ added: 0, removed: 0, lines: [] }}
-      binary
+      unshown="binary"
     />,
   );
 
@@ -71,4 +71,33 @@ it("says a binary file has no line to show, instead of an empty diff", () => {
     screen.getByText("docs/logo.png is a binary file: no line to show."),
   ).toBeInTheDocument();
   expect(screen.queryByRole("region")).not.toBeInTheDocument();
+});
+
+it("says a file is too large to compare, and past what size", () => {
+  render(<FileDiff path="data.csv" diff={null} unshown="large" />);
+
+  expect(
+    screen.getByText(
+      "data.csv is over 1 MB or 20,000 lines: too large to compare here.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("says no line differs and still shows the file, and says a file is empty", () => {
+  const same: ScriptDiff = {
+    added: 0,
+    removed: 0,
+    lines: [{ change: "same", before: 1, after: 1, text: "the plan" }],
+  };
+  const { rerender } = render(<FileDiff path="plan.md" diff={same} />);
+
+  expect(screen.getByText("No line of plan.md differs.")).toBeInTheDocument();
+  expect(screen.getByRole("region")).toHaveTextContent("the plan");
+
+  rerender(<FileDiff path="empty.txt" diff={{ ...same, lines: [] }} />);
+
+  expect(
+    screen.getByText("empty.txt is empty: no line to show."),
+  ).toBeInTheDocument();
 });
