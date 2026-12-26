@@ -1,32 +1,39 @@
 import type {
+  DarkTheme as CoreDarkTheme,
   Effort as CoreEffort,
   FirstLaunch as CoreFirstLaunch,
+  LightTheme as CoreLightTheme,
   Model as CoreModel,
   PermissionMode as CorePermissionMode,
   ReportWriter as CoreReportWriter,
-  Theme as CoreTheme,
+  ShortcutChanges as CoreShortcutChanges,
+  ThemeMode as CoreThemeMode,
 } from "@repo/core/modules/preference/preference.service";
-import type { HostTheme } from "@repo/host/host-protocol";
 import {
+  toPickThemeCommand,
   toPreferences,
   toSetPreferenceCommand,
 } from "@repo/host/rpc/mappers/preference.mapper";
 import type {
+  DarkTheme,
   Effort,
   FirstLaunch,
+  LightTheme,
   Model,
   PermissionMode,
   ReportWriter,
   SetPreferenceInput,
-  Theme,
+  ThemeMode,
 } from "@repo/sdk";
+import type { ShortcutChanges } from "@repo/sdk/preference";
 import { expect, expectTypeOf, it } from "vitest";
 
 const REPO = "0190a3c2-7b1e-7c00-8000-0000000000aa";
 
-it("names the same themes in the contract, in core and in the message the host sends its parent", () => {
-  expectTypeOf<Theme>().toEqualTypeOf<CoreTheme>();
-  expectTypeOf<HostTheme>().toEqualTypeOf<CoreTheme>();
+it("names the same modes and the same light and dark themes in the contract and in core", () => {
+  expectTypeOf<ThemeMode>().toEqualTypeOf<CoreThemeMode>();
+  expectTypeOf<LightTheme>().toEqualTypeOf<CoreLightTheme>();
+  expectTypeOf<DarkTheme>().toEqualTypeOf<CoreDarkTheme>();
 });
 
 it("names the same first launch states in the contract and in core", () => {
@@ -43,11 +50,18 @@ it("names the same writers of a report in the contract and in core", () => {
   expectTypeOf<ReportWriter>().toEqualTypeOf<CoreReportWriter>();
 });
 
+it("shapes the shortcuts the user changed the same way in the contract and in core", () => {
+  expectTypeOf<ShortcutChanges>().toEqualTypeOf<CoreShortcutChanges>();
+});
+
 const ORGANISATION = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 it("passes every preference through both ways", () => {
+  const shortcuts = { darwin: { find: [] } };
   const preferences = {
     theme: "dark",
+    lightTheme: "white",
+    darkTheme: "black",
     firstLaunch: "done",
     lastRepo: REPO,
     model: "sonnet",
@@ -64,12 +78,15 @@ it("passes every preference through both ways", () => {
     reportPostsWithGh: false,
     reportAttachesActions: false,
     currentOrganisation: ORGANISATION,
+    shortcuts,
   } as const;
 
   expect(toPreferences(preferences)).toEqual(preferences);
   expect(toPreferences({ ...preferences, lastRepo: null }).lastRepo).toBeNull();
   for (const input of [
     { name: "theme", value: "light" },
+    { name: "lightTheme", value: "paper" },
+    { name: "darkTheme", value: "nord" },
     { name: "firstLaunch", value: "done" },
     { name: "lastRepo", value: REPO },
     { name: "model", value: "haiku" },
@@ -87,7 +104,14 @@ it("passes every preference through both ways", () => {
     { name: "reportAttachesActions", value: true },
     { name: "currentOrganisation", value: ORGANISATION },
     { name: "currentOrganisation", value: null },
+    { name: "shortcuts", value: shortcuts },
   ] satisfies SetPreferenceInput[]) {
     expect(toSetPreferenceCommand(input).props).toEqual(input);
   }
+});
+
+it("passes the name of the theme picked", () => {
+  expect(toPickThemeCommand({ theme: "nord" }).props).toEqual({
+    theme: "nord",
+  });
 });

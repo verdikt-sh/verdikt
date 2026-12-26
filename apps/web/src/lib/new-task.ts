@@ -2,6 +2,7 @@ import type { Repo } from "@repo/sdk";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
 import type { StartChoice } from "~/lib/choices";
+import { startRefOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 type Given = Pick<NewTask, "prompt" | "inputs" | "from">;
@@ -17,6 +18,7 @@ export function newTaskOf(
     id: createUuidV7(),
     repoId: repo.id,
     repoName: repo.name,
+    startRef: startRefOf(repo),
     orgId,
     session: {
       id: createUuidV7(),

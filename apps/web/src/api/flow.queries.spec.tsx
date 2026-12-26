@@ -261,7 +261,11 @@ it("keeps the flow list read going when the composer closes before the host answ
       queryClient.getQueryState(flowListQuery(REPO_ID).queryKey)?.status,
     ).toBe("success");
   });
-  expect(host.list).toHaveBeenCalledWith({ repoId: REPO_ID });
+  expect(host.list).toHaveBeenCalledWith({
+    repoId: REPO_ID,
+    startRef: null,
+    taskId: null,
+  });
 });
 
 const VERIFY: WorkflowPhase = {

@@ -4,6 +4,7 @@ import {
   ScriptLogDomainService,
 } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
 import { secretMaskOf } from "@repo/core/test-utils/flow-secret-testing";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 const encoder = new TextEncoder();
@@ -14,6 +15,15 @@ function texts(buffer: ScriptLogBuffer): string[] {
 
 describe("ScriptLogDomainService", () => {
   const logs = new ScriptLogDomainService();
+
+  function written(pieces: readonly Uint8Array[]): ScriptLogBuffer {
+    const buffer = logs.buffer({ lines: 5, chars: 20, lineChars: 1000 });
+    for (const bytes of pieces) {
+      logs.take(buffer, { stream: "out", bytes });
+    }
+    logs.flush(buffer);
+    return buffer;
+  }
 
   it("joins a line cut between two pieces, and keeps each stream apart", () => {
     const buffer = logs.buffer();
@@ -143,5 +153,65 @@ describe("ScriptLogDomainService", () => {
     expect(texts(buffer)).not.toContain("");
     expect(texts(buffer).join("")).not.toContain(planted.slice(0, 12));
     expect(texts(buffer).join("")).toContain("•••• PLANTED_TOKEN");
+  });
+
+  it("keeps the same log wherever its bytes were cut", async () => {
+    const text = fc
+      .array(
+        fc.constantFrom("a", "é", "✔", "😀", "\r", "\n", "\t", "\u001b[1m"),
+        { maxLength: 60 },
+      )
+      .map((parts) => parts.join(""));
+
+    await fc.assert(
+      fc.property(
+        text,
+        fc.array(fc.nat(200), { maxLength: 6 }),
+        (whole, cuts) => {
+          const bytes = encoder.encode(whole);
+          const ends = [...cuts, bytes.length]
+            .map((cut) => Math.min(cut, bytes.length))
+            .toSorted((a, b) => a - b);
+          const pieces = ends.map((to, index) =>
+            bytes.slice(ends[index - 1] ?? 0, to),
+          );
+
+          expect(logs.log(written(pieces))).toEqual(logs.log(written([bytes])));
+        },
+      ),
+      { seed: 1 },
+    );
+  });
+
+  it("keeps as many of the last lines as its two limits allow, however they were written", async () => {
+    await fc.assert(
+      fc.property(
+        fc.array(fc.array(fc.nat(12), { maxLength: 4 }), { maxLength: 12 }),
+        fc.nat(12),
+        (pieces, unfinished) => {
+          const buffer = written([
+            ...pieces.map((lengths) =>
+              encoder.encode(
+                lengths.map((length) => `${"x".repeat(length)}\n`).join(""),
+              ),
+            ),
+            encoder.encode("x".repeat(unfinished)),
+          ]);
+          const all = [
+            ...pieces.flat(),
+            ...(unfinished > 0 ? [unfinished] : []),
+          ];
+          const kept = all.filter((_length, index) => {
+            const from = all.slice(index);
+            const chars = from.reduce((total, length) => total + length, 0);
+            return from.length === 1 || (from.length <= 5 && chars <= 20);
+          });
+
+          expect(buffer.lines.map((line) => line.text.length)).toEqual(kept);
+          expect(buffer.dropped).toBe(all.length - kept.length);
+        },
+      ),
+      { seed: 1, numRuns: 300 },
+    );
   });
 });

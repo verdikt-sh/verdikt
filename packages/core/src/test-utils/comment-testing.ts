@@ -68,6 +68,7 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      startRef: null,
       inputs: null,
       from: "base",
       orgId,

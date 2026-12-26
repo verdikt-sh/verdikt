@@ -6,6 +6,7 @@ import {
   modelSchema,
   permissionModeSchema,
 } from "./preference.contract.js";
+import { startRefSchema } from "./repo.contract.js";
 import { scriptDiffSchema } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
@@ -121,6 +122,7 @@ export const prepareFlowInputSchema = z.object({
   effort: effortSchema,
   permissionMode: permissionModeSchema,
   fastMode: z.boolean(),
+  startRef: startRefSchema,
   taskId: z.uuid().nullable().default(null),
 });
 
@@ -191,6 +193,7 @@ export const abAgainViewSchema = z.strictObject({
 
 export const runAgainViewSchema = z.strictObject({
   runId: z.string(),
+  taskId: z.string(),
   flowId: z.string(),
   flowName: z.string(),
   number: z.number().int().positive(),

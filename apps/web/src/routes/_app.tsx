@@ -7,6 +7,7 @@ import {
 
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
+import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
@@ -18,6 +19,7 @@ import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
+  branchListQuery,
   claudeModelsQuery,
   flowGroupsQuery,
   flowListQuery,
@@ -32,6 +34,7 @@ import {
   panelSearchMiddlewares,
   validatePanelSearch,
 } from "~/lib/panel-search";
+import { startAskOf } from "~/lib/start-ask";
 import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
 
 function paramOf(params: object, name: string): string | null {
@@ -49,6 +52,7 @@ function AppLayout() {
     <>
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
+      <MoveConfirmContainer />
       <TerminalPreloadContainer />
       <ShellContainer
         sidebar={<SidebarContainer footer={<SidebarFooterContainer />} />}
@@ -114,8 +118,13 @@ export const Route = createFileRoute("/_app")({
         return repo === null
           ? null
           : Promise.all([
-              context.queryClient.query(skillListQuery(repo.id)),
-              context.queryClient.query(flowListQuery(repo.id)),
+              context.queryClient.query(branchListQuery(repo.id)),
+              context.queryClient.query(
+                skillListQuery(repo.id, startAskOf(repo)),
+              ),
+              context.queryClient.query(
+                flowListQuery(repo.id, startAskOf(repo)),
+              ),
             ]);
       })
       .catch(() => null);

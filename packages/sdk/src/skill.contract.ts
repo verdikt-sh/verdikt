@@ -1,7 +1,11 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const listSkillsInputSchema = z.object({ repoId: z.uuid() });
+import { startAskSchema } from "./repo.contract.js";
+
+export const listSkillsInputSchema = startAskSchema.extend({
+  repoId: z.uuid(),
+});
 
 export const skillSchema = z.strictObject({
   name: z.string(),

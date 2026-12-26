@@ -18,9 +18,9 @@ export class PickUpRepoQueryHandler implements IQueryHandler<PickUpRepoQuery> {
   public async execute({
     props,
   }: PickUpRepoQuery): Promise<PickUpRepoResponseDto> {
-    const [detail, madeIn] = await Promise.all([
+    const [detail, { repoId: madeIn }] = await Promise.all([
       this.board.task(props.taskId),
-      this.worktrees.repoIdOf(props.taskId),
+      this.worktrees.startOf(props.taskId),
     ]);
     if (madeIn !== null) {
       const { id, name } = await this.repos.get(madeIn);

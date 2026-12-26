@@ -427,6 +427,68 @@ describe.each([
       );
     });
 
+    it("tells the files git wrote markers in from the ones it left without any, and which side still has each", async () => {
+      const repo = await repository({
+        "text.txt": "a\n",
+        "gone.txt": "g\n",
+        "kept.txt": "k\n",
+        "logo.bin": "l\0\n",
+      });
+      const start = await snapshotOf(repo);
+      await world.write(repo.root, {
+        "text.txt": "theirs\n",
+        "gone.txt": "theirs\n",
+        "logo.bin": "theirs\0\n",
+      });
+      await world.remove(repo.root, "kept.txt");
+      const theirs = await snapshotOf(repo);
+      await world.write(repo.root, {
+        "text.txt": "ours\n",
+        "kept.txt": "ours\n",
+        "logo.bin": "ours\0\n",
+      });
+      await world.remove(repo.root, "gone.txt");
+      const ours = await snapshotOf(repo);
+
+      const merge = await world.port.mergeTrees({
+        ...repo,
+        base: start,
+        ours,
+        theirs,
+      });
+
+      expect(merge.kind === "conflict" ? merge.files : null).toEqual([
+        {
+          path: "gone.txt",
+          name: "gone.txt",
+          kind: "deleted",
+          ours: false,
+          theirs: true,
+        },
+        {
+          path: "kept.txt",
+          name: "kept.txt",
+          kind: "deleted",
+          ours: true,
+          theirs: false,
+        },
+        {
+          path: "logo.bin",
+          name: "logo.bin",
+          kind: "binary",
+          ours: true,
+          theirs: true,
+        },
+        {
+          path: "text.txt",
+          name: "text.txt",
+          kind: "content",
+          ours: true,
+          theirs: true,
+        },
+      ]);
+    });
+
     it("takes paths of a commit into a tree, one gone there included, and leaves the others and the index", async () => {
       const repo = await repository({ "a.txt": "a\n", "b.txt": "b\n" });
       const start = await snapshotOf(repo);

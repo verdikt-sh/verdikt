@@ -23,6 +23,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export interface LaunchedServersInput {
   steps: readonly SnapshotStep[];
   repoId: string;
+  startRef: string | null;
   taskId: string | null;
 }
 
@@ -69,6 +70,7 @@ export class FlowServerApprovalService {
   public async launched({
     steps,
     repoId,
+    startRef,
     taskId,
   }: LaunchedServersInput): Promise<ServerApprovals> {
     const servers = localOf(
@@ -84,7 +86,7 @@ export class FlowServerApprovalService {
     const { root } = await this.repos.get(repoId);
     return this.askedOf(servers, {
       checkout: root,
-      worktree: await this.worktreeOf(root, taskId),
+      worktree: await this.worktreeOf(root, { startRef, taskId }),
     });
   }
 
@@ -127,13 +129,13 @@ export class FlowServerApprovalService {
 
   private async worktreeOf(
     root: string,
-    taskId: string | null,
+    { startRef, taskId }: { startRef: string | null; taskId: string | null },
   ): Promise<McpCodePlace["worktree"]> {
     const place = taskId === null ? null : await this.worktrees.placeOf(taskId);
     if (place !== null) {
       return place.path;
     }
-    const base = await this.repos.base({ root });
+    const base = await this.repos.startAt({ root, ref: startRef });
     if (base === null) {
       return root;
     }

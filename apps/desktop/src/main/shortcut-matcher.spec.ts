@@ -1,7 +1,10 @@
-import { bindingsOn, SHORTCUTS } from "@repo/sdk/electron-bridge";
+import { bindingsOn, keymapOf, SHORTCUTS } from "@repo/sdk/electron-bridge";
 import { describe, expect, it } from "vitest";
 
 import { type KeyInput, matchShortcut } from "./shortcut-matcher.js";
+
+const MACOS = keymapOf("darwin", {});
+const LINUX = keymapOf("linux", {});
 
 type Chord = Partial<Omit<KeyInput, "key" | "code">> & {
   key: string;
@@ -22,7 +25,7 @@ function press(chord: Chord): KeyInput {
 }
 
 function matched(chord: Chord): string | null {
-  return matchShortcut(press(chord), "darwin")?.shortcut.id ?? null;
+  return matchShortcut(press(chord), MACOS)?.shortcut.id ?? null;
 }
 
 describe("matchShortcut", () => {
@@ -38,7 +41,7 @@ describe("matchShortcut", () => {
             shift: binding.shift,
             control: binding.ctrl,
           }),
-          "darwin",
+          MACOS,
         );
 
         expect(found).toEqual({ shortcut, index });
@@ -76,13 +79,13 @@ describe("matchShortcut", () => {
 
   it("matches digits, brackets and chords with Option by the physical key", () => {
     expect(
-      matchShortcut(press({ key: "&", code: "Digit1", meta: true }), "darwin"),
+      matchShortcut(press({ key: "&", code: "Digit1", meta: true }), MACOS),
     ).toMatchObject({
       shortcut: { id: "go-to-task" },
       index: 0,
     });
     expect(
-      matchShortcut(press({ key: "ç", code: "Digit9", meta: true }), "darwin"),
+      matchShortcut(press({ key: "ç", code: "Digit9", meta: true }), MACOS),
     ).toMatchObject({
       shortcut: { id: "go-to-task" },
       index: 8,
@@ -103,9 +106,34 @@ describe("matchShortcut", () => {
     expect(matched({ key: "+", code: "BracketRight", meta: true })).toBeNull();
   });
 
+  it("matches the chord the user gave a shortcut, and no longer the one it had", () => {
+    const keymap = keymapOf("darwin", {
+      darwin: {
+        "toggle-sidebar": [
+          {
+            key: "j",
+            code: "KeyJ",
+            match: "key",
+            meta: true,
+            alt: false,
+            shift: false,
+            ctrl: false,
+          },
+        ],
+      },
+    });
+
+    expect(
+      matchShortcut(press({ key: "j", code: "KeyJ", meta: true }), keymap),
+    ).toMatchObject({ shortcut: { id: "toggle-sidebar" }, index: 0 });
+    expect(
+      matchShortcut(press({ key: "b", code: "KeyB", meta: true }), keymap),
+    ).toBeNull();
+  });
+
   it("matches nothing on a platform the registry has no bindings for", () => {
     expect(
-      matchShortcut(press({ key: "b", code: "KeyB", meta: true }), "linux"),
+      matchShortcut(press({ key: "b", code: "KeyB", meta: true }), LINUX),
     ).toBeNull();
   });
 });

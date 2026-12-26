@@ -119,6 +119,7 @@ describe("FlowStepToolsService", () => {
 
   function created(prompt: string) {
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -129,6 +130,7 @@ describe("FlowStepToolsService", () => {
   }
 
   const WATCHED = {
+    startRef: null,
     taskId: null,
     inputs: null,
     from: "base",
@@ -240,7 +242,7 @@ describe("FlowStepToolsService", () => {
 
   it("refuses at load a server nobody declared, and a server on a script step", async () => {
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
 
     expect(
@@ -295,7 +297,10 @@ describe("FlowStepToolsService", () => {
     await expect(
       flows.signIn({ ...watched, server: "linear" }),
     ).resolves.toMatchObject({ state: "opened" });
-    const settled = flows.signInSettled({ ...watched, server: "linear" });
+    const settled = flows.signInSettled({
+      ...watched,
+      server: "linear",
+    });
     const { redirects } = fakeMcpOf(bed.module);
     redirects.answer(redirects.states()[0] ?? "", {
       code: "code-1",
@@ -450,9 +455,11 @@ describe("FlowStepToolsService", () => {
       await codeOnBranch({ "tools/issues.mjs": TOOL_CHANGED });
 
       await expect(
-        bed.module
-          .get(FlowService)
-          .prepare({ ...ISSUES, repoId: bed.repoId, taskId: TASK_ID }),
+        bed.module.get(FlowService).prepare({
+          ...ISSUES,
+          repoId: bed.repoId,
+          taskId: TASK_ID,
+        }),
       ).resolves.toMatchObject({
         questions: [
           {

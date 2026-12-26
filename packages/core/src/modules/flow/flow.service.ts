@@ -15,7 +15,10 @@ import type {
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  MergeReport,
+  OpenVersionChoice,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantKept,
   VariantSetAside,
@@ -27,6 +30,7 @@ import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries
 import {
   FlowCatalogService,
   type LaunchableFlows,
+  type LaunchableInput,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
@@ -40,6 +44,17 @@ import {
   type ScriptBegan,
 } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
+import {
+  FlowLeftConflictService,
+  type LeftConflictInput,
+  type TaskLeftConflict,
+} from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
+import {
+  FlowMergeChoiceService,
+  type VersionChoice,
+  type VersionChoiceOutcome,
+  type VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
 import {
   FlowNewService,
   type NewFlowTargetInput,
@@ -149,6 +164,13 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
+export type {
+  VersionChoice,
+  VersionChoiceOutcome,
+  VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
+export type { TaskLeftConflict } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -239,6 +261,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly conflicts: FlowLeftConflictService,
+    private readonly mergeChoices: FlowMergeChoiceService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -269,8 +293,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.watch(options);
   }
 
-  public list(repoId: string): Promise<LaunchableFlows> {
-    return this.catalog.launchable(repoId, "base");
+  public list(input: Omit<LaunchableInput, "from">): Promise<LaunchableFlows> {
+    return this.catalog.launchable({ ...input, from: "base" });
   }
 
   public changeTargetOf(id: string): Promise<FlowTarget> {
@@ -506,6 +530,24 @@ export class FlowService implements OnApplicationBootstrap {
 
   public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
     return this.queued(input.runId, () => this.variantSteps.merged(input));
+  }
+
+  public chooseVersion(
+    asked: VersionChoice,
+    write: (choice: OpenVersionChoice) => Promise<VersionWritten>,
+  ): Promise<VersionChoiceOutcome> {
+    return this.mergeChoices.chosen(asked, write);
+  }
+
+  public leftConflicts(taskId: string): Promise<TaskLeftConflict[]> {
+    return this.conflicts.ofTask(taskId);
+  }
+
+  public whileNothingPlays<T>(
+    input: LeftConflictInput,
+    work: () => Promise<T>,
+  ): Promise<T | null> {
+    return this.conflicts.whileNothingPlays(input, work);
   }
 
   public stepOf(sessionId: string, seq: number): Promise<FlowStepOf | null> {

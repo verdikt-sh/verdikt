@@ -33,7 +33,7 @@ function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
     flowName: run.snapshot.name,
     skill: step?.kind === "skill" ? step.skill : null,
     done: run.path().routeAfter(seq)?.kind === "end",
-    next: run.runs().targetAt(seq + 1),
+    next: run.runs().targetAfter(seq),
   };
 }
 

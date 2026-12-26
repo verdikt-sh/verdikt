@@ -78,6 +78,7 @@ describe("FlowRunRecoveryService", () => {
 
   async function onSecondStep(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

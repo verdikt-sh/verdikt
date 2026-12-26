@@ -27,7 +27,7 @@ import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import { cn } from "~/lib/cn";
-import { shortSourceOf } from "~/lib/flow-launch-from";
+import { sourceNameOf } from "~/lib/flow-launch-from";
 import {
   type FlowView,
   readFlowView,
@@ -146,7 +146,7 @@ function RunHeader({
       <p className="min-w-0 text-detail-muted">
         {[
           `${startedText(new Date(steps.startedAt), now)} ${byText(author?.name ?? null)}`,
-          steps.source === null ? null : shortSourceOf(steps.source),
+          steps.source === null ? null : sourceNameOf(steps.source),
         ]
           .filter((part) => part !== null)
           .join(" · ")}

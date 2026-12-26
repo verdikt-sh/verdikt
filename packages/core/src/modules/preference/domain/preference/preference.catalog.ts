@@ -2,13 +2,29 @@ import {
   type VersionedJson,
   versionedJson,
 } from "@repo/core/libs/json/versioned-json";
+import {
+  DARK_THEMES,
+  LIGHT_THEMES,
+} from "@repo/core/libs/themes/theme-ids.gen";
 import { z } from "zod";
 
-export const THEMES = ["system", "light", "dark"] as const;
+const themeModeSchema = z.enum(["system", "light", "dark"]);
 
-const themeSchema = z.enum(THEMES);
+export type ThemeMode = z.infer<typeof themeModeSchema>;
 
-export type Theme = z.infer<typeof themeSchema>;
+const lightThemeSchema = z.enum(LIGHT_THEMES);
+
+export type LightTheme = z.infer<typeof lightThemeSchema>;
+
+const darkThemeSchema = z.enum(DARK_THEMES);
+
+export type DarkTheme = z.infer<typeof darkThemeSchema>;
+
+export type ThemeName = LightTheme | DarkTheme;
+
+export function isDarkTheme(theme: ThemeName): theme is DarkTheme {
+  return DARK_THEMES.some((dark) => dark === theme);
+}
 
 const storedOpenInSchema = z.array(
   z.discriminatedUnion("kind", [
@@ -90,8 +106,27 @@ const loadSharingSchema = z
 
 export type LoadSharing = z.infer<typeof loadSharingSchema>;
 
+const shortcutChordSchema = z.strictObject({
+  key: z.string().min(1).max(32),
+  code: z.string().min(1).max(32),
+  match: z.enum(["key", "code"]),
+  meta: z.boolean(),
+  alt: z.boolean(),
+  shift: z.boolean(),
+  ctrl: z.boolean(),
+});
+
+const shortcutChangesSchema = z.partialRecord(
+  z.enum(["darwin", "linux"]),
+  z.record(z.string().min(1).max(64), z.array(shortcutChordSchema).max(4)),
+);
+
+export type ShortcutChanges = z.infer<typeof shortcutChangesSchema>;
+
 export interface PreferenceValues {
-  theme: Theme;
+  theme: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   openIn: StoredOpenIn;
   firstLaunch: FirstLaunch;
   localIdentity: LocalIdentity;
@@ -112,6 +147,7 @@ export interface PreferenceValues {
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
   loadSharing: LoadSharing;
+  shortcuts: ShortcutChanges;
 }
 
 export type PreferenceName = keyof PreferenceValues;
@@ -150,7 +186,9 @@ type PreferenceCatalog = {
 };
 
 export const PREFERENCE_CATALOG: PreferenceCatalog = {
-  theme: new PreferenceDefinition(themeSchema, "system"),
+  theme: new PreferenceDefinition(themeModeSchema, "system"),
+  lightTheme: new PreferenceDefinition(lightThemeSchema, "light"),
+  darkTheme: new PreferenceDefinition(darkThemeSchema, "dark"),
   openIn: new PreferenceDefinition(storedOpenInSchema, []),
   firstLaunch: new PreferenceDefinition(firstLaunchSchema, "pending"),
   localIdentity: new PreferenceDefinition(localIdentitySchema, null),
@@ -177,6 +215,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),
+  shortcuts: new PreferenceDefinition(shortcutChangesSchema, {}),
 };
 
 export const PREFERENCE_NAMES: readonly PreferenceName[] =

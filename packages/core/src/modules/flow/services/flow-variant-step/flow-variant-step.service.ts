@@ -116,7 +116,11 @@ export class FlowVariantStepService {
   }
 
   public async merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
-    await this.answered(input, (run, answer) => run.lanesMerged(answer));
+    await this.answered(input, (run, answer) => {
+      const end = run.lanesMerged(answer);
+      this.notice.versionAwaited(run);
+      return end;
+    });
   }
 
   private isCut({

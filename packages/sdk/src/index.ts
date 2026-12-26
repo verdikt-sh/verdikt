@@ -217,8 +217,11 @@ export {
   repoListSchema,
   repoSchema,
   type AddedRepo,
+  type BranchList,
   type Repo,
+  type RepoBranch,
   type RepoList,
+  type StartBranch,
 } from "./repo.contract.js";
 
 export {
@@ -253,16 +256,19 @@ export {
   preferencesSchema,
   reportWriterSchema,
   setPreferenceInputSchema,
-  themeSchema,
+  themeModeSchema,
+  type DarkTheme,
   type Effort,
   type FirstLaunch,
+  type LightTheme,
   type Model,
   type PermissionMode,
   type PreferenceDone,
   type Preferences,
   type ReportWriter,
+  type PickThemeInput,
   type SetPreferenceInput,
-  type Theme,
+  type ThemeMode,
 } from "./preference.contract.js";
 
 export {

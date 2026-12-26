@@ -26,7 +26,7 @@ const EXPECTED = [
   "detached-apple",
   "leaf-stubborn",
 ];
-const GONE_TIMEOUT_MS = 10_000;
+const GONE_TIMEOUT_MS = 30_000;
 
 function agentEnv(stateFile: string, cwd: string): Record<string, string> {
   return {

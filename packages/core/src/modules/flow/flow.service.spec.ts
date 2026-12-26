@@ -344,6 +344,7 @@ describe("FlowService", () => {
 
   async function createTask(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -438,7 +439,7 @@ describe("FlowService", () => {
     ]);
 
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
 
     expect(
@@ -471,7 +472,7 @@ describe("FlowService", () => {
     ]);
 
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
 
     expect(
@@ -1506,8 +1507,8 @@ describe("FlowService", () => {
     ).toStrictEqual({
       phase: "done",
       lanes: [
-        { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-        { lane: "web", outcome: "merged", paths: [], hunks: 0 },
+        { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+        { lane: "web", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
       ],
       next: { id: "check", does: "check" },
       failure: null,
@@ -2625,8 +2626,8 @@ describe("FlowService", () => {
     void createTask("Fix the login");
     await vi.waitFor(async () => {
       await expect(
-        bed.module.get(WorktreeService).repoIdOf(TASK_ID),
-      ).resolves.not.toBeNull();
+        bed.module.get(WorktreeService).startOf(TASK_ID),
+      ).resolves.toMatchObject({ repoId: bed.repoId });
     });
 
     const added = await addFlowSession(bed, {
@@ -2732,11 +2733,11 @@ describe("FlowService", () => {
     };
 
     await expect(
-      flows.expand({ ...asked, prompt: "Fix the login" }),
+      flows.expand({ startRef: null, ...asked, prompt: "Fix the login" }),
     ).resolves.toBeNull();
     expect(files).not.toHaveBeenCalled();
     await expect(
-      flows.expand({ ...asked, prompt: "  /ship it" }),
+      flows.expand({ startRef: null, ...asked, prompt: "  /ship it" }),
     ).resolves.toMatchObject({ title: "it" });
   });
 
@@ -2910,7 +2911,7 @@ describe("FlowService with the organisation plugin", () => {
 
   it("lists the organisation's flows, which may call only the organisation's skills, beside the repo's", async () => {
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
 
     expect(
@@ -2963,7 +2964,7 @@ describe("FlowService with the organisation plugin", () => {
     ];
 
     const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ repoId: bed.repoId }),
+      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
     );
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
@@ -2981,6 +2982,7 @@ describe("FlowService with the organisation plugin", () => {
 
   it("names an organisation flow by its namespace and name in the step a session is in", async () => {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       id: TASK_ID,
@@ -3006,6 +3008,7 @@ describe("FlowService with the organisation plugin", () => {
   it("starts an organisation flow's first step with the plugin folder", async () => {
     const sessions = bed.module.get(SessionService);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -3034,6 +3037,7 @@ describe("FlowService with the organisation plugin", () => {
 
   async function launched(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

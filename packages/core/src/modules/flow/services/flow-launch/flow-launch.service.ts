@@ -17,6 +17,11 @@ import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 
+type ChosenInput = Pick<
+  ExpandInput,
+  "repoId" | "prompt" | "from" | "startRef" | "taskId"
+>;
+
 @Injectable()
 export class FlowLaunchService {
   public constructor(
@@ -37,12 +42,19 @@ export class FlowLaunchService {
     choices,
     inputs,
     from,
+    startRef,
     taskId,
   }: ExpandInput): Promise<FlowLaunch | null> {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const { flow, listed } = await this.chosenIn({ repoId, prompt, from });
+    const { flow, listed } = await this.chosenIn({
+      repoId,
+      prompt,
+      from,
+      startRef,
+      taskId,
+    });
     const origin =
       flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
     if (flow === null || origin === undefined || origin === null) {
@@ -68,6 +80,7 @@ export class FlowLaunchService {
     const servers = await this.serverApprovals.launched({
       steps: launch.flow.steps,
       repoId,
+      startRef: listed.startRef,
       taskId,
     });
     return {
@@ -82,18 +95,14 @@ export class FlowLaunchService {
     };
   }
 
-  private async chosenIn({
-    repoId,
-    prompt,
-    from,
-  }: Pick<ExpandInput, "repoId" | "prompt" | "from">): Promise<{
+  private async chosenIn({ prompt, ...asked }: ChosenInput): Promise<{
     flow: Flow | null;
     listed: LaunchableFlows;
   }> {
-    const listed = await this.catalog.launchable(repoId, from);
+    const listed = await this.catalog.launchable(asked);
     const flow = this.expansion.chosen({ prompt, flows: listed.flows });
-    return from === "base" && flow?.draft === true
-      ? this.chosenIn({ repoId, prompt, from: "local" })
+    return asked.from === "base" && flow?.draft === true
+      ? this.chosenIn({ ...asked, prompt, from: "local" })
       : { flow, listed };
   }
 

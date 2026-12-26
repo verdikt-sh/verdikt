@@ -23,8 +23,9 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
+import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
-import type { SessionService } from "@repo/core/modules/session/session.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import type { TaskService } from "@repo/core/modules/task/task.service";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
@@ -229,4 +230,36 @@ export function holdReap(service: ProcessService): {
       return reap(id);
     });
   return { reap: spy, release: () => gate.resolve() };
+}
+
+export type StartMoment = "waiting" | "spawning";
+
+export interface Meanwhile {
+  at: StartMoment | null;
+  call: () => void;
+}
+
+export function callsMeanwhile(bed: TaskTerminalBed): Meanwhile {
+  const meanwhile: Meanwhile = { at: null, call: () => {} };
+  const reached = (at: StartMoment): void => {
+    if (meanwhile.at !== at) return;
+    meanwhile.at = null;
+    meanwhile.call();
+  };
+  const queue = bed.module.get(ConversationQueueService, { strict: false });
+  const waits = queue.start.bind(queue);
+  vi.spyOn(queue, "start").mockImplementation((sessionId, queued) => {
+    const started = waits(sessionId, queued);
+    reached("waiting");
+    return started;
+  });
+  const sessions = bed.module.get(SessionService);
+  const starts = sessions.start.bind(sessions);
+  vi.spyOn(sessions, "start").mockImplementation((input, spawn) =>
+    starts(input, (start) => {
+      reached("spawning");
+      return spawn(start);
+    }),
+  );
+  return meanwhile;
 }

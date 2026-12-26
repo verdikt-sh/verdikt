@@ -1,5 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -18,6 +24,9 @@ const NOT_SOURCES = new Set([
 const LIST = "--list";
 const PACKAGED_EXECUTABLE = "VERDIKT_E2E_EXECUTABLE";
 const RUN_BY_TURBO = "TURBO_HASH";
+const RESULTS = "test-results";
+const RUN_FOLDER = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/u;
+const EARLIER_RUNS_KEPT = 5;
 
 export type Invocation = {
   needs: string[];
@@ -149,6 +158,23 @@ export function browserExecutable(
   return typeof path === "string" ? path : "";
 }
 
+export function removeOldRuns(
+  appDir: string,
+  { args }: Invocation,
+  kept: number = EARLIER_RUNS_KEPT,
+): void {
+  const results = join(appDir, RESULTS);
+  if (args.includes(LIST) || !existsSync(results)) return;
+  const newestFirst = readdirSync(results, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && RUN_FOLDER.test(entry.name))
+    .map((entry) => entry.name)
+    .toSorted()
+    .toReversed();
+  for (const run of newestFirst.slice(kept)) {
+    rmSync(join(results, run), { recursive: true, force: true });
+  }
+}
+
 if (process.argv[1] === import.meta.filename) {
   const invocation = parseInvocation(process.argv.slice(2));
   const require = createRequire(join(process.cwd(), "package.json"));
@@ -163,6 +189,7 @@ if (process.argv[1] === import.meta.filename) {
     console.error(problem);
     process.exit(1);
   }
+  removeOldRuns(process.cwd(), invocation);
   const cli = require.resolve("@playwright/test/cli");
   const child = spawn(process.execPath, [cli, "test", ...invocation.args], {
     stdio: "inherit",

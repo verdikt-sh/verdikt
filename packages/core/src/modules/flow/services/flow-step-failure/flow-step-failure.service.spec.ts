@@ -46,6 +46,7 @@ describe("FlowStepFailureService, on a run whose step works in a session", () =>
 
   async function launch(): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

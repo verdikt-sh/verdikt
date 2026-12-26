@@ -1,10 +1,9 @@
 import {
-  bindingsOn,
-  pressMatchesBinding,
+  type Keymap,
+  type KeyPress,
   type Shortcut,
-  type ShortcutBinding,
   type ShortcutId,
-  SHORTCUTS,
+  shortcutPressed,
 } from "@repo/sdk/electron-bridge";
 
 export type KeyInput = {
@@ -19,38 +18,25 @@ export type KeyInput = {
   isComposing: boolean;
 };
 
-type RegisteredShortcut = Shortcut & { id: ShortcutId };
+export type ShortcutMatch = {
+  shortcut: Shortcut & { id: ShortcutId };
+  index: number;
+};
 
-export type ShortcutMatch = { shortcut: RegisteredShortcut; index: number };
-
-export function matchesBinding(
-  input: KeyInput,
-  binding: ShortcutBinding,
-): boolean {
-  return pressMatchesBinding(
-    {
-      key: input.key,
-      code: input.code,
-      meta: input.meta,
-      alt: input.alt,
-      shift: input.shift,
-      ctrl: input.control,
-    },
-    binding,
-  );
+export function pressOf(input: KeyInput): KeyPress {
+  return {
+    key: input.key,
+    code: input.code,
+    meta: input.meta,
+    alt: input.alt,
+    shift: input.shift,
+    ctrl: input.control,
+  };
 }
 
 export function matchShortcut(
   input: KeyInput,
-  platform: NodeJS.Platform,
+  keymap: Keymap,
 ): ShortcutMatch | null {
-  for (const shortcut of SHORTCUTS) {
-    const index = bindingsOn(shortcut, platform).findIndex((binding) =>
-      matchesBinding(input, binding),
-    );
-    if (index !== -1) {
-      return { shortcut, index };
-    }
-  }
-  return null;
+  return shortcutPressed(pressOf(input), keymap);
 }

@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { flowQuery } from "~/lib/host-queries";
+import { repoOfFlow } from "~/lib/chosen-repo";
+import { flowQuery, repoListQuery } from "~/lib/host-queries";
 import {
   newTaskSearchMiddlewares,
   NO_FLOW,
   validateNewTaskSearch,
 } from "~/lib/new-task-search";
+import { startAskOf } from "~/lib/start-ask";
 
 export const Route = createFileRoute("/_app/new-task")({
   staticData: { rightPanel: false },
@@ -14,7 +16,15 @@ export const Route = createFileRoute("/_app/new-task")({
   loader: ({ context, deps }) => {
     if (deps.flow !== "" && deps.flow !== NO_FLOW) {
       void context.queryClient
-        .query(flowQuery(deps.flow, deps.from))
+        .query(repoListQuery())
+        .then(({ repos }) =>
+          context.queryClient.query(
+            flowQuery(deps.flow, {
+              from: deps.from,
+              start: startAskOf(repoOfFlow(repos, deps.flow)),
+            }),
+          ),
+        )
         .catch(() => null);
     }
   },

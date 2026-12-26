@@ -101,15 +101,19 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -125,6 +129,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 const MODELS: ClaudeModels = {
@@ -289,9 +294,12 @@ async function openNewSession({
   if (models !== null) {
     queryClient.setQueryData(claudeModelsQuery().queryKey, models);
   }
-  queryClient.setQueryData(skillListQuery(WIDGET.id).queryKey, SKILLS);
+  const start = { startRef: null, taskId: at === TASK_ID ? at : null };
+  queryClient.setQueryData(skillListQuery(WIDGET.id, start).queryKey, SKILLS);
   if (flows !== null) {
-    queryClient.setQueryData(flowListQuery(WIDGET.id).queryKey, { flows });
+    queryClient.setQueryData(flowListQuery(WIDGET.id, start).queryKey, {
+      flows,
+    });
   }
   queryClient.setQueryData(taskRunsQuery([at]).queryKey, { runs });
   const router = routerAt(
@@ -741,7 +749,11 @@ it("lists the skills of the task's repo from what is loaded, without asking the 
   expect(
     screen.getAllByRole("option").map((option) => option.textContent ?? ""),
   ).toEqual(["/code-reviewReview a branch.", "/tdd"]);
-  expect(host.listSkills).toHaveBeenCalledWith({ repoId: WIDGET.id });
+  expect(host.listSkills).toHaveBeenCalledWith({
+    repoId: WIDGET.id,
+    startRef: null,
+    taskId: TASK_ID,
+  });
 });
 
 it("offers to load the models again when the host could not list them", async () => {
@@ -824,6 +836,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
 const CHECK_QUESTION = {
   level: "project",
   root: "/code/widget",
+  startBranch: null,
   script: "scripts/check.sh",
   reason: "new",
   fingerprint: "abc",
@@ -914,7 +927,7 @@ it.each([
   {
     kind: "a project flow",
     detail: CHECKED_DETAIL,
-    version: "origin/main · a1b2c3d",
+    version: "origin/main",
   },
   {
     kind: "a flow only on this computer",

@@ -34,6 +34,7 @@ const MERGE_FAILURES = {
   markers: "FLOW_STEP.MERGE_MARKERS",
   agent: "FLOW_STEP.MERGE_AGENT_FAILED",
   documents: "FLOW_STEP.MERGE_DOCUMENTS",
+  choice: "FLOW_STEP.MERGE_CHOICE",
 } as const satisfies Record<MergeFailure, MessageCode>;
 
 export function mergeFailureText(failure: MergeFailure): string {

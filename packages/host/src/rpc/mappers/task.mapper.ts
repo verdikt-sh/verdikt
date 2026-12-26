@@ -267,6 +267,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     inputs: input.inputs === null ? null : { ...input.inputs },
     from: input.from,
     repoId: input.repoId,
+    startRef: input.startRef,
     session: {
       id: input.session.id,
       model: input.session.model,

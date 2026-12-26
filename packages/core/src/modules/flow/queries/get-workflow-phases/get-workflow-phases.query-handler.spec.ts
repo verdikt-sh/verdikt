@@ -56,6 +56,7 @@ describe("GetWorkflowPhasesQueryHandler", () => {
       fingerprint: trust.fingerprintOf(WORKFLOW),
     });
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

@@ -16,6 +16,7 @@ import {
   HOST_SECRET_REQUEST,
   HOST_SHUTDOWN,
   HOST_TEST_NOTIFICATION,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   HOST_WAKE,
   isHostToParentMessage,
@@ -24,6 +25,8 @@ import {
   readRunId,
 } from "@repo/host/host-protocol";
 import { describe, expect, it } from "vitest";
+
+const THEME = { mode: "system", lightTheme: "paper", darkTheme: "nord" };
 
 const NOTIFICATION = {
   id: "reply-finished:1",
@@ -80,8 +83,18 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
   { good: { type: HOST_MIGRATING }, bad: [] },
   { good: { type: HOST_OPEN_NOTIFICATION_SETTINGS }, bad: [] },
   {
-    good: { type: HOST_THEME, theme: "system" },
-    bad: [{ theme: "sepia" }, { theme: undefined }],
+    good: { type: HOST_THEME, theme: THEME },
+    bad: [
+      { theme: undefined },
+      { theme: "dark" },
+      { theme: { ...THEME, mode: "sepia" } },
+      { theme: { ...THEME, lightTheme: "nord" } },
+      { theme: { ...THEME, darkTheme: "paper" } },
+    ],
+  },
+  {
+    good: { type: HOST_SHORTCUT_CHANGES, changes: { darwin: { find: [] } } },
+    bad: [{ changes: undefined }, { changes: { darwin: { find: "k" } } }],
   },
   {
     good: { type: HOST_SECRET_REQUEST, id: "r1", action: "encrypt", text: "a" },
@@ -204,7 +217,7 @@ describe("the host protocol", () => {
     expect(
       isHostToParentMessage({ type: HOST_PICK_FOLDER, requestId: 1 }),
     ).toBe(false);
-    expect(isHostToParentMessage({ type: HOST_THEME, theme: "dark" })).toBe(
+    expect(isHostToParentMessage({ type: HOST_THEME, theme: THEME })).toBe(
       true,
     );
     expect(isHostToParentMessage({ type: HOST_READY, bootMs: 1, pid: 1 })).toBe(

@@ -66,6 +66,7 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 
 const WIDGET = {
@@ -73,6 +74,7 @@ const WIDGET = {
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 
 const OPEN_IN: OpenInList = {
@@ -82,6 +84,8 @@ const OPEN_IN: OpenInList = {
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -97,6 +101,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 

@@ -506,6 +506,7 @@ describe("VariantWorkspaceService", () => {
     );
 
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       id: other,
@@ -545,6 +546,7 @@ describe("VariantWorkspaceService", () => {
 
     async function createOther(): Promise<void> {
       await createFlowTask(bed, {
+        startRef: null,
         inputs: null,
         from: "base",
         id: other,

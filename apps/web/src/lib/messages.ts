@@ -223,6 +223,10 @@ const EXCEPTION_MESSAGES = {
     text: "That folder is not in a git repository.",
     detail: "Pick the folder of a repository, or a folder inside one.",
   },
+  "REPO.BRANCH_GONE": {
+    text: "The branch this repository starts from no longer exists.",
+    detail: "Pick another branch under Start from.",
+  },
   "REPO.GONE": {
     text: "Verdikt no longer knows that repository.",
     detail: "Add it again from the Repository menu.",

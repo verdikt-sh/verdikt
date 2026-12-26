@@ -1090,7 +1090,15 @@ it("shows the join block of a merge step that joins every part, from the merge i
             item: null,
             merge: {
               phase: "done",
-              lanes: [{ lane: "api", outcome: "merged", paths: [], hunks: 0 }],
+              lanes: [
+                {
+                  lane: "api",
+                  outcome: "merged",
+                  paths: [],
+                  hunks: 0,
+                  unmarked: [],
+                },
+              ],
               next: { id: "tests", does: "scripts/check.sh" },
               failure: null,
               resolve: { model: "sonnet", effort: "medium", always: false },

@@ -19,6 +19,7 @@ export interface CreateTaskProps {
   prompt: string;
   inputs: Readonly<Record<string, string>> | null;
   repoId: string;
+  startRef: string | null;
   orgId: string | null;
   session: CreateTaskSession;
   from: FlowLaunchFrom;

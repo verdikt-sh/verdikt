@@ -111,6 +111,7 @@ describe("FlowRunReadService", () => {
 
   async function launch(prompt: string): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
@@ -382,6 +383,7 @@ describe("FlowRunReadService", () => {
       { name: "inner", text: "steps:\n  - ask: Which reviewer?\n" },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

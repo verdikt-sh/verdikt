@@ -1,5 +1,5 @@
 import type { ClaudeModel, FlowDetail } from "@repo/sdk";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
@@ -21,14 +21,16 @@ import { StepTestPanel } from "~/features/flows/components/step-test";
 import { StepTransition } from "~/features/flows/components/step-transition";
 import { useClose } from "~/hooks/use-close";
 import { workingStepCountOf } from "~/lib/flow-change";
+import { flowStartOf } from "~/lib/flow-search";
 import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
   flow: FlowDetail;
   models: readonly ClaudeModel[] | undefined;
+  readOnly: boolean;
 };
 
-function FlowSteps({ flow, models }: FlowStepsProps) {
+function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
   const [testing, setTesting] = useState<string | null>(null);
   const close = (): void => {
     setTesting(null);
@@ -40,12 +42,18 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
           <Fragment key={`${String(index)}-${step.skill}`}>
             <li>
               <StepCard
-                test={{
-                  open: testing === step.id,
-                  onToggle: () => {
-                    setTesting((open) => (open === step.id ? null : step.id));
-                  },
-                }}
+                test={
+                  readOnly
+                    ? null
+                    : {
+                        open: testing === step.id,
+                        onToggle: () => {
+                          setTesting((open) =>
+                            open === step.id ? null : step.id,
+                          );
+                        },
+                      }
+                }
                 index={index}
                 step={step}
                 defaults={flow.defaults}
@@ -72,7 +80,13 @@ function FlowSteps({ flow, models }: FlowStepsProps) {
   );
 }
 
-function FlowReader({ flow }: { flow: FlowDetail }) {
+function FlowReader({
+  flow,
+  readOnly,
+}: {
+  flow: FlowDetail;
+  readOnly: boolean;
+}) {
   const models = useClaudeModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
   const problem = localProblem ?? flow.problemDetail;
@@ -85,25 +99,25 @@ function FlowReader({ flow }: { flow: FlowDetail }) {
   const stepsShown = flow.problemDetail === null || flow.stepCount > 0;
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-6 px-6 pt-10 pb-16">
-      <FlowHeading flow={flow} />
+      <FlowHeading flow={flow} readOnly={readOnly} />
       {problem !== null && (
         <FlowProblem
           problem={problem}
           stepsShown={problemStepCount > 0}
           fixedLocally={fixedLocally}
           fix={
-            flow.level === "organisation" || fixedLocally ? null : (
+            readOnly || flow.level === "organisation" || fixedLocally ? null : (
               <FixWithClaude flowId={flow.id} />
             )
           }
         />
       )}
-      <LocalChangesCard flow={flow} />
+      <LocalChangesCard flow={flow} readOnly={readOnly} />
       {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           <FlowDefaults defaults={flow.defaults} models={models} />
-          <FlowSteps flow={flow} models={models} />
+          <FlowSteps flow={flow} models={models} readOnly={readOnly} />
         </>
       )}
     </div>
@@ -115,7 +129,11 @@ export function FlowDetailContainer() {
     from: "/_app/flows/$flowId",
     select: (params) => params.flowId,
   });
-  const { flow, loading, failed } = useFlow(flowId);
+  const search = useSearch({ from: "/_app/flows/$flowId" });
+  const { flow, loading, failed } = useFlow(flowId, {
+    start: flowStartOf(search),
+  });
+  const readOnly = search.startRef !== undefined && flow?.level === "project";
   const navigate = useNavigate();
   useClose(() => {
     void navigate({ to: "/flows" });
@@ -128,13 +146,13 @@ export function FlowDetailContainer() {
       <HeaderPortal slot="title">
         <FlowsBreadcrumb here={flow?.name ?? null} />
       </HeaderPortal>
-      {flow !== null && (
+      {flow !== null && !readOnly && (
         <HeaderPortal slot="actions">
           <FlowMenu flow={flow} />
         </HeaderPortal>
       )}
       {flow !== null ? (
-        <FlowReader key={flow.id} flow={flow} />
+        <FlowReader key={flow.id} flow={flow} readOnly={readOnly} />
       ) : loading ? (
         <LoadingIndicator />
       ) : (

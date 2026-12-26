@@ -2,6 +2,7 @@ import type {
   FlowDetail,
   FlowInput,
   FlowSummary,
+  Repo,
   SuggestAnswer,
 } from "@repo/sdk";
 import { Rocket } from "lucide-react";
@@ -38,7 +39,7 @@ function SuggestNote({ answer }: { answer: SuggestAnswer | null }) {
 
 function SuggestedInputRow({
   id,
-  repoId,
+  repo,
   flow,
   input,
   value,
@@ -47,7 +48,7 @@ function SuggestedInputRow({
   onEdited,
 }: {
   id: string;
-  repoId: string | null;
+  repo: Repo | null;
   flow: Pick<FlowSummary, "name" | "inputs">;
   input: FlowInput;
   value: string;
@@ -56,7 +57,7 @@ function SuggestedInputRow({
   onEdited: () => void;
 }) {
   const { answer, ask } = useInputSuggestions({
-    repoId,
+    repo,
     flow: flow.name,
     input: input.name,
     query: value,
@@ -79,7 +80,7 @@ function SuggestedInputRow({
 
 export function FlowFields({
   flow,
-  repoId,
+  repo,
   values,
   errors,
   idOf,
@@ -87,7 +88,7 @@ export function FlowFields({
   onEdited,
 }: {
   flow: Pick<FlowSummary, "name" | "inputs">;
-  repoId: string | null;
+  repo: Repo | null;
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;
   idOf: (input: string) => string;
@@ -100,7 +101,7 @@ export function FlowFields({
         <SuggestedInputRow
           key={input.name}
           id={idOf(input.name)}
-          repoId={repoId}
+          repo={repo}
           flow={flow}
           input={input}
           value={values[input.name] ?? ""}
