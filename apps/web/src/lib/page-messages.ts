@@ -95,6 +95,7 @@ export type PageCode =
   | "DEVICES.LOADING"
   | "DEVICES.NOT_LOADED"
   | "CONVERSATIONS.COPIED_TO_SERVER"
+  | "CONNECT.COPIES_CONVERSATIONS"
   | "ACCESS_LINK.NOT_COPIED"
   | "ACCESS_LINK.NOT_REVOKED"
   | "SHARING.APP_TOO_OLD"
@@ -195,6 +196,9 @@ export const PAGE_MESSAGES = {
   "DEVICES.NOT_LOADED": { text: "Your devices could not be loaded." },
   "CONVERSATIONS.COPIED_TO_SERVER": {
     text: "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.",
+  },
+  "CONNECT.COPIES_CONVERSATIONS": {
+    text: "The conversations of the organization's tasks are copied to its server, unless it turned the copy off. No other member sees them.",
   },
   "ACCESS_LINK.NOT_COPIED": {
     text: "Couldn't copy the link",

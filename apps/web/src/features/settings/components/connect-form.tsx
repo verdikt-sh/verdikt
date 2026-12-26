@@ -3,8 +3,12 @@ import { type ReactNode, useState } from "react";
 import { ErrorLine } from "~/components/error-line";
 import { Button } from "~/components/ui/button";
 import { FieldLine, FormFoot } from "~/features/settings/components/field-line";
-import { SettingGroup } from "~/features/settings/components/setting-group";
+import {
+  SettingGroup,
+  SettingNote,
+} from "~/features/settings/components/setting-group";
 import { useConfirm } from "~/hooks/use-confirm";
+import { MESSAGES } from "~/lib/messages";
 
 export type ConnectValues = { server: string; email: string; password: string };
 
@@ -85,6 +89,9 @@ export function ConnectForm({
           onChange={setPassword}
           error={errorOn("password", "credentials")}
         />
+        <SettingNote>
+          {MESSAGES["CONNECT.COPIES_CONVERSATIONS"].text}
+        </SettingNote>
         <FormFoot
           note={
             formError === null ? (

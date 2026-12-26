@@ -46,6 +46,25 @@ it("asks for a server, an email and a password", () => {
   ).toBeInTheDocument();
 });
 
+it.each([
+  { when: "before an attempt", error: null },
+  {
+    when: "beside a form error",
+    error: { field: "form", text: "It did not connect.", offline: false },
+  },
+] satisfies { when: string; error: ConnectError | null }[])(
+  "says $when that conversations are copied to the server (ADR-0112)",
+  ({ error }) => {
+    showForm({ error });
+
+    expect(
+      screen.getByText(
+        "The conversations of the organization's tasks are copied to its server, unless it turned the copy off. No other member sees them.",
+      ),
+    ).toBeInTheDocument();
+  },
+);
+
 it("keeps what is typed, and offers Connect while no attempt failed", () => {
   showForm();
 
