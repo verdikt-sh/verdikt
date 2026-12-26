@@ -1,11 +1,13 @@
 import type { Member, ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 
 import { useRefreshMembers } from "~/api/server.queries";
+import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
-import { useServerCheck } from "~/hooks/use-server-check";
+import { noticeSessionEnded, useServerCheck } from "~/hooks/use-server-check";
 import type { MessageValues } from "~/lib/messages";
 import { notify } from "~/lib/notify";
 
@@ -40,7 +42,9 @@ export function memberValuesOf(
   };
 }
 
-export function useMemberRefusal(listError: unknown): MemberRefusal {
+export function useMemberRefusal(list: UseQueryResult): MemberRefusal {
+  const listError = list.error;
+  const listFailure = useReadFailure(list);
   const { connection } = useCurrentConnection();
   const { check } = useServerCheck(false);
   const refreshMembers = useRefreshMembers();
@@ -51,6 +55,7 @@ export function useMemberRefusal(listError: unknown): MemberRefusal {
       return false;
     }
     if (code === "SERVER.SESSION_ENDED" || connection === null) {
+      noticeSessionEnded(error, connection);
       return true;
     }
     notify(code, memberValuesOf(connection, member));
@@ -73,6 +78,6 @@ export function useMemberRefusal(listError: unknown): MemberRefusal {
 
   return {
     settle,
-    listFailed: listError !== null && !isEnding(exceptionCodeOf(listError)),
+    listFailed: listFailure !== null && !isEnding(exceptionCodeOf(listFailure)),
   };
 }

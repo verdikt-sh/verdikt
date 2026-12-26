@@ -13,6 +13,7 @@ import {
   withRealServer,
 } from "./real-server.js";
 import {
+  devicesGroup,
   openApp,
   openOrganization,
   organizationCard,
@@ -39,16 +40,14 @@ test(
         await connectTo(page, server, OWNER);
 
         const card = organizationCard(page);
-        await expect(card).toContainText(ORGANIZATION);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          ORGANIZATION,
+        );
         await expect(card).toContainText(host);
         await expect(card).toContainText(OWNER.email);
         await expect(card).toContainText("Owner");
         await expect(card).not.toContainText("Unreachable");
-        await expect(
-          page
-            .getByRole("region", { name: "Your signed-in devices" })
-            .getByText("This device"),
-        ).toBeVisible();
+        await expect(devicesGroup(page).getByText("This device")).toBeVisible();
       });
 
       const secrets = join(userData, "secrets.json");

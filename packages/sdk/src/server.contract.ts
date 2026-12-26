@@ -88,6 +88,7 @@ export const accessLinkSchema = z.strictObject({
   server: z.strictObject({ host: z.string(), origin: z.string().nullable() }),
   invitedBy: z.string().nullable(),
   email: z.string().nullable(),
+  copiesConversations: z.boolean(),
 });
 
 export const openedAccessLinkSchema = z.strictObject({

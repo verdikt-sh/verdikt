@@ -1,6 +1,7 @@
-import type { Device, Member } from "@repo/sdk";
+import type { Device, Member, ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
-import { type ReactNode, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { type ReactNode, useRef, useState } from "react";
 
 import {
   useRemoveMember,
@@ -12,30 +13,37 @@ import { useDisconnect, useLeaving } from "~/api/sync.mutations";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { ExportButton } from "~/components/export-button";
+import { OrganisationTile } from "~/components/organisation-tile";
 import { SharingPaused } from "~/components/sharing-paused";
+import { Button } from "~/components/ui/button";
+import { AccessLinkContainer } from "~/features/settings/access-link.container";
 import { AccountNameField } from "~/features/settings/components/account-name-field";
 import { DevicesSection } from "~/features/settings/components/devices-section";
-import { DisconnectCard } from "~/features/settings/components/disconnect-card";
-import { InviteDialog } from "~/features/settings/components/invite-dialog";
+import {
+  MemberDialogs,
+  type OpenMemberDialog,
+} from "~/features/settings/components/member-dialogs";
 import { MembersSection } from "~/features/settings/components/members-section";
-import { OnlyCopyNotice } from "~/features/settings/components/only-copy-notice";
 import { OrganisationList } from "~/features/settings/components/organisation-list";
-import { OrganizationCard } from "~/features/settings/components/organization-card";
 import {
   type Confirmation,
   OrganizationConfirmation,
 } from "~/features/settings/components/organization-confirmation";
-import { ResetPasswordDialog } from "~/features/settings/components/reset-password-dialog";
+import { ServerLine } from "~/features/settings/components/server-line";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { SettingLine } from "~/features/settings/components/setting-line";
 import { ConnectContainer } from "~/features/settings/connect.container";
 import {
   memberValuesOf,
   useMemberRefusal,
 } from "~/features/settings/hooks/use-member-refusal";
 import { useOrganizationSync } from "~/features/settings/hooks/use-organization-sync";
+import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useExport } from "~/hooks/use-export";
 import {
+  noticeSessionEnded,
   useServerCheck,
   useSessionEndedNotice,
 } from "~/hooks/use-server-check";
@@ -44,44 +52,44 @@ import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
 import { notify, notifyFailure } from "~/lib/notify";
-
-type OpenDialog =
-  | { kind: "invite"; opener: HTMLElement | null }
-  | { kind: "reset"; member: Member; opener: HTMLElement | null }
-  | null;
-
-type OrganizationContainerProps = { upload: ReactNode; setUp: ReactNode };
+import { ROLE_LABELS } from "~/lib/role-labels";
 
 type AccountNameProps = { orgId: string; name: string; host: string };
 
-type DisconnectingProps = { orgId: string; organisation: string };
+type JoinOrLeaveProps = { orgId: string; organisation: string };
 
 function AccountName({ orgId, name, host }: AccountNameProps) {
   const rename = useRenameAccount();
   const [refusals, setRefusals] = useState(0);
+  const asked = useRef(0);
+  const send = (next: string): void => {
+    asked.current += 1;
+    const turn = asked.current;
+    rename.mutateAsync({ orgId, name: next }).catch((error: unknown) => {
+      if (turn === asked.current) {
+        setRefusals((count) => count + 1);
+      }
+      notifyFailure(error, { code: "UNEXPECTED", values: { server: host } });
+    });
+  };
+  return <AccountNameField key={refusals} name={name} onRename={send} />;
+}
+
+function AccountLine({ connection }: { connection: ServerConnection }) {
+  const { account, orgId, server } = connection;
   return (
-    <AccountNameField
-      key={refusals}
-      name={name}
-      onRename={(next) => {
-        rename.mutate(
-          { orgId, name: next },
-          {
-            onError: (error) => {
-              setRefusals((count) => count + 1);
-              notifyFailure(error, {
-                code: "UNEXPECTED",
-                values: { server: host },
-              });
-            },
-          },
-        );
-      }}
-    />
+    <SettingLine
+      title="You"
+      detail={`${account.email} · ${ROLE_LABELS[account.role]}`}
+    >
+      {account.name !== null && (
+        <AccountName orgId={orgId} name={account.name} host={server.host} />
+      )}
+    </SettingLine>
   );
 }
 
-function Disconnecting({ orgId, organisation }: DisconnectingProps) {
+function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
   const disconnect = useDisconnect();
   const [asking, setAsking] = useState(false);
   const confirm = (): void => {
@@ -97,12 +105,29 @@ function Disconnecting({ orgId, organisation }: DisconnectingProps) {
     );
   };
   return (
-    <>
-      <DisconnectCard
-        onDisconnect={() => {
-          setAsking(true);
-        }}
-      />
+    <SettingGroup title="Join or leave">
+      <SettingLine
+        title="Join another organization"
+        detail="Your tasks stay where they are."
+      >
+        <Button asChild variant="outline" size="sm">
+          <Link to="/settings/organization/connect">Join…</Link>
+        </Button>
+      </SettingLine>
+      <SettingLine
+        title={`Disconnect from ${organisation}`}
+        detail="Your tasks in it come back to Personal."
+      >
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => {
+            setAsking(true);
+          }}
+        >
+          Disconnect
+        </Button>
+      </SettingLine>
       {asking && (
         <DisconnectDialog
           organisation={organisation}
@@ -113,14 +138,11 @@ function Disconnecting({ orgId, organisation }: DisconnectingProps) {
           onConfirm={confirm}
         />
       )}
-    </>
+    </SettingGroup>
   );
 }
 
-export function OrganizationContainer({
-  upload,
-  setUp,
-}: OrganizationContainerProps) {
+export function OrganizationContainer({ upload }: { upload: ReactNode }) {
   const current = useCurrentConnection();
   const { orgId, connection } = current;
   const [listedOrgId, setListedOrgId] = useState(orgId);
@@ -137,21 +159,18 @@ export function OrganizationContainer({
   );
   const members = useMembers(listedOrgId, manages && pause === null);
   const paused = pause !== null;
-  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const [dialog, setDialog] = useState<OpenMemberDialog | null>(null);
   const [asked, setAsked] = useState<Confirmation | null>(null);
-  const [pausedBefore, setPausedBefore] = useState(paused);
-  if (pausedBefore !== paused) {
-    setPausedBefore(paused);
-    if (paused) {
-      setDialog(null);
-      setAsked(null);
-    }
+  const [before, setBefore] = useState({ paused, orgId });
+  if (before.paused !== paused || before.orgId !== orgId) {
+    setBefore({ paused, orgId });
+    setDialog(null);
+    setAsked(null);
   }
-  const refusal = useMemberRefusal(members.error);
+  const devicesFailure = useReadFailure(devices);
+  const refusal = useMemberRefusal(members);
   useSessionEndedNotice(devices.error);
-  useSessionEndedNotice(signOutDevice.error);
   useSessionEndedNotice(members.error);
-  useSessionEndedNotice(removeMember.error);
   const unreachable = useShownUnreachable(connection?.link ?? null);
   const { check, checking } = useServerCheck(unreachable);
   const sync = useOrganizationSync();
@@ -162,23 +181,22 @@ export function OrganizationContainer({
   if (connection !== null) {
     const shown = connection.orgId;
     const signOut = (device: Device): void => {
-      signOutDevice.mutate(
-        { orgId: shown, deviceId: device.id },
-        {
-          onSuccess: () => {
-            notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
-          },
-          onError: (error) => {
-            if (exceptionCodeOf(error) !== "SERVER.SESSION_ENDED") {
-              notifyFailure(error, {
-                code: "UNEXPECTED",
-                values: {
-                  server: connection.server.host,
-                  device: deviceName(device),
-                },
-              });
-            }
-          },
+      signOutDevice.mutateAsync({ orgId: shown, deviceId: device.id }).then(
+        () => {
+          notify("DEVICE.SIGNED_OUT", { device: deviceName(device) });
+        },
+        (error: unknown) => {
+          if (exceptionCodeOf(error) === "SERVER.SESSION_ENDED") {
+            noticeSessionEnded(error, connection);
+            return;
+          }
+          notifyFailure(error, {
+            code: "UNEXPECTED",
+            values: {
+              server: connection.server.host,
+              device: deviceName(device),
+            },
+          });
         },
       );
     };
@@ -201,53 +219,40 @@ export function OrganizationContainer({
       }
     };
     const remove = (member: Member): void => {
-      removeMember.mutate(
-        { orgId: shown, memberId: member.id },
-        {
-          onSuccess: ({ devicesSignedOut }) => {
-            if (devicesSignedOut === 0) {
-              notify("MEMBER.REMOVED_NO_DEVICE", { name: member.name });
-              return;
-            }
-            notify("MEMBER.REMOVED", {
-              name: member.name,
-              devices: theirDevices(devicesSignedOut),
-            });
-          },
-          onError: (error) => {
-            failed(error, member);
-          },
+      removeMember.mutateAsync({ orgId: shown, memberId: member.id }).then(
+        ({ devicesSignedOut }) => {
+          if (devicesSignedOut === 0) {
+            notify("MEMBER.REMOVED_NO_DEVICE", { name: member.name });
+            return;
+          }
+          notify("MEMBER.REMOVED", {
+            name: member.name,
+            devices: theirDevices(devicesSignedOut),
+          });
+        },
+        (error: unknown) => {
+          failed(error, member);
         },
       );
     };
     return (
       <Page>
         <PageHeader
-          title="Organization"
-          description="Your documents and comments are shared with this organization."
+          title={connection.organisation.name}
+          mark={<OrganisationTile name={connection.organisation.name} />}
         />
         {upload}
-        <OrganizationCard
-          connection={connection}
-          unreachable={unreachable}
-          retrying={checking}
-          paused={paused}
-          sync={sync}
-          onRetry={check}
-          renderName={(name) => (
-            <AccountName
-              orgId={shown}
-              name={name}
-              host={connection.server.host}
-            />
-          )}
-        />
         {manages &&
           (pause === null ? (
             <MembersSection
               members={members.data?.members}
               failed={refusal.listFailed}
+              retrying={members.isFetching}
+              listedAt={members.dataUpdatedAt}
               organisation={connection.organisation.name}
+              onRetry={() => {
+                void members.refetch();
+              }}
               onInvite={(opener) => {
                 setDialog({ kind: "invite", opener });
               }}
@@ -259,45 +264,46 @@ export function OrganizationContainer({
               }}
             />
           ) : (
-            <SharingPaused title="The member list is paused" pause={pause} />
+            <div className="mb-9">
+              <SharingPaused title="The member list is paused" pause={pause} />
+            </div>
           ))}
-        {dialog?.kind === "invite" && (
-          <InviteDialog
-            orgId={shown}
-            values={{
-              ...memberValuesOf(connection),
-              organisation: connection.organisation.name,
+        <SettingGroup title="Connection">
+          <ServerLine
+            server={connection.server}
+            unreachable={unreachable}
+            retrying={checking}
+            paused={paused}
+            sync={sync}
+            onRetry={check}
+          />
+          <AccountLine connection={connection} />
+        </SettingGroup>
+        {(devices.data !== undefined || !paused) && (
+          <DevicesSection
+            devices={devices.data?.devices}
+            failed={devicesFailure !== null}
+            retrying={devices.isFetching}
+            listedAt={devices.dataUpdatedAt}
+            onRetry={() => {
+              void devices.refetch();
             }}
-            opener={dialog.opener}
-            onClose={close}
-            onCopied={() => {
-              close();
-              notify("INVITATION.COPIED");
-            }}
-            onRefused={(error) => {
-              refused(error);
+            onSignOut={(device, focus) => {
+              setAsked({ kind: "signOut", device, focus });
             }}
           />
         )}
-        {dialog?.kind === "reset" && (
-          <ResetPasswordDialog
-            orgId={shown}
-            member={dialog.member}
-            values={memberValuesOf(connection)}
-            opener={dialog.opener}
-            onClose={close}
-            onCopied={() => {
-              close();
-              notify("RESET_LINK.COPIED", { name: dialog.member.name });
-            }}
-            onRefused={(error) => {
-              refused(error, dialog.member);
-            }}
-            onFailed={(error) => {
-              failed(error, dialog.member);
-            }}
-          />
-        )}
+        <JoinOrLeave
+          orgId={shown}
+          organisation={connection.organisation.name}
+        />
+        <MemberDialogs
+          open={dialog}
+          connection={connection}
+          onClose={close}
+          onRefused={refused}
+          onFailed={failed}
+        />
         <OrganizationConfirmation
           asked={asked}
           organisation={connection.organisation.name}
@@ -307,62 +313,47 @@ export function OrganizationContainer({
           onRemove={remove}
           onSignOut={signOut}
         />
-        {devices.data !== undefined && (
-          <DevicesSection
-            devices={devices.data.devices}
-            listedAt={devices.dataUpdatedAt}
-            onSignOut={(device, focus) => {
-              setAsked({ kind: "signOut", device, focus });
-            }}
-          />
-        )}
-        <Disconnecting
-          orgId={shown}
-          organisation={connection.organisation.name}
-        />
       </Page>
     );
   }
-  return <PersonalOrganization setUp={setUp} />;
+  return <PersonalOrganization />;
 }
 
-function PersonalOrganization({ setUp }: { setUp: ReactNode }) {
+function PersonalOrganization() {
   const organisations = useServer().data?.connections ?? [];
   const showSpace = useShowSpace();
   const leaving = useLeaving();
   const work = useExport();
-  if (organisations.length > 0) {
-    return (
-      <Page>
-        <PageHeader
-          title="Organization"
-          description="Personal tasks stay on this device. Open an organization to manage it, or join another one."
-        />
+  const connected = organisations.length > 0;
+  return (
+    <Page>
+      <PageHeader
+        title="Organization"
+        description={
+          connected
+            ? "Open an organization to manage it. Personal tasks stay on this device."
+            : "Share documents and comments with your team. Verdikt works without it."
+        }
+      />
+      {connected && (
         <OrganisationList
           organisations={organisations}
           leaving={leaving}
           onOpen={showSpace}
         />
-        <div className="mt-8">
-          <ConnectContainer />
-        </div>
-        {setUp}
-      </Page>
-    );
-  }
-  return (
-    <Page>
-      <PageHeader
-        title="Organization"
-        description="Verdikt works without a server. Connect to your organization's to share documents and see your team's work."
-      />
-      <OnlyCopyNotice
-        action={<ExportButton pending={work.pending} onExport={work.run} />}
-      />
-      <div className="mt-8">
-        <ConnectContainer />
-      </div>
-      {setUp}
+      )}
+      <ConnectContainer />
+      <AccessLinkContainer />
+      {!connected && (
+        <SettingGroup title="Until then">
+          <SettingLine
+            title="The only copy of your work is on this device"
+            detail="Export it from time to time."
+          >
+            <ExportButton pending={work.pending} onExport={work.run} />
+          </SettingLine>
+        </SettingGroup>
+      )}
     </Page>
   );
 }

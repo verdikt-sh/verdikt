@@ -13,6 +13,8 @@ import {
   comeToTheFront,
   connect,
   connectedApp,
+  connectionLine,
+  disconnectButton,
   EMAIL,
   openApp,
   openOrganization,
@@ -26,7 +28,6 @@ import {
   leaveSettings,
   OWNER,
   rowsOf,
-  serverRow,
   syncStatus,
 } from "./sync-screen.js";
 import { NORTHWIND, TestServer } from "./test-server.js";
@@ -68,10 +69,7 @@ function scripted(): { server: TestServer; sync: TestSync } {
 }
 
 async function askToDisconnect(page: Page): Promise<Locator> {
-  await page
-    .getByRole("group", { name: "Disconnect" })
-    .getByRole("button", { name: "Disconnect" })
-    .click();
+  await disconnectButton(page).click();
   const dialog = page.getByRole("dialog", {
     name: "Disconnect from Northwind?",
   });
@@ -193,7 +191,9 @@ test.describe("against a real server", () => {
         await expect(syncStatus(page)).toHaveText("Offline");
         await createTask(app, page, "Written while offline");
         await openOrganization(app, page);
-        await expect(serverRow(page)).toContainText("on this device");
+        await expect(connectionLine(page, "Server")).toContainText(
+          "on this device",
+        );
 
         await askToDisconnect(page);
         await page.keyboard.press("ControlOrMeta+Enter");

@@ -35,6 +35,13 @@ export class ServerFeaturesService {
     return this.seen.get(orgId)?.features.includes(feature) ?? false;
   }
 
+  public offersAt(origin: string, feature: string): boolean {
+    return (
+      this.lastAnswer?.origin === origin &&
+      this.lastAnswer.offer.features.includes(feature)
+    );
+  }
+
   public releaseOf(orgId: string): string | null {
     return this.seen.get(orgId)?.release ?? null;
   }

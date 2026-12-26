@@ -6,9 +6,9 @@ import { NEW_TASK_URL } from "./new-task-screen.js";
 import {
   comeToTheFront,
   connectedApp,
+  connectionLine,
   openApp,
   openOrganization,
-  organizationCard,
   sidebar,
   tokenColor,
 } from "./server-screen.js";
@@ -29,12 +29,6 @@ function footerStatus(page: Page): Locator {
 
 function uploadCard(page: Page): Locator {
   return page.getByRole("status", { name: "Uploading" });
-}
-
-function serverRow(page: Page): Locator {
-  return organizationCard(page)
-    .locator("> div")
-    .filter({ has: page.getByText("Server", { exact: true }) });
 }
 
 function toast(page: Page, text: string): Locator {
@@ -80,7 +74,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(
           card.getByText("Uploading your work to Northwind"),
         ).toHaveCSS("font-size", "13px");
-        await expect(serverRow(page)).toContainText("Uploading");
+        await expect(connectionLine(page, "Server")).toContainText("Uploading");
         await expectNoAccessibilityViolations(page, { electron: true });
 
         await leaveSettings(page);
@@ -100,10 +94,12 @@ for (const theme of ["light", "dark"] as const) {
 
         await openOrganization(app, page);
         await expect(card).toHaveCount(0);
-        const connected = serverRow(page).getByText("Connected");
+        const connected = connectionLine(page, "Server").getByText("Connected");
         await expect(connected).toBeVisible();
-        await expect(connected).toHaveCSS(
-          "color",
+        await expect(
+          connectionLine(page, "Server").locator("[data-server] > span"),
+        ).toHaveCSS(
+          "background-color",
           await tokenColor(page, "var(--success)"),
         );
 
@@ -165,7 +161,7 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
 
       await expect(footerStatus(page)).toHaveText("Offline");
       await openOrganization(app, page);
-      await expect(serverRow(page)).toContainText(
+      await expect(connectionLine(page, "Server")).toContainText(
         "Last synced 4m ago · 3 changes wait on this device and go up when it answers",
       );
 
@@ -177,7 +173,7 @@ test("the sidebar's foot says Offline once the server stops answering, then Sync
       });
       await comeToTheFront(page);
 
-      await expect(serverRow(page)).toContainText(
+      await expect(connectionLine(page, "Server")).toContainText(
         "The versions differ: see the banner above. 3 changes wait on this device and go up once they match",
       );
       await leaveSettings(page);

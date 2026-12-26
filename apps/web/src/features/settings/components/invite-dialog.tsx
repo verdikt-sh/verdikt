@@ -78,8 +78,8 @@ export function InviteDialog({
             Invite to {values.organisation}
           </DialogTitle>
           <DialogDescription scale="dialog">
-            Send this link yourself. It opens Verdikt on a password to create,
-            and the person joins as a member.
+            Send this link yourself. It works once, for 7 days, and the person
+            joins as a member. It is not shown again.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

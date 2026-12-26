@@ -34,6 +34,7 @@ const INVITATION = {
   },
   invitedBy: "Léa Moreau",
   email: null,
+  copiesConversations: false,
 };
 
 const PASSWORD = "staple-battery-horse";

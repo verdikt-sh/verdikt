@@ -12,6 +12,7 @@ export interface AccessLink {
   origin: string | null;
   invitedBy: string | null;
   email: string | null;
+  copiesConversations: boolean;
 }
 
 export interface OpenedAccessLink {

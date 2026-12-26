@@ -185,6 +185,7 @@ function toAccessLink(link: CoreAccessLink): AccessLink {
     server: { host: link.host, origin: link.origin },
     invitedBy: link.invitedBy,
     email: link.email,
+    copiesConversations: link.copiesConversations,
   };
 }
 

@@ -277,6 +277,10 @@ export class ServerService {
     return this.features.offers(orgId, feature);
   }
 
+  public offersAt(origin: string, feature: string): boolean {
+    return this.features.offersAt(origin, feature);
+  }
+
   public releaseOf(orgId: string): string | null {
     return this.features.releaseOf(orgId);
   }

@@ -35,7 +35,7 @@ export function AccountNameField({ name, onRename }: AccountNameFieldProps) {
   return (
     <Input
       aria-label="Your name"
-      className="w-56 shrink-0"
+      className="w-56 max-w-full"
       autoComplete="name"
       maxLength={memberNameSchema.maxLength ?? undefined}
       value={draft}

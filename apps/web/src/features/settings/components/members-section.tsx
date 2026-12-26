@@ -2,19 +2,23 @@ import type { Member } from "@repo/sdk";
 import { UserPlus } from "lucide-react";
 import { useRef } from "react";
 
-import { PageSection } from "~/components/app-shell/page";
 import type { ConfirmFocus } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
+import { ListState } from "~/features/settings/components/list-state";
 import { MemberRow } from "~/features/settings/components/member-row";
-import { neighboursOf } from "~/features/settings/lib/neighbours";
+import { SettingGroup } from "~/features/settings/components/setting-group";
+import { useFocusAfterRead } from "~/features/settings/hooks/use-focus-after-read";
+import { useNeighbourFocus } from "~/features/settings/hooks/use-neighbour-focus";
 import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
 
 type MembersSectionProps = {
   members: Member[] | undefined;
   failed: boolean;
+  retrying: boolean;
+  listedAt: number;
   organisation: string;
+  onRetry: () => void;
   onInvite: (opener: HTMLElement) => void;
   onReset: (member: Member, opener: HTMLElement | null) => void;
   onRemove: (member: Member, focus: ConfirmFocus) => void;
@@ -23,92 +27,74 @@ type MembersSectionProps = {
 export function MembersSection({
   members,
   failed,
+  retrying,
+  listedAt,
   organisation,
+  onRetry,
   onInvite,
   onReset,
   onRemove,
 }: MembersSectionProps) {
-  const actions = useRef(new Map<string, HTMLButtonElement>());
+  const focus = useNeighbourFocus(members ?? []);
   const invite = useRef<HTMLButtonElement>(null);
-
-  const focusAfterRemoving = (list: Member[], member: Member): void => {
-    const next = neighboursOf(list, member)
-      .map(({ id }) => actions.current.get(id))
-      .find((button) => button !== undefined);
-    (next ?? invite.current)?.focus();
-  };
-
+  const followFocus = useFocusAfterRead(listedAt, [invite]);
   return (
-    <div className="mt-8">
-      <PageSection
-        title="Members"
-        titleRole="group"
-        description={
-          members === undefined ? undefined : (
-            <span className="tabular-nums">{formatCount(members.length)}</span>
-          )
-        }
-        action={
-          <Button
-            ref={invite}
-            variant="outline"
-            size="sm"
-            onClick={(event) => {
-              onInvite(event.currentTarget);
-            }}
-          >
-            <UserPlus aria-hidden="true" />
-            Invite
-          </Button>
-        }
-      >
-        {members === undefined ? (
-          <p
-            role={failed ? "alert" : "status"}
-            className="py-2 text-body-muted"
-          >
-            {failed
-              ? MESSAGES["MEMBERS.NOT_LOADED"].text
-              : MESSAGES["MEMBERS.LOADING"].text}
-          </p>
-        ) : (
-          <>
-            <Card size="list">
-              <ul className="divide-y">
-                {members.map((member) => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    organisation={organisation}
-                    actionsRef={(button) => {
-                      if (button === null) {
-                        actions.current.delete(member.id);
-                      } else {
-                        actions.current.set(member.id, button);
-                      }
-                    }}
-                    onReset={(chosen) => {
-                      onReset(chosen, actions.current.get(chosen.id) ?? null);
-                    }}
-                    onRemove={(chosen) => {
-                      onRemove(chosen, {
-                        opener: actions.current.get(chosen.id) ?? null,
-                        moveOn: () => {
-                          focusAfterRemoving(members, chosen);
-                        },
-                      });
-                    }}
-                  />
-                ))}
-              </ul>
-            </Card>
-            <p className="mt-2 text-note-muted">
-              Removing a member signs them out of every device at once. Their
-              documents stay.
-            </p>
-          </>
-        )}
-      </PageSection>
-    </div>
+    <SettingGroup
+      title="Members"
+      note={
+        members === undefined ? undefined : (
+          <span className="tabular-nums">{formatCount(members.length)}</span>
+        )
+      }
+      action={
+        <Button
+          ref={invite}
+          variant="outline"
+          size="sm"
+          onClick={(event) => {
+            onInvite(event.currentTarget);
+          }}
+        >
+          <UserPlus aria-hidden="true" />
+          Invite
+        </Button>
+      }
+    >
+      {members === undefined ? (
+        <ListState
+          text={
+            MESSAGES[failed ? "MEMBERS.NOT_LOADED" : "MEMBERS.LOADING"].text
+          }
+          failed={failed}
+          retrying={retrying}
+          onRetry={() => {
+            followFocus();
+            onRetry();
+          }}
+        />
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {members.map((member) => (
+            <MemberRow
+              key={member.id}
+              member={member}
+              organisation={organisation}
+              actionsRef={focus.keep(member)}
+              onReset={(chosen) => {
+                onReset(chosen, focus.buttonOf(chosen));
+              }}
+              onRemove={(chosen) => {
+                onRemove(chosen, {
+                  opener: focus.buttonOf(chosen),
+                  moveOn: () => {
+                    focus.moveOn(chosen, invite.current);
+                  },
+                });
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </SettingGroup>
   );
 }

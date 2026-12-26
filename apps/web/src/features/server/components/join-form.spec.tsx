@@ -34,6 +34,7 @@ async function renderForm(props: Partial<Props> = {}) {
         pending={false}
         error={null}
         refused={false}
+        copiesConversations={false}
         onSubmit={onSubmit}
         onNotNow={onNotNow}
         {...props}
@@ -57,6 +58,26 @@ async function renderForm(props: Partial<Props> = {}) {
 function type(label: string, value: string): void {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
+
+it.each([
+  { kind: "invitation", email: null },
+  { kind: "reset", email: "sam@northwind.dev" },
+] as const)(
+  "says before joining with a $kind link that conversations are copied to the server (ADR-0112)",
+  async (link) => {
+    await renderForm({ ...link, copiesConversations: true });
+
+    expect(screen.getByRole("form")).toHaveTextContent(
+      "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.",
+    );
+  },
+);
+
+it("names no copy of the conversations when the server keeps none", async () => {
+  await renderForm({ copiesConversations: false });
+
+  expect(screen.queryByText(/conversations/u)).not.toBeInTheDocument();
+});
 
 it("asks the invited person for an email and a password, Email first", async () => {
   await renderForm();

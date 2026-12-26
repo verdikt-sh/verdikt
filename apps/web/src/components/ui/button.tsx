@@ -37,6 +37,7 @@ const buttonVariants = cva(
           "rounded-full border-border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/stack:opacity-100 hover:text-foreground focus-visible:opacity-100 active:not-aria-[haspopup]:translate-y-0 dark:border-input dark:bg-muted",
         unread:
           "bg-brand text-brand-foreground hover:bg-brand/90 aria-expanded:bg-brand/90",
+        "ghost-locked": "cursor-default text-foreground/40",
         "ghost-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":

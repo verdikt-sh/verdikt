@@ -195,6 +195,7 @@ function ValidLink({
           })
         }
         refused={refusal.holderKnown}
+        copiesConversations={link.copiesConversations}
         onSubmit={(values) => {
           accept.mutate(values, {
             onSuccess: () => {

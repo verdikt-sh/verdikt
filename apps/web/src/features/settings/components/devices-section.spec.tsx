@@ -32,6 +32,9 @@ function renderDevices(devices: Device[]) {
   render(
     <DevicesSection
       devices={devices}
+      failed={false}
+      retrying={false}
+      onRetry={vi.fn()}
       listedAt={LISTED_AT}
       onSignOut={onSignOut}
     />,
@@ -51,13 +54,9 @@ it("names the section and says how long a sign-in lasts", () => {
   renderDevices([THIS_MAC]);
 
   expect(
-    screen.getByRole("region", { name: "Your signed-in devices" }),
+    screen.getByRole("region", { name: "Your devices" }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      "A sign-in lasts 90 days and is kept in the system keychain or keyring.",
-    ),
-  ).toBeInTheDocument();
+  expect(screen.getByText("a sign-in lasts 90 days")).toBeInTheDocument();
 });
 
 it("marks this device, with its version and the day it signed in, and no Sign out", () => {
@@ -105,9 +104,7 @@ it("moves the focus on to the section's title once the last other device is sign
 
   onSignOut.mock.calls[0]?.[1].moveOn();
 
-  expect(
-    screen.getByRole("heading", { name: "Your signed-in devices" }),
-  ).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Your devices" })).toHaveFocus();
 });
 
 it.each([
