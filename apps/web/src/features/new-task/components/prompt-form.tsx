@@ -154,7 +154,9 @@ export function PromptForm({
             <PromptField
               ref={field}
               size="fill"
-              errorId={missing ? errorId : null}
+              aria-label="Prompt"
+              aria-invalid={missing || undefined}
+              aria-describedby={missing ? errorId : undefined}
               value={prompt}
               onChange={draft.change}
               skills={skills.skills}

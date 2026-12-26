@@ -3,6 +3,12 @@ export interface Skill {
   description: string | null;
 }
 
+export type ListedSkillLevel = "project" | "personal";
+
+export interface ListedSkill extends Skill {
+  level: ListedSkillLevel;
+}
+
 export interface SkillFile {
   folder: string;
   text: string;

@@ -56,6 +56,14 @@ export function controlOf(input: FlowInput): FormControl {
   return CONTROLS[type];
 }
 
+export function takesPrompt(input: FlowInput): boolean {
+  return controlOf(input) === "textarea" && !input.secret;
+}
+
+export function offersValues(input: FlowInput): boolean {
+  return input.suggests && !input.secret;
+}
+
 export function labelOf(input: FlowInput): string {
   return input.label ?? input.name;
 }

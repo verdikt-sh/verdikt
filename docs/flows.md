@@ -218,6 +218,10 @@ A value holds 100,000 characters at most. The text after `/<name>` fills the fir
 
 A flow with no `inputs:` still needs the text its steps work on when one of them takes it: a skill step with no `args`, or whose `args` holds `$ARGUMENTS`, a `workflow:` step whose `args` holds it, or a `flow:` step that gives its flow no text. The New task form then asks **What should it work on?** and names those steps, and starts nothing without an answer. A project flow no step of which takes that text, and that has no input, asks for nothing and starts from the list; a personal one still asks for its repository.
 
+### Skills in a field
+
+In a `prompt` input and in the text of the flow, typing `/` lists the skills to insert: those of the repo at the branch chosen under the form, then your own. The other types and a `secret: true` input have no such list. A skill named in a value is not frozen with the run: the session reads it as it is when the step runs.
+
 ### The title of the task
 
 `title:`, at the top level of the flow, titles the task that starts on it:
@@ -234,7 +238,7 @@ In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inp
 
 ### Suggest
 
-An input with `suggest: ./<path>` names a script that offers values while you type it. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script: [the question at Start](#the-question-at-start) asks about it with the scripts of the steps, so one answer covers the flow, and until then the form says that values come once you approve its scripts; a personal script is yours and runs at once. The values only help: you may type any other one, unless the input sets `strict: true`.
+An input with `suggest: ./<path>` names a script that offers values: a click in the field, or `↓`, opens the list, typing filters it, and Enter takes the highlighted value without launching the flow. The script gets one JSON object on stdin, `{"query": "<what you typed>", "flow": "<name>", "input": "<name>"}`, and prints a JSON list on stdout, `[{"value": "NW-482", "label": "NW-482 Rate limits", "url": "https://…"}]`; `label` is what the list shows and defaults to the value, and a `url` other than `https:` is dropped. Verdikt keeps 50 values, gives the script 5 seconds and 1 MB of output, and runs one at a time per input: a newer query stops the one before. It runs in the repo's main checkout, only when the file there is the version at the base commit and you trusted that version, as for a step script: [the question at Start](#the-question-at-start) asks about it with the scripts of the steps, so one answer covers the flow, and until then the form says that values come once you approve its scripts; a personal script is yours and runs at once. A `secret: true` input offers none. The values only help: you may type any other one, unless the input sets `strict: true`.
 
 ## Step ids
 

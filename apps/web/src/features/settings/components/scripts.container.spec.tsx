@@ -56,6 +56,7 @@ const TRUSTED: TrustedRepos = {
       mcpServers: [],
     },
   ],
+  personalMcpServers: [],
   portRangeSize: 20,
 };
 
@@ -154,6 +155,32 @@ it("counts the flow scripts and MCP servers a repo is trusted for, and gives eac
   ).toBeInTheDocument();
 });
 
+it("lists the MCP servers only the user declares under the repos, and puts them back when the host refuses to revoke them", async () => {
+  const answer = Promise.withResolvers<null>();
+  host.revoke.mockReturnValue(answer.promise);
+  host.trusted.mockResolvedValue({
+    ...TRUSTED,
+    personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
+  });
+  openScripts();
+  await screen.findByText("~/.verdikt/mcp.yaml#notes");
+  expect(screen.getAllByRole("listitem").at(-1)).toHaveTextContent(
+    /^PersonalTrusted · 1 MCP server~\/\.verdikt\/mcp\.yaml#notesRevoke$/u,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Revoke Personal" }));
+
+  await vi.waitFor(() => {
+    expect(screen.queryByText("Personal")).not.toBeInTheDocument();
+  });
+  expect(host.revoke).toHaveBeenCalledWith({ repoId: null });
+  expect(rowOf("widget")).toHaveFocus();
+  host.trusted.mockReturnValue(new Promise(() => undefined));
+  answer.reject(new ORPCError("INTERNAL_SERVER_ERROR"));
+  expect(await screen.findByText("Personal")).toBeInTheDocument();
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+});
+
 it("shows that the trusted repositories are loading, while it explains the scripts", () => {
   host.trusted.mockReturnValue(new Promise(() => undefined));
   openScripts();
@@ -247,7 +274,11 @@ it("says the trusted repositories could not be read, and still explains the scri
 });
 
 it("says when no repository is trusted yet", async () => {
-  host.trusted.mockResolvedValue({ repos: [], portRangeSize: 10 });
+  host.trusted.mockResolvedValue({
+    repos: [],
+    personalMcpServers: [],
+    portRangeSize: 10,
+  });
   openScripts();
 
   expect(

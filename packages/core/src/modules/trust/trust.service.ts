@@ -167,8 +167,15 @@ export class TrustService {
     return [...scripts].map(([root, names]) => ({ root, scripts: [...names] }));
   }
 
-  public async revoke(root: string): Promise<void> {
-    await this.versions.deleteByRoot(root);
+  public async revoke(
+    root: string,
+    concerns: (script: string) => boolean = () => true,
+  ): Promise<void> {
+    const versions = await this.versions.findByRoot(root);
+    const scripts = versions
+      .map(({ script }) => script)
+      .filter((script) => concerns(trustedNameOf(script)));
+    await this.versions.deleteScripts(root, [...new Set(scripts)]);
   }
 
   private kindOf({

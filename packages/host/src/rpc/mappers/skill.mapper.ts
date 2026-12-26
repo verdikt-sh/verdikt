@@ -15,6 +15,7 @@ export function toSkillList(list: ListSkillsResponseDto): SkillList {
     skills: list.skills.map((skill) => ({
       name: skill.name,
       description: skill.description,
+      level: skill.level,
     })),
   };
 }

@@ -7,9 +7,12 @@ export const listSkillsInputSchema = startAskSchema.extend({
   repoId: z.uuid(),
 });
 
+export const listedSkillLevelSchema = z.enum(["project", "personal"]);
+
 export const skillSchema = z.strictObject({
   name: z.string(),
   description: z.string().nullable(),
+  level: listedSkillLevelSchema,
 });
 
 export const skillListSchema = z.strictObject({
@@ -21,5 +24,6 @@ export const skillContract = {
 };
 
 export type ListSkillsInput = z.infer<typeof listSkillsInputSchema>;
+export type ListedSkillLevel = z.infer<typeof listedSkillLevelSchema>;
 export type Skill = z.infer<typeof skillSchema>;
 export type SkillList = z.infer<typeof skillListSchema>;

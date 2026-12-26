@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -39,6 +40,7 @@ import {
   initialValuesOf,
   unmetOf,
   refusedOf,
+  takesPrompt,
   waitsForSource,
 } from "~/features/new-task/lib/flow-form";
 import {
@@ -57,6 +59,7 @@ import {
   LOCAL_COPY,
 } from "~/lib/flow-launch-from";
 import { messageOf } from "~/lib/messages";
+import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 const FIRST_CONTROL =
@@ -224,6 +227,13 @@ function problemOf({
   return own ?? repoProblemOf(known, chosen);
 }
 
+function hasPromptField(known: FlowDetail | FlowSummary | null): boolean {
+  return (
+    known !== null &&
+    (known.launchAsk === "text" || known.inputs.some(takesPrompt))
+  );
+}
+
 function LaunchLabel({
   known,
   from,
@@ -245,6 +255,7 @@ function LaunchLabel({
 function FormBody({
   form: { flow, known, chosen, kept, tried, unfinished },
   ids: { idOf, textId },
+  skills,
   onEdited,
   onChange,
 }: {
@@ -257,6 +268,7 @@ function FormBody({
     unfinished: readonly string[];
   };
   ids: { idOf: (input: string) => string; textId: string };
+  skills: OfferedSkills;
   onEdited: () => void;
   onChange: (fill: FlowFill) => void;
 }) {
@@ -272,6 +284,7 @@ function FormBody({
           id={textId}
           value={kept.text}
           error={error ?? undefined}
+          skills={skills}
           onChange={(text) => {
             onChange({ ...kept, text });
           }}
@@ -296,6 +309,7 @@ function FormBody({
               ? { ...wrongValuesOf(known, fill), ...unread }
               : refusedOf(known.inputs, fill.values)
           }
+          skills={skills}
           idOf={idOf}
           onEdited={onEdited}
           onChange={(input, value) => {
@@ -322,6 +336,10 @@ export function FlowForm({
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
+  const skills = useSkills(
+    hasPromptField(known) ? (chosen.repo?.id ?? null) : null,
+    startAskOf(chosen.repo),
+  );
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
@@ -453,6 +471,7 @@ export function FlowForm({
                 <FormBody
                   form={{ flow, known, chosen, kept, tried, unfinished }}
                   ids={{ idOf, textId }}
+                  skills={skills}
                   onEdited={forgetFinished}
                   onChange={(fill) => {
                     change(id, fill);

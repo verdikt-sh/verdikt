@@ -164,8 +164,8 @@ const MODELS: ClaudeModels = {
 };
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    { name: "tdd", description: null, level: "project" },
   ],
 };
 const CHECKED: FlowSummary = {

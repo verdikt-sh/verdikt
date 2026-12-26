@@ -2,6 +2,7 @@ import type { FlowInput } from "@repo/sdk";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
+import type { OfferedSkills } from "~/api/skill.queries";
 import { ChoiceMenu } from "~/components/choice-menu";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,10 +17,15 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { VariantTable } from "~/components/variant-table";
+import { PromptInput } from "~/features/new-task/components/prompt-input";
+import { SuggestInput } from "~/features/new-task/components/suggest-input";
+import type { InputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
 import {
   controlOf,
   labelOf,
+  offersValues,
   pickedOf,
+  takesPrompt,
   toggled,
 } from "~/features/new-task/lib/flow-form";
 import { useVariantRows } from "~/hooks/use-variant-rows";
@@ -42,8 +48,8 @@ type FlowInputRowProps = {
   value: string;
   onChange: (value: string) => void;
   error: string | undefined;
-  suggestions: readonly { value: string; label: string }[];
-  onAsk: () => void;
+  suggested: InputSuggestions;
+  skills: OfferedSkills;
   onEdited?: (() => void) | undefined;
   note: ReactNode;
 };
@@ -154,12 +160,7 @@ function ModelControl({ input, value, onChange, id }: ControlProps) {
   );
 }
 
-function lineTypeOf(
-  input: FlowInput,
-): "password" | "number" | "date" | "url" | "text" {
-  if (input.secret) {
-    return "password";
-  }
+function lineTypeOf(input: FlowInput): "number" | "date" | "url" | "text" {
   const control = controlOf(input);
   return control === "number" || control === "date" || control === "url"
     ? control
@@ -168,42 +169,40 @@ function lineTypeOf(
 
 function LineControl({
   input,
-  suggestions,
-  onAsk,
+  suggested,
   onEdited,
   onChange,
   shared,
 }: ControlProps & { shared: SharedProps }) {
-  const listId = `${shared.id}-suggestions`;
-  const variant = controlOf(input) === "code" ? "code" : "default";
-  return (
-    <>
-      <Input
-        {...shared}
+  const line = {
+    ...shared,
+    variant: controlOf(input) === "code" ? "code" : "default",
+    min: input.min ?? undefined,
+    max: input.max ?? undefined,
+    spellCheck: controlOf(input) === "text",
+  } as const;
+  if (offersValues(input)) {
+    return (
+      <SuggestInput
+        {...line}
         type={lineTypeOf(input)}
-        variant={variant}
-        min={input.min ?? undefined}
-        max={input.max ?? undefined}
-        list={input.suggests ? listId : undefined}
-        autoComplete="off"
-        spellCheck={controlOf(input) === "text"}
-        onFocus={onAsk}
-        onKeyUp={onEdited}
-        onBlur={onEdited}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
+        onChange={onChange}
+        onEdited={onEdited}
+        suggested={suggested}
       />
-      {input.suggests && (
-        <datalist id={listId}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion.value} value={suggestion.value}>
-              {suggestion.label}
-            </option>
-          ))}
-        </datalist>
-      )}
-    </>
+    );
+  }
+  return (
+    <Input
+      {...line}
+      type={input.secret ? "password" : lineTypeOf(input)}
+      autoComplete="off"
+      onKeyUp={onEdited}
+      onBlur={onEdited}
+      onChange={(event) => {
+        onChange(event.target.value);
+      }}
+    />
   );
 }
 
@@ -239,16 +238,13 @@ function Control(props: ControlProps) {
       </div>
     );
   }
-  if (control === "textarea" && !input.secret) {
+  if (takesPrompt(input)) {
     return (
-      <Textarea
+      <PromptInput
         {...shared}
-        text="body"
-        className="min-h-32 resize-y"
+        skills={props.skills}
         placeholder={defaultOf(input) ?? undefined}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
+        onChange={onChange}
       />
     );
   }

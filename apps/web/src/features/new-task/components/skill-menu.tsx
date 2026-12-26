@@ -1,0 +1,110 @@
+import { Fragment, type RefObject } from "react";
+
+import { FlowVersionBadge } from "~/components/flow-version-badge";
+import {
+  FieldList,
+  FieldListGroup,
+  FieldListOption,
+} from "~/components/ui/field-list";
+import { Kbd } from "~/components/ui/kbd";
+import type { ListOptionProps } from "~/features/new-task/hooks/use-list-keys";
+import {
+  type MenuRow,
+  type MenuSection,
+  menuSectionsOf,
+  SKILL_PREFIX,
+} from "~/features/new-task/lib/skill-tokens";
+import { stepCountOf } from "~/lib/flow-node";
+
+const INSERT_KEYS = [
+  { key: "Enter", label: "↵" },
+  { key: "Tab", label: "Tab" },
+] as const;
+
+export const SKILL_MENU_KEYS: readonly string[] = INSERT_KEYS.map(
+  ({ key }) => key,
+);
+
+const INSERT_HINT = (
+  <>
+    {INSERT_KEYS.map(({ key, label }, index) => (
+      <Fragment key={key}>
+        {index === 0 ? null : " or "}
+        <Kbd>{label}</Kbd>
+      </Fragment>
+    ))}{" "}
+    to insert
+  </>
+);
+
+const SECTIONS: Record<
+  MenuSection["of"],
+  { title: string; source: string | null }
+> = {
+  flow: { title: "Flows", source: null },
+  project: { title: "This repository", source: ".claude/skills/" },
+  personal: { title: "Your skills", source: "~/.claude/skills/" },
+};
+
+type SkillMenuProps = {
+  id: string;
+  rows: readonly MenuRow[];
+  field: RefObject<HTMLElement | null>;
+  at: () => DOMRect;
+  optionProps: (index: number) => ListOptionProps;
+  onClose: () => void;
+};
+
+function descriptionOf(row: MenuRow): string | null {
+  if (row.kind === "skill") {
+    return row.description;
+  }
+  const steps = stepCountOf(row.stepCount);
+  return row.description === null ? steps : `${row.description} · ${steps}`;
+}
+
+export function SkillMenu({
+  id,
+  rows,
+  field,
+  at,
+  optionProps,
+  onClose,
+}: SkillMenuProps) {
+  const sections = menuSectionsOf(rows);
+  return (
+    <FieldList
+      id={id}
+      field={field}
+      at={at}
+      onClose={onClose}
+      sideOffset={5}
+      aria-label={sections[0]?.of === "flow" ? "Flows and skills" : "Skills"}
+    >
+      {sections.map((section, order) => (
+        <FieldListGroup
+          key={section.of}
+          {...SECTIONS[section.of]}
+          hint={order === 0 ? INSERT_HINT : null}
+        >
+          {section.rows.map(({ row, index }) => {
+            const description = descriptionOf(row);
+            return (
+              <FieldListOption key={row.name} {...optionProps(index)}>
+                <span className="shrink-0 font-mono text-row">
+                  {`${SKILL_PREFIX}${row.name}`}
+                </span>
+                {row.kind === "flow" ? <FlowVersionBadge flow={row} /> : null}
+                {description === null ? null : (
+                  <span className="min-w-0 truncate text-note-muted">
+                    {description}
+                  </span>
+                )}
+              </FieldListOption>
+            );
+          })}
+        </FieldListGroup>
+      ))}
+    </FieldList>
+  );
+}

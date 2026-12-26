@@ -13,10 +13,7 @@ import {
   SKILL_DISK_PORT,
   type SkillDiskPort,
 } from "@repo/core/modules/skill/adapters/skill-disk/skill-disk.port";
-import {
-  SkillCatalogDomainService,
-  type SkillSource,
-} from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
+import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/services/skill-catalog/skill-catalog.domain-service";
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import type { FrozenSkillsPlugin } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 import type {
@@ -26,9 +23,11 @@ import type {
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type {
   InstalledClaudePlugin,
+  ListedSkill,
   Skill,
   SkillFile,
   SkillLevel,
+  ListedSkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
 import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import {
@@ -111,7 +110,7 @@ export class SkillService {
   public async list(
     repoId: string,
     start: StartRefAsk = { startRef: null, taskId: null },
-  ): Promise<Skill[]> {
+  ): Promise<ListedSkill[]> {
     const { root } = await this.repos.get(repoId);
     const ref = await this.repos.startRefOf({ root }, start);
     const [project, personal] = await Promise.all([
@@ -135,7 +134,7 @@ export class SkillService {
     name: string,
     workTree: string | null,
   ): Promise<string | null> {
-    const roots: Record<SkillSource, string | null> = {
+    const roots: Record<ListedSkillLevel, string | null> = {
       project: workTree === null ? null : join(workTree, PROJECT_SKILLS),
       personal: await this.files.personalFolder(),
     };

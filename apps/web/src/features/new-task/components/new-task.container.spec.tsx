@@ -200,9 +200,13 @@ afterEach(() => {
 
 const SKILLS: SkillList = {
   skills: [
-    { name: "code-review", description: "Review a branch." },
-    { name: "create-plan", description: "Write a phased plan." },
-    { name: "tdd", description: null },
+    { name: "code-review", description: "Review a branch.", level: "project" },
+    {
+      name: "create-plan",
+      description: "Write a phased plan.",
+      level: "project",
+    },
+    { name: "tdd", description: null, level: "project" },
   ],
 };
 

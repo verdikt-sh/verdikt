@@ -34,8 +34,8 @@ describe("ListSkillsQueryHandler", () => {
       ),
     ).resolves.toEqual({
       skills: [
-        { name: "create-plan", description: "Plan." },
-        { name: "tdd", description: "Red, then green." },
+        { name: "create-plan", description: "Plan.", level: "project" },
+        { name: "tdd", description: "Red, then green.", level: "project" },
       ],
     });
   });
