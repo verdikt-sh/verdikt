@@ -1,6 +1,6 @@
 # Server conversations
 
-The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each device, its content read by no one for now and only its figures shown in the organization's **Insights**, under the **Storage policy** of the organization (ADR-0112, ADR-0194), in the same **Blob store** as the documents, under **Blob keys** of its own (ADR-0101, ADR-0199). `AppendConversationChunkCommand` carries it, and `ChunkDomainService` holds its rules.
+The copy of each member's conversations with their agents, as the organization's server keeps it: one way, from each device, its content read by no one for now and only its figures shown in the organization's **Insights**, under the **Storage policy** of the organization (ADR-0112, ADR-0194), in the same **Blob store** as the documents, under **Blob keys** of its own (ADR-0101, ADR-0199). `AppendConversationChunkCommand` carries it, `ChunkDomainService` holds its rules, and `DeleteConversationCopiesCommand` carries a **Copy deletion** (ADR-0266).
 
 ## Language
 
@@ -11,3 +11,7 @@ _Avoid_: transcript, backup, upload
 **Chunk**:
 A run of at most 1 MiB of the bytes of a conversation file, numbered from 0 in its copy, which starts at the byte after the chunk before it and never changes once kept.
 _Avoid_: part, segment, block
+
+**Copy deletion**:
+The removal, asked by a member, of every conversation copy the server holds of their own conversations of one task. Unlike a **Prune** of the server storage, it leaves nothing of the copies, their counters included.
+_Avoid_: withdrawal, purge, erasure
