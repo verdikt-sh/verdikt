@@ -4,12 +4,13 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { useSavePreference } from "~/api/preference.mutations";
+import { usePickTheme, useSavePreference } from "~/api/preference.mutations";
 import { preferencesQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<unknown>>(),
   set: vi.fn<(input: unknown) => Promise<unknown>>(),
+  pickTheme: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 const notice = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ vi.mock("~/lib/host", async () => {
     preference: {
       get: () => host.get(),
       set: (input: unknown) => host.set(input),
+      pickTheme: (input: unknown) => host.pickTheme(input),
     },
   };
   return {
@@ -32,6 +34,8 @@ vi.mock("~/lib/host", async () => {
 
 const STORED: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -56,6 +60,7 @@ let queryClient: QueryClient;
 beforeEach(() => {
   host.get.mockReset();
   host.set.mockReset();
+  host.pickTheme.mockReset();
   notice.saveRefused.mockReset();
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -201,4 +206,82 @@ it("keeps the refused write of another preference apart: its retry is still offe
   expect(
     queryClient.getQueryData<Preferences>(preferencesQuery().queryKey)?.theme,
   ).toBe("system");
+});
+
+function shownThemes() {
+  const shown = queryClient.getQueryData<Preferences>(
+    preferencesQuery().queryKey,
+  );
+  return { theme: shown?.theme, darkTheme: shown?.darkTheme };
+}
+
+it("keeps a later theme when an earlier pick is refused, and says nothing", async () => {
+  queryClient.setQueryData(preferencesQuery().queryKey, {
+    ...STORED,
+    theme: "light",
+  });
+  const nord = Promise.withResolvers<unknown>();
+  host.pickTheme
+    .mockReturnValueOnce(nord.promise)
+    .mockReturnValueOnce(new Promise(() => undefined));
+  const { result } = renderHook(() => usePickTheme(notice.saveRefused), {
+    wrapper,
+  });
+  act(() => {
+    result.current({ theme: "nord" });
+  });
+  await vi.waitFor(() => {
+    expect(shownThemes()).toEqual({ theme: "dark", darkTheme: "nord" });
+  });
+  act(() => {
+    result.current({ theme: "ember" });
+  });
+  await vi.waitFor(() => {
+    expect(host.pickTheme).toHaveBeenCalledTimes(2);
+  });
+
+  await act(async () => {
+    nord.reject(new Error("refused"));
+    await nord.promise.catch(() => undefined);
+  });
+
+  expect(shownThemes()).toEqual({ theme: "dark", darkTheme: "ember" });
+  expect(notice.saveRefused).not.toHaveBeenCalled();
+});
+
+it("puts back the theme of a refused pick and keeps the mode chosen since", async () => {
+  queryClient.setQueryData(preferencesQuery().queryKey, {
+    ...STORED,
+    theme: "light",
+  });
+  const nord = Promise.withResolvers<unknown>();
+  host.pickTheme.mockReturnValueOnce(nord.promise);
+  host.set.mockReturnValue(new Promise(() => undefined));
+  const { result } = renderHook(
+    () => ({
+      pick: usePickTheme(notice.saveRefused),
+      save: useSavePreference(notice.saveRefused),
+    }),
+    { wrapper },
+  );
+  act(() => {
+    result.current.pick({ theme: "nord" });
+  });
+  await vi.waitFor(() => {
+    expect(host.pickTheme).toHaveBeenCalledOnce();
+  });
+  act(() => {
+    result.current.save({ name: "theme", value: "system" });
+  });
+  await vi.waitFor(() => {
+    expect(host.set).toHaveBeenCalledOnce();
+  });
+
+  await act(async () => {
+    nord.reject(new Error("refused"));
+    await nord.promise.catch(() => undefined);
+  });
+
+  expect(shownThemes()).toEqual({ theme: "system", darkTheme: "dark" });
+  expect(notice.saveRefused).toHaveBeenCalledOnce();
 });

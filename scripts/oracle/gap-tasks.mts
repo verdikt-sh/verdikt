@@ -3,6 +3,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { isJsonObject, type JsonObject, stringField } from "../lib/json.mts";
+import { BASELINE_LIMIT_MS } from "./gap-check.mts";
 import { fingerprintOf } from "./law-failure.mts";
 import { mutantsOf } from "./mutants.mts";
 import type { Gap, Ledger } from "./night-ledger.mts";
@@ -17,6 +18,7 @@ import type { OracleSpec } from "./oracle-specs.mts";
 import { whyItBroke } from "./oracle-tasks.mts";
 
 export interface GapChunk {
+  key: string;
   owns: string;
   mutants: number[];
   near: string[];
@@ -32,6 +34,7 @@ interface Repo {
   repo: string;
   files: readonly string[];
   specs: readonly OracleSpec[];
+  judged: Readonly<Record<string, string>>;
 }
 
 export const GAP_KIND = "mutation gaps";
@@ -39,8 +42,8 @@ export const GAP_KIND = "mutation gaps";
 const SCRIPT = join(import.meta.dirname, "gap-check.mts");
 const REPORT = "gaps.json";
 const MUTANTS_AT_ONCE = 20;
-const SPECS_AT_ONCE = 30;
-const SLOWEST_MUTANT_SECONDS = 150;
+const SPECS_AT_ONCE = 12;
+const SLOWEST_STEP_SECONDS = BASELINE_LIMIT_MS / 1000 + 30;
 const DECLARATIVE =
   /\.(?:types|port|module|mapper|model|schema|event|errors?|constants|dto|command|query|d)\.ts$/u;
 const MODULE = /^(.*\/src\/(?:modules|libs)\/[^/]+)\//u;
@@ -116,20 +119,36 @@ function chunksOf(ids: readonly number[]): number[][] {
   );
 }
 
+function leastJudgedFirst(
+  queues: readonly GapChunk[][],
+  judged: Repo["judged"],
+): GapChunk[] {
+  const longest = Math.max(0, ...queues.map((queue) => queue.length));
+  const turns = Array.from({ length: longest }, (_, turn) =>
+    queues.flatMap((queue) => queue.slice(turn, turn + 1)),
+  ).flat();
+  const nightOf = ({ key }: GapChunk): string => judged[key] ?? "";
+  return turns.toSorted((left, right) =>
+    nightOf(left) < nightOf(right)
+      ? -1
+      : Number(nightOf(left) > nightOf(right)),
+  );
+}
+
 export function planGaps(
   changed: readonly string[],
-  { repo, files, specs }: Repo,
+  { repo, files, specs, judged }: Repo,
 ): GapPlan {
   const plan: GapPlan = { chunks: [], notRun: [] };
+  const queues: GapChunk[][] = [];
   const newest = changed
     .filter((path) => files.includes(path) && isMutable(path))
     .map((path) => ({ path, at: statSync(join(repo, path)).mtimeMs }))
     .toSorted((left, right) => right.at - left.at);
   for (const { path } of newest) {
     const { near, wide } = suitesFor(path, { files, specs });
-    const ids = mutantsOf(path, readFileSync(join(repo, path), "utf8")).map(
-      ({ id }) => id,
-    );
+    const text = readFileSync(join(repo, path), "utf8");
+    const ids = mutantsOf(path, text).map(({ id }) => id);
     if (ids.length === 0) continue;
     if (near.length === 0) {
       plan.notRun.push({
@@ -139,10 +158,17 @@ export function planGaps(
       });
       continue;
     }
-    for (const mutants of chunksOf(ids)) {
-      plan.chunks.push({ owns: path, mutants, near, wide });
-    }
+    queues.push(
+      chunksOf(ids).map((mutants) => ({
+        key: fingerprintOf([path, text, mutants.join(",")]),
+        owns: path,
+        mutants,
+        near,
+        wide,
+      })),
+    );
   }
+  plan.chunks.push(...leastJudgedFirst(queues, judged));
   return plan;
 }
 
@@ -154,6 +180,7 @@ interface Judged {
 
 function judgedIn(report: JsonObject | null): {
   isBaselineGreen: boolean;
+  whyNoBaseline: string;
   judged: Judged[];
 } {
   const suites = report === null ? [] : report.suites;
@@ -163,6 +190,7 @@ function judgedIn(report: JsonObject | null): {
     : [];
   return {
     isBaselineGreen: suite !== undefined,
+    whyNoBaseline: stringField(report ?? {}, "baseline") ?? "no report",
     judged: mutants.map((mutant) => ({
       mutant,
       verdict: stringField(mutant, "verdict") ?? "",
@@ -229,7 +257,7 @@ export class GapTasks {
     return {
       kind: GAP_KIND,
       name: `${chunk.owns}, mutants ${String(chunk.mutants[0])} to ${String(chunk.mutants.at(-1))}, against ${against}`,
-      seconds: SLOWEST_MUTANT_SECONDS,
+      seconds: SLOWEST_STEP_SECONDS,
       slack: 1,
       overtime: "hung",
       launch: ({ dir }) => ({
@@ -262,13 +290,16 @@ export class GapTasks {
     if (run.ending === "stopped for memory") {
       return { followUps: [], keepsFolder: false };
     }
-    const { isBaselineGreen, judged } = judgedIn(
+    const { isBaselineGreen, whyNoBaseline, judged } = judgedIn(
       readJson(join(run.dir, REPORT)),
     );
     const survivors = judged.filter(({ verdict }) => verdict === "SURVIVED");
     const isNear = part === null;
     const next = isNear ? 0 : part + 1;
     const isWide = !isNear && next === chunk.wide.length;
+    if (isNear && judged.length === chunk.mutants.length) {
+      this.#ledger.judgedChunks.add(chunk.key);
+    }
     if (isNear) this.#count(chunk.owns, judged);
     else this.#confirm(chunk.owns, judged);
     for (const { mutant } of survivors) {
@@ -278,7 +309,14 @@ export class GapTasks {
     const isBroken =
       run.ending !== "night over" && (run.code !== 0 || !isBaselineGreen);
     if (isBroken && isNear && !isBaselineGreen) this.#unfit.add(chunk.owns);
-    if (isBroken) this.#report(run, { owns: chunk.owns, isBaselineGreen });
+    if (isBroken) {
+      this.#report(run, {
+        owns: chunk.owns,
+        why: isBaselineGreen
+          ? whyItBroke(run)
+          : `its specs before any mutant: ${whyNoBaseline}`,
+      });
+    }
     const isWorthWidening = survivors.length > 0 && next < chunk.wide.length;
     return {
       followUps: isWorthWidening
@@ -295,7 +333,7 @@ export class GapTasks {
 
   #report(
     run: FinishedRun,
-    { owns, isBaselineGreen }: { owns: string; isBaselineGreen: boolean },
+    { owns, why }: { owns: string; why: string },
   ): void {
     if (run.ending === "hung") {
       this.#ledger.hung.push({
@@ -310,14 +348,17 @@ export class GapTasks {
     this.#ledger.break({
       kind: GAP_KIND,
       name: owns,
-      why: isBaselineGreen
-        ? whyItBroke(run)
-        : "its specs fail before any mutant",
+      why,
       folder: run.dir,
     });
   }
 
   #count(owns: string, judged: readonly Judged[]): void {
+    for (const { mutant, verdict } of judged) {
+      if (verdict === "SURVIVED") continue;
+      const { fingerprint } = gapOf(owns, { mutant, isWide: false });
+      this.#ledger.killed.add(fingerprint);
+    }
     const check = this.#ledger.gapChecks.get(owns);
     if (check === undefined) return;
     check.judged += judged.length;
@@ -332,6 +373,7 @@ export class GapTasks {
     for (const { mutant, verdict } of judged) {
       if (verdict === "SURVIVED") continue;
       const { fingerprint } = gapOf(owns, { mutant, isWide: true });
+      this.#ledger.killed.add(fingerprint);
       if (!this.#ledger.gaps.delete(fingerprint) || check === undefined) {
         continue;
       }

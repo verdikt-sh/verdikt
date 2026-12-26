@@ -14,7 +14,7 @@ import {
 } from "./comments-screen.js";
 import { cleanCreatedTasks, createTask } from "./created-task.js";
 import { withApp } from "./launch-app.js";
-import { fakeClaude, openTaskWork } from "./new-task-screen.js";
+import { fakeClaude } from "./new-task-screen.js";
 import {
   approveBubble,
   commentComposer,
@@ -491,8 +491,8 @@ test("with no server, a thread made from a selection survives a relaunch and com
         await expect(
           page.getByRole("link", { name: "New task" }),
         ).toBeVisible();
-        await openTaskWork(page, taskId);
-        const shown = await openDocument(page, "plan.md");
+        await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}`, "u"));
+        const shown = reader(page, "plan.md");
 
         const counter = paragraph(shown, "We throttle").getByRole("button", {
           name: "1 comment on this passage",

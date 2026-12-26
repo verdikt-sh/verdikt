@@ -45,6 +45,7 @@ import type {
   WorkStartInput,
 } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
+import { MergeLanesVO } from "@repo/core/modules/flow/domain/flow-run/merge-lanes/merge-lanes.vo";
 import { PendingEndsVO } from "@repo/core/modules/flow/domain/flow-run/pending-ends/pending-ends.vo";
 import {
   type RouteStop,
@@ -69,6 +70,7 @@ import {
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
   LaneMergeOutcome,
+  LeftConflict,
   MergeReport,
   ResolveTarget,
   UnresolvedConflict,
@@ -599,7 +601,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       merge === null ||
       current === null
     ) {
-      return { kind: "ignored" };
+      return this.conflictWrittenLate(merge, { outcome, at });
     }
     if (outcome.failure !== null) {
       const wroteNothing = outcome.checked.length === 0;
@@ -678,6 +680,56 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     }
     this.settles("running", at);
     return true;
+  }
+
+  private conflictWrittenLate(
+    merge: StepRunEntity | null,
+    { outcome, at }: { outcome: MergeReport; at: Date },
+  ): VariantAnswered {
+    if (
+      merge?.parentSeq !== null ||
+      !this.isOver() ||
+      this.path().snapshotStep(merge.seq)?.kind !== "merge" ||
+      new MergeLanesVO(outcome).inConflict() === null
+    ) {
+      return { kind: "ignored" };
+    }
+    merge.merged(outcome, at);
+    return { kind: "held" };
+  }
+
+  public leftConflicts(): LeftConflict[] {
+    if (!this.isOver()) {
+      return [];
+    }
+    const plays = this.props.steps.filter((step) => step.parentSeq === null);
+    return plays
+      .flatMap((play, index) => {
+        const paths = play.mergedLanes()?.conflictPaths() ?? [];
+        return paths.length === 0
+          ? []
+          : [
+              {
+                seq: play.seq,
+                paths,
+                ...this.lanesJoinedAt(play.seq),
+                playedSince: plays
+                  .slice(index + 1)
+                  .some(({ stepId }) => stepId !== play.stepId),
+              },
+            ];
+      })
+      .toReversed();
+  }
+
+  private lanesJoinedAt(seq: number): Pick<LeftConflict, "lanes" | "place"> {
+    const joined = this.playChosenAt(seq);
+    const placed = joined === null ? null : this.placesAt(joined);
+    const places = placed?.kind === "places" ? placed.places : [];
+    return {
+      lanes: places.map(({ slug }) => slug),
+      place: places[0] ?? null,
+    };
   }
 
   public unresolvedConflict(): UnresolvedConflict | null {

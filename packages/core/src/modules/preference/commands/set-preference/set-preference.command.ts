@@ -1,15 +1,19 @@
 import { Command } from "@nestjs/cqrs";
 import type {
+  DarkTheme,
   Effort,
+  LightTheme,
   Model,
   PermissionMode,
   ReportWriter,
   ShortcutChanges,
-  Theme,
+  ThemeMode,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
 interface SettableValues {
-  theme: Theme;
+  theme: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   firstLaunch: "done";
   lastRepo: string;
   model: Model;

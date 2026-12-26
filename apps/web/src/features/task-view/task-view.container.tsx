@@ -16,6 +16,7 @@ import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -213,6 +214,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           </TaskMeta>
           {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
+          <div className="mt-4 empty:hidden">
+            <LeftConflictBanner taskId={task.id} edge="around" />
+          </div>
           <LastRunLine
             run={shownRun}
             graphAsk={graphAsk}

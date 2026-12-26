@@ -11,9 +11,16 @@ import {
   notificationScopeSchema,
 } from "@repo/sdk/notification";
 import {
+  type DarkTheme,
+  darkThemeSchema,
+  type LightTheme,
+  lightThemeSchema,
   type ShortcutChanges,
   shortcutChangesSchema,
+  type ThemeMode,
+  themeModeSchema,
 } from "@repo/sdk/preference";
+import { THEMES } from "@repo/sdk/themes";
 
 export const HOST_CONNECT = "verdikt:host:connect";
 export const HOST_SHUTDOWN = "verdikt:host:shutdown";
@@ -52,12 +59,49 @@ export type HostFatalReason =
 
 export type ReleaseChannel = CoreReleaseChannel;
 
-export const HOST_THEMES = ["system", "light", "dark"] as const;
+export type HostTheme = {
+  mode: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
+};
 
-export type HostTheme = (typeof HOST_THEMES)[number];
+const DEFAULT_LIGHT_THEME: LightTheme = "light";
+const DEFAULT_DARK_THEME: DarkTheme = "dark";
 
-export function isHostTheme(value: unknown): value is HostTheme {
-  return HOST_THEMES.some((theme) => theme === value);
+export const DEFAULT_HOST_THEME: HostTheme = {
+  mode: "system",
+  lightTheme: DEFAULT_LIGHT_THEME,
+  darkTheme: DEFAULT_DARK_THEME,
+};
+
+export function readHostTheme({
+  mode,
+  lightTheme,
+  darkTheme,
+}: Record<keyof HostTheme, unknown>): HostTheme | null {
+  const known = themeModeSchema.safeParse(mode);
+  return known.success
+    ? {
+        mode: known.data,
+        lightTheme: lightThemeSchema
+          .catch(DEFAULT_LIGHT_THEME)
+          .parse(lightTheme),
+        darkTheme: darkThemeSchema.catch(DEFAULT_DARK_THEME).parse(darkTheme),
+      }
+    : null;
+}
+
+export function backgroundOf(shown: LightTheme | DarkTheme): string {
+  const found = THEMES.find((theme) => theme.id === shown) ?? THEMES[0];
+  return found.background;
+}
+
+function isHostTheme(value: unknown): value is HostTheme {
+  return (
+    themeModeSchema.safeParse(field(value, "mode")).success &&
+    lightThemeSchema.safeParse(field(value, "lightTheme")).success &&
+    darkThemeSchema.safeParse(field(value, "darkTheme")).success
+  );
 }
 
 export const HOST_SECRET_ACTIONS = ["encrypt", "decrypt"] as const;

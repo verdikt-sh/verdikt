@@ -35,6 +35,8 @@ describe("GetPreferencesQueryHandler", () => {
       module.get(QueryBus).execute(new GetPreferencesQuery()),
     ).resolves.toEqual({
       theme: "system",
+      lightTheme: "light",
+      darkTheme: "dark",
       firstLaunch: "pending",
       lastRepo: null,
       model: "opus",
@@ -58,6 +60,8 @@ describe("GetPreferencesQueryHandler", () => {
   it("answers what the user chose: the theme, a first launch that is done, the last repo, the model, the effort, the permission mode and the fast mode", async () => {
     const preferences = module.get(PreferenceService);
     await preferences.set("theme", "light");
+    await preferences.set("lightTheme", "paper");
+    await preferences.set("darkTheme", "nord");
     await preferences.set("firstLaunch", "done");
     await preferences.set("lastRepo", REPO);
     await preferences.set("model", "sonnet");
@@ -79,6 +83,8 @@ describe("GetPreferencesQueryHandler", () => {
       module.get(QueryBus).execute(new GetPreferencesQuery()),
     ).resolves.toEqual({
       theme: "light",
+      lightTheme: "paper",
+      darkTheme: "nord",
       firstLaunch: "done",
       lastRepo: REPO,
       model: "sonnet",

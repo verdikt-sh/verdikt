@@ -352,7 +352,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme and the shortcuts to its parent right after it is ready, System and none changed on a new database",
+    "announces the themes and the shortcuts to its parent right after it is ready, System with Light and Dark, and none changed on a new database",
     async () => {
       const host = startHost({});
       await waitForReady(host);
@@ -361,7 +361,7 @@ describe("host process lifecycle", () => {
         .poll(() => host.messages)
         .toContainEqual({
           type: HOST_THEME,
-          theme: "system",
+          theme: { mode: "system", lightTheme: "light", darkTheme: "dark" },
         });
       await expect
         .poll(() => outcomes(host).toSorted())
@@ -373,7 +373,7 @@ describe("host process lifecycle", () => {
   );
 
   it(
-    "announces the theme and the shortcuts stored in its database",
+    "announces the mode, the themes and the shortcuts stored in its database",
     async () => {
       const file = new Database(join(directory, "app.db"));
       const now = new Date().toISOString();
@@ -395,6 +395,11 @@ describe("host process lifecycle", () => {
         .prepare(
           "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
         )
+        .run("darkTheme", '{"v":1,"value":"nord"}', now, now);
+      file
+        .prepare(
+          "insert into preference (name, value, created_at, updated_at) values (?, ?, ?, ?)",
+        )
         .run("shortcuts", '{"v":1,"value":{"darwin":{"find":[]}}}', now, now);
       file.close();
       const host = startHost({});
@@ -404,7 +409,7 @@ describe("host process lifecycle", () => {
         .poll(() => host.messages)
         .toContainEqual({
           type: HOST_THEME,
-          theme: "dark",
+          theme: { mode: "dark", lightTheme: "light", darkTheme: "nord" },
         });
       await expect
         .poll(() => host.messages)

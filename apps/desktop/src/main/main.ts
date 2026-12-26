@@ -201,9 +201,7 @@ function start(): void {
   supervisor.onReady((event) => {
     logger.info("host ready", { ...event });
   });
-  supervisor.onTheme((theme) => {
-    themeSource.apply(theme);
-  });
+  supervisor.onTheme((theme) => themeSource.apply(theme));
   const secretCipher = new SecretCipher({
     storage: safeStorage,
     platform: process.platform,
@@ -274,6 +272,7 @@ function start(): void {
       preload: paths.preload,
       url: rendererSource.url,
       inactive,
+      theme: themeSource,
       onShown: () => timing("window-shown"),
     });
     captureRendererLogs(window.webContents, {
@@ -485,7 +484,7 @@ function start(): void {
     powerMonitor.on("resume", () => {
       supervisor.wake();
     });
-    serveAppProtocol(() => paths.web);
+    serveAppProtocol(() => paths.web, themeSource);
     serveDocumentFrame();
     hardenSession(session.defaultSession, () => rendererSource);
     await themeRestored;

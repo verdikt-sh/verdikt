@@ -26,6 +26,8 @@ import {
 } from "@repo/host/host-protocol";
 import { describe, expect, it } from "vitest";
 
+const THEME = { mode: "system", lightTheme: "paper", darkTheme: "nord" };
+
 const NOTIFICATION = {
   id: "reply-finished:1",
   kind: "reply-finished",
@@ -81,8 +83,14 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
   { good: { type: HOST_MIGRATING }, bad: [] },
   { good: { type: HOST_OPEN_NOTIFICATION_SETTINGS }, bad: [] },
   {
-    good: { type: HOST_THEME, theme: "system" },
-    bad: [{ theme: "sepia" }, { theme: undefined }],
+    good: { type: HOST_THEME, theme: THEME },
+    bad: [
+      { theme: undefined },
+      { theme: "dark" },
+      { theme: { ...THEME, mode: "sepia" } },
+      { theme: { ...THEME, lightTheme: "nord" } },
+      { theme: { ...THEME, darkTheme: "paper" } },
+    ],
   },
   {
     good: { type: HOST_SHORTCUT_CHANGES, changes: { darwin: { find: [] } } },
@@ -209,7 +217,7 @@ describe("the host protocol", () => {
     expect(
       isHostToParentMessage({ type: HOST_PICK_FOLDER, requestId: 1 }),
     ).toBe(false);
-    expect(isHostToParentMessage({ type: HOST_THEME, theme: "dark" })).toBe(
+    expect(isHostToParentMessage({ type: HOST_THEME, theme: THEME })).toBe(
       true,
     );
     expect(isHostToParentMessage({ type: HOST_READY, bootMs: 1, pid: 1 })).toBe(

@@ -32,6 +32,7 @@ import {
   loadWebgl,
 } from "~/features/terminal/lib/xterm-webgl";
 import { attachSgrWheel } from "~/features/terminal/lib/xterm-wheel";
+import { themeOfPage, watchPageTheme } from "~/lib/page-theme";
 
 export type XtermCallbacks = {
   resize(grid: TerminalSize): Promise<void>;
@@ -217,7 +218,6 @@ export function createXterm(
   container: HTMLElement,
   { theme = xtermTheme, platform, ...callbacks }: XtermCallbacks & XtermOptions,
 ): Xterm {
-  const root = document.documentElement;
   const term = new Terminal({
     ...fontOf(container),
     allowProposedApi: true,
@@ -361,15 +361,14 @@ export function createXterm(
     fitOrResend();
   });
 
-  let dark = root.classList.contains("dark");
-  const themeObserver = new MutationObserver(() => {
-    const nowDark = root.classList.contains("dark");
-    if (nowDark !== dark) {
-      dark = nowDark;
+  let shown = themeOfPage();
+  const stopWatchingTheme = watchPageTheme(() => {
+    const next = themeOfPage();
+    if (next !== shown) {
+      shown = next;
       term.options.theme = theme();
     }
   });
-  themeObserver.observe(root, { attributes: true, attributeFilter: ["class"] });
 
   return {
     write: output.write,
@@ -485,7 +484,7 @@ export function createXterm(
       stopReading();
       resizeObserver.disconnect();
       stopWatchingRatio();
-      themeObserver.disconnect();
+      stopWatchingTheme();
       resizing.dispose();
       links.dispose();
       wheel.dispose();
