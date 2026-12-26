@@ -14,6 +14,7 @@ import {
   FillHeader,
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
+import { LaunchScriptRow } from "~/features/new-task/components/launch-script-row";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptField } from "~/features/new-task/components/prompt-field";
@@ -29,7 +30,10 @@ import {
   PROMPT_PLACEHOLDER,
   retryOf,
 } from "~/features/new-task/lib/composer";
-import { localDraftOf } from "~/features/new-task/lib/skill-tokens";
+import {
+  flowNamedIn,
+  localDraftOf,
+} from "~/features/new-task/lib/skill-tokens";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
@@ -80,6 +84,7 @@ export function PromptForm({
   const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const localDraft = localDraftOf(prompt, flows.flows);
+  const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
   const choice = startChoiceOf(
     withEffort(preferences.data, effort),
@@ -196,7 +201,7 @@ export function PromptForm({
           <NewTaskNote
             notOffered={choice?.offered === false}
             tooLong={tooLong}
-            firstName={repo?.firstName ?? null}
+            onCheckout={onCheckout}
             localDraftName={localDraft}
           />
         }
@@ -212,6 +217,13 @@ export function PromptForm({
             extras={retryOf(preferences, PREFERENCES_LOAD.failed)}
             modelExtras={retryOf(models, "MODELS.NOT_LOADED")}
             onChoose={choose}
+          />
+          <LaunchScriptRow
+            start={startBranch}
+            onCheckout={onCheckout}
+            empty={prompt.trim() === ""}
+            onWrite={draft.change}
+            field={field}
           />
         </div>
       </LaunchPane>

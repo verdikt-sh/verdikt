@@ -48,6 +48,8 @@ import {
   toOneMoreRoundCommand,
   toRerunStepCommand,
   toOpenFlowCommand,
+  toFindLaunchScriptQuery,
+  toLaunchScriptFound,
   toPrepareFlowQuery,
   toPrepareStepTestQuery,
   toStepTestPreparedRead,
@@ -182,6 +184,12 @@ export const flowRouter = {
   ),
   prepare: os.flow.prepare.handler(async ({ context, input }) =>
     toStartCheck(await context.queryBus.execute(toPrepareFlowQuery(input))),
+  ),
+  findLaunchScript: os.flow.findLaunchScript.handler(
+    async ({ context, input }) =>
+      toLaunchScriptFound(
+        await context.queryBus.execute(toFindLaunchScriptQuery(input)),
+      ),
   ),
   discardLocal: os.flow.discardLocal.handler(async ({ context, input }) =>
     toLocalDiscarded(

@@ -419,6 +419,7 @@ export type * from "./flow-secret.contract.js";
 export type * from "./flow.contract.js";
 
 export type * from "./flow-local.js";
+export type * from "./flow-step.js";
 export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
 export type * from "./mcp-server.contract.js";

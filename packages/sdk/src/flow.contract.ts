@@ -16,6 +16,8 @@ import {
   discardFlowFilesInputSchema,
   flowDeletionReadSchema,
   localDiscardedSchema,
+  findLaunchScriptInputSchema,
+  launchScriptFoundSchema,
   prepareFlowInputSchema,
   flowLevelSchema,
   notReadyInSchema,
@@ -59,8 +61,6 @@ import {
 } from "./flow-run-step.js";
 import { startSecretSchema } from "./flow-secret.contract.js";
 import {
-  type changedEdgeSchema,
-  type changedStepSchema,
   type flowComparisonSchema,
   flowChangesReadSchema,
   type flowChangesSchema,
@@ -401,6 +401,9 @@ export const flowContract = {
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
   prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
+  findLaunchScript: oc
+    .input(findLaunchScriptInputSchema)
+    .output(launchScriptFoundSchema),
   discardLocal: oc
     .input(discardFlowFilesInputSchema)
     .output(localDiscardedSchema),
@@ -492,5 +495,3 @@ export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
 export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;
-export type ChangedStep = z.infer<typeof changedStepSchema>;
-export type ChangedEdge = z.infer<typeof changedEdgeSchema>;

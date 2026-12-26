@@ -1,4 +1,5 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
@@ -41,6 +42,7 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
+  launchScriptQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
@@ -90,6 +92,22 @@ export function useFlows(
       if (repoId !== null) {
         void query.refetch();
       }
+    },
+  };
+}
+
+export function useLaunchScript(at: FindLaunchScriptInput | null): {
+  found: boolean | null;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery({ ...launchScriptQuery(at), retryOnMount: false });
+  return {
+    found: query.isError ? null : (query.data?.found ?? null),
+    failed:
+      query.isError && exceptionCodeOf(query.error) !== "REPO.BRANCH_GONE",
+    reread: () => {
+      void query.refetch();
     },
   };
 }
@@ -390,6 +408,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.changes.key(),
     orpc.flow.deletion.key(),
     orpc.flow.list.key(),
+    orpc.flow.findLaunchScript.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {

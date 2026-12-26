@@ -211,6 +211,15 @@ export const runAgainViewSchema = z.strictObject({
   ab: abAgainViewSchema.nullable(),
 });
 
+export const findLaunchScriptInputSchema = z.object({
+  repoId: z.uuid(),
+  startRef: startRefSchema,
+});
+
+export const launchScriptFoundSchema = z.strictObject({ found: z.boolean() });
+
+export type FindLaunchScriptInput = z.infer<typeof findLaunchScriptInputSchema>;
+export type LaunchScriptFound = z.infer<typeof launchScriptFoundSchema>;
 export type CreateFlowFileInput = z.infer<typeof createFlowFileInputSchema>;
 export type FilledInputs = z.infer<typeof filledInputsSchema>;
 export type FlowFileCreated = z.infer<typeof flowFileCreatedSchema>;
