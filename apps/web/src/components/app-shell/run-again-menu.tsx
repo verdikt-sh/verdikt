@@ -2,9 +2,9 @@ import type { FlowRun, RunAgainInput } from "@repo/sdk";
 
 import { useRunAgainView, useTaskRuns } from "~/api/flow.queries";
 import { ModifiedAgainItem } from "~/components/app-shell/modified-again-item";
+import { RunAbAgainDialog } from "~/components/app-shell/run-ab-again-dialog";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
-import { RunAbAgainDialog } from "~/features/task-work/components/run-ab-again-dialog";
 
 export function RunAgainItems({
   runId,
@@ -45,7 +45,7 @@ export function RunAgainDialogs({
   onClose,
 }: {
   taskId: string;
-  run: FlowRun;
+  run: Pick<FlowRun, "runId" | "flowName">;
   kind: "ab" | "modified";
   starting: boolean;
   onStart: (input: RunAgainInput) => void;

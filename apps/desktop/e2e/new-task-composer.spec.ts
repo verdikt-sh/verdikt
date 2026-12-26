@@ -11,7 +11,7 @@ import {
 
 import { boxOf, dragFileOver } from "./file-drop.js";
 import { createGitRepo } from "./git-repo.js";
-import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
+import { settledAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import {
@@ -240,7 +240,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/u);
       await expect
         .poll(() =>
-          answeredAtLoad(page, [
+          settledAtLoad(page, [
             "task.list",
             "repo.list",
             "preference.get",
@@ -251,6 +251,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
             "flow.list",
             "flow.findLaunchScript",
             "document.list",
+            "document.listFiles",
             "comment.countOpen",
             "openIn.list",
           ]),

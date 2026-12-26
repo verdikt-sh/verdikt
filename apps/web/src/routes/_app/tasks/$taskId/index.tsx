@@ -14,7 +14,6 @@ import {
 export const Route = createFileRoute("/_app/tasks/$taskId/")({
   validateSearch: validateTaskViewSearch,
   search: { middlewares: taskViewSearchMiddlewares },
-  staticData: { rightPanel: false },
   shouldReload: false,
   beforeLoad: ({ context, params }) => leavePutDownTask({ context, params }),
   loader: ({ context, params }) => {

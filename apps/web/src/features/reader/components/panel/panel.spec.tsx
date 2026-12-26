@@ -418,6 +418,23 @@ describe("the list", () => {
     expect(host.documents).toHaveBeenCalledWith({ taskId: TASK_ID });
   });
 
+  it("lists no document, rather than load forever, when the worktree could not be created", async () => {
+    openPanel("", {
+      ...TASK,
+      worktree: {
+        kind: "worktree",
+        status: "failed",
+        path: null,
+        failure: null,
+      },
+    });
+
+    expect(
+      await screen.findByText(/No documents yet\. Claude writes them to/),
+    ).toBeVisible();
+    expect(host.documents).not.toHaveBeenCalled();
+  });
+
   it("says where Claude writes documents when there are none yet", async () => {
     host.documents.mockResolvedValue({ variantDocuments: [], documents: [] });
     openPanel();
