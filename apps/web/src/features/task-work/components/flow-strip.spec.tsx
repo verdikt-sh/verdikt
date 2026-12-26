@@ -12,6 +12,7 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -148,6 +149,8 @@ const host = vi.hoisted(() => ({
         args: string | null;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leftConflict:
+    vi.fn<(input: { taskId: string }) => Promise<LeftConflictRead>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun:
@@ -211,6 +214,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
+      variant: { leftConflict: host.leftConflict },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -311,6 +315,8 @@ beforeEach(() => {
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
   host.leaveLaneOut.mockReset();
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -3371,4 +3377,20 @@ it("shows no sub-step heading on a top-level step", async () => {
   expect(strip).not.toHaveTextContent("›");
   expect(strip).not.toHaveTextContent("sub-step");
   expect(strip).toHaveTextContent("Step 2 of 3");
+});
+
+it("says under the strip of a stopped run which file still has a conflict", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "canceled",
+  });
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Put the files back" }),
+  ).toBeEnabled();
 });

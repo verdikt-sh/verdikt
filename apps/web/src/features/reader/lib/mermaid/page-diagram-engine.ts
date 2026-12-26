@@ -10,7 +10,7 @@ import {
   type MermaidModule,
 } from "~/features/reader/lib/mermaid/diagram-engine";
 import { diagramTheme } from "~/features/reader/lib/mermaid/diagram-theme";
-import { type ColorScheme, schemeOfPage } from "~/hooks/use-color-scheme";
+import { themeOfPage } from "~/lib/page-theme";
 import { readColour } from "~/lib/token-colour";
 
 const READING_COLUMN = "680px";
@@ -46,8 +46,8 @@ function nextTask(): Promise<void> {
   });
 }
 
-function pageConfig(scheme: ColorScheme): MermaidConfig | null {
-  if (schemeOfPage() !== scheme) return null;
+function pageConfig(theme: string): MermaidConfig | null {
+  if (themeOfPage() !== theme) return null;
   return lockedConfig(
     diagramTheme(getComputedStyle(document.documentElement), readColour),
   );

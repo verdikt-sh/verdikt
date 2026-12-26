@@ -4,6 +4,8 @@ export const NORTHWIND_ID = "0193f5a0-7c1e-7a00-8000-000000000001";
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",

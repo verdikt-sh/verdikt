@@ -2,13 +2,29 @@ import {
   type VersionedJson,
   versionedJson,
 } from "@repo/core/libs/json/versioned-json";
+import {
+  DARK_THEMES,
+  LIGHT_THEMES,
+} from "@repo/core/libs/themes/theme-ids.gen";
 import { z } from "zod";
 
-export const THEMES = ["system", "light", "dark"] as const;
+const themeModeSchema = z.enum(["system", "light", "dark"]);
 
-const themeSchema = z.enum(THEMES);
+export type ThemeMode = z.infer<typeof themeModeSchema>;
 
-export type Theme = z.infer<typeof themeSchema>;
+const lightThemeSchema = z.enum(LIGHT_THEMES);
+
+export type LightTheme = z.infer<typeof lightThemeSchema>;
+
+const darkThemeSchema = z.enum(DARK_THEMES);
+
+export type DarkTheme = z.infer<typeof darkThemeSchema>;
+
+export type ThemeName = LightTheme | DarkTheme;
+
+export function isDarkTheme(theme: ThemeName): theme is DarkTheme {
+  return DARK_THEMES.some((dark) => dark === theme);
+}
 
 const storedOpenInSchema = z.array(
   z.discriminatedUnion("kind", [
@@ -91,7 +107,9 @@ const loadSharingSchema = z
 export type LoadSharing = z.infer<typeof loadSharingSchema>;
 
 export interface PreferenceValues {
-  theme: Theme;
+  theme: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   openIn: StoredOpenIn;
   firstLaunch: FirstLaunch;
   localIdentity: LocalIdentity;
@@ -150,7 +168,9 @@ type PreferenceCatalog = {
 };
 
 export const PREFERENCE_CATALOG: PreferenceCatalog = {
-  theme: new PreferenceDefinition(themeSchema, "system"),
+  theme: new PreferenceDefinition(themeModeSchema, "system"),
+  lightTheme: new PreferenceDefinition(lightThemeSchema, "light"),
+  darkTheme: new PreferenceDefinition(darkThemeSchema, "dark"),
   openIn: new PreferenceDefinition(storedOpenInSchema, []),
   firstLaunch: new PreferenceDefinition(firstLaunchSchema, "pending"),
   localIdentity: new PreferenceDefinition(localIdentitySchema, null),

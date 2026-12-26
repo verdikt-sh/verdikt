@@ -50,6 +50,8 @@ const REPO = {
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "claude-opus-4-1",
