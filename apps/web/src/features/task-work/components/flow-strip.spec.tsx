@@ -12,6 +12,7 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -148,6 +149,8 @@ const host = vi.hoisted(() => ({
         args: string | null;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leftConflict:
+    vi.fn<(input: { taskId: string }) => Promise<LeftConflictRead>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun:
@@ -211,6 +214,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
+      variant: { leftConflict: host.leftConflict },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -311,6 +315,8 @@ beforeEach(() => {
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
   host.leaveLaneOut.mockReset();
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -1994,7 +2000,7 @@ it("warns that an interrupted script step may already have acted before it is re
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
   const banner = await screen.findByRole("alert");
-  expect(banner).toHaveTextContent("Step 2 was interrupted");
+  expect(banner).toHaveTextContent("Step 2 was stopped");
   expect(banner).toHaveTextContent("This step may already have acted.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
@@ -3110,7 +3116,7 @@ function renderFollowing(seq: number) {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  return { router };
+  return { router, queryClient };
 }
 
 function listsVariantsDoneAndAChoice(): void {
@@ -3206,6 +3212,107 @@ it("follows the run from the landing of a variant step through the variants alre
       `/tasks/${TASK_ID}/runs/run-1/steps/3`,
     );
   });
+});
+
+it("goes past a step already over when the run it follows led there, up to the step the run is on", async () => {
+  const over = { first: false };
+  host.runStep.mockImplementation(({ seq }) => {
+    const isOver = seq === 0 ? over.first : seq < 2;
+    return Promise.resolve({
+      run: {
+        ...scriptRun(
+          isOver ? { kind: "step", runId: "run-1", seq: seq + 1 } : null,
+        ),
+        seq,
+      },
+      seq,
+      taskId: TASK_ID,
+    });
+  });
+  const { router, queryClient } = renderFollowing(0);
+  await screen.findByRole("region", { name: "Flow" });
+
+  over.first = true;
+  await queryClient.invalidateQueries();
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+    );
+  });
+});
+
+function resumesOnAStepSoonOver(seq: number) {
+  const run = { paused: true };
+  host.resumeRun.mockImplementation(() => {
+    run.paused = false;
+    return Promise.resolve({ target: { kind: "step", runId: "run-1", seq } });
+  });
+  host.runStep.mockImplementation(({ seq: at }) =>
+    Promise.resolve({
+      run: {
+        ...scriptRun(
+          !run.paused && at === 1
+            ? { kind: "step", runId: "run-1", seq: 2 }
+            : null,
+        ),
+        paused: run.paused,
+        status: run.paused ? "waiting" : "running",
+        seq: at,
+      },
+      seq: at,
+      taskId: TASK_ID,
+    }),
+  );
+}
+
+it("goes past the step Resume leads to when it is over before its page opens", async () => {
+  resumesOnAStepSoonOver(1);
+  const { router } = renderFollowing(0);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/runs/run-1/steps/2`,
+    );
+  });
+});
+
+it("stays on the step Resume goes on with when it is opened again later, once it is over", async () => {
+  resumesOnAStepSoonOver(0);
+  const { router, queryClient } = renderFollowing(0);
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  await vi.waitFor(() => {
+    expect(host.resumeRun).toHaveBeenCalledOnce();
+  });
+  await queryClient.invalidateQueries();
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("button", { name: "Resume" }),
+    ).not.toBeInTheDocument();
+  });
+
+  const over: StepTarget = { kind: "step", runId: "run-1", seq: 1 };
+  host.runStep.mockImplementation(({ seq }) =>
+    Promise.resolve({
+      run: { ...scriptRun(seq === 0 ? over : null), seq },
+      seq,
+      taskId: TASK_ID,
+    }),
+  );
+  await router.navigate({ to: "/archived" });
+  queryClient.clear();
+  await router.navigate({
+    to: "/tasks/$taskId/runs/$runId/steps/$seq",
+    params: { taskId: TASK_ID, runId: "run-1", seq: "0" },
+  });
+
+  await screen.findByRole("region", { name: "Flow" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(router.state.location.pathname).toBe(
+    `/tasks/${TASK_ID}/runs/run-1/steps/0`,
+  );
 });
 
 it("stays on a variant opened by hand once the run went on past it", async () => {
@@ -3372,4 +3479,91 @@ it("shows no sub-step heading on a top-level step", async () => {
   expect(strip).not.toHaveTextContent("›");
   expect(strip).not.toHaveTextContent("sub-step");
   expect(strip).toHaveTextContent("Step 2 of 3");
+});
+
+it("says under the strip of a stopped run which file still has a conflict", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "canceled",
+  });
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Put the files back" }),
+  ).toBeEnabled();
+});
+
+it("offers no Next step while a file of the merge waits for a person to choose its version", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    conflict: { seq: 0, lane: "design", leavable: true },
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "waiting",
+        stop: null,
+        paused: false,
+        stepIndex: 0,
+        stepCount: 3,
+        steps: [
+          {
+            ...PLAYED,
+            seq: 0,
+            stepId: "merge",
+            status: "waiting",
+            target: { kind: "step", runId: "run-1", seq: 0 },
+            merge: {
+              phase: "held",
+              lanes: [
+                {
+                  lane: "design",
+                  outcome: "conflict",
+                  paths: ["icon.png"],
+                  hunks: 0,
+                  unmarked: [
+                    {
+                      path: "icon.png",
+                      names: ["icon.png"],
+                      versions: { before: "changed", lane: "changed" },
+                      from: { kind: "lane", lane: "docs" },
+                      edited: false,
+                      chosen: null,
+                    },
+                  ],
+                },
+              ],
+              next: null,
+              failure: "choice",
+              resolve: { model: "sonnet", effort: "medium", always: false },
+              agent: null,
+            },
+            sub: null,
+          },
+        ],
+        outputs: [],
+      },
+    ],
+  });
+  renderStrip();
+
+  expect(
+    await screen.findByText("docs and design both changed icon.png"),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Next step/u }),
+  ).not.toBeInTheDocument();
+  press("next-flow-step");
+  expect(host.next).not.toHaveBeenCalled();
 });

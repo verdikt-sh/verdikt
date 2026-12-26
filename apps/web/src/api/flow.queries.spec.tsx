@@ -19,13 +19,19 @@ import {
   useFlowDeletion,
   useFlowRun,
   useFlowRunAt,
+  useFlowRunFeed,
   useFlows,
   useLaunchScript,
   usePreloadedFlows,
   useWorkflowPhases,
   useWorkflowPhasesOf,
 } from "~/api/flow.queries";
-import { flowListQuery, flowQuery, flowRunQuery } from "~/lib/host-queries";
+import {
+  flowListQuery,
+  flowQuery,
+  flowRunQuery,
+  stepScriptRunQuery,
+} from "~/lib/host-queries";
 
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -33,6 +39,8 @@ const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const host = vi.hoisted(() => ({
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
+  watchRuns:
+    vi.fn<() => Promise<AsyncGenerator<{ sessionId: string | null }>>>(),
   findLaunchScript: vi.fn<() => Promise<{ found: boolean }>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   run: vi.fn<(input: { sessionId: string }) => Promise<FlowRun | null>>(),
@@ -51,6 +59,7 @@ vi.mock("~/lib/host", async () => {
     flow: {
       get: host.get,
       deletion: host.deletion,
+      watchRuns: () => host.watchRuns() as never,
       findLaunchScript: host.findLaunchScript,
       watchCatalog: () => host.watchCatalog() as never,
       run: host.run,
@@ -205,6 +214,35 @@ it("gives no next step once a read again failed, so a run read before the failur
   });
   expect(result.current.run).toEqual(RUN);
   expect(result.current.next).toBeUndefined();
+});
+
+it("reads again the run a session shows and the script of a step when another run changes", async () => {
+  const queryClient = newClient();
+  const step = stepScriptRunQuery({ runId: "run-1", seq: 0, attempt: null });
+  queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, RUN);
+  queryClient.setQueryData(step.queryKey, null);
+  const over = Promise.withResolvers<void>();
+  host.watchRuns.mockResolvedValue(
+    (async function* parentMoved() {
+      yield { sessionId: null };
+      await over.promise;
+    })(),
+  );
+
+  const { unmount } = renderHook(
+    () => {
+      useFlowRunFeed();
+    },
+    { wrapper: wrapperOf(queryClient) },
+  );
+
+  await waitFor(() => {
+    for (const { queryKey } of [flowRunQuery(SESSION_ID), step]) {
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    }
+  });
+  unmount();
+  over.resolve();
 });
 
 it("keeps the flow list read going when the composer closes before the host answers", async () => {

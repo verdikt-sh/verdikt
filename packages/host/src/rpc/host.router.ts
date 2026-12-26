@@ -122,7 +122,6 @@ import {
 } from "@repo/host/rpc/mappers/terminal.mapper";
 import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
-import { organisationPluginRouter } from "@repo/host/rpc/organisation-plugin.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { repoRouter } from "@repo/host/rpc/repo.router";
@@ -451,7 +450,6 @@ export const hostRouter = os.router({
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,
-  organisationPlugin: organisationPluginRouter,
   team: teamRouter,
   taskPanel: taskPanelRouter,
   variant: variantRouter,

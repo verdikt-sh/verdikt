@@ -3,7 +3,11 @@ export const MCP_SERVER_NAME = /^[\w-]{1,64}$/u;
 export const MCP_SERVER_NAME_PROBLEM =
   "an MCP server name holds only letters, digits, - and _, at most 64";
 
-export const MCP_SERVER_ORIGINS = ["project", "organisation"] as const;
+export const MCP_SERVER_ORIGINS = [
+  "project",
+  "personal",
+  "organisation",
+] as const;
 
 export type McpServerOrigin = (typeof MCP_SERVER_ORIGINS)[number];
 

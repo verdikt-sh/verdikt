@@ -92,14 +92,18 @@ import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/fl
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
+import { FlowKeptRunService } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
+import { FlowLeftConflictService } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
 import { FlowLeftSkillService } from "@repo/core/modules/flow/services/flow-left-skill/flow-left-skill.service";
 import { FlowLocalChangesService } from "@repo/core/modules/flow/services/flow-local-changes/flow-local-changes.service";
 import { FlowLocalFilesService } from "@repo/core/modules/flow/services/flow-local-files/flow-local-files.service";
+import { FlowMergeChoiceService } from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
 import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merge-step/flow-merge-step.service";
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
+import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
@@ -149,7 +153,6 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
@@ -161,7 +164,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
-    CoreOrganisationPluginModule,
     CoreOpenInModule,
     CoreTrustModule,
     CoreFlowSecretModule,
@@ -231,7 +233,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowBudgetService,
     FlowRunReadService,
     FlowHeldStepViewService,
+    FlowKeptRunService,
     FlowStepEnvironmentService,
+    FlowLeftConflictService,
+    FlowMergeChoiceService,
     FlowLeftSkillService,
     FlowRunViewService,
     FlowRunLaneViewService,
@@ -256,6 +261,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowFolderWatchService,
     FlowFolderReadService,
     FlowPlaceService,
+    FlowReadinessService,
     FlowCatalogService,
     FlowLocalChangesService,
     FlowLocalFilesService,

@@ -3,13 +3,18 @@ import { dirname, join } from "node:path";
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import {
   CLAUDE_PLUGINS_PORT,
   type ClaudePluginsPort,
 } from "@repo/core/modules/skill/adapters/claude-plugins/claude-plugins.port";
 import { InMemoryClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/in-memory-claude-plugins.adapter";
 import { NodeClaudePluginsAdapter } from "@repo/core/modules/skill/adapters/claude-plugins/node-claude-plugins.adapter";
+import { InMemoryKeptPluginsAdapter } from "@repo/core/modules/skill/adapters/kept-plugins/in-memory-kept-plugins.adapter";
+import {
+  KEPT_PLUGINS_PORT,
+  type KeptPluginsPort,
+} from "@repo/core/modules/skill/adapters/kept-plugins/kept-plugins.port";
+import { NodeKeptPluginsAdapter } from "@repo/core/modules/skill/adapters/kept-plugins/node-kept-plugins.adapter";
 import { InMemorySkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/in-memory-skill-disk.adapter";
 import { NodeSkillDiskAdapter } from "@repo/core/modules/skill/adapters/skill-disk/node-skill-disk.adapter";
 import {
@@ -26,13 +31,13 @@ import { SkillCatalogDomainService } from "@repo/core/modules/skill/domain/servi
 import { SkillLevelDomainService } from "@repo/core/modules/skill/domain/services/skill-level/skill-level.domain-service";
 import { SkillVersionDomainService } from "@repo/core/modules/skill/domain/services/skill-version/skill-version.domain-service";
 import { ListSkillsQueryHandler } from "@repo/core/modules/skill/queries/list-skills/list-skills.query-handler";
+import { KeptSkillService } from "@repo/core/modules/skill/services/kept-skill/kept-skill.service";
 import { SkillChangeService } from "@repo/core/modules/skill/services/skill-change/skill-change.service";
 import { SkillFilesService } from "@repo/core/modules/skill/services/skill-files/skill-files.service";
 import { SkillVersionService } from "@repo/core/modules/skill/services/skill-version/skill-version.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
 
 @Module({
-  imports: [CoreOrganisationPluginModule],
   providers: [
     {
       provide: SKILL_DISK_PORT,
@@ -70,7 +75,18 @@ import { SkillService } from "@repo/core/modules/skill/skill.service";
       },
       inject: [CoreConfigService],
     },
+    {
+      provide: KEPT_PLUGINS_PORT,
+      useFactory: (config: CoreConfigService): KeptPluginsPort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryKeptPluginsAdapter()
+          : new NodeKeptPluginsAdapter(
+              join(dirname(config.getSqlitePath()), "organisation-plugins"),
+            ),
+      inject: [CoreConfigService],
+    },
     SkillFilesService,
+    KeptSkillService,
     SkillVersionService,
     SkillChangeService,
     SkillVersionDomainService,

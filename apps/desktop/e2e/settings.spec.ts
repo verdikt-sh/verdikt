@@ -8,7 +8,7 @@ import {
 } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
-import { cleanCreatedTasks, goBackTo, openTaskShell } from "./created-task.js";
+import { cleanCreatedTasks, openTaskShell } from "./created-task.js";
 import { fakeShellEnv, installFakeClaude } from "./fake-claude.js";
 import { fakeGhOf } from "./fake-gh.js";
 import { type KeyEvent, sendKeys, shortcut } from "./key-events.js";
@@ -138,6 +138,63 @@ test("each section has its link and its address, and ⌘, reopens the last one v
   });
 });
 
+async function visitSettings(
+  app: ElectronApplication,
+  page: Page,
+  leave: () => Promise<void>,
+): Promise<void> {
+  const from = page.url();
+  await openSettingsKeys(app);
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  for (const name of ["Shortcuts", "Secrets"]) {
+    await nav.getByRole("link", { name }).click();
+    await expect(heading(page)).toHaveText(name);
+  }
+  await leave();
+  await expect(page).toHaveURL(from);
+}
+
+async function visitSettingsTwice(
+  app: ElectronApplication,
+  page: Page,
+): Promise<void> {
+  await visitSettings(app, page, () => page.keyboard.press("Escape"));
+  await visitSettings(app, page, () =>
+    page.getByRole("link", { name: "Back to app" }).click(),
+  );
+}
+
+test("Esc and Back to app go back to the screen Settings was opened from, whatever the sections looked at", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await openApp(app);
+      const { taskId } = await openTaskShell(app, page);
+      await visitSettingsTwice(app, page);
+      expect(page.url()).toContain(`/tasks/${taskId}`);
+
+      const main = page.getByRole("navigation", { name: "Main" });
+      for (const [name, url] of [
+        ["Archived", `${APP_URL}archived`],
+        ["Flows", `${APP_URL}flows`],
+        ["New task", NEW_TASK_URL],
+      ] as const) {
+        await main.getByRole("link", { name }).click();
+        await expect(page).toHaveURL(url);
+        await visitSettingsTwice(app, page);
+      }
+
+      await openWithoutFlow(page);
+      const prompt = page.getByRole("textbox", { name: "Prompt" });
+      await prompt.fill("Speed up the build");
+      await visitSettingsTwice(app, page);
+      expect(page.url()).toContain("flow=none");
+      await expect(prompt).toHaveValue("Speed up the build");
+    },
+    { env: fakeShell() },
+  );
+});
+
 async function openWithoutFlow(page: Page): Promise<void> {
   await flowOption(page, "No flow").click();
   await continueWithoutFlow(page).click();
@@ -178,7 +235,6 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
       page.getByRole("radio", { name: "Extra high", exact: true }),
     ).toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
-    await openWithoutFlow(page);
     await expect(effort).toHaveAccessibleName("Effort: Extra high");
   });
 });
@@ -273,7 +329,7 @@ test("Reports decides who writes a report, where it goes and what it carries", a
 });
 
 test(
-  "Shortcuts lists the fixed shortcuts of the platform, About the version and its channel",
+  "Shortcuts lists the shortcuts of the platform and says which are fixed, About the version and its channel",
   { tag: MACOS_TAG },
   async () => {
     await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -282,16 +338,13 @@ test(
       const nav = page.getByRole("navigation", { name: "Settings" });
 
       await nav.getByRole("link", { name: "Shortcuts" }).click();
-      const shortcuts = page.getByRole("list", { name: "Shortcuts" });
+      const shortcuts = page.getByRole("region", { name: "Settings" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
         process.platform === "darwin" ? 26 : 28,
       );
-      await expect(
-        page.getByText(
-          `Every ${process.platform === "darwin" ? "⌘ and ⌃" : "Ctrl"} shortcut also works while Claude has focus`,
-          { exact: false },
-        ),
-      ).toBeVisible();
+      await expect(shortcuts.getByText("Fixed", { exact: true })).toHaveCount(
+        process.platform === "darwin" ? 5 : 7,
+      );
 
       await nav.getByRole("link", { name: "About" }).click();
       const { version, packaged } = await app.evaluate(
@@ -313,7 +366,7 @@ test("⌘, opens Settings while the terminal has focus, Esc goes back to the tas
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await openApp(app);
-      const { taskId } = await openTaskShell(app, page);
+      await openTaskShell(app, page);
       const work = page.url();
       await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
       await sendKeys(app, [...typed("kept"), ...ENTER]);
@@ -328,8 +381,7 @@ test("⌘, opens Settings while the terminal has focus, Esc goes back to the tas
       await expect(terminalScreen(page)).toHaveCount(0);
       await page.keyboard.press("Escape");
 
-      await expect(page).toHaveURL(`${APP_URL}tasks/${taskId}`);
-      await goBackTo(page, work);
+      await expect(page).toHaveURL(work);
       await expectTerminalText(page, "echo:kept");
     },
     { env: fakeShell() },

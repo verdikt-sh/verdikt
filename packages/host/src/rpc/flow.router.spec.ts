@@ -878,6 +878,7 @@ describe("the flow routes", () => {
           repoPath: ROOT,
           label: "platform",
           path: ".verdikt/flows/",
+          baseRefMissing: false,
           flows: [
             expect.objectContaining({
               id: `project:${ROOT}:ship`,
@@ -1051,10 +1052,6 @@ describe("the flow routes", () => {
     await expect(
       client.flow.changes({ id: "personal::solo", taskId: null }),
     ).resolves.toEqual({ baseRef: null, base: null, sinceRequest: null });
-  });
-
-  it("asks for a fetch of the organisation plugin and answers at once", async () => {
-    await expect(client.organisationPlugin.refresh()).resolves.toBeNull();
   });
 
   it("refuses to open a flow the catalog does not know", async () => {

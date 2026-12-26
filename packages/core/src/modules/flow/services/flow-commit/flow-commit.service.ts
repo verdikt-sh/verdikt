@@ -28,9 +28,6 @@ export class FlowCommitService {
     flows,
     base,
   }: PlacedFlows): Promise<ReadonlySet<string>> {
-    if (place.level === "organisation") {
-      return new Set();
-    }
     const uncommitted =
       place.repoPath === null || base === null
         ? flows

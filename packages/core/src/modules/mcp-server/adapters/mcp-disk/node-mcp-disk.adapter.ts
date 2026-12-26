@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+
 import {
   fileDigestAt,
   readScriptFile,
@@ -10,6 +12,10 @@ import type {
 import type { McpCode } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
 export class NodeMcpDiskAdapter implements McpDiskPort {
+  public home(): string {
+    return homedir();
+  }
+
   public async read(file: McpFileAt): Promise<string | null> {
     const text = scriptTextOf(await readScriptFile(file));
     return text.kind === "file" ? text.content : null;

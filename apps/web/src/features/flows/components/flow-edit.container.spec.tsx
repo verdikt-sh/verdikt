@@ -84,6 +84,8 @@ const OPEN_IN: OpenInList = {
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",
@@ -99,6 +101,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 
@@ -149,6 +152,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: null, permissions: null },
   problemDetail: null,
   deletable: false,
+  notReadyIn: [],
   localChanges: {
     files: [
       {
@@ -440,31 +444,6 @@ it("offers Edit with Claude for a Personal flow", async () => {
   expect(
     await screen.findByRole("link", { name: "Edit with Claude" }),
   ).toBeVisible();
-});
-
-it("offers no Edit with Claude for a flow of the organisation", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    id: "organisation::ship",
-    level: "organisation",
-  });
-  renderAt(detailOf("organisation::ship"));
-  await screen.findByRole("heading", { level: 1, name: "/ship" });
-  expect(
-    screen.queryByRole("link", { name: "Edit with Claude" }),
-  ).not.toBeInTheDocument();
-});
-
-it("keeps a flow of the organisation read-only on the page itself", async () => {
-  host.get.mockResolvedValue({ ...SHIP, level: "organisation" });
-  renderAt(editOf(SHIP_ID));
-
-  expect(
-    await screen.findByText("A flow of the organisation is read-only here."),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: /^Ask Claude/u }),
-  ).not.toBeInTheDocument();
 });
 
 it("asks only what should change while there is no conversation", async () => {

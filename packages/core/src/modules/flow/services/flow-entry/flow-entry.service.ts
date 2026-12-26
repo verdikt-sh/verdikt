@@ -6,6 +6,7 @@ import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-
 import type {
   Flow,
   FlowRef,
+  OfferedFlowRef,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
@@ -21,12 +22,9 @@ import type {
 } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.response.dto";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 
-const ORGANISATION_ID_PREFIX = "organisation::";
-
 type OnThisComputer = Pick<FlowEntryResponseDto, "local" | "deletedLocally">;
 
 interface FlowsOnThisComputer {
-  flows: readonly Flow[];
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
 }
@@ -84,7 +82,7 @@ export class FlowEntryService {
   public entryOf(
     { ref, file, definition, problem }: Flow,
     { local, deletedLocally }: OnThisComputer,
-  ): FlowEntryResponseDto {
+  ): Omit<FlowEntryResponseDto, "notReadyIn"> {
     const ofFile = problem !== null && new FlowProblemVO(problem).isOfFile();
     const steps = ofFile ? [] : (definition?.steps ?? []);
     const inputs = ofFile ? [] : (definition?.inputs ?? []);
@@ -109,14 +107,7 @@ export class FlowEntryService {
     };
   }
 
-  public refOf(id: string): FlowRef | null {
-    if (id.startsWith(ORGANISATION_ID_PREFIX)) {
-      return {
-        level: "organisation",
-        repoPath: null,
-        name: id.slice(ORGANISATION_ID_PREFIX.length),
-      };
-    }
+  public refOf(id: string): OfferedFlowRef | null {
     const first = id.indexOf(":");
     const last = id.lastIndexOf(":");
     const level = id.slice(0, first);
@@ -131,18 +122,9 @@ export class FlowEntryService {
     };
   }
 
-  public entriesOf({
-    flows,
-    ...read
-  }: FlowsOnThisComputer): FlowEntryResponseDto[] {
-    return flows.map((flow) =>
-      this.entryOf(flow, this.onThisComputer(flow, read)),
-    );
-  }
-
   public onThisComputer(
     flow: Flow,
-    { locals, deleted }: Omit<FlowsOnThisComputer, "flows">,
+    { locals, deleted }: FlowsOnThisComputer,
   ): OnThisComputer {
     return {
       local: this.localCopyOf(flow, locals.get(flow.ref.name) ?? null),

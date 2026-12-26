@@ -55,7 +55,7 @@ A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`,
 - \`then:\`: \`waits\` (the default, the user clicks Next step) or \`goes-on\` (goes on by itself once done).
 - \`model:\`, \`effort:\`: for this step only. \`agent:\` is claude (the default) or codex.
 - \`session:\`: \`new\` (the default), \`reuse\` (goes on in the conversation of the skill step right before) or \`fork\` (from a copy of it).
-- \`mcp: [linear]\`: MCP servers declared in \`.verdikt/mcp.yaml\`.
+- \`mcp: [linear]\`: MCP servers declared in the repository's \`.verdikt/mcp.yaml\`, or in \`~/.verdikt/mcp.yaml\` for the user alone.
 - \`outputs:\`: the values it hands to the steps below.
 - \`confirm: true\`: asks the user before the step starts.
 

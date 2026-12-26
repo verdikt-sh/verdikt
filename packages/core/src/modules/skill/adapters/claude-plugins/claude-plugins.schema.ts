@@ -6,17 +6,12 @@ import { z } from "zod";
 const PLUGINS_FOLDER = "plugins";
 const KEY_SEPARATOR = "@";
 
-const KNOWN_MARKETPLACES_FILE = join(PLUGINS_FOLDER, "known_marketplaces.json");
 const INSTALLED_PLUGINS_FILE = join(PLUGINS_FOLDER, "installed_plugins.json");
 const PLUGIN_MANIFEST_FILE = join(".claude-plugin", "plugin.json");
 const PLUGIN_SKILLS_FOLDER = "skills";
 const PROJECT_SETTINGS_FILE = join(".claude", "settings.json");
 
 const recordSchema = z.record(z.string(), z.unknown());
-
-const marketplaceSchema = z.object({
-  source: z.object({ source: z.literal("github"), repo: z.string().min(1) }),
-});
 
 const installedPluginsSchema = z.object({ plugins: recordSchema });
 
@@ -34,7 +29,6 @@ export interface PluginFilesReader {
 interface InstalledEntry {
   key: string;
   entry: string;
-  githubRepository: string | null;
   installPath: string;
 }
 
@@ -52,19 +46,6 @@ function parsed<T>(schema: z.ZodType<T>, text: string | null): T | null {
   return result.success ? result.data : null;
 }
 
-function githubRepositories(text: string | null): Map<string, string> {
-  const repositories = new Map<string, string>();
-  for (const [marketplace, raw] of Object.entries(
-    parsed(recordSchema, text) ?? {},
-  )) {
-    const known = marketplaceSchema.safeParse(raw);
-    if (known.success) {
-      repositories.set(marketplace, known.data.source.repo);
-    }
-  }
-  return repositories;
-}
-
 function installPathsOf(installs: unknown): Set<string> {
   const paths = new Set<string>();
   for (const install of Array.isArray(installs) ? installs : []) {
@@ -76,25 +57,14 @@ function installPathsOf(installs: unknown): Set<string> {
   return paths;
 }
 
-function installedEntriesOf({
-  knownMarketplaces,
-  installedPlugins,
-}: {
-  knownMarketplaces: string | null;
-  installedPlugins: string | null;
-}): InstalledEntry[] {
-  const repositories = githubRepositories(knownMarketplaces);
-  const installed = parsed(installedPluginsSchema, installedPlugins);
+function installedEntriesOf(text: string | null): InstalledEntry[] {
+  const installed = parsed(installedPluginsSchema, text);
   return Object.entries(installed?.plugins ?? {}).flatMap(([key, installs]) => {
     const separator = key.lastIndexOf(KEY_SEPARATOR);
     const entry = separator === -1 ? key : key.slice(0, separator);
-    const marketplace = separator === -1 ? null : key.slice(separator + 1);
-    const githubRepository =
-      marketplace === null ? null : (repositories.get(marketplace) ?? null);
     return [...installPathsOf(installs)].map((installPath) => ({
       key,
       entry,
-      githubRepository,
       installPath,
     }));
   });
@@ -117,25 +87,21 @@ export async function installedPluginsIn(
   configFolder: string,
   reader: PluginFilesReader,
 ): Promise<InstalledClaudePlugin[]> {
-  const [knownMarketplaces, installedPlugins] = await Promise.all([
-    reader.read(join(configFolder, KNOWN_MARKETPLACES_FILE)),
-    reader.read(join(configFolder, INSTALLED_PLUGINS_FILE)),
-  ]);
+  const installed = await reader.read(
+    join(configFolder, INSTALLED_PLUGINS_FILE),
+  );
   return Promise.all(
-    installedEntriesOf({ knownMarketplaces, installedPlugins }).map(
-      async ({ key, entry, githubRepository, installPath }) => {
-        const [manifest, skills] = await Promise.all([
-          reader.read(join(installPath, PLUGIN_MANIFEST_FILE)),
-          reader.folders(join(installPath, PLUGIN_SKILLS_FOLDER)),
-        ]);
-        return {
-          key,
-          name: manifestNameOf(manifest) ?? entry,
-          githubRepository,
-          skills,
-        };
-      },
-    ),
+    installedEntriesOf(installed).map(async ({ key, entry, installPath }) => {
+      const [manifest, skills] = await Promise.all([
+        reader.read(join(installPath, PLUGIN_MANIFEST_FILE)),
+        reader.folders(join(installPath, PLUGIN_SKILLS_FOLDER)),
+      ]);
+      return {
+        key,
+        name: manifestNameOf(manifest) ?? entry,
+        skills,
+      };
+    }),
   );
 }
 

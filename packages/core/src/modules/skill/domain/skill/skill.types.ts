@@ -15,12 +15,5 @@ export type SkillLevel = (typeof SKILL_LEVELS)[number];
 export interface InstalledClaudePlugin {
   key: string;
   name: string;
-  githubRepository: string | null;
-  skills: readonly string[];
-}
-
-export interface OrganisationPluginFacts {
-  namespace: string;
-  repository: string;
   skills: readonly string[];
 }

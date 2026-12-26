@@ -47,7 +47,22 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_MARKERS"
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
+  | "FLOW_STEP.MERGE_CHOICE"
+  | "FLOW_STEP.MERGE_CHOICES"
+  | "FLOW_STEP.CHANGED_BY_BOTH"
+  | "FLOW_STEP.CHANGED_THEN_DELETED"
+  | "FLOW_STEP.DELETED_THEN_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_DELETED"
+  | "FLOW_STEP.DELETED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHOICE_TANGLED"
+  | "FLOW_STEP.CHOICE_EDITED"
   | "FLOW_STEP.IN_CONFLICT"
+  | "FLOW_STEP.CONFLICT_LEFT"
+  | "FLOW_STEP.CONFLICTS_LEFT"
+  | "FLOW_STEP.CONFLICT_PUT_BACK"
+  | "FLOW_STEP.CONFLICT_STILL_PLAYING"
+  | "FLOW_STEP.CONFLICT_NOT_PUT_BACK"
   | "FLOW_STEP.LANE_WORKTREE_MAKING"
   | "FLOW_STEP.LANE_WORKTREE_REMOVED"
   | "FLOW_STEP.SUB_FLOW"
@@ -146,7 +161,7 @@ export const FLOW_STEP_MESSAGES = {
     text: 'Step {step} answered "{answer}", which its next: does not list',
   },
   "FLOW_STEP.FAILED": { text: "Step {step} failed" },
-  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was interrupted" },
+  "FLOW_STEP.STEP_INTERRUPTED": { text: "Step {step} was stopped" },
   "FLOW_STEP.MAY_HAVE_ACTED": {
     text: "This step may already have acted.",
   },
@@ -174,8 +189,60 @@ export const FLOW_STEP_MESSAGES = {
   "FLOW_STEP.MERGE_DOCUMENTS": {
     text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",
   },
+  "FLOW_STEP.MERGE_CHOICE": {
+    text: "Git could not combine some files. Choose the version to keep, or leave the part out.",
+  },
+  "FLOW_STEP.MERGE_CHOICES": {
+    text: "Choose the version to keep of each file",
+    detail: "{chosen} of {count} chosen. The merge goes on after the last one.",
+  },
+  "FLOW_STEP.CHANGED_BY_BOTH": {
+    text: "{side} and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_THEN_DELETED": {
+    text: "{side} changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_THEN_CHANGED": {
+    text: "{side} deleted {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_CHANGED": {
+    text: "The files so far and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_DELETED": {
+    text: "The files so far changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_SO_FAR_CHANGED": {
+    text: "The files so far no longer have {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHOICE_TANGLED": {
+    text: "Git could not combine {files}: they were moved, deleted or replaced on both sides",
+  },
+  "FLOW_STEP.CHOICE_EDITED": {
+    text: "{file} was changed since the merge. Keeping another version replaces it.",
+  },
   "FLOW_STEP.IN_CONFLICT": {
     text: "The conflict of {lane} is still in the task's files, so this step cannot be skipped.",
+  },
+  "FLOW_STEP.CONFLICT_LEFT": {
+    text: "{files} still has a conflict",
+    detail: "Putting the files back keeps the current version in git.",
+  },
+  "FLOW_STEP.CONFLICTS_LEFT": {
+    text: "{files} still have a conflict",
+    detail: "Putting the files back keeps the current version in git.",
+  },
+  "FLOW_STEP.CONFLICT_PUT_BACK": {
+    text: "The files are back as before the merge",
+    detail:
+      "{title} · {files}. The version they replaced is kept in commit {commit}: run git show {commit} in the worktree to see it.",
+  },
+  "FLOW_STEP.CONFLICT_STILL_PLAYING": {
+    text: "The files were not put back",
+    detail: "A flow of this task is still running or stopping.",
+  },
+  "FLOW_STEP.CONFLICT_NOT_PUT_BACK": {
+    text: "The files could not be put back",
+    detail: "Nothing you wrote is lost. Try again in a moment.",
   },
   "FLOW_STEP.LANE_WORKTREE_MAKING": {
     text: "Its own worktree is being made",

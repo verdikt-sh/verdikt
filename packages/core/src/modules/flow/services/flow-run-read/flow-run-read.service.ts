@@ -5,12 +5,14 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
+import type { StepTarget } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -31,7 +33,7 @@ function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
     flowName: run.snapshot.name,
     skill: step?.kind === "skill" ? step.skill : null,
     done: run.path().routeAfter(seq)?.kind === "end",
-    next: run.runs().targetAt(seq + 1),
+    next: run.runs().targetAfter(seq),
   };
 }
 
@@ -139,6 +141,20 @@ export class FlowRunReadService {
       : { taskId: run.taskId, lane: run.isLaneAt(seq) };
   }
 
+  public async awaitsScript({
+    runId,
+    seq,
+    begun,
+  }: AwaitsScriptInput): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    const step = run?.stepAt(seq) ?? null;
+    return (
+      step?.isIn("running") === true &&
+      run?.path().snapshotStep(seq)?.kind === "script" &&
+      (begun === null || step.attempt > begun)
+    );
+  }
+
   public async trailOf({ runId, seq }: RunStepInput): Promise<string[]> {
     const run = await this.runs.getById(runId);
     if (run === null) {
@@ -189,13 +205,40 @@ export class FlowRunReadService {
     run: FlowRunAggregate,
     seq: number,
   ): Promise<FlowRunView> {
-    const runId = run.parent()?.runId ?? null;
-    const parent = runId === null ? null : await this.runs.getById(runId);
+    const parent = await this.aboveOf(run);
     const view = this.views.of(run, { seq, parent });
     return {
       ...view,
+      next: view.next ?? (await this.nextAbove(run, parent)),
       continues: view.continues && (await this.held.continues(run, seq)),
     };
+  }
+
+  private async aboveOf(
+    run: FlowRunAggregate,
+  ): Promise<FlowRunAggregate | null> {
+    const runId = run.parent()?.runId ?? null;
+    return runId === null ? null : this.runs.getById(runId);
+  }
+
+  private async nextAbove(
+    run: FlowRunAggregate,
+    parent: FlowRunAggregate | null,
+  ): Promise<StepTarget | null> {
+    const seq = run.parent()?.seq ?? null;
+    if (
+      parent === null ||
+      seq === null ||
+      !run.isOver() ||
+      parent.isLaneAt(seq) ||
+      parent.stepAt(seq)?.rerunAfter(run.startedAt) === true
+    ) {
+      return null;
+    }
+    return (
+      parent.runs().targetAt(seq + 1) ??
+      this.nextAbove(parent, await this.aboveOf(parent))
+    );
   }
 
   private async itemLabelUp(

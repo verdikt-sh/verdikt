@@ -26,7 +26,6 @@ import {
   type McpSignInStart,
   McpSignInService,
 } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 
 export {
@@ -44,7 +43,7 @@ export type { McpSignInStart } from "@repo/core/modules/mcp-server/services/mcp-
 export { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 
 export const PROJECT_MCP_FILE = ".verdikt/mcp.yaml";
-export const ORGANISATION_MCP_FILE = "mcp.yaml";
+export const PERSONAL_MCP_SHOWN = `~/${PROJECT_MCP_FILE}`;
 
 export interface ProjectMcpInput {
   root: string;
@@ -56,7 +55,6 @@ export class McpServerService {
   public constructor(
     @Inject(MCP_DISK_PORT) private readonly disk: McpDiskPort,
     private readonly repos: RepoService,
-    private readonly plugins: OrganisationPluginService,
     private readonly catalog: McpCatalogDomainService,
     private readonly grants: McpGrantService,
     private readonly signIns: McpSignInService,
@@ -111,21 +109,12 @@ export class McpServerService {
     });
   }
 
-  public async organisation(): Promise<McpDeclarations> {
-    const plugin = await this.plugins.currentFolder();
-    return plugin === null
-      ? this.catalog.merged([])
-      : this.declared({
-          source: {
-            origin: "organisation",
-            root: plugin.path,
-            file: ORGANISATION_MCP_FILE,
-          },
-          text: await this.disk.read({
-            root: plugin.path,
-            path: ORGANISATION_MCP_FILE,
-          }),
-        });
+  public async personal(): Promise<McpDeclarations> {
+    const root = this.disk.home();
+    return this.declared({
+      source: { origin: "personal", root, file: PERSONAL_MCP_SHOWN },
+      text: await this.disk.read({ root, path: PROJECT_MCP_FILE }),
+    });
   }
 
   public merged(listed: readonly McpDeclarations[]): McpDeclarations {

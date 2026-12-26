@@ -121,7 +121,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       module
         .get(EventBus)
         .pipe(ofType(TaskSavedEvent))
-        .subscribe((event) => seen.push(event.taskId));
+        .subscribe((event) => seen.push(...event.taskIds));
       return seen;
     }
 
@@ -332,6 +332,68 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         many.map(({ id }) => id),
       );
       await expect(entries()).resolves.toHaveLength(3000);
+    });
+
+    it("finds the tasks of a list that are here, archived ones included, however long the list is", async () => {
+      const archived = task(2, 1);
+      archived.archive({ documents: null }, LATER);
+      const deleted = task(3, 2);
+      await tasks.save([task(1, 0), archived, deleted]);
+      deleted.delete(LATER);
+      await tasks.delete(deleted);
+      const asked = Array.from({ length: 40_000 }, (_, at) => task(at, 0).id);
+
+      const found = await tasks.findByIds(asked);
+
+      expect(found.map(({ id }) => id).toSorted()).toEqual([
+        task(1, 0).id,
+        task(2, 0).id,
+      ]);
+    });
+
+    it("lists the tasks that are on in their order, and turns off those of a list in one write announced once", async () => {
+      await opened();
+      const off = task(3, 0);
+      off.turn("off", CREATED);
+      const archived = task(4, 3);
+      archived.archive({ documents: null }, LATER);
+      await tasks.save([task(1, 2), task(2, 1), off, archived, task(5, 4)]);
+      await db.deleteFrom("task_outbox").execute();
+      const turnedOn = async () =>
+        (await tasks.findTurnedOn()).map(({ id }) => id);
+      const events: TaskSavedEvent[] = [];
+      module
+        .get(EventBus)
+        .pipe(ofType(TaskSavedEvent))
+        .subscribe((event) => events.push(event));
+      await expect(turnedOn()).resolves.toEqual([
+        task(2, 0).id,
+        task(1, 0).id,
+        task(5, 0).id,
+      ]);
+
+      const turned = await tasks.turnTogether(
+        [1, 2, 3, 4].map((index) => task(index, 0).id),
+        { state: "off", at: LATER },
+      );
+
+      expect(turned.map(({ id }) => id).toSorted()).toEqual([
+        task(1, 0).id,
+        task(2, 0).id,
+      ]);
+      await expect(turnedOn()).resolves.toEqual([task(5, 0).id]);
+      await expect(tasks.getById(task(1, 0).id)).resolves.toMatchObject({
+        state: "off",
+        updatedAt: LATER,
+      });
+      await expect(tasks.getById(off.id)).resolves.toMatchObject({
+        updatedAt: CREATED,
+      });
+      await expect(entries()).resolves.toEqual([
+        { org_id: ORG_ID, task_id: task(1, 0).id, revision: 1 },
+        { org_id: ORG_ID, task_id: task(2, 0).id, revision: 1 },
+      ]);
+      expect(events).toEqual([new TaskSavedEvent(turned.map(({ id }) => id))]);
     });
 
     describe("the outbox", () => {

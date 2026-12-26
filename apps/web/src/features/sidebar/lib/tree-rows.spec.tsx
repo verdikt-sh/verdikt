@@ -614,9 +614,27 @@ describe("a task that runs a flow", () => {
       merge: {
         phase: "done",
         lanes: [
-          { lane: "careful", outcome: "merged", paths: [], hunks: 0 },
-          { lane: "deep", outcome: "merged", paths: [], hunks: 0 },
-          { lane: "terse", outcome: "left-out", paths: [], hunks: 0 },
+          {
+            lane: "careful",
+            outcome: "merged",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
+          {
+            lane: "deep",
+            outcome: "merged",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
+          {
+            lane: "terse",
+            outcome: "left-out",
+            paths: [],
+            hunks: 0,
+            unmarked: [],
+          },
         ],
         next: null,
         failure: null,
@@ -1311,6 +1329,41 @@ describe("targetOf", () => {
   });
 });
 
+function rowHeldOnAChoice(
+  agent: NonNullable<TaskRun["steps"][number]["merge"]>["agent"],
+  status: TaskRun["status"] = "waiting",
+) {
+  const [, row] = toTreeRows([task("f", { sessions: [] })], {
+    expanded: new Set(),
+    runs: [
+      run({
+        status,
+        steps: run().steps.map((step, index) =>
+          index === 1
+            ? {
+                ...step,
+                status: "waiting",
+                merge: {
+                  phase: "held",
+                  lanes: [],
+                  next: null,
+                  failure: "choice",
+                  resolve: {
+                    model: "sonnet",
+                    effort: "medium",
+                    always: false,
+                  },
+                  agent,
+                },
+              }
+            : step,
+        ),
+      }),
+    ],
+  });
+  return row;
+}
+
 describe("a task whose flow waits on a suspended step", () => {
   it("counts its suspended steps on its row, and nothing for a task with none", () => {
     const suspended = run({
@@ -1330,5 +1383,21 @@ describe("a task whose flow waits on a suspended step", () => {
 
     expect(waiting).toMatchObject({ steps: { steps: 1 } });
     expect(quiet).toMatchObject({ steps: { steps: 0 } });
+  });
+
+  it("counts a merge that waits for a person to choose a version, not one an agent's session waits in, nor one of a run that is over", () => {
+    const agent = {
+      seq: 5,
+      sessionId: "s",
+      review: false,
+      paths: ["a.md"],
+      hunks: 1,
+    };
+
+    expect(rowHeldOnAChoice(null)).toMatchObject({ steps: { steps: 1 } });
+    expect(rowHeldOnAChoice(agent)).toMatchObject({ steps: { steps: 0 } });
+    expect(rowHeldOnAChoice(null, "canceled")).toMatchObject({
+      steps: { steps: 0 },
+    });
   });
 });

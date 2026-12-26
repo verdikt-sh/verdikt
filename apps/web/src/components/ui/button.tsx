@@ -67,6 +67,9 @@ const buttonVariants = cva(
           "border-foreground/25 bg-muted text-left font-normal text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 aria-pressed:ring-2 aria-pressed:ring-ring/60",
         "output-chip":
           "border-border bg-card font-normal text-foreground hover:bg-muted aria-expanded:bg-muted active:not-aria-[haspopup]:translate-y-0",
+        keys: "text-foreground after:absolute after:-inset-x-2 after:inset-y-0 after:rounded-md hover:after:bg-foreground/5 focus-visible:border-transparent focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/60 active:not-aria-[haspopup]:translate-none data-[recording=true]:after:bg-foreground/5 data-[recording=true]:after:ring-1 data-[recording=true]:after:ring-foreground",
+        "picture-tile":
+          "text-left font-normal text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 aria-pressed:font-medium aria-pressed:text-foreground",
         cover:
           "absolute inset-0 cursor-zoom-in rounded-[inherit] border-0 active:not-aria-[haspopup]:translate-y-0",
       },
@@ -97,8 +100,11 @@ const buttonVariants = cva(
         inline: "h-auto rounded-sm p-0 font-normal",
         dot: "size-5 [&_svg:not([class*='size-'])]:size-3",
         "edge-zone": "h-auto w-4 rounded-none p-0",
+        "picture-tile":
+          "h-auto w-full flex-col items-stretch gap-2 rounded-md border-0 p-0",
         cover: "h-auto p-0",
         chip: "h-auto max-w-72 gap-1.5 rounded-md px-1.5 py-0.5 [&_svg:not([class*='size-'])]:size-3",
+        keys: "h-7 justify-end gap-1.5 rounded-md border-0 px-0 font-normal",
         "graph-node":
           "size-full flex-col items-stretch justify-center gap-0.5 rounded-md px-2.5",
       },

@@ -6,7 +6,7 @@ import type {
   Session,
   Task,
 } from "@repo/sdk";
-import type { ShortcutId } from "@repo/sdk/electron-bridge";
+import type { Keymap, ShortcutId } from "@repo/sdk/electron-bridge";
 import type { ArchivedFlowConversation } from "@repo/sdk/task";
 import type { NavigateOptions, RegisteredRouter } from "@tanstack/react-router";
 import {
@@ -37,6 +37,7 @@ export type MenuEffects = {
     destination: NavigateOptions<RegisteredRouter, string, To>,
   ) => Promise<RunOutcome>;
   runRowAction: RunRowAction<Promise<RunOutcome>>;
+  fireShortcut: (id: ShortcutId) => Promise<RunOutcome>;
   switchTo: (space: string | null) => Promise<RunOutcome>;
   opener: HTMLElement | null;
 };
@@ -89,6 +90,7 @@ export type MenuContext = {
   spaces: SpaceChoices;
   flow: FlowEntries | null;
   flows: readonly FlowSummary[];
+  keymap: Keymap | null;
 };
 
 type TaskRow = { kind: "task"; task: Task; activity: number };

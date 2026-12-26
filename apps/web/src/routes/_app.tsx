@@ -7,6 +7,7 @@ import {
 
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
+import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
@@ -14,6 +15,7 @@ import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import { TerminalPreloadContainer } from "~/features/terminal/terminal-preload.container";
+import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
@@ -47,11 +49,13 @@ function AppLayout() {
     select: (matches) => matches.at(-1)?.staticData,
   });
   useRememberLastPlace();
+  useRememberAppScreen();
 
   return (
     <>
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
+      <MoveConfirmContainer />
       <TerminalPreloadContainer />
       <ShellContainer
         sidebar={<SidebarContainer footer={<SidebarFooterContainer />} />}

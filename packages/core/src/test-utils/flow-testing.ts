@@ -75,7 +75,6 @@ import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-
 import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import type { PluginBedOptions } from "@repo/core/test-utils/organisation-plugin-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -101,7 +100,6 @@ export interface FlowBed extends TaskCreationBed {
 
 export interface FlowBedOptions {
   dialect?: DatabaseDialectPort;
-  plugin?: PluginBedOptions;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
 }

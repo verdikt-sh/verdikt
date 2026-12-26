@@ -1,12 +1,9 @@
-import { SHORTCUTS } from "@repo/sdk/electron-bridge";
+import { type Keymap, shortcutPressed } from "@repo/sdk/electron-bridge";
 
-import { pressesShortcut } from "~/lib/shortcut-keys";
-
-const HELD_BY_APP = SHORTCUTS.filter(
-  (shortcut) => shortcut.route === "main" && shortcut.acts,
-).map((shortcut) => shortcut.id);
+import { keyPressOf } from "~/lib/shortcut-keys";
 
 export type TerminalKeys = {
+  keymap(): Keymap;
   copy(): void;
   shiftEnter(): string | null;
   send(data: string): void;
@@ -23,29 +20,27 @@ function pressesShiftEnter(event: KeyboardEvent): boolean {
   );
 }
 
-function takenByApp(
-  event: KeyboardEvent,
-  { platform, keys }: { platform: string; keys: TerminalKeys },
-): boolean {
-  if (pressesShortcut(event, { id: "copy-in-terminal", platform })) {
+function takenByApp(event: KeyboardEvent, keys: TerminalKeys): boolean {
+  const shortcut =
+    shortcutPressed(keyPressOf(event), keys.keymap())?.shortcut ?? null;
+  if (shortcut?.id === "copy-in-terminal") {
     if (event.type === "keydown") {
       event.preventDefault();
       keys.copy();
     }
     return true;
   }
-  return HELD_BY_APP.some((id) => pressesShortcut(event, { id, platform }));
+  return shortcut?.route === "main" && shortcut.acts;
 }
 
 export function keyHandler(
-  platform: string | null,
   keys: TerminalKeys,
 ): (event: KeyboardEvent) => boolean {
   return (event) => {
     if (event.type === "keydown" && event.key === "Tab") {
       event.preventDefault();
     }
-    if (platform !== null && takenByApp(event, { platform, keys })) {
+    if (takenByApp(event, keys)) {
       return false;
     }
     const sequence = pressesShiftEnter(event) ? keys.shiftEnter() : null;

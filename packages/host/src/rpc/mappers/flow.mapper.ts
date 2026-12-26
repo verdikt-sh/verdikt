@@ -10,8 +10,6 @@ import type { OpenFlowResponseDto } from "@repo/core/modules/flow/commands/open-
 import { RerunStepCommand } from "@repo/core/modules/flow/commands/rerun-step/rerun-step.command";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import type { StepTarget as StepTargetDto } from "@repo/core/modules/flow/flow.service";
-import { FindLaunchScriptQuery } from "@repo/core/modules/flow/queries/find-launch-script/find-launch-script.query";
-import type { FindLaunchScriptResponseDto } from "@repo/core/modules/flow/queries/find-launch-script/find-launch-script.response.dto";
 import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
 import type { FlowDeletionResponseDto } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.response.dto";
 import { GetFlowRunStepQuery } from "@repo/core/modules/flow/queries/get-flow-run-step/get-flow-run-step.query";
@@ -49,8 +47,6 @@ import {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   CreateFlowFileInput,
-  FindLaunchScriptInput,
-  LaunchScriptFound,
   FlowFileCreated,
   FlowDeletionRead,
   FlowDefaults,
@@ -73,6 +69,7 @@ import type {
   ListFlowsInput,
   LocalChanges,
   LocalDiscarded,
+  NotReadyIn,
   NextStepInput,
 } from "@repo/sdk";
 
@@ -218,6 +215,14 @@ export function toDeleteFlowCommand(
   return new DeleteFlowCommand({ id: input.id, files: input.files });
 }
 
+function toNotReadyIn({
+  repo,
+  repoPath,
+  problem,
+}: FlowDetailResponseDto["notReadyIn"][number]): NotReadyIn {
+  return { repo, repoPath, problem };
+}
+
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
   return {
     groups: list.groups.map((group) => ({
@@ -225,6 +230,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
       repoPath: group.repoPath,
       label: group.label,
       path: group.path,
+      baseRefMissing: group.baseRefMissing,
       flows: group.flows.map((flow) => ({
         id: flow.id,
         token: flow.token,
@@ -236,6 +242,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         inputCount: flow.inputCount,
         chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
+        notReadyIn: flow.notReadyIn.map(toNotReadyIn),
         launchAsk: flow.launchAsk,
         inputs: flow.inputs.map(toFlowInput),
         onCheckout: flow.onCheckout,
@@ -363,6 +370,7 @@ export function toFlowDetailRead(
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
     deletable: flow.deletable,
+    notReadyIn: flow.notReadyIn.map(toNotReadyIn),
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
@@ -389,21 +397,6 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
     startRef: input.startRef,
     taskId: input.taskId,
   });
-}
-
-export function toFindLaunchScriptQuery(
-  input: FindLaunchScriptInput,
-): FindLaunchScriptQuery {
-  return new FindLaunchScriptQuery({
-    repoId: input.repoId,
-    startRef: input.startRef,
-  });
-}
-
-export function toLaunchScriptFound({
-  found,
-}: FindLaunchScriptResponseDto): LaunchScriptFound {
-  return { found };
 }
 
 export function toTrustFlowScriptsCommand(
@@ -489,6 +482,11 @@ export {
   toSessionTarget,
   toStepRunTarget,
 };
+
+export {
+  toFindLaunchScriptQuery,
+  toLaunchScriptFound,
+} from "@repo/host/rpc/mappers/flow-launch-script.mapper";
 
 export { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
 

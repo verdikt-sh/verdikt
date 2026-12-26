@@ -13,7 +13,7 @@ describe("SkillCatalogDomainService", () => {
     project: readonly SkillFile[],
     personal: readonly SkillFile[] = [],
   ) {
-    return catalog.listed({ project, personal, organisation: null });
+    return catalog.listed({ project, personal });
   }
 
   it("names a skill after its frontmatter, and describes it with its description", () => {
@@ -119,42 +119,19 @@ describe("SkillCatalogDomainService", () => {
     expect(listed([], [beta, alpha])).toEqual(expected);
   });
 
-  it("sorts the skills by name", () => {
+  it("lists the repo's skills first, then the personal ones, each by name", () => {
     expect(
       listed(
         [file("write-docs", ""), file("Code-review", "")],
         [file("create-plan", ""), file("research", "")],
       ).map((skill) => skill.name),
-    ).toEqual(["Code-review", "create-plan", "research", "write-docs"]);
-  });
-
-  it("names an organisation skill after the plugin's namespace, beside a project skill of the same name", () => {
-    expect(
-      catalog.listed({
-        project: [file("review", "Project review.\n")],
-        personal: [],
-        organisation: {
-          namespace: "northwind",
-          files: [
-            file("review", "Northwind review.\n"),
-            file("hidden", "---\nuser-invocable: false\n---\n"),
-          ],
-        },
-      }),
-    ).toEqual([
-      { name: "northwind:review", description: "Northwind review." },
-      { name: "review", description: "Project review." },
-    ]);
+    ).toEqual(["Code-review", "write-docs", "create-plan", "research"]);
   });
 
   it("places a skill in the source and folder the listing keeps for its name", () => {
     const sources = {
       project: [file("tdd", "Project TDD.\n"), file("deploy", "Deploy.\n")],
       personal: [file("test-first", "---\nname: tdd\n---\n")],
-      organisation: {
-        namespace: "northwind",
-        files: [file("review", "Northwind review.\n")],
-      },
     };
 
     expect(catalog.placeOf(sources, "tdd")).toEqual({
@@ -164,10 +141,6 @@ describe("SkillCatalogDomainService", () => {
     expect(catalog.placeOf(sources, "deploy")).toEqual({
       source: "project",
       folder: "deploy",
-    });
-    expect(catalog.placeOf(sources, "northwind:review")).toEqual({
-      source: "organisation",
-      folder: "review",
     });
     expect(catalog.placeOf(sources, "review")).toBeNull();
   });

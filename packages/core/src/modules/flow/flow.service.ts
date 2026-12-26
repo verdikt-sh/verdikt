@@ -15,7 +15,10 @@ import type {
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  MergeReport,
+  OpenVersionChoice,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantKept,
   VariantSetAside,
@@ -36,7 +39,22 @@ import {
   type FlowConversationView,
   FlowConversationsService,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+import {
+  FlowKeptRunService,
+  type ScriptBegan,
+} from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
+import {
+  FlowLeftConflictService,
+  type LeftConflictInput,
+  type TaskLeftConflict,
+} from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
+import {
+  FlowMergeChoiceService,
+  type VersionChoice,
+  type VersionChoiceOutcome,
+  type VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
 import {
   FlowNewService,
   type NewFlowTargetInput,
@@ -56,6 +74,7 @@ import {
   type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -149,6 +168,13 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
+export type {
+  VersionChoice,
+  VersionChoiceOutcome,
+  VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
+export type { TaskLeftConflict } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -220,6 +246,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
+    private readonly keptRuns: FlowKeptRunService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -239,6 +266,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly conflicts: FlowLeftConflictService,
+    private readonly mergeChoices: FlowMergeChoiceService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -417,12 +446,32 @@ export class FlowService implements OnApplicationBootstrap {
     this.stops.stopsScriptsWith(stop);
   }
 
+  public tellsBegunScriptsWith(began: ScriptBegan): void {
+    this.keptRuns.tellsBegunScriptsWith(began);
+  }
+
+  public tasksOfKeptRuns(): string[] {
+    return this.keptRuns.taskIds();
+  }
+
+  public keptRunsGoOn(): Promise<void> {
+    return this.keptRuns.goOn();
+  }
+
+  public isQuitting(): boolean {
+    return this.sessions.isQuitting();
+  }
+
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
     return this.reads.runStep(input);
   }
 
   public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
     return this.reads.placeOfStep(input);
+  }
+
+  public awaitsScript(input: AwaitsScriptInput): Promise<boolean> {
+    return this.reads.awaitsScript(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {
@@ -499,6 +548,24 @@ export class FlowService implements OnApplicationBootstrap {
 
   public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
     return this.queued(input.runId, () => this.variantSteps.merged(input));
+  }
+
+  public chooseVersion(
+    asked: VersionChoice,
+    write: (choice: OpenVersionChoice) => Promise<VersionWritten>,
+  ): Promise<VersionChoiceOutcome> {
+    return this.mergeChoices.chosen(asked, write);
+  }
+
+  public leftConflicts(taskId: string): Promise<TaskLeftConflict[]> {
+    return this.conflicts.ofTask(taskId);
+  }
+
+  public whileNothingPlays<T>(
+    input: LeftConflictInput,
+    work: () => Promise<T>,
+  ): Promise<T | null> {
+    return this.conflicts.whileNothingPlays(input, work);
   }
 
   public stepOf(sessionId: string, seq: number): Promise<FlowStepOf | null> {

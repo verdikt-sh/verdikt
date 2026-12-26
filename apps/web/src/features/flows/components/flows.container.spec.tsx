@@ -38,7 +38,6 @@ const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<FlowGroups>>(),
   get: vi.fn<(input: { id: string }) => Promise<FlowDetail | null>>(),
   open: vi.fn<(input: { id: string }) => Promise<FlowOpened>>(),
-  refresh: vi.fn<() => Promise<null>>(),
   discardLocal:
     vi.fn<(input: DiscardFlowFilesInput) => Promise<LocalDiscarded>>(),
   deletion: vi.fn<(input: { id: string }) => Promise<FlowDeletionRead>>(),
@@ -66,7 +65,6 @@ vi.mock("~/lib/host", async () => {
     },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
-    organisationPlugin: { refresh: () => host.refresh() },
   });
 });
 
@@ -100,36 +98,6 @@ const MODELS: ClaudeModels = {
 const ROOT = "/code/platform";
 const SHIP_ID = `project:${ROOT}:ship`;
 
-const ORGANISATION_ID = "organisation::northwind:ship";
-
-const ORGANISATION_GROUP: FlowGroups["groups"][number] = {
-  kind: "organisation",
-  repoPath: null,
-  label: "Northwind",
-  path: "northwind/agent-skills",
-  flows: [
-    {
-      id: ORGANISATION_ID,
-      token: "/northwind:ship",
-      name: "northwind:ship",
-      description: "Review then open the PR.",
-      level: "organisation",
-      repoPath: null,
-      stepCount: 1,
-      inputCount: 0,
-      chain: [{ label: "northwind:review", path: null }],
-      extension: ".yaml",
-      launchAsk: "text",
-      inputs: [],
-      onCheckout: false,
-      launchable: true,
-      problem: null,
-      local: null,
-      deletedLocally: false,
-    },
-  ],
-};
-
 const SHIP_ENTRY: FlowEntry = {
   id: SHIP_ID,
   token: "/ship",
@@ -144,6 +112,7 @@ const SHIP_ENTRY: FlowEntry = {
     { label: "implement", path: null },
   ],
   extension: ".yaml",
+  notReadyIn: [],
   launchAsk: "text",
   inputs: [],
   onCheckout: false,
@@ -160,6 +129,7 @@ const GROUPS: FlowGroups = {
       repoPath: ROOT,
       label: "platform",
       path: ".verdikt/flows/",
+      baseRefMissing: false,
       flows: [SHIP_ENTRY],
     },
     {
@@ -167,6 +137,7 @@ const GROUPS: FlowGroups = {
       repoPath: null,
       label: "Personal",
       path: "~/.verdikt/flows/",
+      baseRefMissing: false,
       flows: [
         {
           id: "personal::solo",
@@ -179,6 +150,7 @@ const GROUPS: FlowGroups = {
           inputCount: 0,
           chain: [{ label: "deploy", path: null }],
           extension: ".yaml",
+          notReadyIn: [],
           launchAsk: "text",
           inputs: [],
           onCheckout: false,
@@ -212,6 +184,7 @@ const SHIP: FlowDetail = {
   defaults: { model: null, effort: "high", permissions: "default" },
   problemDetail: null,
   deletable: false,
+  notReadyIn: [],
   localChanges: null,
   inputs: [],
   steps: [
@@ -239,37 +212,6 @@ const SHIP: FlowDetail = {
       transition: "waits",
       model: null,
       effort: "medium",
-      problem: null,
-      place: null,
-      takesLaunchText: false,
-    },
-  ],
-};
-
-const ORGANISATION_SHIP: FlowDetail = {
-  ...SHIP,
-  id: ORGANISATION_ID,
-  token: "/northwind:ship",
-  name: "northwind:ship",
-  description: "Review then open the PR.",
-  level: "organisation",
-  repoPath: null,
-  stepCount: 1,
-  source: null,
-  label: "northwind/agent-skills",
-  path: "flows/ship.yaml",
-  defaults: { model: null, effort: "high", permissions: "default" },
-  steps: [
-    {
-      id: "northwind:review",
-      kind: "skill",
-      next: [{ answer: null, to: null }],
-      skill: "northwind:review",
-      args: null,
-      description: "Read the diff.",
-      transition: "waits",
-      model: null,
-      effort: null,
       problem: null,
       place: null,
       takesLaunchText: false,
@@ -350,8 +292,6 @@ beforeEach(() => {
   host.deletion.mockReset();
   host.deletion.mockResolvedValue({ files: [] });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
-  host.refresh.mockReset();
-  host.refresh.mockResolvedValue(null);
   host.groups.mockReset();
   host.groups.mockResolvedValue(GROUPS);
   host.get.mockReset();
@@ -762,6 +702,7 @@ it("marks a flow written in a .yml file, and shows the flow problem of each flow
         repoPath: ROOT,
         label: "platform",
         path: ".verdikt/flows/",
+        baseRefMissing: false,
         flows: [
           { ...SHIP_ENTRY, extension: ".yml" },
           {
@@ -802,6 +743,7 @@ const LOCAL_SHIP: FlowDetail = {
   local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
   deletable: false,
+  notReadyIn: [],
   localChanges: {
     files: [
       {
@@ -948,21 +890,6 @@ it("shows no local changes for a flow its working tree does not change", async (
   await screen.findByRole("heading", { level: 1, name: "/ship" });
   expect(
     screen.queryByRole("region", { name: "Local changes" }),
-  ).not.toBeInTheDocument();
-});
-
-it("offers no change to an organisation flow", async () => {
-  host.get.mockResolvedValue({
-    ...SHIP,
-    id: ORGANISATION_ID,
-    level: "organisation",
-    repoPath: null,
-  });
-  renderAt(detailOf(ORGANISATION_ID));
-
-  await screen.findByRole("heading", { level: 1 });
-  expect(
-    screen.queryByRole("link", { name: "Edit this flow" }),
   ).not.toBeInTheDocument();
 });
 
@@ -1136,44 +1063,37 @@ it("says the flow is gone when no flow has its id", async () => {
   ).toBeInTheDocument();
 });
 
-it("lists the organisation's flows first, under its name and repository, and fetches its plugin", async () => {
+it("names the repositories a personal flow is not ready in, on its row and with the reason on its page", async () => {
+  const problem =
+    "Step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares.";
+  const notReadyIn = [
+    { repo: "billing", repoPath: "/code/billing", problem },
+    { repo: "docs", repoPath: "/code/docs", problem },
+  ];
   host.groups.mockResolvedValue({
-    groups: [ORGANISATION_GROUP, ...GROUPS.groups],
+    groups: GROUPS.groups.map((group) => ({
+      ...group,
+      flows: group.flows.map((flow) =>
+        flow.level === "personal"
+          ? { ...flow, launchable: true, problem: null, notReadyIn }
+          : flow,
+      ),
+    })),
   });
+  host.get.mockResolvedValue({ ...SHIP, notReadyIn });
   renderAt("/flows");
 
-  const regions = await screen.findAllByRole("region");
-  expect(regions[0]).toHaveAccessibleName(/^Northwind/u);
-  expect(regions[0]).toHaveTextContent("Northwindnorthwind/agent-skills");
-  expect(
-    rowOf(regions[0] ?? document.body, "/northwind:ship"),
-  ).toHaveTextContent(
-    "/northwind:shipReview then open the PR.northwind:review",
-  );
-  expect(host.refresh).toHaveBeenCalledTimes(1);
-});
+  const personal = await screen.findByRole("region", { name: /^Personal/u });
+  const row = rowOf(personal, "/solo");
+  expect(row).toHaveTextContent("Not ready in billing, docs");
+  fireEvent.click(row);
 
-it("shows an organisation flow read-only, opened in the editor and never edited on GitHub", async () => {
-  host.get.mockResolvedValue(ORGANISATION_SHIP);
-  renderAt(detailOf(ORGANISATION_ID));
-
+  const repos = await screen.findByRole("list", { name: "Not ready in" });
   expect(
-    await screen.findByRole("heading", { level: 1, name: "/northwind:ship" }),
-  ).toBeVisible();
-  expect(screen.getByText("Review then open the PR.")).toBeVisible();
-  expect(
-    screen.getByText("northwind/agent-skills · flows/ship.yaml"),
-  ).toBeVisible();
-  expect(screen.getByText("High · Default permissions")).toBeVisible();
-  expect(screen.getByText("/northwind:review")).toBeVisible();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  await screen.findByRole("button", { name: "Open in Zed" });
-  expect(
-    screen
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label") ?? button.textContent),
-  ).toEqual(["More actions", "Open in Zed"]);
-  expect(screen.queryByText("Edit on GitHub")).not.toBeInTheDocument();
+    within(repos)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([`Not ready in billing${problem}`, `Not ready in docs${problem}`]);
 });
 
 it("offers no new task with a flow that cannot start", async () => {
@@ -1197,6 +1117,7 @@ function groupOf(label: string): FlowGroups["groups"][number] {
     repoPath: label === "platform" ? ROOT : `/code/${label}`,
     label,
     path: ".verdikt/flows/",
+    baseRefMissing: false,
     flows: [],
   };
 }
@@ -1324,6 +1245,27 @@ it("lists a connected repository without a flow, with a link to write the first 
     expect(view.pathname()).toBe("/flows/new");
   });
   expect(view.search()).toEqual({ repo: PLATFORM.id });
+});
+
+it("says when the base ref of a repo is missing, and how to set it, in the group of that repository alone", async () => {
+  host.groups.mockResolvedValue({
+    groups: [
+      { ...groupOf("billing"), flows: [SHIP_ENTRY] },
+      { ...groupOf("platform"), baseRefMissing: true, flows: [SHIP_ENTRY] },
+    ],
+  });
+  renderAt("/flows");
+
+  const platform = await screen.findByRole("region", { name: /^platform/u });
+  expect(within(platform).getByRole("note")).toHaveTextContent(
+    "The main branch of the remote was not found Verdikt shows the flows of your checkout instead. To set the main branch, run git remote set-head origin <branch> in this repository.",
+  );
+  expect(within(platform).getByRole("link", { name: /ship/u })).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: /^billing/u })).queryByRole(
+      "note",
+    ),
+  ).not.toBeInTheDocument();
 });
 
 it("offers to add a repository when nothing is there, and lists it once added", async () => {

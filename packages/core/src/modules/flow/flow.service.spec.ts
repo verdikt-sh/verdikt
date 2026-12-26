@@ -21,6 +21,7 @@ import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.ty
 import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
+import { GetFlowQuery } from "@repo/core/modules/flow/queries/get-flow/get-flow.query";
 import { ListFlowGroupsQuery } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query";
 import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-flows.query";
 import { ListTaskRunsQuery } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query";
@@ -51,11 +52,8 @@ import {
   type FlowBed,
   taskTitles,
 } from "@repo/core/test-utils/flow-testing";
-import {
-  PLUGIN_CLONE,
-  pluginServerOf,
-} from "@repo/core/test-utils/organisation-plugin-testing";
 import { queriesOn } from "@repo/core/test-utils/query-count";
+import { keepPlugin } from "@repo/core/test-utils/skill-testing";
 import {
   FAKE_CLAUDE,
   firstSessionOf,
@@ -1507,8 +1505,8 @@ describe("FlowService", () => {
     ).toStrictEqual({
       phase: "done",
       lanes: [
-        { lane: "api", outcome: "merged", paths: [], hunks: 0 },
-        { lane: "web", outcome: "merged", paths: [], hunks: 0 },
+        { lane: "api", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
+        { lane: "web", outcome: "merged", paths: [], hunks: 0, unmarked: [] },
       ],
       next: { id: "check", does: "check" },
       failure: null,
@@ -2879,68 +2877,26 @@ describe("FlowService", () => {
   });
 });
 
-describe("FlowService with the organisation plugin", () => {
+describe("FlowService on the skills a flow may call", () => {
   let bed: FlowBed;
 
   beforeEach(async () => {
-    bed = await bootFlows({ plugin: { namespace: "northwind" } });
-    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
-      { folder: "research", text: "" },
-    ]);
-    bed.skillDisk.put(`${PLUGIN_CLONE}/skills`, [
-      { folder: "review", text: "" },
-    ]);
-    bed.flowDisk.put(`${PLUGIN_CLONE}/flows`, [
-      {
-        name: "ship",
-        text: "steps:\n  - skill: northwind:review\n    then: goes-on\n  - skill: research\n",
-      },
-      { name: "check", text: "steps:\n  - skill: northwind:review\n" },
-    ]);
-    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      {
-        name: "pair",
-        text: "steps:\n  - skill: research\n  - skill: northwind:review\n",
-      },
-    ]);
+    bed = await bootFlows();
   });
 
   afterEach(async () => {
     await bed.module.close();
   });
 
-  it("lists the organisation's flows, which may call only the organisation's skills, beside the repo's", async () => {
-    const { flows } = await bed.queries.execute(
-      new ListFlowsQuery({ startRef: null, taskId: null, repoId: bed.repoId }),
-    );
-
-    expect(
-      flows.map(({ token, launchable, problem }) => ({
-        token,
-        launchable,
-        problem,
-      })),
-    ).toEqual([
-      { token: "/northwind:check", launchable: true, problem: null },
-      {
-        token: "/northwind:ship",
-        launchable: false,
-        problem:
-          "Line 4: step 2 calls /research, a skill the organisation plugin does not have.",
-      },
-      { token: "/pair", launchable: true, problem: null },
+  it("lets a project flow call the repo's skills, and a personal flow any skill, the same in the Flows tab as at launch", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "research", text: "" },
     ]);
-  });
-
-  it("lets a project flow call the repo's and the organisation's skills, and a personal flow any skill, the same in the Flows tab as at launch", async () => {
     bed.skillDisk.put(`${FAKE_HOME}/.claude/skills`, [
       { folder: "polish", text: "" },
     ]);
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      {
-        name: "pair",
-        text: "steps:\n  - skill: research\n  - skill: northwind:review\n",
-      },
+      { name: "pair", text: "steps:\n  - skill: research\n" },
       {
         name: "shine",
         text: "steps:\n  - skill: research\n  - skill: polish\n",
@@ -2949,7 +2905,7 @@ describe("FlowService with the organisation plugin", () => {
     bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
       {
         name: "tidy",
-        text: "steps:\n  - skill: polish\n  - skill: research\n  - skill: northwind:review\n",
+        text: "steps:\n  - skill: polish\n  - skill: research\n",
       },
     ]);
     const offered = [
@@ -2968,169 +2924,72 @@ describe("FlowService with the organisation plugin", () => {
     );
     const { groups } = await bed.queries.execute(new ListFlowGroupsQuery());
 
-    expect(
-      flows.filter((flow) => flow.level !== "organisation").map(offeredAs),
-    ).toEqual(offered);
+    expect(flows.map(offeredAs)).toEqual(offered);
     expect(
       groups
         .flatMap((group) => group.flows)
-        .filter((flow) => flow.level !== "organisation")
         .map(offeredAs)
         .toSorted((a, b) => a.token.localeCompare(b.token, "en")),
     ).toEqual(offered);
   });
 
-  it("names an organisation flow by its namespace and name in the step a session is in", async () => {
-    await createFlowTask(bed, {
-      startRef: null,
-      inputs: null,
-      from: "base",
-      id: TASK_ID,
-      orgId: null,
-      prompt: "/northwind:check the login",
-      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
-    });
-
-    await vi.waitFor(async () => {
-      await expect(
-        bed.module.get(FlowService).stepOf(SESSION_ID, 0),
-      ).resolves.toEqual({
-        flow: "northwind:check",
-        level: "organisation",
-        run: expect.not.stringMatching(SESSION_ID),
-        step: 0,
-        steps: 1,
-        skill: "northwind:review",
-      });
-    });
-  });
-
-  it("starts an organisation flow's first step with the plugin folder", async () => {
-    const sessions = bed.module.get(SessionService);
-    await createFlowTask(bed, {
-      startRef: null,
-      inputs: null,
-      from: "base",
-      orgId: null,
-      id: TASK_ID,
-      prompt: "/northwind:check the login",
-      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
-    });
-    await vi.waitFor(async () => {
-      await expect(
-        bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID })),
-      ).resolves.toMatchObject({ flowName: "northwind:check" });
-    });
-
-    let args: string[] = [];
-    await sessions.start({ sessionId: SESSION_ID }, (start) => {
-      args = start.args;
-      return Promise.resolve(null);
-    });
-
-    expect(args.join(" ")).toContain(`--plugin-dir ${PLUGIN_CLONE}`);
-    expect(args.slice(-2)).toEqual([
-      "--",
-      "/verdikt-flow:northwind__review the login",
+  it("offers nothing of a plugin folder an earlier Verdikt left on the device", async () => {
+    const clone = "/data/organisation-plugins/northwind/agent-skills";
+    keepPlugin(bed.module, { namespace: "northwind", folder: clone });
+    bed.skillDisk.put(`${clone}/skills`, [{ folder: "review", text: "" }]);
+    bed.flowDisk.put(`${clone}/flows`, [
+      { name: "ship", text: "steps:\n  - skill: northwind:review\n" },
     ]);
-  });
 
-  async function launched(prompt: string): Promise<void> {
-    await createFlowTask(bed, {
-      startRef: null,
-      inputs: null,
-      from: "base",
-      orgId: null,
-      id: TASK_ID,
-      prompt,
-      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
-    });
-  }
-
-  async function secondStep() {
-    await bed.commands.execute(
-      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
-    );
-    const run = await bed.module
-      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
-      .bySessionId(SESSION_ID);
-    return { runId: run?.id ?? "", step: run?.stepAt(1) ?? null };
-  }
-
-  it("goes on from the plugin kept on the device while the server is out of reach", async () => {
-    pluginServerOf(bed.module).link = "unreachable";
-
-    await launched("/pair the login");
-    const { step } = await secondStep();
-
-    expect(step?.status).toBe("running");
-    expect(step?.sessionId).not.toBeNull();
-  });
-
-  it("goes on with a flow that needs nothing of the organisation once disconnected from it", async () => {
-    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      {
-        name: "local",
-        text: "steps:\n  - skill: research\n  - skill: research\n",
-      },
-    ]);
-    await launched("/local the login");
-    pluginServerOf(bed.module).signedIn = false;
-
-    const { step } = await secondStep();
-
-    expect(step?.status).toBe("running");
-  });
-
-  function beforeSkillsWereFrozen(): void {
-    vi.spyOn(bed.module.get(SkillService), "frozen").mockResolvedValue({
-      skills: [],
-      unread: [],
-    });
-  }
-
-  it("goes on with the organisation skill the run froze once disconnected from it", async () => {
-    await launched("/pair the login");
-    pluginServerOf(bed.module).signedIn = false;
-
-    const { step } = await secondStep();
-
-    expect(step?.status).toBe("running");
-  });
-
-  it("fails, saying why, a step of an older run whose skill left with the organisation, and starts it on Retry once connected again", async () => {
-    beforeSkillsWereFrozen();
-    await launched("/pair the login");
-    const server = pluginServerOf(bed.module);
-    server.signedIn = false;
-    const steps = vi.spyOn(bed.module.get(SessionService), "startStep");
-
-    const { runId, step } = await secondStep();
-
-    expect(step?.status).toBe("failed");
-    expect(step?.failure).toBe(
-      "This step calls /northwind:review, a skill of the organisation plugin this device does not have now. Connect to the organisation, then retry the step.",
-    );
-    expect(steps).not.toHaveBeenCalled();
-
-    server.signedIn = true;
     await expect(
-      bed.module.get(FlowService).rerunStep({ runId, seq: 1 }),
-    ).resolves.toMatchObject({ kind: "session" });
-    expect(steps).toHaveBeenCalledTimes(1);
+      bed.queries.execute(
+        new ListFlowsQuery({
+          startRef: null,
+          taskId: null,
+          repoId: bed.repoId,
+        }),
+      ),
+    ).resolves.toEqual({ flows: [] });
+    await expect(
+      bed.queries.execute(
+        new GetFlowQuery({
+          id: "organisation::northwind:ship",
+          from: "base",
+          startRef: null,
+          taskId: null,
+        }),
+      ),
+    ).resolves.toBeNull();
+  });
+});
+
+describe("FlowService on a step whose skill left the device", () => {
+  let bed: FlowBed;
+
+  beforeEach(async () => {
+    bed = await bootFlows();
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "research", text: "" },
+      { folder: "review", text: "" },
+    ]);
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
   });
 
   it("turns off the session of a step that reuses a conversation when its Retry can't open, so the next Retry goes on with that conversation", async () => {
-    beforeSkillsWereFrozen();
+    const skills = bed.module.get(SkillService);
+    vi.spyOn(skills, "frozen").mockResolvedValue({ skills: [], unread: [] });
+    const left = vi.spyOn(skills, "hasLeft");
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {
         name: "together",
-        text: "steps:\n  - skill: research\n  - skill: northwind:review\n    session: reuse\n",
+        text: "steps:\n  - skill: research\n  - skill: review\n    session: reuse\n",
       },
     ]);
     const sessions = bed.module.get(SessionService);
     const flows = bed.module.get(FlowService);
-    const server = pluginServerOf(bed.module);
     const started = async (sessionId: string) => {
       let args: string[] = [];
       await sessions.start({ sessionId }, (start) => {
@@ -3139,15 +2998,29 @@ describe("FlowService with the organisation plugin", () => {
       });
       return args;
     };
-    await launched("/together the login");
+    await createFlowTask(bed, {
+      startRef: null,
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt: "/together the login",
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
     await vi.waitFor(async () => {
       await expect(
         bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID })),
       ).resolves.not.toBeNull();
     });
     const [, conversation] = await started(SESSION_ID);
-    const { runId, step } = await secondStep();
-    const reusing = step?.sessionId ?? "";
+    await bed.commands.execute(
+      new NextStepCommand({ sessionId: SESSION_ID, fromStep: 0 }),
+    );
+    const advanced = await bed.module
+      .get<FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY)
+      .bySessionId(SESSION_ID);
+    const runId = advanced?.id ?? "";
+    const reusing = advanced?.stepAt(1)?.sessionId ?? "";
     await started(reusing);
     await sessions.ended(reusing, null);
     await vi.waitFor(async () => {
@@ -3166,10 +3039,10 @@ describe("FlowService with the organisation plugin", () => {
       return Promise.resolve([]);
     });
 
-    server.signedIn = false;
+    left.mockResolvedValue(true);
     await flows.rerunStep({ runId, seq: 1 });
     expect(sessions.isLive(reusing)).toBe(false);
-    server.signedIn = true;
+    left.mockResolvedValue(false);
     const target = await flows.rerunStep({ runId, seq: 1 });
 
     const next = target?.kind === "session" ? target.sessionId : "";
