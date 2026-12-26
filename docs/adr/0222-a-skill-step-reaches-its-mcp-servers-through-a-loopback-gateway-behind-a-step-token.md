@@ -6,7 +6,7 @@ status: accepted
 
 A skill step of a flow may name MCP servers with `mcp:`, so its agent gets their tools and the next step does not. The servers are declared once, by name, as a local command or a remote URL. Their secrets and sign-ins must never reach the agent, the server or the flow file, and a local server must stop working once its step ends.
 
-[ADR-0268](0268-flows-skills-and-mcp-servers-come-from-the-repo-or-the-user.md) replaces where servers are declared, and "MCP servers for a personal flow" in what is set aside: a repo and the user each have a file, every flow sees both, and the repo's declaration wins a name.
+[ADR-0282](0282-flows-skills-and-mcp-servers-come-from-the-repo-or-the-user.md) replaces where servers are declared, and "MCP servers for a personal flow" in what is set aside: a repo and the user each have a file, every flow sees both, and the repo's declaration wins a name.
 
 **Servers are declared in `mcp.yaml`, and the later file wins a name.** A repo declares its servers in `.verdikt/mcp.yaml`, read at the repo's base commit like its flows, or in its working tree for a draft; the organisation plugin declares its own in the `mcp.yaml` at its root. A project flow sees both, the repo's winning a name it shares with the organisation; an organisation flow sees the organisation's; a personal flow sees none. A server name a skill step uses that its flow cannot see, or `mcp:` on any other kind of step, is a flow problem at load, so the flow is not launchable.
 
