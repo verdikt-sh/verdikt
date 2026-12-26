@@ -195,7 +195,7 @@ export class TerminalService {
       entry.arrival.reject(error);
       throw error;
     }
-    this.arrived(entry, started.pty);
+    this.arrived(entry, started);
     if (started.taskId !== null) {
       await this.placeStillGiven(entry, started.taskId);
     }
@@ -315,8 +315,9 @@ export class TerminalService {
     );
   }
 
-  private arrived(entry: TerminalEntry, pty: ManagedPty): void {
+  private arrived(entry: TerminalEntry, { pty, taskId }: StartedPty): void {
     entry.pty = pty;
+    entry.taskId = taskId;
     entry.arrival.resolve(pty);
     void pty.exited.then((exit) => {
       this.programEnded(entry, exit);

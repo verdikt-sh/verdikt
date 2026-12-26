@@ -10,9 +10,12 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { ReadPutBackCommand } from "@repo/core/modules/checkpoint/commands/read-put-back/read-put-back.command";
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
 import { DocumentService } from "@repo/core/modules/document/document.service";
+import { WorkFromRunCommand } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetRestartCodeQuery } from "@repo/core/modules/flow/queries/get-restart-code/get-restart-code.query";
 import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.query";
 import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
+import { GetWorkFromQuery } from "@repo/core/modules/flow/queries/get-work-from/get-work-from.query";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -20,6 +23,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ListForegroundCommandsQuery } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -117,6 +121,7 @@ describe("the code of the runs of a task", () => {
       client.checkpoint.runCode({
         taskId: TASK,
         runId: "run-1",
+        beforeRestart: null,
         against: null,
       }),
     ).resolves.toBeNull();
@@ -146,7 +151,12 @@ describe("the code of the runs of a task", () => {
       ],
       documents: [report],
     });
-    const asked = { taskId: TASK, runId: "run-2", against: "run-1" };
+    const asked = {
+      taskId: TASK,
+      runId: "run-2",
+      beforeRestart: 1,
+      against: { runId: "run-1", beforeRestart: null },
+    };
 
     await expect(client.checkpoint.runCode(asked)).resolves.toEqual({
       from: FROM,
@@ -176,4 +186,67 @@ describe("the code of the runs of a task", () => {
       new GetRunCodeFileQuery(asked),
     );
   });
+});
+
+describe("the code a run comes back to", () => {
+  const RUN = { runId: "run-1", beforeRestart: 1 };
+  const BACK = { branch: "demo/ship-back-1", created: true, blocked: null };
+
+  it("answers nothing for a run it does not know", async () => {
+    await expect(
+      client.checkpoint.restartCode({ runId: "gone", index: 0 }),
+    ).resolves.toBeNull();
+    await expect(
+      client.checkpoint.workFromView({ taskId: TASK, ...RUN }),
+    ).resolves.toBeNull();
+    await expect(
+      client.checkpoint.workFrom({ taskId: TASK, ...RUN }),
+    ).resolves.toEqual({ branch: null });
+  });
+
+  it("says where a restart would start", async () => {
+    const code = { ...BACK, isThere: false, after: "plan" };
+    const execute = vi
+      .spyOn(app.get(QueryBus), "execute")
+      .mockResolvedValue(code);
+
+    await expect(
+      client.checkpoint.restartCode({ runId: "run-1", index: 2 }),
+    ).resolves.toEqual(code);
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      new GetRestartCodeQuery({ runId: "run-1", index: 2 }),
+    );
+  });
+
+  it("works from a run, and says on which branch it would be", async () => {
+    const query = vi
+      .spyOn(app.get(QueryBus), "execute")
+      .mockResolvedValue(BACK);
+    const command = vi
+      .spyOn(app.get(CommandBus), "execute")
+      .mockResolvedValue(BACK.branch);
+    const asked = { taskId: TASK, ...RUN };
+
+    await expect(client.checkpoint.workFromView(asked)).resolves.toEqual(BACK);
+    await expect(client.checkpoint.workFrom(asked)).resolves.toEqual({
+      branch: BACK.branch,
+    });
+    expect(query).toHaveBeenCalledExactlyOnceWith(new GetWorkFromQuery(asked));
+    expect(command).toHaveBeenCalledExactlyOnceWith(
+      new WorkFromRunCommand(asked),
+    );
+  });
+});
+
+it("names what runs in the terminals of a task", async () => {
+  const execute = vi
+    .spyOn(app.get(QueryBus), "execute")
+    .mockResolvedValue(["tail -f README.md"]);
+
+  await expect(
+    client.terminal.foregroundCommands({ taskId: TASK }),
+  ).resolves.toEqual({ commands: ["tail -f README.md"] });
+  expect(execute).toHaveBeenCalledExactlyOnceWith(
+    new ListForegroundCommandsQuery({ taskId: TASK }),
+  );
 });

@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useState } from "react";
 
 import { useFlowRunStep } from "~/api/flow.queries";
+import { RestartRunDialog } from "~/components/app-shell/restart-run-dialog";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
-import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { RunGlyph } from "~/components/run-glyph";
 import {
   SubFlowNodes,
@@ -114,6 +114,7 @@ function RestartFromGraph({
   }
   return (
     <RestartRunDialog
+      taskId={taskId}
       flow={step.run}
       index={index}
       restarting={restartFrom.restarting}

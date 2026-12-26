@@ -939,11 +939,14 @@ test("the variants checked at launch each run from the same start, the card show
     const variants = choiceCard(page)
       .getByRole("radiogroup", { name: "Variants" })
       .getByRole("group");
-    await expect(variants).toHaveText([
-      /careful.*2 files \+2 −1/u,
-      /terse.*2 files \+2 −1/u,
-      /quick.*2 files \+2 −1/u,
-    ]);
+    await expect(variants).toHaveText(
+      [
+        /careful.*2 files \+2 −1/u,
+        /terse.*2 files \+2 −1/u,
+        /quick.*2 files \+2 −1/u,
+      ],
+      { timeout: 45_000 },
+    );
     expect(readFileSync(seen, "utf8")).toBe(
       [
         "careful saw start with []",

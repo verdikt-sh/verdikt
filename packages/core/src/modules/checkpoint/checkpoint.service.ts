@@ -19,7 +19,10 @@ import type {
 import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
 import { CodeRefusalDomainService } from "@repo/core/modules/checkpoint/domain/services/code-refusal/code-refusal.domain-service";
 import { BranchChoiceService } from "@repo/core/modules/checkpoint/services/branch-choice/branch-choice.service";
-import { CheckpointTakingService } from "@repo/core/modules/checkpoint/services/checkpoint-taking/checkpoint-taking.service";
+import {
+  CheckpointTakingService,
+  type CodeWorkspace,
+} from "@repo/core/modules/checkpoint/services/checkpoint-taking/checkpoint-taking.service";
 import { CodeFileService } from "@repo/core/modules/checkpoint/services/code-file/code-file.service";
 import {
   CodeMoveService,
@@ -31,14 +34,25 @@ import {
   RunBranchesService,
 } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
+import {
+  type RestartCodeInput,
+  type RestartOutlook,
+  type RestartOutlookInput,
+  type ReturnOutlook,
+  RunReturnService,
+  type WorkOnInput,
+} from "@repo/core/modules/checkpoint/services/run-return/run-return.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { playedRunIn } from "@repo/sdk/variant-path";
 
 export type {
   CodeFile,
   CodeFileInput,
   CodeSwitch,
+  RestartOutlook,
+  ReturnOutlook,
   RunBranch,
   RunCode,
   RunCodeAt,
@@ -71,13 +85,6 @@ export interface LeftPlace extends RunPlace {
   seq: number | null;
 }
 
-export interface WorkOnInput {
-  taskId: string;
-  runKey: string;
-  number: number;
-  runs: readonly string[];
-}
-
 export interface StayInput {
   taskId: string;
   runKey: string;
@@ -99,6 +106,7 @@ export class CheckpointService {
     private readonly choice: BranchChoiceService,
     private readonly journal: CodeSwitchJournalService,
     private readonly moves: CodeMoveService,
+    private readonly returns: RunReturnService,
     private readonly codes: RunCodeService,
     private readonly files: CodeFileService,
     logging: LoggingService,
@@ -186,10 +194,7 @@ export class CheckpointService {
     };
   }
 
-  public async runThere({
-    taskId,
-    runs,
-  }: Pick<WorkOnInput, "taskId" | "runs">): Promise<string | null> {
+  public async runThere({ taskId, runs }: RunsOfTask): Promise<string | null> {
     const workspace = await this.taking.workspaceOf(taskId);
     return workspace === null
       ? null
@@ -206,6 +211,8 @@ export class CheckpointService {
       const branch = await this.moves.moved(workspace, {
         taskId,
         runId,
+        restart: null,
+        back: null,
         left: await this.choice.runIn(workspace, { taskId, runs: earlier }),
         from: this.refAt(at),
         carried,
@@ -219,34 +226,34 @@ export class CheckpointService {
     });
   }
 
+  public workOutlook(input: RunPlace): Promise<ReturnOutlook | null> {
+    return this.inWorkspace(input.taskId, (workspace) =>
+      this.returns.workOutlook(workspace, input),
+    );
+  }
+
   public workOn(input: WorkOnInput): Promise<string | null> {
-    const { taskId, runKey, number, runs } = input;
-    return this.queue.run(taskId, async () => {
-      const workspace = await this.taking.workspaceOf(taskId);
-      if (workspace === null) {
-        return null;
-      }
-      const branch = await this.moves.moved(workspace, {
-        taskId,
-        runId: null,
-        left: await this.choice.runIn(workspace, { taskId, runs }),
-        from: this.refs.last({ taskId, runKey }),
-        carried: [],
-        branchFor: async (checkpoint) =>
-          (await this.choice.ownBranch(workspace, {
-            checkpoint,
-            taskId,
-            runKey,
-            runs,
-          })) ?? {
-            name: await this.choice.next(workspace, { taskId, number }),
-            created: true,
-          },
-      });
-      await this.branches.record({ taskId, runKey, branch });
-      await this.moves.settled(workspace, taskId);
-      return branch;
-    });
+    return this.queue.run(input.taskId, () =>
+      this.inWorkspace(input.taskId, (workspace) =>
+        this.returns.workOn(workspace, input),
+      ),
+    );
+  }
+
+  public restartOutlook(
+    input: RestartOutlookInput,
+  ): Promise<RestartOutlook | null> {
+    return this.inWorkspace(input.taskId, (workspace) =>
+      this.returns.restartOutlook(workspace, input),
+    );
+  }
+
+  public restart(input: RestartCodeInput): Promise<string | null> {
+    return this.queue.run(input.taskId, () =>
+      this.inWorkspace(input.taskId, (workspace) =>
+        this.returns.restart(workspace, input),
+      ),
+    );
   }
 
   public async staysOn({ taskId, runKey, earlier }: StayInput): Promise<void> {
@@ -356,6 +363,14 @@ export class CheckpointService {
     });
   }
 
+  private async inWorkspace<T>(
+    taskId: string,
+    work: (workspace: CodeWorkspace) => Promise<T>,
+  ): Promise<T | null> {
+    const workspace = await this.taking.workspaceOf(taskId);
+    return workspace === null ? null : work(workspace);
+  }
+
   private refAt(at: LeftPlace | null): string | null {
     if (at === null) {
       return null;
@@ -380,7 +395,7 @@ export class CheckpointService {
       if (taken === null) {
         throw new Error("git could not make the checkpoint");
       }
-      if (taken.branch !== null) {
+      if (taken.branch !== null && playedRunIn(step.runKey) !== null) {
         await this.branches.record({ ...step, branch: taken.branch });
       }
     }

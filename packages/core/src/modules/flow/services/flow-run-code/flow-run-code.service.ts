@@ -40,6 +40,16 @@ interface PlayedStepPlace {
   seq: number;
 }
 
+export interface BusyInput {
+  runs: readonly FlowRunAggregate[];
+  reason?: string;
+}
+
+interface PlayInRun {
+  run: FlowRunAggregate;
+  play: number;
+}
+
 interface CodePoint {
   at: LeftPlace | null;
 }
@@ -69,9 +79,10 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
-    checkpoints.tellsSavedRunsWith(
-      async (runId) => (await runs.getById(runId)) !== null,
-    );
+    checkpoints.tellsSavedRunsWith(async ({ runId, seq }) => {
+      const run = await runs.getById(runId);
+      return run !== null && (seq === null || run.stepAt(seq) !== null);
+    });
   }
 
   public carriesVariantsWith(carry: VariantCarry): void {
@@ -86,25 +97,15 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
 
   public async kept({ runId, seq }: PlayedStepPlace): Promise<void> {
     try {
-      let run = await this.runs.getById(runId);
-      let at: number | null = seq;
-      for (
-        let parent = run?.parent() ?? null;
-        parent !== null;
-        parent = run?.parent() ?? null
-      ) {
-        at = parent.seq;
-        run = await this.runs.getById(parent.runId);
-      }
-      let play = at;
-      while (at !== null) {
-        play = at;
-        at = run?.stepAt(at)?.parentSeq ?? null;
-      }
-      const runKey = run?.key ?? null;
-      if (run !== null && runKey !== null) {
-        const { taskId } = run;
-        await this.checkpoints.takeBefore({ taskId, runKey, seq: play });
+      for (const { run, play } of await this.returnablePlaysTo({
+        runId,
+        seq,
+      })) {
+        await this.checkpoints.takeBefore({
+          taskId: run.taskId,
+          runKey: this.placeKeyOf(run),
+          seq: play,
+        });
       }
     } catch (error) {
       this.logger.warn("the code before a step was not kept", {
@@ -154,7 +155,7 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
     if (point === null) {
       await this.checkpoints.staysOn({ taskId, runKey, earlier });
     } else {
-      await this.refuseWhileBusy(taskId, runs);
+      await this.refuseWhileBusy(taskId, { runs });
       await this.checkpoints.goBack({
         taskId,
         runId: again.id,
@@ -197,10 +198,6 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
     });
   }
 
-  public undone(taskId: string): Promise<void> {
-    return this.checkpoints.undo(taskId);
-  }
-
   public async recovered(): Promise<void> {
     try {
       for (const { taskId } of await this.checkpoints.cutShort()) {
@@ -216,6 +213,79 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
         err: error,
       });
     }
+  }
+
+  public placeKeyOf(run: FlowRunAggregate): string {
+    return run.key ?? run.id;
+  }
+
+  public async returnablePlaysTo({
+    runId,
+    seq,
+  }: PlayedStepPlace): Promise<PlayInRun[]> {
+    const above: (PlayInRun & { isInLane: boolean })[] = [];
+    let at: PlayedStepPlace | null = { runId, seq };
+    while (at !== null) {
+      const run = await this.runs.getById(at.runId);
+      if (run === null) {
+        return [];
+      }
+      const play = this.topPlayOf(run, at.seq);
+      above.unshift({ run, play, isInLane: play !== at.seq });
+      at = run.parent();
+    }
+    if (above[0]?.run.key === null) {
+      return [];
+    }
+    const lane = above.findIndex(({ isInLane }) => isInLane);
+    return lane === -1 ? above : above.slice(0, lane + 1);
+  }
+
+  public async refuseWhileBusy(taskId: string, busy: BusyInput): Promise<void> {
+    const isCleared =
+      busy.runs.some((run) => !run.isOver()) ||
+      (await this.stops.clearedInTime());
+    const reason = isCleared
+      ? await this.busyReasonOf(taskId, busy)
+      : STEP_ENDS;
+    if (reason !== null) {
+      throw new CodeStaysException(reason);
+    }
+  }
+
+  public async busyReasonOf(
+    taskId: string,
+    { runs, reason = RUN_PLAYS }: BusyInput,
+  ): Promise<string | null> {
+    if (runs.some((run) => !run.isOver())) {
+      return reason;
+    }
+    const busy = await this.sessions.busyIn(taskId);
+    return busy === null
+      ? null
+      : `The session “${busy.title}” is at work in this task: wait for its end or stop it first.`;
+  }
+
+  public async savedWith(
+    taskId: string,
+    change: () => Promise<void>,
+  ): Promise<void> {
+    try {
+      await change();
+    } catch (error) {
+      await this.checkpoints.undo(taskId);
+      throw error;
+    }
+    await this.settled(taskId);
+  }
+
+  public keysOf(runs: readonly FlowRunAggregate[]): string[] {
+    return runs.flatMap(({ key }) => (key === null ? [] : [key]));
+  }
+
+  private topPlayOf(run: FlowRunAggregate, seq: number): number {
+    const parent = run.stepAt(seq)?.parentSeq ?? null;
+    return parent === null ? seq : this.topPlayOf(run, parent);
   }
 
   private codeStartOf(
@@ -272,24 +342,6 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
       : { at: { taskId, runKey, seq: null } };
   }
 
-  private async refuseWhileBusy(
-    taskId: string,
-    runs: readonly FlowRunAggregate[],
-  ): Promise<void> {
-    if (runs.some((run) => !run.isOver())) {
-      throw new CodeStaysException(RUN_PLAYS);
-    }
-    if (!(await this.stops.clearedInTime())) {
-      throw new CodeStaysException(STEP_ENDS);
-    }
-    const busy = await this.sessions.busyIn(taskId);
-    if (busy !== null) {
-      throw new CodeStaysException(
-        `The session “${busy.title}” is at work in this task: wait for its end or stop it first.`,
-      );
-    }
-  }
-
   private carriedBy({
     flow,
     ref,
@@ -324,9 +376,5 @@ export class FlowRunCodeService implements IEventHandler<FlowStepStartedEvent> {
           (extension) => `${FLOWS_FOLDER}/${name}${extension}`,
         )
       : [];
-  }
-
-  private keysOf(runs: readonly FlowRunAggregate[]): string[] {
-    return runs.flatMap(({ key }) => (key === null ? [] : [key]));
   }
 }

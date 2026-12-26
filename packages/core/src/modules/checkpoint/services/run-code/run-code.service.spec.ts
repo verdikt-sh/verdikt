@@ -391,7 +391,7 @@ describe("the code of the runs of a task, on this device's git and disk", () => 
 
   it("reads the worktree, not the older checkpoint, of a run gone back to", async () => {
     await firstRunThenSecond();
-    await checkpoints.workOn({ ...RUNS, runKey: "r1", number: 1 });
+    await checkpoints.workOn({ ...RUNS, runKey: "r1" });
     await checkpoints.settle(TASK_ID);
     await write({ "back.ts": "typed since\n" });
 

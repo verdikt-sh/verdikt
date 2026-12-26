@@ -1,4 +1,5 @@
 import { EventBus, ofType } from "@nestjs/cqrs";
+import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
 import {
   FLOW_RUN_REPOSITORY,
@@ -402,8 +403,21 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
     await expect(laneCount()).resolves.toBe(2);
   });
 
-  it("leaves the lane worktrees a restart made while the stopped ones were still going", async () => {
+  it("refuses to give the files back while a stopped step is still ending", async () => {
     const { runId } = await onLanes();
+    const { release } = scriptsHeld();
+    await control.stop(runId);
+
+    await expect(
+      control.restart({ runId, index: 1, args: null }),
+    ).rejects.toThrow("A step that was stopped is still ending");
+
+    release(true);
+  });
+
+  it("leaves the lane worktrees a restart without checkpoints made while the stopped ones were still going", async () => {
+    const { runId } = await onLanes();
+    vi.spyOn(bed.module.get(CheckpointService), "ofRun").mockResolvedValue([]);
     const { release } = scriptsHeld();
     await control.stop(runId);
 

@@ -10,6 +10,7 @@ import {
 export interface TerminalEntry {
   terminal: TerminalAggregate;
   sessionId: string | null;
+  taskId: string | null;
   starting: AbortController;
   arrival: PromiseWithResolvers<ManagedPty>;
   pty: ManagedPty | null;
@@ -120,6 +121,7 @@ export class OpenTerminalsService {
     const entry: TerminalEntry = {
       terminal,
       sessionId,
+      taskId: null,
       starting: new AbortController(),
       arrival,
       pty: null,

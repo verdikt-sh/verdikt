@@ -9,7 +9,10 @@ import { useRef, useState } from "react";
 
 import { useRunAgainView } from "~/api/flow.queries";
 import { RunAgainCodeNote } from "~/components/app-shell/run-again-code";
-import { AgainComparedWith } from "~/components/app-shell/run-again-dialog";
+import {
+  AgainCommandNote,
+  AgainComparedWith,
+} from "~/components/app-shell/run-again-dialog";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -169,6 +172,8 @@ function AbForm({
   });
   const checked = launched.filter((row) => row.checked).length;
   const offered = checked > 0 && startsOf(view, refused);
+  const codeStart =
+    view.code?.checkpoints.includes(start) === true ? "before" : "now";
   return (
     <>
       <DialogBody className="min-h-0 overflow-y-auto">
@@ -226,12 +231,11 @@ function AbForm({
           </p>
           <RunAgainCodeNote
             code={view.code}
-            start={
-              view.code?.checkpoints.includes(start) === true ? "before" : "now"
-            }
+            start={codeStart}
             after={ab.starts[ab.starts.indexOf(start) - 1] ?? null}
             earlier={earlier}
           />
+          <AgainCommandNote view={view} start={codeStart} />
           {refused === null ? null : (
             <p role="status" className="text-warning">
               {refused}

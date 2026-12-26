@@ -12,7 +12,9 @@ const LATER_RUN = "@";
 
 const NUMBERED = /-\d+(?=(?:\.[^.]+)?$)/u;
 
-const FILED_VARIANT = /^(?<slug>[^@]+)@(?<key>r\d+)$/u;
+const FILED_VARIANT = /^(?<slug>[^@]+)@(?<key>r\d+(?:-\d+)?)$/u;
+
+const PLAYED_RUN = /^(?<key>r\d+)(?:-(?<restart>\d+))?$/u;
 
 export const RUN_DOCUMENTS = "_run";
 
@@ -20,6 +22,11 @@ export interface FiledDocument {
   key: string | null;
   slug: string;
   file: string;
+}
+
+export interface PlayedRun {
+  key: string;
+  beforeRestart: number | null;
 }
 
 export interface VariantStepDir {
@@ -38,6 +45,17 @@ export interface VariantPath extends VariantDir {
 
 export function runNumberOf(key: string): number {
   return Number.parseInt(key.slice(1), 10) || 1;
+}
+
+export function playedRunKeyOf({ key, beforeRestart }: PlayedRun): string {
+  return beforeRestart === null ? key : `${key}-${String(beforeRestart)}`;
+}
+
+export function playedRunIn(name: string): PlayedRun | null {
+  const { key = null, restart = null } = PLAYED_RUN.exec(name)?.groups ?? {};
+  return key === null
+    ? null
+    : { key, beforeRestart: restart === null ? null : Number(restart) };
 }
 
 export function variantStepDirOf({ key, folder }: VariantStepDir): string {

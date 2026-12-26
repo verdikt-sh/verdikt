@@ -195,6 +195,9 @@ function serveHost(version: string): ServedHost {
       resize: os.terminal.resize.handler(() => null),
       attach: os.terminal.attach.handler(() => null),
       close: os.terminal.close.handler(() => null),
+      foregroundCommands: os.terminal.foregroundCommands.handler(() => ({
+        commands: [],
+      })),
     },
   });
   return servePort((port) => {

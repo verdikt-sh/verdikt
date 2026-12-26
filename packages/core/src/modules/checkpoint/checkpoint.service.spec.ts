@@ -3,20 +3,14 @@ import { once } from "node:events";
 import {
   access,
   chmod,
-  mkdir,
-  mkdtemp,
-  readdir,
   readFile,
-  realpath,
   rm,
   utimes,
   writeFile,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { EventBus } from "@nestjs/cqrs";
-import { CoreCheckpointModule } from "@repo/core/modules/checkpoint/checkpoint.module";
 import { CheckpointService } from "@repo/core/modules/checkpoint/checkpoint.service";
 import { DocumentsSetAsideEvent } from "@repo/core/modules/checkpoint/domain/checkpoint/documents-set-aside.event";
 import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
@@ -28,40 +22,27 @@ import { CodeMoveService } from "@repo/core/modules/checkpoint/services/code-mov
 import { CodeSwitchJournalService } from "@repo/core/modules/checkpoint/services/code-switch-journal/code-switch-journal.service";
 import { RunBranchesService } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
+import { RunReturnService } from "@repo/core/modules/checkpoint/services/run-return/run-return.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
-  bootRealProcessService,
-  type RealProcessBed,
-} from "@repo/core/test-utils/process-testing";
-import {
-  bootTaskCreation,
-  realGitAndDisk,
-  type TaskCreationBed,
-} from "@repo/core/test-utils/task-creation-testing";
+  bootCheckpoints,
+  type CheckpointBed,
+  GIT_ENV,
+} from "@repo/core/test-utils/checkpoint-testing";
+import type { TaskCreationBed } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000018";
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-000000000182";
 
-const ENV = {
-  PATH: process.env.PATH ?? "/usr/bin:/bin",
-  HOME: tmpdir(),
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_AUTHOR_NAME: "Test",
-  GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "Test",
-  GIT_COMMITTER_EMAIL: "test@example.invalid",
-};
-
-function run(cwd: string, args: readonly string[]) {
-  return spawnSync("git", args, { cwd, env: ENV });
+function runGit(cwd: string, args: readonly string[]) {
+  return spawnSync("git", args, { cwd, env: GIT_ENV });
 }
 
 function git(cwd: string, ...args: string[]): string {
-  const result = run(cwd, args);
+  const result = runGit(cwd, args);
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${String(result.stderr)}`);
   }
@@ -86,7 +67,7 @@ function never<T>(): Promise<T> {
 }
 
 describe("CheckpointService, on this device's git and disk", () => {
-  let processes: RealProcessBed;
+  let open: CheckpointBed;
   let bed: TaskCreationBed;
   let top: string;
   let repo: string;
@@ -94,46 +75,9 @@ describe("CheckpointService, on this device's git and disk", () => {
   let folder: string;
   let branch: string;
   let checkpoints: CheckpointService;
-
-  async function write(files: Record<string, string>): Promise<void> {
-    for (const [path, text] of Object.entries(files)) {
-      await mkdir(dirname(join(root, path)), { recursive: true });
-      await writeFile(join(root, path), text);
-    }
-  }
-
-  async function filesNow(): Promise<Record<string, string>> {
-    const entries = await readdir(root, {
-      recursive: true,
-      withFileTypes: true,
-    });
-    const files = entries
-      .filter((entry) => entry.isFile() && entry.name !== ".git")
-      .map((entry) => join(entry.parentPath, entry.name))
-      .toSorted();
-    return Object.fromEntries(
-      await Promise.all(
-        files.map(async (path) => [
-          path.slice(root.length + 1),
-          await readFile(path, "utf8"),
-        ]),
-      ),
-    );
-  }
-
-  async function everything() {
-    return {
-      files: await filesNow(),
-      head: git(root, "symbolic-ref", "HEAD"),
-      commit: git(root, "rev-parse", "HEAD"),
-      index: git(root, "ls-files", "--stage"),
-      status: git(root, "status", "--porcelain=v1", "--untracked-files=all"),
-      branches: git(root, "for-each-ref", "refs/heads"),
-      shown: (await bed.module.get(WorktreeService).forTasks([TASK_ID])).get(
-        TASK_ID,
-      )?.branch,
-    };
-  }
+  let write: CheckpointBed["write"];
+  let everything: CheckpointBed["everything"];
+  let filesNow: CheckpointBed["filesNow"];
 
   function reopened(): CheckpointService {
     const { module } = bed;
@@ -146,6 +90,7 @@ describe("CheckpointService, on this device's git and disk", () => {
       module.get(BranchChoiceService),
       module.get(CodeSwitchJournalService),
       module.get(CodeMoveService),
+      module.get(RunReturnService),
       module.get(RunCodeService),
       module.get(CodeFileService),
       module.get(LoggingService),
@@ -196,50 +141,14 @@ describe("CheckpointService, on this device's git and disk", () => {
   }
 
   beforeEach(async () => {
-    top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-checkpoint-")));
-    repo = join(top, "platform");
-    git(top, "init", "--quiet", "--initial-branch=main", repo);
-    await writeFile(join(repo, "app.ts"), "start\n");
-    await writeFile(join(repo, ".gitignore"), ".env\nnode_modules/\n");
-    await mkdir(join(repo, ".verdikt/flows"), { recursive: true });
-    await writeFile(join(repo, ".verdikt/flows/ship.yml"), "the flow\n");
-    git(repo, "add", "--all");
-    git(repo, "commit", "--quiet", "-m", "first");
-    processes = await bootRealProcessService();
-    bed = await bootTaskCreation({
-      imports: [CoreCheckpointModule],
-      overrides: realGitAndDisk({
-        processes: processes.service,
-        path: ENV.PATH,
-        keptDocuments: join(top, "archived-documents"),
-        env: ENV,
-      }),
-    });
-    const repoId = await bed.seedRepo(repo);
-    const worktrees = bed.module.get(WorktreeService);
-    const view = await worktrees.create(
-      {
-        taskId: TASK_ID,
-        repoId,
-        repoRoot: repo,
-        repoName: "platform",
-        title: "Ship",
-        prompt: "Ship",
-      },
-      () => Promise.resolve(),
-    );
-    root = view.path ?? "";
-    folder = (await worktrees.taskFolderOf(TASK_ID)) ?? "";
-    branch = git(root, "symbolic-ref", "--short", "HEAD");
-    checkpoints = bed.module.get(CheckpointService);
-    await write({ ".env": "SECRET=1\n", "node_modules/a.js": "a\n" });
+    open = await bootCheckpoints(TASK_ID, git);
+    ({ bed, top, repo, root, folder, branch, checkpoints } = open);
+    ({ write, everything, filesNow } = open);
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await bed.module.close();
-    await processes.close();
-    await rm(top, { recursive: true, force: true });
+    await open.close();
   });
 
   it("puts run 2 on its own branch, from the files before the step, and keeps everything run 1 did", async () => {
@@ -375,58 +284,6 @@ describe("CheckpointService, on this device's git and disk", () => {
     );
   });
 
-  it("works on a run again as it was left, on its branch when nothing else moved it", async () => {
-    await firstRun();
-    const left = await everything();
-    await goBack({});
-    await checkpoints.settle(TASK_ID);
-    await write({ "second.ts": "second\n" });
-
-    await expect(
-      checkpoints.workOn({
-        taskId: TASK_ID,
-        runKey: "r1",
-        number: 3,
-        runs: ["r1", "r2"],
-      }),
-    ).resolves.toBe(branch);
-
-    const back = await everything();
-    expect(back.head).toBe(left.head);
-    expect(back.index).toBe(left.index);
-    expect(back.files).toMatchObject(left.files);
-    expect(back.files).not.toHaveProperty("second.ts");
-    await expect(checkpoints.cutShort()).resolves.toEqual([]);
-
-    await expect(
-      checkpoints.workOn({
-        taskId: TASK_ID,
-        runKey: "r2",
-        number: 3,
-        runs: ["r1", "r2"],
-      }),
-    ).resolves.toBe(`${branch}-run-2`);
-    expect((await everything()).files["second.ts"]).toBe("second\n");
-  });
-
-  it("works on a run whose branch moved on a new branch, and leaves the moved one", async () => {
-    await firstRun();
-    await goBack({});
-    await checkpoints.settle(TASK_ID);
-    git(root, "branch", "--force", branch, "main");
-
-    await expect(
-      checkpoints.workOn({
-        taskId: TASK_ID,
-        runKey: "r1",
-        number: 3,
-        runs: ["r1", "r2"],
-      }),
-    ).resolves.toBe(`${branch}-run-3`);
-
-    expect(git(root, "rev-parse", branch)).toBe(git(root, "rev-parse", "main"));
-  });
-
   it("starts from the files there when the step has no checkpoint", async () => {
     await write({ "app.ts": "now\n" });
 
@@ -448,7 +305,7 @@ describe("CheckpointService, on this device's git and disk", () => {
   function everFile(path: string): string[] {
     return git(root, "for-each-ref", "--format=%(refname)", "refs/verdikt")
       .split("\n")
-      .map((ref) => run(root, ["show", `${ref}:${path}`]))
+      .map((ref) => runGit(root, ["show", `${ref}:${path}`]))
       .filter(({ status }) => status === 0)
       .map(({ stdout }) => String(stdout));
   }
@@ -513,7 +370,7 @@ describe("CheckpointService, on this device's git and disk", () => {
 
   it("settles, instead of undoing, the switch of a run that was saved", async () => {
     await firstRun();
-    checkpoints.tellsSavedRunsWith((runId) =>
+    checkpoints.tellsSavedRunsWith(({ runId }) =>
       Promise.resolve(runId === RUN_ID),
     );
     await goBack({});
@@ -597,7 +454,7 @@ describe("CheckpointService, on this device's git and disk", () => {
       git(repo, "checkout", "--quiet", "other");
       await writeFile(join(repo, "app.ts"), "theirs\n");
       git(repo, "commit", "--quiet", "-am", "theirs");
-      expect(run(root, [command, "other"]).status).not.toBe(0);
+      expect(runGit(root, [command, "other"]).status).not.toBe(0);
       const start = {
         files: await filesNow(),
         status: git(root, "status"),
@@ -836,7 +693,7 @@ describe("CheckpointService, on this device's git and disk", () => {
       await chmod(editor, 0o755);
       const commit = spawn("git", ["commit", "--all"], {
         cwd: root,
-        env: { ...ENV, GIT_EDITOR: editor },
+        env: { ...GIT_ENV, GIT_EDITOR: editor },
         stdio: "ignore",
       });
       const over = once(commit, "exit");

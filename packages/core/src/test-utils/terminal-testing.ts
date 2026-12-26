@@ -10,6 +10,8 @@ import { PTY_PROCESS_LINK } from "@repo/core/modules/pty/adapters/pty-runtime/pt
 import { PTY_RUNTIME_PORT } from "@repo/core/modules/pty/adapters/pty-runtime/pty-runtime.port";
 import { FakePtyScreenAdapter } from "@repo/core/modules/pty/adapters/pty-screen/fake-pty-screen.adapter";
 import { FakePtyAdapter } from "@repo/core/modules/pty/adapters/pty/fake-pty.adapter";
+import { NodePtyAdapter } from "@repo/core/modules/pty/adapters/pty/node-pty.adapter";
+import type { Pty } from "@repo/core/modules/pty/adapters/pty/pty.port";
 import { CorePtyModule } from "@repo/core/modules/pty/pty.module";
 import type {
   ManagedPty,
@@ -76,6 +78,16 @@ export function terminalServiceOf(
     bed.module.get(LoggingService),
     { graceMs },
   );
+}
+
+export function realShellIn(cwd: string): Pty {
+  return new NodePtyAdapter().spawn({
+    command: "/bin/bash",
+    args: ["--norc", "--noprofile", "-i"],
+    cwd,
+    env: { PATH: "/usr/bin:/bin" },
+    size: TERMINAL_SIZE,
+  });
 }
 
 export interface TaskTerminalBed extends ScriptBed {

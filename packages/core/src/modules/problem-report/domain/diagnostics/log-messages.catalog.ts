@@ -251,6 +251,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the claude print could not start",
   "the claude print ended without an answer",
   "the claude print wrote too much output",
+  "the commands of the terminals could not be read",
   "the comments of a pull could not be notified",
   "the conversation a session moved to was not kept",
   "the conversation file of a session was not kept",

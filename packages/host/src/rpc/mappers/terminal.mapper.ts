@@ -2,9 +2,12 @@ import { AttachTerminalCommand } from "@repo/core/modules/terminal/commands/atta
 import { CloseTerminalCommand } from "@repo/core/modules/terminal/commands/close-terminal/close-terminal.command";
 import { OpenTerminalCommand } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
 import { ResizeTerminalCommand } from "@repo/core/modules/terminal/commands/resize-terminal/resize-terminal.command";
+import { ListForegroundCommandsQuery } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query";
 import type {
   AttachTerminalInput,
   CloseTerminalInput,
+  ForegroundCommands,
+  ForegroundCommandsInput,
   OpenTerminalInput,
   ResizeTerminalInput,
   TerminalDone,
@@ -44,6 +47,18 @@ export function toCloseTerminalCommand(
   input: CloseTerminalInput,
 ): CloseTerminalCommand {
   return new CloseTerminalCommand({ terminalId: input.terminalId });
+}
+
+export function toListForegroundCommandsQuery(
+  input: ForegroundCommandsInput,
+): ListForegroundCommandsQuery {
+  return new ListForegroundCommandsQuery({ taskId: input.taskId });
+}
+
+export function toForegroundCommands(
+  commands: readonly string[],
+): ForegroundCommands {
+  return { commands: [...commands] };
 }
 
 export function toTerminalDone(_done: void): TerminalDone {

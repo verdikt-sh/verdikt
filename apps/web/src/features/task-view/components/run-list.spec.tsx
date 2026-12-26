@@ -1,4 +1,4 @@
-import type { TaskRun } from "@repo/sdk";
+import type { ForegroundCommands, TaskRun } from "@repo/sdk";
 import type {
   RunCodeCountsRead,
   RunCodeFileDiffRead,
@@ -7,6 +7,8 @@ import type {
   RunCodeRead,
   RunCodesInput,
   RunCodesRead,
+  WorkFromInput,
+  WorkFromView,
 } from "@repo/sdk/checkpoint";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -29,16 +31,48 @@ const host = vi.hoisted(() => ({
   runCode: vi.fn<(input: RunCodeInput) => Promise<RunCodeRead>>(),
   runCodeFile:
     vi.fn<(input: RunCodeFileInput) => Promise<RunCodeFileDiffRead>>(),
+  workFromView: vi.fn<(input: WorkFromInput) => Promise<WorkFromView | null>>(),
+  workFrom:
+    vi.fn<(input: WorkFromInput) => Promise<{ branch: string | null }>>(),
 }));
+const terminals = vi.hoisted(() => ({
+  foregroundCommands: vi.fn<() => Promise<ForegroundCommands>>(),
+}));
+const toasts = vi.hoisted(() => ({ notifyFailure: vi.fn<() => void>() }));
+
+vi.mock("~/lib/notify", () => toasts);
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ checkpoint: host });
+  return fakeHost({ checkpoint: host, terminal: terminals });
 });
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const FROM = "a".repeat(40);
 const TO = "b".repeat(40);
+
+const RESTARTED = {
+  runs: [
+    {
+      runId: "run-1",
+      beforeRestart: null,
+      branch: "demo/ship",
+      source: "checkpoint" as const,
+    },
+    {
+      runId: "run-2",
+      beforeRestart: 1,
+      branch: "demo/ship-run-2",
+      source: "checkpoint" as const,
+    },
+    {
+      runId: "run-2",
+      beforeRestart: null,
+      branch: "demo/ship-run-2-restart-1",
+      source: "worktree" as const,
+    },
+  ],
+};
 
 const CODE: RunCodeRead = {
   from: FROM,
@@ -106,14 +140,25 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
   host.runCodes.mockResolvedValue({
     runs: [
-      { runId: "run-1", branch: "demo/ship", source: "checkpoint" },
-      { runId: "run-2", branch: "demo/ship-run-2", source: "worktree" },
+      {
+        runId: "run-1",
+        beforeRestart: null,
+        branch: "demo/ship",
+        source: "checkpoint",
+      },
+      {
+        runId: "run-2",
+        beforeRestart: null,
+        branch: "demo/ship-run-2",
+        source: "worktree",
+      },
     ],
   });
   host.runCodeCounts.mockResolvedValue({
     runs: [
       {
         runId: "run-1",
+        beforeRestart: null,
         files: 10,
         added: 18,
         removed: 3,
@@ -122,6 +167,7 @@ beforeEach(() => {
       },
       {
         runId: "run-2",
+        beforeRestart: null,
         files: 1,
         added: 1,
         removed: 0,
@@ -130,6 +176,13 @@ beforeEach(() => {
       },
     ],
   });
+  host.workFromView.mockResolvedValue({
+    branch: "demo/ship",
+    created: false,
+    blocked: null,
+  });
+  host.workFrom.mockResolvedValue({ branch: "demo/ship" });
+  terminals.foregroundCommands.mockResolvedValue({ commands: [] });
   host.runCode.mockResolvedValue(CODE);
   host.runCodeFile.mockResolvedValue({
     kind: "lines",
@@ -145,6 +198,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   for (const read of Object.values(host)) read.mockReset();
+  toasts.notifyFailure.mockReset();
 });
 
 it("lists the runs newest first, each with its branch, its files and its documents, and reads no code", async () => {
@@ -199,6 +253,7 @@ it("opens the code of a run read only, a deleted and an uncommitted file include
   expect(host.runCode).toHaveBeenCalledWith({
     taskId: TASK_ID,
     runId: "run-1",
+    beforeRestart: null,
     against: null,
   });
   expect(
@@ -235,7 +290,8 @@ it("compares an older run with the one in the worktree, the newer as the subject
   expect(host.runCode).toHaveBeenCalledWith({
     taskId: TASK_ID,
     runId: "run-2",
-    against: "run-1",
+    beforeRestart: null,
+    against: { runId: "run-1", beforeRestart: null },
   });
   await user.click(within(dialog).getByRole("button", { name: "Close" }));
   await vi.waitFor(() => {
@@ -267,8 +323,13 @@ it("opens a document still on disk in the reader, and shows another one in place
 it("says the code of an older run was not kept, and offers nothing to open", async () => {
   host.runCodes.mockResolvedValue({
     runs: [
-      { runId: "run-1", branch: null, source: null },
-      { runId: "run-2", branch: "demo/ship", source: "worktree" },
+      { runId: "run-1", beforeRestart: null, branch: null, source: null },
+      {
+        runId: "run-2",
+        beforeRestart: null,
+        branch: "demo/ship",
+        source: "worktree",
+      },
     ],
   });
   show();
@@ -343,6 +404,7 @@ it("keeps the file read when the comparison changes", async () => {
     expect(host.runCode).toHaveBeenLastCalledWith({
       taskId: TASK_ID,
       runId: "run-2",
+      beforeRestart: null,
       against: null,
     });
   });
@@ -371,4 +433,172 @@ it("says two runs hold the same code rather than an empty list", async () => {
   expect(
     await screen.findByText("Run 2 and Run 1 hold the same code."),
   ).toBeInTheDocument();
+});
+
+async function askToWorkFrom(title: string): Promise<HTMLElement> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: `Actions of ${title}` }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: `Work from ${title}…` }),
+  );
+  return screen.findByRole("dialog", { name: `Work from ${title}?` });
+}
+
+it("works from an earlier run once it was told what comes back and what is kept", async () => {
+  show();
+  const dialog = await askToWorkFrom("Run 1");
+
+  expect(dialog).toHaveTextContent(
+    "The worktree goes back to demo/ship, with the documents and the 6 files not committed of Run 1.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Run 2 is kept as it is now, your own changes included. You can come back to it from this list.",
+  );
+  expect(dialog).toHaveTextContent(
+    "If demo/ship got other commits since, it is left alone and the code goes on a new branch.",
+  );
+  expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+  expect(host.workFrom).not.toHaveBeenCalled();
+  const read = host.runCodes.mock.calls.length;
+
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Work from Run 1" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(host.workFrom).toHaveBeenCalledExactlyOnceWith({
+    taskId: TASK_ID,
+    runId: "run-1",
+    beforeRestart: null,
+  });
+  expect(host.runCodes.mock.calls.length).toBeGreaterThan(read);
+  expect(toasts.notifyFailure).not.toHaveBeenCalled();
+});
+
+it("names the new branch when the one of the run moved on", async () => {
+  host.workFromView.mockResolvedValue({
+    branch: "demo/ship-back-1",
+    created: true,
+    blocked: null,
+  });
+  show();
+  const dialog = await askToWorkFrom("Run 1");
+
+  await vi.waitFor(() => {
+    expect(dialog).toHaveTextContent(
+      "The code goes on a new branch, demo/ship-back-1.",
+    );
+  });
+});
+
+it("warns that a command still runs in a terminal, and stops nothing", async () => {
+  terminals.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });
+  show();
+  const dialog = await askToWorkFrom("Run 1");
+
+  expect(await within(dialog).findByRole("status")).toHaveTextContent(
+    "pnpm dev is still running in the terminal: its files change under it.",
+  );
+  expect(
+    within(dialog).getByRole("button", { name: "Work from Run 1" }),
+  ).toBeEnabled();
+});
+
+it("says why it cannot work from a run now, and starts nothing", async () => {
+  const blocked = "A merge is under way in this worktree.";
+  host.workFromView.mockResolvedValue({
+    branch: "demo/ship",
+    created: false,
+    blocked,
+  });
+  show();
+  const dialog = await askToWorkFrom("Run 1");
+
+  expect(await within(dialog).findByText(blocked)).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Work from Run 1" }),
+  ).toBeDisabled();
+});
+
+it("says the worktree could not go back to a run", async () => {
+  host.workFrom.mockRejectedValue(new Error("broken"));
+  show();
+  const dialog = await askToWorkFrom("Run 1");
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Work from Run 1" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(toasts.notifyFailure).toHaveBeenCalledWith(
+      expect.any(Error),
+      "RUN_CODE.NOT_WORKED_FROM",
+    );
+  });
+});
+
+it("keeps what a run was before its restart in the list, to see, compare and work from", async () => {
+  host.runCodes.mockResolvedValue(RESTARTED);
+  show();
+  await row("Run 2, before restart 1");
+
+  expect(
+    screen
+      .getAllByRole("listitem")
+      .map((item) => item.getAttribute("aria-label")),
+  ).toEqual(["Run 2", "Run 2, before restart 1", "Run 1"]);
+  fireEvent.click(
+    screen.getByRole("button", { name: "See code of Run 2, before restart 1" }),
+  );
+  await screen.findByRole("dialog", {
+    name: "Code of Run 2, before restart 1",
+  });
+  expect(host.runCode).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    runId: "run-2",
+    beforeRestart: 1,
+    against: null,
+  });
+});
+
+it("compares a run with what it was before its restart", async () => {
+  host.runCodes.mockResolvedValue(RESTARTED);
+  show([run(1), run(2)]);
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Actions of Run 2, before restart 1",
+    }),
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Compare with Run 2" }),
+  );
+
+  await screen.findByRole("dialog", { name: "Code of Run 2" });
+  expect(host.runCode).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    runId: "run-2",
+    beforeRestart: null,
+    against: { runId: "run-2", beforeRestart: 1 },
+  });
+});
+
+it("lists a first run once a restart kept what it was", async () => {
+  host.runCodes.mockResolvedValue({ runs: RESTARTED.runs.slice(1) });
+  show([run(2)]);
+
+  expect(await row("Run 2, before restart 1")).toBeInTheDocument();
+});
+
+it("lists nothing for a run alone", async () => {
+  host.runCodes.mockResolvedValue({ runs: RESTARTED.runs.slice(2) });
+  show([run(2)]);
+
+  await vi.waitFor(() => {
+    expect(host.runCodes).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("list")).not.toBeInTheDocument();
 });
