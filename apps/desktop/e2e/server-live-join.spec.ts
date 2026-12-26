@@ -15,6 +15,7 @@ import {
   createPassword,
   followLink,
   joinScreen,
+  linkForm,
   openApp,
   openOrganization,
   organizationCard,
@@ -70,12 +71,12 @@ test("the first admin's link opens Join, and the owner who creates a password is
 });
 
 async function setUpWith(page: Page, link: string): Promise<void> {
-  const form = page.getByRole("form", { name: "Set up a new organization" });
-  await form.getByLabel("First admin link").fill(link);
+  const form = linkForm(page);
+  await form.getByLabel("Invitation or first admin link").fill(link);
   await form.getByRole("button", { name: "Continue" }).click();
 }
 
-test("the first admin's link pasted in Set up a new organization opens Join, and connects the owner", async () => {
+test("the first admin's link pasted in Use a link opens Join, and connects the owner", async () => {
   await withRealServer(async (server) => {
     const link = await server.firstAdminLink();
     const userData = test.info().outputPath("user-data");
@@ -99,9 +100,7 @@ test("the first admin's link pasted in Set up a new organization opens Join, and
       const card = organizationCard(page);
       await expect(card).toContainText(OWNER.email);
       await expect(card).toContainText("Owner");
-      await expect(
-        page.getByRole("form", { name: "Set up a new organization" }),
-      ).toHaveCount(0);
+      await expect(linkForm(page)).toHaveCount(0);
     });
 
     const token = link.slice(link.lastIndexOf("/") + 1);
@@ -112,7 +111,7 @@ test("the first admin's link pasted in Set up a new organization opens Join, and
   });
 });
 
-test("Set up a new organization says what is wrong with a pasted link, and a spent one opens no form", async () => {
+test("Use a link says what is wrong with a pasted link, and a spent one opens no form", async () => {
   await withRealServer(async (server) => {
     const link = await server.firstAdminLink();
     await server.createOwner(OWNER);
@@ -124,7 +123,7 @@ test("Set up a new organization says what is wrong with a pasted link, and a spe
       await setUpWith(page, server.origin);
       await expect(
         page.getByText(
-          "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…",
+          "This is not a Verdikt link. It looks like https://verdikt.your-company.com/invite/…",
         ),
       ).toBeVisible();
       await expect(page).toHaveURL(/settings\/organization$/u);

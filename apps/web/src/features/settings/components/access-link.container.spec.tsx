@@ -13,14 +13,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { SetUpContainer } from "~/features/settings/set-up.container";
+import { AccessLinkContainer } from "~/features/settings/access-link.container";
 
 const TOKEN = "Zk7Qm2x9RtVbA4nLpW3eYc8uHs6dFj1oGa5iKq0rT2v";
 
 const LINK = `https://verdikt.northwind.dev/invite/${TOKEN}`;
 
 const NOT_A_LINK =
-  "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…";
+  "This is not a Verdikt link. It looks like https://verdikt.your-company.com/invite/…";
 
 const host = vi.hoisted(() => ({
   openAccessLink: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -59,7 +59,7 @@ function openSettings() {
       createRoute({
         getParentRoute: () => root,
         path: "/settings/organization",
-        component: SetUpContainer,
+        component: AccessLinkContainer,
       }),
       createRoute({
         getParentRoute: () => root,
@@ -82,7 +82,7 @@ function openSettings() {
 
 async function paste(text: string): Promise<void> {
   const user = userEvent.setup();
-  const field = await screen.findByLabelText("First admin link");
+  const field = await screen.findByLabelText("Invitation or first admin link");
   await user.clear(field);
   if (text !== "") {
     await user.click(field);
@@ -91,16 +91,15 @@ async function paste(text: string): Promise<void> {
   await user.click(screen.getByRole("button", { name: "Continue" }));
 }
 
-it("offers to set up a new organization with the first admin link", async () => {
+it("takes an invitation or the first admin link of a new server", async () => {
   openSettings();
 
   expect(
-    await screen.findByRole("heading", { name: "Set up a new organization" }),
+    await screen.findByRole("heading", { name: "Use a link" }),
   ).toBeVisible();
-  expect(screen.getByLabelText("First admin link")).toHaveAttribute(
-    "placeholder",
-    "https://verdikt.your-company.com/invite/…",
-  );
+  expect(
+    screen.getByLabelText("Invitation or first admin link"),
+  ).toHaveAttribute("placeholder", "https://verdikt.your-company.com/invite/…");
 });
 
 it("hands the pasted link to the app, then opens Join on it", async () => {
@@ -125,13 +124,13 @@ it.each([
   ["a server address", "https://verdikt.northwind.dev"],
   ["a reset link", `https://verdikt.northwind.dev/reset/${TOKEN}`],
 ])(
-  "says what to paste when given %s, and opens nothing",
+  "says what a link looks like when given %s, and opens nothing",
   async (_case, text) => {
     const router = openSettings();
 
     await paste(text);
 
-    const field = screen.getByLabelText("First admin link");
+    const field = screen.getByLabelText("Invitation or first admin link");
     expect(await screen.findByText(NOT_A_LINK)).toBeVisible();
     expect(field).toHaveAttribute("aria-invalid", "true");
     expect(field).toHaveAccessibleDescription(NOT_A_LINK);
@@ -174,7 +173,9 @@ it("continues on ⌘↩ in the link field, without also confirming the Connect f
   window.addEventListener("keydown", listen);
   const user = userEvent.setup();
 
-  await user.click(await screen.findByLabelText("First admin link"));
+  await user.click(
+    await screen.findByLabelText("Invitation or first admin link"),
+  );
   await user.paste(LINK);
   await user.keyboard("{Meta>}{Enter}{/Meta}");
 
@@ -189,7 +190,9 @@ it("opens the link once while it waits, even when Enter is pressed again", async
   openSettings();
   const user = userEvent.setup();
 
-  await user.click(await screen.findByLabelText("First admin link"));
+  await user.click(
+    await screen.findByLabelText("Invitation or first admin link"),
+  );
   await user.paste(LINK);
   await user.keyboard("{Enter}");
   await user.keyboard("{Enter}");

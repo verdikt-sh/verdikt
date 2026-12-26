@@ -37,6 +37,7 @@ const buttonVariants = cva(
           "rounded-full border-border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover/stack:opacity-100 hover:text-foreground focus-visible:opacity-100 active:not-aria-[haspopup]:translate-y-0 dark:border-input dark:bg-muted",
         unread:
           "bg-brand text-brand-foreground hover:bg-brand/90 aria-expanded:bg-brand/90",
+        "ghost-locked": "cursor-default text-foreground/40",
         "ghost-muted":
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "toggle-muted":
@@ -91,7 +92,7 @@ const buttonVariants = cva(
         "icon-lg": "size-9 text-sm",
         "nav-row":
           "h-7 w-full justify-start gap-2 rounded-md border-0 px-2 text-left font-normal",
-        note: "h-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
+        note: "h-6 min-w-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",

@@ -52,6 +52,30 @@ async function leaveTheTerminal(page: Page): Promise<void> {
   });
 }
 
+export function organizationCard(page: Page): Locator {
+  return page.getByRole("region", { name: "Connection", exact: true });
+}
+
+export function connectionLine(page: Page, title: "Server" | "You"): Locator {
+  return organizationCard(page)
+    .locator("> div > div")
+    .filter({ has: page.getByText(title, { exact: true }) });
+}
+
+export function devicesGroup(page: Page): Locator {
+  return page.getByRole("region", { name: "Your devices" });
+}
+
+export function linkForm(page: Page): Locator {
+  return page.getByRole("form", { name: "Use a link" });
+}
+
+export function disconnectButton(page: Page): Locator {
+  return page
+    .getByRole("region", { name: "Join or leave" })
+    .getByRole("button", { name: "Disconnect" });
+}
+
 export async function openOrganization(
   app: ElectronApplication,
   page: Page,
@@ -71,15 +95,7 @@ async function openOrganizationSection(page: Page): Promise<void> {
     .getByRole("link")
     .click();
   await expect(page).toHaveURL(`${APP_URL}settings/organization`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Organization",
-  );
-}
-
-export function organizationCard(page: Page): Locator {
-  return page
-    .getByRole("region", { name: "Settings", exact: true })
-    .getByLabel("Organization", { exact: true });
+  await expect(organizationCard(page).or(linkForm(page))).toBeVisible();
 }
 
 export async function connect(

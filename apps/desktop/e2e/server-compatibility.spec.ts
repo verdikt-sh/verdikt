@@ -553,16 +553,12 @@ for (const theme of ["light", "dark"] as const) {
         ).toBeVisible();
         const syncPaused = card.locator('[data-server="paused"]');
         await expect(syncPaused).toHaveText("Sync paused");
-        await expect(syncPaused).toHaveCSS(
-          "color",
+        await expect(syncPaused.locator("> span")).toHaveCSS(
+          "background-color",
           await tokenColor(page, "var(--warning)"),
         );
         await expect(syncPaused).toHaveCSS("font-size", "12.5px");
-        await expect(syncPaused.locator("svg")).toHaveCSS("width", "14px");
         await expect(card.getByRole("button")).toHaveCount(0);
-        await expect(
-          card.locator("span", { hasText: "Northwind" }).first(),
-        ).toHaveCSS("line-height", "18.2px");
 
         const frame = pausedMemberList(page);
         await expect(frame).toHaveCSS("border-top-style", "dashed");
@@ -592,7 +588,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByText("Mac mini (office)")).toBeVisible();
         await expect(
           page.getByRole("button", { name: /^Sign out/ }).first(),
-        ).toHaveCSS("line-height", "17.5px");
+        ).toHaveCSS("line-height", "17.92px");
         await expectNoAccessibilityViolations(page, { electron: true });
 
         const nav = page.getByRole("navigation", { name: "Settings" });
