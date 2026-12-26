@@ -5,6 +5,7 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-changed.event";
 import { FlowStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-started.event";
@@ -31,6 +32,7 @@ import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.e
 import { TaskService } from "@repo/core/modules/task/task.service";
 
 export const ACTIVITY_THROTTLE_MS = 3000;
+export const TASKS_PER_BATCH = 100;
 
 type ActivityTrigger =
   | TaskSavedEvent
@@ -42,6 +44,16 @@ interface Reading {
   taskId: string;
   stored: TaskActivityAggregate | null;
   record: ActivityRecord;
+}
+
+interface Written {
+  changed: readonly TaskActivityAggregate[];
+  gone: ReadonlySet<string>;
+}
+
+interface Batch {
+  taskIds: readonly string[];
+  announced: ReadonlySet<string>;
 }
 
 interface Slot {
@@ -64,7 +76,9 @@ export class TaskActivityRecorderService
 {
   private readonly logger: LoggerPort;
   private readonly slots = new Map<string, Slot>();
-  private readonly recordings = new Map<string, Promise<void>>();
+  private readonly touched = new Set<string>();
+  private readonly behind = new Set<string>();
+  private recording: Promise<void> | null = null;
   private readonly shown = new Map<string, TaskActivity>();
   private sessionTasks = new Map<string, string>();
   private readonly stop = new AbortController();
@@ -95,18 +109,25 @@ export class TaskActivityRecorderService
     });
   }
 
-  public beforeApplicationShutdown(): void {
+  public async beforeApplicationShutdown(): Promise<void> {
     this.closed = true;
     this.stop.abort();
     for (const { timer } of this.slots.values()) {
       clearTimeout(timer);
     }
     this.slots.clear();
+    await this.recording;
   }
 
   public handle(event: ActivityTrigger): void {
     if (event instanceof FlowRunChangedEvent) {
       void this.sessionChanged(event.sessionId);
+      return;
+    }
+    if (event instanceof TaskSavedEvent) {
+      for (const taskId of event.taskIds) {
+        this.schedule(taskId);
+      }
       return;
     }
     this.schedule(
@@ -123,40 +144,19 @@ export class TaskActivityRecorderService
       slot.again = true;
       return;
     }
+    this.openSlot(taskId, false);
+    this.behind.delete(taskId);
+    this.touched.add(taskId);
+    this.wake();
+  }
+
+  private openSlot(taskId: string, again: boolean): void {
+    clearTimeout(this.slots.get(taskId)?.timer);
     const timer = setTimeout(() => {
       this.release(taskId);
     }, ACTIVITY_THROTTLE_MS);
     timer.unref();
-    this.slots.set(taskId, { timer, again: false });
-    const before = this.recordings.get(taskId) ?? Promise.resolve();
-    this.track(
-      [taskId],
-      before.then(() => this.recordLogged(taskId)),
-    );
-  }
-
-  private track(taskIds: readonly string[], recording: Promise<void>): void {
-    for (const taskId of taskIds) {
-      this.recordings.set(taskId, recording);
-    }
-    void recording.then(() => {
-      for (const taskId of taskIds) {
-        if (this.recordings.get(taskId) === recording) {
-          this.recordings.delete(taskId);
-        }
-      }
-    });
-  }
-
-  private async recordLogged(taskId: string): Promise<void> {
-    try {
-      await this.record(taskId);
-    } catch (error: unknown) {
-      this.logger.warn("the activity of a task could not be recorded", {
-        err: error,
-        taskId,
-      });
-    }
+    this.slots.set(taskId, { timer, again });
   }
 
   private release(taskId: string): void {
@@ -170,13 +170,12 @@ export class TaskActivityRecorderService
   private async follow(): Promise<void> {
     await this.learnSessions();
     const taskIds = [...new Set(this.sessionTasks.values())];
-    const before = taskIds.flatMap(
-      (taskId) => this.recordings.get(taskId) ?? [],
-    );
-    this.track(
-      taskIds,
-      Promise.all(before).then(() => this.recordEveryLogged(taskIds)),
-    );
+    for (const taskId of taskIds) {
+      if (!this.touched.has(taskId)) {
+        this.behind.add(taskId);
+      }
+    }
+    this.wake();
     for await (const { changes } of this.sessions.watchStatuses({
       signal: this.stop.signal,
     })) {
@@ -216,39 +215,112 @@ export class TaskActivityRecorderService
     this.sessionTasks = learnt;
   }
 
-  private async recordEveryLogged(taskIds: readonly string[]): Promise<void> {
+  private wake(): void {
+    if (this.recording !== null || this.closed || !this.isBehind()) {
+      return;
+    }
+    this.recording = this.recordBatches().finally(() => {
+      this.recording = null;
+      this.wake();
+    });
+  }
+
+  private isBehind(): boolean {
+    return this.touched.size + this.behind.size > 0;
+  }
+
+  private async recordBatches(): Promise<void> {
+    await Promise.resolve();
+    while (this.isBehind() && !this.closed) {
+      await this.recordBatch(this.nextBatch());
+      await eventLoopTurn();
+    }
+  }
+
+  private nextBatch(): Batch {
+    const taskIds = [...this.touched, ...this.behind].slice(0, TASKS_PER_BATCH);
+    const announced = new Set(taskIds.filter((id) => this.touched.has(id)));
+    for (const taskId of taskIds) {
+      this.touched.delete(taskId);
+      this.behind.delete(taskId);
+    }
+    for (const taskId of announced) {
+      this.openSlot(taskId, this.slots.get(taskId)?.again ?? false);
+    }
+    return { taskIds, announced };
+  }
+
+  private async recordBatch({ taskIds, announced }: Batch): Promise<void> {
     try {
-      await this.recordEvery(taskIds);
+      await this.record({ taskIds, announced });
     } catch (error: unknown) {
-      if (!this.closed) {
-        this.logger.warn("the activity of tasks could not be recorded", {
+      if (this.closed) {
+        return;
+      }
+      const [taskId] = taskIds;
+      if (taskIds.length === 1 && taskId !== undefined) {
+        this.logger.warn("the activity of a task could not be recorded", {
           err: error,
+          taskId,
         });
+        return;
+      }
+      for (const each of taskIds) {
+        await eventLoopTurn();
+        if (this.stop.signal.aborted) {
+          return;
+        }
+        await this.recordBatch({ taskIds: [each], announced });
       }
     }
   }
 
-  private async recordEvery(taskIds: readonly string[]): Promise<void> {
-    const lives = await this.reader.liveOf(taskIds);
-    const gone = await this.owners.write(() => this.writeEvery(taskIds, lives));
-    for (const taskId of gone) {
-      await this.record(taskId);
-    }
+  private async record(batch: Batch): Promise<void> {
+    const lives = await this.reader.liveOf(batch.taskIds);
+    await this.owners.write(() => this.keep(batch, lives));
   }
 
-  private async writeEvery(
+  private async keep(
+    { taskIds, announced }: Batch,
+    lives: ReadonlyMap<string, TaskActivity>,
+  ): Promise<void> {
+    const { changed, gone } = await this.write(taskIds, lives);
+    for (const [orgId, saved] of Map.groupBy(changed, (each) => each.orgId)) {
+      this.events.publish(
+        new TaskActivitySavedEvent(
+          saved.map(({ id }) => id),
+          orgId,
+        ),
+      );
+    }
+    this.announce(
+      new Map(
+        [...lives].filter(
+          ([taskId]) => announced.has(taskId) && !gone.has(taskId),
+        ),
+      ),
+      new Set(changed.map(({ id }) => id)),
+    );
+  }
+
+  private async write(
     taskIds: readonly string[],
     lives: ReadonlyMap<string, TaskActivity>,
-  ): Promise<string[]> {
+  ): Promise<Written> {
     const [sharings, kept] = await Promise.all([
-      this.tasks.sharings(),
-      this.activities.findAll(),
+      this.tasks.sharingsOf(taskIds),
+      this.activities.findByIds(taskIds),
     ]);
     const stored = new Map(kept.map((activity) => [activity.id, activity]));
     const changed = taskIds.flatMap((taskId) => {
       const sharing = sharings.get(taskId) ?? null;
+      if (sharing === null) {
+        this.shown.delete(taskId);
+        const left = stored.get(taskId) ?? null;
+        return left?.delete(this.clock.now()) === true ? [left] : [];
+      }
       const live = lives.get(taskId) ?? null;
-      return sharing === null || live === null
+      return live === null
         ? []
         : (this.changedBy({
             taskId,
@@ -257,10 +329,10 @@ export class TaskActivityRecorderService
           }) ?? []);
     });
     await this.activities.save(changed);
-    for (const { id, orgId } of changed) {
-      this.events.publish(new TaskActivitySavedEvent(id, orgId));
-    }
-    return taskIds.filter((taskId) => !sharings.has(taskId));
+    return {
+      changed,
+      gone: new Set(taskIds.filter((taskId) => !sharings.has(taskId))),
+    };
   }
 
   private changedBy({
@@ -275,42 +347,21 @@ export class TaskActivityRecorderService
     return stored.update(record, at) ? stored : null;
   }
 
-  private async record(taskId: string): Promise<void> {
-    const live = (await this.reader.liveOf([taskId])).get(taskId) ?? null;
-    await this.owners.write(() => this.write(taskId, live));
-  }
-
-  private async write(
-    taskId: string,
-    live: TaskActivity | null,
-  ): Promise<void> {
-    const sharing = await this.tasks.sharingOf(taskId);
-    const stored = await this.activities.getById(taskId);
-    if (sharing === null) {
-      this.shown.delete(taskId);
-      if (stored === null || !stored.delete(this.clock.now())) {
-        return;
-      }
-      await this.activities.save(stored);
-      this.events.publish(new TaskActivitySavedEvent(taskId, stored.orgId));
-      return;
-    }
-    if (live === null) {
-      return;
-    }
-    const before = this.shown.get(taskId) ?? null;
-    const changed = this.changedBy({
-      taskId,
-      stored,
-      record: { ...sharing, shared: this.rule.shared(live) },
+  private announce(
+    lives: ReadonlyMap<string, TaskActivity>,
+    changed: ReadonlySet<string>,
+  ): void {
+    const news = [...lives].filter(([taskId, live]) => {
+      const before = this.shown.get(taskId) ?? null;
+      this.shown.set(taskId, live);
+      return (
+        changed.has(taskId) || before === null || !sameActivity(before, live)
+      );
     });
-    if (changed !== null) {
-      await this.activities.save(changed);
-      this.events.publish(new TaskActivitySavedEvent(taskId, sharing.orgId));
-    }
-    this.shown.set(taskId, live);
-    if (changed !== null || before === null || !sameActivity(before, live)) {
-      this.events.publish(new TaskActivityChangedEvent(taskId));
+    if (news.length > 0) {
+      this.events.publish(
+        new TaskActivityChangedEvent(news.map(([taskId]) => taskId)),
+      );
     }
   }
 }

@@ -1,4 +1,5 @@
 import type { EventBus } from "@nestjs/cqrs";
+import { eventLoopTurn } from "@repo/core/libs/async/event-loop-turn";
 import type { ClockService } from "@repo/core/modules/clock/clock.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
@@ -14,6 +15,7 @@ import {
   ACTIVITY_THROTTLE_MS,
   TaskActivityRecorderService,
 } from "@repo/core/modules/task-activity/services/task-activity-recorder/task-activity-recorder.service";
+import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import type {
   TaskService,
   TaskSummary,
@@ -31,6 +33,8 @@ const SHARING = {
   owner: "0190a3c2-7b1e-7c00-8000-0000000000e1",
   visibility: "organization",
 };
+
+const TURNS_TO_SETTLE = 10;
 
 const IDLE: TaskActivity = {
   flow: null,
@@ -73,6 +77,9 @@ interface Recording {
   published: unknown[];
   show: (activity: TaskActivity) => void;
   storeReads: () => number;
+  readIds: () => string[][];
+  refuse: (taskId: string) => void;
+  warned: () => unknown[];
   slowNextRead: (until: Promise<void>) => void;
   deleteTask: () => void;
   failNextSummaries: () => void;
@@ -80,6 +87,7 @@ interface Recording {
   slowNextSave: (until: Promise<void>) => void;
   leave: () => Promise<void>;
   storedOrgId: () => string | null;
+  storedOrgIds: () => string[];
 }
 
 function recording(followed: readonly string[] = []): Recording {
@@ -87,6 +95,9 @@ function recording(followed: readonly string[] = []): Recording {
   let reads = 0;
   let slow: Promise<void> | null = null;
   let storeReads = 0;
+  const readIds: string[][] = [];
+  const refused = new Set<string>();
+  const logger = new FakeLoggerAdapter();
   const stored = new Map<string, TaskActivityAggregate>();
   let deleted = false;
   let orgId = ORG_ID;
@@ -111,12 +122,11 @@ function recording(followed: readonly string[] = []): Recording {
       await new Promise(() => undefined);
     },
   };
-  const tasks: Pick<TaskService, "sharingOf" | "sharings" | "summaries"> = {
-    sharingOf: () => Promise.resolve(deleted ? null : { ...SHARING, orgId }),
-    sharings: () =>
+  const tasks: Pick<TaskService, "sharingsOf" | "summaries"> = {
+    sharingsOf: (taskIds) =>
       Promise.resolve(
         new Map(
-          deleted ? [] : followed.map((id) => [id, { ...SHARING, orgId }]),
+          deleted ? [] : taskIds.map((id) => [id, { ...SHARING, orgId }]),
         ),
       ),
     summaries: () => {
@@ -132,6 +142,7 @@ function recording(followed: readonly string[] = []): Recording {
   const reader: Pick<TaskActivityReadService, "liveOf"> = {
     liveOf: async (taskIds) => {
       reads += 1;
+      readIds.push([...taskIds]);
       const seen = live;
       const until = slow;
       slow = null;
@@ -142,24 +153,26 @@ function recording(followed: readonly string[] = []): Recording {
     },
   };
   const store: TaskActivityRepositoryPort = {
-    findAll: () => {
+    findAll: () => Promise.resolve([...stored.values()].map(copyOf)),
+    findByIds: (ids) => {
       storeReads += 1;
-      return Promise.resolve([...stored.values()].map(copyOf));
+      return Promise.resolve(
+        ids.flatMap((id) => stored.get(id) ?? []).map(copyOf),
+      );
     },
-    getById: (id) => {
-      storeReads += 1;
-      const found = stored.get(id) ?? null;
-      return Promise.resolve(found === null ? null : copyOf(found));
-    },
+    getById: (id) => Promise.resolve(stored.get(id) ?? null),
     save: async (written) => {
       const until = slowSave;
       slowSave = null;
       if (until !== null) {
         await until;
       }
-      for (const activity of written instanceof TaskActivityAggregate
-        ? [written]
-        : written) {
+      const activities =
+        written instanceof TaskActivityAggregate ? [written] : written;
+      if (activities.some(({ id }) => refused.has(id))) {
+        throw new Error("refused");
+      }
+      for (const activity of activities) {
         saves.push({
           orgId: activity.orgId,
           shared: activity.shared,
@@ -197,12 +210,20 @@ function recording(followed: readonly string[] = []): Recording {
     clock as ClockService,
     events as EventBus,
     owners,
-    new LoggingService(new FakeLoggerAdapter()),
+    new LoggingService(logger),
   );
   return {
     recorder,
     reads: () => reads,
     storeReads: () => storeReads,
+    readIds: () => readIds,
+    refuse: (taskId) => {
+      refused.add(taskId);
+    },
+    warned: () =>
+      logger.entries
+        .filter(({ level }) => level === "warn")
+        .map(({ message, fields }) => [message, fields?.taskId]),
     saves,
     published,
     show: (activity) => {
@@ -229,19 +250,27 @@ function recording(followed: readonly string[] = []): Recording {
       return owners.leaveOrganisation(ORG_ID);
     },
     storedOrgId: () => stored.get(TASK_ID)?.orgId ?? null,
+    storedOrgIds: () => [...stored.values()].map((each) => each.orgId),
   };
+}
+
+async function pass(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  for (let turn = 0; turn < TURNS_TO_SETTLE; turn += 1) {
+    await eventLoopTurn();
+  }
 }
 
 describe("TaskActivityRecorderService", () => {
   let bed: Recording;
 
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     bed = recording();
   });
 
   afterEach(() => {
-    bed.recorder.beforeApplicationShutdown();
+    void bed.recorder.beforeApplicationShutdown();
     vi.useRealTimers();
   });
 
@@ -249,31 +278,31 @@ describe("TaskActivityRecorderService", () => {
     bed.recorder.schedule(TASK_ID);
     bed.recorder.schedule(TASK_ID);
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.reads()).toBe(1);
 
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.reads()).toBe(2);
 
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.reads()).toBe(2);
   });
 
   it("saves and announces the shared activity only when it changed", async () => {
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.saves).toHaveLength(1);
     expect(bed.published).toEqual([
-      new TaskActivitySavedEvent(TASK_ID, ORG_ID),
-      new TaskActivityChangedEvent(TASK_ID),
+      new TaskActivitySavedEvent([TASK_ID], ORG_ID),
+      new TaskActivityChangedEvent([TASK_ID]),
     ]);
 
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.saves).toHaveLength(1);
     expect(bed.published).toHaveLength(2);
@@ -281,15 +310,15 @@ describe("TaskActivityRecorderService", () => {
 
   it("removes the activity of a deleted task, and announces it to its organisation", async () => {
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
     const announced = bed.published.length;
 
     bed.deleteTask();
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.published.slice(announced)).toEqual([
-      new TaskActivitySavedEvent(TASK_ID, ORG_ID),
+      new TaskActivitySavedEvent([TASK_ID], ORG_ID),
     ]);
     expect(bed.saves.map(({ deleted }) => deleted)).toEqual([false, true]);
   });
@@ -298,15 +327,15 @@ describe("TaskActivityRecorderService", () => {
     const read = Promise.withResolvers<void>();
     bed.slowNextRead(read.promise);
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
     bed.show({ ...IDLE, working: 1 });
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.reads()).toBe(1);
 
     read.resolve();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.saves.map(({ shared }) => shared.working)).toEqual([0, 1]);
   });
@@ -315,11 +344,11 @@ describe("TaskActivityRecorderService", () => {
     const read = Promise.withResolvers<void>();
     bed.slowNextRead(read.promise);
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     await bed.leave();
     read.resolve();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.saves.map(({ orgId }) => orgId)).toEqual([PERSONAL_ID]);
   });
@@ -328,12 +357,12 @@ describe("TaskActivityRecorderService", () => {
     const save = Promise.withResolvers<void>();
     bed.slowNextSave(save.promise);
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     const leaving = bed.leave();
     save.resolve();
     await leaving;
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.saves.map(({ orgId }) => orgId)).toEqual([ORG_ID]);
     expect(bed.storedOrgId()).toBeNull();
@@ -341,26 +370,149 @@ describe("TaskActivityRecorderService", () => {
 
   it("keeps following sessions after their tasks could not be read once", async () => {
     bed.recorder.onApplicationBootstrap();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
     bed.failNextSummaries();
 
     bed.changeSessionTwice();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.saves).toHaveLength(1);
   });
 
   it("announces a change of my unread sessions without sharing it", async () => {
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    await pass(ACTIVITY_THROTTLE_MS);
     bed.show({ ...IDLE, unread: 1 });
 
     bed.recorder.schedule(TASK_ID);
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
 
     expect(bed.saves).toHaveLength(1);
-    expect(bed.published.at(-1)).toEqual(new TaskActivityChangedEvent(TASK_ID));
+    expect(bed.published.at(-1)).toEqual(
+      new TaskActivityChangedEvent([TASK_ID]),
+    );
     expect(bed.published).toHaveLength(3);
+  });
+
+  describe("when the host starts with many tasks", () => {
+    const MANY = Array.from(
+      { length: 250 },
+      (_, index) =>
+        `0190a3c2-7b1e-7c00-8000-${String(index + 1).padStart(12, "0")}`,
+    );
+    const LAST = MANY.at(-1) ?? "";
+
+    beforeEach(() => {
+      bed = recording(MANY);
+    });
+
+    it("records them in batches of a hundred, each announced once to its organisation", async () => {
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      expect(bed.readIds()).toEqual([
+        MANY.slice(0, 100),
+        MANY.slice(100, 200),
+        MANY.slice(200),
+      ]);
+      expect(bed.published).toEqual(
+        bed.readIds().map((ids) => new TaskActivitySavedEvent(ids, ORG_ID)),
+      );
+    });
+
+    it("keeps the other tasks of a batch when one of them cannot be kept, and says which one", async () => {
+      const [, broken = ""] = MANY;
+      bed.refuse(broken);
+
+      bed.recorder.onApplicationBootstrap();
+      await vi.waitFor(async () => {
+        await pass(0);
+        expect(bed.saves).toHaveLength(MANY.length - 1);
+      });
+
+      expect(bed.warned()).toEqual([
+        ["the activity of a task could not be recorded", broken],
+      ]);
+    });
+
+    it("records a task changed during a batch in the next one, before those still waiting", async () => {
+      const read = Promise.withResolvers<void>();
+      bed.slowNextRead(read.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      bed.recorder.schedule(LAST);
+      read.resolve();
+      await pass(0);
+
+      expect(bed.readIds()[1]).toEqual([LAST, ...MANY.slice(100, 199)]);
+      expect(bed.readIds().flat()).toHaveLength(MANY.length);
+    });
+
+    it("keeps nothing under an organisation left while a whole batch is being saved, and records the next ones under Personal", async () => {
+      const save = Promise.withResolvers<void>();
+      bed.slowNextSave(save.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      const leaving = bed.leave();
+      await pass(0);
+      save.resolve();
+      await leaving;
+      await pass(0);
+
+      expect(bed.saves).toHaveLength(MANY.length);
+      expect(bed.storedOrgIds()).toEqual(
+        MANY.slice(100).map(() => PERSONAL_ID),
+      );
+    });
+
+    it("records again under Personal the tasks of a batch that failed while its organisation was left", async () => {
+      const [broken = "", ...others] = MANY;
+      const save = Promise.withResolvers<void>();
+      bed.refuse(broken);
+      bed.slowNextSave(save.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      const leaving = bed.leave();
+      await pass(0);
+      save.resolve();
+      await leaving;
+
+      await vi.waitFor(async () => {
+        await pass(0);
+        expect(bed.storedOrgIds()).toEqual(others.map(() => PERSONAL_ID));
+      });
+    });
+
+    it("stops between two batches when the host stops, and records the rest at the next start", async () => {
+      const read = Promise.withResolvers<void>();
+      bed.slowNextRead(read.promise);
+      bed.recorder.onApplicationBootstrap();
+      await pass(0);
+
+      const stopped = bed.recorder.beforeApplicationShutdown();
+      read.resolve();
+      await pass(0);
+      await stopped;
+
+      expect(bed.saves).toHaveLength(100);
+      expect(bed.reads()).toBe(1);
+    });
+  });
+
+  it("announces the changes of many tasks at once", async () => {
+    const changed = [TASK_ID, "0190a3c2-7b1e-7c00-8000-000000000002"];
+
+    bed.recorder.handle(new TaskSavedEvent(changed));
+    await pass(0);
+
+    expect(bed.reads()).toBe(1);
+    expect(bed.published).toEqual([
+      new TaskActivitySavedEvent(changed, ORG_ID),
+      new TaskActivityChangedEvent(changed),
+    ]);
   });
 
   describe("when the host starts", () => {
@@ -376,54 +528,54 @@ describe("TaskActivityRecorderService", () => {
 
     it("records every task that has a session in one read, and announces to its organisation what changed", async () => {
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect([bed.reads(), bed.storeReads()]).toEqual([1, 1]);
       expect(bed.saves).toHaveLength(FOLLOWED.length);
-      expect(bed.published).toEqual(
-        FOLLOWED.map((taskId) => new TaskActivitySavedEvent(taskId, ORG_ID)),
-      );
+      expect(bed.published).toEqual([
+        new TaskActivitySavedEvent(FOLLOWED, ORG_ID),
+      ]);
 
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.saves).toHaveLength(FOLLOWED.length);
-      expect(bed.published).toHaveLength(FOLLOWED.length);
+      expect(bed.published).toHaveLength(1);
     });
 
     it("records a change that comes during that read after it, and announces it", async () => {
       const read = Promise.withResolvers<void>();
       bed.slowNextRead(read.promise);
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
       bed.show({ ...IDLE, working: 1 });
       bed.recorder.schedule(TASK_ID);
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.reads()).toBe(1);
 
       read.resolve();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.saves.map(({ shared }) => shared.working)).toEqual([
         0, 0, 0, 1,
       ]);
       expect(bed.published.at(-1)).toEqual(
-        new TaskActivityChangedEvent(TASK_ID),
+        new TaskActivityChangedEvent([TASK_ID]),
       );
     });
 
     it("removes the activity of a task deleted during that read", async () => {
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
       const read = Promise.withResolvers<void>();
       bed.slowNextRead(read.promise);
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       bed.deleteTask();
       read.resolve();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.saves.slice(FOLLOWED.length)).toEqual(
         FOLLOWED.map(() => ({ orgId: ORG_ID, shared: IDLE, deleted: true })),
@@ -434,11 +586,11 @@ describe("TaskActivityRecorderService", () => {
       const read = Promise.withResolvers<void>();
       bed.slowNextRead(read.promise);
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       await bed.leave();
       read.resolve();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.saves.map(({ orgId }) => orgId)).toEqual(
         FOLLOWED.map(() => PERSONAL_ID),
@@ -449,13 +601,13 @@ describe("TaskActivityRecorderService", () => {
       const save = Promise.withResolvers<void>();
       bed.slowNextSave(save.promise);
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       const leaving = bed.leave();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
       save.resolve();
       await leaving;
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.saves.map(({ orgId }) => orgId)).toEqual(
         FOLLOWED.map(() => ORG_ID),
@@ -465,13 +617,13 @@ describe("TaskActivityRecorderService", () => {
 
     it("announces the first change after the start even when its activity reads the same", async () => {
       bed.recorder.onApplicationBootstrap();
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       bed.recorder.schedule(TASK_ID);
-      await vi.advanceTimersByTimeAsync(0);
+      await pass(0);
 
       expect(bed.published.at(-1)).toEqual(
-        new TaskActivityChangedEvent(TASK_ID),
+        new TaskActivityChangedEvent([TASK_ID]),
       );
     });
   });
