@@ -69,6 +69,7 @@ export interface CommentTaskPlaces {
   away: ReadonlySet<string>;
   flowConversations: ReadonlySet<string>;
   mine: ReadonlySet<string>;
+  mineAnywhere: ReadonlySet<string>;
 }
 
 export interface CommentRowsOfTasks {
@@ -205,6 +206,11 @@ export class CommentService {
       threads: applied,
       strays,
       away,
+      threadsOnMyTasks: new Set(
+        applied
+          .filter(({ taskId }) => places.mineAnywhere.has(taskId))
+          .map(({ id }) => id),
+      ),
     });
     this.events.publish(
       new CommentsPulledEvent(rows.orgId, {

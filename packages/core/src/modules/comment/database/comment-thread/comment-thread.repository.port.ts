@@ -19,6 +19,7 @@ export interface PulledCommentThreads {
   threads: readonly CommentThreadAggregate[];
   strays: readonly StrayComment[];
   away: readonly string[];
+  threadsOnMyTasks: ReadonlySet<string>;
 }
 
 export interface CommentWriter {
