@@ -21,6 +21,7 @@ type PageTitleProps = {
 
 type PageHeaderProps = {
   title: string;
+  mark?: React.ReactNode;
   titleRef?: React.Ref<HTMLHeadingElement>;
   description?: React.ReactNode;
   scale?: "page" | "view" | "welcome" | "blocking" | "prompt";
@@ -161,20 +162,35 @@ export function PageTitle({
 
 export function PageHeader({
   title,
+  mark,
   titleRef,
   description,
   scale = "page",
 }: PageHeaderProps) {
   const classes = HEADER_CLASSES[scale];
+  const heading = (
+    <h1
+      ref={titleRef}
+      tabIndex={titleRef === undefined ? undefined : -1}
+      className={cn(
+        mark !== undefined && "min-w-0 truncate",
+        classes.title,
+        titleRef !== undefined && "outline-none",
+      )}
+    >
+      {title}
+    </h1>
+  );
   return (
     <div className={classes.header}>
-      <h1
-        ref={titleRef}
-        tabIndex={titleRef === undefined ? undefined : -1}
-        className={cn(classes.title, titleRef !== undefined && "outline-none")}
-      >
-        {title}
-      </h1>
+      {mark === undefined ? (
+        heading
+      ) : (
+        <div className="flex items-center gap-2.5">
+          {mark}
+          {heading}
+        </div>
+      )}
       {description !== undefined && (
         <p className={classes.description}>{description}</p>
       )}

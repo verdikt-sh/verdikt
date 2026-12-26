@@ -32,7 +32,7 @@ export type PageCode =
   | "HOST.RESTARTING"
   | "HOST.STOPPED"
   | "CONNECT.UNREACHABLE"
-  | "SET_UP.NOT_A_FIRST_ADMIN_LINK"
+  | "ACCESS_LINK.NOT_A_LINK"
   | "CONNECT.PASSWORD_REQUIRED"
   | "DEVICE.SIGNED_OUT"
   | "CHANGE.NOT_SAVED"
@@ -92,6 +92,10 @@ export type PageCode =
   | "EXPORT.DONE"
   | "MEMBERS.LOADING"
   | "MEMBERS.NOT_LOADED"
+  | "DEVICES.LOADING"
+  | "DEVICES.NOT_LOADED"
+  | "CONVERSATIONS.COPIED_TO_SERVER"
+  | "CONNECT.COPIES_CONVERSATIONS"
   | "ACCESS_LINK.NOT_COPIED"
   | "ACCESS_LINK.NOT_REVOKED"
   | "SHARING.APP_TOO_OLD"
@@ -142,8 +146,8 @@ export const PAGE_MESSAGES = {
   "CONNECT.UNREACHABLE": {
     text: "Can't reach {server}. Check the address and your network, then try again.",
   },
-  "SET_UP.NOT_A_FIRST_ADMIN_LINK": {
-    text: "Paste the first admin link from your server's logs, such as https://verdikt.your-company.com/invite/…",
+  "ACCESS_LINK.NOT_A_LINK": {
+    text: "This is not a Verdikt link. It looks like https://verdikt.your-company.com/invite/…",
   },
   "CONNECT.PASSWORD_REQUIRED": { text: "Enter your password." },
   "DEVICE.SIGNED_OUT": { text: "Signed out of {device}" },
@@ -186,6 +190,14 @@ export const PAGE_MESSAGES = {
   "MEMBERS.LOADING": { text: "Loading members…" },
   "MEMBERS.NOT_LOADED": {
     text: "Members could not be loaded. Verdikt tries again when you come back to this window.",
+  },
+  "DEVICES.LOADING": { text: "Loading your devices…" },
+  "DEVICES.NOT_LOADED": { text: "Your devices could not be loaded." },
+  "CONVERSATIONS.COPIED_TO_SERVER": {
+    text: "Your conversations are copied to the server and shown to no other member. They hold what your agents read and ran. No other code or terminal output leaves this device.",
+  },
+  "CONNECT.COPIES_CONVERSATIONS": {
+    text: "The conversations of the organization's tasks are copied to its server, unless it turned the copy off. No other member sees them.",
   },
   "ACCESS_LINK.NOT_COPIED": {
     text: "Couldn't copy the link",
