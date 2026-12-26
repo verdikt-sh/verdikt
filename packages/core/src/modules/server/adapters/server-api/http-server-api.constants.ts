@@ -3,6 +3,7 @@ import type {
   AppendSkillUsesRefusal,
   PutFrictionsRefusal,
   CommonRefusal,
+  DeleteConversationCopiesRefusal,
   ForbiddenRefusal,
   InspectAccessLinkRefusal,
   MemberRefusal,
@@ -114,6 +115,9 @@ export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversati
     { when: "CONVERSATIONS.CONFLICT", reason: "conflict" },
     { when: "CONVERSATIONS.STORE_FULL", reason: "store-full" },
   ];
+
+export const DELETE_CONVERSATION_COPIES_REFUSALS: readonly RefusalRule<DeleteConversationCopiesRefusal>[] =
+  [{ when: SERVER_ERROR_STATUS, reason: "unfinished" }];
 
 export const APPEND_SKILL_USES_REFUSALS: readonly RefusalRule<AppendSkillUsesRefusal>[] =
   [{ when: 400, reason: "invalid" }];

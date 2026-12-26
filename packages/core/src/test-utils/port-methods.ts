@@ -30,6 +30,7 @@ const SERVER_API = {
   listDocuments: true,
   readDocument: true,
   putConversationChunk: true,
+  deleteConversationCopies: true,
   putFrictions: true,
 } satisfies Record<MethodOf<ServerApiPort>, true>;
 

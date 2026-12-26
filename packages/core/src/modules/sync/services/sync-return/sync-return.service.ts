@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
@@ -15,6 +16,7 @@ import {
   type DocumentSaveArgs,
   ShareableDocumentService,
 } from "@repo/core/modules/shareable-document/shareable-document.service";
+import { ReturnEndedEvent } from "@repo/core/modules/sync/domain/sync-organisation/return-ended.event";
 import {
   type ReturnedTask,
   type ReturnUnderWay,
@@ -53,6 +55,7 @@ export class SyncReturnService {
     private readonly runners: SyncRunnersService,
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });
@@ -115,6 +118,19 @@ export class SyncReturnService {
     });
   }
 
+  public async tasksInOrganisationAgain(): Promise<string[]> {
+    const returned = await this.returned.all();
+    if (returned.length === 0) {
+      return [];
+    }
+    const owners = new Map(
+      (await this.tasks.owners()).map(({ taskId, orgId }) => [taskId, orgId]),
+    );
+    return returned
+      .filter(({ taskId, orgId }) => owners.get(taskId) === orgId)
+      .map(({ taskId }) => taskId);
+  }
+
   public async leaveOrganisation(orgId: string): Promise<void> {
     const [owners, underWay] = await Promise.all([
       this.tasks.owners(),
@@ -148,7 +164,7 @@ export class SyncReturnService {
   private async follow(task: ReturnedTask): Promise<void> {
     await this.giveBackTask(task);
     await this.giveBackRows(task, WITHDRAWS_NOTHING);
-    await this.returned.end(task);
+    await this.recordEnd(task);
   }
 
   private async finish(task: ReturnedTask): Promise<void> {
@@ -163,8 +179,13 @@ export class SyncReturnService {
       comments: (rows) => this.withdrawals.withdrawComments(from, rows),
       documents: (rows) => this.withdrawals.withdrawDocuments(from, rows),
     });
-    await this.returned.end(task);
+    await this.recordEnd(task);
     void this.runners.wake(orgId);
+  }
+
+  private async recordEnd(task: ReturnedTask): Promise<void> {
+    await this.returned.end(task);
+    this.events.publish(new ReturnEndedEvent(task.taskId, task.orgId));
   }
 
   private async giveBackTask({ taskId, orgId }: ReturnedTask): Promise<void> {

@@ -6,7 +6,7 @@ Sync is how this device shares its tasks, documents and comments with the organi
 
 `SyncWithdrawalService` runs once as the host starts, once every unfinished **Leave** is over: it writes the **Withdrawal** of every flow conversation a version before wrote in an organisation, my replies in the **Member threads** on it included, drops what still waited of it in the **Outbox**es, then has the task module give it back to Personal; `SyncWithdrawalOutboxService` puts the withdrawals kept in front of each **Outbox**, under the same push and the same acknowledgement, and reads them from the database only while its organisation has one; `SyncPullService` skips a flow conversation it pulls and the threads on it, so the echo of a **Withdrawal** deletes nothing here. A **Leave** deletes the withdrawals not sent yet, since it sends nothing more (ADR-0259).
 
-`MoveTaskToPersonalCommand` runs the **Return** of one task through `SyncReturnService`, without waiting for the server (ADR-0268): `SyncReturnedTaskService` keeps it in the `returned_task` table, then the task, its comments and its documents go back to Personal in that order, each with its **Withdrawal**, and the engine is woken. `SyncLeaveService.resume` ends at start each one a cut left halfway, before any **Follow**; one whose task folder disappeared meanwhile is undone instead, since the server may hold the only copy of its documents. `SyncMoveService` takes the same turn, one per task, and first ends a **Return** left halfway. `SyncPullService` skips every thread on a task that has one and is not in the organisation again, and takes a pulled deletion of a task of its member as a **Return** made on another copy of this database. A **Leave** waits for a **Return** under way, then deletes the rows of its organisation.
+`MoveTaskToPersonalCommand` runs the **Return** of one task through `SyncReturnService`, without waiting for the server (ADR-0268): `SyncReturnedTaskService` keeps it in the `returned_task` table, then the task, its comments and its documents go back to Personal in that order, each with its **Withdrawal**, and the engine is woken. The row then says the server's copies of the conversations of the task are still to be deleted, and `ReturnEndedEvent` tells the conversation upload module, which reads those rows through `SyncService.tasksWithCopiesToDelete` and answers through `markCopiesDeleted` (ADR-0267). `SyncLeaveService.resume` ends at start each one a cut left halfway, before any **Follow**; one whose task folder disappeared meanwhile is undone instead, since the server may hold the only copy of its documents. `SyncMoveService` takes the same turn, one per task, and first ends a **Return** left halfway. `SyncPullService` skips every thread on a task that has one and is not in the organisation again, and takes a pulled deletion of a task of its member as a **Return** made on another copy of this database. A **Leave** waits for a **Return** under way, then deletes the rows of its organisation.
 
 ## Language
 
@@ -47,7 +47,7 @@ The deletion of a task taken back, or of a flow conversation already sent, its c
 _Avoid_: takeback, recall, purge
 
 **Return**:
-Taking a task of mine back from an organisation to **Personal**, on this device first, then on the server through a **Withdrawal** (ADR-0268).
+Taking a task of mine back from an organisation to **Personal**, on this device first, then on the server through a **Withdrawal** and the deletion of its copies of my conversations of that task (ADR-0267, ADR-0268).
 _Avoid_: unshare, move back
 
 **Leaving**:

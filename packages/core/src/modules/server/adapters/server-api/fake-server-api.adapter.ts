@@ -40,6 +40,7 @@ import type {
   Device,
   DevicesSignedOut,
   ConversationChunkUpload,
+  DeleteConversationCopiesRefusal,
   DirectoryMember,
   DocumentContent,
   DocumentUpload,
@@ -86,7 +87,7 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private readonly shelf = new FakeDocumentShelf((orgId) =>
     this.ledger.rowsOf(orgId, "document"),
   );
-  private readonly conversations = new FakeConversationShelf();
+  public readonly conversations = new FakeConversationShelf();
   private readonly frictions = new FakeFrictionShelf();
   public readonly load = new FakeLoadShelf((key) => this.member(key));
   public readonly skillUses = new FakeSkillUseShelf((key) => this.member(key));
@@ -379,6 +380,16 @@ export class FakeServerApiAdapter implements ServerApiPort {
     return this.asMember(session, (granted) =>
       this.conversations.put(granted, chunk),
     );
+  }
+
+  public async deleteConversationCopies(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>> {
+    return this.asMember(session, (granted) => {
+      this.conversations.deleteOf(granted, taskId);
+      return { ok: true, value: null };
+    });
   }
 
   public async putFrictions(

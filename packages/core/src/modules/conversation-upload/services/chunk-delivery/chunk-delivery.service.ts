@@ -1,26 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import type { ConversationUploadAggregate } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.aggregate";
+import { SERVER_WIDE } from "@repo/core/modules/conversation-upload/domain/conversation-upload/server-wide.catalog";
 import { ConversationChunkDomainService } from "@repo/core/modules/conversation-upload/domain/services/conversation-chunk/conversation-chunk.domain-service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { SentConversationChunk } from "@repo/core/modules/server/adapters/server-api/server-api.port";
-import {
-  ServerAppTooOldException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerTooOldException,
-  ServerUnreachableException,
-} from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-
-const SERVER_WIDE = [
-  ServerUnreachableException,
-  ServerSessionEndedException,
-  ServerTooManyAttemptsException,
-  ServerAppTooOldException,
-  ServerTooOldException,
-];
 
 @Injectable()
 export class ChunkDeliveryService {
