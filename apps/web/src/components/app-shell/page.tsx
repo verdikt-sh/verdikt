@@ -47,7 +47,7 @@ const SECTION_CLASSES = {
   plain: { header: "items-baseline gap-x-2", title: "" },
   ruled: {
     header: "min-h-8 items-end gap-x-3 border-b pb-2",
-    title: "shrink-0 outline-none",
+    title: "outline-none",
   },
 } as const;
 
@@ -223,6 +223,21 @@ export function PageSection({
 }: PageSectionProps) {
   const titleId = useId();
   const classes = SECTION_CLASSES[look];
+  const heading = (
+    <>
+      <h2
+        ref={titleRef}
+        id={titleId}
+        tabIndex={titleRef === undefined ? undefined : -1}
+        className={cn(SECTION_TITLE_CLASSES[titleRole], classes.title)}
+      >
+        {title}
+      </h2>
+      {description !== undefined && (
+        <span className="text-item-detail-muted">{description}</span>
+      )}
+    </>
+  );
   return (
     <section aria-labelledby={titleId}>
       <div
@@ -233,23 +248,12 @@ export function PageSection({
             (action === undefined ? "mb-2 flex-wrap" : "mb-4"),
         )}
       >
-        <h2
-          ref={titleRef}
-          id={titleId}
-          tabIndex={titleRef === undefined ? undefined : -1}
-          className={cn(SECTION_TITLE_CLASSES[titleRole], classes.title)}
-        >
-          {title}
-        </h2>
-        {description !== undefined && (
-          <span
-            className={cn(
-              "text-item-detail-muted",
-              look === "ruled" && "min-w-0 truncate",
-            )}
-          >
-            {description}
-          </span>
+        {look === "ruled" ? (
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+            {heading}
+          </div>
+        ) : (
+          heading
         )}
         {action !== undefined && (
           <div className="ml-auto flex h-0 shrink-0 items-center self-center">
