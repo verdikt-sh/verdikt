@@ -67,7 +67,7 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a document of a merged lane stayed in its lane",
   "the run refs of a removed worktree stayed",
   "the artifacts folder of a variant could not be made",
-  "the run ref of a variant set aside stayed",
+  "the sessions of the variants not kept could not be turned off",
   "the flow conversations could not be withdrawn",
   "the flow folders could not be watched",
   "the notifications of a flow run could stay shown",

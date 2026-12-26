@@ -12,7 +12,11 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
-import type { LeftConflictRead } from "@repo/sdk/variant";
+import type {
+  LeftConflictRead,
+  VariantStepInput,
+  VariantStepRead,
+} from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -178,6 +182,7 @@ const host = vi.hoisted(() => ({
   >(),
   taskRuns:
     vi.fn<(input: { taskIds: string[] }) => Promise<{ runs: TaskRun[] }>>(),
+  variantStep: vi.fn<(input: VariantStepInput) => Promise<VariantStepRead>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -214,7 +219,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
-      variant: { leftConflict: host.leftConflict },
+      variant: { leftConflict: host.leftConflict, step: host.variantStep },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -1543,6 +1548,7 @@ function choiceRun(suspension: FlowRun["suspension"]): FlowRun {
             kind: "choose",
             id: "pick",
             question: "Which one ships?",
+            variants: "try",
             transition: "goes-on",
             status: "suspended",
             round: 0,
@@ -1694,34 +1700,6 @@ it("says when the notify script of a choice failed, and ends the run from the ca
   });
 });
 
-it("shows who answered a step, through what, when, and their note", async () => {
-  host.runStep.mockResolvedValue({
-    run: {
-      ...choiceRun(null),
-      status: "running",
-      answer: {
-        kind: "script",
-        by: "Ada",
-        via: "Slack",
-        note: "ship the careful one",
-        script: "scripts/ask-slack.sh",
-        choice: "careful",
-        at: "2026-12-19T10:00:00.000Z",
-      },
-    },
-    seq: 1,
-    taskId: TASK_ID,
-  });
-  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
-
-  const line = await screen.findByLabelText("Answered");
-  expect(line).toHaveTextContent("Kept careful");
-  expect(line).toHaveTextContent("by Ada");
-  expect(line).toHaveTextContent("through Slack");
-  expect(line).toHaveTextContent("“ship the careful one”");
-  expect(within(line).getByText(/19 Dec/)).toBeInTheDocument();
-});
-
 const ANSWERED_IN_APP = {
   kind: "person",
   by: null,
@@ -1731,7 +1709,113 @@ const ANSWERED_IN_APP = {
   at: "2026-12-19T10:00:00.000Z",
 } as const;
 
-it("says which button answered an ask step, rather than that a variant was kept", async () => {
+const LEFT_DIR = ".verdikt/runs/ship-1/try";
+
+function variantsKept(kept: boolean): TaskRun {
+  const variants = ["careful", "terse"].map((label, at) => ({
+    rank: at + 1,
+    label,
+    skill: "implement",
+    model: null,
+    status: "success" as const,
+    kept: kept ? (at === 0 ? ("kept" as const) : ("not-kept" as const)) : null,
+    seq: at,
+    failure: null,
+    budget: null,
+    budgetReached: false,
+    worktree: null,
+    dir: `${LEFT_DIR}/${label}`,
+    documents: null,
+  }));
+  return {
+    taskId: TASK_ID,
+    runId: "run-1",
+    flowName: "ship",
+    number: 1,
+    keptFrom: null,
+    numbered: false,
+    status: "success",
+    stop: null,
+    paused: false,
+    stepIndex: 2,
+    stepCount: 2,
+    outputs: [],
+    agent: "claude",
+    steps: variants.map(({ label }, seq) => ({
+      ...PLAYED,
+      seq,
+      stepId: "try",
+      status: "success",
+      variants,
+      item: { index: seq, count: 2, label },
+      target: { kind: "session", sessionId: seq === 0 ? NEXT_ID : SESSION_ID },
+      sub: null,
+    })),
+  };
+}
+
+it("says over the conversation of a variant that was not kept which one the worktree holds, with its changes and its documents", async () => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.taskRuns.mockResolvedValue({ runs: [variantsKept(true)] });
+  host.variantStep.mockResolvedValue({
+    fromStart: true,
+    variants: [
+      {
+        slug: "terse",
+        added: 1,
+        removed: 1,
+        files: [{ path: "src/a.ts", change: "M", added: 1, removed: 1 }],
+        artifacts: [
+          {
+            name: "plan.md",
+            path: `${LEFT_DIR}/terse/plan.md`,
+            bytes: 10,
+            at: "2026-12-20T08:00:00.000Z",
+          },
+        ],
+      },
+    ],
+    documents: [],
+  });
+  const { router } = renderStrip();
+
+  const banner = await screen.findByRole("region", {
+    name: "Variant not kept",
+  });
+  expect(banner).toHaveTextContent(
+    "terse was not kept The worktree holds careful’s version.",
+  );
+  expect(
+    await within(banner).findByRole("button", { name: /plan\.md/u }),
+  ).toBeVisible();
+  fireEvent.click(
+    within(banner).getByRole("button", { name: /^Changes of terse/u }),
+  );
+  await vi.waitFor(() => {
+    expect(router.state.location.search).toMatchObject({
+      tabs: [`${LEFT_DIR}/terse/`],
+    });
+  });
+});
+
+it.each([
+  ["the variant that was kept", true, NEXT_ID],
+  ["a variant while nothing is chosen", false, SESSION_ID],
+])("says nothing over the conversation of %s", async (_, kept, sessionId) => {
+  host.run.mockResolvedValue(runAt({ stepIndex: 0 }));
+  host.taskRuns.mockResolvedValue({ runs: [variantsKept(kept)] });
+  renderStrip({ kind: "session", sessionId });
+
+  await screen.findByRole("region", { name: "Flow" });
+  await vi.waitFor(() => {
+    expect(host.taskRuns).toHaveBeenCalled();
+  });
+  expect(
+    screen.queryByRole("region", { name: "Variant not kept" }),
+  ).not.toBeInTheDocument();
+});
+
+it("leaves the answer of an ask and of a choice to the page of the step", async () => {
   host.runStep.mockResolvedValue({
     run: {
       ...suspendedRun(null),
@@ -1743,9 +1827,8 @@ it("says which button answered an ask step, rather than that a variant was kept"
   });
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
-  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
-    "Answered draft",
-  );
+  await screen.findByLabelText("Flow");
+  expect(screen.queryByLabelText("Answered")).not.toBeInTheDocument();
 });
 
 it("says a step waiting for approval was rejected, rather than that a variant was kept", async () => {

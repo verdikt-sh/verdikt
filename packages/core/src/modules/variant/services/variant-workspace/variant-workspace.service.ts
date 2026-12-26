@@ -405,7 +405,7 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
     }
     await this.work.winnerBack(work, winner.slug);
     for (const loser of props.losers) {
-      await this.work.setLoserAside(work, { runId: props.runId, loser });
+      await this.work.loserFiled(work, loser);
     }
     return { kind: "kept" };
   }

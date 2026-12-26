@@ -915,7 +915,7 @@ test("the choice card holds the long names of its variants' documents while the 
   });
 });
 
-test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the artifacts of each as task documents", async () => {
+test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the artifacts of each as task documents, the winner's under their own name", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   writeFileSync(join(platform.root, "notes.txt"), "start\n");
@@ -979,11 +979,14 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(stepArea(page)).not.toContainText("variant-careful.txt");
     await expect(stepArea(page)).not.toContainText("variant-quick.txt");
 
-    for (const slug of ["careful", "quick", "terse"]) {
-      await expect(taskDocumentRow(page, `variants/${slug}`)).toContainText(
-        "summary.md",
-      );
+    const summaries = taskDocumentRow(page, "summary.md");
+    await expect(summaries).toHaveCount(3);
+    for (const slug of ["careful", "quick"]) {
+      await expect(
+        summaries.filter({ hasText: `variants/${slug}` }),
+      ).toHaveCount(1);
     }
+    await expect(summaries.filter({ hasNotText: "variants/" })).toHaveCount(1);
   });
 });
 

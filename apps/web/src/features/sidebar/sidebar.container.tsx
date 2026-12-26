@@ -42,6 +42,7 @@ import {
   type TreeMove,
   type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
+import { variantsRowHolding } from "~/features/sidebar/lib/variant-rows";
 import {
   expandedRowsNow,
   foldedRowsNow,
@@ -60,7 +61,7 @@ import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { inSpace } from "~/lib/in-space";
 import { MESSAGES } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import { rowActions, rowContextOf } from "~/lib/row-actions";
+import { rowActions, rowContextOf, type RowTarget } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
 import { runGraphLink } from "~/lib/task-view-search";
 import { askTerminalOf, focusTerminalOf } from "~/lib/terminal-focus";
@@ -111,6 +112,7 @@ function reselectionOf(
   const task = taskToUnfoldOf(place);
   const run = runRowHolding(shown.runs, openRow);
   const step = stepRowHolding(shown.runs, openRow);
+  const variants = variantsRowHolding(shown.runs, openRow);
   const holder = openRow === null ? null : heldRowKey(openRow);
   const selected =
     openRow !== null &&
@@ -122,9 +124,11 @@ function reselectionOf(
         ? run
         : step !== null && shown.folded.has(step)
           ? step
-          : holder !== null && shown.folded.has(holder)
-            ? holder
-            : openRow;
+          : variants !== null && shown.folded.has(variants)
+            ? variants
+            : holder !== null && shown.folded.has(holder)
+              ? holder
+              : openRow;
   return { selected, expand: null, collapse: null };
 }
 
@@ -237,6 +241,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     for (const row of [
       runRowHolding(runs, openRow),
       stepRowHolding(runs, openRow),
+      variantsRowHolding(runs, openRow),
       openRow === null ? null : heldRowKey(openRow),
     ]) {
       if (row !== null && foldedRowsNow().has(row)) {
@@ -274,8 +279,13 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     [router],
   );
 
-  const targetAt = (key: string) =>
-    tasks === undefined ? null : targetOf(tasks, key);
+  const targetAt = (key: string): RowTarget | null => {
+    const target = tasks === undefined ? null : targetOf(tasks, key);
+    const row = rows.find((candidate) => candidate.key === key);
+    return target?.kind === "session" && row?.kind === "variant"
+      ? { ...target, titled: false }
+      : target;
+  };
 
   const markUnread = (key: string): void => {
     const target = targetAt(key);
@@ -317,6 +327,12 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
               params: place,
             });
             askWake(place.sessionId);
+          }}
+          onVariantOpen={(params) => {
+            void navigate({
+              to: "/tasks/$taskId/sessions/$sessionId",
+              params,
+            });
           }}
           onPhaseOpen={({ phase, ...params }) => {
             void navigate({

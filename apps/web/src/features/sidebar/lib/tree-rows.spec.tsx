@@ -6,6 +6,7 @@ import {
   sessionRowKey,
   stepRowKey,
   taskRowKey,
+  variantsRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
   dropLine,
@@ -22,6 +23,7 @@ import {
   toTreeRows,
   type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
+import { variantsRowHolding } from "~/features/sidebar/lib/variant-rows";
 import { tasksInSidebarOrder } from "~/lib/sidebar-sections";
 
 function session(id: string, status: Session["status"] = "idle"): Session {
@@ -343,6 +345,8 @@ describe("a task that runs a flow", () => {
 
   const expanded = new Set([taskRowKey("f")]);
 
+  const GROUP = variantsRowKey({ taskId: "f", runId: "r", seq: 1 });
+
   it("shows its run under the task, open while it runs or waits, with each step run, then the other sessions and New session", () => {
     const rows = toTreeRows([flowTask], { expanded, runs: [run()] });
 
@@ -524,16 +528,17 @@ describe("a task that runs a flow", () => {
       { status: "failed", seq: 3, kept: "not-kept" },
     ]);
     const after = toTreeRows([flowTask], {
-      expanded,
+      expanded: new Set([...expanded, GROUP]),
       runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
     });
     expect(after.slice(3, 7)).toMatchObject([
       { kind: "variants", aside: "deep kept" },
       {
-        key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+        key: sessionRowKey("f", "f1"),
+        parent: GROUP,
         mark: "not kept",
         colour: "bg-variant-1",
-        open: { kind: "step", seq: 1 },
+        open: { kind: "session", sessionId: "f1" },
       },
       {
         mark: "kept",
@@ -542,6 +547,59 @@ describe("a task that runs a flow", () => {
       },
       { mark: "not kept", open: { kind: "step", seq: 3 } },
     ]);
+  });
+
+  it("keeps a group of variants open while nothing is kept, then folds it unless one of its conversations is on screen", () => {
+    const undecided = tried([]);
+    const decided = tried([
+      { kept: "not-kept" },
+      { status: "success", kept: "kept" },
+      { status: "failed", seq: 3, kept: "not-kept" },
+    ]);
+    const opened = (
+      variants: ReturnType<typeof tried>,
+      shown: {
+        expanded?: string[];
+        folded?: string[];
+        open?: string;
+      } = {},
+    ) => {
+      const rows = toTreeRows([flowTask], {
+        expanded: new Set([...expanded, ...(shown.expanded ?? [])]),
+        folded: new Set(shown.folded),
+        open: shown.open ?? null,
+        runs: [run({ steps: [itemOf(1, variants), itemOf(2, variants)] })],
+      });
+      const group = rows.find((row) => row.kind === "variants");
+      expect(rows.some((row) => row.kind === "variant")).toBe(group?.expanded);
+      return group?.expanded;
+    };
+
+    expect(opened(undecided)).toBe(true);
+    expect(opened(undecided, { folded: [GROUP] })).toBe(false);
+    expect(opened(decided)).toBe(false);
+    expect(opened(decided, { expanded: [GROUP] })).toBe(true);
+    expect(opened(decided, { open: sessionRowKey("f", "f1") })).toBe(true);
+    expect(
+      opened(decided, { open: sessionRowKey("f", "f1"), folded: [GROUP] }),
+    ).toBe(false);
+    expect(opened(decided, { open: sessionRowKey("f", "other") })).toBe(false);
+    const runs = [run({ steps: [itemOf(1, decided), itemOf(2, decided)] })];
+    expect(variantsRowHolding(runs, sessionRowKey("f", "f1"))).toBe(GROUP);
+    expect(variantsRowHolding(runs, sessionRowKey("f", "other"))).toBeNull();
+  });
+
+  it("opens the page of a variant not kept whose conversation was archived", () => {
+    const chosen = tried([{ kept: "not-kept" }, { kept: "kept" }]);
+    const rows = toTreeRows([{ ...flowTask, sessions: [] }], {
+      expanded: new Set([...expanded, GROUP]),
+      runs: [run({ steps: [itemOf(1, chosen), itemOf(2, chosen)] })],
+    });
+
+    expect(rows.find((row) => row.kind === "variant")).toMatchObject({
+      key: stepRowKey({ taskId: "f", runId: "r", seq: 1 }),
+      open: { kind: "step", seq: 1 },
+    });
   });
 
   it("names the agent of a variant whose item asks for another one than the task's, once it started", () => {

@@ -291,7 +291,7 @@ describe("VariantWorkspaceService", () => {
     );
   });
 
-  it("keeps the winner: merges its changes, brings back its documents and state, and files the loser's away", async () => {
+  it("keeps the winner: merges its changes, brings back its documents and state, and leaves the loser's work readable", async () => {
     await start();
     await play(CAREFUL, {
       file: "careful.ts",
@@ -321,11 +321,12 @@ describe("VariantWorkspaceService", () => {
       "artifact\n",
     );
     expect(
-      disk.pathsUnder(`${worktree}/.verdikt/runs/r1/try/terse/files`),
-    ).toEqual([]);
+      disk.read(`${worktree}/.verdikt/runs/r1/try/terse/files/terse.ts`),
+    ).toBe("t\n");
     expect(bed.git.refsOf(worktree)).toEqual([
       `${REFS}/careful`,
       `${REFS}/start`,
+      `${REFS}/terse`,
     ]);
   });
 
@@ -446,7 +447,7 @@ describe("VariantWorkspaceService", () => {
 
       expect(disk.pathsUnder(documents)).toEqual([
         "plan.md",
-        "variants/careful/summary.md",
+        "summary.md",
         "variants/terse/charts/a.html",
         "variants/terse/notes/terse.md",
         "variants/terse/plan-2.md",
@@ -458,6 +459,42 @@ describe("VariantWorkspaceService", () => {
       expect(disk.read(`${documents}/variants/terse/plan-2.md`)).toBe(
         "terse plan\n",
       );
+    });
+
+    it("puts the winner's artifact among the task's documents under its own name, what stood there under a number, and once only when Keep runs again", async () => {
+      await start();
+      await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "the plan\n" });
+      disk.put(
+        `${worktree}/.verdikt/runs/r1/try/careful/plan.md`,
+        "careful artifact\n",
+      );
+
+      await keep(CAREFUL);
+      kept.mockClear();
+      await keep(CAREFUL);
+
+      expect(disk.pathsUnder(documents)).toEqual(["plan-2.md", "plan.md"]);
+      expect(disk.read(`${documents}/plan.md`)).toBe("careful artifact\n");
+      expect(disk.read(`${documents}/plan-2.md`)).toBe("the plan\n");
+    });
+
+    it("keeps both the document and the artifact the winner wrote under one name, the artifact's under a number", async () => {
+      await start();
+      await play(CAREFUL, {
+        file: "c.ts",
+        text: "c\n",
+        plan: "careful plan\n",
+      });
+      disk.put(
+        `${worktree}/.verdikt/runs/r1/try/careful/plan.md`,
+        "careful artifact\n",
+      );
+
+      await keep(CAREFUL);
+
+      expect(disk.pathsUnder(documents)).toEqual(["plan-2.md", "plan.md"]);
+      expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
+      expect(disk.read(`${documents}/plan-2.md`)).toBe("careful artifact\n");
     });
 
     it("fails the keep, and says so, when a document cannot be written", async () => {
@@ -480,7 +517,7 @@ describe("VariantWorkspaceService", () => {
     });
   });
 
-  it("files nothing of the losers away under keep: none", async () => {
+  it("adds nothing of the losers to the task's documents under keep: none, and leaves their work readable", async () => {
     await start();
     await play(CAREFUL, {
       file: "careful.ts",
@@ -492,7 +529,7 @@ describe("VariantWorkspaceService", () => {
     await keep(CAREFUL, { rule: "none" });
 
     expect(disk.pathsUnder(`${documents}/variants`)).toEqual([]);
-    expect(bed.git.refsOf(worktree)).not.toContain(`${REFS}/terse`);
+    expect(bed.git.refsOf(worktree)).toContain(`${REFS}/terse`);
   });
 
   it("answers a conflict with its paths when the worktree changed what the winner changed", async () => {

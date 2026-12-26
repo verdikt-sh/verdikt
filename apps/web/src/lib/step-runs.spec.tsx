@@ -10,9 +10,9 @@ import type {
 import { describe, expect, it } from "vitest";
 
 import { lanesOf } from "~/lib/lanes";
+import { leftVariantAt, variantsPickedFrom } from "~/lib/left-variants";
 import { runSummary } from "~/lib/run-summary";
 import {
-  leftVariantAt,
   stepRunsAt,
   roundText,
   stepLabel,
@@ -707,13 +707,97 @@ describe("leftVariantAt", () => {
     },
   ];
 
-  it("finds the variant a step run played when it was not kept, with the target of its run", () => {
-    expect(leftVariantAt(runs, { runId: "run-1", seq: 2 })).toEqual({
+  it("finds the variant a page shows when it was not kept, by its step or its session, and which one was", () => {
+    const left = {
       variant: variants[1],
+      kept: "careful",
       target: { kind: "session", sessionId: "s2" },
-    });
-    expect(leftVariantAt(runs, { runId: "run-1", seq: 1 })).toBeNull();
-    expect(leftVariantAt(runs, { runId: "run-2", seq: 2 })).toBeNull();
+      isStep: true,
+    };
+    const at = (runId: string, seq: number) =>
+      leftVariantAt(runs, { kind: "step", runId, seq });
+
+    expect(at("run-1", 2)).toEqual(left);
+    expect(leftVariantAt(runs, { kind: "session", sessionId: "s2" })).toEqual(
+      left,
+    );
+    expect(at("run-1", 1)).toBeNull();
+    expect(at("run-2", 2)).toBeNull();
+    expect(
+      leftVariantAt(runs, { kind: "session", sessionId: "s1" }),
+    ).toBeNull();
+  });
+
+  it("finds it from a step of the sub-flow the variant ran", () => {
+    const [run] = runs;
+    const [, terse] = run?.steps ?? [];
+    if (run === undefined || terse === undefined) throw new Error("no step");
+    const { sub: _none, ...inner } = terse;
+    const nested: TaskRun = {
+      ...run,
+      steps: [
+        {
+          ...terse,
+          target: { kind: "step", runId: "run-1", seq: 2 },
+          sub: {
+            runId: "child",
+            flowName: "final",
+            status: "success",
+            stop: null,
+            paused: false,
+            stepIndex: 0,
+            stepCount: 1,
+            steps: [
+              {
+                ...inner,
+                seq: 0,
+                variants: null,
+                item: null,
+                target: { kind: "session", sessionId: "deep" },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    expect(
+      leftVariantAt([nested], { kind: "session", sessionId: "deep" }),
+    ).toMatchObject({ kept: "careful", isStep: false });
+    expect(
+      leftVariantAt([nested], { kind: "step", runId: "child", seq: 0 }),
+    ).toMatchObject({ variant: { label: "terse" } });
+  });
+
+  it("lists the variants a choice picked from, each with the page it opens", () => {
+    const picked = (sessions: { id: string }[]) =>
+      variantsPickedFrom(runs, {
+        runId: "run-1",
+        seq: 3,
+        stepId: "try",
+        sessions,
+      }).map((one) => [one.variant.label, one.target]);
+
+    expect(picked([{ id: "s1" }, { id: "s2" }])).toEqual([
+      ["careful", { kind: "session", sessionId: "s1" }],
+      ["terse", { kind: "session", sessionId: "s2" }],
+    ]);
+    expect(picked([{ id: "s2" }])[0]).toEqual([
+      "careful",
+      { kind: "step", runId: "run-1", seq: 1 },
+    ]);
+    expect(picked([{ id: "s1" }])[1]).toEqual([
+      "terse",
+      { kind: "step", runId: "run-1", seq: 2 },
+    ]);
+    expect(
+      variantsPickedFrom(runs, {
+        runId: "run-1",
+        seq: 3,
+        stepId: "other",
+        sessions: [],
+      }),
+    ).toEqual([]);
   });
 
   it("tells the landing of a variant step and its variants apart from the other step runs", () => {

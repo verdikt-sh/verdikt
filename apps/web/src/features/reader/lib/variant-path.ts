@@ -18,20 +18,15 @@ export function stepVariantsOf(
   }[],
 ): StepVariant[] {
   const step = variantPathOf(path)?.step ?? null;
-  const colours = variantColoursOf(variants);
-  return variants.flatMap((variant, index) => {
-    const place =
-      variant.dir === null ? null : variantPathOf(`${variant.dir}/`);
-    const colour = colours[index];
-    return place === null || place.step !== step || colour === undefined
+  const places = variants.flatMap(({ label, rank, dir }) => {
+    const place = dir === null ? null : variantPathOf(`${dir}/`);
+    return place === null || place.step !== step
       ? []
-      : [
-          {
-            label: variant.label,
-            slug: place.slug,
-            rank: variant.rank,
-            colour,
-          },
-        ];
+      : [{ label, slug: place.slug, rank }];
+  });
+  const colours = variantColoursOf(places);
+  return places.flatMap((place, index) => {
+    const colour = colours[index];
+    return colour === undefined ? [] : [{ ...place, colour }];
   });
 }

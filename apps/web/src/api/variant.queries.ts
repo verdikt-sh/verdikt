@@ -16,7 +16,7 @@ export type ChoiceVariant = ChoiceSuspension["variants"][number];
 
 type Read<Data> = { data: Data | null; loading: boolean; failed: boolean };
 
-const NO_VARIANTS: readonly ChoiceVariant[] = [];
+export type OfferedVariant = Pick<ChoiceVariant, "label" | "rank" | "dir">;
 
 function readOf<Data>(query: {
   data: Data | null | undefined;
@@ -44,22 +44,41 @@ function heldStepOf(
   return null;
 }
 
-export function useStepVariants(taskId: string): readonly ChoiceVariant[] {
-  const held = heldStepOf(useTaskRuns(taskId === "" ? [] : [taskId]));
+function playedVariantsOf(runs: readonly TaskRun[]): OfferedVariant[] {
+  const byDir = new Map<string, OfferedVariant>();
+  for (const step of runs.flatMap((run) => run.steps)) {
+    for (const { variants } of [step, ...(step.sub?.steps ?? [])]) {
+      for (const { label, dir } of variants ?? []) {
+        if (dir !== null) byDir.set(dir, { label, rank: null, dir });
+      }
+    }
+  }
+  return [...byDir.values()];
+}
+
+export function useStepVariants(taskId: string): readonly OfferedVariant[] {
+  const runs = useTaskRuns(taskId === "" ? [] : [taskId]);
+  const held = heldStepOf(runs);
   const read = useQuery({
     ...flowRunStepQuery(held?.runId ?? "", held?.seq ?? 0),
     enabled: held !== null,
   });
   const suspension = read.data?.run.suspension ?? null;
-  return suspension?.kind === "choice" ? suspension.variants : NO_VARIANTS;
+  const asked = suspension?.kind === "choice" ? suspension.variants : [];
+  const askedDirs = new Set(asked.map(({ dir }) => dir));
+  return [
+    ...asked,
+    ...playedVariantsOf(runs).filter(({ dir }) => !askedDirs.has(dir)),
+  ];
 }
 
 export function useLeftConflict(taskId: string): LeftConflict | null {
   return useQuery(leftConflictQuery(taskId)).data ?? null;
 }
 
-export function useChosenSteps(taskId: string): ReadonlySet<string> {
+export function useChosenSteps(taskId: string): ReadonlySet<string> | null {
   const runs = useTaskRuns(taskId === "" ? [] : [taskId]);
+  if (runs.length === 0) return null;
   const chosen = new Set<string>();
   for (const step of runs.flatMap((run) => run.steps)) {
     for (const { variants } of [step, ...(step.sub?.steps ?? [])]) {

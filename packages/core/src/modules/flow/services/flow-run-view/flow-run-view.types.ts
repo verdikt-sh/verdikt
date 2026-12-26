@@ -89,6 +89,7 @@ export interface FlowRunChooseStepView {
   kind: "choose";
   id: string;
   question: string | null;
+  variants: string;
   transition: "goes-on";
   status: StepStatus;
   round: number;
