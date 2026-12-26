@@ -19,6 +19,7 @@ import { InMemoryDatabaseDialectAdapter } from "@repo/core/test-utils/fake-adapt
 import { withoutComputerName } from "@repo/core/test-utils/server-testing";
 import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import {
+  CONVERSATION_DELETION_FEATURE,
   CONVERSATIONS_FEATURE,
   MEMBER_NAMES_FEATURE,
 } from "@repo/server-contract/protocol";
@@ -98,6 +99,7 @@ describe("GetServerQueryHandler", () => {
           link: "reachable",
           incompatibility: null,
           copiesConversations: false,
+          deletesConversations: false,
         },
       ],
       shown: ORG,
@@ -209,6 +211,31 @@ describe("GetServerQueryHandler", () => {
     await expect(
       module.get(QueryBus).execute(new GetServerQuery()),
     ).resolves.toMatchObject({ connections: [{ copiesConversations: null }] });
+  });
+
+  it.each([
+    { named: [CONVERSATION_DELETION_FEATURE], deletes: true },
+    { named: [CONVERSATIONS_FEATURE], deletes: false },
+  ])(
+    "says whether the server can delete the conversations it copied, from the features $named it names (ADR-0267)",
+    async ({ named, deletes }) => {
+      await connectedThenScripted({ features: named });
+
+      await expect(
+        module.get(QueryBus).execute(new GetServerQuery()),
+      ).resolves.toMatchObject({
+        connections: [{ deletesConversations: deletes }],
+      });
+    },
+  );
+
+  it("does not know whether the server can delete conversations until it answers in this launch", async () => {
+    await connectedThenScripted({ features: [CONVERSATION_DELETION_FEATURE] });
+    module.get(ServerFeaturesService).follow(ORG, null);
+
+    await expect(
+      module.get(QueryBus).execute(new GetServerQuery()),
+    ).resolves.toMatchObject({ connections: [{ deletesConversations: null }] });
   });
 
   it("answers the app is too old once a check finds it so", async () => {

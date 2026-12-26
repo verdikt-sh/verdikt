@@ -44,8 +44,7 @@ function openMenu({
     onRename: vi.fn<() => void>(),
     onCopyBranch: vi.fn<(branch: string) => void>(),
     onArchive: vi.fn<() => void>(),
-    onMoveToOrganisation:
-      vi.fn<(target: MoveTarget, opener: HTMLElement | null) => void>(),
+    onMove: vi.fn<(target: MoveTarget, opener: HTMLElement | null) => void>(),
   };
   render(
     <TooltipProvider>
@@ -94,7 +93,7 @@ it("offers no Archive, and no separator, while the task cannot be archived", () 
 });
 
 it("offers Move to the one organisation connected, before Archive", () => {
-  const { menu, onMoveToOrganisation } = openMenu({
+  const { menu, onMove } = openMenu({
     canArchive: true,
     moveTargets: [NORTHWIND],
   });
@@ -109,14 +108,37 @@ it("offers Move to the one organisation connected, before Archive", () => {
     within(menu).getByRole("menuitem", { name: "Move to Northwind" }),
   );
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(
+  expect(onMove).toHaveBeenCalledWith(
     NORTHWIND,
     screen.getByLabelText("More actions"),
   );
 });
 
+it("offers Move to Personal for a task of an organisation, before Archive", () => {
+  const personal = { orgId: null, name: "Personal", from: NORTHWIND } as const;
+  const { menu, onMove } = openMenu({
+    canArchive: true,
+    moveTargets: [personal],
+  });
+
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Rename", "Copy branch name", "Move to Personal", "Archive"]);
+
+  fireEvent.click(
+    within(menu).getByRole("menuitem", { name: "Move to Personal" }),
+  );
+
+  expect(onMove).toHaveBeenCalledWith(
+    personal,
+    screen.getByLabelText("More actions"),
+  );
+});
+
 it("offers each organisation in a submenu when there are several", async () => {
-  const { menu, onMoveToOrganisation } = openMenu({
+  const { menu, onMove } = openMenu({
     canArchive: true,
     moveTargets: [NORTHWIND, CONTOSO],
   });
@@ -127,7 +149,7 @@ it("offers each organisation in a submenu when there are several", async () => {
   fireEvent.keyDown(submenu, { key: "ArrowRight" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(
+  expect(onMove).toHaveBeenCalledWith(
     CONTOSO,
     screen.getByLabelText("More actions"),
   );

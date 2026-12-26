@@ -434,6 +434,7 @@ const CONNECTION = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: true,
+  deletesConversations: true,
 } as const;
 
 const PLAN_DOCUMENT = {
@@ -521,6 +522,7 @@ it("goes to the Insights of the organisation an admin shows", async () => {
         link: "reachable",
         incompatibility: null,
         copiesConversations: true,
+        deletesConversations: true,
       });
     },
   });

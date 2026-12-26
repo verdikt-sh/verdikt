@@ -111,6 +111,7 @@ vi.mock("~/lib/host", async () => {
               link: "reachable",
               incompatibility: null,
               copiesConversations: null,
+              deletesConversations: null,
             }),
           ),
       },

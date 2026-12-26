@@ -38,6 +38,7 @@ export const CONNECTED_TO_NORTHWIND: Server = {
       link: "reachable",
       incompatibility: null,
       copiesConversations: true,
+      deletesConversations: true,
     },
   ],
   shown: NORTHWIND_ID,

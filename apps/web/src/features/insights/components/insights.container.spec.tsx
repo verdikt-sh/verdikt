@@ -104,6 +104,7 @@ const NORTHWIND: Connection = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: true,
+  deletesConversations: true,
 };
 
 const LEA = "0193f5a0-7c1e-7a00-8000-0000000000a1";

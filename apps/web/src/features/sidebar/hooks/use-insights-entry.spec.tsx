@@ -38,6 +38,7 @@ function entryOf(
           link: "reachable",
           incompatibility: null,
           copiesConversations: false,
+          deletesConversations: false,
         },
   );
   queryClient.setQueryData<InsightsStorageStatuses>(

@@ -1,6 +1,10 @@
 import { create } from "zustand";
 
-export type MoveTarget = { orgId: string; name: string };
+type OrganisationTarget = { orgId: string; name: string };
+
+export type MoveTarget =
+  | OrganisationTarget
+  | { orgId: null; name: string; from: OrganisationTarget };
 
 export type MoveRequest = {
   taskId: string;

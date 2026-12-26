@@ -7,8 +7,8 @@ import {
   useSidebarActions,
 } from "~/features/sidebar/stores/sidebar";
 import { type FlowSubject, useFlowEntries } from "~/hooks/use-flow-entries";
-import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import type { RunRowAction } from "~/hooks/use-row-actions";
+import { useTaskMoves } from "~/hooks/use-task-moves";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { type RowContext, type RowTarget, rowActions } from "~/lib/row-actions";
 
@@ -52,7 +52,7 @@ export function SidebarMenus({
   }
   const { closeMenu } = useSidebarActions();
   const target = menu === null ? null : targetAt(menu.key);
-  const moves = useMoveToOrganisation();
+  const moves = useTaskMoves();
   const flowEntries = useFlowEntries(flowSubjectOf(target), runs);
   if (lastKey === null) return null;
 
@@ -70,7 +70,7 @@ export function SidebarMenus({
       onRun={onRun}
       onClose={closeMenu}
       moveTargets={target === null ? [] : moves.targetsOf(target.task)}
-      onMoveToOrganisation={moves.ask}
+      onMove={moves.ask}
       flowEntries={flowEntries.entries}
       onFlowEntry={flowEntries.run}
     />

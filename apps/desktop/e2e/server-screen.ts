@@ -180,6 +180,7 @@ export async function moveToOrganization(
   const spaces = await openSpaceMenu(page, organization);
   await spaces.getByRole("menuitemradio", { name: /Personal/u }).click();
   await expect(shownSpace(page, "Personal")).toBeVisible();
+  await expect(spaces).toHaveCount(0);
   await sidebar(page)
     .getByRole("tree", { name: "Tasks" })
     .getByRole("treeitem", { level: 1, name: title, exact: true })

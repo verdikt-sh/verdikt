@@ -125,6 +125,7 @@ function serverState() {
         link: "reachable" as const,
         incompatibility: host.incompatibility,
         copiesConversations: true,
+        deletesConversations: true,
       },
     ],
     shown: NORTHWIND,

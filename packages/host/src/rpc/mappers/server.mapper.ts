@@ -83,6 +83,7 @@ function toServerConnection(
         ? null
         : toServerIncompatibility(connection.incompatibility),
     copiesConversations: connection.copiesConversations,
+    deletesConversations: connection.deletesConversations,
   };
 }
 

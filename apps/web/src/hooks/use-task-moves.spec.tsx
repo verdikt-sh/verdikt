@@ -12,10 +12,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
 import { useMoveRequest } from "~/hooks/use-move-request";
-import {
-  type MoveToOrganisation,
-  useMoveToOrganisation,
-} from "~/hooks/use-move-to-organisation";
+import { type TaskMoves, useTaskMoves } from "~/hooks/use-task-moves";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const NORTHWIND = { orgId: NORTHWIND_ID, name: "Northwind" };
@@ -46,6 +43,7 @@ beforeEach(() => {
         link: "reachable",
         incompatibility: null,
         copiesConversations: true,
+        deletesConversations: true,
       },
       null,
     ),
@@ -53,10 +51,10 @@ beforeEach(() => {
   host.move.mockReset();
 });
 
-async function mount(): Promise<{ moves: () => MoveToOrganisation }> {
-  let latest: MoveToOrganisation | null = null;
+async function mount(): Promise<{ moves: () => TaskMoves }> {
+  let latest: TaskMoves | null = null;
   function Probe() {
-    latest = useMoveToOrganisation();
+    latest = useTaskMoves();
     return (
       <p>{latest.targetsOf({ orgId: null, pickedUp: null }).length} targets</p>
     );
@@ -91,15 +89,32 @@ async function mount(): Promise<{ moves: () => MoveToOrganisation }> {
   };
 }
 
-it("offers every connected organisation for a Personal task, and none for a task already in one", async () => {
+it("offers every connected organisation for a Personal task, and Personal alone for a task already in one", async () => {
   const { moves } = await mount();
 
   expect(moves().targetsOf({ orgId: null, pickedUp: null })).toEqual([
     NORTHWIND,
   ]);
-  expect(moves().targetsOf({ orgId: NORTHWIND_ID, pickedUp: null })).toEqual(
-    [],
-  );
+  expect(moves().targetsOf({ orgId: NORTHWIND_ID, pickedUp: null })).toEqual([
+    { orgId: null, name: "Personal", from: NORTHWIND },
+  ]);
+});
+
+it("offers no move for a task picked up, nor for one whose organisation is no longer connected", async () => {
+  const { moves } = await mount();
+
+  expect(
+    moves().targetsOf({
+      orgId: NORTHWIND_ID,
+      pickedUp: { memberName: "Sam", memberTaskState: "on" },
+    }),
+  ).toEqual([]);
+  expect(
+    moves().targetsOf({
+      orgId: "0193f5a0-7c1e-7a00-8000-000000000002",
+      pickedUp: null,
+    }),
+  ).toEqual([]);
 });
 
 it("asks before it moves, and leaves the task where it is", async () => {

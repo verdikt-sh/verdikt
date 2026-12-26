@@ -39,6 +39,7 @@ const NORTHWIND: ServerConnection = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: false,
+  deletesConversations: false,
 };
 
 const SCREENS = [

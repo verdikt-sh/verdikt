@@ -28,10 +28,7 @@ type TaskMenuProps = {
   onCopyBranch: (branch: string) => void;
   onArchive: () => void;
   moveTargets: readonly MoveTarget[];
-  onMoveToOrganisation: (
-    target: MoveTarget,
-    opener: HTMLElement | null,
-  ) => void;
+  onMove: (target: MoveTarget, opener: HTMLElement | null) => void;
   flowEntries: readonly FlowEntry[];
   onFlowEntry: (id: FlowEntryId) => void;
 };
@@ -88,7 +85,7 @@ export function TaskMenu({
   onCopyBranch,
   onArchive,
   moveTargets,
-  onMoveToOrganisation,
+  onMove,
   flowEntries,
   onFlowEntry,
 }: TaskMenuProps) {
@@ -144,7 +141,7 @@ export function TaskMenu({
         <MoveItems
           targets={moveTargets}
           onMove={(target) => {
-            onMoveToOrganisation(target, trigger.current);
+            onMove(target, trigger.current);
           }}
         />
         {flowEntries.length > 0 && <DropdownMenuSeparator />}

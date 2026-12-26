@@ -12,6 +12,7 @@ export interface ServerConnectionDto {
   link: ServerLink;
   incompatibility: ServerIncompatibility | null;
   copiesConversations: boolean | null;
+  deletesConversations: boolean | null;
 }
 
 export interface GetServerResponseDto {

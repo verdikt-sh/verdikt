@@ -25,6 +25,7 @@ function connectionTo(orgId: string, name: string): ServerConnection {
     link: "reachable",
     incompatibility: null,
     copiesConversations: true,
+    deletesConversations: true,
   };
 }
 

@@ -24,7 +24,14 @@ const queryClient = new QueryClient({
       trackAction(options.mutationKey);
     },
   }),
-  defaultOptions: { queries: { retry: retryUnlessExceptionCode } },
+  defaultOptions: {
+    queries: {
+      retry: retryUnlessExceptionCode,
+      networkMode: "always",
+      refetchOnReconnect: true,
+    },
+    mutations: { networkMode: "always" },
+  },
 });
 
 followChosenThemes(queryClient);

@@ -19,6 +19,7 @@ const CONNECTION = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: true,
+  deletesConversations: true,
 } as const;
 
 const UPLOADING: SyncStatus = {
