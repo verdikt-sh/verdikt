@@ -95,6 +95,7 @@ function tabOf(path: string) {
       <TooltipProvider>
         <CommentsSlotProvider value={<span />}>
           <TabReader
+            document={null}
             taskId={TASK_ID}
             path={path}
             source={{ kind: "task" }}

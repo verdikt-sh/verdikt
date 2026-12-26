@@ -107,6 +107,7 @@ function memberTab(path = "plan.md") {
     >
       <TooltipProvider>
         <TabReader
+          document={null}
           taskId={TASK_ID}
           path={path}
           source={{ kind: "member", owner: { name: "Léa Martin" } }}

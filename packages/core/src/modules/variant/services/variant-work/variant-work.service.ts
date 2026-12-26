@@ -13,13 +13,10 @@ import {
   VariantPlaceDomainService,
   type VariantStepPlace,
 } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
-import {
-  type VariantArtifactFile,
-  VariantArtifactsService,
-} from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { VariantDocumentsService } from "@repo/core/modules/variant/services/variant-documents/variant-documents.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDocumentsOf } from "@repo/sdk/variant-path";
 
 export interface Workspace {
   worktree: string;
@@ -241,10 +238,7 @@ export class VariantWorkService {
     if (
       work.variantStep.keep === "artifacts" &&
       taskFolder !== null &&
-      !(await this.artifactsAdded(taskFolder, {
-        slug,
-        artifacts: await this.artifacts.artifactsOf(work.step, slug),
-      }))
+      !(await this.artifactsAdded(work.step, { taskFolder, slug }))
     ) {
       VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
     }
@@ -257,17 +251,13 @@ export class VariantWorkService {
   }
 
   private async artifactsAdded(
-    taskFolder: string,
-    {
-      slug,
-      artifacts,
-    }: { slug: string; artifacts: readonly VariantArtifactFile[] },
+    step: VariantStepPlace,
+    { taskFolder, slug }: { taskFolder: string; slug: string },
   ): Promise<boolean> {
-    const into = `${taskFolder}/${variantDocumentsOf(slug)}`;
-    for (const { name, path } of artifacts) {
-      if (
-        !(await this.documents.added({ from: path, to: `${into}/${name}` }))
-      ) {
+    const into = `${taskFolder}/${variantDocumentsOf({ key: step.key, slug })}`;
+    for (const { name, path } of await this.artifacts.artifactsOf(step, slug)) {
+      const to = `${into}/${name}`;
+      if (!(await this.documents.added({ step, from: path, to }))) {
         return false;
       }
     }

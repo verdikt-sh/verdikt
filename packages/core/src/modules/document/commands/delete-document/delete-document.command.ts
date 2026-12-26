@@ -2,7 +2,7 @@ import { Command } from "@nestjs/cqrs";
 
 export interface DeleteDocumentProps {
   taskId: string;
-  path: string;
+  paths: readonly string[];
 }
 
 export class DeleteDocumentCommand extends Command<void> {

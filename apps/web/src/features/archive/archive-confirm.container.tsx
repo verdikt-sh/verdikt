@@ -8,6 +8,7 @@ import {
   useArchiveRequest,
   useArchiveRequestActions,
 } from "~/hooks/use-archive-request";
+import { fileInFolder } from "~/lib/document-name";
 import { hasLaneWorktrees } from "~/lib/lanes";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { statusLook } from "~/lib/run-status";
@@ -44,7 +45,11 @@ function ArchiveQuestion({ task }: { task: Task }) {
   return (
     <ArchiveConfirmDialog
       task={task}
-      documents={documents?.length ?? null}
+      documents={
+        documents === undefined
+          ? null
+          : new Set(documents.map(({ name }) => fileInFolder(name))).size
+      }
       uncommitted={uncommitted}
       teardown={teardown}
       unfinished={

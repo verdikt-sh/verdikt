@@ -120,7 +120,7 @@ export type {
 } from "@repo/core/modules/worktree/adapters/worktree-disk/worktree-disk.port";
 export type { LanePlace, LaneStep, TaskFolderName, WorktreeFileListing };
 export type { UncommittedConflict } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
-export type { CreateWorktreeInput, WorktreeView };
+export type { CreateWorktreeInput, TaskFileDeletion, WorktreeView };
 export type {
   KeepTaskDocumentsInput,
   KeptFiles,

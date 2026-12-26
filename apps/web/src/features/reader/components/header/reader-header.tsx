@@ -20,7 +20,7 @@ type ReaderHeaderProps = {
   copy?: React.ReactNode;
   link?: React.ReactNode;
   comments?: React.ReactNode;
-  variant?: React.ReactNode;
+  versions?: React.ReactNode;
   givesWay?: boolean;
   more?: React.ReactNode;
 };
@@ -42,7 +42,7 @@ export function ReaderHeader({
   copy,
   link,
   comments,
-  variant,
+  versions,
   givesWay = false,
   more,
 }: ReaderHeaderProps) {
@@ -54,13 +54,13 @@ export function ReaderHeader({
       {lines !== null && <LinesChip lines={lines} onClear={onClearLines} />}
       {origin}
       <div className="flex min-w-0 flex-1 items-center gap-2 text-note-muted">
-        <span className={cn("flex min-w-0", givesWay && "@max-[460px]:hidden")}>
+        <span className={cn("flex min-w-0", givesWay && "@max-[400px]:hidden")}>
           {path}
         </span>
         <span
           className={cn(
             "shrink-0 tabular-nums",
-            givesWay && "@max-[600px]:hidden",
+            givesWay && "@max-[500px]:hidden",
           )}
           title="Last written"
         >
@@ -68,7 +68,7 @@ export function ReaderHeader({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        {variant}
+        {versions}
         {hasTwoViews(kind) && (
           <>
             <div className="mr-1 hidden @min-[560px]:flex">

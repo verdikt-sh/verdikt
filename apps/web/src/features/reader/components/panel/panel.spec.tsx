@@ -1,5 +1,12 @@
 import { ORPCError } from "@orpc/client";
-import type { Document, DocumentList, FileRead, Task } from "@repo/sdk";
+import type {
+  DeleteDocumentInput,
+  Document,
+  DocumentList,
+  FileRead,
+  Task,
+  TaskRuns,
+} from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -27,6 +34,7 @@ import {
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { preferencesShowing } from "~/__tests__/server-state";
+import { listOfVersions, runOfVariants } from "~/__tests__/versioned-documents";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -52,8 +60,10 @@ type PathInput = { taskId: string; path: string };
 type Heard = (request: EngineRequest, answer: () => Promise<boolean>) => void;
 
 const host = vi.hoisted(() => ({
+  variantDocuments: [],
+  runs: vi.fn<() => Promise<TaskRuns>>(),
   documents: vi.fn<(input: unknown) => Promise<DocumentList>>(),
-  delete: vi.fn<(input: PathInput) => Promise<null>>(),
+  delete: vi.fn<(input: DeleteDocumentInput) => Promise<null>>(),
   readFile: vi.fn<(input: PathInput) => Promise<FileRead>>(),
   shortcuts: new Set<(fired: AskedShortcut) => void>(),
   typingReady: vi.fn<() => void>(),
@@ -68,11 +78,12 @@ vi.mock("~/lib/host", async () => {
       team: { documentPath: () => Promise.resolve({ path: null }) },
       server: { get: () => Promise.resolve({ connections: [], shown: null }) },
       preference: { get: () => Promise.resolve(preferencesShowing(null)) },
+      flow: { taskRuns: () => host.runs() },
       document: {
         sharing: () => Promise.resolve({ items: [] }),
         list: (input: unknown) => host.documents(input),
         readFile: (input: PathInput) => host.readFile(input),
-        delete: (input: PathInput) => host.delete(input),
+        delete: (input: DeleteDocumentInput) => host.delete(input),
         listFiles: () =>
           Promise.resolve({
             files: ["README.md", "src/api/router.ts"],
@@ -159,6 +170,7 @@ function document(name: string, modifiedAt: string): Document {
     excerpt: "",
     modifiedAt,
     initialPrompt: name === "task.md",
+    fingerprint: null,
   };
 }
 
@@ -362,7 +374,12 @@ beforeEach(() => {
   resetStores();
   DOCUMENTS = [document("plan.md", ago(31)), document("task.md", ago(125))];
   host.documents.mockReset();
-  host.documents.mockResolvedValue({ documents: DOCUMENTS });
+  host.documents.mockResolvedValue({
+    variantDocuments: [],
+    documents: DOCUMENTS,
+  });
+  host.runs.mockReset();
+  host.runs.mockResolvedValue({ runs: [] });
   host.delete.mockReset();
   host.delete.mockResolvedValue(null);
   host.readFile.mockReset();
@@ -402,7 +419,7 @@ describe("the list", () => {
   });
 
   it("says where Claude writes documents when there are none yet", async () => {
-    host.documents.mockResolvedValue({ documents: [] });
+    host.documents.mockResolvedValue({ variantDocuments: [], documents: [] });
     openPanel();
 
     expect(
@@ -518,6 +535,7 @@ describe("the tabs", () => {
     FILES[PLAN_PATH] = "# The new plan\n";
 
     queryClient.setQueryData(documentListQuery(TASK_ID).queryKey, {
+      variantDocuments: [],
       documents: [document("plan.md", ago(0)), DOCUMENTS[1]].flatMap((listed) =>
         listed === undefined ? [] : [listed],
       ),
@@ -622,7 +640,9 @@ describe("the tabs", () => {
 
 function cached(queryClient: QueryClient): DocumentList {
   const key = documentListQuery(TASK_ID).queryKey;
-  return queryClient.getQueryData(key) ?? { documents: [] };
+  return (
+    queryClient.getQueryData(key) ?? { variantDocuments: [], documents: [] }
+  );
 }
 
 function listedPaths(queryClient: QueryClient): string[] {
@@ -1085,7 +1105,7 @@ describe("deleting a document", () => {
     await vi.waitFor(() => {
       expect(host.delete).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        path: PLAN_PATH,
+        paths: [PLAN_PATH],
       });
     });
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
@@ -1117,7 +1137,7 @@ describe("deleting a document", () => {
     expect(
       screen.queryByRole("button", { name: "More actions" }),
     ).not.toBeInTheDocument();
-    list.resolve({ documents: DOCUMENTS });
+    list.resolve({ variantDocuments: [], documents: DOCUMENTS });
     expect(
       await screen.findByRole("button", { name: "More actions" }),
     ).toBeInTheDocument();
@@ -1144,7 +1164,7 @@ describe("deleting a document", () => {
     await vi.waitFor(() => {
       expect(host.delete).toHaveBeenCalledWith({
         taskId: TASK_ID,
-        path: PLAN_PATH,
+        paths: [PLAN_PATH],
       });
     });
     expect(listedPaths(queryClient)).toEqual([`${FOLDER}/task.md`]);
@@ -1224,7 +1244,10 @@ describe("deleting a document", () => {
 
   it("closes the tab of each document deleted, when a second deletion starts before the first ends", async () => {
     DOCUMENTS = [document("notes.md", ago(5)), ...DOCUMENTS];
-    host.documents.mockResolvedValue({ documents: DOCUMENTS });
+    host.documents.mockResolvedValue({
+      variantDocuments: [],
+      documents: DOCUMENTS,
+    });
     const deletions = [
       Promise.withResolvers<null>(),
       Promise.withResolvers<null>(),
@@ -1253,5 +1276,143 @@ describe("deleting a document", () => {
     await vi.waitFor(() => {
       expect(locationSearch()).toEqual({});
     });
+  });
+});
+
+async function pickCareful(): Promise<void> {
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: "Version" }), {
+    key: "Enter",
+  });
+  fireEvent.keyDown(await screen.findByRole("option", { name: /careful/u }), {
+    key: "Enter",
+  });
+  await screen.findByRole("heading", { level: 1, name: "The careful plan" });
+}
+
+describe("the versions of a document", () => {
+  const CAREFUL_PATH = `${FOLDER}/variants/careful/plan.md`;
+
+  const VERSIONS = {
+    worktree: { fingerprint: "b" },
+    variants: [
+      { label: "careful", kept: "not-kept", fingerprint: "a" },
+      { label: "terse", kept: "kept", fingerprint: "b" },
+    ],
+  } as const;
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => undefined;
+    host.documents.mockResolvedValue(listOfVersions(VERSIONS));
+    host.runs.mockResolvedValue({
+      runs: [runOfVariants({ ...VERSIONS, taskId: TASK_ID })],
+    });
+    const before = FILES[CAREFUL_PATH];
+    FILES[CAREFUL_PATH] = "# The careful plan\n";
+    onTestFinished(() => {
+      if (before === undefined) Reflect.deleteProperty(FILES, CAREFUL_PATH);
+    });
+  });
+
+  it("change in the tab of the document, whose name stays", async () => {
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    await pickCareful();
+
+    expect(locationSearch()).toEqual({
+      tabs: [CAREFUL_PATH],
+      doc: CAREFUL_PATH,
+    });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "plan.md",
+    ]);
+    expect(screen.getByRole("combobox", { name: "Version" })).toHaveTextContent(
+      "Run 1 · careful",
+    );
+  });
+
+  it("read the file of the tab again when its variant writes it, though another held the same content", async () => {
+    const path = ".verdikt/runs/r1/try/terse/plan.md";
+    const same = {
+      worktree: null,
+      variants: [
+        { label: "careful", kept: null, fingerprint: "a" },
+        { label: "terse", kept: null, fingerprint: "a" },
+      ],
+    } as const;
+    const list = listOfVersions(same);
+    host.documents.mockResolvedValue(list);
+    host.runs.mockResolvedValue({
+      runs: [runOfVariants({ ...same, taskId: TASK_ID })],
+    });
+    FILES[path] = "# Written once\n";
+    onTestFinished(() => {
+      Reflect.deleteProperty(FILES, path);
+    });
+    const queryClient = openPanel(search({ doc: path }));
+    await screen.findByRole("heading", { level: 1, name: "Written once" });
+    await vi.waitFor(() => {
+      expect(cached(queryClient)).toEqual(list);
+    });
+
+    FILES[path] = "# Written twice\n";
+    queryClient.setQueryData(documentListQuery(TASK_ID).queryKey, {
+      ...list,
+      variantDocuments: list.variantDocuments.map((listed) =>
+        listed.path === path
+          ? { ...listed, modifiedAt: ago(0), fingerprint: "b" }
+          : listed,
+      ),
+    });
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Written twice" }),
+    ).toBeInTheDocument();
+  });
+
+  it("go one at a time: deleting the one shown erases its files alone, then shows the one left", async () => {
+    openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+    await pickCareful();
+    host.documents.mockReturnValue(new Promise(() => undefined));
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(
+      await screen.findByText(
+        "Only the version Run 1 · careful is deleted. The other version stays. This can't be undone.",
+      ),
+    ).toBeInTheDocument();
+    confirmDelete();
+
+    await vi.waitFor(() => {
+      expect(host.delete).toHaveBeenCalledExactlyOnceWith({
+        taskId: TASK_ID,
+        paths: [CAREFUL_PATH, ".verdikt/runs/r1/try/careful/plan.md"],
+      });
+      expect(locationSearch()).toEqual({ tabs: [PLAN_PATH], doc: PLAN_PATH });
+    });
+    expect(
+      screen.queryByRole("combobox", { name: "Version" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("come back when the host refuses to delete one", async () => {
+    host.delete.mockRejectedValue(
+      new ORPCError("DOCUMENT.NOT_DELETABLE", { message: "refused" }),
+    );
+    const queryClient = openPanel(search({ doc: PLAN_PATH }));
+    await screen.findByRole("heading", { level: 1, name: "The plan" });
+
+    openMoreActions();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    confirmDelete();
+
+    expect(
+      await screen.findByText("plan.md can't be deleted"),
+    ).toBeInTheDocument();
+    expect(
+      queryClient.getQueryData(documentListQuery(TASK_ID).queryKey),
+    ).toEqual(listOfVersions(VERSIONS));
   });
 });

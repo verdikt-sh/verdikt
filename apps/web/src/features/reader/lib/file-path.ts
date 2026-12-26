@@ -1,5 +1,7 @@
 import type { DocumentKind } from "@repo/sdk";
 
+import { documentNameOf } from "~/lib/document-name";
+import type { VersionedDocument } from "~/lib/document-versions";
 import { pathInTaskFolder } from "~/lib/task-folder";
 
 export function fileName(path: string): string {
@@ -7,11 +9,17 @@ export function fileName(path: string): string {
 }
 
 export function shownPathOf(path: string): string {
-  return pathInTaskFolder(path) ?? path;
+  return documentNameOf(path) ?? pathInTaskFolder(path) ?? path;
 }
 
-export function kindsByPath(
-  documents: readonly { path: string; kind: DocumentKind }[],
+export function kindsOfFiles(
+  documents: readonly VersionedDocument[],
 ): ReadonlyMap<string, DocumentKind> {
-  return new Map(documents.map(({ path, kind }) => [path, kind]));
+  return new Map(
+    documents
+      .flatMap(({ versions }) => versions)
+      .flatMap(({ files, document }) =>
+        files.map((path) => [path, document.kind]),
+      ),
+  );
 }

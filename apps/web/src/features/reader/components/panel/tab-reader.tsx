@@ -1,5 +1,4 @@
 import type { DocumentKind } from "@repo/sdk";
-import { variantPathOf } from "@repo/sdk/variant-path";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useCommentThreads, useUnreadThreadIds } from "~/api/comment.queries";
@@ -22,6 +21,7 @@ import {
   hasTwoViews,
   ReaderHeader,
 } from "~/features/reader/components/header/reader-header";
+import { VersionSelect } from "~/features/reader/components/header/version-select";
 import { CommentBubble } from "~/features/reader/components/panel/comment-bubble";
 import { useCommentsSlot } from "~/features/reader/components/panel/comments-slot";
 import {
@@ -41,7 +41,6 @@ import {
   NotLoaded,
   useMissingAtFirstRead,
 } from "~/features/reader/components/panel/tab-reader-states";
-import { VariantSelect } from "~/features/reader/components/variant/variant-select";
 
 import "~/features/reader/components/find/find.css";
 import { useFindBar } from "~/features/reader/hooks/use-find-bar";
@@ -68,7 +67,12 @@ import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
+import {
+  hasSeveralVersions,
+  type VersionedDocument,
+} from "~/lib/document-versions";
 import { iconKindOf } from "~/lib/icon-kind";
+import { pathInTaskFolder } from "~/lib/task-folder";
 import { readerKeyOf } from "~/lib/task-panels";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
@@ -81,6 +85,7 @@ type TabReaderProps = {
   taskId: string;
   path: string;
   source: ReaderSource;
+  document: VersionedDocument | null;
   onDelete?: ((opener: HTMLElement | null) => void) | undefined;
   shown: boolean;
   live: boolean;
@@ -213,6 +218,7 @@ export function TabReader({
   taskId,
   path,
   source,
+  document: versioned,
   onDelete,
   shown,
   live,
@@ -270,10 +276,12 @@ export function TabReader({
     slot !== null && slot !== undefined && iconKindOf(path) === "markdown";
   const documentKind = useDocumentKindOf({ taskId, path }, source);
   const name = fileName(path);
-  const ofVariant = variantPathOf(path) !== null;
+  const versions = (
+    <VersionSelect document={versioned} path={path} onSwap={actions.swap} />
+  );
   const notShared =
     source.kind === "task" ? (
-      <NotSharedBanner taskId={taskId} name={name} />
+      <NotSharedBanner taskId={taskId} name={pathInTaskFolder(path)} />
     ) : null;
   if (file.data === undefined) {
     return <NotLoaded error={file.error} source={source} name={name} />;
@@ -309,7 +317,8 @@ export function TabReader({
           kind="text"
           more={more}
           age={age}
-          givesWay={ofVariant}
+          givesWay={hasSeveralVersions(versioned)}
+          versions={versions}
           view={place.view}
           lines={null}
           onViewChange={actions.setView}
@@ -385,10 +394,8 @@ export function TabReader({
           onViewChange={actions.setView}
           onClearLines={actions.clearLines}
           find={<FindButton pressed={bar.open} onToggle={bar.toggle} />}
-          givesWay={ofVariant}
-          variant={
-            <VariantSelect taskId={taskId} path={path} onSwap={actions.swap} />
-          }
+          givesWay={hasSeveralVersions(versioned)}
+          versions={versions}
           comments={
             commented ? (
               <HeaderComments

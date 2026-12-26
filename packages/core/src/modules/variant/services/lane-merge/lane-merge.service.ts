@@ -24,7 +24,7 @@ import {
   VariantWorkService,
 } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDocumentsOf } from "@repo/sdk/variant-path";
 
 type MergeRequest = FlowMergeRequestedEvent["props"];
 
@@ -424,7 +424,7 @@ export class LaneMergeService implements IEventHandler<
         lane,
       )) {
         const to = taken.has(name)
-          ? `${taskFolder}/${variantDocumentsOf(lane)}/${name}`
+          ? `${taskFolder}/${variantDocumentsOf({ key: work.step.key, slug: lane })}/${name}`
           : `${taskFolder}/${name}`;
         taken.add(name);
         if (!(await this.disk.copyFile({ from: path, to }))) {

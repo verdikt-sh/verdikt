@@ -24,8 +24,7 @@ import type {
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
-import { variantDirOf } from "@repo/sdk/variant-path";
-import { variantDocumentsOf } from "@repo/server-contract/document-path";
+import { variantDirOf, variantDocumentsOf } from "@repo/sdk/variant-path";
 
 @Injectable()
 export class FlowRunRowService {
@@ -158,7 +157,7 @@ export class FlowRunRowService {
         skill: started?.skill ?? null,
         model: started?.model ?? null,
         dir: place === null ? null : variantDirOf(place),
-        documents: place === null ? null : variantDocumentsOf(place.slug),
+        documents: place === null ? null : variantDocumentsOf(place),
         seq: played?.seq ?? null,
         budget: this.overrides.budgetOf(step, value),
         budgetReached: (played?.budgetReachedAt ?? null) !== null,

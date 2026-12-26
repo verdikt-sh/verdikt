@@ -91,6 +91,7 @@ import type {
   StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
+  VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import {
   FlowScriptStepService,
@@ -209,6 +210,7 @@ export type {
   SessionPlayView,
   TaskRunStepView,
   TaskRunView,
+  VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 export type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
@@ -441,6 +443,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public taskRuns(taskIds: readonly string[]): Promise<TaskRunView[]> {
     return this.reads.taskRuns(taskIds);
+  }
+
+  public variantFolders(taskId: string): Promise<VariantFolderView[]> {
+    return this.reads.variantFolders(taskId);
   }
 
   public openAsks(taskId: string): Promise<OpenAskView[]> {

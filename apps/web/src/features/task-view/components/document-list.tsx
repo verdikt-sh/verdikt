@@ -1,4 +1,3 @@
-import type { Document } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { LayoutGrid, List } from "lucide-react";
 import { useState } from "react";
@@ -32,21 +31,26 @@ import {
 } from "~/features/task-view/lib/document-rows";
 import { formatAge } from "~/lib/age";
 import { formatCount } from "~/lib/count";
+import {
+  countOver,
+  filesOf,
+  type VersionedDocument,
+} from "~/lib/document-versions";
 import type { DocumentView } from "~/lib/document-view";
 import { writeDocumentView } from "~/lib/document-view-storage";
 import { MESSAGES } from "~/lib/messages";
+import { pathInTaskFolder } from "~/lib/task-folder";
 
 type LayoutFrom = "/tasks/$taskId/" | "/board/tasks/$taskId";
 
 type DocumentListProps = {
   layoutFrom: LayoutFrom;
-  documents: readonly Document[] | null;
+  documents: readonly VersionedDocument[] | null;
   failed: boolean;
   view: DocumentView;
   scrollParent: HTMLElement | null;
   taskTitle: string;
   readAt: Date;
-  openComments: ReadonlyMap<string, number>;
   unreadComments: ReadonlyMap<string, number>;
   notShared: ReadonlyMap<string, string>;
 };
@@ -90,6 +94,12 @@ function LayoutLinks({ from }: { from: LayoutFrom }) {
   );
 }
 
+function openCommentsOf({ front, versions }: VersionedDocument): number {
+  return front.document.kind === "markdown"
+    ? versions.reduce((total, version) => total + version.openComments, 0)
+    : 0;
+}
+
 export function DocumentList({
   layoutFrom,
   documents,
@@ -98,7 +108,6 @@ export function DocumentList({
   scrollParent,
   taskTitle,
   readAt,
-  openComments,
   unreadComments,
   notShared,
 }: DocumentListProps) {
@@ -106,14 +115,16 @@ export function DocumentList({
   const columns = useCardColumns(column);
   const count = documents?.length ?? 0;
 
-  const titleOf = (document: Document): string =>
+  const titleOf = ({ front: { document } }: VersionedDocument): string =>
     document.initialPrompt ? taskTitle : document.title;
-  const ageOf = (document: Document): string =>
+  const ageOf = ({ front: { document } }: VersionedDocument): string =>
     formatAge(new Date(document.modifiedAt), readAt);
-  const openCommentsOf = (document: Document): number =>
-    document.kind === "markdown" ? (openComments.get(document.path) ?? 0) : 0;
-  const unreadCommentsOf = (document: Document): number =>
-    document.kind === "markdown" ? (unreadComments.get(document.path) ?? 0) : 0;
+  const unreadCommentsOf = (document: VersionedDocument): number =>
+    document.front.document.kind === "markdown"
+      ? countOver(filesOf(document), unreadComments)
+      : 0;
+  const notSharedOf = ({ front }: VersionedDocument): string | null =>
+    notShared.get(pathInTaskFolder(front.path) ?? "") ?? null;
   const openTotal = (documents ?? []).reduce(
     (total, document) => total + openCommentsOf(document),
     0,
@@ -127,16 +138,15 @@ export function DocumentList({
     view === "list" ? (
       row.documents.map(({ document, position }) => (
         <DocumentRow
-          key={document.path}
+          key={document.front.path}
           document={document}
-          path={document.path}
           title={titleOf(document)}
           age={ageOf(document)}
           position={position}
           count={count}
           openComments={openCommentsOf(document)}
           unreadComments={unreadCommentsOf(document)}
-          notShared={notShared.get(document.name) ?? null}
+          notShared={notSharedOf(document)}
         />
       ))
     ) : (
@@ -149,16 +159,15 @@ export function DocumentList({
       >
         {row.documents.map(({ document, position }) => (
           <DocumentCard
-            key={document.path}
+            key={document.front.path}
             document={document}
-            path={document.path}
             title={titleOf(document)}
             age={ageOf(document)}
             position={position}
             count={count}
             openComments={openCommentsOf(document)}
             unreadComments={unreadCommentsOf(document)}
-            notShared={notShared.get(document.name) ?? null}
+            notShared={notSharedOf(document)}
           />
         ))}
       </div>

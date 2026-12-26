@@ -9,7 +9,6 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import type { ChoiceVariant } from "~/api/variant.queries";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
 
@@ -57,12 +56,10 @@ async function bar(
     unreadComments = NONE_UNREAD,
     tabs = ["docs/plan.md", "src/router.ts"],
     kinds = KINDS,
-    variants = [],
   }: {
     unreadComments?: ReadonlyMap<string, number>;
     tabs?: string[];
     kinds?: ReadonlyMap<string, DocumentKind>;
-    variants?: readonly ChoiceVariant[];
   } = {},
 ) {
   const onClose = vi.fn<(path: string) => void>();
@@ -77,7 +74,6 @@ async function bar(
             doc={doc}
             kinds={kinds}
             unreadComments={unreadComments}
-            variants={variants}
             onClose={onClose}
             onMove={onMove}
             onOpenFullPage={onOpenFullPage}
@@ -135,47 +131,30 @@ it("names each tab by its file, and marks the one on display", async () => {
   ]);
 });
 
-it("names the changes of a step without a variant, and a document of a variant by its file and its variant, dotted with its rank colour", async () => {
-  const step = ".verdikt/runs/ship-1/pick";
-  const variant: Pick<
-    ChoiceVariant,
-    | "kind"
-    | "agent"
-    | "durationMs"
-    | "score"
-    | "why"
-    | "flow"
-    | "stepCount"
-    | "ruledOut"
-  > = {
-    kind: "skill",
-    agent: "claude",
-    flow: null,
-    stepCount: null,
-    durationMs: null,
-    score: null,
-    why: [],
-    ruledOut: null,
-  };
+it("names the changes of a step, and a document by its file alone, whatever its run and variant", async () => {
+  const step = ".verdikt/runs/r1/pick";
   await bar(null, {
-    tabs: [`${step}/careful/`, `${step}/terse/plan.md`, `${step}/gone/plan.md`],
-    variants: [
-      { ...variant, label: "careful", rank: 2, dir: `${step}/careful` },
-      { ...variant, label: "terse", rank: 1, dir: `${step}/terse` },
+    tabs: [
+      `${step}/careful/`,
+      `${step}/terse/plan.md`,
+      ".verdikt/tasks/fix/variants/careful@r2/spec.md",
     ],
   });
 
   const tabs = screen.getAllByRole("tab");
   expect(tabs.map((tab) => tab.textContent)).toEqual([
     "Changes",
-    "plan.md · terse",
-    "plan.md · gone",
+    "plan.md",
+    "spec.md",
   ]);
   expect(tabs.map((tab) => tab.innerHTML)).toEqual([
     expect.stringContaining("lucide-file-diff"),
-    expect.stringContaining("bg-variant-1"),
-    expect.not.stringContaining("variant-dot"),
+    expect.stringContaining("file-kind-icon"),
+    expect.stringContaining("file-kind-icon"),
   ]);
+  expect(
+    screen.getAllByLabelText(/^Close/u).map((cross) => cross.ariaLabel),
+  ).toEqual(["Close Changes", "Close plan.md", "Close spec.md"]);
 });
 
 it("closes a tab from its cross", async () => {

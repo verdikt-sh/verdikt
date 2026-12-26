@@ -186,6 +186,7 @@ function tabOf(
       <TooltipProvider>
         <CommentsSlotProvider value={slot}>
           <TabReader
+            document={null}
             taskId={TASK_ID}
             path={path}
             source={{ kind: "task" }}

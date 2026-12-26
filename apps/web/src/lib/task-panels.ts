@@ -2,6 +2,7 @@ import type { ReadingScroll, TabMemory, TaskPanel } from "@repo/sdk/task-panel";
 import { isVariantDir, variantPathOf } from "@repo/sdk/variant-path";
 import { create } from "zustand";
 
+import { sameDocument } from "~/lib/document-name";
 import {
   cleared,
   type PanelSearch,
@@ -137,6 +138,7 @@ export function panelOf(memory: TaskPanel): PanelSearch {
 function sameTab(path: string, other: string): boolean {
   return (
     path === other ||
+    sameDocument(path, other) ||
     (isVariantDir(path) &&
       isVariantDir(other) &&
       variantPathOf(path)?.step === variantPathOf(other)?.step)

@@ -106,6 +106,22 @@ export function withAnchor(
   return { ...search, at: anchor ?? undefined };
 }
 
+export function withVersionGone(
+  search: PanelSearch,
+  { files, next }: { files: readonly string[]; next: string | null },
+): PanelSearch {
+  const gone = search.tabs?.find((tab) => files.includes(tab));
+  if (gone === undefined) return search;
+  if (next === null) return withoutTab(search, gone);
+  if (search.doc === gone) {
+    return withTabSwapped(search, { from: gone, to: next });
+  }
+  return {
+    ...search,
+    tabs: search.tabs?.map((tab) => (tab === gone ? next : tab)),
+  };
+}
+
 export function withTabSwapped(
   search: PanelSearch,
   { from, to }: { from: string; to: string },

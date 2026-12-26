@@ -6,7 +6,6 @@ import { isMissing } from "@repo/core/libs/fs/fs-errors";
 import {
   isTaskFolderName,
   VARIANTS_FOLDER,
-  variantDocumentsOf,
 } from "@repo/server-contract/document-path";
 
 export class TaskFolderNamesClient {
@@ -18,7 +17,7 @@ export class TaskFolderNamesClient {
     const nested = await Promise.all(
       labels.map(async (label) =>
         (await this.fileNames(join(variants, label)))
-          .map((name) => `${variantDocumentsOf(label)}/${name}`)
+          .map((name) => `${VARIANTS_FOLDER}/${label}/${name}`)
           .filter(isTaskFolderName),
       ),
     );

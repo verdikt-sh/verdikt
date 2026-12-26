@@ -2,7 +2,6 @@ import type { DocumentKind } from "@repo/sdk";
 import { variantPathOf } from "@repo/sdk/variant-path";
 import { FileDiff } from "lucide-react";
 
-import type { OfferedVariant } from "~/api/variant.queries";
 import { TabLink } from "~/components/app-shell/tab-link";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
@@ -17,10 +16,8 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { UnreadDot } from "~/components/unread-dot";
-import { VariantDot } from "~/components/variant-dot";
 import { TabMenu } from "~/features/reader/components/tabs/tab-menu";
 import { fileName } from "~/features/reader/lib/file-path";
-import { stepVariantsOf } from "~/features/reader/lib/variant-path";
 import { iconKindOf } from "~/lib/icon-kind";
 
 export type TabGestures = {
@@ -31,18 +28,13 @@ export type TabGestures = {
 type TabProps = TabGestures & {
   path: string;
   kind: DocumentKind | null;
-  variants: readonly OfferedVariant[];
   shown: boolean;
   lifted: boolean;
   unread: boolean;
   onPointerDown: (event: React.PointerEvent) => void;
 };
 
-function titleOf({
-  path,
-  kind,
-  variants,
-}: Pick<TabProps, "path" | "kind" | "variants">): {
+function titleOf({ path, kind }: Pick<TabProps, "path" | "kind">): {
   name: string;
   mark: React.ReactNode;
   hint: string;
@@ -55,20 +47,9 @@ function titleOf({
       hint: place.step,
     };
   }
-  const variant = stepVariantsOf(path, variants).find(
-    (one) => one.slug === place?.slug,
-  );
   return {
-    name:
-      place === null
-        ? fileName(path)
-        : `${fileName(place.file)} · ${variant?.label ?? place.slug}`,
-    mark:
-      variant === undefined ? (
-        <FileKindIcon kind={kind ?? iconKindOf(path)} tone="current" />
-      ) : (
-        <VariantDot colour={variant.colour} />
-      ),
+    name: fileName(path),
+    mark: <FileKindIcon kind={kind ?? iconKindOf(path)} tone="current" />,
     hint: path,
   };
 }
@@ -76,7 +57,6 @@ function titleOf({
 export function Tab({
   path,
   kind,
-  variants,
   shown,
   lifted,
   unread,
@@ -84,7 +64,7 @@ export function Tab({
   onClose,
   onOpenFullPage,
 }: TabProps) {
-  const { name, mark, hint } = titleOf({ path, kind, variants });
+  const { name, mark, hint } = titleOf({ path, kind });
   return (
     <TabMenu
       onOpenFullPage={() => {

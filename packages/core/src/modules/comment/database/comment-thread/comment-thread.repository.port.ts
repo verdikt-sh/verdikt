@@ -30,6 +30,13 @@ export interface TaskWriter extends CommentWriter {
   taskId: string;
 }
 
+export interface DocumentMove {
+  taskId: string;
+  from: string;
+  to: string;
+  at: Date;
+}
+
 export const COMMENT_THREAD_REPOSITORY = Symbol("COMMENT_THREAD_REPOSITORY");
 
 export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThreadAggregate> {
@@ -43,5 +50,6 @@ export interface CommentThreadRepositoryPort extends RepositoryPort<CommentThrea
   applyRemote(pulled: PulledCommentThreads): Promise<void>;
   forgetMemberTasks(taskIds: readonly string[]): Promise<void>;
   followTasks(tasks: readonly TaskWriter[]): Promise<void>;
+  moveDocument(move: DocumentMove): Promise<void>;
   leaveOrganisation(orgId: string, to: CommentWriter): Promise<void>;
 }

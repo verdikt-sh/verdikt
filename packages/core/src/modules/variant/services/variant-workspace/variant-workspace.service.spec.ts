@@ -1,10 +1,16 @@
+import { CommandBus } from "@nestjs/cqrs";
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { FlowRunStoppedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-stopped.event";
 import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
 import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type VariantPlace,
+} from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { writeCommentThread } from "@repo/core/test-utils/comment-testing";
 import {
   createFlowTask,
   FLOW_BED_ROOT,
@@ -18,6 +24,7 @@ import {
   VARIANT_TASK_ID as TASK_ID,
   variantDirOf,
   type VariantBed,
+  variantPlaceOf,
   variantStepRules as variantStep,
 } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,8 +50,8 @@ describe("VariantWorkspaceService", () => {
     await bed.module.close();
   });
 
-  function start(taskId?: string): Promise<void> {
-    return variants.start(taskId);
+  function start(...args: Parameters<VariantBed["start"]>): Promise<void> {
+    return variants.start(...args);
   }
 
   function play(...args: Parameters<VariantBed["play"]>): Promise<void> {
@@ -53,6 +60,19 @@ describe("VariantWorkspaceService", () => {
 
   function keep(...args: Parameters<VariantBed["keep"]>): Promise<void> {
     return variants.keep(...args);
+  }
+
+  function write(place: VariantPlace, text: string): void {
+    disk.put(`${worktree}/${variantDirOf(place)}/summary.md`, text);
+  }
+
+  async function commented(): Promise<string[]> {
+    const threads = await bed.module.get(CommentService).threadsOf(TASK_ID);
+    return threads.map(({ path }) => path);
+  }
+
+  function relative(path: string): string {
+    return path.slice(worktree.length + 1);
   }
 
   it("snapshots the start under a ref, and copies the task's documents and state paths beside it", async () => {
@@ -495,6 +515,104 @@ describe("VariantWorkspaceService", () => {
       expect(disk.pathsUnder(documents)).toEqual(["plan-2.md", "plan.md"]);
       expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
       expect(disk.read(`${documents}/plan-2.md`)).toBe("careful artifact\n");
+    });
+
+    describe("in a later run", () => {
+      const CAREFUL_2 = variantPlaceOf("careful", "r2");
+      const TERSE_2 = variantPlaceOf("terse", "r2");
+      const THREAD = "0190a3c2-7b1e-7c00-8000-000000000101";
+
+      async function firstRunKept(name: string): Promise<void> {
+        const dir = variantDirOf(CAREFUL);
+        disk.put(`${worktree}/${dir}/${name}`, "run 1, careful\n");
+        disk.put(`${documents}/${name}`, "run 1, careful\n");
+        vi.spyOn(
+          bed.module.get(FlowService),
+          "variantFolders",
+        ).mockResolvedValue([
+          { dir, kept: "kept", over: true },
+          { dir: variantDirOf(TERSE), kept: "not-kept", over: true },
+          { dir: variantDirOf(CAREFUL_2), kept: null, over: false },
+          { dir: variantDirOf(TERSE_2), kept: null, over: false },
+        ]);
+        await start(TASK_ID, [CAREFUL_2, TERSE_2]);
+      }
+
+      async function commentOn(path: string): Promise<void> {
+        await writeCommentThread(bed.module.get(CommandBus), {
+          threadId: THREAD,
+          taskId: TASK_ID,
+          path,
+          commentIds: ["0190a3c2-7b1e-7c00-8000-000000000102"],
+        });
+      }
+
+      it("sets the version kept before aside under the variant it came from, with its comments, and files the others under their run, once only when Keep runs again", async () => {
+        await firstRunKept("summary.md");
+        write(CAREFUL_2, "run 2, careful\n");
+        write(TERSE_2, "run 2, terse\n");
+        await play(TERSE_2, { file: "t.ts", text: "t\n", plan: "the plan\n" });
+        await commentOn(relative(`${documents}/summary.md`));
+
+        await keep(TERSE_2, { losers: [CAREFUL_2] });
+        kept.mockClear();
+        await keep(TERSE_2, { losers: [CAREFUL_2] });
+
+        expect(disk.pathsUnder(documents)).toEqual([
+          "plan.md",
+          "summary.md",
+          "variants/careful/summary.md",
+          "variants/careful@r2/summary.md",
+        ]);
+        expect(disk.read(`${documents}/summary.md`)).toBe("run 2, terse\n");
+        expect(disk.read(`${documents}/variants/careful/summary.md`)).toBe(
+          "run 1, careful\n",
+        );
+        await expect(commented()).resolves.toEqual([
+          relative(`${documents}/variants/careful/summary.md`),
+        ]);
+      });
+
+      it("keeps a document no variant wrote under a number", async () => {
+        await firstRunKept("summary.md");
+        write(TERSE_2, "run 2, terse\n");
+        await play(TERSE_2, { file: "t.ts", text: "t\n", plan: "the plan\n" });
+        disk.put(`${documents}/summary.md`, "judged\n");
+
+        await keep(TERSE_2, { losers: [CAREFUL_2] });
+
+        expect(disk.read(`${documents}/summary-2.md`)).toBe("judged\n");
+      });
+
+      it("gives the comments written on the kept variant to the document it becomes, one already there with the same text included", async () => {
+        await firstRunKept("summary.md");
+        write(TERSE_2, "run 1, careful\n");
+        await play(TERSE_2, { file: "t.ts", text: "t\n", plan: "the plan\n" });
+        await commentOn(`${variantDirOf(TERSE_2)}/summary.md`);
+
+        await keep(TERSE_2, { losers: [CAREFUL_2] });
+
+        await expect(commented()).resolves.toEqual([
+          relative(`${documents}/summary.md`),
+        ]);
+      });
+
+      it("gives the comments written on a variant not kept to the copy filed for it, and leaves them where they are under keep: none", async () => {
+        await firstRunKept("summary.md");
+        write(CAREFUL_2, "run 2, careful\n");
+        await play(TERSE_2, { file: "t.ts", text: "t\n", plan: "the plan\n" });
+        const written = `${variantDirOf(CAREFUL_2)}/summary.md`;
+        await commentOn(written);
+
+        await keep(TERSE_2, { losers: [CAREFUL_2], rule: "none" });
+        await expect(commented()).resolves.toEqual([written]);
+
+        kept.mockClear();
+        await keep(TERSE_2, { losers: [CAREFUL_2] });
+        await expect(commented()).resolves.toEqual([
+          relative(`${documents}/variants/careful@r2/summary.md`),
+        ]);
+      });
     });
 
     it("fails the keep, and says so, when a document cannot be written", async () => {

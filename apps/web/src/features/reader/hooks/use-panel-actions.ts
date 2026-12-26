@@ -12,6 +12,7 @@ import {
   withTabMoved,
   withTabNumbered,
   withTabSwapped,
+  withVersionGone,
   withView,
 } from "~/features/reader/lib/tab-moves";
 import { rememberClosedTab } from "~/features/reader/stores/closed-tabs";
@@ -24,6 +25,10 @@ export type PanelActions = {
   close: (path: string) => void;
   leaveOut: (path: string) => void;
   leaveOutAll: (paths: readonly string[]) => void;
+  leaveVersion: (version: {
+    files: readonly string[];
+    next: string | null;
+  }) => void;
   move: (path: string, index: number) => void;
   toggleFullPage: () => void;
   showFullPage: (path: string) => void;
@@ -68,6 +73,9 @@ export function usePanelActions(
     leaveOut,
     leaveOutAll: (paths) => {
       write((search) => withoutTabs(search, paths));
+    },
+    leaveVersion: (version) => {
+      write((search) => withVersionGone(search, version));
     },
     move: (path, index) => {
       write((search) => withTabMoved(search, { path, index }));

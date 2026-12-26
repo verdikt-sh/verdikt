@@ -1,4 +1,3 @@
-import type { DocumentKind } from "@repo/sdk";
 import { useDeferredValue, useState } from "react";
 
 import type { FileIconKind } from "~/components/ui/document-thumbnail";
@@ -10,15 +9,12 @@ import {
 } from "~/features/reader/lib/fuzzy-match";
 import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
+import { formatAge } from "~/lib/age";
+import { filesOf, type VersionedDocument } from "~/lib/document-versions";
 import { iconKindOf } from "~/lib/icon-kind";
 import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 
-export type TaskFile = {
-  path: string;
-  name: string;
-  kind: DocumentKind;
-  age: string;
-};
+export type TaskFile = { document: VersionedDocument; age: string };
 
 export type FileOption = {
   path: string;
@@ -27,6 +23,7 @@ export type FileOption = {
   age: string | null;
   icon: FileIconKind;
   target: PathTarget;
+  document: VersionedDocument | null;
 };
 
 type SearchedFiles = {
@@ -64,9 +61,10 @@ function worktreeSearch(
   files: readonly string[],
   documents: readonly TaskFile[],
 ): FileSearch {
-  const key = documents.map((document) => document.path).join("\n");
+  const versions = documents.flatMap(({ document }) => filesOf(document));
+  const key = versions.join("\n");
   if (indexed?.files === files && indexed.key === key) return indexed.search;
-  const excluded = new Set(documents.map((document) => document.path));
+  const excluded = new Set(versions);
   const search = createFileSearch(files.filter((path) => !excluded.has(path)));
   indexed = { files, key, search };
   return search;
@@ -76,24 +74,46 @@ function documentOptions(
   documents: readonly TaskFile[],
   query: string,
 ): FileOption[] {
-  const option = (document: TaskFile, positions: readonly number[]) => ({
-    path: document.path,
+  const option = (
+    { document, age }: TaskFile,
+    positions: readonly number[],
+  ) => ({
+    path: document.front.path,
     label: document.name,
     positions,
-    age: document.age,
-    icon: document.kind,
+    age,
+    icon: document.front.document.kind,
     target: "tab" as const,
+    document,
   });
   if (query === "") {
-    return documents.map((document) => option(document, NO_POSITIONS));
+    return documents.map((file) => option(file, NO_POSITIONS));
   }
   return documents
-    .flatMap((document) => {
-      const match = fuzzyMatch(query, document.name);
-      return match === null ? [] : [{ document, match }];
+    .flatMap((file) => {
+      const match = fuzzyMatch(query, file.document.name);
+      return match === null ? [] : [{ file, match }];
     })
     .toSorted((a, b) => b.match.score - a.match.score)
-    .map(({ document, match }) => option(document, match.positions));
+    .map(({ file, match }) => option(file, match.positions));
+}
+
+export function taskFilesOf(
+  documents: readonly VersionedDocument[],
+  readAt: Date,
+): TaskFile[] {
+  return documents.map((document) => ({
+    document,
+    age: formatAge(new Date(document.front.document.modifiedAt), readAt),
+  }));
+}
+
+export function isOpen(
+  { path, document }: FileOption,
+  openTabs: readonly string[],
+): boolean {
+  const files = document === null ? [path] : filesOf(document);
+  return openTabs.some((tab) => files.includes(tab));
 }
 
 export function optionId(listId: string, index: number): string {
@@ -132,6 +152,7 @@ export function useFileSearch({
     age: null,
     icon: iconKindOf(match.path),
     target: opensWhere(match.path),
+    document: null,
   }));
   const options = [...artifacts, ...worktree];
   const shown = Math.min(selected, Math.max(0, options.length - 1));

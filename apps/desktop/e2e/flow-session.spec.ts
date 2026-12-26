@@ -965,9 +965,10 @@ test("the variants checked at launch each run from the same start, the card show
         includeHidden: true,
       })
       .click();
-    await expect(taskDocumentList(page).getByRole("listitem")).toHaveText([
-      /task\.md/u,
-    ]);
+    await expect(taskDocumentRow(page, "summary.md")).toContainText(
+      "3 variants",
+    );
+    await expect(taskDocumentRow(page, "task.md")).toHaveCount(1);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
     await choiceCard(page).getByRole("button", { name: "Keep terse" }).click();
@@ -980,14 +981,9 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(stepArea(page)).not.toContainText("variant-careful.txt");
     await expect(stepArea(page)).not.toContainText("variant-quick.txt");
 
-    const summaries = taskDocumentRow(page, "summary.md");
-    await expect(summaries).toHaveCount(3);
-    for (const slug of ["careful", "quick"]) {
-      await expect(
-        summaries.filter({ hasText: `variants/${slug}` }),
-      ).toHaveCount(1);
-    }
-    await expect(summaries.filter({ hasNotText: "variants/" })).toHaveCount(1);
+    await expect(taskDocumentRow(page, "summary.md")).toHaveText(
+      /^summary\.mdRun 1 · terse3/u,
+    );
   });
 });
 

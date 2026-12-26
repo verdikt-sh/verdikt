@@ -1,6 +1,7 @@
 import type { Document } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
+import { ofOneVersion } from "~/__tests__/versioned-documents";
 import {
   columnsFor,
   toDocumentRows,
@@ -15,10 +16,13 @@ function document(name: string): Document {
     excerpt: "",
     modifiedAt: "2026-11-15T10:00:00.000Z",
     initialPrompt: false,
+    fingerprint: null,
   };
 }
 
-const FIVE = ["task.md", "a.md", "b.md", "c.md", "d.md"].map(document);
+const FIVE = ofOneVersion(
+  ["task.md", "a.md", "b.md", "c.md", "d.md"].map(document),
+);
 
 function shapeOf(rows: ReturnType<typeof toDocumentRows>) {
   return rows.map((row) =>
@@ -83,10 +87,10 @@ describe("toDocumentRows", () => {
 
   it("keys apart two documents of the same name in different folders", () => {
     const keys = toDocumentRows(
-      [
+      ofOneVersion([
         document("README.md"),
-        { ...document("README.md"), name: "README.md", path: "README.md" },
-      ],
+        { ...document("README.md"), path: "README.md" },
+      ]),
       { view: "list", columns: 1 },
     ).map((row) => row.key);
 
