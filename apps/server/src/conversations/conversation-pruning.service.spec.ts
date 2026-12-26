@@ -77,6 +77,10 @@ class FakeCopies {
     );
   }
 
+  public listBeingDeleted(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+
   public async whileEmpty(
     copyId: string,
     work: () => Promise<void>,

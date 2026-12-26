@@ -7,23 +7,35 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskActivityDomainService } from "@repo/core/modules/task-activity/domain/services/task-activity/task-activity.domain-service";
 import type {
   ActivityRun,
+  ActivityRunState,
   TaskActivity,
 } from "@repo/core/modules/task-activity/domain/task-activity/task-activity.types";
 
+function stateOf({
+  status,
+  stop,
+  paused,
+}: Pick<TaskRunView, "status" | "stop" | "paused">): ActivityRunState {
+  return {
+    status,
+    failedStop: stop?.kind === "failed",
+    paused: paused && stop?.kind !== "needs",
+  };
+}
+
 function runOf(view: TaskRunView): ActivityRun {
   return {
+    ...stateOf(view),
     flowName: view.flowName,
     personal: view.level === "personal",
-    status: view.status,
-    failedStop: view.stop?.kind === "failed",
-    paused: view.paused && view.stop?.kind !== "needs",
     currentSeq: view.currentSeq,
     stepIndex: view.stepIndex,
     stepCount: view.stepCount,
-    steps: view.steps.map(({ seq, stepId, round }) => ({
+    steps: view.steps.map(({ seq, stepId, round, sub }) => ({
       seq,
       stepId,
       round,
+      sub: sub === null ? null : stateOf(sub),
     })),
   };
 }

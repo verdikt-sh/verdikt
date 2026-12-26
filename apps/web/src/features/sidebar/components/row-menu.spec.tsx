@@ -14,7 +14,7 @@ import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { Input } from "~/components/ui/input";
 import { RowMenu } from "~/features/sidebar/components/row-menu";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
-import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { MoveRequest, MoveTarget } from "~/hooks/use-move-request";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 import { rowActions, type RowTarget } from "~/lib/row-actions";
@@ -77,7 +77,7 @@ const AT_SESSION: Aim = {
 type Spies = {
   onRun: RunRowAction<void>;
   onClose: () => void;
-  onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
+  onMoveToOrganisation: (request: MoveRequest) => void;
   onFlowEntry: (id: FlowEntryId) => void;
 };
 
@@ -415,7 +415,11 @@ it("offers to move a Personal task to the one organisation connected, before Arc
 
   fireEvent.click(screen.getByRole("menuitem", { name: "Move to Northwind" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(TASK, NORTHWIND);
+  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+    taskId: TASK.id,
+    target: NORTHWIND,
+    opener: null,
+  });
   await waitFor(() => {
     expect(onClose).toHaveBeenCalled();
   });
@@ -434,7 +438,27 @@ it("offers each organisation in a submenu when there are several", async () => {
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(TASK, CONTOSO);
+  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+    taskId: TASK.id,
+    target: CONTOSO,
+    opener: null,
+  });
+});
+
+it("hands over what had the focus before the menu, for the question to give it back", async () => {
+  const { onMoveToOrganisation, aimAt } = renderMenu(CLOSED);
+  const before = screen.getByRole("textbox", { name: "Terminal" });
+  before.focus();
+
+  aimAt({ ...AT_TASK, moveTargets: [NORTHWIND] });
+  await screen.findByRole("menu");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move to Northwind" }));
+
+  expect(onMoveToOrganisation).toHaveBeenCalledWith({
+    taskId: TASK.id,
+    target: NORTHWIND,
+    opener: before,
+  });
 });
 
 it("offers no move on a session row", async () => {

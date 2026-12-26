@@ -82,6 +82,7 @@ function toServerConnection(
       connection.incompatibility === null
         ? null
         : toServerIncompatibility(connection.incompatibility),
+    copiesConversations: connection.copiesConversations,
   };
 }
 

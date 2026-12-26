@@ -141,7 +141,19 @@ function notFoundLines(step: StepScriptRun): string[] {
   ];
 }
 
-export function stepScriptEnding(step: StepScriptRun): LogEnding | null {
+function reasonLines(step: StepScriptRun, reason: string | null): string[] {
+  const unsaid =
+    step.ending === "code" &&
+    step.exitCode === null &&
+    reason !== null &&
+    !step.log.lines.some(({ text }) => text.trim() === reason.trim());
+  return unsaid ? reason.split(/(?<=\.)\s+(?=[A-Z])/u) : [];
+}
+
+export function stepScriptEnding(
+  step: StepScriptRun,
+  reason: string | null = null,
+): LogEnding | null {
   const text = stepEndText(step);
   if (text === null) {
     return null;
@@ -149,6 +161,6 @@ export function stepScriptEnding(step: StepScriptRun): LogEnding | null {
   return {
     text,
     tone: step.status === "success" ? "muted" : "error",
-    details: notFoundLines(step),
+    details: [...reasonLines(step, reason), ...notFoundLines(step)],
   };
 }

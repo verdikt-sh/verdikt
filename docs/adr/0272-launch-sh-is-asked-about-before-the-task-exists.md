@@ -2,13 +2,13 @@
 status: accepted
 ---
 
-# 0267 — launch.sh is asked about before the task exists
+# 0272 — launch.sh is asked about before the task exists
 
 The trust question for `.verdikt/launch.sh` came once the task and its worktree existed, after the start question of the flow ([ADR-0205](0205-a-flow-start-asks-once-for-every-untrusted-script.md)). A user who refused was left with a task, and a flow that began with a script step showed a run that never started, since only the page of a session asked.
 
 **The start question covers `launch.sh`.** It is listed first, above the scripts of the flow, and a task without a flow gets the same question for that script alone. Nothing is created before the answer: Cancel leaves no task, no worktree and no branch. The host refuses to start a flow while `launch.sh` is not trusted, as it does for the other scripts. There is no way to start without `launch.sh`: a worktree that was not prepared fails later, for a reason that is harder to read.
 
-**The script is read at the commit the worktree starts from**: the start branch ([ADR-0265](0265-a-task-starts-from-the-branch-the-user-chose-for-its-repo.md)), else the base ref, else the commit the checkout is on. When a script of the question changed before the answer, the answer approves nothing for it and the question comes back with the new content. A task that exists has its worktree already, so its question stays where it was, and a `task: false` flow, which runs in the checkout, never runs `launch.sh`.
+**The script is read at the commit the worktree starts from**: the start branch ([ADR-0268](0268-a-task-starts-from-the-branch-the-user-chose-for-its-repo.md)), else the base ref, else the commit the checkout is on. When a script of the question changed before the answer, the answer approves nothing for it and the question comes back with the new content. A task that exists has its worktree already, so its question stays where it was, and a `task: false` flow, which runs in the checkout, never runs `launch.sh`.
 
 **The worktree has the last word.** `launch.sh` is still read there, and only bytes the user approved run ([ADR-0044](0044-trust-keeps-the-approved-bytes-and-the-shebang-picks-the-interpreter.md)). They can differ from the commit when a Git filter rewrites files at checkout, or when the branch moved in between. The page of the step or of the session then asks, whichever shows, so no step waits without saying why. A `launch.sh` that is not a regular UTF-8 file of at most 256 KiB at the commit is left out of the start question for the same reason. When Git cannot read the commit at all, the launch is refused, since nobody could tell whether there was something to ask. A repository without a commit has no script to read, so nothing is asked and its worktree says why it cannot start.
 

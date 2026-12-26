@@ -2,10 +2,12 @@ import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { DOCUMENT_FRAME_URL } from "@repo/sdk/electron-bridge";
 import type {
   AppLink,
+  KeyPress,
   ProblemReportAsk,
   QuitAnswer,
   QuitSubject,
   ShortcutFired,
+  ShortcutId,
   UpdateBlock,
 } from "@repo/sdk/electron-bridge";
 import {
@@ -30,6 +32,10 @@ export const hostPlatform = getDesktopBridge()?.platform ?? null;
 export const documentFrameUrl: string | null = hostAvailable
   ? DOCUMENT_FRAME_URL
   : null;
+
+export type AskedShortcut = ShortcutFired & { chosen?: true };
+
+const chosenListeners = new Set<(fired: AskedShortcut) => void>();
 
 const connection = connectElectronHost();
 
@@ -56,9 +62,30 @@ export function restartHost(): void {
 }
 
 export function onShortcut(
-  listener: (fired: ShortcutFired) => void,
+  listener: (fired: AskedShortcut) => void,
 ): () => void {
-  return connection.onShortcut(listener);
+  const stop = connection.onShortcut(listener);
+  chosenListeners.add(listener);
+  return () => {
+    stop();
+    chosenListeners.delete(listener);
+  };
+}
+
+export function chooseShortcut(id: ShortcutId): void {
+  for (const listener of chosenListeners) {
+    listener({ id, index: 0, chosen: true });
+  }
+}
+
+export function recordShortcut(recording: boolean): void {
+  connection.recordShortcut(recording);
+}
+
+export function onShortcutPress(
+  listener: (press: KeyPress | null) => void,
+): () => void {
+  return connection.onShortcutPress(listener);
 }
 
 export function onAppLink(listener: (link: AppLink) => void): () => void {

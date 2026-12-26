@@ -1,15 +1,30 @@
+import {
+  ChooseVersionCommand,
+  type VersionChoiceOutcome,
+} from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
+import {
+  type MergePutBack as MergePutBackAnswer,
+  PutBackMergeCommand,
+} from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
+import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
+import type { GetLeftConflictResponseDto } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.response.dto";
 import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
 import type { GetVariantChangesResponseDto } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.response.dto";
 import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query";
 import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query";
 import type { GetVariantFileDiffResponseDto } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.response.dto";
 import type {
+  ChooseVersionInput,
+  LeftConflictRead,
+  MergePutBack,
+  TaskMergeInput,
   VariantChangesRead,
   VariantCompareInput,
   VariantDirInput,
   VariantFileChange,
   VariantDiffRead,
   VariantFileDiffInput,
+  VersionChoice,
 } from "@repo/sdk/variant";
 import { variantDirIn, variantFileIn } from "@repo/sdk/variant-path";
 
@@ -87,4 +102,49 @@ export function toVariantDiff(
       text: line.text,
     })),
   };
+}
+
+export function toGetLeftConflictQuery(
+  input: TaskMergeInput,
+): GetLeftConflictQuery {
+  return new GetLeftConflictQuery({ taskId: input.taskId });
+}
+
+export function toLeftConflict(
+  conflict: GetLeftConflictResponseDto | null,
+): LeftConflictRead {
+  if (conflict === null) return null;
+  return { files: conflict.files, restorable: conflict.restorable };
+}
+
+export function toPutBackMergeCommand(
+  input: TaskMergeInput,
+): PutBackMergeCommand {
+  return new PutBackMergeCommand({ taskId: input.taskId });
+}
+
+export function toMergePutBack(answer: MergePutBackAnswer): MergePutBack {
+  return {
+    outcome: answer.outcome,
+    kept:
+      answer.kept === null
+        ? null
+        : { paths: answer.kept.paths, commit: answer.kept.commit },
+  };
+}
+
+export function toChooseVersionCommand(
+  input: ChooseVersionInput,
+): ChooseVersionCommand {
+  return new ChooseVersionCommand({
+    runId: input.runId,
+    seq: input.seq,
+    lane: input.lane,
+    path: input.path,
+    version: input.version,
+  });
+}
+
+export function toVersionChoice(outcome: VersionChoiceOutcome): VersionChoice {
+  return { outcome };
 }

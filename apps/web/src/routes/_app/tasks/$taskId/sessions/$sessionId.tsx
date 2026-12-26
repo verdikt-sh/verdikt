@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { worktreePresenceQuery } from "~/lib/host-queries";
+import { leftConflictQuery, worktreePresenceQuery } from "~/lib/host-queries";
 import { leavePutDownTask } from "~/lib/put-down-task";
 
 type SessionSearch = { phase?: number };
@@ -19,6 +19,9 @@ export const Route = createFileRoute("/_app/tasks/$taskId/sessions/$sessionId")(
     loader: ({ context, params }) => {
       void context.queryClient
         .query(worktreePresenceQuery(params.taskId))
+        .catch(() => null);
+      void context.queryClient
+        .query(leftConflictQuery(params.taskId))
         .catch(() => null);
     },
   },

@@ -19,6 +19,8 @@ import {
   QUIT_ANSWER_MESSAGE,
   QUIT_REQUEST_MESSAGE,
   SHORTCUT_MESSAGE,
+  SHORTCUT_PRESS_MESSAGE,
+  SHORTCUT_RECORDING_MESSAGE,
   TYPING_READY_MESSAGE,
   UPDATE_BLOCKED_MESSAGE,
   UPDATE_CHECK_MESSAGE,
@@ -715,6 +717,73 @@ describe("ElectronHostConnection shortcuts", () => {
       { id: "toggle-sidebar", index: 0 },
       createFakeWindow().window,
     );
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+function postPress(
+  fake: FakeWindow,
+  press: unknown,
+  source: Window = fake.window,
+): void {
+  const event = toMessageEvent({
+    source,
+    data: { type: SHORTCUT_PRESS_MESSAGE, press },
+    ports: [],
+  });
+  for (const listener of fake.listeners) {
+    listener(event);
+  }
+}
+
+describe("ElectronHostConnection shortcut recording", () => {
+  const PRESS = {
+    key: "k",
+    code: "KeyK",
+    meta: true,
+    alt: false,
+    shift: false,
+    ctrl: false,
+  };
+
+  it("asks the shell to record, then to stop", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+
+    connection.recordShortcut(true);
+    connection.recordShortcut(false);
+
+    expect(fake.posted.slice(-2)).toEqual([
+      { type: SHORTCUT_RECORDING_MESSAGE, recording: true },
+      { type: SHORTCUT_RECORDING_MESSAGE, recording: false },
+    ]);
+  });
+
+  it("passes each press, and the end of the recording, until the listener unsubscribes", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    const unsubscribe = connection.onShortcutPress(listener);
+
+    postPress(fake, PRESS);
+    postPress(fake, null);
+    unsubscribe();
+    postPress(fake, PRESS);
+
+    expect(listener.mock.calls).toEqual([[PRESS], [null]]);
+  });
+
+  it("refuses a malformed press and one from another source", () => {
+    const fake = createFakeWindow();
+    const connection = connect(fake);
+    const listener = vi.fn();
+    connection.onShortcutPress(listener);
+
+    postPress(fake, { ...PRESS, meta: "yes" });
+    postPress(fake, "k");
+    postPress(fake, undefined);
+    postPress(fake, PRESS, createFakeWindow().window);
 
     expect(listener).not.toHaveBeenCalled();
   });

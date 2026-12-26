@@ -42,6 +42,8 @@ export type ShippedPackage = {
   texts: LicenseText[];
 };
 
+export type Credit = { title: string; license: string; texts: LicenseText[] };
+
 export function packageDirsInSources(sources: readonly string[]): string[] {
   const dirs = new Set<string>();
   for (const source of sources) {
@@ -121,22 +123,27 @@ export function noticesProblems(
   return [...missing, ...orphans];
 }
 
-export function renderNotices(packages: readonly ShippedPackage[]): string {
+function sectionOf({ title, license, texts }: Credit): string {
+  return [
+    RULE,
+    title,
+    `License: ${license}`,
+    RULE,
+    ...texts.flatMap(({ file, text }) => [`--- ${file} ---`, text.trim()]),
+  ].join("\n\n");
+}
+
+export function renderNotices(
+  packages: readonly ShippedPackage[],
+  credits: readonly Credit[] = [],
+): string {
   const unique = new Map(
     packages.map((shipped) => [`${shipped.name}@${shipped.version}`, shipped]),
   );
-  const sections = [...unique.entries()]
+  const shipped = [...unique.entries()]
     .toSorted(([left], [right]) => (left < right ? -1 : 1))
-    .map(([id, { license, texts }]) =>
-      [
-        RULE,
-        id,
-        `License: ${license}`,
-        RULE,
-        ...texts.flatMap(({ file, text }) => [`--- ${file} ---`, text.trim()]),
-      ].join("\n\n"),
-    );
-  return `${sections.join("\n\n")}\n`;
+    .map(([title, { license, texts }]) => ({ title, license, texts }));
+  return `${[...shipped, ...credits].map(sectionOf).join("\n\n")}\n`;
 }
 
 function packageNamesImported(sources: readonly string[]): string[] {

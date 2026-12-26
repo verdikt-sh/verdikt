@@ -33,6 +33,7 @@ export const serverConnectionSchema = z.strictObject({
   }),
   link: serverLinkSchema,
   incompatibility: serverIncompatibilitySchema.nullable(),
+  copiesConversations: z.boolean().nullable(),
 });
 
 export const serverSchema = z.strictObject({

@@ -429,6 +429,8 @@ When a lane changed the same lines as the task or a lane merged before it, git w
     always: true # review every merge, clean or not
 ```
 
+Git writes no marker for some conflicts: one lane deletes a file another changes, both change an image, or both rename the same file. No agent decides those, you do. The step waits and says what each side did, such as `docs deleted logo.svg, design changed it`, and you click the version to keep, or **Delete the file**. When the lane also conflicts in a text, the agent resolves the text first; when it does not, no session opens. Once each file has its version, the merge goes on by itself, and the merge step says what was kept. If you change such a file yourself while the step waits, your first click replaces nothing: the step says the file changed and offers to keep it as it is. When git has no two versions to offer, you keep the files as they are, after you put them right by hand if needed, or leave the lane out.
+
 `resolve: always` alone is short for `always: true` with the default model and effort.
 
 An `own` step must be joined by exactly one later `choose:` or `merge: all` step, cannot say `max_parallel:` nor a `session:` of `reuse` or `fork`, and a flow keeps at most 6 lane worktrees at once, nested forks counted together; a flow that breaks one of these rules stays listed with its problem. Once the winner is kept, the parts are merged, or the run is over, the lane worktrees are removed; archiving the task removes them too.

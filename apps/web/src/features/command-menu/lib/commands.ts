@@ -9,6 +9,7 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { clearedShortcutsSource } from "~/features/command-menu/lib/cleared-shortcuts-source";
 import { flowsSource } from "~/features/command-menu/lib/flows-source";
 import { insightsSource } from "~/features/command-menu/lib/insights-source";
 import { pagesSource } from "~/features/command-menu/lib/pages-source";
@@ -128,6 +129,7 @@ const LISTINGS: readonly Listing[] = [
   listingOf(createSource),
   listingOf(actionsSource),
   listingOf(documentSource),
+  listingOf(clearedShortcutsSource),
   listingOf(switchSource),
   listingOf(reportSource),
 ];
@@ -212,6 +214,7 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     spaces: NO_SPACES,
     flow: null,
     flows: [],
+    keymap: null,
   };
 }
 

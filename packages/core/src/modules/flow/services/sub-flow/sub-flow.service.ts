@@ -314,6 +314,9 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       return;
     }
     const outputs = child.runs().lastOutputs();
+    if (child.endedPaused()) {
+      run.pause(this.clock.now());
+    }
     await this.ended(
       run,
       child.status === "success"

@@ -4,6 +4,7 @@ import { CoreDatabaseModule } from "@repo/core/modules/database/database.module"
 import { AccountsModule } from "~/accounts/accounts.module";
 import { BlobStoreModule } from "~/blob-store/blob-store.module";
 import { AppendConversationChunkCommandHandler } from "~/conversations/commands/append-conversation-chunk/append-conversation-chunk.command-handler";
+import { DeleteConversationCopiesCommandHandler } from "~/conversations/commands/delete-conversation-copies/delete-conversation-copies.command-handler";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationsService } from "~/conversations/conversations.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
@@ -24,6 +25,7 @@ import { StorageModule } from "~/storage/storage.module";
     StoredConversationsService,
     ChunkDomainService,
     AppendConversationChunkCommandHandler,
+    DeleteConversationCopiesCommandHandler,
   ],
   exports: [ConversationsService],
 })

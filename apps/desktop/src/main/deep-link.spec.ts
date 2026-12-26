@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDeepLink } from "./deep-link.js";
+import { appLinkOf, parseDeepLink } from "./deep-link.js";
 
 const SERVER = "https://verdikt.northwind.dev";
 
@@ -85,5 +85,28 @@ describe("parseDeepLink", () => {
     ["nothing", ""],
   ])("ignores %s", (_case, raw) => {
     expect(parseDeepLink(raw, "stable")).toBeNull();
+  });
+});
+
+describe("appLinkOf", () => {
+  it.each(["join", "reset"] as const)(
+    "gives the page a %s link with its server and token",
+    (kind) => {
+      expect(appLinkOf({ route: kind, server: SERVER, token: TOKEN })).toEqual({
+        kind,
+        server: SERVER,
+        token: TOKEN,
+      });
+    },
+  );
+
+  it("gives the page a document link, and nothing for a link that only opens the app", () => {
+    const doc = { server: SERVER, taskId: TASK_ID, path: "plan.md" };
+
+    expect(appLinkOf({ route: "doc", ...doc })).toEqual({
+      kind: "doc",
+      ...doc,
+    });
+    expect(appLinkOf({ route: "open" })).toBeNull();
   });
 });

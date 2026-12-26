@@ -22,6 +22,7 @@ export interface CopyHead extends CopyNames {
   chunks: number;
   prunedChunks: number;
   rawBytes: number;
+  isBeingDeleted: boolean;
 }
 
 export interface ChunkClaim extends CopyNames {
@@ -81,7 +82,7 @@ export class ChunkDomainService {
       }
       return this.fits(0, claim) ? "create" : "too-large";
     }
-    if (!this.sameNames(head, claim)) {
+    if (head.isBeingDeleted || !this.sameNames(head, claim)) {
       return "conflict";
     }
     if (claim.seq < head.prunedChunks) {

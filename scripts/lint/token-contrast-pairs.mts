@@ -33,6 +33,10 @@ const VARIANT_COLOURS = [
   "variant-6",
 ] as const;
 const CODE = "code";
+const ROW_SURFACES = [
+  { background: "sidebar-accent", on: "sidebar" },
+  { background: "accent", on: null },
+] as const;
 const DIFFS = ["diff-added", "diff-removed"] as const;
 const READER_SURFACES: readonly {
   background: string;
@@ -133,6 +137,12 @@ export const CROSS_PAIRS: readonly Pair[] = [
     on: null,
     target: TEXT,
   },
+  ...ROW_SURFACES.map(({ background, on }) => ({
+    foreground: "muted-foreground",
+    background,
+    on,
+    target: TEXT,
+  })),
   { foreground: "ring", background: "background", on: null, target: NON_TEXT },
   ...VARIANT_COLOURS.flatMap((foreground) =>
     ["background", "card", "popover"].map((background) => ({
