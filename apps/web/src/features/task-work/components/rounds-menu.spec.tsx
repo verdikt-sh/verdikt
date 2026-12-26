@@ -220,9 +220,11 @@ it("lists the runs of a script step, and opens the log of the run picked", async
 
   await openMenu(/^tests · round 2/u);
 
-  expect(screen.getByText("Runs of tests")).toBeInTheDocument();
-  expect(screen.getByRole("menuitemradio", { name: /^Run 2/u })).toBeChecked();
-  fireEvent.click(screen.getByRole("menuitemradio", { name: /^Run 1/u }));
+  expect(screen.getByText("Rounds of tests")).toBeInTheDocument();
+  expect(
+    screen.getByRole("menuitemradio", { name: /^Round 2/u }),
+  ).toBeChecked();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /^Round 1/u }));
 
   await vi.waitFor(() => {
     expect(pathname()).toBe(`/tasks/${TASK_ID}/runs/run-1/steps/0`);

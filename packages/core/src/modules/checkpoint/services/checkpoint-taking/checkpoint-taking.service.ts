@@ -57,6 +57,10 @@ export class CheckpointTakingService {
       : null;
   }
 
+  public now(workspace: CodeWorkspace): Promise<GitCheckpoint | null> {
+    return this.made(workspace, "the worktree is read");
+  }
+
   public async leave(
     workspace: CodeWorkspace,
     { taskId, left }: LeavingRequest,

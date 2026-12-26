@@ -1,5 +1,4 @@
 import type { FlowRun } from "@repo/sdk";
-import { Ellipsis } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { useRunPausing } from "~/api/flow.mutations";
@@ -8,23 +7,15 @@ import {
   RunAgainItems,
 } from "~/components/app-shell/run-again-menu";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
+import { EllipsisMenu } from "~/components/ellipsis-menu";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
-import { Button } from "~/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { usePauseFlow } from "~/hooks/use-pause-flow";
 import { useRestartFrom } from "~/hooks/use-restart-from";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
@@ -75,84 +66,66 @@ export function FlowRunMenu({
   const over = againOffered(run);
   return (
     <>
-      <DropdownMenu modal={false}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label="Flow actions"
-              >
-                <Ellipsis aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Flow actions</TooltipContent>
-        </Tooltip>
-        <DropdownMenuContent align="end" className="w-auto max-w-80 min-w-68">
-          {entries}
-          {entries !== undefined &&
-          (stopOffered(run) || played.length > 0 || over) ? (
-            <DropdownMenuSeparator />
-          ) : null}
-          {resumable === null && pauseOffered(run) ? (
-            <DropdownMenuItem
-              onSelect={() => {
-                pause(run.runId);
-              }}
-            >
-              Pause flow
-            </DropdownMenuItem>
-          ) : null}
-          {resumable !== null && !pausing ? (
-            <DropdownMenuItem
-              onSelect={() => {
-                resumeFlow.resume(resumable);
-              }}
-            >
-              Resume flow
-            </DropdownMenuItem>
-          ) : null}
-          {played.length > 0 ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                Restart from step…
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {played.map(({ flow: from, index, step }) => (
-                  <DropdownMenuItem
-                    key={index}
-                    onSelect={() => {
-                      setRestart({ flow: from, index });
-                    }}
-                  >
-                    {formatCount(index + 1)}. {stepName(step)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : null}
-          {over ? (
-            <RunAgainItems
-              runId={run.runId}
-              onPick={(kind) => {
-                setAgain(kind);
-              }}
-            />
-          ) : null}
-          {stopOffered(run) ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => {
-                setStopping(true);
-              }}
-            >
-              Stop flow…
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <EllipsisMenu label="Flow actions" wide>
+        {entries}
+        {entries !== undefined &&
+        (stopOffered(run) || played.length > 0 || over) ? (
+          <DropdownMenuSeparator />
+        ) : null}
+        {resumable === null && pauseOffered(run) ? (
+          <DropdownMenuItem
+            onSelect={() => {
+              pause(run.runId);
+            }}
+          >
+            Pause flow
+          </DropdownMenuItem>
+        ) : null}
+        {resumable !== null && !pausing ? (
+          <DropdownMenuItem
+            onSelect={() => {
+              resumeFlow.resume(resumable);
+            }}
+          >
+            Resume flow
+          </DropdownMenuItem>
+        ) : null}
+        {played.length > 0 ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Restart from step…</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {played.map(({ flow: from, index, step }) => (
+                <DropdownMenuItem
+                  key={index}
+                  onSelect={() => {
+                    setRestart({ flow: from, index });
+                  }}
+                >
+                  {formatCount(index + 1)}. {stepName(step)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
+        {over ? (
+          <RunAgainItems
+            runId={run.runId}
+            onPick={(kind) => {
+              setAgain(kind);
+            }}
+          />
+        ) : null}
+        {stopOffered(run) ? (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              setStopping(true);
+            }}
+          >
+            Stop flow…
+          </DropdownMenuItem>
+        ) : null}
+      </EllipsisMenu>
       {restart === null ? null : (
         <RestartRunDialog
           flow={flow ?? restart.flow}

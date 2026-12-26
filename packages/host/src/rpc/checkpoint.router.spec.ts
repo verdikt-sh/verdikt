@@ -11,6 +11,8 @@ import { ReadPutBackCommand } from "@repo/core/modules/checkpoint/commands/read-
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-code-file/get-run-code-file.query";
+import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -30,6 +32,8 @@ const SILENT_KEYCHAIN = {
 };
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
+const FROM = "a".repeat(40);
+const TO = "b".repeat(40);
 let app: INestApplicationContext;
 let channel: MessageChannel;
 let client: ContractRouterClient<HostContract>;
@@ -95,6 +99,81 @@ describe("the files of a worktree put back at launch", () => {
     ).resolves.toEqual({ seen: true });
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       new ReadPutBackCommand({ taskId: TASK }),
+    );
+  });
+});
+
+describe("the code of the runs of a task", () => {
+  it("answers nothing for a task without a worktree", async () => {
+    await expect(
+      client.checkpoint.runCodes({ taskId: TASK }),
+    ).resolves.toBeNull();
+    await expect(
+      client.checkpoint.runCodeCounts({ taskId: TASK }),
+    ).resolves.toEqual({
+      runs: [],
+    });
+    await expect(
+      client.checkpoint.runCode({
+        taskId: TASK,
+        runId: "run-1",
+        against: null,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      client.checkpoint.runCodeFile({
+        taskId: TASK,
+        from: FROM,
+        to: TO,
+        path: "a",
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("answers the files of a run, lettered A, M or D, and its documents", async () => {
+    const report = { name: "report.md", path: "t/report.md", onDisk: null };
+    const execute = vi.spyOn(app.get(QueryBus), "execute").mockResolvedValue({
+      from: FROM,
+      to: TO,
+      files: [
+        {
+          path: "a.ts",
+          change: "deleted",
+          added: 0,
+          removed: 2,
+          committed: false,
+        },
+      ],
+      documents: [report],
+    });
+    const asked = { taskId: TASK, runId: "run-2", against: "run-1" };
+
+    await expect(client.checkpoint.runCode(asked)).resolves.toEqual({
+      from: FROM,
+      to: TO,
+      files: [
+        { path: "a.ts", change: "D", added: 0, removed: 2, committed: false },
+      ],
+      documents: [report],
+    });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(new GetRunCodeQuery(asked));
+  });
+
+  it("reads a file between two commits only, never at a name git would resolve", async () => {
+    const execute = vi
+      .spyOn(app.get(QueryBus), "execute")
+      .mockResolvedValue({ kind: "large", diff: null });
+    const asked = { taskId: TASK, from: FROM, to: TO, path: "a.ts" };
+
+    await expect(client.checkpoint.runCodeFile(asked)).resolves.toEqual({
+      kind: "large",
+      diff: null,
+    });
+    await expect(
+      client.checkpoint.runCodeFile({ ...asked, to: "--output=x" }),
+    ).rejects.toThrow("Input validation failed");
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      new GetRunCodeFileQuery(asked),
     );
   });
 });

@@ -106,9 +106,9 @@ export function FlowNodePanel({
       </div>
       <OutputsSection outputs={outputs} />
       <p className="border-t px-3 py-2 text-detail-muted">
-        {`${log ? "Runs" : "Sessions"} · ${formatCount(line.stepRuns.length)}`}
+        {`${log ? "Rounds" : "Sessions"} · ${formatCount(line.stepRuns.length)}`}
       </p>
-      <ul aria-label={log ? "Runs" : "Sessions"}>
+      <ul aria-label={log ? "Rounds" : "Sessions"}>
         {line.stepRuns.map((stepRun) => (
           <RunRow
             key={stepRun.key}

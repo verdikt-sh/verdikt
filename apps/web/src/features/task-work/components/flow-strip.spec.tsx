@@ -1591,7 +1591,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
 
   const card = await screen.findByRole("group", { name: "Choose a variant" });
   expect(card).toHaveTextContent("Which one ships?");
-  expect(card).toHaveTextContent("Step pick of /ship, run 1");
+  expect(card).toHaveTextContent("Step pick of /ship");
   const rows = within(card).getAllByRole("radio");
   expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
     "careful",

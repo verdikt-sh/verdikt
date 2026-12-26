@@ -182,4 +182,13 @@ describe("ScriptDiffDomainService", () => {
       { seed: 1, numRuns: 300 },
     );
   });
+
+  it("compares files of hundreds of thousands of lines", () => {
+    const after = numbered("new", 300_000);
+
+    const diff = diffs.between("", after.join("\n"));
+
+    expect(diff.added).toBe(300_000);
+    expect(diff.lines).toHaveLength(300_000);
+  });
 });

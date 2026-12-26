@@ -36,6 +36,10 @@ export interface VariantPath extends VariantDir {
   file: string | null;
 }
 
+export function runNumberOf(key: string): number {
+  return Number.parseInt(key.slice(1), 10) || 1;
+}
+
 export function variantStepDirOf({ key, folder }: VariantStepDir): string {
   return `${VARIANT_RUNS_FOLDER}/${key}/${folder}`;
 }

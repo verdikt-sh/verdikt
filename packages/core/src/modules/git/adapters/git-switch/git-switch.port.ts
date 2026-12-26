@@ -66,6 +66,7 @@ export interface GitObstacle {
 export interface GitListedRef {
   ref: string;
   commit: string;
+  parent: string | null;
   at: Date;
 }
 

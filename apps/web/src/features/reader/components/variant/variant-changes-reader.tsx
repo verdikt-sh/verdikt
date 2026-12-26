@@ -1,4 +1,4 @@
-import type { VariantChangedFile, VariantChanges } from "@repo/sdk/variant";
+import type { VariantChanges } from "@repo/sdk/variant";
 import { variantPathOf, withVariant } from "@repo/sdk/variant-path";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -9,12 +9,12 @@ import {
   useVariantStep,
 } from "~/api/variant.queries";
 import { ChangeCounts } from "~/components/change-counts";
+import { ChangedFileList } from "~/components/changed-file-list";
+import { FileDiff } from "~/components/file-diff";
 import { Button } from "~/components/ui/button";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
 import { VariantDot } from "~/components/variant-dot";
-import { VirtualList } from "~/components/virtual-list";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
-import { VariantFileDiff } from "~/features/reader/components/variant/variant-file-diff";
 import {
   type StepVariant,
   stepVariantsOf,
@@ -30,8 +30,6 @@ type VariantChangesReaderProps = {
   path: string;
   onSwap: (from: string, to: string) => void;
 };
-
-const FILE_ROW_HEIGHT = 28;
 
 function chipOf(variant: StepVariant): string {
   return variant.rank === null
@@ -140,50 +138,6 @@ function ArtifactList({
   );
 }
 
-function fileKey(file: VariantChangedFile): string {
-  return file.path;
-}
-
-function fileRowHeight(): number {
-  return FILE_ROW_HEIGHT;
-}
-
-function ChangedFileRow({
-  file,
-  selected,
-  onSelect,
-  onFocus,
-}: {
-  file: VariantChangedFile;
-  selected: boolean;
-  onSelect: () => void;
-  onFocus: () => void;
-}) {
-  return (
-    <Button
-      variant="file-band"
-      size="file-band"
-      aria-pressed={selected}
-      onClick={onSelect}
-      onFocus={onFocus}
-    >
-      <span className="w-3 shrink-0 font-mono text-detail-muted">
-        {file.change}
-      </span>
-      <span className="truncate font-mono">{file.path}</span>
-      {file.added === null || file.removed === null ? (
-        <span className="ml-auto shrink-0 text-detail-muted">binary</span>
-      ) : (
-        <ChangeCounts
-          added={file.added}
-          removed={file.removed}
-          className="ml-auto"
-        />
-      )}
-    </Button>
-  );
-}
-
 function ShownFile({
   path,
   at,
@@ -243,7 +197,6 @@ function ChangedFiles({
   scrollParent: HTMLElement | null;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const [focused, setFocused] = useState<string | null>(null);
   const found = changes.files.findIndex((file) => file.path === picked);
   const at = found === -1 ? 0 : found;
   const selected = changes.files[at] ?? null;
@@ -258,34 +211,18 @@ function ChangedFiles({
           {"since the start · "}
           <ChangeCounts added={changes.added} removed={changes.removed} />
         </SectionHeading>
-        <VirtualList
+        <ChangedFileList
+          files={changes.files}
+          selected={selected.path}
           scrollParent={scrollParent}
-          rows={changes.files}
-          rowKey={fileKey}
-          rowHeight={fileRowHeight}
-          keepMounted={
-            focused === null ? [selected.path] : [selected.path, focused]
-          }
-          keepVisible={null}
-          renderRow={(file) => (
-            <ChangedFileRow
-              file={file}
-              selected={file === selected}
-              onSelect={() => {
-                setPicked(file.path);
-              }}
-              onFocus={() => {
-                setFocused(file.path);
-              }}
-            />
-          )}
+          onSelect={setPicked}
         />
       </section>
       <div className="flex min-h-0 flex-1 flex-col px-4">
-        <VariantFileDiff
+        <FileDiff
           path={selected.path}
           diff={diff.data}
-          binary={selected.added === null}
+          unshown={selected.added === null ? "binary" : null}
           heading={
             <ShownFile
               path={selected.path}
