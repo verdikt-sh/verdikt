@@ -284,6 +284,13 @@ export function uncommittedQuery(taskId: string) {
   });
 }
 
+export function moveToPersonalFactsQuery(taskId: string | null) {
+  return orpc.task.moveToPersonalFacts.queryOptions({
+    input: taskId === null ? skipToken : { taskId },
+    staleTime: 0,
+  });
+}
+
 export function openCommentCountsQuery(taskId: string) {
   return orpc.comment.countOpen.queryOptions({ input: { taskId } });
 }

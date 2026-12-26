@@ -1,6 +1,7 @@
 import { Check, CloudUpload, Link2Off } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
+import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
@@ -22,29 +23,18 @@ type DisconnectDialogProps = {
   onConfirm: () => void;
 };
 
-const ICON = "mt-0.5 size-3.5 shrink-0";
-
-const POINTS: { icon: ReactNode; text: string }[] = [
+const POINTS: readonly DialogPoint[] = [
   {
-    icon: <Check aria-hidden="true" className={`${ICON} text-success`} />,
+    icon: Check,
+    tone: "success",
     text: "Your tasks, documents and comments stay on this device, and you keep working.",
   },
   {
-    icon: (
-      <Link2Off
-        aria-hidden="true"
-        className={`${ICON} text-muted-foreground`}
-      />
-    ),
+    icon: Link2Off,
     text: "Board and Copy link are hidden until you connect again.",
   },
   {
-    icon: (
-      <CloudUpload
-        aria-hidden="true"
-        className={`${ICON} text-muted-foreground`}
-      />
-    ),
+    icon: CloudUpload,
     text: "Nothing new goes to the server. What is already there stays visible to the organization.",
   },
 ];
@@ -89,14 +79,7 @@ export function DisconnectDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <ul className="flex flex-col gap-2 text-body">
-            {POINTS.map(({ icon, text }) => (
-              <li key={text} className="flex items-start gap-2.5">
-                {icon}
-                <span>{text}</span>
-              </li>
-            ))}
-          </ul>
+          <DialogPoints points={POINTS} />
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>

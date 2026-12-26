@@ -46,11 +46,11 @@ import { WorktreeMissing } from "~/features/task-view/components/worktree-missin
 import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
 import { useFlowEntries } from "~/hooks/use-flow-entries";
-import { useMoveToOrganisation } from "~/hooks/use-move-to-organisation";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useTaskMoves } from "~/hooks/use-task-moves";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
 import { copyBranch } from "~/lib/copy-branch";
@@ -125,7 +125,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
-  const moves = useMoveToOrganisation();
+  const moves = useTaskMoves();
   const [renaming, setRenaming] = useState(renameAsked);
   const [askSeen, setAskSeen] = useState(renameAsked);
   if (askSeen !== renameAsked) {
@@ -185,7 +185,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             archiveRequest.open(task);
           }}
           moveTargets={moves.targetsOf(task)}
-          onMoveToOrganisation={(target, opener) => {
+          onMove={(target, opener) => {
             moves.ask({ taskId: task.id, target, opener });
           }}
           flowEntries={flowEntries.entries}

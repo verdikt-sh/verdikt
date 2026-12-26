@@ -36,6 +36,43 @@ export class CommentCountService {
     return counts;
   }
 
+  public async hasMemberComments(taskId: string): Promise<boolean> {
+    const theirThread = await this.db
+      .selectFrom("member_comment_thread")
+      .innerJoin(
+        "comment_outbox_target",
+        "comment_outbox_target.org_id",
+        "member_comment_thread.org_id",
+      )
+      .select("member_comment_thread.id")
+      .where("member_comment_thread.task_id", "=", taskId)
+      .where((eb) => eb.not(this.emptied("member_comment_thread.id")))
+      .limit(1)
+      .executeTakeFirst();
+    if (theirThread !== undefined) {
+      return true;
+    }
+    const theirReply = await this.db
+      .selectFrom("comment_thread")
+      .innerJoin(
+        "member_comment",
+        "member_comment.thread_id",
+        "comment_thread.id",
+      )
+      .innerJoin(
+        "comment_outbox_target",
+        "comment_outbox_target.org_id",
+        "member_comment.org_id",
+      )
+      .select("member_comment.id")
+      .where("comment_thread.task_id", "=", taskId)
+      .where("comment_thread.deleted_at", "is", null)
+      .where("member_comment.deleted_at", "is", null)
+      .limit(1)
+      .executeTakeFirst();
+    return theirReply !== undefined;
+  }
+
   public async taskOfThread(threadId: string): Promise<string | null> {
     const mine = await this.db
       .selectFrom("comment_thread")

@@ -1,15 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 import {
   type ElectronApplication,
@@ -31,7 +23,6 @@ import { sendKeys, shortcut } from "./key-events.js";
 import { withApp } from "./launch-app.js";
 import {
   chooseRepository,
-  launchOnMemberTask,
   memberTaskLink,
   newStandaloneSession,
   openMemberTask,
@@ -43,12 +34,22 @@ import {
   submitSession,
 } from "./new-task-screen.js";
 import {
-  commentComposer,
+  commentOnPassage,
+  connectAs,
+  copiesIn,
+  documentLink,
+  filesUnder,
+  lockedFolderOf,
+  pickUp,
+  sharedOf,
+  taskView,
+  threadsOn,
+  worktreeIn,
+} from "./picked-up-task-screen.js";
+import {
   commentThread,
   openFiles,
   reader,
-  selectionBubble,
-  selectPassage,
   tab,
   taskDocumentList,
   taskDocumentRow,
@@ -56,7 +57,6 @@ import {
   writeTaskDocument,
 } from "./reader-screen.js";
 import {
-  connectTo,
   type RealServer,
   useRealPostgres,
   withRealServer,
@@ -66,7 +66,6 @@ import {
   comeToTheFront,
   commandMenu,
   openApp,
-  openOrganization,
 } from "./server-screen.js";
 import {
   openSessionView,
@@ -76,13 +75,7 @@ import {
 } from "./session-screen.js";
 import { markUnreadItem, showTaskView } from "./session-status-screen.js";
 import { sidebarTaskRow } from "./sidebar-screen.js";
-import {
-  leaveSettings,
-  memberOf,
-  OWNER,
-  rowsOf,
-  syncStatus,
-} from "./sync-screen.js";
+import { memberOf, OWNER, rowsOf } from "./sync-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const MEMBER = { email: "sam@northwind.dev", password: "member-password-1" };
@@ -133,65 +126,6 @@ function cloneOfOrigin(name: string): string {
   return repo;
 }
 
-async function connectAs(
-  app: ElectronApplication,
-  page: Page,
-  server: RealServer,
-  account: { email: string; password: string },
-): Promise<void> {
-  await openOrganization(app, page);
-  await connectTo(page, server, account);
-  await leaveSettings(page);
-  await expect(syncStatus(page)).toHaveText("Synced");
-}
-
-function byName(left: string, right: string): number {
-  return left.localeCompare(right);
-}
-
-async function sharedOf(
-  server: RealServer,
-  taskId: string,
-  names: readonly string[],
-): Promise<void> {
-  await expect
-    .poll(async () =>
-      rowsOf(await server.dump(), "document")
-        .filter((row) => row.task_id === taskId)
-        .map((row) => String(row.path).split("/").at(-1))
-        .filter(
-          (name): name is string => name !== undefined && names.includes(name),
-        )
-        .toSorted(byName),
-    )
-    .toEqual(names.toSorted(byName));
-}
-
-function filesUnder(folder: string): string[] {
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder, { recursive: true, encoding: "utf8" })
-    .filter((path) => statSync(join(folder, path)).isFile())
-    .toSorted(byName);
-}
-
-function lockedFolderOf(worktree: string, taskFolder: string): string {
-  return join(worktree, ".verdikt", "tasks", basename(taskFolder));
-}
-
-function copiesIn(
-  worktree: string,
-  taskFolder: string,
-): Record<string, string> {
-  const root = lockedFolderOf(worktree, taskFolder);
-  const copies: Record<string, string> = {};
-  for (const path of filesUnder(root)) {
-    if (path === ".gitignore") continue;
-    const name = path.split("/").at(-1) ?? path;
-    copies[name] = readFileSync(join(root, path), "utf8");
-  }
-  return copies;
-}
-
 function modesIn(worktree: string, taskFolder: string): number[] {
   const root = lockedFolderOf(worktree, taskFolder);
   return filesUnder(root)
@@ -220,17 +154,6 @@ function taskRow(page: Page, title: string): Locator {
     .getByRole("treeitem", { level: 1, name: title, exact: true });
 }
 
-async function worktreeIn(repo: string, taskId: string): Promise<string> {
-  let worktree = "";
-  await expect
-    .poll(() => {
-      worktree = worktreeOnceAdded(repo, taskId);
-      return worktree;
-    })
-    .not.toBe("");
-  return worktree;
-}
-
 async function expectOwnTaskUntouched(page: Page): Promise<void> {
   await showTaskView(page, TITLE);
   await expect(page.getByText("Teammates' tasks", { exact: true })).toHaveCount(
@@ -238,20 +161,8 @@ async function expectOwnTaskUntouched(page: Page): Promise<void> {
   );
 }
 
-function taskView(page: Page): Locator {
-  return page.getByRole("main", { name: "Task", exact: true });
-}
-
 function turnButton(page: Page, name: "Turn off" | "Turn on"): Locator {
   return taskView(page).getByRole("button", { name, exact: true });
-}
-
-function documentLink(scope: Locator, name: string): Locator {
-  return scope
-    .getByRole("list", { name: "Documents" })
-    .getByRole("listitem")
-    .filter({ has: scope.page().getByText(name, { exact: true }) })
-    .getByRole("link");
 }
 
 async function expectDocuments(
@@ -281,60 +192,6 @@ function menuItem(page: Page, name: string): Locator {
 async function closeMenu(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(rowMenu(page)).toBeHidden();
-}
-
-async function pickUp(
-  page: Page,
-  {
-    repo,
-    taskId,
-    title,
-  }: { repo: string | null; taskId: string; title: string },
-): Promise<void> {
-  await launchOnMemberTask(page, {
-    repo,
-    taskId,
-    title,
-    prompt: SESSION_PROMPT,
-  });
-  await showTaskView(page, title);
-  await expect(page).toHaveURL(
-    new RegExp(`app/tasks/${taskId}(?:\\?.*)?$`, "u"),
-  );
-}
-
-async function commentOnPassage(
-  page: Page,
-  {
-    name,
-    from,
-    to,
-    body,
-  }: { name: string; from: string; to: string; body: string },
-): Promise<void> {
-  await selectPassage(page, { scope: reader(page, name), from, to });
-  await selectionBubble(page).click();
-  const composer = commentComposer(page);
-  await expect(
-    composer.getByRole("textbox", { name: "Comment" }),
-  ).toBeFocused();
-  await page.keyboard.type(body);
-  await page.keyboard.press("ControlOrMeta+Enter");
-  await expect(composer).toBeHidden();
-}
-
-async function threadsOn(
-  server: RealServer,
-  taskId: string,
-  count: number,
-): Promise<void> {
-  await expect
-    .poll(async () =>
-      rowsOf(await server.dump(), "comment_thread").filter(
-        ({ task_id }) => task_id === taskId,
-      ),
-    )
-    .toHaveLength(count);
 }
 
 async function expectShownDocument(
@@ -406,7 +263,12 @@ test("on a real server, a member task picked up keeps its id, gets read-only cop
           await connectAs(me, page, server, OWNER);
           const { repo } = await createTask(me, page, MY_TITLE);
 
-          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await pickUp(page, {
+            repo,
+            taskId: shared.taskId,
+            title: TITLE,
+            prompt: SESSION_PROMPT,
+          });
           await expect(taskRow(page, TITLE)).toBeVisible();
           await expect(
             page
@@ -576,6 +438,7 @@ test("on a real server, a member task I picked up lists their documents and none
             repo: mine.repo,
             taskId: shared.taskId,
             title: TITLE,
+            prompt: SESSION_PROMPT,
           });
           await expectNoTabs(page);
           const worktree = await worktreeIn(mine.repo, shared.taskId);
@@ -713,7 +576,12 @@ test("on a real server, a session of a task I picked up lists their documents re
           await connectAs(me, page, server, OWNER);
           const { repo } = await createTask(me, page, MY_TITLE);
 
-          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await pickUp(page, {
+            repo,
+            taskId: shared.taskId,
+            title: TITLE,
+            prompt: SESSION_PROMPT,
+          });
           await expectNoTabs(page);
           const worktree = await worktreeIn(repo, shared.taskId);
           await sessionRow(page, SESSION_PROMPT).click();
@@ -774,7 +642,12 @@ test("on a real server, a picked-up task turns off and on from its page and its 
           await connectAs(me, page, server, OWNER);
           const { repo } = await createTask(me, page, MY_TITLE);
 
-          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await pickUp(page, {
+            repo,
+            taskId: shared.taskId,
+            title: TITLE,
+            prompt: SESSION_PROMPT,
+          });
           const worktree = await worktreeIn(repo, shared.taskId);
           await expect
             .poll(() => copiesIn(worktree, shared.taskFolder))
@@ -840,6 +713,7 @@ test("on a real server, a picked-up task turns off and on from its page and its 
             repo: null,
             taskId: shared.taskId,
             title: TITLE,
+            prompt: SESSION_PROMPT,
           });
           await expect(row).toBeVisible();
           await expect(sessionRow(page, /^Read their plan/u)).toHaveCount(2);
@@ -891,7 +765,12 @@ test("on a real server, a picked-up task its member archives shows archived, kee
           await connectAs(me, page, server, OWNER);
           const { repo } = await createTask(me, page, MY_TITLE);
 
-          await pickUp(page, { repo, taskId: shared.taskId, title: TITLE });
+          await pickUp(page, {
+            repo,
+            taskId: shared.taskId,
+            title: TITLE,
+            prompt: SESSION_PROMPT,
+          });
           await worktreeIn(repo, shared.taskId);
           await sessionRow(page, SESSION_PROMPT).click();
           await expectTerminalText(page, "fake claude");

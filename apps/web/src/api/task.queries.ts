@@ -3,7 +3,11 @@ import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { orpc } from "~/lib/host";
-import { taskListQuery, uncommittedQuery } from "~/lib/host-queries";
+import {
+  moveToPersonalFactsQuery,
+  taskListQuery,
+  uncommittedQuery,
+} from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
 
 const REREAD_MS = 1000;
@@ -50,6 +54,14 @@ export function useTaskListRereadWhile(waiting: boolean): void {
       clearInterval(timer);
     };
   }, [waiting, queryClient]);
+}
+
+export function useMembersCommented(taskId: string | null): boolean | null {
+  const { data, failureCount } = useQuery(moveToPersonalFactsQuery(taskId));
+  if (data === undefined) {
+    return failureCount === 0 ? false : null;
+  }
+  return data.membersCommented;
 }
 
 export function useUncommitted(

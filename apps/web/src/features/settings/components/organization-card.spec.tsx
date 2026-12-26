@@ -17,6 +17,7 @@ const CONNECTION: ServerConnection = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: true,
+  deletesConversations: true,
 };
 
 const SYNCED: OrganizationSync = {

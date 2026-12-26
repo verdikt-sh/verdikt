@@ -195,6 +195,23 @@ it("says where a task moved, with an action that opens it there", () => {
   });
 });
 
+it("says a task moved to Personal, and that the team still sees it while the server has not heard of it", () => {
+  expect(PAGE_MESSAGES["TASK.MOVED_TO_PERSONAL"]).toEqual({
+    text: "Moved to Personal",
+    action: "Open",
+  });
+  expect(PAGE_MESSAGES["TASK.MOVED_OUT_OF_REACH"]).toEqual({
+    text: "Moved to Personal",
+    detail: "Your team still sees it until the server can be reached.",
+    action: "Open",
+  });
+  expect(PAGE_MESSAGES["TASK.MOVED_WHILE_PAUSED"]).toEqual({
+    text: "Moved to Personal",
+    detail: "Your team still sees it until sharing resumes.",
+    action: "Open",
+  });
+});
+
 it("says Disconnect brought the tasks back to Personal", () => {
   expect(PAGE_MESSAGES["SYNC.DISCONNECTED"]).toEqual({
     text: "Disconnected",

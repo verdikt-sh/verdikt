@@ -63,9 +63,9 @@ export async function openOrganization(
       timeout: 1000,
     });
   }).toPass();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Organization",
-  );
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Organization", exact: true }),
+  ).toBeVisible();
 }
 
 export async function connect(
@@ -150,6 +150,7 @@ export async function moveToOrganization(
   const spaces = await openSpaceMenu(page, organization);
   await spaces.getByRole("menuitemradio", { name: /Personal/u }).click();
   await expect(shownSpace(page, "Personal")).toBeVisible();
+  await expect(spaces).toHaveCount(0);
   await sidebar(page)
     .getByRole("tree", { name: "Tasks" })
     .getByRole("treeitem", { level: 1, name: title, exact: true })

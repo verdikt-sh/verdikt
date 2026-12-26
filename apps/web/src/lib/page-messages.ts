@@ -89,6 +89,9 @@ export type PageCode =
   | "SYNC.UPLOADED"
   | "SYNC.DISCONNECTED"
   | "TASK.MOVED"
+  | "TASK.MOVED_TO_PERSONAL"
+  | "TASK.MOVED_OUT_OF_REACH"
+  | "TASK.MOVED_WHILE_PAUSED"
   | "EXPORT.DONE"
   | "MEMBERS.LOADING"
   | "MEMBERS.NOT_LOADED"
@@ -174,6 +177,20 @@ export const PAGE_MESSAGES = {
   },
   "TASK.MOVED": {
     text: "Moved to {organisation}",
+    action: "Open",
+  },
+  "TASK.MOVED_TO_PERSONAL": {
+    text: "Moved to Personal",
+    action: "Open",
+  },
+  "TASK.MOVED_OUT_OF_REACH": {
+    text: "Moved to Personal",
+    detail: "Your team still sees it until the server can be reached.",
+    action: "Open",
+  },
+  "TASK.MOVED_WHILE_PAUSED": {
+    text: "Moved to Personal",
+    detail: "Your team still sees it until sharing resumes.",
     action: "Open",
   },
   "EXPORT.DONE": {

@@ -896,6 +896,7 @@ describe("server procedures over a message port", () => {
           link: "reachable",
           incompatibility: null,
           copiesConversations: false,
+          deletesConversations: false,
         },
       ],
       shown: CONNECTED_ORGANISATION_ID,

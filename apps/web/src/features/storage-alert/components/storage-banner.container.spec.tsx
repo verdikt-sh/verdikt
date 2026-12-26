@@ -55,6 +55,7 @@ const NORTHWIND: ServerConnection = {
   link: "reachable",
   incompatibility: null,
   copiesConversations: true,
+  deletesConversations: true,
 };
 
 const STORAGE = {
