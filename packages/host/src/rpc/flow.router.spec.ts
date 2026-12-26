@@ -1029,10 +1029,6 @@ describe("the flow routes", () => {
     ).resolves.toEqual({ baseRef: null, base: null, sinceRequest: null });
   });
 
-  it("asks for a fetch of the organisation plugin and answers at once", async () => {
-    await expect(client.organisationPlugin.refresh()).resolves.toBeNull();
-  });
-
   it("refuses to open a flow the catalog does not know", async () => {
     await expect(
       client.flow.open({ id: "personal::gone" }),

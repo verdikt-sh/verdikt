@@ -618,7 +618,6 @@ describe("TaskService", () => {
       session: {
         organisation: "Northwind",
         organisationId: ORG_ID,
-        pluginRepository: null,
         memberId: OWNER,
         email: "ada@northwind.test",
         role: "member",

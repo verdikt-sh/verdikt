@@ -17,6 +17,24 @@ import { formatCounted, type Noun } from "~/lib/format";
 
 const INPUT: Noun = { one: "input", other: "inputs" };
 
+function About({ flow }: { flow: FlowEntry }) {
+  if (flow.problem !== null) {
+    return (
+      <span className="truncate text-note-muted text-destructive">
+        {flow.problem}
+      </span>
+    );
+  }
+  if (flow.notReadyIn.length > 0) {
+    return (
+      <span className="truncate text-note-muted text-warning">
+        Not ready in {flow.notReadyIn.map(({ repo }) => repo).join(", ")}
+      </span>
+    );
+  }
+  return <span className="truncate text-note-muted">{flow.description}</span>;
+}
+
 export function FlowRow({ flow }: { flow: FlowEntry }) {
   const editor = useOpenFlowInEditor();
   return (
@@ -33,15 +51,7 @@ export function FlowRow({ flow }: { flow: FlowEntry }) {
               {flow.extension === ".yml" && <Badge variant="file">.yml</Badge>}
               <FlowVersionBadge flow={flow} />
             </span>
-            <span
-              className={
-                flow.problem === null
-                  ? "truncate text-note-muted"
-                  : "truncate text-note-muted text-destructive"
-              }
-            >
-              {flow.problem ?? flow.description}
-            </span>
+            <About flow={flow} />
             <span className="flex min-w-0 items-center gap-4">
               <span
                 aria-label={`Steps: ${flow.chain.map(({ label }) => label).join(", ")}`}

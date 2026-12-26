@@ -20,7 +20,7 @@ usage() {
 Required: PROJECT, DOMAIN, ORG_NAME.
 Optional: REGION (europe-west1), VERSION (0.8.0), DB_TIER (db-custom-1-3840),
 TRUSTED_PROXIES (2), INGRESS (internal-and-cloud-load-balancing),
-PLUGIN_REPOSITORY (owner/name), CONVERSATIONS_MAX_GB (20).
+CONVERSATIONS_MAX_GB (20).
 EOF
 }
 
@@ -47,7 +47,6 @@ VERSION="${VERSION:-0.8.0}"
 DB_TIER="${DB_TIER:-db-custom-1-3840}"
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-2}"
 INGRESS="${INGRESS:-internal-and-cloud-load-balancing}"
-PLUGIN_REPOSITORY="${PLUGIN_REPOSITORY:-}"
 CONVERSATIONS_MAX_GB="${CONVERSATIONS_MAX_GB:-20}"
 
 if [[ "$VERSION" == "latest" ]]; then
@@ -175,9 +174,6 @@ env_vars=(
   "VERDIKT_CONVERSATIONS_MAX_GB=$CONVERSATIONS_MAX_GB"
   "LOG_LEVEL=info"
 )
-if [[ -n "$PLUGIN_REPOSITORY" ]]; then
-  env_vars+=("VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY=$PLUGIN_REPOSITORY")
-fi
 
 yaml_quote() { printf "'%s'" "${1//\'/\'\'}"; }
 

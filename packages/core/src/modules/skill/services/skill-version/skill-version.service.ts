@@ -39,11 +39,7 @@ import {
 
 const NOT_RUN_YET_MS = 24 * 60 * 60 * 1000;
 
-const NO_SOURCES: SkillSources = {
-  project: [],
-  personal: [],
-  organisation: null,
-};
+const NO_SOURCES: SkillSources = { project: [], personal: [] };
 
 export interface FreezeSkillsInput {
   names: readonly string[];
@@ -181,9 +177,7 @@ export class SkillVersionService {
     if (shelf.level === "personal") {
       return { ...NO_SOURCES, personal: await this.files.personal() };
     }
-    return shelf.level === "organisation"
-      ? { ...NO_SOURCES, organisation: await this.files.organisation() }
-      : { ...NO_SOURCES, project: await this.files.project(shelf) };
+    return { ...NO_SOURCES, project: await this.files.project(shelf) };
   }
 
   private async folderOf({ shelf, folder }: Placed): Promise<SkillFolderRead> {
@@ -192,15 +186,6 @@ export class SkillVersionService {
         path: join(await this.files.personalFolder(), folder),
         linksWithin: null,
       });
-    }
-    if (shelf.level === "organisation") {
-      const plugin = await this.files.organisationFolder();
-      return plugin === null
-        ? { kind: "unreadable" }
-        : this.disk.folder({
-            path: join(plugin.folder, folder),
-            linksWithin: plugin.folder,
-          });
     }
     const { root, commit } = shelf;
     if (commit === null) {

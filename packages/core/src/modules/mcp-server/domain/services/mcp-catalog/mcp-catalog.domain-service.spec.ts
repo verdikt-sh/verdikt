@@ -11,13 +11,13 @@ describe("McpCatalogDomainService", () => {
           {
             kind: "remote",
             name: "linear",
-            origin: "organisation",
+            origin: "personal",
             url: "https://a",
           },
           {
             kind: "remote",
             name: "sentry",
-            origin: "organisation",
+            origin: "personal",
             url: "https://s",
           },
         ],
@@ -42,7 +42,7 @@ describe("McpCatalogDomainService", () => {
         {
           kind: "remote",
           name: "sentry",
-          origin: "organisation",
+          origin: "personal",
           url: "https://s",
         },
       ],

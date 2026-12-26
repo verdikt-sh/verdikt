@@ -44,6 +44,8 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
 
+export const offeredFlowLevelSchema = flowLevelSchema.exclude(["organisation"]);
+
 const flowVersionSchema = z.enum(["base", "local"]);
 
 export const launchFromSchema = flowVersionSchema.default("base");
@@ -233,3 +235,25 @@ export type RunAgainPreview = z.infer<typeof runAgainPreviewSchema>;
 export type RunAgainView = z.infer<typeof runAgainViewSchema>;
 export type ProblemPlace = z.infer<typeof problemPlaceSchema>;
 export type SourceLine = z.infer<typeof sourceLineSchema>;
+
+export const notReadyInSchema = z.strictObject({
+  repo: z.string(),
+  repoPath: z.string(),
+  problem: z.string(),
+});
+
+export type NotReadyIn = z.infer<typeof notReadyInSchema>;
+
+export const flowIdInputSchema = z.object({ id: z.string().min(1) });
+
+export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+
+export const flowCatalogChangeSchema = z.strictObject({});
+
+export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
+
+export const flowTrustedSchema = z.strictObject({
+  trusted: z.number().int().nonnegative(),
+});
+
+export type FlowTrusted = z.infer<typeof flowTrustedSchema>;

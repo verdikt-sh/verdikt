@@ -6,8 +6,14 @@ import type {
 } from "@repo/core/modules/mcp-server/adapters/mcp-disk/mcp-disk.port";
 import type { McpCode } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 
+export const IN_MEMORY_HOME = "/fake/home";
+
 export class InMemoryMcpDiskAdapter implements McpDiskPort {
   private readonly files = new Map<string, McpCode>();
+
+  public home(): string {
+    return IN_MEMORY_HOME;
+  }
 
   public write(file: McpFileAt, text: string): Promise<void> {
     return this.put(file, { kind: "file", content: text });

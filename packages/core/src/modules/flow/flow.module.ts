@@ -102,6 +102,7 @@ import { FlowMergeStepService } from "@repo/core/modules/flow/services/flow-merg
 import { FlowNewPlaceService } from "@repo/core/modules/flow/services/flow-new-place/flow-new-place.service";
 import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
+import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunKeyService } from "@repo/core/modules/flow/services/flow-run-key/flow-run-key.service";
@@ -151,7 +152,6 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
 import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
-import { CoreOrganisationPluginModule } from "@repo/core/modules/organisation-plugin/organisation-plugin.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
@@ -163,7 +163,6 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreFileWatcherModule,
     CoreSkillModule,
     CoreSessionModule,
-    CoreOrganisationPluginModule,
     CoreOpenInModule,
     CoreTrustModule,
     CoreFlowSecretModule,
@@ -261,6 +260,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowFolderWatchService,
     FlowFolderReadService,
     FlowPlaceService,
+    FlowReadinessService,
     FlowCatalogService,
     FlowLocalChangesService,
     FlowLocalFilesService,

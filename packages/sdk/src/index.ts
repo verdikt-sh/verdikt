@@ -8,7 +8,6 @@ import { insightsContract } from "./insights.contract.js";
 import { mcpServerContract } from "./mcp-server.contract.js";
 import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
-import { organisationPluginContract } from "./organisation-plugin.contract.js";
 import { preferenceContract } from "./preference.contract.js";
 import { problemReportContract } from "./problem-report.contract.js";
 import { releaseContract } from "./release.contract.js";
@@ -44,7 +43,6 @@ export const hostContract = {
   flow: flowContract,
   flowSecret: flowSecretContract,
   mcpServer: mcpServerContract,
-  organisationPlugin: organisationPluginContract,
   comment: commentContract,
   export: exportContract,
   insights: insightsContract,
@@ -424,7 +422,6 @@ export type * from "./flow-local.js";
 export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
 export type * from "./mcp-server.contract.js";
-export type * from "./organisation-plugin.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
 

@@ -40,7 +40,7 @@ export function SkillsTab({ skills: found, narrowed }: SkillsTabProps) {
       >
         {narrowed
           ? "No skill use matches these filters. Try a longer period, or every level and caller."
-          : "When a task of the organization uses a skill of the organization or of a repo, it counts here."}
+          : "When a task of the organization uses a skill of a repo, it counts here."}
       </InsightsNotice>
     );
   }
@@ -48,7 +48,7 @@ export function SkillsTab({ skills: found, narrowed }: SkillsTabProps) {
     <div className="flex flex-col gap-4">
       <FiguresCard
         title="Skills"
-        description="Organization and repo skills only: personal skills never leave the device"
+        description="Personal skills never leave the device"
         empty={skills.length === 0 ? "No skill use matches" : null}
       >
         <SkillsTable rows={skills} />

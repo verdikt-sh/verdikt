@@ -102,25 +102,12 @@ describe.each([
     });
   }
 
-  async function writeMarketplaces(): Promise<void> {
-    await writeJson(join(config, "plugins", "known_marketplaces.json"), {
-      northwind: {
-        source: { source: "github", repo: "northwind/agent-skills" },
-        installLocation: join(config, "plugins", "marketplaces", "northwind"),
-      },
-      lab: {
-        source: { source: "directory", path: "/somewhere/lab" },
-      },
-    });
-  }
-
   it("finds no plugin and no enabled one when Claude Code wrote no file", async () => {
     await expect(disk.port.installed(config)).resolves.toEqual([]);
     await expect(disk.port.enabled(repo)).resolves.toEqual(new Set());
   });
 
-  it("tells each installed plugin by its key, its manifest name, its GitHub repository and its skill folders", async () => {
-    await writeMarketplaces();
+  it("tells each installed plugin by its key, its manifest name and its skill folders", async () => {
     await writeInstalled(["nw-tools@northwind", "probe@lab"]);
     await install("nw-tools@northwind", {
       manifest: JSON.stringify({ name: "northwind-tools", version: "1.0.0" }),
@@ -136,13 +123,11 @@ describe.each([
         {
           key: "nw-tools@northwind",
           name: "northwind-tools",
-          githubRepository: "northwind/agent-skills",
           skills: expect.arrayContaining(["release", "triage"]),
         },
         {
           key: "probe@lab",
           name: "probe",
-          githubRepository: null,
           skills: ["ferret"],
         },
       ]),
@@ -150,7 +135,6 @@ describe.each([
   });
 
   it("names a plugin after its entry when its manifest is not JSON, and lists no skill without a skills folder", async () => {
-    await writeMarketplaces();
     await writeInstalled(["nw-tools@northwind"]);
     await install("nw-tools@northwind", { manifest: "{ name:", skills: [] });
 
@@ -158,14 +142,12 @@ describe.each([
       {
         key: "nw-tools@northwind",
         name: "nw-tools",
-        githubRepository: "northwind/agent-skills",
         skills: [],
       },
     ]);
   });
 
   it("names a plugin after its entry when its manifest gives a blank name, and after its whole key when it names no marketplace", async () => {
-    await writeMarketplaces();
     await writeInstalled(["nw-tools@northwind", "loose"]);
     await install("nw-tools@northwind", {
       manifest: JSON.stringify({ name: "  " }),
@@ -178,24 +160,6 @@ describe.each([
       ["nw-tools@northwind", "nw-tools"],
       ["loose", "loose"],
     ]);
-  });
-
-  it("knows no GitHub repository when the marketplaces file is not JSON or lacks the marketplace", async () => {
-    await disk.write(
-      join(config, "plugins", "known_marketplaces.json"),
-      "not json",
-    );
-    await writeInstalled(["nw-tools@northwind", "loose"]);
-
-    await expect(disk.port.installed(config)).resolves.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          key: "nw-tools@northwind",
-          githubRepository: null,
-        }),
-        expect.objectContaining({ key: "loose", githubRepository: null }),
-      ]),
-    );
   });
 
   it("finds no plugin when the installed plugins file is not JSON or not of its shape", async () => {

@@ -3,17 +3,23 @@ import {
   askFlowCheckFrom,
   bootFlows,
   changeFlow,
+  FAKE_HOME,
   FLOW_BED_ROOT,
   flowConversationsOf,
   type FlowBed,
   writeNewFlow,
 } from "@repo/core/test-utils/flow-testing";
+import { fakeMcpOf } from "@repo/core/test-utils/mcp-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
 const FLOWS = `${FLOW_BED_ROOT}/.verdikt/flows`;
 const GOOD = "steps:\n  - run: ./scripts/build.sh\n";
+
+function servers(name: string): string {
+  return `servers:\n  ${name}:\n    url: https://${name}.example\n`;
+}
 
 describe("FlowCheckService", () => {
   let bed: FlowBed;
@@ -73,6 +79,51 @@ describe("FlowCheckService", () => {
         "  3 |   - run: ./scripts/build.sh",
         "This is the first problem found. Fix it, then check the flow again.",
       ].join("\n"),
+    });
+  });
+
+  it("judges a personal flow in each repo apart, and names the repos it is not ready in", async () => {
+    const personalTask = "0190a3c2-7b1e-7c00-8000-000000000002";
+    await bed.addRepo({ root: "/code/billing", userName: "Ada" });
+    bed.skillDisk.put(`${FAKE_HOME}/.claude/skills`, [
+      { folder: "tidy", text: "" },
+    ]);
+    const write = (mcp: string) => {
+      bed.flowDisk.put(`${FAKE_HOME}/.verdikt/flows`, [
+        { name: "read", text: `steps:\n  - skill: tidy\n    mcp: [${mcp}]\n` },
+      ]);
+    };
+    bed.git.commitBase({
+      root: FLOW_BED_ROOT,
+      commit: "abc1234def5678abc1234def5678abc1234def57",
+      tree: { ".verdikt/mcp.yaml": servers("notes") },
+    });
+    await fakeMcpOf(bed.module).disk.write(
+      { root: "/code/billing", path: ".verdikt/mcp.yaml" },
+      servers("jira"),
+    );
+    write("notes");
+    await changeFlow(bed, {
+      id: personalTask,
+      flowId: "personal::read",
+      request: "Read more",
+      session: firstSessionOf(personalTask),
+    });
+
+    const inOne = await check("read", { taskId: personalTask });
+    write("notes, jira");
+    const inNone = await check("read", { taskId: personalTask });
+
+    expect(inOne).toEqual({
+      passed: true,
+      text: [
+        "/read passes the check, but is not ready in every repo:",
+        "billing: Line 2: step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares. Add it to .verdikt/mcp.yaml.",
+      ].join("\n"),
+    });
+    expect(inNone).toMatchObject({
+      passed: false,
+      text: expect.stringContaining("/read cannot be launched: "),
     });
   });
 

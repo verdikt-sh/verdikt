@@ -96,11 +96,11 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
       );
       await expect(skillNames(page)).toHaveText([
         "/create-plan",
+        "/write-docs",
         "/research-codebase",
         "/tdd",
-        "/write-docs",
       ]);
-      await expect(skillList(page).getByRole("option").nth(2)).toContainText(
+      await expect(skillList(page).getByRole("option").nth(3)).toContainText(
         "Red, then green.",
       );
       await expect(
@@ -254,7 +254,7 @@ test("⌘N shows New task from a task with no host call on its path while the re
 
       await page.keyboard.type("/");
 
-      await expect(skillNames(page)).toHaveText(["/deploy", "/tdd"]);
+      await expect(skillNames(page)).toHaveText(["/tdd", "/deploy"]);
       const added = (await hostCalls(page)).slice(before.length);
       expect(added.length).toBeGreaterThan(0);
       expect(

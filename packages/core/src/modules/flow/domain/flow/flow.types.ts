@@ -308,8 +308,12 @@ export interface FlowRef {
   name: string;
 }
 
+export interface OfferedFlowRef extends FlowRef {
+  level: NewFlowLevel;
+}
+
 export interface Flow {
-  ref: FlowRef;
+  ref: OfferedFlowRef;
   file: string;
   definition: FlowDefinition | null;
   problem: FlowProblem | null;

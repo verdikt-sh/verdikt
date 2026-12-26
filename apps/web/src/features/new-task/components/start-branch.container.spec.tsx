@@ -124,6 +124,7 @@ function detail(name: string): FlowDetail {
   return {
     ...summary(name),
     deletable: false,
+    notReadyIn: [],
     source: null,
     label: "platform",
     path: `.verdikt/flows/${name}.yaml`,

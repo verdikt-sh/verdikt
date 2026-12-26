@@ -69,6 +69,7 @@ import type {
   ListFlowsInput,
   LocalChanges,
   LocalDiscarded,
+  NotReadyIn,
   NextStepInput,
 } from "@repo/sdk";
 
@@ -214,6 +215,14 @@ export function toDeleteFlowCommand(
   return new DeleteFlowCommand({ id: input.id, files: input.files });
 }
 
+function toNotReadyIn({
+  repo,
+  repoPath,
+  problem,
+}: FlowDetailResponseDto["notReadyIn"][number]): NotReadyIn {
+  return { repo, repoPath, problem };
+}
+
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
   return {
     groups: list.groups.map((group) => ({
@@ -233,6 +242,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         inputCount: flow.inputCount,
         chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
+        notReadyIn: flow.notReadyIn.map(toNotReadyIn),
         launchAsk: flow.launchAsk,
         inputs: flow.inputs.map(toFlowInput),
         onCheckout: flow.onCheckout,
@@ -360,6 +370,7 @@ export function toFlowDetailRead(
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
     deletable: flow.deletable,
+    notReadyIn: flow.notReadyIn.map(toNotReadyIn),
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),

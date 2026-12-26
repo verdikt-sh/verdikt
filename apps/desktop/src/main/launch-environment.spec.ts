@@ -11,7 +11,6 @@ function launchedWith(): NodeJS.ProcessEnv {
     VERDIKT_WEB_URL: "http://localhost:5173",
     VERDIKT_HOST_ADAPTERS: "fake",
     VERDIKT_TEST_SERVER: "1",
-    VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: "file:///tmp/plugins",
     VERDIKT_DISABLE_UPDATES: "1",
     VERDIKT_SHELL_ENV: "read",
   };

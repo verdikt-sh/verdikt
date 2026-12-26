@@ -12,6 +12,7 @@ import type {
   Flow,
   FlowFile,
   FlowLevel,
+  NewFlowLevel,
   ScriptPresence,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type {
@@ -38,12 +39,26 @@ import {
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
 
+export interface RepoSources {
+  repoPath: string;
+  label: string;
+  skills: Skill[];
+  servers: McpDeclarations;
+}
+
+export interface FlowsInRepo {
+  repoPath: string;
+  label: string;
+  flows: Flow[];
+}
+
 export interface FlowsRead {
   flows: Flow[];
   base: RepoBase | null;
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
   skillFolders: readonly string[];
+  byRepo: readonly FlowsInRepo[];
 }
 
 interface NamesBefore {
@@ -61,14 +76,14 @@ function presenceOf(mode: ScriptPresence | "unread" | null): ScriptPresence {
 }
 
 export interface FlowFolder {
-  level: FlowLevel;
+  level: NewFlowLevel;
   repoPath: string | null;
-  namespace: string | null;
   folder: string;
   skills: Skill[];
   servers: McpDeclarations;
   base: RepoBase | null;
   uncommitted: boolean;
+  repos: readonly RepoSources[];
 }
 
 interface FlowSkillsInput {
@@ -114,7 +129,6 @@ export class FlowFolderReadService {
     const sources = {
       level: input.level,
       repoPath: input.repoPath,
-      namespace: input.namespace,
     };
     if (!input.uncommitted && input.base !== null && input.repoPath !== null) {
       return this.committedAt(input, {
@@ -141,6 +155,17 @@ export class FlowFolderReadService {
         locals: NO_LOCALS,
         deleted: new Set(),
         skillFolders: [],
+        byRepo: input.repos.map(({ repoPath, label, ...offered }) => ({
+          repoPath,
+          label,
+          flows: this.resolution.inFolder({
+            ...sources,
+            files: workingTree,
+            skills: offered.skills.map((skill) => skill.name),
+            scripts: inWorkingTree,
+            servers: offered.servers,
+          }),
+        })),
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
@@ -193,11 +218,12 @@ export class FlowFolderReadService {
       locals: await this.checkedOut({ root: input.repoPath, locals, outdated }),
       deleted,
       skillFolders: skillsRun.folders,
+      byRepo: [],
     };
   }
 
   private async committedAt(
-    { level, repoPath, namespace, skills, servers }: FlowFolder,
+    { level, repoPath, skills, servers }: FlowFolder,
     { root, base }: { root: string; base: RepoBase },
   ): Promise<FlowsRead> {
     const at = { root, commit: base.commit };
@@ -209,7 +235,6 @@ export class FlowFolderReadService {
       flows: this.resolution.inFolder({
         level,
         repoPath,
-        namespace,
         files,
         skills: skills.map(({ name }) => name),
         scripts: await this.scriptsAtBase({ at, files, level }),
@@ -219,6 +244,7 @@ export class FlowFolderReadService {
       locals: NO_LOCALS,
       deleted: new Set(),
       skillFolders: [],
+      byRepo: [],
     };
   }
 
