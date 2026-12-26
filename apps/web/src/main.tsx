@@ -24,7 +24,14 @@ const queryClient = new QueryClient({
       trackAction(options.mutationKey);
     },
   }),
-  defaultOptions: { queries: { retry: retryUnlessExceptionCode } },
+  defaultOptions: {
+    queries: {
+      retry: retryUnlessExceptionCode,
+      networkMode: "always",
+      refetchOnReconnect: true,
+    },
+    mutations: { networkMode: "always" },
+  },
 });
 
 followChosenThemes(queryClient);
@@ -35,6 +42,7 @@ const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  scrollToTopSelectors: ["[data-opens-at-top]"],
   defaultPendingComponent: LoadingIndicator,
   defaultStructuralSharing: true,
   defaultErrorComponent: RouteError,

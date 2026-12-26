@@ -9,6 +9,7 @@ import {
   INSPECT_ACCESS_LINK_REFUSALS,
   LINK_KINDS,
   MEMBER_REFUSALS,
+  DELETE_CONVERSATION_COPIES_REFUSALS,
   PUT_CONVERSATION_CHUNK_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   PUT_FRICTIONS_REFUSALS,
@@ -28,6 +29,7 @@ import type {
   AcceptAccessLinkInput,
   AcceptAccessLinkRefusal,
   ConversationChunkUpload,
+  DeleteConversationCopiesRefusal,
   Device,
   DevicesSignedOut,
   DirectoryMember,
@@ -439,6 +441,18 @@ export class HttpServerApiAdapter implements ServerApiPort {
       procedure: "conversations.appendChunk",
       outcome: await this.conversations.append(session, chunk),
       refusals: PUT_CONVERSATION_CHUNK_REFUSALS,
+      toValue: () => null,
+    });
+  }
+
+  public async deleteConversationCopies(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>> {
+    return this.answer({
+      procedure: "conversations.deleteCopies",
+      outcome: await this.conversations.deleteCopies(session, taskId),
+      refusals: DELETE_CONVERSATION_COPIES_REFUSALS,
       toValue: () => null,
     });
   }

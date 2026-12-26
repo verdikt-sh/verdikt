@@ -40,6 +40,7 @@ const CHECK_SCRIPT = "#!/bin/sh\njq --version\n";
 
 function question(over: Partial<StartQuestion> = {}): StartQuestion {
   return {
+    role: "flow",
     level: "project",
     root: "/code/platform",
     script: "scripts/check.sh",
@@ -120,13 +121,48 @@ it("lists every script of the flow it has not run yet, with its place and its wh
   expect(dialog).toHaveTextContent("scripts/check.sh");
   expect(dialog).toHaveTextContent("project, new");
   expect(dialog).toHaveTextContent("scripts/ship.sh");
-  expect(dialog).toHaveTextContent("organisation, new");
+  expect(dialog).toHaveTextContent("earlier flow, new");
   expect(
     await screen.findAllByText("jq --version", { exact: false }),
   ).toHaveLength(2);
 });
 
-it("shows what changed in a new version of an organisation script", async () => {
+it("says launch.sh prepares the worktree, first among the scripts of the task", async () => {
+  await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [
+      question({ role: "launch", script: ".verdikt/launch.sh" }),
+      question(),
+    ],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the 2 scripts of this task?");
+  expect(dialog).toHaveTextContent(
+    /launch\.sh\s*project, new · prepares the worktree.*scripts\/check\.sh/su,
+  );
+});
+
+it("says a server comes from the user's own file", async () => {
+  await open({
+    flow: "read",
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [
+      question({ level: "personal", script: "~/.verdikt/mcp.yaml#notes" }),
+    ],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("~/.verdikt/mcp.yaml#notes");
+  expect(dialog).toHaveTextContent("personal, new");
+});
+
+it("shows what changed in a new version of a script of an older run", async () => {
   await open({
     flow: "ship-compare",
     refused: null,
@@ -151,7 +187,7 @@ it("shows what changed in a new version of an organisation script", async () => 
 
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("Run the script of this flow?");
-  expect(dialog).toHaveTextContent("organisation, changed");
+  expect(dialog).toHaveTextContent("earlier flow, changed");
   expect(dialog).toHaveTextContent("+1 −1");
   expect(
     screen.getByRole("region", { name: "Changes to scripts/check.sh" }),

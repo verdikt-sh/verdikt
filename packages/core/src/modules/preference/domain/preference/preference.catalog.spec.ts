@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
 describe("PREFERENCE_CATALOG", () => {
-  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, Claude, gh and the recent actions, and the load sharing, none until the member says yes", () => {
+  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, Claude, gh and the recent actions, the load sharing, none until the member says yes, and the shortcuts, unchanged by default", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
       "lightTheme",
@@ -37,6 +37,7 @@ describe("PREFERENCE_CATALOG", () => {
       "reportPostsWithGh",
       "reportAttachesActions",
       "loadSharing",
+      "shortcuts",
     ]);
     expect(PREFERENCE_CATALOG.localIdentity.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.organisationIdentities.defaultValue).toEqual({});
@@ -56,6 +57,37 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.reportPostsWithGh.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.reportAttachesActions.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.loadSharing.defaultValue).toBeNull();
+    expect(PREFERENCE_CATALOG.shortcuts.defaultValue).toEqual({});
+  });
+
+  it("stores the shortcuts the user changed or cleared, and refuses a malformed chord", () => {
+    const chord = {
+      key: "j",
+      code: "KeyJ",
+      match: "key",
+      meta: true,
+      alt: false,
+      shift: false,
+      ctrl: false,
+    } as const;
+    const { shortcuts } = PREFERENCE_CATALOG;
+    const changed = {
+      darwin: { "command-menu": [chord], find: [] },
+      linux: { settings: [chord] },
+    };
+
+    expect(shortcuts.decode(shortcuts.encode(changed))).toEqual(changed);
+    expect(shortcuts.isDefault({})).toBe(true);
+    expect(shortcuts.isDefault(changed)).toBe(false);
+    for (const value of [
+      { win32: {} },
+      { darwin: { find: [{ ...chord, match: "shape" }] } },
+      { darwin: { find: [{ ...chord, code: "" }] } },
+    ]) {
+      expect(() => shortcuts.decode(JSON.stringify({ v: 1, value }))).toThrow(
+        VersionedJsonException,
+      );
+    }
   });
 
   it("stores a first launch that is done, and refuses any other value", () => {

@@ -1,9 +1,9 @@
 import type { FlowInput } from "@repo/sdk";
 
 import { PageSection } from "~/components/app-shell/page";
+import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
-import { LongText } from "~/features/flows/components/long-text";
 import { inputNeedOf, inputTypeWords, inputValueWords } from "~/lib/flow-input";
 
 function Need({ input }: { input: FlowInput }) {

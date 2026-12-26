@@ -8,7 +8,7 @@ import {
   useArchiveRequest,
   useArchiveRequestActions,
 } from "~/hooks/use-archive-request";
-import { hasLaneWorktrees } from "~/lib/lanes";
+import { fileInFolder } from "~/lib/document-name";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { statusLook } from "~/lib/run-status";
 
@@ -38,23 +38,20 @@ function ArchiveQuestion({ task }: { task: Task }) {
   const uncommitted = useUncommitted(task.id, ready);
   const teardown = useHasTeardown(task.id, ready);
   const unfinished =
-    useTaskRunsRead([task.id])?.filter(
-      ({ status }) => !statusLook(status).over,
-    ) ?? null;
+    useTaskRunsRead([task.id])
+      ?.filter(({ status }) => !statusLook(status).over)
+      .map(({ flowName }) => flowName) ?? null;
   return (
     <ArchiveConfirmDialog
       task={task}
-      documents={documents?.length ?? null}
+      documents={
+        documents === undefined
+          ? null
+          : new Set(documents.map(({ name }) => fileInFolder(name))).size
+      }
       uncommitted={uncommitted}
       teardown={teardown}
-      unfinished={
-        unfinished === null
-          ? null
-          : {
-              flows: unfinished.map(({ flowName }) => flowName),
-              lanes: unfinished.some(hasLaneWorktrees),
-            }
-      }
+      unfinished={unfinished}
       onClose={close}
       onConfirm={() => {
         close();

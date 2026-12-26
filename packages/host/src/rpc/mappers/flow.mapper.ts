@@ -26,6 +26,10 @@ import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import {
+  toFlowDefaults,
+  toFlowInput,
+} from "@repo/host/rpc/mappers/flow-input.mapper";
+import {
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
@@ -49,7 +53,6 @@ import type {
   CreateFlowFileInput,
   FlowFileCreated,
   FlowDeletionRead,
-  FlowDefaults,
   FlowDetailRead,
   FlowGroups,
   DiscardFlowFilesInput,
@@ -60,7 +63,6 @@ import type {
   FlowProblemDetail,
   FlowRunInput,
   FlowRunStepRead,
-  FlowInput,
   FlowTrusted,
   StepRerun,
   PrepareFlowInput,
@@ -69,11 +71,16 @@ import type {
   ListFlowsInput,
   LocalChanges,
   LocalDiscarded,
+  NotReadyIn,
   NextStepInput,
 } from "@repo/sdk";
 
 export function toListFlowsQuery(input: ListFlowsInput): ListFlowsQuery {
-  return new ListFlowsQuery({ repoId: input.repoId });
+  return new ListFlowsQuery({
+    repoId: input.repoId,
+    startRef: input.startRef,
+    taskId: input.taskId,
+  });
 }
 
 export function toGetFlowRunQuery(input: FlowRunInput): GetFlowRunQuery {
@@ -157,7 +164,12 @@ export function toListFlowGroupsQuery(): ListFlowGroupsQuery {
 }
 
 export function toGetFlowQuery(input: GetFlowInput): GetFlowQuery {
-  return new GetFlowQuery({ id: input.id, from: input.from });
+  return new GetFlowQuery({
+    id: input.id,
+    from: input.from,
+    startRef: input.startRef,
+    taskId: input.taskId,
+  });
 }
 
 export function toOpenFlowCommand(input: FlowIdInput): OpenFlowCommand {
@@ -205,6 +217,14 @@ export function toDeleteFlowCommand(
   return new DeleteFlowCommand({ id: input.id, files: input.files });
 }
 
+function toNotReadyIn({
+  repo,
+  repoPath,
+  problem,
+}: FlowDetailResponseDto["notReadyIn"][number]): NotReadyIn {
+  return { repo, repoPath, problem };
+}
+
 export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
   return {
     groups: list.groups.map((group) => ({
@@ -212,6 +232,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
       repoPath: group.repoPath,
       label: group.label,
       path: group.path,
+      baseRefMissing: group.baseRefMissing,
       flows: group.flows.map((flow) => ({
         id: flow.id,
         token: flow.token,
@@ -223,6 +244,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         inputCount: flow.inputCount,
         chain: flow.chain.map(({ label, path }) => ({ label, path })),
         extension: flow.extension,
+        notReadyIn: flow.notReadyIn.map(toNotReadyIn),
         launchAsk: flow.launchAsk,
         inputs: flow.inputs.map(toFlowInput),
         onCheckout: flow.onCheckout,
@@ -240,38 +262,6 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         deletedLocally: flow.deletedLocally,
       })),
     })),
-  };
-}
-
-export function toFlowDefaults(
-  defaults: FlowDetailResponseDto["defaults"],
-): FlowDefaults {
-  return {
-    model: defaults.model,
-    effort: defaults.effort,
-    permissions: defaults.permissions,
-  };
-}
-
-export function toFlowInput(
-  input: FlowDetailResponseDto["inputs"][number],
-): FlowInput {
-  return {
-    name: input.name,
-    types: [...input.types],
-    required: input.required,
-    default: input.default,
-    label: input.label,
-    description: input.description,
-    options: [...input.options],
-    many: input.many,
-    min: input.min,
-    max: input.max,
-    suggests: input.suggests,
-    strict: input.strict,
-    secret: input.secret,
-    items: input.items,
-    budget: input.budget,
   };
 }
 
@@ -350,6 +340,7 @@ export function toFlowDetailRead(
     localChanges:
       flow.localChanges === null ? null : toLocalChanges(flow.localChanges),
     deletable: flow.deletable,
+    notReadyIn: flow.notReadyIn.map(toNotReadyIn),
     label: flow.label,
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
@@ -373,6 +364,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
       permissionMode: input.permissionMode,
       fastMode: input.fastMode,
     },
+    startRef: input.startRef,
     taskId: input.taskId,
   });
 }
@@ -392,6 +384,7 @@ export function toTrustFlowScriptsCommand(
         permissionMode: input.permissionMode,
         fastMode: input.fastMode,
       },
+      startRef: input.startRef,
       taskId: input.taskId,
     },
     questions: input.questions,
@@ -459,6 +452,11 @@ export {
   toSessionTarget,
   toStepRunTarget,
 };
+
+export {
+  toFindLaunchScriptQuery,
+  toLaunchScriptFound,
+} from "@repo/host/rpc/mappers/flow-launch-script.mapper";
 
 export { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
 

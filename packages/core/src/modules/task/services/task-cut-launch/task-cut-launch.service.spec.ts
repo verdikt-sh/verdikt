@@ -44,6 +44,7 @@ describe("TaskCutLaunchService", () => {
 
   function launched(prompt: string): Promise<unknown> {
     return createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,

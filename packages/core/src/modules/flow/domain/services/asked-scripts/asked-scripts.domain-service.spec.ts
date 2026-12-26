@@ -71,6 +71,27 @@ describe("AskedScriptsDomainService", () => {
     ]);
   });
 
+  it("asks about the servers of the user's own file, unlike the user's own scripts", () => {
+    const own = {
+      level: "personal",
+      root: "/home/flows",
+      content: "echo",
+      fingerprint: "f",
+    } as const;
+
+    const asked = rule.unique(
+      [{ ...own, path: "check.sh" }],
+      [
+        { ...own, path: "~/.verdikt/mcp.yaml#notes" },
+        { ...own, path: "~/.verdikt/mcp.yaml#notes" },
+      ],
+    );
+
+    expect(asked.map(({ path }) => path)).toEqual([
+      "~/.verdikt/mcp.yaml#notes",
+    ]);
+  });
+
   it("asks about the scripts of a sub-flow frozen in a flow: step, the personal ones aside", () => {
     const asked = rule.scriptsOf([
       {

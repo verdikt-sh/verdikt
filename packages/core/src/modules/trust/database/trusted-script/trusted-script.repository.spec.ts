@@ -133,7 +133,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
-    it("deletes every version under a root, and only those", async () => {
+    it("deletes every version of the scripts named under a root, and only those", async () => {
       const elsewhere = TrustedScriptAggregate.approve({
         id: "0190a3c2-7b1e-7c00-8000-0000000000fe",
         root: "/code/other",
@@ -142,13 +142,19 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         content: "echo other\n",
         at: new Date(Date.UTC(2026, 10, 15, 11)),
       });
-      await versions.save([version(1), version(2, "teardown"), elsewhere]);
-
-      await versions.deleteByRoot(ROOT);
-
-      expect((await versions.findAll()).map((kept) => kept.id)).toEqual([
-        elsewhere.id,
+      await versions.save([
+        version(1),
+        version(2),
+        version(3, "teardown"),
+        elsewhere,
       ]);
+
+      await versions.deleteScripts(ROOT, ["launch"]);
+      await versions.deleteScripts(ROOT, []);
+
+      expect(
+        (await versions.findAll()).map((kept) => kept.id).toSorted(),
+      ).toEqual([version(3).id, elsewhere.id].toSorted());
     });
 
     it("saves, finds by id and deletes a version", async () => {

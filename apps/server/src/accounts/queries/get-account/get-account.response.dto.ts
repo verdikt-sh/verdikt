@@ -4,7 +4,6 @@ export interface GetAccountResponseDto {
   member: MemberResponseDto;
   organizationId: string;
   organizationName: string;
-  pluginRepository: string | null;
   serverUrl: string;
   deviceId: string;
 }

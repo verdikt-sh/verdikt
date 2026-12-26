@@ -35,8 +35,9 @@ import { seedArchivedTasks } from "./seed-tasks.js";
 import {
   moveToOrganization,
   openApp,
-  reopenApp,
   openOrganization,
+  organizationCard,
+  reopenApp,
 } from "./server-screen.js";
 import {
   argumentAfter,
@@ -136,9 +137,7 @@ test("a task and its comments written solo and moved into the organisation go up
 
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await moveToOrganization(page, {
           title: TITLE,
@@ -286,9 +285,7 @@ test("the documents of a task moved into the organisation go up with it, an imag
 
         await openOrganization(app, page);
         await connectTo(page, server, OWNER);
-        await expect(
-          page.getByLabel("Organization", { exact: true }),
-        ).toBeVisible();
+        await expect(organizationCard(page)).toBeVisible();
         await leaveSettings(page);
         await expect(syncStatus(page)).toHaveText("Synced");
         await moveToOrganization(page, {
@@ -354,9 +351,7 @@ test("a PDF the organisation's server does not keep stays on the device, marked 
 
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
       await leaveSettings(page);
       await expect(syncStatus(page)).toHaveText("Synced");
       await moveToOrganization(page, {
@@ -419,9 +414,7 @@ test("an upload cut by a quit resumes where it stopped at the next launch, and s
       const page = await openApp(app, "light");
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
       await leaveSettings(page);
       await expect(syncStatus(page)).toContainText("Uploading");
       await server.stop();

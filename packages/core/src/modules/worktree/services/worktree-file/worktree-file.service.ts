@@ -97,7 +97,7 @@ export class WorktreeFileService {
     });
     return heads.map((head) => ({
       ...head,
-      initialPrompt: this.isInitialPrompt(head.name),
+      initialPrompt: head.name === INITIAL_PROMPT_FILE,
       path: `${this.paths.taskFolder(slug)}/${head.name}`,
     }));
   }
@@ -128,7 +128,8 @@ export class WorktreeFileService {
     const worktree = await this.ownedPath(taskId);
     if (
       worktree === null ||
-      !this.paths.isSegment(name) ||
+      !isTaskFolderName(name) ||
+      !name.split("/").every((segment) => this.paths.isSegment(segment)) ||
       name === INITIAL_PROMPT_FILE
     ) {
       return "refused";

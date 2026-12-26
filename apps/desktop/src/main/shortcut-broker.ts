@@ -1,14 +1,19 @@
 import type { Logger } from "@repo/logging/logger";
 import {
+  type Keymap,
+  keymapOf,
+  type KeyPress,
   SHORTCUT_MESSAGE,
+  SHORTCUT_PRESS_MESSAGE,
+  SHORTCUT_RECORDING_MESSAGE,
   type ShortcutFired,
   TYPING_READY_MESSAGE,
 } from "@repo/sdk/electron-bridge";
 import { ipcMain, type IpcMainEvent } from "electron";
 
-import { replayOf, type ReplayedKey } from "./held-typing.js";
+import { isModifierKey, replayOf, type ReplayedKey } from "./held-typing.js";
 import { isTrustedSender } from "./ipc-sender.js";
-import { type KeyInput, matchShortcut } from "./shortcut-matcher.js";
+import { type KeyInput, matchShortcut, pressOf } from "./shortcut-matcher.js";
 
 const HOLD_TYPING_MS = 1000;
 
@@ -26,10 +31,12 @@ export type ShortcutContents = {
     event: "before-input-event",
     listener: (event: InputEvent, input: KeyInput) => void,
   ): unknown;
+  on(event: "blur", listener: () => void): unknown;
   on(event: "did-navigate", listener: () => void): unknown;
   on(event: "render-process-gone", listener: () => void): unknown;
   on(event: "destroyed", listener: () => void): unknown;
   send(channel: typeof SHORTCUT_MESSAGE, fired: ShortcutFired): void;
+  send(channel: typeof SHORTCUT_PRESS_MESSAGE, press: KeyPress | null): void;
   sendInputEvent(event: ReplayedKey): void;
 };
 
@@ -38,29 +45,57 @@ type Holding = { keys: KeyInput[]; timer: ReturnType<typeof setTimeout> };
 type Keyboard = {
   contents: ShortcutContents;
   held: Set<string>;
+  recorded: Set<string>;
+  recording: boolean;
   holding: Holding | null;
 };
 
 type Fired = { fired: ShortcutFired; holdsTyping: boolean };
 
+function leavesTheField(input: KeyInput): boolean {
+  return input.key === "Tab" && !input.meta && !input.control && !input.alt;
+}
+
 export class ShortcutBroker {
   private readonly keyboards = new Map<unknown, Keyboard>();
 
-  public constructor(private readonly options: ShortcutBrokerOptions) {}
+  private keymap: Keymap;
+
+  public constructor(private readonly options: ShortcutBrokerOptions) {
+    this.keymap = keymapOf(options.platform, {});
+  }
+
+  public follow(keymap: Keymap): void {
+    this.keymap = keymap;
+  }
 
   public listen(): void {
     ipcMain.on(TYPING_READY_MESSAGE, (event) => {
       this.onTypingReady(event);
     });
+    ipcMain.on(SHORTCUT_RECORDING_MESSAGE, (event, recording: unknown) => {
+      this.onRecording(event, recording === true);
+    });
   }
 
   public attach(contents: ShortcutContents): void {
-    const keyboard: Keyboard = { contents, held: new Set(), holding: null };
+    const keyboard: Keyboard = {
+      contents,
+      held: new Set(),
+      recorded: new Set(),
+      recording: false,
+      holding: null,
+    };
     this.keyboards.set(contents, keyboard);
     const forget = (): void => {
       keyboard.held.clear();
+      keyboard.recorded.clear();
+      keyboard.recording = false;
       this.drop(keyboard);
     };
+    contents.on("blur", () => {
+      this.endRecording(keyboard);
+    });
     contents.on("did-navigate", forget);
     contents.on("render-process-gone", forget);
     contents.on("destroyed", () => {
@@ -78,6 +113,10 @@ export class ShortcutBroker {
     input: KeyInput,
   ): void {
     const { held, holding } = keyboard;
+    if (this.records(keyboard, input)) {
+      event.preventDefault();
+      return;
+    }
     if (input.isComposing) {
       return;
     }
@@ -107,6 +146,51 @@ export class ShortcutBroker {
       this.hold(keyboard);
     }
     keyboard.contents.send(SHORTCUT_MESSAGE, found.fired);
+  }
+
+  private records(keyboard: Keyboard, input: KeyInput): boolean {
+    const { contents, recorded } = keyboard;
+    if (input.type === "keyUp") {
+      return recorded.delete(input.code) || keyboard.recording;
+    }
+    if (input.isAutoRepeat && recorded.has(input.code)) {
+      return true;
+    }
+    recorded.delete(input.code);
+    if (!keyboard.recording) {
+      return false;
+    }
+    if (leavesTheField(input)) {
+      this.endRecording(keyboard);
+      return false;
+    }
+    recorded.add(input.code);
+    if (!input.isAutoRepeat && !isModifierKey(input)) {
+      contents.send(SHORTCUT_PRESS_MESSAGE, pressOf(input));
+    }
+    return true;
+  }
+
+  private endRecording(keyboard: Keyboard): void {
+    if (keyboard.recording) {
+      keyboard.recording = false;
+      keyboard.contents.send(SHORTCUT_PRESS_MESSAGE, null);
+    }
+  }
+
+  private onRecording(event: IpcMainEvent, recording: boolean): void {
+    const keyboard = this.keyboards.get(event.sender) ?? null;
+    if (keyboard !== null && this.trusts(event, "shortcut recording")) {
+      keyboard.recording = recording;
+    }
+  }
+
+  private trusts(event: IpcMainEvent, request: string): boolean {
+    return isTrustedSender(event, {
+      request,
+      logger: this.options.logger,
+      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
+    });
   }
 
   private hold(keyboard: Keyboard): void {
@@ -140,18 +224,13 @@ export class ShortcutBroker {
     if (keyboard?.holding == null) {
       return;
     }
-    const trusted = isTrustedSender(event, {
-      request: "typing ready",
-      logger: this.options.logger,
-      isTrustedOrigin: (origin) => this.options.isTrustedOrigin(origin),
-    });
-    if (trusted) {
+    if (this.trusts(event, "typing ready")) {
       this.release(keyboard);
     }
   }
 
   private firedBy(input: KeyInput): Fired | null {
-    const found = matchShortcut(input, this.options.platform);
+    const found = matchShortcut(input, this.keymap);
     if (found === null) {
       return null;
     }

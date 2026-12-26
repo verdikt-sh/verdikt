@@ -22,6 +22,7 @@ import {
   NAME_TYPED_ON_JOIN,
   openApp,
   openOrganization,
+  organizationCard,
 } from "./server-screen.js";
 
 const OWNER = { email: "marie@northwind.dev", password: "owner-password-1" };
@@ -89,9 +90,7 @@ test("the owner invites by the dialog, the member joins on a second app, and rem
           await createPassword(memberPage, MEMBER);
           await expect(heading(memberPage)).toBeVisible();
           await openOrganization(member, memberPage);
-          await expect(
-            memberPage.getByLabel("Organization", { exact: true }),
-          ).toContainText("Member");
+          await expect(organizationCard(memberPage)).toContainText("Member");
 
           await comeToTheFront(ownerPage);
           const memberRow = membersSection(ownerPage)
@@ -175,9 +174,9 @@ test("the owner resets a member's password, whose copied link opens Choose a new
 
           await expect(heading(memberPage)).toBeVisible();
           await openOrganization(member, memberPage);
-          await expect(
-            memberPage.getByLabel("Organization", { exact: true }),
-          ).toContainText(MEMBER.email);
+          await expect(organizationCard(memberPage)).toContainText(
+            MEMBER.email,
+          );
         },
         { args: [appLink] },
       );

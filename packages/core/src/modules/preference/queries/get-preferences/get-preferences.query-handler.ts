@@ -32,6 +32,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       reportPostsWithGh,
       reportAttachesActions,
       currentOrganisation,
+      shortcuts,
     ] = await Promise.all([
       this.preferences.get("theme"),
       this.preferences.get("lightTheme"),
@@ -52,6 +53,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       this.preferences.get("reportPostsWithGh"),
       this.preferences.get("reportAttachesActions"),
       this.preferences.get("currentOrganisation"),
+      this.preferences.get("shortcuts"),
     ]);
     return {
       theme,
@@ -73,6 +75,7 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       reportPostsWithGh,
       reportAttachesActions,
       currentOrganisation,
+      shortcuts,
     };
   }
 }

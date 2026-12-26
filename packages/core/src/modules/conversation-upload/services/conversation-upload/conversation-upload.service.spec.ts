@@ -792,7 +792,48 @@ describe("ConversationUploadService", () => {
       await expect(restarted.rows()).resolves.toEqual([]);
     });
 
-    it("stops between two chunks once the task is back in Personal", async () => {
+    it("stops between two chunks once a flow conversation is withdrawn, and forgets its uploads", async () => {
+      const bed = await connected();
+      bed.files.write(UPLOAD_FILE, bytesOf(2.5 * MIB));
+      const release = bed.api.holdChunk();
+      const sending = bed.kept();
+      await vi.waitFor(() => {
+        expect(bed.api.chunks).toHaveLength(1);
+      });
+
+      await recordFlowConversation(bed.module, UPLOAD_TASK);
+      await bed.withdraw(UPLOAD_TASK);
+      release();
+      await sending;
+      await bed.settle();
+
+      expect(bed.api.chunks).toHaveLength(1);
+      await expect(bed.rows()).resolves.toEqual([]);
+    });
+
+    it("keeps the uploads of a task taken back to Personal, sends nothing more of it, and goes on once it is back in the organisation", async () => {
+      const bed = await followed(100);
+
+      await bed.withdraw(UPLOAD_TASK);
+      await bed.settle();
+      bed.files.append(UPLOAD_FILE, bytesOf(100));
+      await bed.kept();
+
+      expect(bed.api.chunks).toHaveLength(1);
+      await expect(bed.rows()).resolves.toMatchObject([
+        { taskId: UPLOAD_TASK, orgId: CONNECTED_ORGANISATION_ID },
+      ]);
+
+      await bed.move({
+        taskId: UPLOAD_TASK,
+        orgId: CONNECTED_ORGANISATION_ID,
+      });
+      await bed.kept();
+
+      expect(bed.api.chunks).toHaveLength(2);
+    });
+
+    it("stops between two chunks once a task is taken back to Personal, and keeps its uploads", async () => {
       const bed = await connected();
       bed.files.write(UPLOAD_FILE, bytesOf(2.5 * MIB));
       const release = bed.api.holdChunk();
@@ -807,7 +848,9 @@ describe("ConversationUploadService", () => {
       await bed.settle();
 
       expect(bed.api.chunks).toHaveLength(1);
-      await expect(bed.rows()).resolves.toEqual([]);
+      await expect(bed.rows()).resolves.toMatchObject([
+        { taskId: UPLOAD_TASK, orgId: CONNECTED_ORGANISATION_ID },
+      ]);
     });
   });
 

@@ -244,6 +244,35 @@ describe("withTab", () => {
   });
 });
 
+describe("the changes of a variant step", () => {
+  const TRY = ".verdikt/runs/ship-1/try";
+  const PICK = ".verdikt/runs/ship-1/again";
+
+  it("keep a single tab, in its place, whichever variant is asked", () => {
+    const shown = memory.withTab(
+      { tabs: ["a.md", `${TRY}/careful/`, "b.md"], doc: "a.md" },
+      { path: `${TRY}/terse/` },
+    );
+
+    expect(shown.tabs).toEqual(["a.md", `${TRY}/terse/`, "b.md"]);
+    expect(shown.doc).toBe(`${TRY}/terse/`);
+  });
+
+  it("do not take the tab of another step, nor of a document", () => {
+    const tabs = [`${PICK}/careful/`, `${TRY}/careful/plan.md`];
+
+    expect(
+      memory.withTab({ tabs, doc: tabs[0] }, { path: `${TRY}/careful/` }).tabs,
+    ).toEqual([...tabs, `${TRY}/careful/`]);
+    expect(
+      memory.withTab(
+        { tabs: [`${TRY}/careful/`], doc: `${TRY}/careful/` },
+        { path: `${TRY}/careful/plan.md` },
+      ).tabs,
+    ).toEqual([`${TRY}/careful/`, `${TRY}/careful/plan.md`]);
+  });
+});
+
 describe("the places of the tabs", () => {
   it("recalls nothing for a tab never read", () => {
     expect(memory.recalledTab({ taskId: ONE, path: PLAN })).toEqual({});
@@ -491,4 +520,17 @@ describe("a link waiting for its task", () => {
     expect(memory.takeArrival(ONE)).toBe(PLAN);
     expect(memory.takeArrival(ONE)).toBeNull();
   });
+});
+
+it("keeps one tab for a document, whichever of its versions is asked", () => {
+  const filed = ".verdikt/tasks/fix/variants/careful/plan.md";
+  const written = ".verdikt/runs/r1/try/terse/plan.md";
+
+  const shown = memory.withTab(
+    { tabs: ["plan.md", written, "b.md"], doc: "b.md" },
+    { path: filed },
+  );
+
+  expect(shown.tabs).toEqual(["plan.md", filed, "b.md"]);
+  expect(shown.doc).toBe(filed);
 });

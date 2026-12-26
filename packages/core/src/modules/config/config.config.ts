@@ -85,22 +85,6 @@ const coreEnvironmentSchema = z.object({
   ),
   VERDIKT_PUBLIC_URL: variable(publicUrlSchema.optional()),
   VERDIKT_ORGANIZATION_NAME: variable(z.string().optional()),
-  VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY: variable(
-    z
-      .string()
-      .regex(/^[\w.-]+\/[\w.-]+$/, {
-        message: "must name a GitHub repository as owner/name",
-      })
-      .optional(),
-  ),
-  VERDIKT_ORGANIZATION_PLUGIN_ORIGIN: variable(
-    z
-      .string()
-      .regex(/^(?:https|file):\/\/\S*[^/\s]$/u, {
-        message: "must be an https:// or file:// origin with no trailing slash",
-      })
-      .default("https://github.com"),
-  ),
   VERDIKT_CONVERSATIONS_MAX_GB: variable(z.coerce.number().min(0).default(20)),
   VERDIKT_DISK_ALERT: variable(z.enum(["on", "off"]).default("on")),
   VERDIKT_COMPAT_PROTOCOL: variable(z.coerce.number().int().min(0).optional()),

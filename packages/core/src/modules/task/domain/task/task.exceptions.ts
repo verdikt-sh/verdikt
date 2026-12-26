@@ -9,6 +9,10 @@ export class TaskNotPersonalException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TASK_NOT_PERSONAL;
 }
 
+export class TaskFolderMissingException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.TASK_FOLDER_MISSING;
+}
+
 export class OrganisationNotConnectedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TASK_ORGANISATION_NOT_CONNECTED;
 }

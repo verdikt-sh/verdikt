@@ -1,5 +1,6 @@
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { hostPlatform } from "~/lib/host";
 import { shortcutKeys, shortcutText } from "~/lib/shortcut-keys";
@@ -19,15 +20,17 @@ export function ShortcutHint({
   form = "keys",
   className,
 }: ShortcutHintProps) {
-  if (platform === null) {
+  const keymap = useKeymap(platform);
+  const keys = shortcutKeys(id, keymap);
+  if (keys.length === 0) {
     return null;
   }
   if (form === "text") {
-    return <span className={className}>{shortcutText(id, platform)}</span>;
+    return <span className={className}>{shortcutText(id, keymap)}</span>;
   }
   return (
     <KbdGroup tone={tone} className={className}>
-      {shortcutKeys(id, platform).map((key) => (
+      {keys.map((key) => (
         <Kbd key={key} tone={tone}>
           {key}
         </Kbd>

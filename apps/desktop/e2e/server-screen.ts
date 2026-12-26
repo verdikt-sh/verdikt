@@ -52,6 +52,30 @@ async function leaveTheTerminal(page: Page): Promise<void> {
   });
 }
 
+export function organizationCard(page: Page): Locator {
+  return page.getByRole("region", { name: "Connection", exact: true });
+}
+
+export function connectionLine(page: Page, title: "Server" | "You"): Locator {
+  return organizationCard(page)
+    .locator("> div > div")
+    .filter({ has: page.getByText(title, { exact: true }) });
+}
+
+export function devicesGroup(page: Page): Locator {
+  return page.getByRole("region", { name: "Your devices" });
+}
+
+export function linkForm(page: Page): Locator {
+  return page.getByRole("form", { name: "Use a link" });
+}
+
+export function disconnectButton(page: Page): Locator {
+  return page
+    .getByRole("region", { name: "Join or leave" })
+    .getByRole("button", { name: "Disconnect" });
+}
+
 export async function openOrganization(
   app: ElectronApplication,
   page: Page,
@@ -59,13 +83,19 @@ export async function openOrganization(
   await expect(async () => {
     await leaveTheTerminal(page);
     await sendKeys(app, shortcut("settings").slice(0, 1));
-    await expect(page).toHaveURL(`${APP_URL}settings/organization`, {
-      timeout: 1000,
-    });
+    await expect(page).toHaveURL(/\/settings\//u, { timeout: 1000 });
   }).toPass();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Organization",
-  );
+  await openOrganizationSection(page);
+}
+
+async function openOrganizationSection(page: Page): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("group", { name: "Organization" })
+    .getByRole("link")
+    .click();
+  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+  await expect(organizationCard(page).or(linkForm(page))).toBeVisible();
 }
 
 export async function connect(
@@ -88,7 +118,7 @@ export async function connectedApp(
   const page = await openApp(app, theme);
   await openOrganization(app, page);
   await connect(page);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   return page;
 }
 
@@ -130,6 +160,19 @@ function shownSpace(page: Page, name: string): Locator {
   return sidebar(page).locator("footer").getByRole("button", { name });
 }
 
+export function moveQuestion(page: Page, organization: string): Locator {
+  return page.getByRole("dialog", { name: `Move to ${organization}?` });
+}
+
+export async function confirmMove(
+  page: Page,
+  organization: string,
+): Promise<void> {
+  const question = moveQuestion(page, organization);
+  await question.getByRole("button", { name: /^Move/u }).click();
+  await expect(question).toHaveCount(0);
+}
+
 export async function moveToOrganization(
   page: Page,
   { title, organization }: { title: string; organization: string },
@@ -137,6 +180,7 @@ export async function moveToOrganization(
   const spaces = await openSpaceMenu(page, organization);
   await spaces.getByRole("menuitemradio", { name: /Personal/u }).click();
   await expect(shownSpace(page, "Personal")).toBeVisible();
+  await expect(spaces).toHaveCount(0);
   await sidebar(page)
     .getByRole("tree", { name: "Tasks" })
     .getByRole("treeitem", { level: 1, name: title, exact: true })
@@ -145,6 +189,7 @@ export async function moveToOrganization(
     .getByRole("menu")
     .getByRole("menuitem", { name: `Move to ${organization}` })
     .click();
+  await confirmMove(page, organization);
   await page
     .getByRole("region", { name: "Notifications" })
     .getByRole("listitem")
@@ -166,9 +211,18 @@ export async function openOrganizationFromFoot(
       ),
     )
     .toBe(false);
-  const menu = await openSpaceMenu(page, shown);
-  await menu.getByRole("menuitem", { name: "Organization settings" }).click();
-  await expect(page).toHaveURL(`${APP_URL}settings/organization`);
+  await expect(shownSpace(page, shown)).toBeVisible();
+  await sidebar(page)
+    .locator("footer")
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await openOrganizationSection(page);
+}
+
+export function insightsRow(page: Page): Locator {
+  return sidebar(page)
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: /^Insights/u });
 }
 
 export async function publicScheme(app: ElectronApplication): Promise<string> {

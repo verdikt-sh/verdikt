@@ -16,6 +16,7 @@ import {
 import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
 import { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import { RepoNotARepositoryException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import { startBranchOf } from "@repo/core/modules/repo/domain/repo/start-branch.types";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @CommandHandler(AddRepoCommand)
@@ -56,6 +57,7 @@ export class AddRepoCommandHandler implements ICommandHandler<AddRepoCommand> {
       name: repo.name,
       firstName: await this.worktrees.firstName(repo.root),
       root: repo.root,
+      startBranch: startBranchOf(repo.startRef),
     };
   }
 }

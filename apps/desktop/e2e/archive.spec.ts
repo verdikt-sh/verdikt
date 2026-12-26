@@ -170,8 +170,7 @@ test("archiving a task from its row says how many files are kept, runs teardown,
     const home = await homeOf(app);
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, NEIGHBOUR);
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await submitTask(page, NEIGHBOUR, { trusting: true });
     await expect(taskShell(page)).toBeVisible();
     const keptId = await startTask(app, page, KEPT);
     await expect(trustDialog(page)).toHaveCount(0);

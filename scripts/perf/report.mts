@@ -13,7 +13,9 @@ import {
   compare,
   type Comparison,
   type Figure,
+  type MissingFigure,
   noiseOf,
+  noLongerMeasured,
   RECENT_RUNS,
   recentRecorded,
   recordedFigures,
@@ -27,6 +29,7 @@ export interface Outcome {
 
 export interface ReportInput {
   comparisons: readonly Comparison[];
+  missing?: readonly MissingFigure[];
   outcomes: readonly Outcome[];
   sha: string;
   runUrl: string;
@@ -91,6 +94,7 @@ function verdict(result: string): string {
 
 export function reportMarkdown({
   comparisons,
+  missing = [],
   outcomes,
   sha,
   runUrl,
@@ -104,6 +108,17 @@ export function reportMarkdown({
   ];
   if (sizesMissing) {
     lines.push("**The sizes were not measured**, see the run.", "");
+  }
+  if (missing.length > 0) {
+    lines.push(
+      `**No longer measured:** ${missing
+        .map(
+          ({ name, seen, runs }) =>
+            `${name} (in ${String(seen)} of the last ${String(runs)} runs)`,
+        )
+        .join(", ")}.`,
+      "",
+    );
   }
   const worse = comparisons.filter((comparison) => comparison.worse);
   if (worse.length > 0) {
@@ -199,10 +214,8 @@ function run(): void {
     }),
   ];
   const benchmark = benchmarkOf(figures);
-  const history =
-    values.baseline === undefined
-      ? new Map<string, number[]>()
-      : recentRecorded(readIfPresent(values.baseline), BENCHMARK);
+  const dataJs =
+    values.baseline === undefined ? "" : readIfPresent(values.baseline);
   const outcomes = values.outcome.map((pair) => {
     const [label, result] = pairOf(pair);
     return { label, result };
@@ -215,7 +228,8 @@ function run(): void {
   writeFileSync(
     join(values.out, "report.md"),
     reportMarkdown({
-      comparisons: compare(benchmark, history),
+      comparisons: compare(benchmark, recentRecorded(dataJs, BENCHMARK)),
+      missing: noLongerMeasured(benchmark, { dataJs, benchmark: BENCHMARK }),
       outcomes,
       sha: values.sha,
       runUrl: values["run-url"],

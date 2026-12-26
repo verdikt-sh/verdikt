@@ -9,16 +9,7 @@ export const OWNER = {
 };
 
 export function syncStatus(page: Page): Locator {
-  return sidebar(page)
-    .locator("footer")
-    .getByTitle(/^Connected to /u);
-}
-
-export function serverRow(page: Page): Locator {
-  return page
-    .getByLabel("Organization", { exact: true })
-    .locator("> div")
-    .filter({ has: page.getByText("Server", { exact: true }) });
+  return sidebar(page).locator("footer").getByTitle(/ · /u);
 }
 
 export async function leaveSettings(page: Page): Promise<void> {

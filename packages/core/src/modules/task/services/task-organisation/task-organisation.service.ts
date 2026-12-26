@@ -58,6 +58,32 @@ export class TaskOrganisationService {
     return this.turns.run(OWNERS, () => this.giveBack(input));
   }
 
+  public async organisationToLeave(
+    taskId: string,
+  ): Promise<TaskOwnership | null> {
+    const at = this.clock.now();
+    const [task, conversation, identities, personal] = await Promise.all([
+      this.tasks.getById(taskId),
+      this.flows.conversationOf(taskId),
+      this.preferences.get("organisationIdentities"),
+      this.preferences.localIdentity(at),
+    ]);
+    if (task === null || conversation !== null || task.isArchived()) {
+      throw new ArgumentInvalidException(
+        "only a live task of mine that is not a flow conversation goes back to Personal",
+      );
+    }
+    if (task.orgId === personal.orgId) {
+      return null;
+    }
+    if (task.isPersonal(new Set(Object.keys(identities)))) {
+      throw new OrganisationNotConnectedException(
+        `organisation ${task.orgId} is not connected`,
+      );
+    }
+    return { orgId: task.orgId, owner: task.owner };
+  }
+
   private async giveBack(input: TaskReturn): Promise<void> {
     await this.tasks.returnToPersonal(input);
     this.events.publishAll(

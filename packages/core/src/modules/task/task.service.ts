@@ -203,13 +203,10 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async turnedOnIds(): Promise<string[]> {
     const [own, pickedUp] = await Promise.all([
-      this.tasks.findAll(),
+      this.tasks.findTurnedOn(),
       this.pickUps.turnedOnIds(),
     ]);
-    return [
-      ...own.filter((task) => task.state === "on").map(({ id }) => id),
-      ...pickedUp,
-    ];
+    return [...own.map(({ id }) => id), ...pickedUp];
   }
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {
@@ -232,6 +229,18 @@ export class TaskService implements OnApplicationBootstrap {
     return this.list.turn({ taskId, state: "off" });
   }
 
+  public turnOffLeftOn(taskIds: readonly string[]): Promise<void> {
+    return this.list.turnOffLeftOn(taskIds);
+  }
+
+  public finishTurnOff(taskId: string): Promise<void> {
+    return this.list.finishTurnOff(taskId);
+  }
+
+  public turnOnUnfinished(): Promise<void> {
+    return this.list.turnOnUnfinished();
+  }
+
   public moveToOrganisation(input: TaskOrganisationMoveInput): Promise<void> {
     return this.organisations.moveToOrganisation(input);
   }
@@ -247,6 +256,14 @@ export class TaskService implements OnApplicationBootstrap {
 
   public returnToPersonal(input: TaskReturn): Promise<void> {
     return this.organisations.returnToPersonal(input);
+  }
+
+  public organisationToLeave(taskId: string): Promise<TaskOwnership | null> {
+    return this.organisations.organisationToLeave(taskId);
+  }
+
+  public waitsForServer(taskId: string): Promise<boolean> {
+    return this.outbox.waitsForServer(taskId);
   }
 
   public sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
@@ -306,19 +323,11 @@ export class TaskService implements OnApplicationBootstrap {
     return task === null ? null : { orgId: task.orgId, owner: task.owner };
   }
 
-  public async sharingOf(taskId: string): Promise<TaskSharing | null> {
-    const task = await this.tasks.getById(taskId);
-    return task === null ? null : sharingOf(task);
-  }
-
-  public async sharings(): Promise<Map<string, TaskSharing>> {
-    const [live, archived] = await Promise.all([
-      this.tasks.findAll(),
-      this.tasks.findArchived(),
-    ]);
-    return new Map(
-      [...live, ...archived].map((task) => [task.id, sharingOf(task)]),
-    );
+  public async sharingsOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskSharing>> {
+    const tasks = await this.tasks.findByIds(taskIds);
+    return new Map(tasks.map((task) => [task.id, sharingOf(task)]));
   }
 
   public async shareable(): Promise<ShareableTask[]> {

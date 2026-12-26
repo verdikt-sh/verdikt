@@ -67,11 +67,43 @@ export class SyncWithdrawalOutboxService {
           })),
         )
         .onConflict((conflict) =>
-          conflict.columns(["org_id", "name", "row_id"]).doNothing(),
+          conflict
+            .columns(["org_id", "name", "row_id"])
+            .doUpdateSet((update) => ({
+              owner: update.ref("excluded.owner"),
+              args_json: update.ref("excluded.args_json"),
+              created_at: update.ref("excluded.created_at"),
+            })),
         )
         .execute();
     }
     (await this.organisations()).add(orgId);
+  }
+
+  public async remove(
+    { orgId, owner }: SyncWriter,
+    { name, ids }: { name: SyncMutationName; ids: readonly string[] },
+  ): Promise<void> {
+    const pending = await this.organisations();
+    if (ids.length === 0 || !pending.has(orgId)) {
+      return;
+    }
+    await this.db
+      .deleteFrom("sync_withdrawal")
+      .where("org_id", "=", orgId)
+      .where("owner", "=", owner)
+      .where("name", "=", name)
+      .where("row_id", "in", ids)
+      .execute();
+    const left = await this.db
+      .selectFrom("sync_withdrawal")
+      .select("org_id")
+      .where("org_id", "=", orgId)
+      .limit(1)
+      .executeTakeFirst();
+    if (left === undefined) {
+      pending.delete(orgId);
+    }
   }
 
   public async forget(orgId: string): Promise<void> {
@@ -104,10 +136,7 @@ export class SyncWithdrawalOutboxService {
           await this.settled(writer, { name, sent }),
         );
       },
-      drop: async (writer, ids) => {
-        await this.sent(writer, { name, ids });
-        await outbox.drop(writer, ids);
-      },
+      drop: (writer, ids) => outbox.drop(writer, ids),
     };
   }
 
@@ -117,7 +146,7 @@ export class SyncWithdrawalOutboxService {
   ): Promise<SyncSent[]> {
     const ids = sent.filter(isWithdrawn).map(({ id }) => id);
     if (ids.length > 0) {
-      await this.sent(writer, { name, ids });
+      await this.remove(writer, { name, ids });
     }
     return sent.filter((each) => !isWithdrawn(each));
   }
@@ -151,32 +180,6 @@ export class SyncWithdrawalOutboxService {
       .select((eb) => eb.fn.countAll<number | string>().as("waiting"))
       .executeTakeFirstOrThrow();
     return Number(row.waiting);
-  }
-
-  private async sent(
-    { orgId, owner }: SyncWriter,
-    { name, ids }: { name: SyncMutationName; ids: readonly string[] },
-  ): Promise<void> {
-    const pending = await this.organisations();
-    if (ids.length === 0 || !pending.has(orgId)) {
-      return;
-    }
-    await this.db
-      .deleteFrom("sync_withdrawal")
-      .where("org_id", "=", orgId)
-      .where("owner", "=", owner)
-      .where("name", "=", name)
-      .where("row_id", "in", ids)
-      .execute();
-    const left = await this.db
-      .selectFrom("sync_withdrawal")
-      .select("org_id")
-      .where("org_id", "=", orgId)
-      .limit(1)
-      .executeTakeFirst();
-    if (left === undefined) {
-      pending.delete(orgId);
-    }
   }
 
   private async sendable(

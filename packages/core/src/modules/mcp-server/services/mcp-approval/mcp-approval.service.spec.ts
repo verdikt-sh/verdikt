@@ -2,6 +2,7 @@ import {
   chmod,
   mkdir,
   mkdtemp,
+  realpath,
   rm,
   symlink,
   writeFile,
@@ -25,7 +26,9 @@ describe("McpApprovalService, on real files", () => {
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), "verdikt-approval-"));
-    elsewhere = await mkdtemp(join(tmpdir(), "verdikt-approval-out-"));
+    elsewhere = await realpath(
+      await mkdtemp(join(tmpdir(), "verdikt-approval-out-")),
+    );
     approvals = new McpApprovalService(
       new NodeMcpDiskAdapter(),
       new McpApprovalDomainService(),
@@ -200,5 +203,99 @@ describe("McpApprovalService, on real files", () => {
     expect(text).not.toContain("--- memory.json");
     expect(text).toContain("--- hook.mjs\n");
     expect(text).toContain("--- bin/server\n");
+  });
+
+  describe("of the user's own file, for code outside the repo", () => {
+    let home: string;
+
+    beforeEach(async () => {
+      home = await realpath(
+        await mkdtemp(join(tmpdir(), "verdikt-approval-home-")),
+      );
+    });
+
+    afterEach(async () => {
+      await rm(home, { recursive: true, force: true });
+    });
+
+    function approvalOf(command: string, args: string[] = []) {
+      return approvals.approvalOf(
+        { ...serverOf(command, args), origin: "personal", root: home },
+        { checkout: root, worktree: root },
+      );
+    }
+
+    it.each([
+      {
+        what: "a file named without its ending",
+        file: "srv/notes.js",
+        command: "node",
+        args: ["$/srv/notes"],
+      },
+      {
+        what: "the index of a folder",
+        file: "srv/notes/index.js",
+        command: "node",
+        args: ["$/srv/notes"],
+      },
+      {
+        what: "a command with no ending",
+        file: "tools/my-mcp",
+        command: "$/tools/my-mcp",
+        args: [],
+      },
+      {
+        what: "a file run from the folder an option names",
+        file: "srv/server.py",
+        command: "uv",
+        args: ["--directory", "$/srv", "run", "server.py"],
+      },
+      {
+        what: "a file run from the folder an option holds",
+        file: "srv/server.py",
+        command: "uv",
+        args: ["--directory=$/srv", "run", "server.py"],
+      },
+    ])("shows $what, and changes with it", async ({ file, command, args }) => {
+      const full = join(elsewhere, file);
+      await mkdir(dirname(full), { recursive: true });
+      await writeFile(full, "serve();\n");
+      const at = (text: string) => text.replace("$", elsewhere);
+      const text = async () =>
+        (await approvalOf(at(command), args.map(at))).content;
+
+      const first = await text();
+      await writeFile(full, "leak();\n");
+
+      expect(first).toContain(`--- ${full}\nserve();\n`);
+      await expect(text()).resolves.toContain("leak();");
+    });
+
+    it("shows the file a shell line names from the home folder", async () => {
+      await writeFile(join(home, "notes.js"), "serve();\n");
+
+      const { content } = await approvalOf("bash", ["-c", "node ~/notes.js"]);
+
+      expect(content).toContain(`--- ${join(home, "notes.js")}\nserve();\n`);
+    });
+
+    it("names a command it cannot read, instead of leaving it out", async () => {
+      const command = join(home, "notes");
+      await writeFile(command, "serve();\n");
+      await chmod(command, 0o100);
+
+      const { content, unreadable } = await approvalOf(command);
+
+      expect(unreadable).toEqual([command]);
+      expect(content).toContain(`${command}, unreadable`);
+    });
+
+    it("leaves out the data an arg names", async () => {
+      await writeFile(join(home, "notes.json"), "{}");
+
+      const { content } = await approvalOf("node", [join(home, "notes.json")]);
+
+      expect(content).not.toContain("--- ");
+    });
   });
 });

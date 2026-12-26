@@ -1,31 +1,20 @@
 import type { Task } from "@repo/sdk";
 
 import { useDocumentList } from "~/api/document.queries";
+import { useVariantStep } from "~/api/variant.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { WorkTitle } from "~/components/work-title";
 import { VariantLeftView } from "~/features/task-work/components/variant-left-view";
-import { useNow } from "~/hooks/use-now";
-import type { LeftVariant } from "~/lib/step-runs";
+import { VariantProduced } from "~/features/task-work/components/variant-produced";
+import type { LeftVariant } from "~/lib/left-variants";
 import { variantDotOf } from "~/lib/step-variants";
-
-function transcriptOf(task: Task, { target }: LeftVariant) {
-  const session =
-    target.kind === "session"
-      ? task.sessions.find(({ id }) => id === target.sessionId)
-      : undefined;
-  return session === undefined
-    ? null
-    : {
-        sessionId: session.id,
-        title: session.title,
-        at: session.lastActiveAt,
-      };
-}
+import { stepOfVariants } from "~/lib/variant-step";
 
 export function VariantLeft({ task, left }: { task: Task; left: LeftVariant }) {
-  const now = useNow();
   const listed = useDocumentList(task.id, true).data ?? [];
-  const folder = left.variant.documents;
+  const { label, dir, documents: folder } = left.variant;
+  const step = stepOfVariants([left.variant]);
+  const read = useVariantStep(step === null ? null : { taskId: task.id, step });
   const documents =
     folder === null
       ? []
@@ -38,12 +27,20 @@ export function VariantLeft({ task, left }: { task: Task; left: LeftVariant }) {
         <WorkTitle taskId={task.id} title={task.title} />
       </HeaderPortal>
       <VariantLeftView
-        taskId={task.id}
-        label={left.variant.label}
+        label={label}
+        kept={left.kept}
         colour={variantDotOf(left.variant)}
         documents={documents}
-        transcript={transcriptOf(task, left)}
-        now={now}
+        changes={
+          dir === null ? null : (
+            <VariantProduced
+              label={label}
+              dir={dir}
+              read={read}
+              documentsShown={documents.length === 0}
+            />
+          )
+        }
       />
     </>
   );

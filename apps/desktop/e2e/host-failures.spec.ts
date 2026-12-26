@@ -427,7 +427,7 @@ test.describe("a host that fails", () => {
       await withApp(userData, async (app) => {
         const page = await app.firstWindow();
         await expect(heading(page)).toBeVisible();
-        await page.goto(`${APP_URL}settings/about`);
+        await page.goto(`${APP_URL}settings/agents`);
         const checkAgain = page.getByRole("button", { name: "Check again" });
         await expect(checkAgain).toBeEnabled();
         await recordReconnectingBanner(page);

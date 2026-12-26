@@ -13,7 +13,8 @@ import {
   APP_URL,
   connectedApp,
   EMAIL,
-  openSpaceMenu,
+  insightsRow,
+  sidebar,
 } from "./server-screen.js";
 import { NORTHWIND, TestServer, type TestServerScript } from "./test-server.js";
 
@@ -261,8 +262,7 @@ function withServer(
 }
 
 async function openInsights(page: Page): Promise<void> {
-  const menu = await openSpaceMenu(page, "Northwind");
-  await menu.getByRole("menuitem", { name: /^Insights/u }).click();
+  await insightsRow(page).click();
   await expect(insights(page)).toBeVisible();
 }
 
@@ -624,14 +624,10 @@ test("a member finds no way to Insights, and is refused at its address", async (
   await withServer(
     { ...READ_BY_AN_ADMIN, accounts: NORTHWIND.accounts },
     async (page, app) => {
-      const menu = await openSpaceMenu(page, "Northwind");
       await expect(
-        menu.getByRole("menuitem", { name: "Organization settings" }),
+        sidebar(page).getByRole("link", { name: "Board" }),
       ).toBeVisible();
-      await expect(
-        menu.getByRole("menuitem", { name: /^Insights/u }),
-      ).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await expect(insightsRow(page)).toHaveCount(0);
       await expect(await typeInsights(page, app)).toHaveCount(0);
 
       await page.goto(`${APP_URL}insights`);

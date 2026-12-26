@@ -17,6 +17,7 @@ import {
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import { dropLine, dropTarget } from "~/features/sidebar/lib/tree-drop";
 import {
+  foldable,
   isArrowKey,
   moveSelection,
   rowHeight,
@@ -43,6 +44,7 @@ type TaskTreeProps = {
   onSessionWake: (place: SessionPlace) => void;
   onSessionOpen: (place: SessionPlace) => void;
   onSessionOpenAgain: (sessionId: string) => void;
+  onVariantOpen: (place: SessionPlace) => void;
   onRunOpen: (run: TaskRun) => void;
   onStepOpen: (place: StepPlace) => void;
   onPhaseOpen: (place: PhasePlace) => void;
@@ -86,11 +88,21 @@ function keepFocusOnMenuPress(event: React.MouseEvent<HTMLDivElement>): void {
 
 function folds(
   row: TreeRow,
-): row is Extract<TreeRow, { kind: "run" | "step" | "session" }> {
+): row is Extract<TreeRow, { kind: "run" | "variants" | "step" | "session" }> {
+  return row.kind !== "task" && foldable(row);
+}
+
+function playsSession(row: TreeRow): boolean {
   return (
-    row.kind === "run" ||
-    ((row.kind === "step" || row.kind === "session") && row.expanded !== null)
+    row.kind === "session" ||
+    (row.kind === "variant" && row.open?.kind === "session")
   );
+}
+
+function opensRowMenu(
+  row: TreeRow,
+): row is Extract<TreeRow, { kind: "task" | "run" | "session" | "variant" }> {
+  return row.kind === "task" || row.kind === "run" || playsSession(row);
 }
 
 function onChevron(target: EventTarget): boolean {
@@ -114,6 +126,7 @@ export function TaskTree({
   onSessionWake,
   onSessionOpen,
   onSessionOpenAgain,
+  onVariantOpen,
   onRunOpen,
   onStepOpen,
   onPhaseOpen,
@@ -154,7 +167,7 @@ export function TaskTree({
   const onClick = (event: React.MouseEvent<HTMLDivElement>): void => {
     const row = rowAt(event.target);
     if (row === null || row.kind === "label") return;
-    if (folds(row) && onChevron(event.target)) {
+    if (row.kind === "variants" || (folds(row) && onChevron(event.target))) {
       event.currentTarget.focus({ preventScroll: true });
       cancelWake();
       onNavigate(toggleTask(row, { selected: active, rows }));
@@ -176,7 +189,6 @@ export function TaskTree({
     if (
       row.kind === "session" ||
       row.kind === "step" ||
-      row.kind === "variants" ||
       row.kind === "variant" ||
       row.kind === "phase" ||
       row.kind === "new-session"
@@ -199,8 +211,7 @@ export function TaskTree({
     if (inField(event.target)) return;
     event.preventDefault();
     const row = rowAt(event.target);
-    if (row?.kind !== "task" && row?.kind !== "session" && row?.kind !== "run")
-      return;
+    if (row === null || !opensRowMenu(row)) return;
     onMenu({ key: row.key, x: event.clientX, y: event.clientY });
   };
 
@@ -210,7 +221,7 @@ export function TaskTree({
     open,
   }: Extract<TreeRow, { kind: "variant" }>): void => {
     if (open?.kind === "session") {
-      onSessionOpen({ taskId, sessionId: open.sessionId });
+      onVariantOpen({ taskId, sessionId: open.sessionId });
     } else if (open?.kind === "step") {
       onStepOpen({ taskId, runId, seq: open.seq });
     }
@@ -220,7 +231,7 @@ export function TaskTree({
     const { key } = event;
     if (pressesRowShortcut(event, "mark-unread")) {
       const row = rows.find((candidate) => candidate.key === active);
-      if (row?.kind !== "session") return;
+      if (row === undefined || !playsSession(row)) return;
       event.preventDefault();
       onMarkUnread(row.key);
       return;
@@ -237,6 +248,10 @@ export function TaskTree({
       }
       if (row?.kind === "step") {
         onStepOpen({ taskId: row.taskId, runId: row.runId, seq: row.step.seq });
+        return;
+      }
+      if (row?.kind === "variants") {
+        onNavigate(toggleTask(row, { selected: active, rows }));
         return;
       }
       if (row?.kind === "variant") {

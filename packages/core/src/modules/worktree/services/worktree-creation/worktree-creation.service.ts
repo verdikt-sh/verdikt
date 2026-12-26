@@ -42,6 +42,8 @@ export interface CreateWorktreeInput {
   repoName: string;
   title: string;
   prompt: string;
+  launchNote?: string | null;
+  startRef?: string | null;
   brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
@@ -52,6 +54,7 @@ export interface CheckoutTaskInput {
   repoId: string | null;
   folder: string;
   branch: string | null;
+  startRef?: string | null;
 }
 
 interface RepositoryFacts {
@@ -153,13 +156,24 @@ export class WorktreeCreationService {
       repoId: input.repoId,
       path,
       branch,
+      startRef: input.startRef ?? null,
+      launchNote: input.launchNote ?? null,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);
     const failure =
       unread ??
-      (await this.add({ input, branch, path, base: facts.base })) ??
-      (await this.writeTaskFile({ path, slug, prompt: input.prompt })) ??
+      (await this.add({
+        input,
+        branch,
+        path,
+        base: input.startRef ?? facts.base,
+      })) ??
+      (await this.writeTaskFile({
+        path,
+        slug,
+        prompt: input.launchNote ?? input.prompt,
+      })) ??
       (await this.bringFiles(path, input.brought ?? []));
     if (failure === null && shared !== null) {
       await this.lockedCopies.writeAtCreation({
@@ -185,6 +199,7 @@ export class WorktreeCreationService {
       repoId: input.repoId,
       path: input.folder,
       branch: input.branch ?? DETACHED,
+      startRef: input.startRef ?? null,
       at: this.clock.now(),
     });
     await this.worktrees.save(worktree);
@@ -280,7 +295,7 @@ export class WorktreeCreationService {
     files: readonly BroughtFile[],
   ): Promise<WorktreeFailure | null> {
     try {
-      await this.brought.bring(worktree, files);
+      await this.brought.bringInto(worktree, files);
       return null;
     } catch (error) {
       this.logger.error("the scripts of a flow could not be brought", {

@@ -9,6 +9,7 @@ import {
 } from "@repo/core/modules/archive/database/archive-run/archive-run.repository.port";
 import type { ArchiveRunAggregate } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PortService } from "@repo/core/modules/port/port.service";
@@ -17,7 +18,6 @@ import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskPanelService } from "@repo/core/modules/task-panel/task-panel.service";
-import { VariantService } from "@repo/core/modules/variant/variant.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type ArchiveOutcome = "done" | "failed";
@@ -40,6 +40,7 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
   public constructor(
     @Inject(ARCHIVE_RUN_REPOSITORY)
     private readonly runs: ArchiveRunRepositoryPort,
+    private readonly flows: FlowService,
     private readonly scripts: ScriptService,
     private readonly worktrees: WorktreeService,
     private readonly ports: PortService,
@@ -47,7 +48,6 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     private readonly sessions: SessionService,
     private readonly taskPanels: TaskPanelService,
     private readonly clock: ClockService,
-    private readonly variants: VariantService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "archive" });
@@ -122,6 +122,12 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
   }
 
   private async steps({ run, resumed }: CleanSteps): Promise<StepsResult> {
+    const { signal } = this.shutdown;
+    if (!(await this.flows.putRunsAway(run.taskId, { resumed, signal }))) {
+      return signal.aborted
+        ? { kind: "stopped" }
+        : { kind: "failed", failure: "flow-runs" };
+    }
     if (run.step === "teardown") {
       if (resumed) {
         await this.scripts.run(run.taskId, "teardown");
@@ -137,7 +143,9 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
       if (!(await this.keptEveryDocument(run.taskId))) {
         return { kind: "failed", failure: "documents" };
       }
-      if (!(await this.worktrees.keepUncommitted(run.taskId))) {
+      const { taskId } = run;
+      const { state } = await this.flows.unfinishedRunNeeds(taskId);
+      if (!(await this.worktrees.keepUncommitted({ taskId, state }))) {
         return { kind: "failed", failure: "uncommitted" };
       }
       if (this.shutdown.signal.aborted) {
@@ -175,12 +183,9 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     if (typeof repoRoot !== "string") {
       return repoRoot;
     }
-    const lanes = await this.worktrees.lanesOfTask(run.taskId);
-    await this.worktrees.removeLanes(
-      lanes.map((lane) => lane.laneId),
-      repoRoot,
-    );
-    if ((await this.worktrees.lanesOfTask(run.taskId)).length > 0) {
+    const { taskId } = run;
+    const { runIds } = await this.flows.unfinishedRunNeeds(taskId);
+    if (!(await this.worktrees.clearLanes({ taskId, runIds, repoRoot }))) {
       return { kind: "failed", failure: "lanes" };
     }
     const removal = await this.worktrees.remove({
@@ -191,7 +196,6 @@ export class ArchiveRunService implements BeforeApplicationShutdown {
     if (removal.stopped !== null && removal.stopped !== "no-worktree") {
       return { kind: "failed", failure: removal.stopped };
     }
-    await this.variants.dropTaskRefs({ root: repoRoot, taskId: run.taskId });
     return { kind: "done" };
   }
 

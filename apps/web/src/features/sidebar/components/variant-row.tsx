@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight, Split } from "lucide-react";
 
 import { VariantDot } from "~/components/variant-dot";
 import {
@@ -38,13 +39,27 @@ export function VariantsRow({ row, selected }: VariantsRowProps) {
       aria-level={row.level}
       aria-setsize={row.setSize}
       aria-posinset={row.posInSet}
+      aria-expanded={row.expanded}
       aria-selected={selected}
       aria-label={row.aside === null ? row.label : `${row.label}, ${row.aside}`}
       data-dim={row.taskOff || undefined}
       data-sub={row.level === 4 || undefined}
-      className={cn(ROW, "pl-10 data-sub:pl-14")}
+      className={cn(ROW, "pl-5 data-sub:pl-9")}
     >
-      <span className="size-4 shrink-0" />
+      <span
+        data-chevron
+        data-testid="chevron"
+        aria-hidden="true"
+        className="flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+      >
+        <ChevronRight className="size-3.5 transition-transform duration-100 group-aria-expanded/row:rotate-90" />
+      </span>
+      <span
+        aria-hidden="true"
+        className="flex size-4 shrink-0 items-center justify-center text-muted-foreground group-data-dim/row:opacity-65"
+      >
+        <Split className="size-3.5" />
+      </span>
       <span className={cn(LABEL, "flex-1")}>{row.label}</span>{" "}
       {row.aside !== null && <span className={ASIDE}>{row.aside}</span>}
       <AttentionMarks attention={attention} />

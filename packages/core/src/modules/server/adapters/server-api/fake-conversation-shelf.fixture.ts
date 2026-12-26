@@ -120,6 +120,25 @@ export class FakeConversationShelf {
     return STORED;
   }
 
+  public deleteOf({ script, account }: Granted, taskId: string): void {
+    const owner = memberIdOf(account.email);
+    for (const [copyId, copy] of this.copies) {
+      if (
+        copy.orgId === script.organisationId &&
+        copy.owner === owner &&
+        copy.taskId === taskId
+      ) {
+        this.copies.delete(copyId);
+      }
+    }
+  }
+
+  public copiesOf(taskId: string): Uint8Array[] {
+    return [...this.copies.values()]
+      .filter((copy) => copy.taskId === taskId)
+      .map(({ chunks }) => Buffer.concat(chunks.map(({ raw }) => raw)));
+  }
+
   private storedOf(orgId: string | null): number {
     return [...this.copies.values()]
       .filter((copy) => copy.orgId === orgId)

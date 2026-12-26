@@ -16,6 +16,6 @@ it("draws a large tile for the screens a link opens", () => {
   expect(screen.getByText("N")).toHaveClass(
     "size-11",
     "text-tile-large",
-    "text-background",
+    "text-background!",
   );
 });

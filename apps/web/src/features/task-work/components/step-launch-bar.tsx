@@ -1,18 +1,19 @@
-import { useScriptRun } from "~/features/task-work/api/script.queries";
+import type { ScriptRun } from "@repo/sdk";
+
 import { LaunchBar } from "~/features/task-work/components/launch-bar";
-import { useScriptActions } from "~/features/task-work/hooks/use-script-actions";
+import type { ScriptActions } from "~/features/task-work/hooks/use-script-actions";
 import { isLongLaunch } from "~/features/task-work/lib/long-launch";
 import { useNow } from "~/hooks/use-now";
 
 export function StepLaunchBar({
-  taskId,
+  run,
   starting,
+  actions,
 }: {
-  taskId: string;
+  run: ScriptRun | undefined;
   starting: boolean;
+  actions: ScriptActions;
 }) {
-  const { data: run } = useScriptRun(taskId, "launch");
-  const actions = useScriptActions(taskId, "launch");
   const now = useNow();
   if (
     run === undefined ||

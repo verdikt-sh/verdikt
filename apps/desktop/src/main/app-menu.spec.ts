@@ -1,18 +1,19 @@
 import type { Logger } from "@repo/logging/logger";
-import { type Shortcut, SHORTCUTS } from "@repo/sdk/electron-bridge";
+import { keymapOf, type ShortcutChord } from "@repo/sdk/electron-bridge";
 import type { MenuItemConstructorOptions } from "electron";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildAppMenu,
-  closeWindowAccelerator,
-  type MenuAsk,
-} from "./app-menu.js";
+import { AppMenu, closeWindowAccelerator, type MenuAsk } from "./app-menu.js";
+
+const setApplicationMenu = vi.hoisted(() =>
+  vi.fn<(items: MenuItemConstructorOptions[]) => void>(),
+);
 
 vi.mock("electron", () => ({
   app: { isPackaged: true, getPath: () => "/tmp/logs" },
   Menu: {
     buildFromTemplate: (items: MenuItemConstructorOptions[]) => items,
+    setApplicationMenu,
   },
   shell: { openPath: () => Promise.resolve(""), openExternal: vi.fn() },
 }));
@@ -21,61 +22,108 @@ const logger = { warn: vi.fn() } as unknown as Logger;
 
 const onProblemReport = vi.fn<(ask: MenuAsk) => void>();
 
-const CLOSE_TAB = SHORTCUTS.find((entry) => entry.id === "close-tab");
+const COMMAND_J: ShortcutChord = {
+  key: "j",
+  code: "KeyJ",
+  match: "key",
+  meta: true,
+  alt: false,
+  shift: false,
+  ctrl: false,
+};
 
-const platform = process.platform;
+const COMMAND_W: ShortcutChord = { ...COMMAND_J, key: "w", code: "KeyW" };
 
-function onPlatform(name: NodeJS.Platform): void {
-  Object.defineProperty(process, "platform", { value: name });
+const DEFAULTS = keymapOf("darwin", {});
+
+const CLOSE_TAB_MOVED = keymapOf("darwin", {
+  darwin: { "close-tab": [COMMAND_J] },
+});
+
+const CLOSE_TAB_CLEARED = keymapOf("darwin", { darwin: { "close-tab": [] } });
+
+function appMenu(platform: NodeJS.Platform): AppMenu {
+  return new AppMenu({ platform, logger, onAsk: onProblemReport });
 }
 
-function menuItems(): MenuItemConstructorOptions[] {
-  return buildAppMenu(
-    logger,
-    onProblemReport,
-  ) as unknown as MenuItemConstructorOptions[];
+function shownMenu(): MenuItemConstructorOptions[] {
+  return setApplicationMenu.mock.calls.at(-1)?.[0] ?? [];
 }
 
-function closeTab(entry: Partial<Shortcut>): Shortcut {
-  return { ...(CLOSE_TAB as Shortcut), ...entry };
+function menuItems(
+  platform: NodeJS.Platform = process.platform,
+): MenuItemConstructorOptions[] {
+  appMenu(platform).install();
+  return shownMenu();
 }
 
-afterEach(() => {
-  onPlatform(platform);
+function submenuOf(label: string): unknown {
+  return shownMenu().find((item) => item.label === label)?.submenu;
+}
+
+beforeEach(() => {
+  setApplicationMenu.mockReset();
 });
 
 describe("closeWindowAccelerator", () => {
-  it("moves Close Window to ⇧⌘W when a shortcut that acts replaces it", () => {
-    expect(closeWindowAccelerator([closeTab({ acts: true })], "darwin")).toBe(
-      "Shift+Command+W",
-    );
+  it("moves Close Window to ⇧⌘W while ⌘W closes the tab", () => {
+    expect(closeWindowAccelerator(DEFAULTS)).toBe("Shift+Command+W");
   });
 
-  it("keeps the role's own accelerator while the shortcut does not act", () => {
-    expect(closeWindowAccelerator([closeTab({ acts: false })])).toBeNull();
+  it("gives Close Window its ⌘W back once the user moves or clears Close the tab", () => {
+    expect(closeWindowAccelerator(CLOSE_TAB_MOVED)).toBeNull();
+    expect(closeWindowAccelerator(CLOSE_TAB_CLEARED)).toBeNull();
   });
 
-  it("keeps it when no shortcut replaces the role", () => {
+  it("moves it as well when the user gives ⌘W to another command", () => {
     expect(
-      closeWindowAccelerator([closeTab({ replacesMenuRole: null })]),
-    ).toBeNull();
-    expect(closeWindowAccelerator([])).toBeNull();
+      closeWindowAccelerator(
+        keymapOf("darwin", {
+          darwin: { "close-tab": [], "new-task": [COMMAND_W] },
+        }),
+      ),
+    ).toBe("Shift+Command+W");
   });
 
-  it("moves it for the registry, where ⌘W closes the tab", () => {
-    expect(closeWindowAccelerator(SHORTCUTS, "darwin")).toBe("Shift+Command+W");
-  });
-
-  it("moves it to Ctrl+Shift+Q on Linux, so that Ctrl+W, which closes a tab elsewhere, never quits the app", () => {
-    expect(closeWindowAccelerator(SHORTCUTS, "linux")).toBe("Ctrl+Shift+Q");
+  it("keeps it on Ctrl+Shift+Q on Linux whatever the user changes, so that Ctrl+W, which closes a tab elsewhere, never quits the app", () => {
+    expect(closeWindowAccelerator(keymapOf("linux", {}))).toBe("Ctrl+Shift+Q");
+    expect(
+      closeWindowAccelerator(keymapOf("linux", { linux: { "close-tab": [] } })),
+    ).toBe("Ctrl+Shift+Q");
   });
 });
 
-describe("buildAppMenu", () => {
+describe("AppMenu", () => {
+  it("follows the user's shortcuts, and is rebuilt only when an accelerator moves", () => {
+    const menu = appMenu("darwin");
+    menu.install();
+    expect(submenuOf("File")).toEqual([
+      { role: "close", accelerator: "Shift+Command+W" },
+    ]);
+
+    menu.follow(
+      keymapOf("darwin", { darwin: { "command-menu": [COMMAND_J] } }),
+    );
+    expect(setApplicationMenu).toHaveBeenCalledOnce();
+
+    menu.follow(CLOSE_TAB_MOVED);
+    expect(setApplicationMenu).toHaveBeenCalledTimes(2);
+    expect(submenuOf("File")).toEqual([{ role: "close" }]);
+  });
+
+  it("opens with the user's shortcuts when they come before the menu", () => {
+    const menu = appMenu("darwin");
+
+    menu.follow(CLOSE_TAB_CLEARED);
+    expect(setApplicationMenu).not.toHaveBeenCalled();
+    menu.install();
+
+    expect(submenuOf("File")).toEqual([{ role: "close" }]);
+  });
+
   it("asks for an update check from the app menu on macOS", () => {
-    onPlatform("darwin");
-    const [appMenu] = menuItems();
-    const entries = (appMenu?.submenu ?? []) as MenuItemConstructorOptions[];
+    const [first] = menuItems("darwin");
+    const entries = (first?.submenu ?? []) as MenuItemConstructorOptions[];
     const check = entries.find((item) => item.label === "Check for Updates…");
 
     const click = check?.click as (() => void) | undefined;
@@ -101,9 +149,7 @@ describe("buildAppMenu", () => {
   });
 
   it("writes the File menu on macOS, with Close Window on ⇧⌘W", () => {
-    onPlatform("darwin");
-
-    const file = menuItems().find((item) => item.label === "File");
+    const file = menuItems("darwin").find((item) => item.label === "File");
 
     expect(file?.submenu).toEqual([
       { role: "close", accelerator: "Shift+Command+W" },
@@ -111,16 +157,12 @@ describe("buildAppMenu", () => {
   });
 
   it("keeps the standard File menu elsewhere", () => {
-    onPlatform("linux");
-
-    expect(menuItems()).toContainEqual({ role: "fileMenu" });
-    expect(menuItems().some((item) => item.label === "File")).toBe(false);
+    expect(menuItems("linux")).toContainEqual({ role: "fileMenu" });
+    expect(shownMenu().some((item) => item.label === "File")).toBe(false);
   });
 
   it("writes the Window menu on Linux, with Close Window on Ctrl+Shift+Q", () => {
-    onPlatform("linux");
-
-    const window = menuItems().find((item) => item.label === "Window");
+    const window = menuItems("linux").find((item) => item.label === "Window");
 
     expect(window?.submenu).toEqual([
       { role: "minimize" },

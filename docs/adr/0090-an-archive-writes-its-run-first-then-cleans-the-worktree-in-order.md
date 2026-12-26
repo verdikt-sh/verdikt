@@ -4,6 +4,8 @@ status: accepted
 
 # 0090 — An archive writes its run first, then cleans the worktree in order
 
+[ADR-0284](0284-archiving-a-task-interrupts-its-unfinished-runs-and-a-restore-brings-them-back.md) has the cleanup put the unfinished flow runs of the task away first.
+
 [ADR-0255](0255-an-archive-keeps-the-uncommitted-files-and-a-restore-puts-them-back.md) has the cleanup keep the uncommitted files before it deletes the worktree.
 
 Archiving a task takes it off the sidebar at once, keeps its branch and its documents, and deletes its worktree with whatever was left uncommitted. The cleanup touches the task, the script, the document, the worktree, the port and the repo modules, may outlast a stop of the app, and must never leave a task that looks intact after a failure. [ADR-0088](0088-git-alone-removes-a-worktree-and-nothing-prunes.md) gave the removal of one worktree, [ADR-0089](0089-an-archive-is-a-state-and-a-date-read-by-one-procedure.md) the archived state. This ADR fixes how an archive runs.

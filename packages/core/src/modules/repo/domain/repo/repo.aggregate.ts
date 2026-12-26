@@ -4,6 +4,7 @@ export interface RepoProps {
   root: string;
   name: string;
   disconnectedAt: Date | null;
+  startRef: string | null;
 }
 
 export interface AddRepoInput {
@@ -21,7 +22,12 @@ export class RepoAggregate extends Entity<RepoProps> {
   public static add({ id, root, at }: AddRepoInput): RepoAggregate {
     return new RepoAggregate({
       id,
-      props: { root, name: lastFolder(root), disconnectedAt: null },
+      props: {
+        root,
+        name: lastFolder(root),
+        disconnectedAt: null,
+        startRef: null,
+      },
       createdAt: at,
       updatedAt: at,
     });
@@ -37,6 +43,19 @@ export class RepoAggregate extends Entity<RepoProps> {
 
   public get disconnectedAt(): Date | null {
     return this.props.disconnectedAt;
+  }
+
+  public get startRef(): string | null {
+    return this.props.startRef;
+  }
+
+  public startFrom(ref: string | null, at: Date): boolean {
+    if (ref === this.props.startRef) {
+      return false;
+    }
+    this.props.startRef = ref;
+    this.touch(at);
+    return true;
   }
 
   public isConnected(): boolean {

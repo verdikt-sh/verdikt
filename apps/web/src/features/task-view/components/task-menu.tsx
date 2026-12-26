@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { MoveTarget } from "~/hooks/use-move-request";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 
 type TaskMenuProps = {
@@ -28,7 +28,7 @@ type TaskMenuProps = {
   onCopyBranch: (branch: string) => void;
   onArchive: () => void;
   moveTargets: readonly MoveTarget[];
-  onMoveToOrganisation: (target: MoveTarget) => void;
+  onMove: (target: MoveTarget, opener: HTMLElement | null) => void;
   flowEntries: readonly FlowEntry[];
   onFlowEntry: (id: FlowEntryId) => void;
 };
@@ -85,17 +85,19 @@ export function TaskMenu({
   onCopyBranch,
   onArchive,
   moveTargets,
-  onMoveToOrganisation,
+  onMove,
   flowEntries,
   onFlowEntry,
 }: TaskMenuProps) {
   const renaming = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={trigger}
               variant="ghost-muted"
               size="icon-sm"
               aria-label="More actions"
@@ -136,7 +138,12 @@ export function TaskMenu({
           <Copy aria-hidden="true" />
           Copy branch name
         </DropdownMenuItem>
-        <MoveItems targets={moveTargets} onMove={onMoveToOrganisation} />
+        <MoveItems
+          targets={moveTargets}
+          onMove={(target) => {
+            onMove(target, trigger.current);
+          }}
+        />
         {flowEntries.length > 0 && <DropdownMenuSeparator />}
         <FlowEntryItems
           menu="dropdown"

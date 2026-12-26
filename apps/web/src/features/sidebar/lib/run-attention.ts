@@ -93,10 +93,18 @@ function stoppedOn(step: SubStep, scope: AttentionScope): boolean {
   );
 }
 
+function awaitsAVersion(
+  { merge }: SubStep,
+  { on }: Pick<AttentionScope, "on">,
+): boolean {
+  return on && merge?.failure === "choice" && merge.agent === null;
+}
+
 function needsYou(step: SubStep, scope: AttentionScope): boolean {
   const { stop, steps } = scope;
   return (
     step.status === "suspended" ||
+    awaitsAVersion(step, scope) ||
     atLoopLimit(step, scope) ||
     (stop?.kind === "needs" && !wentPast(step, steps))
   );

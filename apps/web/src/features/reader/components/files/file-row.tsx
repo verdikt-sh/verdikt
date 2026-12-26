@@ -1,6 +1,7 @@
 import { TabLink } from "~/components/app-shell/tab-link";
 import { Button } from "~/components/ui/button";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
+import { VersionMark } from "~/components/version-mark";
 import type { FileOption } from "~/features/reader/hooks/use-file-search";
 import { opensIn } from "~/features/reader/lib/reader-document";
 
@@ -57,7 +58,7 @@ function RowBody({
     <>
       <FileKindIcon kind={file.icon} tone="muted" className="size-4 shrink-0" />
       <span
-        className="flex min-w-0 flex-1 items-baseline gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
+        className="flex min-w-0 flex-1 items-center gap-2 [&_mark]:bg-transparent [&_mark]:text-foreground"
         title={file.path}
       >
         <span className="min-w-0 truncate [&_mark]:font-semibold">
@@ -76,6 +77,7 @@ function RowBody({
             />
           </span>
         )}
+        {file.document !== null && <VersionMark document={file.document} />}
       </span>
       {file.age === null ? (
         file.target === "editor" && (

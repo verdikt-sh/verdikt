@@ -155,13 +155,14 @@ function tabOf(path: string) {
       <TooltipProvider>
         <CommentsSlotProvider value={<SurfaceProbe />}>
           <TabReader
+            document={null}
             taskId={TASK_ID}
             path={path}
             source={{ kind: "task" }}
             shown
             live
             focusOnShow={false}
-            place={{ view: "source", lines: null, at: null, compare: null }}
+            place={{ view: "source", lines: null, at: null }}
             links={LINKS}
             actions={{
               leaveOut: () => undefined,
@@ -170,7 +171,6 @@ function tabOf(path: string) {
               clearLines: () => undefined,
               followAnchor: () => undefined,
               swap: () => undefined,
-              compare: () => undefined,
             }}
           />
         </CommentsSlotProvider>

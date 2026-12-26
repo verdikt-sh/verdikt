@@ -54,6 +54,8 @@ const NORTHWIND: ServerConnection = {
   account: { email: "alex@northwind.dev", role: "member", name: "Alex Martin" },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: true,
+  deletesConversations: true,
 };
 
 const STORAGE = {

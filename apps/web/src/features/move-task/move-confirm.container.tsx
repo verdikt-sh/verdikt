@@ -1,0 +1,165 @@
+import type { ServerConnection } from "@repo/sdk";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useEffectEvent } from "react";
+
+import { useCheckServer } from "~/api/server.mutations";
+import { useServer } from "~/api/server.queries";
+import {
+  useMoveTaskToOrganisation,
+  useMoveTaskToPersonal,
+} from "~/api/task.mutations";
+import { useMembersCommented } from "~/api/task.queries";
+import { connectionOf } from "~/hooks/use-current-connection";
+import { useShowSpace } from "~/hooks/use-current-organisation";
+import {
+  type MoveRequest,
+  useMoveRequest,
+  useMoveRequestActions,
+} from "~/hooks/use-move-request";
+import { noticeSessionEnded } from "~/hooks/use-server-check";
+import { loadedCode, loadedComponent } from "~/lib/loaded-code";
+import { notifyFailure, notifyWithAction } from "~/lib/notify";
+import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
+
+const MoveConfirmDialog = loadedComponent(
+  loadedCode(
+    () =>
+      import("~/features/move-task/components/move-confirm-dialog").then(
+        (module) => module.MoveConfirmDialog,
+      ),
+    "move question",
+  ),
+);
+
+const MoveToPersonalDialog = loadedComponent(
+  loadedCode(
+    () =>
+      import("~/features/move-task/components/move-to-personal-dialog").then(
+        (module) => module.MoveToPersonalDialog,
+      ),
+    "move to Personal question",
+  ),
+);
+
+const MOVED_TO_PERSONAL = {
+  none: "TASK.MOVED_TO_PERSONAL",
+  unchecked: "TASK.MOVED_OUT_OF_REACH",
+  unreachable: "TASK.MOVED_OUT_OF_REACH",
+  paused: "TASK.MOVED_WHILE_PAUSED",
+} as const satisfies Record<SharingHold, string>;
+
+export function MoveConfirmContainer() {
+  const move = useMove();
+  const request = useMoveRequest();
+  const { close } = useMoveRequestActions();
+  const connection = useAskedConnection(request);
+  const membersCommented = useMembersCommented(
+    request?.target.orgId === null ? request.taskId : null,
+  );
+  if (request === null) {
+    return null;
+  }
+  const { taskId, target, opener } = request;
+  if (target.orgId === null) {
+    return (
+      <MoveToPersonalDialog
+        key={taskId}
+        organisation={target.from.name}
+        connection={connection}
+        membersCommented={membersCommented}
+        opener={opener}
+        onClose={close}
+        onConfirm={() => {
+          move(request, sharingHoldOf(connection));
+        }}
+      />
+    );
+  }
+  return (
+    <MoveConfirmDialog
+      key={`${taskId} ${target.orgId}`}
+      organisation={target.name}
+      copiesConversations={connection?.copiesConversations ?? null}
+      opener={opener}
+      onClose={close}
+      onConfirm={() => {
+        move(request, sharingHoldOf(connection));
+      }}
+    />
+  );
+}
+
+function useAskedConnection(
+  request: MoveRequest | null,
+): ServerConnection | null {
+  const { close } = useMoveRequestActions();
+  const server = useServer().data;
+  const target = request?.target ?? null;
+  const orgId =
+    target?.orgId === null ? target.from.orgId : (target?.orgId ?? null);
+  const connection = connectionOf(server, orgId);
+  const { check } = useCheckServer(false);
+  const checkAsked = useEffectEvent((asked: string) => {
+    check(asked, {
+      onError: (error) => {
+        noticeSessionEnded(error, connection);
+      },
+    });
+  });
+  useEffect(() => {
+    if (orgId !== null) {
+      checkAsked(orgId);
+    }
+  }, [orgId]);
+  const left = orgId !== null && server !== undefined && connection === null;
+  useEffect(() => {
+    if (left) {
+      close();
+    }
+  }, [left, close]);
+  return connection;
+}
+
+function onError(error: unknown): void {
+  notifyFailure(error, "UNEXPECTED");
+}
+
+function useMove(): (request: MoveRequest, hold: SharingHold) => void {
+  const { mutate: moveToOrganisation } = useMoveTaskToOrganisation();
+  const { mutate: moveToPersonal } = useMoveTaskToPersonal();
+  const showSpace = useShowSpace();
+  const navigate = useNavigate();
+  return ({ taskId, target }, hold) => {
+    const onAction = () => {
+      showSpace(target.orgId);
+      void navigate({ to: "/tasks/$taskId", params: { taskId } });
+    };
+    if (target.orgId === null) {
+      moveToPersonal(
+        { taskId, from: target.from.orgId },
+        {
+          onSuccess: () => {
+            notifyWithAction(MOVED_TO_PERSONAL[hold], {
+              values: {},
+              onAction,
+            });
+          },
+          onError,
+        },
+      );
+      return;
+    }
+    moveToOrganisation(
+      { taskId, orgId: target.orgId },
+      {
+        onSuccess: () => {
+          notifyWithAction("TASK.MOVED", {
+            values: { organisation: target.name },
+            onAction,
+          });
+        },
+        onError,
+      },
+    );
+  };
+}

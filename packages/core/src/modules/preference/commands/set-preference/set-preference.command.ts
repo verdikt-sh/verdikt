@@ -6,6 +6,7 @@ import type {
   Model,
   PermissionMode,
   ReportWriter,
+  ShortcutChanges,
   ThemeMode,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
@@ -29,6 +30,7 @@ interface SettableValues {
   reportPostsWithGh: boolean;
   reportAttachesActions: boolean;
   currentOrganisation: string | null;
+  shortcuts: ShortcutChanges;
 }
 
 type SettableName = keyof SettableValues;

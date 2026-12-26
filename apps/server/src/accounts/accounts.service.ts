@@ -58,7 +58,6 @@ export interface Account {
   member: MemberEntity;
   organizationId: string;
   organizationName: string;
-  pluginRepository: string | null;
   serverUrl: string;
   deviceId: string;
 }
@@ -232,7 +231,6 @@ export class AccountsService {
       member,
       organizationId: this.organizationId(),
       organizationName: this.config.getOrganizationName(),
-      pluginRepository: this.config.getOrganizationPluginRepository(),
       serverUrl: this.config.getPublicUrl(),
       deviceId: viewer.sessionId,
     };

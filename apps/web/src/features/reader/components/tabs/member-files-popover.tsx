@@ -10,15 +10,15 @@ import { FileRow } from "~/features/reader/components/files/file-row";
 import { SearchField } from "~/features/reader/components/files/search-field";
 import { FilesPopover } from "~/features/reader/components/tabs/files-popover";
 import {
+  isOpen,
   optionId,
-  type TaskFile,
+  taskFilesOf,
   useFileSearch,
 } from "~/features/reader/hooks/use-file-search";
 import { useOpenFile } from "~/features/reader/hooks/use-open-file";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import { useNow } from "~/hooks/use-now";
-import { formatAge } from "~/lib/age";
-import { toDocuments } from "~/lib/member-document";
+import { memberDocumentsOf } from "~/lib/member-document";
 
 type MemberFilesPopoverProps = {
   taskId: string;
@@ -38,18 +38,6 @@ type MemberFilesProps = Omit<
 
 const EDITOR_NAME = editorLabel(undefined);
 
-function filesOf(
-  documents: readonly MemberDocument[],
-  now: Date,
-): readonly TaskFile[] {
-  return toDocuments(documents).map((document) => ({
-    path: document.path,
-    name: document.name,
-    kind: document.kind,
-    age: formatAge(new Date(document.modifiedAt), now),
-  }));
-}
-
 export function MemberFiles({
   taskId,
   documents,
@@ -60,7 +48,7 @@ export function MemberFiles({
   const listId = useId();
   const now = useNow();
   const openFile = useOpenFile(taskId);
-  const files = filesOf(documents, now);
+  const files = taskFilesOf(memberDocumentsOf(documents), now);
   const search = useFileSearch({
     listId,
     documents: files,
@@ -108,7 +96,7 @@ export function MemberFiles({
                   <div key={file.path} role="listitem">
                     <FileRow
                       file={file}
-                      open={openTabs.includes(file.path)}
+                      open={isOpen(file, openTabs)}
                       {...rows}
                     />
                   </div>

@@ -25,6 +25,7 @@ export class TaskFlowTurnService implements OnModuleInit {
     this.flows.turnTasksWith({
       turnOn: (taskId) => this.turnOn(taskId),
       isOn: (taskId) => this.isOn(taskId),
+      isArchived: (taskId) => this.list.isArchived(taskId),
     });
   }
 

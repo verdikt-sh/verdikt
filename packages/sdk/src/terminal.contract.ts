@@ -30,11 +30,22 @@ export const closeTerminalInputSchema = z.object({
 
 export const terminalDoneSchema = z.null();
 
+export const foregroundCommandsInputSchema = z.object({
+  taskId: z.uuid(),
+});
+
+export const foregroundCommandsSchema = z.strictObject({
+  commands: z.array(z.string()),
+});
+
 export const terminalContract = {
   open: oc.input(openTerminalInputSchema).output(terminalDoneSchema),
   resize: oc.input(resizeTerminalInputSchema).output(terminalDoneSchema),
   attach: oc.input(attachTerminalInputSchema).output(terminalDoneSchema),
   close: oc.input(closeTerminalInputSchema).output(terminalDoneSchema),
+  foregroundCommands: oc
+    .input(foregroundCommandsInputSchema)
+    .output(foregroundCommandsSchema),
 };
 
 export type TerminalProgram = z.infer<typeof terminalProgramSchema>;
@@ -44,3 +55,7 @@ export type OpenTerminalInput = z.infer<typeof openTerminalInputSchema>;
 export type ResizeTerminalInput = z.infer<typeof resizeTerminalInputSchema>;
 export type AttachTerminalInput = z.infer<typeof attachTerminalInputSchema>;
 export type CloseTerminalInput = z.infer<typeof closeTerminalInputSchema>;
+export type ForegroundCommandsInput = z.infer<
+  typeof foregroundCommandsInputSchema
+>;
+export type ForegroundCommands = z.infer<typeof foregroundCommandsSchema>;

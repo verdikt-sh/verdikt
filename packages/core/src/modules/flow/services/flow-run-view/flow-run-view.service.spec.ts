@@ -938,6 +938,16 @@ describe("FlowRunViewService, the variants of a step", () => {
     ]);
   });
 
+  it("names the step whose variants a choose step picks among", () => {
+    const run = launched([TRY, PICK]);
+
+    expect(view.of(run, { seq: 1, parent: null }).steps[1]).toMatchObject({
+      kind: "choose",
+      id: "pick",
+      variants: "try",
+    });
+  });
+
   it("marks a variant that reached its budget, never what it spent", () => {
     const run = launched([TRY, PICK]);
     run.budgetReached({ seq: 1, nextSessionId: "session-2", at: LATER });

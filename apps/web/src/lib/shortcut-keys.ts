@@ -1,5 +1,8 @@
 import {
+  bindingsIn,
   bindingsOn,
+  type Keymap,
+  type KeyPress,
   pressMatchesBinding,
   SHORTCUTS,
   type ShortcutBinding,
@@ -8,16 +11,28 @@ import {
 
 type ShortcutOnPlatform = { id: ShortcutId; platform: string };
 
-const KEY_NAMES: Record<string, string> = {
-  Enter: "↵",
-  Escape: "Esc",
-  Tab: "Tab",
-};
-
 const KEY_WORDS: Record<string, string> = {
   Enter: "Enter",
   Escape: "Esc",
   Tab: "Tab",
+  Space: "Space",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  Home: "Home",
+  End: "End",
+  PageUp: "PgUp",
+  PageDown: "PgDn",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+};
+
+const KEY_NAMES: Record<string, string> = {
+  ...KEY_WORDS,
+  Enter: "↵",
+  Backspace: "⌫",
+  Delete: "⌦",
 };
 
 function bindingsOf({
@@ -67,33 +82,36 @@ function digitRun(
   return bindings.every(({ key }) => /^\d$/u.test(key)) ? [first, last] : null;
 }
 
-export function shortcutChords(id: ShortcutId, platform: string): string[][] {
-  const bindings = bindingsOf({ id, platform });
+export function chordKeys(
+  binding: ShortcutBinding,
+  platform: string,
+): string[] {
+  return [...modifierKeys(binding, platform), keyName(binding, platform)];
+}
+
+export function chordsOf(
+  bindings: readonly ShortcutBinding[],
+  platform: string,
+): string[][] {
   const run = digitRun(bindings);
   if (run !== null) {
     const [first, last] = run;
     const range = `${keyName(first, platform)}–${keyName(last, platform)}`;
     return [[...modifierKeys(first, platform), range]];
   }
-  return bindings.map((binding) => [
-    ...modifierKeys(binding, platform),
-    keyName(binding, platform),
-  ]);
+  return bindings.map((binding) => chordKeys(binding, platform));
 }
 
-export function shortcutKeys(id: ShortcutId, platform: string): string[] {
-  return shortcutChords(id, platform)[0] ?? [];
+export function shortcutKeys(id: ShortcutId, keymap: Keymap): string[] {
+  return chordsOf(bindingsIn(keymap, id), keymap.platform)[0] ?? [];
 }
 
-export function shortcutText(id: ShortcutId, platform: string): string {
-  return shortcutKeys(id, platform).join(platform === "darwin" ? "" : "+");
+export function shortcutText(id: ShortcutId, keymap: Keymap): string {
+  return shortcutKeys(id, keymap).join(keymap.platform === "darwin" ? "" : "+");
 }
 
-export function pressesShortcut(
-  event: KeyboardEvent,
-  shortcut: ShortcutOnPlatform,
-): boolean {
-  const press = {
+export function keyPressOf(event: KeyboardEvent): KeyPress {
+  return {
     key: event.key,
     code: event.code,
     meta: event.metaKey,
@@ -101,6 +119,13 @@ export function pressesShortcut(
     shift: event.shiftKey,
     ctrl: event.ctrlKey,
   };
+}
+
+export function pressesShortcut(
+  event: KeyboardEvent,
+  shortcut: ShortcutOnPlatform,
+): boolean {
+  const press = keyPressOf(event);
   return bindingsOf(shortcut).some((binding) =>
     pressMatchesBinding(press, binding),
   );

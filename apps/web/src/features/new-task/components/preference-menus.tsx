@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
 import { FastModeToggle } from "~/features/new-task/components/fast-mode-toggle";
+import { SettingRow } from "~/features/new-task/components/setting-row";
 import type { MenuExtra } from "~/features/new-task/lib/composer";
 import {
   effortChoicesOf,
@@ -46,12 +47,7 @@ function Preference({
   return layout === "inline" ? (
     children
   ) : (
-    <div className="flex h-11 items-center justify-between gap-3">
-      <span title={label} className="min-w-0 truncate text-note-muted">
-        {label}
-      </span>
-      {children}
-    </div>
+    <SettingRow label={label}>{children}</SettingRow>
   );
 }
 

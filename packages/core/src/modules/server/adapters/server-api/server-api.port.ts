@@ -1,6 +1,8 @@
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
+  ConversationCopiesDeletion,
+  DeleteConversationCopiesRefusal,
   DocumentContent,
   DocumentKind,
   ForbiddenRefusal,
@@ -58,6 +60,8 @@ export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 export type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
+  ConversationCopiesDeletion,
+  DeleteConversationCopiesRefusal,
   DocumentContent,
   DocumentKind,
   ForbiddenRefusal,
@@ -433,6 +437,10 @@ export interface ServerApiPort {
     session: SessionKey,
     chunk: ConversationChunkUpload,
   ): Promise<ServerAnswer<null, PutConversationChunkRefusal>>;
+  deleteConversationCopies(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<ServerAnswer<null, DeleteConversationCopiesRefusal>>;
   putFrictions(
     session: SessionKey,
     frictions: readonly FrictionUpload[],

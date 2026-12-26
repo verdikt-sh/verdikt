@@ -1,6 +1,7 @@
 import type {
   ArchiveTaskInput,
   MoveTaskToOrganisationInput,
+  MoveTaskToPersonalInput,
   RenameTaskInput,
   RestoredTask,
   RestoreTaskInput,
@@ -51,12 +52,22 @@ export function useCreateTask() {
     optimisticMutation(queryClient, {
       queryKey: taskListQuery().queryKey,
       mutationKey: orpc.task.create.mutationKey(),
-      call: ({ id, prompt, inputs, from, repoId, orgId, session }: NewTask) =>
+      call: ({
+        id,
+        prompt,
+        inputs,
+        from,
+        startRef,
+        repoId,
+        orgId,
+        session,
+      }: NewTask) =>
         orpc.task.create.call({
           id,
           prompt,
           inputs,
           from,
+          startRef,
           repoId,
           orgId,
           session,
@@ -143,6 +154,25 @@ export function useMoveTaskToOrganisation() {
         withOrganisation(list, { taskId: input.taskId, orgId: null }),
     }),
   );
+}
+
+export function useMoveTaskToPersonal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...optimisticMutation(queryClient, {
+      queryKey: taskListQuery().queryKey,
+      mutationKey: orpc.task.moveToPersonal.mutationKey(),
+      call: ({ taskId }: MoveTaskToPersonalInput & { from: string }) =>
+        orpc.task.moveToPersonal.call({ taskId }),
+      apply: (list: TaskList, { taskId }) =>
+        withOrganisation(list, { taskId, orgId: null }),
+      revert: (list, { input }) =>
+        withOrganisation(list, { taskId: input.taskId, orgId: input.from }),
+    }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orpc.comment.key() });
+    },
+  });
 }
 
 export function useArchiveTask() {
