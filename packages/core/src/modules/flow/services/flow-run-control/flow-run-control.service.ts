@@ -163,28 +163,6 @@ export class FlowRunControlService {
     }
   }
 
-  public stopRunsOf(taskId: string): Promise<void> {
-    return this.stops.waitedByArchive(taskId, this.clearedRunsOf(taskId));
-  }
-
-  private async clearedRunsOf(taskId: string): Promise<void> {
-    const unfinished = await this.runs.unfinished();
-    const cleared = await Promise.allSettled(
-      unfinished
-        .filter((run) => run.taskId === taskId)
-        .map(async ({ id }) => {
-          const canceled = await this.canceledIn(id);
-          if (canceled !== null) {
-            await this.stops.cleared(canceled);
-          }
-        }),
-    );
-    const failed = cleared.find((one) => one.status === "rejected");
-    if (failed !== undefined) {
-      throw failed.reason;
-    }
-  }
-
   private canceledIn(runId: string): Promise<CanceledRun | null> {
     return this.queue.queued(runId, async () => {
       const run = await this.runs.getById(runId);

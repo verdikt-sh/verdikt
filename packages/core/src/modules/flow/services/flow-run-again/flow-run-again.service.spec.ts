@@ -212,6 +212,7 @@ describe("FlowRunAgainService", () => {
         return Promise.resolve();
       },
       isOn: () => Promise.resolve(true),
+      isArchived: () => Promise.resolve(false),
     });
 
     await bed.module
@@ -230,6 +231,7 @@ describe("FlowRunAgainService", () => {
     flows.turnTasksWith({
       turnOn: () => Promise.reject(new Error("the task is archived")),
       isOn: () => Promise.resolve(false),
+      isArchived: () => Promise.resolve(true),
     });
 
     await expect(

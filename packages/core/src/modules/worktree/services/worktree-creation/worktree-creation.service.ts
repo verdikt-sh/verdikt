@@ -295,7 +295,7 @@ export class WorktreeCreationService {
     files: readonly BroughtFile[],
   ): Promise<WorktreeFailure | null> {
     try {
-      await this.brought.bring(worktree, files);
+      await this.brought.bringInto(worktree, files);
       return null;
     } catch (error) {
       this.logger.error("the scripts of a flow could not be brought", {

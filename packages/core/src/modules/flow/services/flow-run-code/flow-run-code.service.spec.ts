@@ -52,6 +52,7 @@ import {
 import { realVariantDisk } from "@repo/core/test-utils/variant-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const GIT_WAIT = { timeout: 10_000 };
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000018";
 
 const ENV = {
@@ -143,8 +144,9 @@ describe("the code of a flow run, on this device's git and disk", () => {
   }
 
   async function runOf(key: string): Promise<FlowRunAggregate> {
-    return vi.waitUntil(async () =>
-      (await runsNow()).find((run) => run.key === key),
+    return vi.waitUntil(
+      async () => (await runsNow()).find((run) => run.key === key),
+      GIT_WAIT,
     );
   }
 
@@ -163,7 +165,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
     );
     const place = await vi.waitUntil(
       () => bed.module.get(WorktreeService).placeOf(TASK_ID),
-      { timeout: 10_000 },
+      GIT_WAIT,
     );
     root = place.path;
   }
@@ -172,9 +174,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
     count: number,
     files: Record<string, string> = {},
   ): Promise<FlowScriptStepStartedEvent["props"]> {
-    const { props } = await vi.waitUntil(() => started[count - 1], {
-      timeout: 10_000,
-    });
+    const { props } = await vi.waitUntil(() => started[count - 1], GIT_WAIT);
     await flows.codeKept(props);
     await put(root, files);
     await flows.scriptStepEnded({
@@ -190,7 +190,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
     return vi.waitUntil(async () => {
       const run = await runOf(key);
       return run.isOver() ? run : null;
-    });
+    }, GIT_WAIT);
   }
 
   async function shipped(): Promise<FlowRunAggregate> {
@@ -348,19 +348,16 @@ describe("the code of a flow run, on this device's git and disk", () => {
     git(repo, "commit", "--quiet", "-m", "judge");
     await launched("/ship");
     await step(1, { "plan.ts": "planned\n" });
-    const first = await vi.waitUntil(
-      async () => {
-        const run = await runOf("r1");
-        return run.steps.length > 1 ? run : null;
-      },
-      { timeout: 10_000 },
-    );
+    const first = await vi.waitUntil(async () => {
+      const run = await runOf("r1");
+      return run.steps.length > 1 ? run : null;
+    }, GIT_WAIT);
     await vi.waitUntil(async () => {
       const taken = await bed.module
         .get(CheckpointService)
         .ofRun({ taskId: TASK_ID, runKey: "r1" });
       return taken.some(({ seq }) => seq === first.steps[1]?.seq);
-    });
+    }, GIT_WAIT);
     await bed.commands.execute(new StopRunCommand({ runId: first.id }));
     await over("r1");
     const branch = branchNow();
@@ -454,7 +451,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
       return now?.steps.find(
         (one) => one.stepId === "pick" && one.isIn("suspended"),
       )?.seq;
-    });
+    }, GIT_WAIT);
     await bed.commands.execute(
       new AnswerStepCommand({ runId: run.id, seq, answer, fields: {} }),
     );
@@ -477,7 +474,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
 
     await again(first);
     await chosen(await runOf("r2"), "terse");
-    await vi.waitUntil(() => started[3], { timeout: 10_000 });
+    await vi.waitUntil(() => started[3], GIT_WAIT);
 
     expect(await textOf("app.ts")).toBe("terse\n");
     expect(await textOf("terse.ts")).toBe("t\n");

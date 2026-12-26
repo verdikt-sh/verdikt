@@ -191,7 +191,7 @@ Said of a flow run the user asked to hold: its current step ends as it would, an
 _Avoid_: halted, frozen run
 
 **Stop the flow**:
-The end of a flow run as canceled, with all it still runs and its child or parent run, at the user\'s request or when its task is archived (ADR-0216, ADR-0241).
+The end of a flow run as canceled, with all it still runs and its child or parent run, at the user\'s request as opposed to a run **Put away** (ADR-0216, ADR-0241).
 _Avoid_: kill, abort
 
 **Run again**:
@@ -275,8 +275,12 @@ The run status of a flow run, and of its step run, stopped on an ask step, on a 
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off (ADR-0247, ADR-0271); such a run is not over, and waits until the user continues, reruns or skips the step. The page words it "was stopped".
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off or archived (ADR-0247, ADR-0271, ADR-0284); such a run is not over, and waits until the user continues, reruns or skips the step. The page words it "was stopped".
 _Avoid_: crashed, stale, orphaned
+
+**Put away**:
+An unfinished flow run whose task is archived, kept waiting on what it waited on, with a step that worked **Interrupted** (ADR-0284).
+_Avoid_: archived run, parked run
 
 **Hand-over**:
 The passage of a flow run from one step run to the next.

@@ -1,4 +1,9 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { CommandBus } from "@nestjs/cqrs";
+import {
+  AnswerStepCommand,
+  type AnswerStepProps,
+} from "@repo/core/modules/flow/commands/answer-step/answer-step.command";
 import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
@@ -84,4 +89,13 @@ export async function recoverRunOf(
   runId: string,
 ): Promise<void> {
   await app.get(FlowRunRecoveryService, { strict: false }).recovered(runId);
+}
+
+export function answerStepOf(
+  app: INestApplicationContext,
+  answer: AnswerStepProps,
+): Promise<boolean> {
+  return app
+    .get(CommandBus, { strict: false })
+    .execute(new AnswerStepCommand(answer));
 }

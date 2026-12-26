@@ -2,6 +2,7 @@ import {
   type BeforeApplicationShutdown,
   Inject,
   Injectable,
+  type OnModuleInit,
 } from "@nestjs/common";
 import {
   ARCHIVE_RUN_REPOSITORY,
@@ -21,6 +22,7 @@ import type {
 import type { RestoreRunResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PortService } from "@repo/core/modules/port/port.service";
@@ -101,7 +103,9 @@ async function settledOrAborted(
 }
 
 @Injectable()
-export class RestoreRunService implements BeforeApplicationShutdown {
+export class RestoreRunService
+  implements BeforeApplicationShutdown, OnModuleInit
+{
   readonly #mapper = new RestoreRunMapper();
   private readonly logger: LoggerPort;
   private readonly shutdown = new AbortController();
@@ -114,6 +118,7 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     @Inject(ARCHIVE_RUN_REPOSITORY)
     private readonly archiveRuns: ArchiveRunRepositoryPort,
     private readonly watch: RestoreWatchService,
+    private readonly flows: FlowService,
     private readonly worktrees: WorktreeService,
     private readonly repos: RepoService,
     private readonly tasks: TaskService,
@@ -125,6 +130,13 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "archive" });
+  }
+
+  public onModuleInit(): void {
+    this.flows.waitsForTasksWith(async (taskId) => {
+      const run = await this.runs.getById(taskId);
+      return run !== null && !run.hasWorktreeBack();
+    });
   }
 
   public beforeApplicationShutdown(): void {
@@ -279,7 +291,9 @@ export class RestoreRunService implements BeforeApplicationShutdown {
     if (failure !== null) {
       return this.failed(run, failure);
     }
-    const back = await this.worktrees.putBackUncommitted(run.taskId);
+    const { taskId } = run;
+    const { state } = await this.flows.unfinishedRunNeeds(taskId);
+    const back = await this.worktrees.putBackUncommitted({ taskId, state });
     if (back.kind === "failed") {
       return this.failed(run, {
         cause: "uncommitted-not-put-back",
@@ -287,9 +301,17 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       });
     }
     noteConflict(back.conflict);
+    if (!(await this.worktrees.bringLanesBack(run.taskId))) {
+      return this.failed(run, { cause: "flow-not-back", detail: null });
+    }
     signal.throwIfAborted();
     await this.reach(run, "documents");
     run.putBack(await this.putBackDocuments(run.taskId), this.clock.now());
+    signal.throwIfAborted();
+    if (!(await this.flows.bringRunsBack(run.taskId, signal))) {
+      signal.throwIfAborted();
+      return this.failed(run, { cause: "flow-not-back", detail: null });
+    }
     signal.throwIfAborted();
     await this.reach(run, "launch");
     const end = await this.scripts.launchEnded(run.taskId, {
@@ -387,7 +409,9 @@ export class RestoreRunService implements BeforeApplicationShutdown {
       return;
     }
     try {
-      await this.sessions.turn(run.sessionId, "on");
+      if (await this.flows.reopensSession(run.sessionId)) {
+        await this.sessions.turn(run.sessionId, "on");
+      }
     } catch (error) {
       this.logger.error("the session of a restored task could not be resumed", {
         taskId: run.taskId,

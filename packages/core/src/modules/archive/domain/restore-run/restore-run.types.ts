@@ -26,6 +26,7 @@ const RESTORE_FAILURE_CAUSES = [
   "git-too-old",
   "timed-out",
   "uncommitted-not-put-back",
+  "flow-not-back",
   "interrupted",
   "unknown",
 ] as const;

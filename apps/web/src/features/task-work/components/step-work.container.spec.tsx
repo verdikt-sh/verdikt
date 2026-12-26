@@ -1,5 +1,6 @@
 import type {
   FlowRun,
+  RestoreRun,
   ScriptRun,
   StepScriptRun,
   StepsOfRun,
@@ -36,6 +37,7 @@ const host = vi.hoisted(() => ({
   stepsOfRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
+  restoreRun: vi.fn<(input: unknown) => Promise<unknown>>(),
   launch: vi.fn<(input: unknown) => Promise<unknown>>(),
   stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
   runLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -46,6 +48,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
+    task: { restoreRun: (input: unknown) => host.restoreRun(input) },
     flow: {
       runStep: (input: unknown) => host.runStep(input),
       taskRuns: (input: unknown) => host.taskRuns(input),
@@ -262,6 +265,7 @@ beforeEach(() => {
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.stepsOfRun.mockResolvedValue(CHECKED_TWICE);
   host.documents.mockResolvedValue({ documents: [] });
+  host.restoreRun.mockResolvedValue({ run: null, next: 0 });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
@@ -775,35 +779,33 @@ it("says the script of the step could not be loaded when the host fails to read 
   ).toBeInTheDocument();
 });
 
+const ASKING = {
+  ...RUN,
+  status: "suspended",
+  steps: RUN.steps.map((step, index) =>
+    index === 1
+      ? {
+          kind: "ask",
+          id: "scope",
+          question: "Which scope?",
+          transition: "goes-on",
+          status: "suspended",
+          round: 0,
+        }
+      : step,
+  ),
+  suspension: {
+    kind: "ask",
+    question: "Which scope?",
+    fields: [],
+    buttons: ["ok"],
+    continues: true,
+    notify: null,
+  },
+};
+
 it("shows a suspended ask step with its question", async () => {
-  host.runStep.mockResolvedValue({
-    run: {
-      ...RUN,
-      status: "suspended",
-      steps: RUN.steps.map((step, index) =>
-        index === 1
-          ? {
-              kind: "ask",
-              id: "scope",
-              question: "Which scope?",
-              transition: "goes-on",
-              status: "suspended",
-              round: 0,
-            }
-          : step,
-      ),
-      suspension: {
-        kind: "ask",
-        question: "Which scope?",
-        fields: [],
-        buttons: ["ok"],
-        continues: true,
-        notify: null,
-      },
-    },
-    seq: 1,
-    taskId: TASK_ID,
-  });
+  host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
   openStep({ tasks: [task()], flowConversations: [] });
 
   expect(
@@ -811,6 +813,58 @@ it("shows a suspended ask step with its question", async () => {
   ).toHaveTextContent("Which scope?");
   expect(screen.getByRole("banner")).toHaveTextContent("scope");
   expect(host.step).not.toHaveBeenCalled();
+});
+
+const RESTORING = {
+  kind: "task",
+  step: "worktree",
+  failure: null,
+  sessionId: null,
+  worktree: {
+    path: "/repos/platform/fix-the-login",
+    shown: "/repos/platform/fix-the-login",
+    branch: "fix",
+    base: null,
+  },
+  documents: { count: null, folder: "docs" },
+  port: 4310,
+} satisfies RestoreRun;
+
+it.each([
+  { ...RESTORING, step: "worktree" },
+  { ...RESTORING, step: "documents" },
+  {
+    ...RESTORING,
+    step: "documents",
+    failure: { cause: "unknown", reason: "" },
+  },
+])(
+  "shows the restore of the task, not a question nobody can answer yet: %j",
+  async (run) => {
+    host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
+    host.restoreRun.mockResolvedValue({ run, next: 1 });
+    openStep({ tasks: [task()], flowConversations: [] });
+
+    expect(
+      await screen.findByText(/^Recreating the worktree|^Worktree recreated/u),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("form", { name: "Answer the step" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("asks the question again as soon as the worktree of the restored task is back", async () => {
+  host.runStep.mockResolvedValue({ run: ASKING, seq: 1, taskId: TASK_ID });
+  host.restoreRun.mockResolvedValue({
+    run: { ...RESTORING, step: "launch" },
+    next: 1,
+  });
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("form", { name: "Answer the step" }),
+  ).toBeInTheDocument();
 });
 
 it("shows the choice card of a suspended choose step, and nothing of an approval", async () => {

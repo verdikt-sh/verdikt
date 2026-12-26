@@ -15,6 +15,7 @@ import {
   FlowStepFailureService,
   type StepFailure,
 } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -39,6 +40,7 @@ export class FlowRunRecoveryService {
     private readonly failures: FlowStepFailureService,
     private readonly keptRuns: FlowKeptRunService,
     private readonly checkpoints: CheckpointService,
+    private readonly turns: FlowTaskTurnService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -68,6 +70,9 @@ export class FlowRunRecoveryService {
 
   public async recovered(runId: string): Promise<void> {
     try {
+      if (await this.isAway(runId)) {
+        return;
+      }
       const failed = await this.queue.queued(runId, () => this.pickedUp(runId));
       for (const failure of failed) {
         await this.failures.failed(failure);
@@ -79,6 +84,11 @@ export class FlowRunRecoveryService {
         err: error,
       });
     }
+  }
+
+  private async isAway(runId: string): Promise<boolean> {
+    const run = await this.runs.getById(runId);
+    return run !== null && (await this.turns.isAway(run.taskId));
   }
 
   private async pickedUp(runId: string): Promise<StepFailure[]> {

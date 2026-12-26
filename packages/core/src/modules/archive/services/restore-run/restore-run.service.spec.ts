@@ -14,6 +14,7 @@ import { basename, dirname, join } from "node:path";
 import { ArchiveRunAggregate } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
 import type { RestoreRunResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -528,6 +529,30 @@ describe("ArchiveService.restore", () => {
       run: { step: "documents", failure: { cause: "unknown", detail: null } },
     });
   });
+
+  it.each(["worktree", "documents"])(
+    "says the flow could not come back when its %s step does not bring it back",
+    async (step) => {
+      await boot();
+      await readyTask();
+      await archived();
+      vi.spyOn(worktrees(), "bringLanesBack").mockResolvedValueOnce(
+        step !== "worktree",
+      );
+      vi.spyOn(bed.module.get(FlowService), "bringRunsBack").mockResolvedValue(
+        false,
+      );
+
+      await bed.restore(1);
+
+      await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+        outcome: "failed",
+      });
+      await expect(bed.restoreRun(1)).resolves.toMatchObject({
+        run: { step, failure: { cause: "flow-not-back", detail: null } },
+      });
+    },
+  );
 
   it("replays every step from the worktree when it is tried again", async () => {
     await boot();

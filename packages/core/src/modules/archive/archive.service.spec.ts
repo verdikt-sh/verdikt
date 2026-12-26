@@ -35,6 +35,11 @@ import {
   bootFlowArchives,
 } from "@repo/core/test-utils/archive-run-testing";
 import {
+  answerStepOf,
+  stopRunOf,
+  storedRunOf,
+} from "@repo/core/test-utils/flow-run-testing";
+import {
   archivedTasks,
   createFlowTask,
   type FlowBed,
@@ -63,14 +68,6 @@ const TEARDOWN = "#!/bin/sh\ndocker compose down\n";
 const FIRST_PID = 5000;
 const OUTSIDE = "docs/rate-limits.md";
 const TEARDOWN_MS = 200;
-const LANE = {
-  laneId: "lane-1",
-  taskId: TASK,
-  runId: RUN_ID,
-  seq: 2,
-  name: "try-a",
-  path: `${WORKTREE}.lanes/00000000f10e/try-a`,
-};
 const EXITED = { code: 0, signal: null, error: null };
 
 type ScriptView = Awaited<ReturnType<ArchiveBed["views"]["view"]>>;
@@ -158,35 +155,46 @@ describe("ArchiveService", () => {
     return bed.git.worktreesOf(ROOT).map((worktree) => worktree.path);
   }
 
-  it("cancels the unfinished flow run of the task it archives, before its sessions turn off", async () => {
+  it("interrupts the working step of the task it archives, and never cancels its flow run", async () => {
     await boot();
     await readyTask();
-    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK, steps: 0 });
-    const flows = bed.module.get(FlowService);
-    const turnedOff = vi.spyOn(bed.module.get(TaskService), "archive");
-    const stopped = vi.spyOn(flows, "stopRunsOf");
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK, steps: 1 });
 
     await archive();
 
     await expect(settled()).resolves.toEqual({ outcome: "done" });
-    const [run] = await flows.taskRuns([TASK]);
-    expect(run?.status).toBe("canceled");
-    expect(stopped.mock.invocationCallOrder[0]).toBeLessThan(
-      turnedOff.mock.invocationCallOrder[0] ?? 0,
-    );
+    const run = await storedRunOf(bed.module, RUN_ID);
+    expect(run.status).toBe("interrupted");
+    expect(run.steps.map(({ status }) => status)).toEqual(["interrupted"]);
   });
 
-  it("archives the task all the same when its flow run cannot be stopped", async () => {
+  it("leaves the flow run as it is when the task could not be archived", async () => {
     await boot();
     await readyTask();
-    vi.spyOn(bed.module.get(FlowService), "stopRunsOf").mockRejectedValue(
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: TASK, steps: 1 });
+    vi.spyOn(bed.module.get(TaskService), "archive").mockRejectedValue(
       new Error("the database is locked"),
     );
 
+    await expect(archive()).rejects.toThrow("the database is locked");
+
+    const run = await storedRunOf(bed.module, RUN_ID);
+    expect(run.status).toBe("running");
+    await expect(listedIds()).resolves.toEqual([TASK]);
+  });
+
+  it("keeps the worktree when the flow runs of the task could not be put away", async () => {
+    await boot();
+    await readyTask();
+    vi.spyOn(bed.module.get(FlowService), "putRunsAway").mockResolvedValue(
+      false,
+    );
+
     await archive();
 
-    await expect(settled()).resolves.toEqual({ outcome: "done" });
+    await expect(settled()).resolves.toEqual({ outcome: "failed" });
     await expect(listedIds()).resolves.toEqual([]);
+    expect(worktreePaths()).toEqual([WORKTREE]);
   });
 
   it("writes its archive run before the task is archived, answers while teardown runs, then deletes the worktree and keeps the branch", async () => {
@@ -483,7 +491,7 @@ describe("ArchiveService", () => {
     await boot();
     await readyTask();
     const worktrees = bed.module.get(WorktreeService);
-    const lanes = vi.spyOn(worktrees, "lanesOfTask").mockResolvedValue([LANE]);
+    vi.spyOn(worktrees, "clearLanes").mockResolvedValueOnce(false);
     const removed = vi.spyOn(worktrees, "remove");
 
     await archive();
@@ -494,7 +502,6 @@ describe("ArchiveService", () => {
       failure: "lanes",
       step: "removal",
     });
-    lanes.mockResolvedValue([]);
 
     await bed.module.get(ArchiveRunService).resume(
       (await bed.runs.getById(TASK)) ??
@@ -1351,6 +1358,15 @@ const SHIP = `steps:
   - skill: review
 `;
 
+const ASK = `steps:
+  - skill: implement
+  - ask: Who reviews this?
+    id: ask
+    fields:
+      reviewer: { label: Reviewer, required: true }
+  - skill: review
+`;
+
 describe("ArchiveService, on a task whose flow runs", () => {
   let bed: FlowBed;
 
@@ -1410,8 +1426,137 @@ describe("ArchiveService, on a task whose flow runs", () => {
     ).resolves.toEqual({ outcome: "done" });
     expect(told).toEqual([]);
     const [run] = await flows.taskRuns([TASK]);
+    expect(run?.status).toBe("interrupted");
+    expect(run?.steps.map(({ status }) => status)).toEqual(["interrupted"]);
+  });
+
+  async function shipped(prompt: string): Promise<string> {
+    bed = await bootFlowArchives();
+    const removeWorktree = bed.git.removeWorktree.bind(bed.git);
+    vi.spyOn(bed.git, "removeWorktree").mockImplementation(async (input) => {
+      bed.disk.dropFolder(input.path);
+      return removeWorktree(input);
+    });
+    bed.skillDisk.put(`${ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+      { folder: "review", text: "" },
+    ]);
+    bed.flowDisk.put(`${ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP },
+      { name: "ask", text: ASK },
+    ]);
+    await createFlowTask(bed, {
+      startRef: null,
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK,
+      prompt,
+      session: firstSessionOf(TASK, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(async () => {
+      await expect(
+        bed.module.get(WorktreeService).placeOf(TASK),
+      ).resolves.not.toBeNull();
+    });
+    const [run] = await bed.module.get(FlowService).taskRuns([TASK]);
+    return run?.runId ?? "";
+  }
+
+  async function archivedThenRestored(): Promise<void> {
+    await bed.commands.execute(new ArchiveTaskCommand({ taskId: TASK }));
+    await expect(
+      bed.queries.execute(new AwaitArchiveQuery({ taskId: TASK })),
+    ).resolves.toEqual({ outcome: "done" });
+    await bed.commands.execute(new RestoreTaskCommand({ taskId: TASK }));
+    await expect(
+      bed.queries.execute(new AwaitRestoreQuery({ taskId: TASK })),
+    ).resolves.toMatchObject({ outcome: "done" });
+  }
+
+  it("asks the same question once the task is restored, and its answer leads the flow on", async () => {
+    const runId = await shipped("/ask a button");
+    const flows = bed.module.get(FlowService);
+    await flows.next({ sessionId: firstSessionIdOf(TASK), fromStep: 0 });
+    const [before] = await flows.taskRuns([TASK]);
+    expect(before?.status).toBe("suspended");
+
+    await archivedThenRestored();
+
+    const [after] = await flows.taskRuns([TASK]);
+    expect(after).toEqual(before);
+    await expect(
+      answerStepOf(bed.module, {
+        runId,
+        seq: 1,
+        answer: "ok",
+        fields: { reviewer: "Ada" },
+      }),
+    ).resolves.toBe(true);
+    const [on] = await flows.taskRuns([TASK]);
+    expect(on?.steps.map(({ status }) => status)).toEqual([
+      "success",
+      "success",
+      "running",
+    ]);
+  });
+
+  it("starts nothing by itself once restored: the step that worked is interrupted, and Retry plays it again", async () => {
+    const runId = await shipped("/ship a button");
+    const sessions = bed.module.get(SessionService);
+
+    await archivedThenRestored();
+
+    const flows = bed.module.get(FlowService);
+    const [run] = await flows.taskRuns([TASK]);
+    expect(run?.steps.map(({ status }) => status)).toEqual(["interrupted"]);
+    expect((await sessions.forTasks([TASK])).get(TASK)).toMatchObject([
+      { state: "off" },
+    ]);
+    await expect(flows.rerunStep({ runId, seq: 0 })).resolves.not.toBeNull();
+    const [again] = await flows.taskRuns([TASK]);
+    expect(again?.steps.map(({ status }) => status)).toEqual(["running"]);
+  });
+
+  it("keeps canceled a run an earlier archive canceled", async () => {
+    const runId = await shipped("/ship a button");
+    const flows = bed.module.get(FlowService);
+    await stopRunOf(bed.module, runId);
+
+    await archivedThenRestored();
+
+    const [run] = await flows.taskRuns([TASK]);
     expect(run?.status).toBe("canceled");
-    expect(run?.steps.map(({ status }) => status)).toEqual(["canceled"]);
+  });
+
+  it("refuses an answer until the worktree is back, and leaves the question open", async () => {
+    const runId = await shipped("/ask a button");
+    const flows = bed.module.get(FlowService);
+    await flows.next({ sessionId: firstSessionIdOf(TASK), fromStep: 0 });
+    await bed.commands.execute(new ArchiveTaskCommand({ taskId: TASK }));
+    await bed.queries.execute(new AwaitArchiveQuery({ taskId: TASK }));
+    const worktrees = bed.module.get(WorktreeService);
+    const gate = Promise.withResolvers<void>();
+    const recreate = worktrees.recreate.bind(worktrees);
+    vi.spyOn(worktrees, "recreate").mockImplementation(async (input) => {
+      await gate.promise;
+      return recreate(input);
+    });
+    await bed.commands.execute(new RestoreTaskCommand({ taskId: TASK }));
+
+    await expect(
+      answerStepOf(bed.module, {
+        runId,
+        seq: 1,
+        answer: "ok",
+        fields: { reviewer: "Ada" },
+      }),
+    ).rejects.toMatchObject({ code: "FLOW.WORKTREE_NOT_BACK" });
+
+    gate.resolve();
+    await bed.queries.execute(new AwaitRestoreQuery({ taskId: TASK }));
+    const [run] = await flows.taskRuns([TASK]);
+    expect(run?.status).toBe("suspended");
   });
 
   it("archives and restores a task whose flow runs in the checkout, and leaves its folder as it is", async () => {

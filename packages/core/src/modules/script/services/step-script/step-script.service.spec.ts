@@ -1241,7 +1241,7 @@ describe("StepScriptService", () => {
     });
   });
 
-  it("stops the script when its flow run is stopped", async () => {
+  it("stops the script when the runs of its task are put away", async () => {
     await boot();
     const script = frozen();
     bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -1254,7 +1254,10 @@ describe("StepScriptService", () => {
         .get(ProcessService)
         .isOwnerLive({ kind: "flow-step", id: `${RUN_ID}/1/0` });
     expect(live()).toBe(true);
-    await bed.module.get(FlowService).stopRunsOf(scriptTaskId(1));
+    await bed.module.get(FlowService).putRunsAway(scriptTaskId(1), {
+      resumed: false,
+      signal: new AbortController().signal,
+    });
 
     expect(live()).toBe(false);
     expect(await settled()).toMatchObject({
