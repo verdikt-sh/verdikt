@@ -6,7 +6,6 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "~/components/ui/segmented-control";
-import { diffSideOf } from "~/features/reader/lib/diff-side";
 import { messageOf } from "~/lib/messages";
 
 type DiffLayout = "unified" | "split";
@@ -15,6 +14,15 @@ const LAYOUTS = [
   { layout: "unified", label: "Unified" },
   { layout: "split", label: "Split" },
 ] as const satisfies readonly { layout: DiffLayout; label: string }[];
+
+function diffSideOf(diff: ScriptDiff, kept: "added" | "removed"): ScriptDiff {
+  return {
+    ...diff,
+    lines: diff.lines.filter(
+      (line) => line.change === "same" || line.change === kept,
+    ),
+  };
+}
 
 function DiffBody({
   path,

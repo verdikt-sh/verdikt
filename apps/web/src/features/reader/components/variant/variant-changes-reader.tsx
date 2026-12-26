@@ -1,15 +1,16 @@
 import type { VariantChangedFile, VariantChanges } from "@repo/sdk/variant";
 import { variantPathOf, withVariant } from "@repo/sdk/variant-path";
-import { ChevronDown, ChevronUp, FileText } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
   useStepVariants,
-  useVariantChanges,
   useVariantFileDiff,
+  useVariantStep,
 } from "~/api/variant.queries";
 import { ChangeCounts } from "~/components/change-counts";
 import { Button } from "~/components/ui/button";
+import { FileKindIcon } from "~/components/ui/document-thumbnail";
 import { VariantDot } from "~/components/variant-dot";
 import { VirtualList } from "~/components/virtual-list";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
@@ -20,7 +21,9 @@ import {
 } from "~/features/reader/lib/variant-path";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
 import { formatBytes, formatCount } from "~/lib/format";
+import { iconKindOf } from "~/lib/icon-kind";
 import { messageOf } from "~/lib/messages";
+import { producedSomething, shownDocumentsOf } from "~/lib/variant-documents";
 
 type VariantChangesReaderProps = {
   taskId: string;
@@ -47,7 +50,11 @@ function VariantChips({
 }) {
   const shown = variantPathOf(path)?.slug ?? null;
   return (
-    <div role="group" aria-label="Variants" className="flex items-center gap-1">
+    <div
+      role="group"
+      aria-label="Variants"
+      className="flex min-w-0 flex-wrap items-center gap-1"
+    >
       {variants.map((variant) => (
         <Button
           key={variant.slug}
@@ -96,6 +103,12 @@ function ArtifactList({
 }) {
   const show = useShowInReader();
   if (changes.artifacts.length === 0) return null;
+  const labels = new Map(
+    shownDocumentsOf(changes.artifacts).map(({ path, label: name }) => [
+      path,
+      name,
+    ]),
+  );
   return (
     <section aria-label="Artifacts" className="flex flex-col">
       <SectionHeading title="Artifacts" count={changes.artifacts.length}>
@@ -110,8 +123,14 @@ function ArtifactList({
             show({ path: artifact.path });
           }}
         >
-          <FileText aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{artifact.name}</span>
+          <FileKindIcon
+            kind={iconKindOf(artifact.path)}
+            tone="current"
+            className="size-3.5 shrink-0"
+          />
+          <span className="truncate">
+            {labels.get(artifact.path) ?? artifact.name}
+          </span>
           <span className="ml-auto shrink-0 text-detail-muted tabular-nums">
             {formatBytes(artifact.bytes)}
           </span>
@@ -288,43 +307,52 @@ export function VariantChangesReader({
   path,
   onSwap,
 }: VariantChangesReaderProps) {
-  const changes = useVariantChanges({ taskId, dir: path });
+  const place = variantPathOf(path);
+  const read = useVariantStep(
+    place === null ? null : { taskId, step: place.step },
+  );
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const variants = stepVariantsOf(path, useStepVariants(taskId));
-  const slug = variantPathOf(path)?.slug ?? path;
+  const slug = place?.slug ?? path;
   const label =
     variants.find((variant) => variant.slug === slug)?.label ?? slug;
-  if (changes.failed) {
+  if (read.failed) {
     return (
       <p className="px-4 py-3 text-row-muted">
         {messageOf("READER.VARIANT_NOT_READ", { variant: label }).text}
       </p>
     );
   }
-  if (changes.loading) return <div className="min-h-0 flex-1" />;
-  if (changes.data === null) {
-    return <FileNotShown name={label} why="READER.VARIANT_GONE" />;
-  }
+  if (read.loading) return <div className="min-h-0 flex-1" />;
+  const produced = (read.data?.variants ?? []).filter(producedSomething);
+  const changes = produced.find((one) => one.slug === slug);
+  const offered = variants.filter((variant) =>
+    produced.some((one) => one.slug === variant.slug),
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {variants.length > 0 && (
-        <div className="flex h-header-row shrink-0 items-center gap-2 border-b pr-2 pl-4">
-          <VariantChips path={path} variants={variants} onSwap={onSwap} />
+      {offered.length > 0 && (
+        <div className="flex min-h-header-row shrink-0 items-center gap-2 border-b py-1 pr-2 pl-4">
+          <VariantChips path={path} variants={offered} onSwap={onSwap} />
         </div>
       )}
-      <div
-        ref={setScroll}
-        data-testid="variant-scroll"
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto py-4"
-      >
-        <ArtifactList changes={changes.data} label={label} />
-        <ChangedFiles
-          taskId={taskId}
-          dir={path}
-          changes={changes.data}
-          scrollParent={scroll}
-        />
-      </div>
+      {changes === undefined ? (
+        <FileNotShown name={label} why="READER.VARIANT_GONE" />
+      ) : (
+        <div
+          ref={setScroll}
+          data-testid="variant-scroll"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto py-4"
+        >
+          <ArtifactList changes={changes} label={label} />
+          <ChangedFiles
+            taskId={taskId}
+            dir={path}
+            changes={changes}
+            scrollParent={scroll}
+          />
+        </div>
+      )}
     </div>
   );
 }

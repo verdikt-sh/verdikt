@@ -23,6 +23,9 @@ async function follow({ queryClient, taskId, signal }: Follow): Promise<void> {
   );
   for await (const change of changes) {
     queryClient.setQueryData(queryKey, { documents: change.documents });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.variant.step.key({ input: { taskId } }),
+    });
   }
 }
 

@@ -1,4 +1,3 @@
-import { isPathSegment } from "@repo/sdk/variant-path";
 import { retainSearchParams } from "@tanstack/react-router";
 
 export type PanelSearch = {
@@ -9,7 +8,6 @@ export type PanelSearch = {
   at?: string | undefined;
   dv?: "source" | undefined;
   lines?: string | undefined;
-  cmp?: string | undefined;
 };
 
 export type PanelKey = keyof PanelSearch;
@@ -22,7 +20,6 @@ export const PLACE_KEYS = [
   "at",
   "dv",
   "lines",
-  "cmp",
 ] as const satisfies readonly PanelKey[];
 
 export const RETAINED_KEYS = [
@@ -114,10 +111,6 @@ function linesOf(value: unknown): string | undefined {
   return text !== undefined && LINES.test(text) ? text : undefined;
 }
 
-function nameOf(value: unknown): string | undefined {
-  return isPath(value) && isPathSegment(value) ? value : undefined;
-}
-
 export function validatePanelSearch(
   search: Record<string, unknown>,
 ): PanelSearch {
@@ -138,8 +131,6 @@ export function validatePanelSearch(
   if (search.dv === "source") panel.dv = "source";
   const lines = linesOf(search.lines);
   if (lines !== undefined) panel.lines = lines;
-  const cmp = nameOf(search.cmp);
-  if (cmp !== undefined) panel.cmp = cmp;
   return panel;
 }
 

@@ -1,16 +1,16 @@
 import type { ChoiceSuspension, ScriptDiff, TaskRun } from "@repo/sdk";
 import type {
   LeftConflict,
-  VariantChanges,
-  VariantCompareInput,
-  VariantDirInput,
   VariantFileDiffInput,
+  VariantStepInput,
+  VariantStepRead,
 } from "@repo/sdk/variant";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useTaskRuns } from "~/api/flow.queries";
 import { orpc } from "~/lib/host";
 import { flowRunStepQuery, leftConflictQuery } from "~/lib/host-queries";
+import { stepOfVariants } from "~/lib/variant-step";
 
 export type ChoiceVariant = ChoiceSuspension["variants"][number];
 
@@ -33,9 +33,13 @@ function readOf<Data>(query: {
 function heldStepOf(
   runs: readonly TaskRun[],
 ): { runId: string; seq: number } | null {
-  for (const run of runs) {
-    const held = run.steps.find((step) => step.status === "suspended");
-    if (held !== undefined) return { runId: run.runId, seq: held.seq };
+  const played = runs.flatMap((run) => [
+    run,
+    ...run.steps.flatMap((step) => step.sub ?? []),
+  ]);
+  for (const { runId, steps } of played) {
+    const held = steps.find((step) => step.status === "suspended");
+    if (held !== undefined) return { runId, seq: held.seq };
   }
   return null;
 }
@@ -54,14 +58,28 @@ export function useLeftConflict(taskId: string): LeftConflict | null {
   return useQuery(leftConflictQuery(taskId)).data ?? null;
 }
 
-export function useVariantChanges(
-  input: VariantDirInput | null,
-): Read<VariantChanges> {
+export function useChosenSteps(taskId: string): ReadonlySet<string> {
+  const runs = useTaskRuns(taskId === "" ? [] : [taskId]);
+  const chosen = new Set<string>();
+  for (const step of runs.flatMap((run) => run.steps)) {
+    for (const { variants } of [step, ...(step.sub?.steps ?? [])]) {
+      const played = variants === null ? null : stepOfVariants(variants);
+      if (variants === null || played === null) continue;
+      if (variants.some(({ kept }) => kept !== null)) chosen.add(played);
+      else chosen.delete(played);
+    }
+  }
+  return chosen;
+}
+
+export function useVariantStep(
+  input: VariantStepInput | null,
+): Read<NonNullable<VariantStepRead>> {
   return readOf(
     useQuery(
-      orpc.variant.changes.queryOptions({
+      orpc.variant.step.queryOptions({
         input: input ?? skipToken,
-        staleTime: Infinity,
+        staleTime: 0,
       }),
     ),
   );
@@ -73,19 +91,6 @@ export function useVariantFileDiff(
   return readOf(
     useQuery(
       orpc.variant.fileDiff.queryOptions({
-        input: input ?? skipToken,
-        staleTime: Infinity,
-      }),
-    ),
-  );
-}
-
-export function useVariantCompare(
-  input: VariantCompareInput | null,
-): Read<ScriptDiff> {
-  return readOf(
-    useQuery(
-      orpc.variant.compare.queryOptions({
         input: input ?? skipToken,
         staleTime: Infinity,
       }),

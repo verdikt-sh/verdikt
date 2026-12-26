@@ -21,6 +21,7 @@ import {
 import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popover";
 import { FullPageButton } from "~/features/reader/components/tabs/full-page-button";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
+import { useCloseChosenVariants } from "~/features/reader/hooks/use-close-chosen-variants";
 import { useDocumentDeletion } from "~/features/reader/hooks/use-document-deletion";
 import { usePanelActions } from "~/features/reader/hooks/use-panel-actions";
 import {
@@ -111,6 +112,7 @@ export function Panel() {
   });
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
+  useCloseChosenVariants(state, actions);
   const unreadComments = useUnreadCommentsByPath(taskId ?? "");
   const variants = useStepVariants(taskId ?? "");
   const links = useReaderLinks({

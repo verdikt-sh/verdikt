@@ -1,5 +1,6 @@
 import type { DocumentKind } from "@repo/sdk";
 import { variantPathOf } from "@repo/sdk/variant-path";
+import { FileDiff } from "lucide-react";
 
 import type { ChoiceVariant } from "~/api/variant.queries";
 import { TabLink } from "~/components/app-shell/tab-link";
@@ -18,8 +19,9 @@ import {
 import { UnreadDot } from "~/components/unread-dot";
 import { VariantDot } from "~/components/variant-dot";
 import { TabMenu } from "~/features/reader/components/tabs/tab-menu";
-import { fileName, iconKindOf } from "~/features/reader/lib/file-path";
+import { fileName } from "~/features/reader/lib/file-path";
 import { stepVariantsOf } from "~/features/reader/lib/variant-path";
+import { iconKindOf } from "~/lib/icon-kind";
 
 export type TabGestures = {
   onClose: (path: string) => void;
@@ -36,6 +38,41 @@ type TabProps = TabGestures & {
   onPointerDown: (event: React.PointerEvent) => void;
 };
 
+function titleOf({
+  path,
+  kind,
+  variants,
+}: Pick<TabProps, "path" | "kind" | "variants">): {
+  name: string;
+  mark: React.ReactNode;
+  hint: string;
+} {
+  const place = variantPathOf(path);
+  if (place?.file === null) {
+    return {
+      name: "Changes",
+      mark: <FileDiff aria-hidden="true" />,
+      hint: place.step,
+    };
+  }
+  const variant = stepVariantsOf(path, variants).find(
+    (one) => one.slug === place?.slug,
+  );
+  return {
+    name:
+      place === null
+        ? fileName(path)
+        : `${fileName(place.file)} · ${variant?.label ?? place.slug}`,
+    mark:
+      variant === undefined ? (
+        <FileKindIcon kind={kind ?? iconKindOf(path)} tone="current" />
+      ) : (
+        <VariantDot colour={variant.colour} />
+      ),
+    hint: path,
+  };
+}
+
 export function Tab({
   path,
   kind,
@@ -47,14 +84,7 @@ export function Tab({
   onClose,
   onOpenFullPage,
 }: TabProps) {
-  const place = variantPathOf(path);
-  const variant =
-    stepVariantsOf(path, variants).find((one) => one.slug === place?.slug) ??
-    null;
-  const name =
-    place === null
-      ? fileName(path)
-      : `${place.file === null ? "changes" : fileName(place.file)} · ${variant?.label ?? place.slug}`;
+  const { name, mark, hint } = titleOf({ path, kind, variants });
   return (
     <TabMenu
       onOpenFullPage={() => {
@@ -86,19 +116,12 @@ export function Tab({
                   }
                 }}
               >
-                {variant === null ? (
-                  <FileKindIcon
-                    kind={kind ?? iconKindOf(path)}
-                    tone="current"
-                  />
-                ) : (
-                  <VariantDot colour={variant.colour} />
-                )}
+                {mark}
                 <span className="truncate">{name}</span>
               </TabLink>
             </TabStripTrigger>
           </TooltipTrigger>
-          <TooltipContent>{path}</TooltipContent>
+          <TooltipContent>{hint}</TooltipContent>
         </Tooltip>
         <span className="relative flex shrink-0 items-center justify-center">
           {unread && (

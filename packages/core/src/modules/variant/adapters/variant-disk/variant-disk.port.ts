@@ -28,7 +28,8 @@ export interface VariantDiskPort {
   copyFile(input: VariantCopyInput): Promise<boolean>;
   clone(input: VariantCloneInput): Promise<boolean>;
   write(input: VariantWriteInput): Promise<boolean>;
-  files(folder: string): Promise<string[]>;
+  files(folder: string, except?: readonly string[]): Promise<string[]>;
+  folders(folder: string): Promise<string[]>;
   bytesOf(path: string): Promise<Uint8Array | null>;
   statOf(path: string): Promise<VariantFileStat | null>;
   sameFile(input: VariantCopyInput): Promise<boolean>;

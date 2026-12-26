@@ -403,10 +403,7 @@ export class VariantWorkspaceService implements IEventHandler<VariantEvent> {
         "Git could not write the kept variant into the worktree.",
       );
     }
-    await this.work.copiedIn(
-      work,
-      this.places.folderOf(work.step, winner.slug),
-    );
+    await this.work.winnerBack(work, winner.slug);
     for (const loser of props.losers) {
       await this.work.setLoserAside(work, { runId: props.runId, loser });
     }

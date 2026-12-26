@@ -1,8 +1,9 @@
 import type { ScriptDiff } from "@repo/sdk";
 import type {
   VariantChanges,
-  VariantDirInput,
   VariantFileDiffInput,
+  VariantStepInput,
+  VariantStepRead,
 } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -20,7 +21,7 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { VariantChangesReader } from "~/features/reader/components/variant/variant-changes-reader";
 
 const host = vi.hoisted(() => ({
-  changes: vi.fn<(input: VariantDirInput) => Promise<VariantChanges | null>>(),
+  step: vi.fn<(input: VariantStepInput) => Promise<VariantStepRead>>(),
   fileDiff:
     vi.fn<(input: VariantFileDiffInput) => Promise<ScriptDiff | null>>(),
 }));
@@ -28,7 +29,7 @@ const host = vi.hoisted(() => ({
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    variant: { changes: host.changes, fileDiff: host.fileDiff },
+    variant: { step: host.step, fileDiff: host.fileDiff },
   });
 });
 
@@ -37,6 +38,7 @@ vi.mock("~/api/variant.queries", async (importOriginal) => ({
   useStepVariants: () => [
     { ...VARIANT, label: "careful", rank: 1, dir: `${STEP}/careful` },
     { ...VARIANT, label: "terse", rank: 2, dir: `${STEP}/terse` },
+    { ...VARIANT, label: "broken", rank: 3, dir: `${STEP}/broken` },
   ],
 }));
 
@@ -51,6 +53,7 @@ const VARIANT: Pick<ChoiceVariant, "kind" | "durationMs" | "score" | "why"> = {
 };
 
 const CHANGES: VariantChanges = {
+  slug: "careful",
   added: 12,
   removed: 3,
   files: [
@@ -76,6 +79,14 @@ const DIFF: ScriptDiff = {
     { change: "added", before: null, after: 2, text: "  return check();" },
   ],
 };
+
+function stepOf(...variants: VariantChanges[]): VariantStepRead {
+  return {
+    fromStart: true,
+    variants: [...variants, { ...CHANGES, slug: "terse" }],
+    documents: [],
+  };
+}
 
 function show(path = CAREFUL) {
   const onSwap = vi.fn<(from: string, to: string) => void>();
@@ -105,14 +116,14 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(20);
-  host.changes.mockResolvedValue(CHANGES);
+  host.step.mockResolvedValue(stepOf(CHANGES));
   host.fileDiff.mockResolvedValue(DIFF);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  host.changes.mockReset();
+  host.step.mockReset();
   host.fileDiff.mockReset();
 });
 
@@ -141,12 +152,29 @@ it("shows the ranked variants of the step, the artifacts and the changed files, 
   expect(
     await screen.findByRole("region", { name: "Changes to src/login.ts" }),
   ).toHaveTextContent("return check();");
-  expect(host.changes).toHaveBeenCalledWith({ taskId: TASK_ID, dir: CAREFUL });
+  expect(host.step).toHaveBeenCalledExactlyOnceWith({
+    taskId: TASK_ID,
+    step: STEP,
+  });
   expect(host.fileDiff).toHaveBeenCalledWith({
     taskId: TASK_ID,
     dir: CAREFUL,
     path: "src/login.ts",
   });
+});
+
+it("offers no chip for a variant that produced nothing, and says so when it is asked", async () => {
+  show(`${STEP}/broken/`);
+
+  expect(
+    await screen.findByText("broken has nothing left to show"),
+  ).toBeInTheDocument();
+  const chips = screen.getByRole("group", { name: "Variants" });
+  expect(
+    within(chips)
+      .getAllByRole("button")
+      .map((chip) => chip.textContent),
+  ).toEqual(["#1 careful", "#2 terse"]);
 });
 
 it("shows no empty row in place of the chips once the step has no variant left to compare", async () => {
@@ -193,7 +221,7 @@ it("says a binary file has no line to show", async () => {
 });
 
 it("shows no artifact section for a variant that wrote none", async () => {
-  host.changes.mockResolvedValue({ ...CHANGES, artifacts: [] });
+  host.step.mockResolvedValue(stepOf({ ...CHANGES, artifacts: [] }));
   show();
 
   await screen.findByRole("region", { name: "Changed files" });
@@ -203,7 +231,7 @@ it("shows no artifact section for a variant that wrote none", async () => {
 });
 
 it("says a variant whose changes are gone has nothing left to show", async () => {
-  host.changes.mockResolvedValue(null);
+  host.step.mockResolvedValue(null);
   show();
 
   expect(
@@ -212,7 +240,7 @@ it("says a variant whose changes are gone has nothing left to show", async () =>
 });
 
 it("says when the changes of a variant could not be read", async () => {
-  host.changes.mockRejectedValue(new Error("git failed"));
+  host.step.mockRejectedValue(new Error("git failed"));
   show();
 
   expect(
@@ -294,7 +322,7 @@ function scrollTo(top: number): void {
 }
 
 it("mounts only the changed files near the screen, and still reaches the last one", async () => {
-  host.changes.mockResolvedValue(manyFiles(2000));
+  host.step.mockResolvedValue(stepOf(manyFiles(2000)));
   show();
 
   const files = await screen.findByRole("region", { name: "Changed files" });
@@ -311,7 +339,7 @@ it("mounts only the changed files near the screen, and still reaches the last on
 });
 
 it("keeps the file that has the focus and the one shown while the list scrolls away from them", async () => {
-  host.changes.mockResolvedValue(manyFiles(2000));
+  host.step.mockResolvedValue(stepOf(manyFiles(2000)));
   show();
   const files = await screen.findByRole("region", { name: "Changed files" });
   const third = within(files).getByRole("button", { name: /src\/file-3\.ts/ });

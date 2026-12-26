@@ -9,13 +9,6 @@ export type StepVariant = {
   colour: VariantColour;
 };
 
-export function comparedOf(
-  path: string,
-  compare: string | null,
-): string | null {
-  return variantPathOf(path) === null ? null : compare;
-}
-
 export function stepVariantsOf(
   path: string,
   variants: readonly {

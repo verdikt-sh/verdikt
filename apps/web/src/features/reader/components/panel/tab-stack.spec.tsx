@@ -34,7 +34,6 @@ function stack(tabs: readonly string[], doc: string) {
         clearLines: NOTHING,
         followAnchor: NOTHING,
         swap: NOTHING,
-        compare: NOTHING,
       }}
     />
   );

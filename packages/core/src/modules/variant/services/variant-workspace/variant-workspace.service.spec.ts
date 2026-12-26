@@ -329,6 +329,157 @@ describe("VariantWorkspaceService", () => {
     ]);
   });
 
+  async function playBoth(): Promise<void> {
+    await play(CAREFUL, {
+      file: "careful.ts",
+      text: "c\n",
+      plan: "careful plan\n",
+    });
+    await play(TERSE, {
+      file: "terse.ts",
+      text: "t\n",
+      plan: "terse plan\n",
+    });
+  }
+
+  describe("the documents of the task when a variant is kept", () => {
+    const LONG = `${"r".repeat(252)}.md`;
+
+    it("keeps every document written after the variants ended, in a folder too, beside the winner's own", async () => {
+      await start();
+      await playBoth();
+      disk.put(`${documents}/report.html`, "<h1>Report</h1>\n");
+      disk.put(`${documents}/reports/deep/table.html`, "<table></table>\n");
+      disk.put(`${documents}/${LONG}`, "long\n");
+
+      await keep(CAREFUL);
+
+      expect(disk.pathsUnder(documents)).toEqual(
+        [
+          "plan.md",
+          "report.html",
+          "reports/deep/table.html",
+          LONG,
+          "variants/terse/plan.md",
+        ].toSorted(),
+      );
+      expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
+      expect(disk.read(`${documents}/report.html`)).toBe("<h1>Report</h1>\n");
+    });
+
+    it("keeps what a judge changed in a document the winner left as it was", async () => {
+      await start();
+      disk.put(`${documents}/plan.md`, "the plan\n");
+      await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "the plan\n" });
+      disk.put(`${documents}/plan.md`, "the plan, judged\n");
+
+      await keep(CAREFUL);
+
+      expect(disk.read(`${documents}/plan.md`)).toBe("the plan, judged\n");
+      expect(disk.pathsUnder(documents)).toEqual(["plan.md"]);
+    });
+
+    it("keeps both documents when a judge and the winner wrote the same name, the judge's under a number, and once only when Keep runs again", async () => {
+      await start();
+      await playBoth();
+      disk.put(`${documents}/plan.md`, "judged plan\n");
+      disk.put(`${documents}/plan-2.md`, "already there\n");
+
+      await keep(CAREFUL);
+      kept.mockClear();
+      await keep(CAREFUL);
+
+      expect(disk.read(`${documents}/plan.md`)).toBe("careful plan\n");
+      expect(disk.read(`${documents}/plan-2.md`)).toBe("already there\n");
+      expect(disk.read(`${documents}/plan-3.md`)).toBe("judged plan\n");
+      expect(disk.pathsUnder(documents)).toEqual([
+        "plan-2.md",
+        "plan-3.md",
+        "plan.md",
+        "variants/terse/plan.md",
+      ]);
+    });
+
+    it("cuts a long name so that its number still fits in a file name", async () => {
+      await start();
+      disk.put(`${documents}/${LONG}`, "the winner's\n");
+      await playBoth();
+      disk.put(`${documents}/${LONG}`, "the judge's\n");
+
+      await keep(CAREFUL);
+
+      expect(disk.read(`${documents}/${LONG}`)).toBe("the winner's\n");
+      expect(disk.read(`${documents}/${"r".repeat(250)}-2.md`)).toBe(
+        "the judge's\n",
+      );
+    });
+
+    it("removes a document the winner deleted, unless a judge changed it since", async () => {
+      disk.put(`${documents}/old.md`, "old\n");
+      disk.put(`${documents}/draft.md`, "draft\n");
+      await start();
+      await disk.remove(`${documents}/old.md`);
+      await disk.remove(`${documents}/draft.md`);
+      await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "the plan\n" });
+      disk.put(`${documents}/draft.md`, "judged draft\n");
+
+      await keep(CAREFUL);
+
+      expect(disk.pathsUnder(documents)).toEqual(["draft.md", "plan.md"]);
+      expect(disk.read(`${documents}/draft.md`)).toBe("judged draft\n");
+    });
+
+    it("keeps the artifacts of every variant, in a folder too, and both of two with one name", async () => {
+      await start();
+      const terse = `${worktree}/.verdikt/runs/r1/try/terse`;
+      disk.put(`${documents}/notes/terse.md`, "terse notes\n");
+      await play(TERSE, { file: "t.ts", text: "t\n", plan: "terse plan\n" });
+      await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "the plan\n" });
+      disk.put(`${terse}/plan.md`, "terse artifact\n");
+      disk.put(`${terse}/charts/a.html`, "<svg></svg>\n");
+      disk.put(
+        `${worktree}/.verdikt/runs/r1/try/careful/summary.md`,
+        "how careful went\n",
+      );
+
+      await keep(CAREFUL);
+
+      expect(disk.pathsUnder(documents)).toEqual([
+        "plan.md",
+        "variants/careful/summary.md",
+        "variants/terse/charts/a.html",
+        "variants/terse/notes/terse.md",
+        "variants/terse/plan-2.md",
+        "variants/terse/plan.md",
+      ]);
+      expect(disk.read(`${documents}/variants/terse/plan.md`)).toBe(
+        "terse artifact\n",
+      );
+      expect(disk.read(`${documents}/variants/terse/plan-2.md`)).toBe(
+        "terse plan\n",
+      );
+    });
+
+    it("fails the keep, and says so, when a document cannot be written", async () => {
+      await start();
+      await playBoth();
+      disk.put(`${documents}/report.html`, "<h1>Report</h1>\n");
+      vi.spyOn(disk, "copyFile").mockResolvedValue(false);
+
+      await keep(CAREFUL);
+
+      expect(kept).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 4,
+        outcome: {
+          kind: "failed",
+          reason: "The documents of the variants could not be written.",
+        },
+      });
+      expect(disk.read(`${documents}/report.html`)).toBe("<h1>Report</h1>\n");
+    });
+  });
+
   it("files nothing of the losers away under keep: none", async () => {
     await start();
     await play(CAREFUL, {
@@ -698,6 +849,25 @@ describe("VariantWorkspaceService", () => {
       outcome: {
         kind: "failed",
         reason: "The files of the variant could not be set aside.",
+      },
+    });
+    expect(bed.git.refsOf(worktree)).toContain(`${REFS}/careful`);
+    expect([...bed.git.filesOf(worktree).keys()]).toEqual(["app.ts"]);
+    expect(disk.read(`${documents}/plan.md`)).toBe("the plan\n");
+  });
+
+  it("does not set a variant aside when the documents of the task could not be copied, since a keep would take the missing ones for deleted", async () => {
+    await start();
+    vi.spyOn(disk, "replace").mockResolvedValueOnce(false);
+
+    await play(CAREFUL, { file: "c.ts", text: "c\n", plan: "careful plan\n" });
+
+    expect(setAside).toHaveBeenCalledWith({
+      runId: RUN_ID,
+      seq: 2,
+      outcome: {
+        kind: "failed",
+        reason: "The documents of the task could not be set aside.",
       },
     });
     expect(bed.git.refsOf(worktree)).toContain(`${REFS}/careful`);

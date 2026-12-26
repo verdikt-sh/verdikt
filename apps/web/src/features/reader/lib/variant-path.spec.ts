@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { comparedOf, stepVariantsOf } from "~/features/reader/lib/variant-path";
+import { stepVariantsOf } from "~/features/reader/lib/variant-path";
 
 const STEP = ".verdikt/runs/run-1/implement";
 
@@ -22,10 +22,4 @@ it("names the variants played beside a path, coloured by their rank in the choic
     { label: "careful", slug: "careful", rank: 2, colour: "bg-variant-2" },
   ]);
   expect(stepVariantsOf("src/app.ts", choice)).toEqual([]);
-});
-
-it("compares only a file of a variant with another variant", () => {
-  expect(comparedOf(`${STEP}/careful/plan.md`, "terse")).toBe("terse");
-  expect(comparedOf(`${STEP}/careful/plan.md`, null)).toBeNull();
-  expect(comparedOf("docs/plan.md", "terse")).toBeNull();
 });

@@ -6,11 +6,14 @@ import {
   VARIANT_RUNS_FOLDER,
   VARIANT_START_FOLDER,
   type VariantDir,
+  variantStepDirOf,
 } from "@repo/sdk/variant-path";
 
 const DOCUMENTS = "documents";
 const STATE = "state";
 const FILES = "files";
+
+export const SET_ASIDE_FOLDERS = [DOCUMENTS, STATE, FILES] as const;
 
 export interface VariantStepPlace {
   worktree: string;
@@ -134,6 +137,10 @@ export class VariantPlaceDomainService {
 
   public startFolder(step: VariantStepPlace): string {
     return this.folderOf(step, VARIANT_START_FOLDER);
+  }
+
+  public stepFolder({ worktree, key, folder }: VariantStepPlace): string {
+    return `${worktree}/${variantStepDirOf({ key, folder })}`;
   }
 
   public folderOf(step: VariantStepPlace, slug: string): string {

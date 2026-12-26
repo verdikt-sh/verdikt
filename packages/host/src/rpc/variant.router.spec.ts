@@ -19,13 +19,13 @@ import { TeamService } from "@repo/core/modules/team/team.service";
 import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
 import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
 import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
-import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
-import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query";
+import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query";
+import { GetVariantStepQuery } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.query";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
 import type { HostContract } from "@repo/sdk";
-import { variantDirOf } from "@repo/sdk/variant-path";
+import { variantDirOf, variantStepDirOf } from "@repo/sdk/variant-path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SILENT_KEYCHAIN = {
@@ -36,6 +36,7 @@ const SILENT_KEYCHAIN = {
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const CAREFUL = { key: "r1", folder: "try", slug: "careful" };
 const DIR = variantDirOf(CAREFUL);
+const STEP = variantStepDirOf(CAREFUL);
 
 const DIFF = {
   added: 1,
@@ -87,46 +88,56 @@ afterEach(async () => {
 });
 
 describe("the variants", () => {
-  it("answers what a variant changed, its files lettered A, M or D", async () => {
+  it("answers what each variant of a step changed, its files lettered A, M or D, and the documents written since", async () => {
+    const plan = {
+      name: "plan.md",
+      path: `${DIR}/plan.md`,
+      bytes: 12,
+      at: "2026-12-20T10:00:00.000Z",
+    };
+    const report = { ...plan, name: "report.html", path: "report.html" };
     const execute = vi.spyOn(app.get(QueryBus), "execute").mockResolvedValue({
-      added: 3,
-      removed: 1,
-      files: [
-        { path: "a.ts", change: "added", added: 2, removed: 0 },
-        { path: "b.ts", change: "modified", added: 1, removed: 0 },
-        { path: "c.png", change: "deleted", added: null, removed: null },
-      ],
-      artifacts: [
+      fromStart: true,
+      variants: [
         {
-          name: "plan.md",
-          path: `${DIR}/plan.md`,
-          bytes: 12,
-          at: "2026-12-20T10:00:00.000Z",
+          slug: "careful",
+          added: 3,
+          removed: 1,
+          files: [
+            { path: "a.ts", change: "added", added: 2, removed: 0 },
+            { path: "b.ts", change: "modified", added: 1, removed: 0 },
+            { path: "c.png", change: "deleted", added: null, removed: null },
+          ],
+          artifacts: [plan],
         },
       ],
+      documents: [report],
     });
 
     await expect(
-      client.variant.changes({ taskId: TASK, dir: DIR }),
+      client.variant.step({ taskId: TASK, step: STEP }),
     ).resolves.toEqual({
-      added: 3,
-      removed: 1,
-      files: [
-        { path: "a.ts", change: "A", added: 2, removed: 0 },
-        { path: "b.ts", change: "M", added: 1, removed: 0 },
-        { path: "c.png", change: "D", added: null, removed: null },
-      ],
-      artifacts: [
+      fromStart: true,
+      variants: [
         {
-          name: "plan.md",
-          path: `${DIR}/plan.md`,
-          bytes: 12,
-          at: "2026-12-20T10:00:00.000Z",
+          slug: "careful",
+          added: 3,
+          removed: 1,
+          files: [
+            { path: "a.ts", change: "A", added: 2, removed: 0 },
+            { path: "b.ts", change: "M", added: 1, removed: 0 },
+            { path: "c.png", change: "D", added: null, removed: null },
+          ],
+          artifacts: [plan],
         },
       ],
+      documents: [report],
     });
     expect(execute).toHaveBeenCalledExactlyOnceWith(
-      new GetVariantChangesQuery({ taskId: TASK, dir: CAREFUL }),
+      new GetVariantStepQuery({
+        taskId: TASK,
+        step: { key: "r1", folder: "try" },
+      }),
     );
   });
 
@@ -135,53 +146,39 @@ describe("the variants", () => {
       .spyOn(app.get(QueryBus), "execute")
       .mockResolvedValue(null);
 
-    await client.variant.changes({ taskId: TASK, dir: `${DIR}/` });
-    await client.variant.changes({ taskId: TASK, dir: `${DIR}/../../../..` });
-    await client.variant.compare({
+    await client.variant.step({ taskId: TASK, step: `${STEP}/../../../..` });
+    await client.variant.fileDiff({
       taskId: TASK,
-      left: `${DIR}/documents/plan.md`,
-      right: `${DIR}/../../../../../state.json`,
+      dir: `${DIR}/`,
+      path: "a.ts",
+    });
+    await client.variant.fileDiff({
+      taskId: TASK,
+      dir: `${DIR}/../../../..`,
+      path: "a.ts",
     });
 
     expect(execute.mock.calls.map(([query]) => query)).toEqual([
-      new GetVariantChangesQuery({ taskId: TASK, dir: CAREFUL }),
-      new GetVariantChangesQuery({ taskId: TASK, dir: null }),
-      new GetVariantCompareQuery({
-        taskId: TASK,
-        left: { ...CAREFUL, file: "documents/plan.md" },
-        right: null,
-      }),
+      new GetVariantStepQuery({ taskId: TASK, step: null }),
+      new GetVariantFileDiffQuery({ taskId: TASK, dir: CAREFUL, path: "a.ts" }),
+      new GetVariantFileDiffQuery({ taskId: TASK, dir: null, path: "a.ts" }),
     ]);
   });
 
-  it("answers no variant for a task without a worktree", async () => {
+  it("answers nothing for a task without a worktree", async () => {
     await expect(
-      client.variant.changes({ taskId: TASK, dir: DIR }),
+      client.variant.step({ taskId: TASK, step: STEP }),
     ).resolves.toBeNull();
     await expect(
       client.variant.fileDiff({ taskId: TASK, dir: DIR, path: "a.ts" }),
     ).resolves.toBeNull();
-    await expect(
-      client.variant.compare({
-        taskId: TASK,
-        left: `${DIR}/plan.md`,
-        right: ".verdikt/runs/r1/try/terse/plan.md",
-      }),
-    ).resolves.toBeNull();
   });
 
-  it("answers the line diff of a file, and the comparison of two artifacts", async () => {
+  it("answers the line diff of a file", async () => {
     vi.spyOn(app.get(QueryBus), "execute").mockResolvedValue(DIFF);
 
     await expect(
       client.variant.fileDiff({ taskId: TASK, dir: DIR, path: "a.ts" }),
-    ).resolves.toEqual(DIFF);
-    await expect(
-      client.variant.compare({
-        taskId: TASK,
-        left: `${DIR}/plan.md`,
-        right: ".verdikt/runs/r1/try/terse/plan.md",
-      }),
     ).resolves.toEqual(DIFF);
   });
 });

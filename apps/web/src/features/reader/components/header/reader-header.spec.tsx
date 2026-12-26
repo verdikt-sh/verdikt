@@ -45,6 +45,28 @@ function shownAt(classes: string): HTMLElement {
 }
 
 describe("ReaderHeader", () => {
+  it("gives up the age, then the path, of a document that gives way in a narrow panel", () => {
+    render(
+      <TooltipProvider>
+        <ReaderHeader
+          path={<span>plan.md</span>}
+          kind="markdown"
+          age="2h"
+          view="rendered"
+          lines={null}
+          onViewChange={vi.fn<() => void>()}
+          onClearLines={vi.fn<() => void>()}
+          givesWay
+        />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByTitle("Last written")).toHaveClass(
+      "@max-[600px]:hidden",
+    );
+    expect(shownAt("min-w-0 @max-[460px]:hidden")).toHaveTextContent("plan.md");
+  });
+
   it("shows the path, its age at every width and the view switch", () => {
     const { onViewChange } = header();
 
