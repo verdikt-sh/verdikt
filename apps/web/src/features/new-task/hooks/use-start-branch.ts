@@ -1,7 +1,7 @@
 import type { Repo, RepoBranch, StartBranch } from "@repo/sdk";
 
 import { useChooseStartBranch } from "~/api/repo.mutations";
-import { useBranches } from "~/api/repo.queries";
+import { useBranches, useLoadedBranches } from "~/api/repo.queries";
 import { notifyFailure } from "~/lib/notify";
 import { defaultOf } from "~/lib/start-branches";
 
@@ -32,11 +32,13 @@ export function useStartBranch(repo: Repo | null): StartFrom | null {
   };
 }
 
-export function useStartName(start: StartFrom | null): string | null {
-  const chosen = start?.chosen ?? null;
-  const { data } = useBranches(
-    chosen === null ? (start?.repoId ?? null) : null,
-  );
-  if (start === null) return null;
+export function useStartName({ repoId, chosen }: StartFrom): string | null {
+  const { data } = useBranches(chosen === null ? repoId : null);
   return chosen?.name ?? defaultOf(data?.branches ?? [])?.name ?? null;
+}
+
+export function useLoadedStartName(start: StartFrom | null): string | null {
+  const { data } = useLoadedBranches(start?.repoId ?? null);
+  if (start === null) return null;
+  return start.chosen?.name ?? defaultOf(data?.branches ?? [])?.name ?? null;
 }
