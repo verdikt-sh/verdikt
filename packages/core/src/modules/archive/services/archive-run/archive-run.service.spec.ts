@@ -19,6 +19,7 @@ import {
   bootRealArchives,
   type RealArchiveBed,
 } from "@repo/core/test-utils/archive-run-testing";
+import { stopRunOf } from "@repo/core/test-utils/flow-run-testing";
 import {
   bootRealProcessService,
   type RealProcessBed,
@@ -212,6 +213,93 @@ describe("ArchiveRunService on this device's git and disk", () => {
     expect(git(root, "for-each-ref", "refs/verdikt/archived")).toBe("");
   });
 
+  it("brings back the artifacts and the lane worktrees of a run that is not over, with their commits and files, at the same place", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    const first = await made({ repoId, index: 1, title: "Fix the login" });
+    const artifacts = join(first, ".verdikt", "runs", "r1", "try", "careful");
+    await mkdir(artifacts, { recursive: true });
+    await writeFile(join(first, ".verdikt", "runs", ".gitignore"), "*\n");
+    await writeFile(join(artifacts, "summary.md"), "careful\n");
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([laneOf(TASK)]);
+    const lane = added?.place.path ?? "";
+    await writeFile(join(lane, "app.ts"), "committed\n");
+    git(lane, "add", "app.ts");
+    git(lane, "commit", "--quiet", "-m", "in the lane");
+    const head = git(lane, "rev-parse", "HEAD");
+    await writeFile(join(lane, "app.ts"), "not committed\n");
+    await writeFile(join(lane, "new.ts"), "new\n");
+    const status = git(lane, "status", "--porcelain");
+
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+
+    expect(await exists(first)).toBe(false);
+    expect(await exists(`${first}.lanes`)).toBe(false);
+    expect(git(root, "worktree", "list").trim().split("\n")).toHaveLength(1);
+    await expect(
+      worktrees.laneAt({ taskId: TASK, runId: RUN, seq: 2 }),
+    ).resolves.toBeNull();
+
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+
+    expect(await readFile(join(artifacts, "summary.md"), "utf8")).toBe(
+      "careful\n",
+    );
+    expect(git(first, "status", "--porcelain")).toBe("");
+    await expect(
+      worktrees.laneAt({ taskId: TASK, runId: RUN, seq: 2 }),
+    ).resolves.toEqual(added?.place);
+    expect(git(lane, "rev-parse", "HEAD")).toBe(head);
+    expect(git(lane, "status", "--porcelain")).toBe(status);
+    expect(await readFile(join(lane, "app.ts"), "utf8")).toBe(
+      "not committed\n",
+    );
+  });
+
+  it("removes for good the lane worktrees of a run that is over", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    await made({ repoId, index: 1, title: "Fix the login" });
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const worktrees = bed.module.get(WorktreeService);
+    await worktrees.addLanes([laneOf(TASK)]);
+    vi.spyOn(worktrees, "removeLanesOfSteps").mockResolvedValue(undefined);
+    await stopRunOf(bed.module, RUN);
+
+    await bed.archive(1);
+
+    expect((await bed.settled(1)).outcome).toBe("done");
+    await expect(worktrees.lanesOfTask(TASK)).resolves.toEqual([]);
+  });
+
+  it("does not finish the restore while a lane worktree cannot come back, and finishes it on the next try", async () => {
+    const { root } = await start();
+    const repoId = await bed.seedRepo(root);
+    await made({ repoId, index: 1, title: "Fix the login" });
+    await seedFlowRun(bed.module, { runId: RUN, taskId: TASK });
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([laneOf(TASK)]);
+    await writeFile(join(added?.place.path ?? "", "new.ts"), "new\n");
+    await bed.archive(1);
+    expect((await bed.settled(1)).outcome).toBe("done");
+    vi.spyOn(bed.module.get(GitService), "writeTree").mockResolvedValueOnce(
+      false,
+    );
+
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("failed");
+    await bed.restore(1);
+    expect((await bed.restoreSettled(1)).outcome).toBe("done");
+
+    expect(
+      await readFile(join(added?.place.path ?? "", "new.ts"), "utf8"),
+    ).toBe("new\n");
+  });
+
   it("puts the uncommitted files back on top of the commits the branch gained meanwhile", async () => {
     const { root } = await start();
     const repoId = await bed.seedRepo(root);
@@ -242,11 +330,15 @@ describe("ArchiveRunService on this device's git and disk", () => {
     const worktrees = bed.module.get(WorktreeService);
     await writeFile(join(path, "notes.txt"), "kept\n");
     await writeFile(join(path, "README.md"), "platform\nkept\n");
-    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await expect(
+      worktrees.keepUncommitted({ taskId: TASK, state: [] }),
+    ).resolves.toBe(true);
     await writeFile(join(path, "later.txt"), "written since\n");
     await writeFile(join(path, "README.md"), "written since\nplatform\nkept\n");
 
-    await expect(worktrees.putBackUncommitted(TASK)).resolves.toEqual({
+    await expect(
+      worktrees.putBackUncommitted({ taskId: TASK, state: [] }),
+    ).resolves.toEqual({
       kind: "put-back",
       conflict: null,
     });
@@ -363,11 +455,18 @@ describe("ArchiveRunService on this device's git and disk", () => {
     const path = await made({ repoId, index: 1, title: "Fix the login" });
     const worktrees = bed.module.get(WorktreeService);
     await writeFile(join(path, "README.md"), "archived\n");
-    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(true);
+    await expect(
+      worktrees.keepUncommitted({ taskId: TASK, state: [] }),
+    ).resolves.toBe(true);
     await writeFile(join(path, "README.md"), "written since\n");
 
-    await expect(worktrees.keepUncommitted(TASK)).resolves.toBe(false);
-    const back = await worktrees.putBackUncommitted(TASK);
+    await expect(
+      worktrees.keepUncommitted({ taskId: TASK, state: [] }),
+    ).resolves.toBe(false);
+    const back = await worktrees.putBackUncommitted({
+      taskId: TASK,
+      state: [],
+    });
 
     expect(await readFile(join(path, "README.md"), "utf8")).toBe("archived\n");
     if (back.kind !== "put-back" || back.conflict === null) {

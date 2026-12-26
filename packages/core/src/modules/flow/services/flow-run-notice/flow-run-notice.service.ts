@@ -68,6 +68,10 @@ export class FlowRunNoticeService {
     private readonly views: FlowRunViewService,
   ) {}
 
+  public nextChange(): Promise<void> {
+    return this.wake.promise;
+  }
+
   public changed(sessionId: string): void {
     this.events.publish(new FlowRunChangedEvent(sessionId));
     this.noted(sessionId, sessionId);

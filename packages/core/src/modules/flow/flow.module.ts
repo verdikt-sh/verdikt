@@ -113,6 +113,7 @@ import { FlowNewService } from "@repo/core/modules/flow/services/flow-new/flow-n
 import { FlowPlaceService } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
+import { FlowRunArchiveService } from "@repo/core/modules/flow/services/flow-run-archive/flow-run-archive.service";
 import { FlowRunCodeReadService } from "@repo/core/modules/flow/services/flow-run-code-read/flow-run-code-read.service";
 import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -271,6 +272,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRunControlService,
     { provide: FLOW_STOP_TIMINGS, useValue: DEFAULT_FLOW_STOP_TIMINGS },
     FlowRunStopService,
+    FlowRunArchiveService,
     FlowRunAgainService,
     FlowRunKeyService,
     RunAgainDomainService,

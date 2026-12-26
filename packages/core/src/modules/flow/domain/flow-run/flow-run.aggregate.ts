@@ -1680,6 +1680,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return true;
   }
 
+  public worksAt(seq: number): boolean {
+    const current = this.unfinishedAt(seq);
+    return current !== null && this.isWorking(current);
+  }
+
   private isWorking(step: StepRunEntity): boolean {
     return (
       step.isIn("running") ||

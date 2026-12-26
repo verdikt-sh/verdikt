@@ -20,6 +20,7 @@ import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
+import { OnceWorktreeBack } from "~/features/task-work/components/once-worktree-back";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLaunch } from "~/features/task-work/components/step-launch";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
@@ -346,7 +347,11 @@ function bodyOf(
   { run, step }: { run: FlowRun; step: FlowRunStep },
 ): ReactNode {
   if (run.suspension !== null) {
-    return <DecisionStage taskId={task.id} run={run} />;
+    return (
+      <OnceWorktreeBack task={task}>
+        <DecisionStage taskId={task.id} run={run} />
+      </OnceWorktreeBack>
+    );
   }
   return run.answer !== null &&
     (step.kind === "ask" || step.kind === "choose") ? (

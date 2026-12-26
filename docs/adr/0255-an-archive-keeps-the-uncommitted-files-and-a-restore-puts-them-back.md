@@ -4,6 +4,8 @@ status: accepted
 
 # 0255 — An archive keeps the uncommitted files, and a restore puts them back
 
+[ADR-0284](0284-archiving-a-task-interrupts-its-unfinished-runs-and-a-restore-brings-them-back.md) has the archive of a task keep what the lanes of its unfinished runs held too, and the artifacts and `state:` paths git ignores.
+
 Archiving a task deleted its worktree with whatever was not committed ([ADR-0088](0088-git-alone-removes-a-worktree-and-nothing-prunes.md), [ADR-0090](0090-an-archive-writes-its-run-first-then-cleans-the-worktree-in-order.md)), and a restore ([ADR-0091](0091-a-restore-answers-first-then-replays-four-steps-it-writes-down.md)) brought back the branch and the documents alone. Archiving is a tidying gesture: it must cost nothing.
 
 **One commit, under a ref of Verdikt's own.** Once `teardown` is over and the documents are kept, the archive writes the uncommitted files of the worktree, modified, new and deleted, as a commit whose parent is the `HEAD` of the worktree, and names it `refs/verdikt/archived/<task>`. The user's branches, `HEAD` and index are never written, and Verdikt never pushes the ref. A worktree with nothing uncommitted writes no ref. The commit is built from a copy of the worktree's index, so git reads again only the files that changed, however large the repository.

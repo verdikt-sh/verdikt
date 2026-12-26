@@ -16,6 +16,7 @@ import {
   ScriptLog,
   scriptRunLogSource,
 } from "~/features/task-work/components/script-log";
+import { useRestoreAgain } from "~/features/task-work/hooks/use-restore-again";
 import {
   type ScriptActions,
   useScriptActions,
@@ -25,7 +26,7 @@ import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { MESSAGES } from "~/lib/messages";
-import { asksAgain, replayedBranch } from "~/lib/missing-worktree";
+import { asksAgain } from "~/lib/missing-worktree";
 
 const LAUNCH: ScriptName = "launch";
 
@@ -44,11 +45,11 @@ type SessionWork = {
 };
 
 export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
-  const restoreRun = useRestoreRun(task.id);
+  const restoring = useRestoreRun(task.id).data?.run ?? null;
   const blockReason = useAgentLaunchBlock();
   const restore = useRestore();
+  const tryAgain = useRestoreAgain(task, restoring);
   const worktreeRetry = useRetryWorktree(task);
-  const restoring = restoreRun.data?.run ?? null;
   const missing = useMissingWorktree(task);
   const missingWork = missing && (
     <MissingWorktree
@@ -73,19 +74,7 @@ export function WorkSwitch({ task, off, ready, session }: WorkSwitchProps) {
       <RestoringWork
         task={task}
         run={restoring}
-        onTryAgain={() => {
-          const branch = replayedBranch(restoring.kind);
-          restore(
-            branch === null
-              ? { kind: "task", taskId: task.id, title: task.title }
-              : {
-                  kind: "worktree",
-                  taskId: task.id,
-                  title: task.title,
-                  branch,
-                },
-          );
-        }}
+        onTryAgain={tryAgain}
         launchScreen={<ReadyWork task={task} ready={ready} session={session} />}
       />
     );
