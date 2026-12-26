@@ -853,6 +853,7 @@ describe("the flow routes", () => {
           repoPath: ROOT,
           label: "platform",
           path: ".verdikt/flows/",
+          baseRefMissing: false,
           flows: [
             expect.objectContaining({
               id: `project:${ROOT}:ship`,

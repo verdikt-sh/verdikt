@@ -278,7 +278,7 @@ it.each<[string, (trigger: HTMLElement) => void]>([
   ask(trigger);
   await menuArrives();
 
-  expect(screen.getByRole("menu")).toBeInTheDocument();
+  expect(await screen.findByRole("menu")).toBeInTheDocument();
 });
 
 it("keeps the focus the trigger had when its menu loads", async () => {

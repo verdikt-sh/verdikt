@@ -38,7 +38,7 @@ function renderAt(path: string) {
   const settings = createRoute({
     getParentRoute: () => rootRoute,
     path: "/settings/$section",
-    component: () => <SettingsNav />,
+    component: () => <SettingsNav back={{ to: "/", search: {} }} />,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([home, settings]),

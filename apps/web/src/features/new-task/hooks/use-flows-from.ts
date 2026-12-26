@@ -17,6 +17,7 @@ type FlowsFromRead = {
   flows: FlowSummary[];
   loading: boolean;
   failed: boolean;
+  baseRefMissing: boolean;
   choose: (from: FlowsFrom) => void;
   chooseRepo: (repoId: string) => void;
 };
@@ -63,6 +64,11 @@ export function useFlowsFrom(pick: string): FlowsFromRead {
     flows: offeredFrom(read.flows, from),
     loading: read.loading || chosen.repos.data === undefined,
     failed: read.failed,
+    baseRefMissing:
+      from === "repository" &&
+      chosen.repo?.startBranch === null &&
+      groups?.find(({ repoPath }) => repoPath === chosen.repo?.root)
+        ?.baseRefMissing === true,
     choose,
     chooseRepo: (repoId) => {
       choose("repository");
