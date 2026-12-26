@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0266 — A blob store is one definition, and an S3-compatible bucket is the third
+# 0267 — A blob store is one definition, and an S3-compatible bucket is the third
 
 An organisation that runs its server on a machine of its own, outside Google Cloud, wants its blobs elsewhere than on that machine's disk, on Cloudflare R2 first. Issue [#116](https://github.com/verdikt-sh/verdikt/issues/116) planned no provider but Google, and left another one to be a module that whoever needs it adds. That need is here, and most providers speak the API of Amazon S3, so one adapter serves them.
 
