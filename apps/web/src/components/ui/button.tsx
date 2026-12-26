@@ -90,7 +90,7 @@ const buttonVariants = cva(
         "icon-lg": "size-9 text-sm",
         "nav-row":
           "h-7 w-full justify-start gap-2 rounded-md border-0 px-2 text-left font-normal",
-        note: "h-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
+        note: "h-6 min-w-6 gap-1 rounded-md px-1 font-normal [&_svg:not([class*='size-'])]:size-3",
         "prompt-choice": `${SMALL} gap-1.5 font-normal`,
         "file-row":
           "h-8 w-full justify-start gap-2 rounded-md px-2 text-left font-normal transition-colors duration-75",
