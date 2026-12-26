@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0268 — The tasks left on turn off in one write, then finish in small groups
+# 0281 — The tasks left on turn off in one write, then finish in small groups
 
 [ADR-0193](0193-a-task-is-on-or-off-and-one-left-on-turns-off-at-start.md) turns off, before the page can read them, every task left on when Verdikt starts, each by a turn of its own and all at the same time. Each turn asks about a dozen queries, SQLite has one connection, and the host serves nothing until they are all done, so the window waits longer the more tasks were left on. This ADR replaces, in "When Verdikt starts, every task left on is turned off", how those turns are made. What the user reads does not change: every task reads Off from the first screen.
 
