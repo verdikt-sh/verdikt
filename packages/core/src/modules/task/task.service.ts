@@ -249,6 +249,14 @@ export class TaskService implements OnApplicationBootstrap {
     return this.organisations.returnToPersonal(input);
   }
 
+  public organisationToLeave(taskId: string): Promise<TaskOwnership | null> {
+    return this.organisations.organisationToLeave(taskId);
+  }
+
+  public waitsForServer(taskId: string): Promise<boolean> {
+    return this.outbox.waitsForServer(taskId);
+  }
+
   public sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
     return this.organisations.sharedOwnerOf(taskId);
   }

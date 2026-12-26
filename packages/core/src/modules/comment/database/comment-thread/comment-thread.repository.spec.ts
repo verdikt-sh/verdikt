@@ -670,6 +670,46 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         return pulled;
       }
 
+      it("returns the comments of one task, drops what another member wrote on it, and leaves another task alone", async () => {
+        const PERSONAL = { orgId: nextId(), owner: nextId() };
+        const pulled = await theirThread();
+        const mine = CommentThreadAggregate.open(opening({ author: ME }));
+        const elsewhere = CommentThreadAggregate.open(
+          opening({ author: ME, taskId: OTHER_TASK_ID }),
+        );
+        const reply = nextId();
+        const found = await threads.getByIdOrThrow(pulled.id);
+        found.reply({ id: reply, body: "Done.", author: ME, at: REPLIED });
+        await threads.save([mine, elsewhere, found]);
+        const seen = announced();
+
+        await threads.returnTask({
+          taskId: TASK_ID,
+          orgId: ME.orgId,
+          to: PERSONAL,
+        });
+
+        const left = await threads.findByTask(TASK_ID);
+        expect(
+          left.map(({ id, orgId, owner }) => ({ id, orgId, owner })),
+        ).toEqual([{ id: mine.id, ...PERSONAL }]);
+        expect(left[0]?.comments[0]).toMatchObject(PERSONAL);
+        await expect(
+          db
+            .selectFrom("comment")
+            .select("id")
+            .where("id", "=", reply)
+            .execute(),
+        ).resolves.toEqual([]);
+        await expect(idsIn("member_comment_thread")).resolves.toEqual([]);
+        await expect(idsIn("member_comment")).resolves.toEqual([]);
+        await expect(entries()).resolves.toMatchObject([
+          { kind: "thread", row_id: elsewhere.id },
+          { kind: "comment", row_id: elsewhere.comments[0]?.id },
+        ]);
+        expect(seen.toSorted()).toEqual([mine.id, pulled.id].toSorted());
+      });
+
       it("reads their thread, their comment and my reply to it as one thread, next to mine, and keeps them out of my own tables", async () => {
         const pulled = await theirThread();
         const mine = CommentThreadAggregate.open(opening({ author: ME }));

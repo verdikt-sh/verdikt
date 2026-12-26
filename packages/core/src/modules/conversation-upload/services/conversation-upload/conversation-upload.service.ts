@@ -252,7 +252,9 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
 
   private async forgetReturned(): Promise<void> {
     for (const [taskId, orgId] of this.returned) {
-      await this.uploads.deleteOfTask({ taskId, orgId });
+      if ((await this.tasks.sharedOwnerOf(taskId)) === null) {
+        await this.uploads.deleteOfTask({ taskId, orgId });
+      }
       this.returned.delete(taskId);
     }
   }
@@ -414,8 +416,11 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
       start,
       raw: chunk.raw,
     });
-    if (answer === "task-elsewhere") {
+    if (answer === "never-shared") {
       await this.uploads.delete(upload);
+      return "settled";
+    }
+    if (answer === "task-elsewhere") {
       return "settled";
     }
     if (answer === "stored") {

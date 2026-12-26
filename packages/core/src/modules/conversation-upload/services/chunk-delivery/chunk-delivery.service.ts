@@ -38,10 +38,15 @@ export class ChunkDeliveryService {
   public async deliver(
     upload: ConversationUploadAggregate,
     { start, raw }: { start: number; raw: Uint8Array },
-  ): Promise<SentConversationChunk | "task-elsewhere" | "server-away"> {
+  ): Promise<
+    SentConversationChunk | "never-shared" | "task-elsewhere" | "server-away"
+  > {
     const packed = await this.chunks.pack(raw);
     const shared = await this.tasks.sharedOwnerOf(upload.taskId);
-    if (shared?.orgId !== upload.orgId) {
+    if (shared === null) {
+      return "never-shared";
+    }
+    if (shared.orgId !== upload.orgId) {
       return "task-elsewhere";
     }
     try {
