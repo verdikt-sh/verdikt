@@ -417,6 +417,10 @@ export interface RunStepInput {
   seq: number;
 }
 
+export interface AwaitsScriptInput extends RunStepInput {
+  begun: number | null;
+}
+
 export interface StepPlayPlace {
   taskId: string;
   lane: boolean;

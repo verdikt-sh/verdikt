@@ -343,18 +343,14 @@ async function follow(
     await queryClient.invalidateQueries({
       queryKey: taskListQuery().queryKey,
     });
-    const { sessionId } = change.value;
-    if (sessionId !== null) {
-      void queryClient.invalidateQueries({
-        queryKey: flowRunQuery(sessionId).queryKey,
-      });
-    }
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.run.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
     void queryClient.invalidateQueries({
       queryKey: orpc.flow.stepsOfRun.key(),
     });
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.script.step.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
   }
 }
