@@ -1,10 +1,14 @@
 import type {
+  RestartCode,
+  RestartCodeInput,
   RunCode,
   RunCodeAt,
   RunCodeCounts,
   RunCodeFileDiff,
   RunCodeFileInput,
   RunCodeInput,
+  WorkFromInput,
+  WorkFromView,
 } from "@repo/sdk/checkpoint";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
@@ -60,6 +64,30 @@ export function useRunCodeFile(
       orpc.checkpoint.runCodeFile.queryOptions({
         input: input ?? skipToken,
         staleTime: Infinity,
+      }),
+    ),
+  );
+}
+
+export function useWorkFromView(input: WorkFromInput): Read<WorkFromView> {
+  return readOf(
+    useQuery(
+      orpc.checkpoint.workFromView.queryOptions({
+        input,
+        staleTime: 0,
+        gcTime: 0,
+      }),
+    ),
+  );
+}
+
+export function useRestartCode(input: RestartCodeInput): Read<RestartCode> {
+  return readOf(
+    useQuery(
+      orpc.checkpoint.restartCode.queryOptions({
+        input,
+        staleTime: 0,
+        gcTime: 0,
       }),
     ),
   );

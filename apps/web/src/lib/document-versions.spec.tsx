@@ -119,6 +119,21 @@ it("names the version a run left after its run alone, under the version of the w
   expect(row.front.path).toBe(`${FOLDER}/plan.md`);
 });
 
+it("names the version a run left before its restart apart from the one it left since", () => {
+  const row = only(
+    rowsOf({
+      documents: [
+        top("plan.md"),
+        top("variants/_run@r2/plan.md"),
+        top("variants/_run@r2-1/plan.md"),
+      ],
+    }),
+  );
+
+  expect(told(row)).toContain("Run 2");
+  expect(told(row)).toContain("Run 2 · before restart 1");
+});
+
 it("names the version a run left after the variant it had kept", () => {
   const left = "variants/_run@r1/summary.md";
   const row = only(

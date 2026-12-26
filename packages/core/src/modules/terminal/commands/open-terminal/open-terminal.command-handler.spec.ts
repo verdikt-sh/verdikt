@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { MessageChannel } from "node:worker_threads";
 
+import { QueryBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -8,8 +9,11 @@ import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { LAST_RESORT_SHELLS } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import type { FakeForegroundCommandAdapter } from "@repo/core/modules/terminal/adapters/foreground-command/fake-foreground-command.adapter";
+import { FOREGROUND_COMMAND_PORT } from "@repo/core/modules/terminal/adapters/foreground-command/foreground-command.port";
 import { OpenTerminalCommand } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
 import { TerminalGoneException } from "@repo/core/modules/terminal/domain/terminal/terminal.exceptions";
+import { ListForegroundCommandsQuery } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   FakeShellEnvironmentAdapter,
@@ -115,6 +119,32 @@ describe("OpenTerminalCommandHandler", () => {
     await vi.waitFor(() => {
       expect(side.closed).toBe(true);
     });
+  });
+
+  it("names what runs in the open shells of a task, and nothing once they are closed", async () => {
+    const taskId = await readyTask();
+    const commands = bed.module.get<symbol, FakeForegroundCommandAdapter>(
+      FOREGROUND_COMMAND_PORT,
+      { strict: false },
+    );
+    const running = (id = taskId) =>
+      bed.module
+        .get(QueryBus)
+        .execute(new ListForegroundCommandsQuery({ taskId: id }));
+    const { terminalId } = offer();
+    await open(terminalId, { program: "shell", taskId });
+    await expect(running()).resolves.toEqual([]);
+
+    commands.commands.set(FIRST_PTY_PID, "tail -f README.md");
+
+    await expect(running()).resolves.toEqual(["tail -f README.md"]);
+    await expect(running(scriptTaskId(2))).resolves.toEqual([]);
+
+    vi.spyOn(commands, "of").mockRejectedValueOnce(new Error("no ps"));
+    await expect(running()).resolves.toEqual([]);
+
+    await bed.terminals.close({ terminalId });
+    await expect(running()).resolves.toEqual([]);
   });
 
   it("opens a task's login shell in its worktree with its ports, whatever folder the page names", async () => {

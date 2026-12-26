@@ -12,9 +12,11 @@ import { CodeFileService } from "@repo/core/modules/checkpoint/services/code-fil
 import { CodeMoveService } from "@repo/core/modules/checkpoint/services/code-move/code-move.service";
 import { CodeSwitchJournalService } from "@repo/core/modules/checkpoint/services/code-switch-journal/code-switch-journal.service";
 import { CodeSwitchService } from "@repo/core/modules/checkpoint/services/code-switch/code-switch.service";
+import { RunBeforeRestartService } from "@repo/core/modules/checkpoint/services/run-before-restart/run-before-restart.service";
 import { RunBranchesService } from "@repo/core/modules/checkpoint/services/run-branches/run-branches.service";
 import { RunCodeService } from "@repo/core/modules/checkpoint/services/run-code/run-code.service";
 import { RunDocumentService } from "@repo/core/modules/checkpoint/services/run-document/run-document.service";
+import { RunReturnService } from "@repo/core/modules/checkpoint/services/run-return/run-return.service";
 import { SwitchTargetService } from "@repo/core/modules/checkpoint/services/switch-target/switch-target.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
@@ -34,6 +36,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CodeSwitchService,
     CodeMoveService,
     RunBranchesService,
+    RunBeforeRestartService,
+    RunReturnService,
     SwitchTargetService,
     RunCodeService,
     CodeFileService,

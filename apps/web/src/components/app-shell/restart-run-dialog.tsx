@@ -1,6 +1,8 @@
 import type { FlowRun } from "@repo/sdk";
 import { useRef, useState } from "react";
 
+import { useRestartCode } from "~/api/run-code.queries";
+import { RestartCodeNote } from "~/components/app-shell/restart-code-note";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -18,6 +20,7 @@ import { formatCount } from "~/lib/format";
 import { restartOffered, restartPlan, stepName } from "~/lib/run-control";
 
 type RestartRunDialogProps = {
+  taskId: string;
   flow: FlowRun;
   index: number;
   restarting: boolean;
@@ -28,6 +31,7 @@ type RestartRunDialogProps = {
 const FOOTNOTE = "Scripts run for real again.";
 
 export function RestartRunDialog({
+  taskId,
   flow,
   index,
   restarting,
@@ -40,12 +44,13 @@ export function RestartRunDialog({
       ? document.activeElement
       : null,
   );
+  const code = useRestartCode({ runId: flow.runId, index });
   const plan = restartPlan(flow, index);
   const [input, setInput] = useState(plan?.input ?? "");
   if (plan === null) {
     return null;
   }
-  const offered = restartOffered(flow);
+  const offered = restartOffered(flow) && (code.data?.blocked ?? null) === null;
   const confirm = (): void => {
     onRestart(plan.input === null || input === plan.input ? null : input);
   };
@@ -103,6 +108,12 @@ export function RestartRunDialog({
                 </FieldDescription>
               </Field>
             )}
+            <RestartCodeNote
+              taskId={taskId}
+              code={code.data}
+              loading={code.loading}
+              failed={code.failed}
+            />
             <p className="text-muted-foreground">{FOOTNOTE}</p>
           </div>
         </DialogBody>

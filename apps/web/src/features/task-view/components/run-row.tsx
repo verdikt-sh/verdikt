@@ -48,6 +48,7 @@ export function RunRow({
   comparedWith,
   onSee,
   onCompare,
+  onWorkFrom,
 }: {
   title: string;
   code: RunCodeAt | null;
@@ -56,10 +57,12 @@ export function RunRow({
   comparedWith: string | null;
   onSee: (opener: Opener) => void;
   onCompare: (opener: Opener) => void;
+  onWorkFrom: (opener: Opener) => void;
 }) {
   const menu = useRef<HTMLButtonElement>(null);
   const branch = code?.branch ?? null;
   const isLost = code?.source === null;
+  const isAway = code?.source === "checkpoint";
   return (
     <li aria-label={title} className="flex items-center gap-1 px-3 py-2">
       <div className="mr-1 min-w-0 flex-1">
@@ -97,15 +100,26 @@ export function RunRow({
         </Button>
       )}
       <span className="flex size-7 shrink-0">
-        {comparedWith !== null && (
+        {(isAway || comparedWith !== null) && (
           <EllipsisMenu label={`Actions of ${title}`} triggerRef={menu}>
-            <DropdownMenuItem
-              onSelect={() => {
-                onCompare(menu.current);
-              }}
-            >
-              Compare with {comparedWith}
-            </DropdownMenuItem>
+            {isAway && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  onWorkFrom(menu.current);
+                }}
+              >
+                Work from {title}…
+              </DropdownMenuItem>
+            )}
+            {comparedWith !== null && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  onCompare(menu.current);
+                }}
+              >
+                Compare with {comparedWith}
+              </DropdownMenuItem>
+            )}
           </EllipsisMenu>
         )}
       </span>

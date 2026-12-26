@@ -2,6 +2,8 @@
 
 A terminal is how the user reads and talks to a program Verdikt runs for them, such as `claude` or a login shell. `TerminalService` opens, attaches, resizes and closes terminals, and `TerminalAggregate` holds one. The `pty` module starts and stops the program behind it. A task's terminal opens where and with what the script module says, once the task's launch has passed and only while the task is on; the place is asked again once the terminal has started, and a terminal whose task turned off meanwhile is closed. A session's terminal opens with what the session module says to start, in the place of its task, and turns its session off when its program ends, after passing its PTY's last screen, as it did while it ran, for the session to keep (ADR-0113, ADR-0257). `StepTerminalService` starts the session of a flow step in a detached terminal, with no page, once the worktree of its task is ready and its launch has passed, and fails the step through `FlowService.stepFailed` when that session cannot start (ADR-0242). Closing a session's terminal gives its session no exit, so it never fails, unless the close found its program already ended.
 
+`TaskCommandService` names the **Foreground command** of each shell of a task, which the page tells before the files of the task change (ADR-0285).
+
 ## Language
 
 **Terminal**:
@@ -19,6 +21,10 @@ _Avoid_: worktree terminal, task console
 **Session terminal**:
 A terminal that runs the `claude` of one session, in its task's worktree.
 _Avoid_: agent terminal, claude terminal
+
+**Foreground command**:
+The command that holds the shell of a task terminal, such as `pnpm dev`, until it ends and the shell waits for the user again. A shell that waits has none.
+_Avoid_: running program, busy terminal, job
 
 **Terminal port**:
 The message port that belongs to one terminal, created by the page and kept outside oRPC (ADR-0009).

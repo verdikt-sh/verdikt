@@ -1,5 +1,5 @@
 import type { TaskRun } from "@repo/sdk";
-import type { RunCodeAt } from "@repo/sdk/checkpoint";
+import type { PlayedRun, RunCodeAt } from "@repo/sdk/checkpoint";
 import { useState } from "react";
 
 import { useRunCodeCounts, useRunCodes } from "~/api/run-code.queries";
@@ -7,29 +7,37 @@ import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { RunCodeDialog } from "~/features/task-view/components/run-code-dialog";
 import { RunRow } from "~/features/task-view/components/run-row";
+import { WorkFromDialog } from "~/features/task-view/components/work-from-dialog";
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
-import { runTitlesOf } from "~/lib/run-title";
+import { playedRunKeyOf, playedRunsOf, type TitledRun } from "~/lib/played-run";
 
-type Shown = {
-  runId: string;
-  against: string | null;
+type Opened = {
+  kind: "code" | "work-from";
+  run: TitledRun;
+  against: PlayedRun | null;
   opener: HTMLElement | null;
 };
+
+type Codes = ReadonlyMap<string, RunCodeAt>;
 
 function isKept(code: RunCodeAt | undefined): code is RunCodeAt {
   return code !== undefined && code.source !== null;
 }
 
+function thereOf(runs: readonly TitledRun[], codes: Codes): TitledRun | null {
+  return runs.find(({ key }) => codes.get(key)?.source === "worktree") ?? null;
+}
+
 function comparedOf(
-  runs: readonly TaskRun[],
-  codes: ReadonlyMap<string, RunCodeAt>,
-): string | null {
-  const kept = runs.filter(({ runId }) => isKept(codes.get(runId)));
-  const there = kept.find(
-    ({ runId }) => codes.get(runId)?.source === "worktree",
+  runs: readonly TitledRun[],
+  codes: Codes,
+): TitledRun | null {
+  return (
+    thereOf(runs, codes) ??
+    runs.findLast(({ key }) => isKept(codes.get(key))) ??
+    null
   );
-  return there?.runId ?? kept.at(-1)?.runId ?? null;
 }
 
 export function RunList({
@@ -39,22 +47,53 @@ export function RunList({
   taskId: string;
   runs: readonly TaskRun[];
 }) {
-  const list = useRunCodes(taskId);
-  const counts = useRunCodeCounts(taskId);
-  const [shown, setShown] = useState<Shown | null>(null);
-  if (!list.loading && !list.failed && list.data === null) return null;
-  const codes = new Map(list.data?.runs.map((code) => [code.runId, code]));
-  const counted = new Map(
-    counts.data?.runs.map((count) => [count.runId, count]),
+  const { data, loading, failed } = useRunCodes(taskId);
+  if (!loading && !failed && data === null) return null;
+  const codes = data?.runs ?? [];
+  const played = playedRunsOf(runs, codes);
+  if (played.length < 2) return null;
+  return (
+    <PlayedRuns
+      taskId={taskId}
+      runs={played}
+      codes={new Map(codes.map((code) => [playedRunKeyOf(code), code]))}
+      failed={failed}
+    />
   );
-  const titles = runTitlesOf(runs);
+}
+
+function PlayedRuns({
+  taskId,
+  runs,
+  codes,
+  failed,
+}: {
+  taskId: string;
+  runs: readonly TitledRun[];
+  codes: Codes;
+  failed: boolean;
+}) {
+  const counts = useRunCodeCounts(taskId);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const counted = new Map(
+    counts.data?.runs.map((count) => [playedRunKeyOf(count), count]),
+  );
   const compared = comparedOf(runs, codes);
-  const compare = (runId: string, opener: HTMLElement | null) => {
+  const close = () => {
+    setOpened(null);
+  };
+  const compare = (key: string, opener: HTMLElement | null) => {
     const [older, newer] = runs.filter(
-      (run) => run.runId === runId || run.runId === compared,
+      (run) => run.key === key || run.key === compared?.key,
     );
     if (older !== undefined && newer !== undefined) {
-      setShown({ runId: newer.runId, against: older.runId, opener });
+      const { runId, beforeRestart } = older;
+      setOpened({
+        kind: "code",
+        run: newer,
+        against: { runId, beforeRestart },
+        opener,
+      });
     }
   };
   return (
@@ -66,7 +105,7 @@ export function RunList({
           <span className="text-count-muted">{formatCount(runs.length)}</span>
         }
       >
-        {list.failed && (
+        {failed && (
           <div className="mb-2">
             <ErrorLine
               id="runs-not-listed"
@@ -75,51 +114,59 @@ export function RunList({
           </div>
         )}
         <ol className="divide-y overflow-hidden rounded-lg border">
-          {runs.toReversed().map(({ runId }) => {
-            const code = codes.get(runId);
-            const isComparable =
-              compared !== null && runId !== compared && isKept(code);
+          {runs.toReversed().map((run) => {
+            const { key, title } = run;
+            const code = codes.get(key);
+            const isComparable = key !== compared?.key && isKept(code);
             return (
               <RunRow
-                key={runId}
-                title={titles.get(runId) ?? ""}
+                key={key}
+                title={title}
                 code={code ?? null}
-                counts={counted.get(runId) ?? null}
-                uncounted={!counts.loading && !counted.has(runId)}
-                comparedWith={
-                  isComparable ? (titles.get(compared) ?? null) : null
-                }
+                counts={counted.get(key) ?? null}
+                uncounted={!counts.loading && !counted.has(key)}
+                comparedWith={isComparable ? (compared?.title ?? null) : null}
                 onSee={(opener) => {
-                  setShown({ runId, against: null, opener });
+                  setOpened({ kind: "code", run, against: null, opener });
                 }}
                 onCompare={(opener) => {
-                  compare(runId, opener);
+                  compare(key, opener);
+                }}
+                onWorkFrom={(opener) => {
+                  setOpened({ kind: "work-from", run, against: null, opener });
                 }}
               />
             );
           })}
         </ol>
       </PageSection>
-      {shown !== null && (
+      {opened?.kind === "code" && (
         <RunCodeDialog
           taskId={taskId}
-          runId={shown.runId}
-          against={shown.against}
-          branch={codes.get(shown.runId)?.branch ?? null}
-          title={titles.get(shown.runId) ?? ""}
+          run={opened.run}
+          against={opened.against}
+          branch={codes.get(opened.run.key)?.branch ?? null}
           others={runs
             .filter(
-              ({ runId }) => runId !== shown.runId && isKept(codes.get(runId)),
+              ({ key }) => key !== opened.run.key && isKept(codes.get(key)),
             )
-            .toReversed()
-            .map(({ runId }) => ({ runId, title: titles.get(runId) ?? "" }))}
-          returnFocusTo={shown.opener}
+            .toReversed()}
+          returnFocusTo={opened.opener}
           onAgainst={(against) => {
-            setShown({ ...shown, against });
+            setOpened({ ...opened, against });
           }}
-          onClose={() => {
-            setShown(null);
-          }}
+          onClose={close}
+        />
+      )}
+      {opened?.kind === "work-from" && (
+        <WorkFromDialog
+          taskId={taskId}
+          run={opened.run}
+          code={codes.get(opened.run.key) ?? null}
+          counts={counted.get(opened.run.key) ?? null}
+          there={thereOf(runs, codes)?.title ?? null}
+          returnFocusTo={opened.opener}
+          onClose={close}
         />
       )}
     </div>

@@ -1,4 +1,9 @@
-import type { RunAgainCode, RunAgainFrom, RunAgainView } from "@repo/sdk";
+import type {
+  ForegroundCommands,
+  RunAgainCode,
+  RunAgainFrom,
+  RunAgainView,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -19,12 +24,14 @@ const host = vi.hoisted(() => ({
         from?: RunAgainFrom | null | undefined;
       }) => Promise<RunAgainView>
     >(),
+  foregroundCommands: vi.fn<() => Promise<ForegroundCommands>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
     flow: { runAgainView: host.runAgainView },
+    terminal: { foregroundCommands: host.foregroundCommands },
   });
 });
 
@@ -58,6 +65,8 @@ function viewOf(over: Partial<RunAgainView> = {}): RunAgainView {
 beforeEach(() => {
   host.runAgainView.mockReset();
   host.runAgainView.mockResolvedValue(viewOf());
+  host.foregroundCommands.mockReset();
+  host.foregroundCommands.mockResolvedValue({ commands: [] });
 });
 
 async function openDialog(
@@ -180,6 +189,31 @@ it.each<{
     await screen.findAllByRole("listitem");
     expect(screen.getByRole("dialog")).toHaveTextContent(told);
     expect(screen.getByRole("button", { name: "Start run 2" })).toBeEnabled();
+  },
+);
+
+it("warns that a command still runs in a terminal when the files go back, and still starts", async () => {
+  host.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });
+  host.runAgainView.mockResolvedValue(viewOf({ code: CODE }));
+  const { onStart } = await openDialog();
+
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "pnpm dev is still running in the terminal: its files change under it.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Start run 2" }));
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it.each(["now", "stays"] as const)(
+  "says nothing of a command when the files stay as they are: %s",
+  async (start) => {
+    host.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });
+    host.runAgainView.mockResolvedValue(viewOf({ code: { ...CODE, start } }));
+    await openDialog();
+
+    await screen.findAllByRole("listitem");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(host.foregroundCommands).not.toHaveBeenCalled();
   },
 );
 

@@ -3,9 +3,11 @@ import { CodeStaysException } from "@repo/core/modules/checkpoint/domain/checkpo
 import type {
   CodeSwitch,
   CodeSwitchWritten,
+  RestartedRun,
 } from "@repo/core/modules/checkpoint/domain/checkpoint/checkpoint.types";
 import { CheckpointRefDomainService } from "@repo/core/modules/checkpoint/domain/services/checkpoint-ref/checkpoint-ref.domain-service";
 import { CodeRefusalDomainService } from "@repo/core/modules/checkpoint/domain/services/code-refusal/code-refusal.domain-service";
+import type { ChosenBranch } from "@repo/core/modules/checkpoint/services/branch-choice/branch-choice.service";
 import {
   CheckpointTakingService,
   type CodeWorkspace,
@@ -15,25 +17,34 @@ import {
   CodeSwitchService,
   type SwitchBack,
 } from "@repo/core/modules/checkpoint/services/code-switch/code-switch.service";
-import { SwitchTargetService } from "@repo/core/modules/checkpoint/services/switch-target/switch-target.service";
+import { RunBeforeRestartService } from "@repo/core/modules/checkpoint/services/run-before-restart/run-before-restart.service";
+import {
+  type ReturningDocuments,
+  SwitchTargetService,
+} from "@repo/core/modules/checkpoint/services/switch-target/switch-target.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
-export type SavedRuns = (runId: string) => Promise<boolean>;
+export interface SavedPlace {
+  runId: string;
+  seq: number | null;
+}
+
+export type SavedRuns = (place: SavedPlace) => Promise<boolean>;
 
 export interface CodeMove {
   taskId: string;
   runId: string | null;
+  restart: RestartedRun | null;
   left: string | null;
+  back: ReturningDocuments | null;
   from: string | null;
   carried: readonly string[];
-  branchFor: (
-    checkpoint: string,
-  ) => Promise<{ name: string; created: boolean }>;
+  branchFor: (checkpoint: string) => Promise<ChosenBranch>;
 }
 
-const NOT_KEPT =
+export const NOT_KEPT =
   "Git could not keep the files of this worktree, so nothing changed.";
 
 const NOT_READ =
@@ -42,7 +53,7 @@ const NOT_READ =
 const DISTURBED =
   "Files of this worktree changed while Verdikt was about to replace them, so nothing changed. Start again once nothing writes in it.";
 
-const NOT_MOVED =
+export const NOT_MOVED =
   "Git could not change the files of this worktree. Verdikt put them all back: nothing started, and nothing was lost.";
 
 const NOT_PUT_BACK =
@@ -61,6 +72,7 @@ export class CodeMoveService {
     private readonly journal: CodeSwitchJournalService,
     private readonly targets: SwitchTargetService,
     private readonly switches: CodeSwitchService,
+    private readonly former: RunBeforeRestartService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "checkpoint" });
@@ -113,11 +125,8 @@ export class CodeMoveService {
     }
   }
 
-  public async undone(workspace: CodeWorkspace, taskId: string): Promise<void> {
-    const one = await this.underWay(taskId);
-    if (one !== null) {
-      await this.putBack(workspace, { one, isTold: false });
-    }
+  public undone(workspace: CodeWorkspace, taskId: string): Promise<void> {
+    return this.ended(workspace, { taskId, isTold: false });
   }
 
   public async ended(
@@ -128,17 +137,14 @@ export class CodeMoveService {
     if (one === null) {
       return;
     }
-    await (one.runId !== null && (await this.isSaved(one.runId))
+    const { runId, restart } = one;
+    const seq = restart?.playedAs ?? null;
+    await (runId !== null && (await this.isSaved({ runId, seq }))
       ? this.switches.settled(workspace, one)
       : this.putBack(workspace, { one, isTold }));
   }
 
-  private async underWay(taskId: string): Promise<CodeSwitchWritten | null> {
-    const one = await this.journal.of(taskId);
-    return one?.state === "under-way" ? one : null;
-  }
-
-  private async nothingUnderWay(
+  public async nothingUnderWay(
     workspace: CodeWorkspace,
     taskId: string,
   ): Promise<void> {
@@ -156,9 +162,14 @@ export class CodeMoveService {
     }
   }
 
+  private async underWay(taskId: string): Promise<CodeSwitchWritten | null> {
+    const one = await this.journal.of(taskId);
+    return one?.state === "under-way" ? one : null;
+  }
+
   private async prepared(
     workspace: CodeWorkspace,
-    { taskId, runId, left, from, carried, branchFor }: CodeMove,
+    { taskId, runId, restart, left, back, from, carried, branchFor }: CodeMove,
   ): Promise<CodeSwitch> {
     const { root } = workspace;
     const start =
@@ -175,6 +186,7 @@ export class CodeMoveService {
       checkpoint,
       now: now.commit,
       left,
+      back,
       carried,
     });
     if (target === null) {
@@ -189,6 +201,7 @@ export class CodeMoveService {
     return {
       taskId,
       runId,
+      restart,
       state: "under-way",
       fromBranch: now.branch,
       toBranch: name,
@@ -212,6 +225,10 @@ export class CodeMoveService {
         err: error,
       });
       throw new CodeStaysException(NOT_PUT_BACK);
+    }
+    if (back === "undone" && one.restart !== null) {
+      const { former } = one.restart;
+      await this.former.forget(workspace, { taskId, former });
     }
     if (back === "undone" && isTold) {
       await this.journal.becomes(taskId, "undone");

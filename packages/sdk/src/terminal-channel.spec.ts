@@ -93,6 +93,9 @@ function serveFakeHost(host: FakeHost): MessagePort {
         host.events.push("resize");
         return null;
       }),
+      foregroundCommands: os.terminal.foregroundCommands.handler(() => ({
+        commands: [],
+      })),
       close: os.terminal.close.handler(({ input }) => {
         host.events.push("close");
         if (host.closeFails) {

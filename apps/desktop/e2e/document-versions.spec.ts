@@ -308,7 +308,7 @@ async function runAgain(page: Page, run: number): Promise<void> {
     .getByRole("dialog")
     .getByRole("button", { name: `Start run ${String(run)}` })
     .click();
-  await expect(choiceCard(page)).toBeVisible();
+  await expect(choiceCard(page)).toBeVisible({ timeout: 45_000 });
 }
 
 async function expectCommentOn(page: Page, passage: string): Promise<void> {

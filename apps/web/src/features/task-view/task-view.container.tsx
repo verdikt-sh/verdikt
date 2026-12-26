@@ -310,7 +310,7 @@ function listsRuns(
   }: { runs: readonly TaskRun[]; presence: WorktreePresence | undefined },
 ): boolean {
   return (
-    runs.length > 1 &&
+    runs.length > 0 &&
     task.worktree.kind === "worktree" &&
     task.worktree.status === "ready" &&
     !isPickedUp(task) &&

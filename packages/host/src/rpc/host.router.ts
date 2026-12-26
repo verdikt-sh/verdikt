@@ -117,6 +117,8 @@ import {
 import {
   toAttachTerminalCommand,
   toCloseTerminalCommand,
+  toForegroundCommands,
+  toListForegroundCommandsQuery,
   toOpenTerminalCommand,
   toResizeTerminalCommand,
   toTerminalDone,
@@ -186,6 +188,12 @@ export const hostRouter = os.router({
       toTerminalDone(
         await context.commandBus.execute(toCloseTerminalCommand(input)),
       ),
+    ),
+    foregroundCommands: os.terminal.foregroundCommands.handler(
+      async ({ context, input }) =>
+        toForegroundCommands(
+          await context.queryBus.execute(toListForegroundCommandsQuery(input)),
+        ),
     ),
   },
   task: {
