@@ -115,7 +115,7 @@ function ReadyWork({
   ready,
   session,
 }: Pick<WorkSwitchProps, "ready" | "session"> & { task: Task }) {
-  const launch = useScriptRun(task.id, LAUNCH);
+  const launch = useScriptRun({ taskId: task.id, script: LAUNCH });
   const actions = useScriptActions(task.id, LAUNCH);
   const waking = session?.waking ?? null;
   const now = useNow();
@@ -169,7 +169,7 @@ function ReadyWork({
 }
 
 export function OffWork({ task }: { task: Task }) {
-  const teardown = useScriptRun(task.id, TEARDOWN);
+  const teardown = useScriptRun({ taskId: task.id, script: TEARDOWN });
   const actions = useScriptActions(task.id, TEARDOWN);
   if (teardown.data === undefined) {
     return <ScriptNotLoaded failed={teardown.isError} />;

@@ -1,4 +1,5 @@
 import type {
+  ScriptInput,
   ScriptName,
   ScriptRun,
   ScriptRunChange,
@@ -66,9 +67,13 @@ async function follow({
   }
 }
 
-export function useScriptRun(taskId: string, script: ScriptName) {
+export function useScriptRun({
+  taskId,
+  script,
+  enabled = true,
+}: ScriptInput & { enabled?: boolean }) {
   const queryClient = useQueryClient();
-  const query = useQuery(scriptRunQuery(taskId, script));
+  const query = useQuery({ ...scriptRunQuery(taskId, script), enabled });
   const live = isLive(query.data);
   const fetchedAt = query.dataUpdatedAt;
   useEffect(() => {

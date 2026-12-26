@@ -35,6 +35,10 @@ export class McpApprovalService {
     private readonly trust: TrustService,
   ) {}
 
+  public isServerOf(file: string, script: string): boolean {
+    return this.approvals.isServerOf(file, script);
+  }
+
   public async approvalOf(
     server: LocalMcpServer,
     place: McpCodePlace,

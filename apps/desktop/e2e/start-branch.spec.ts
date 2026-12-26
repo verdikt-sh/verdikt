@@ -5,7 +5,6 @@ import { join } from "node:path";
 import {
   type ElectronApplication,
   expect,
-  type Locator,
   type Page,
   test,
 } from "@playwright/test";
@@ -14,11 +13,15 @@ import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
+  branchField,
+  branchOption,
+  chooseBranch,
   chooseFlowsFrom,
   continueWithoutFlow,
   fakeClaude,
   flowOption,
   menuButton,
+  openBranches,
   openNewTask,
   pressNewTask,
   prompt,
@@ -87,22 +90,6 @@ function repoWithBranches(): ScriptRepo {
   return made;
 }
 
-function branchField(page: Page): Locator {
-  return page.getByRole("combobox", { name: "Find a branch" });
-}
-
-function branchOption(page: Page, name: string): Locator {
-  return page
-    .getByRole("listbox", { name: "Branches" })
-    .getByRole("option", { name: new RegExp(`^${name}`, "u") });
-}
-
-async function openBranches(page: Page, menu: string): Promise<void> {
-  await menuButton(page, menu).click();
-  await page.getByRole("menuitem", { name: /^Start from/u }).click();
-  await expect(branchField(page)).toBeFocused();
-}
-
 async function openBranchesWithKeys(page: Page): Promise<void> {
   await menuButton(page, "Flows from").focus();
   await page.keyboard.press("Enter");
@@ -117,12 +104,6 @@ async function openBranchesWithKeys(page: Page): Promise<void> {
   ).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(branchField(page)).toBeFocused();
-}
-
-async function chooseBranch(page: Page, name: string): Promise<void> {
-  await openBranches(page, "Flows from");
-  await branchOption(page, name).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 async function flowsOf(

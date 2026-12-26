@@ -29,10 +29,7 @@ import {
   PROMPT_PLACEHOLDER,
   retryOf,
 } from "~/features/new-task/lib/composer";
-import {
-  localDraftOf,
-  mayStartAFlow,
-} from "~/features/new-task/lib/skill-tokens";
+import { localDraftOf } from "~/features/new-task/lib/skill-tokens";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
@@ -54,12 +51,14 @@ export type ChosenEffort = {
 type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
-  onLaunch: (start: NewTask, startsFlow: boolean) => void;
+  starting: boolean;
+  onLaunch: (start: NewTask) => void;
 };
 
 export function PromptForm({
   back,
   chosenEffort: { effort, onEffort },
+  starting,
   onLaunch,
 }: PromptFormProps) {
   const prompt = useDraft();
@@ -108,7 +107,6 @@ export function PromptForm({
         { prompt, inputs: null, from: version.from },
         { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
       ),
-      mayStartAFlow(prompt, flows),
     );
   };
   useConfirm(launch, true);
@@ -132,6 +130,7 @@ export function PromptForm({
             </div>
             <Button
               size="sm"
+              aria-busy={starting ? true : undefined}
               disabled={prompt.trim() === "" || gone !== null}
               onClick={launch}
             >

@@ -127,6 +127,8 @@ export const trustedRepoSchema = z.strictObject({
   repoId: z.uuid(),
   name: z.string(),
   scripts: z.array(trustedRepoScriptSchema),
+  flowScripts: z.array(z.string()),
+  mcpServers: z.array(z.string()),
 });
 
 export const trustedReposSchema = z.strictObject({

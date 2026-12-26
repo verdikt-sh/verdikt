@@ -1,5 +1,6 @@
 import { STEP_DONE_INSTRUCTION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
+  ExpandedLaunch,
   Flow,
   FlowChoices,
   FlowPermission,
@@ -8,10 +9,7 @@ import type {
   SnapshotSkillStep,
   StepStart,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import {
-  type ExpandedLaunch,
-  FlowExpansionDomainService,
-} from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";

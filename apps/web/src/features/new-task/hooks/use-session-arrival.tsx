@@ -1,4 +1,5 @@
 import type { PrepareFlowInput, StartCheck, StepTarget } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -16,7 +17,7 @@ import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
 
 type SessionArrival = {
   at: { taskId: string; sessionId: string };
-  flow: PrepareFlowInput | null;
+  asks: PrepareFlowInput | null;
   send: () => Promise<{ flowStep: StepTarget | null }>;
   refused: { code: MessageCode; restore: () => void; back: () => void };
 };
@@ -93,12 +94,27 @@ export function useSessionArrival(): Arrive {
     });
   };
 
-  const sendThenOpen = async ({
-    at,
-    send,
-    refused,
-  }: SessionArrival): Promise<void> => {
-    const sent = await send().catch((error: unknown) => {
+  const asksAgain = async (arrival: SessionArrival): Promise<boolean> => {
+    if (arrival.asks === null || left.current) {
+      return false;
+    }
+    const check = await prepare.mutateAsync(arrival.asks).catch(() => null);
+    if (left.current || check === null || !startsWithQuestion(check)) {
+      return false;
+    }
+    setAsked({ check, arrival });
+    return true;
+  };
+
+  const sendThenOpen = async (arrival: SessionArrival): Promise<void> => {
+    const { at, send, refused } = arrival;
+    const sent = await send().catch(async (error: unknown) => {
+      if (
+        exceptionCodeOf(error) === "FLOW_START.NOT_TRUSTED" &&
+        (await asksAgain(arrival))
+      ) {
+        return null;
+      }
       refused.restore();
       notifyFailure(error, refused.code);
       return null;
@@ -133,11 +149,22 @@ export function useSessionArrival(): Arrive {
     void navigate(sessionPage);
   };
 
-  const flowArrival = async (
+  const begin = async (
     arrival: SessionArrival,
-    flow: PrepareFlowInput,
+    { flow }: StartCheck,
   ): Promise<void> => {
-    const check = await prepare.mutateAsync(flow);
+    if (flow === null) {
+      openThenSend(arrival);
+      return;
+    }
+    await sendThenOpen(arrival);
+  };
+
+  const askedFirst = async (
+    arrival: SessionArrival,
+    asks: PrepareFlowInput,
+  ): Promise<void> => {
+    const check = await prepare.mutateAsync(asks);
     if (left.current) {
       arrival.refused.restore();
       return;
@@ -146,11 +173,11 @@ export function useSessionArrival(): Arrive {
       setAsked({ check, arrival });
       return;
     }
-    await sendThenOpen(arrival);
+    await begin(arrival, check);
   };
 
   const arrive = (arrival: SessionArrival): void => {
-    if (arrival.flow === null) {
+    if (arrival.asks === null) {
       openThenSend(arrival);
       return;
     }
@@ -160,7 +187,7 @@ export function useSessionArrival(): Arrive {
     }
     underWay.current = arrival;
     setStarting(true);
-    flowArrival(arrival, arrival.flow)
+    askedFirst(arrival, arrival.asks)
       .catch((error: unknown) => {
         failed(arrival, error);
       })
@@ -170,29 +197,33 @@ export function useSessionArrival(): Arrive {
   };
 
   const trusted = async ({ check, arrival }: Asked): Promise<void> => {
-    if (arrival.flow === null) {
+    if (arrival.asks === null) {
       return;
     }
-    if (check.questions.length > 0) {
-      await trust.mutateAsync({ ...arrival.flow, questions: check.questions });
-    }
+    const { questions } = check;
+    const { trusted: approved } =
+      questions.length === 0
+        ? { trusted: 0 }
+        : await trust.mutateAsync({ ...arrival.asks, questions });
     if (left.current) {
       arrival.refused.restore();
       return;
     }
-    await (unsignedServersOf(check).length > 0
-      ? flowArrival(arrival, arrival.flow)
-      : sendThenOpen(arrival));
+    const toAskAgain =
+      approved < questions.length || unsignedServersOf(check).length > 0;
+    await (toAskAgain
+      ? askedFirst(arrival, arrival.asks)
+      : begin(arrival, check));
   };
 
   const signedIn = async (
     { arrival }: Asked,
     server: string,
   ): Promise<void> => {
-    if (arrival.flow === null) {
+    if (arrival.asks === null) {
       return;
     }
-    const at = { ...arrival.flow, server };
+    const at = { ...arrival.asks, server };
     const start = await signIn.mutateAsync(at);
     if (shown.current?.arrival !== arrival) {
       return;
@@ -205,7 +236,7 @@ export function useSessionArrival(): Arrive {
       openOutside(start.url);
       await settle.mutateAsync(at);
     }
-    const check = await prepare.mutateAsync(arrival.flow);
+    const check = await prepare.mutateAsync(arrival.asks);
     if (shown.current?.arrival !== arrival) {
       return;
     }
@@ -214,7 +245,7 @@ export function useSessionArrival(): Arrive {
       return;
     }
     setAsked(null);
-    await sendThenOpen(arrival);
+    await begin(arrival, check);
   };
 
   const dropped = ({ arrival }: Asked): void => {

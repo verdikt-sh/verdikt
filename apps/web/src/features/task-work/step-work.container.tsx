@@ -22,7 +22,7 @@ import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { ScriptLog } from "~/features/task-work/components/script-log";
-import { StepLaunchBar } from "~/features/task-work/components/step-launch-bar";
+import { StepLaunch } from "~/features/task-work/components/step-launch";
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
 import { VariantLeft } from "~/features/task-work/components/variant-left";
@@ -309,16 +309,23 @@ function StepWork({
             <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />
           </WorkLine>
         ) : (
-          <StepScriptBody
-            script={script}
-            loading={loading}
-            failed={failed}
-            missing={missingOf({ step, attempt, neverRan })}
-          />
+          <StepLaunch
+            taskId={taskId}
+            running={
+              step.status === "running" &&
+              attempt === null &&
+              worktree.status === "ready"
+            }
+            starting={script?.starting === true}
+          >
+            <StepScriptBody
+              script={script}
+              loading={loading}
+              failed={failed}
+              missing={missingOf({ step, attempt, neverRan })}
+            />
+          </StepLaunch>
         )}
-        {step.status === "running" && attempt === null ? (
-          <StepLaunchBar taskId={taskId} starting={script?.starting === true} />
-        ) : null}
       </section>
     </>
   );

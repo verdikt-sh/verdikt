@@ -2,6 +2,7 @@ import type { TrustedRepo } from "@repo/sdk";
 
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { formatCounted } from "~/lib/format";
 import { scriptFileName } from "~/lib/script-file";
 
 type TrustedReposProps = {
@@ -9,8 +10,21 @@ type TrustedReposProps = {
   onRevoke: (repoId: string) => void;
 };
 
+const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
+const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
+
 function trustOf(repo: TrustedRepo): string {
-  return `Trusted · ${repo.scripts.map(scriptFileName).join(", ")}`;
+  const { flowScripts, mcpServers } = repo;
+  const trusted = [
+    ...repo.scripts.map(scriptFileName),
+    ...(flowScripts.length === 0
+      ? []
+      : [formatCounted(flowScripts.length, FLOW_SCRIPT)]),
+    ...(mcpServers.length === 0
+      ? []
+      : [formatCounted(mcpServers.length, MCP_SERVER)]),
+  ];
+  return `Trusted · ${trusted.join(", ")}`;
 }
 
 function focusAfterRevoke(button: HTMLElement): void {
@@ -49,6 +63,15 @@ function TrustedRepoList({ repos, onRevoke }: TrustedReposProps) {
               {repo.name}
             </div>
             <div className="mt-0.5 text-item-detail-muted">{trustOf(repo)}</div>
+            {[...repo.flowScripts, ...repo.mcpServers].map((path) => (
+              <div
+                key={path}
+                className="mt-1.5 truncate font-mono text-note-muted"
+                title={path}
+              >
+                {path}
+              </div>
+            ))}
           </div>
           <Button
             size="sm"

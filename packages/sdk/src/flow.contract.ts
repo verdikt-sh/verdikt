@@ -308,6 +308,7 @@ export const flowDetailReadSchema = flowDetailSchema.nullable();
 export const flowCatalogChangeSchema = z.strictObject({});
 
 export const startQuestionSchema = z.strictObject({
+  role: z.enum(["launch", "flow"]),
   level: flowLevelSchema.exclude(["personal"]),
   root: z.string(),
   script: z.string(),

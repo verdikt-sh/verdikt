@@ -41,8 +41,20 @@ const TEARDOWN = { script: "teardown", file: ".verdikt/teardown.sh" } as const;
 
 const TRUSTED: TrustedRepos = {
   repos: [
-    { repoId: PLATFORM, name: "platform", scripts: [LAUNCH, TEARDOWN] },
-    { repoId: WIDGET, name: "widget", scripts: [LAUNCH] },
+    {
+      repoId: PLATFORM,
+      name: "platform",
+      scripts: [LAUNCH, TEARDOWN],
+      flowScripts: [],
+      mcpServers: [],
+    },
+    {
+      repoId: WIDGET,
+      name: "widget",
+      scripts: [LAUNCH],
+      flowScripts: [],
+      mcpServers: [],
+    },
   ],
   portRangeSize: 20,
 };
@@ -104,6 +116,41 @@ it("lists each trusted repo with the scripts it trusts, and a Revoke", async () 
   expect(rowOf("widget")).toHaveTextContent("Trusted · launch.sh");
   expect(
     within(rowOf("widget")).getByRole("button", { name: "Revoke widget" }),
+  ).toBeInTheDocument();
+});
+
+it("counts the flow scripts and MCP servers a repo is trusted for, and gives each one its own line", async () => {
+  host.trusted.mockResolvedValue({
+    ...TRUSTED,
+    repos: [
+      {
+        ...TRUSTED.repos[1],
+        flowScripts: [".verdikt/scripts/context.sh", "scripts/check.sh"],
+        mcpServers: [".verdikt/mcp.yaml#issues"],
+      },
+      {
+        ...TRUSTED.repos[0],
+        scripts: [],
+        flowScripts: ["scripts/check.sh"],
+      },
+    ],
+  });
+  openScripts();
+  await screen.findByText("widget");
+
+  const widget = within(rowOf("widget"));
+  expect(
+    widget.getByText("Trusted · launch.sh, 2 flow scripts, 1 MCP server"),
+  ).toBeInTheDocument();
+  for (const line of [
+    ".verdikt/scripts/context.sh",
+    "scripts/check.sh",
+    ".verdikt/mcp.yaml#issues",
+  ]) {
+    expect(widget.getByText(line)).toBeInTheDocument();
+  }
+  expect(
+    within(rowOf("platform")).getByText("Trusted · 1 flow script"),
   ).toBeInTheDocument();
 });
 

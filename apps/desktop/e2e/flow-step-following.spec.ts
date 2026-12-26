@@ -31,7 +31,6 @@ import {
   launchLog,
   repoWithoutLaunch,
   type ScriptRepo,
-  trustDialog,
   writeLaunch,
 } from "./script-tasks.js";
 import { reopenApp } from "./server-screen.js";
@@ -259,12 +258,19 @@ function lanesOf(repo: string): string[] {
 async function launch(
   app: ElectronApplication,
   page: Page,
-  { root, flow }: { root: string; flow: keyof typeof FLOWS },
+  {
+    root,
+    flow,
+    trustsLaunch = false,
+  }: { root: string; flow: keyof typeof FLOWS; trustsLaunch?: boolean },
 ): Promise<string> {
   await openNewTask(app, page);
   await addGitRepository(app, page, root);
   await prompt(page).fill(`/${flow}`);
   await page.keyboard.press("ControlOrMeta+Enter");
+  if (trustsLaunch) {
+    await page.getByRole("button", { name: "Trust and start" }).click();
+  }
   await expect(page).toHaveURL(/\/tasks\/[\w-]+\/(?:runs|sessions)\//u);
   return /\/tasks\/([\w-]+)\//u.exec(page.url())?.[1] ?? "";
 }
@@ -488,10 +494,9 @@ test("the page of a script step opened while launch.sh holds it back shows its l
       const taskId = await launch(app, page, {
         root: place.root,
         flow: "alone",
+        trustsLaunch: true,
       });
       await openTaskWork(page, taskId);
-      await expect(trustDialog(page)).toContainText("Run launch.sh");
-      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(launchLog(page)).toContainText("getting ready");
       await stepRow(page, /^slow/u).getByRole("link").click();
       await expect(page).toHaveURL(/\/runs\/[\w-]+\/steps\/0$/u);

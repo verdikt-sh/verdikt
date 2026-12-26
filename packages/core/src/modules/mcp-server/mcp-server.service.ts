@@ -70,6 +70,10 @@ export class McpServerService {
     return this.approvals.approvalOf(server, place);
   }
 
+  public isProjectServer(script: string): boolean {
+    return this.approvals.isServerOf(PROJECT_MCP_FILE, script);
+  }
+
   public grant(request: McpGrantRequest): Promise<McpGrantOutcome> {
     return this.grants.grant(request);
   }

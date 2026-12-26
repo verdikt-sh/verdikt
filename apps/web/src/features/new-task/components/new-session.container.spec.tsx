@@ -239,6 +239,7 @@ beforeEach(() => {
   host.listModels.mockReturnValue(new Promise(() => undefined));
   host.getScript.mockReturnValue(new Promise(() => undefined));
   host.prepare.mockResolvedValue({
+    flow: null,
     refused: null,
     missing: [],
     secrets: [],
@@ -805,6 +806,14 @@ it("says the task is not found when it is not in the list", async () => {
 });
 
 it("asks the host about a flow before it adds it, and opens its first script step once the host answers", async () => {
+  host.prepare.mockResolvedValue({
+    flow: "checked",
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [],
+  });
   const { promise, resolve } = Promise.withResolvers<unknown>();
   host.createSession.mockReturnValue(promise);
   const { prompt, pathname } = await openNewSession({
@@ -834,6 +843,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
 });
 
 const CHECK_QUESTION = {
+  role: "flow",
   level: "project",
   root: "/code/widget",
   startBranch: null,
@@ -1098,6 +1108,33 @@ it("starts a session on the task of a member in its repository, known here: the 
     pickedUp: { memberName: "Sam Rivera" },
     sessions: [{ title: "Review the plan" }],
   });
+});
+
+it("asks about launch.sh before it makes a worktree for the task of a member, and Cancel starts nothing", async () => {
+  host.prepare.mockResolvedValue({
+    flow: null,
+    refused: null,
+    missing: [],
+    secrets: [],
+    signIns: [],
+    questions: [
+      { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },
+    ],
+  });
+  const { prompt } = await openOnMemberTask(HERE);
+  await screen.findByRole("button", { name: "Repository: widget" });
+  fireEvent.change(prompt, { target: { value: "Review the plan" } });
+  pressConfirm();
+
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run the script of this task?",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await vi.waitFor(() => {
+    expect(prompt).toHaveValue("Review the plan");
+  });
+  expect(host.pickUp).not.toHaveBeenCalled();
+  expect(host.createSession).not.toHaveBeenCalled();
 });
 
 it("asks for the repository when its own is not here: Launch opens the list, and starts once one is chosen", async () => {
