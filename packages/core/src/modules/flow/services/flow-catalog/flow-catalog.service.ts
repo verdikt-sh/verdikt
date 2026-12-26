@@ -140,16 +140,15 @@ export class FlowCatalogService implements IEventHandler<
 
   public async groups(): Promise<FlowGroupResponseDto[]> {
     const reads = await this.readAll();
-    const groups = reads.map(({ place, read }) => ({
-      kind: place.level,
-      repoPath: place.repoPath,
-      label: place.label,
-      path: place.heading,
-      flows: this.entries.entriesOf({
-        ...read,
-        flows: this.checked(read.flows, this.offeredAmong(place, reads)),
-      }),
-    }));
+    const groups = await Promise.all(
+      reads.map(async ({ place, read }) => ({
+        ...(await this.placesService.groupWithoutFlowsOf(place)),
+        flows: this.entries.entriesOf({
+          ...read,
+          flows: this.checked(read.flows, this.offeredAmong(place, reads)),
+        }),
+      })),
+    );
     return groups.filter(
       ({ kind, flows }) => kind === "project" || flows.length > 0,
     );

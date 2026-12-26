@@ -8,6 +8,7 @@ import { withApp } from "./launch-app.js";
 import {
   addGitRepository,
   continueWithoutFlow,
+  expectFolds,
   fakeClaude,
   flowOption,
   heading,
@@ -338,4 +339,48 @@ test("a flow with task: false runs in the checkout with no worktree, says so in 
     },
     { env: fakeClaude() },
   );
+});
+
+test("a long prompt of a step folds behind Show more in the list and in the graph, and a short one does not", async () => {
+  const repo = repoWithShipFlow();
+  const long = "Read the issue, then list what must change. ".repeat(40);
+  writeFileSync(
+    join(repo, ".verdikt", "flows", "ship-feature.yaml"),
+    [
+      "steps:",
+      "  - skill: research",
+      `    args: "${long}"`,
+      "  - skill: implement",
+      '    args: "Build it."',
+    ].join("\n"),
+  );
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, repo);
+    await pressNewTask(app);
+    const preview = page.getByRole("region", { name: "Preview" });
+    const detail = preview.getByRole("definition").first();
+    const more = preview.getByRole("button", { name: "Show more" });
+
+    await preview.getByRole("button", { name: /research/u }).click();
+    await expectFolds(detail, detail.getByRole("paragraph"));
+    await scanBothThemes(page);
+    await preview.getByRole("button", { name: /implement/u }).click();
+    await expect(detail).toHaveText("Build it.");
+    await expect(more).toHaveCount(0);
+
+    await preview.getByRole("button", { name: "Graph" }).click();
+    await preview.getByRole("button", { name: /research/u }).click();
+    await expectFolds(detail, detail.getByRole("paragraph"));
+    await preview.getByRole("button", { name: /implement/u }).click();
+    await expect(detail).toHaveText("Build it.");
+    await expect(more).toHaveCount(0);
+
+    await page.keyboard.press("ArrowUp");
+    await expect(flowOption(page, "No flow")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 });

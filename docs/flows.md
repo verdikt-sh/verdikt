@@ -24,7 +24,7 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 ### Write or change a flow with Claude
 
-**New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or from a copy of a flow of that place, and say what it should do. **Ask Claude** opens the flow's **Edit with Claude** page. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
+**New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or, when that place has flows, from a copy of one, and say what it should do. **Ask Claude** opens the flow's **Edit with Claude** page. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
 **Edit with Claude**, on the page of a project or a personal flow, asks what should change. The page then keeps the conversation with Claude on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. Claude works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
 
@@ -34,7 +34,7 @@ Each request opens a conversation of its own, listed under **Flow conversations*
 
 ### Your local copy of a flow
 
-Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. **Start from**, in **New task**, picks another branch of that repository, on the remote or on your computer: its committed flows, scripts and skills are then the ones offered, and the worktree of the task starts from it. Verdikt remembers the choice for each repository. It also reads the flows of your checkout, and marks in the list what differs:
+Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. When the remote has branches but none of these, Verdikt says that the main branch was not found and shows the flows of your checkout instead: run `git remote set-head origin <branch>` in the repository to name it. **Start from**, in **New task**, picks another branch of that repository, on the remote or on your computer: its committed flows, scripts and skills are then the ones offered, and the worktree of the task starts from it. Verdikt remembers the choice for each repository. It also reads the flows of your checkout, and marks in the list what differs:
 
 - **New**: the flow is only on this computer. A flow the main branch dropped since your checkout left it gets no mark;
 - **local changes**: the flow, or a script or a skill it runs, was changed or deleted on this computer; **Run from** picks the version to launch, in a new task, in a session added to a task or in a run again;

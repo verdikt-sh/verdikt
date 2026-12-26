@@ -2,6 +2,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ofType } from "@nestjs/cqrs";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import {
   SCRIPT_RUN_REPOSITORY,
@@ -9,6 +10,7 @@ import {
 } from "@repo/core/modules/script/database/script-run/script-run.repository.port";
 import { ScriptRunAggregate } from "@repo/core/modules/script/domain/script-run/script-run.aggregate";
 import { TEARDOWN_TIMINGS } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.config";
+import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   bootScripts,
@@ -21,6 +23,7 @@ import {
 } from "@repo/core/test-utils/script-testing";
 import {
   pickUpATask,
+  refusePickedUpTurnOff,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -109,6 +112,10 @@ describe("StartupTurnOffService", () => {
       dialect: database(),
       overrides: [{ provide: TEARDOWN_TIMINGS, useValue: { teardownMs } }],
     });
+  }
+
+  async function openWithoutStarting(): Promise<void> {
+    bed = await reopenScripts(first, { dialect: database(), init: false });
   }
 
   function stateOf(taskId: string): Promise<string> {
@@ -250,9 +257,11 @@ describe("StartupTurnOffService", () => {
     await first.module.close();
     bed = await reopenScripts(first, { dialect: database(), init: false });
     const tasks = bed.module.get(TaskService);
-    const turnOff = tasks.turnOff.bind(tasks);
-    vi.spyOn(tasks, "turnOff").mockImplementation((taskId) =>
-      taskId === TASK ? Promise.reject(new Error("boom")) : turnOff(taskId),
+    const turnOff = tasks.turnOffLeftOn.bind(tasks);
+    vi.spyOn(tasks, "turnOffLeftOn").mockImplementation((taskIds) =>
+      taskIds.includes(TASK)
+        ? Promise.reject(new Error("boom"))
+        : turnOff(taskIds),
     );
 
     await bed.module.init();
@@ -265,6 +274,180 @@ describe("StartupTurnOffService", () => {
         fields: expect.objectContaining({ taskId: TASK }),
       }),
     );
+  });
+
+  it("finishes my tasks all the same when the picked-up ones cannot be turned off", async () => {
+    const repo = await first.addRepo({ root: "/code/widget" });
+    await pickUpATask(first, { taskId: OTHER, repoId: repo.id });
+    await first.module.close();
+    bed = await reopenScripts(first, { dialect: database(), init: false });
+    refusePickedUpTurnOff(bed.module);
+    const turnedOff: string[] = [];
+    bed.events.pipe(ofType(TaskStateChangedEvent)).subscribe((event) => {
+      turnedOff.push(event.taskId);
+    });
+
+    await bed.module.init();
+
+    await vi.waitFor(() => {
+      expect(turnedOff).toEqual([TASK]);
+    });
+    expect(bed.logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        message: "a task left on could not be turned off when Verdikt started",
+        fields: expect.objectContaining({ taskId: OTHER }),
+      }),
+    );
+  });
+
+  describe("with more tasks left on than are finished at once", () => {
+    const LAST = scriptTaskId(12);
+    let held: PromiseWithResolvers<void>;
+
+    beforeEach(async () => {
+      held = Promise.withResolvers();
+      for (let index = 2; index <= 12; index += 1) {
+        await createReady({ index, title: `Task ${String(index)}` });
+      }
+      await first.module.close();
+      bed = await reopenScripts(first, { dialect: database(), init: false });
+    });
+
+    function turnsSeen(): string[] {
+      const seen: string[] = [];
+      bed.events.pipe(ofType(TaskStateChangedEvent)).subscribe((event) => {
+        if (event.taskId === LAST) {
+          seen.push(event.state);
+        }
+      });
+      return seen;
+    }
+
+    function holdFirst(): void {
+      const tasks = bed.module.get(TaskService);
+      const finish = tasks.finishTurnOff.bind(tasks);
+      vi.spyOn(tasks, "finishTurnOff").mockImplementation(async (taskId) => {
+        if (taskId === TASK) {
+          await held.promise;
+        }
+        await finish(taskId);
+      });
+    }
+
+    it("reads every one off once the host is up, and finishes the others behind it", async () => {
+      const seen = turnsSeen();
+      holdFirst();
+
+      await bed.module.init();
+
+      await expect(bed.module.get(TaskService).turnedOnIds()).resolves.toEqual(
+        [],
+      );
+      expect(seen).toEqual([]);
+
+      held.resolve();
+      await vi.waitFor(() => {
+        expect(seen).toEqual(["off"]);
+      });
+    });
+
+    it("finishes a task first when the user turns it on before its turn, and leaves it on", async () => {
+      const seen = turnsSeen();
+      holdFirst();
+      await bed.module.init();
+
+      await bed.module.get(TaskService).turnOn(LAST);
+
+      expect(seen).toEqual(["off", "on"]);
+      held.resolve();
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(11),
+        script: "teardown",
+        statuses: ["absent"],
+      });
+      await expect(stateOf(LAST)).resolves.toBe("on");
+      expect(seen).toEqual(["off", "on"]);
+    });
+  });
+
+  describe("when Verdikt quits before every task left on is finished", () => {
+    const LEFT_ON = 30;
+    const stillWaiting = Array.from({ length: LEFT_ON - 10 }, (_, index) =>
+      scriptTaskId(index + 1),
+    );
+    let quit: PromiseWithResolvers<void>;
+    let before: number;
+
+    beforeEach(async () => {
+      quit = Promise.withResolvers();
+      await trustTeardown();
+      for (let index = 2; index <= LEFT_ON; index += 1) {
+        await createReady({ index, title: `Task ${String(index)}` });
+        first.scripts.write(
+          `${SCRIPT_TEST_WORKTREES}/task-${String(index)}/.verdikt/teardown.sh`,
+          TEARDOWN,
+        );
+      }
+      await first.module.close();
+      before = first.processes.spawned.length;
+      await openWithoutStarting();
+    });
+
+    function teardownsRun(): string[] {
+      return first.processes.spawned.slice(before).map(({ cwd }) => cwd);
+    }
+
+    async function quitVerdikt(): Promise<void> {
+      await bed.module.close();
+      quit.resolve();
+    }
+
+    async function finishOnlyTheFirstTen(): Promise<void> {
+      const tasks = bed.module.get(TaskService);
+      const finish = tasks.finishTurnOff.bind(tasks);
+      let asked = 0;
+      vi.spyOn(tasks, "finishTurnOff").mockImplementation(async (taskId) => {
+        asked += 1;
+        if (asked > 10) {
+          await quit.promise;
+        }
+        await finish(taskId);
+      });
+      await bed.module.init();
+      await vi.waitFor(() => {
+        expect(teardownsRun()).toHaveLength(10);
+      });
+    }
+
+    it("runs the teardown of each at the next start, once per task, and every one reads Off", async () => {
+      await finishOnlyTheFirstTen();
+
+      await quitVerdikt();
+      bed = await reopenScripts(first, { dialect: database() });
+
+      await vi.waitFor(() => {
+        expect(teardownsRun()).toHaveLength(LEFT_ON);
+      });
+      expect(new Set(teardownsRun()).size).toBe(LEFT_ON);
+      await expect(bed.module.get(TaskService).turnedOnIds()).resolves.toEqual(
+        [],
+      );
+    });
+
+    it("keeps the state the user gave a task meanwhile", async () => {
+      await finishOnlyTheFirstTen();
+      const tasks = bed.module.get(TaskService);
+      const [turnedOn = "", turnedOff = "", ...others] = stillWaiting;
+      await tasks.turnOn(turnedOn);
+      await tasks.turnOff(turnedOff);
+
+      await quitVerdikt();
+      await openWithoutStarting();
+
+      const leftOn = await bed.module.get(TaskService).turnedOnIds();
+      expect(leftOn.toSorted()).toEqual([turnedOn, ...others].toSorted());
+    });
   });
 
   it("leaves a task turned on again while its teardown runs on, and launches it once that teardown ends", async () => {

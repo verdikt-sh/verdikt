@@ -121,6 +121,12 @@ export class ScriptWatchService {
     return this.live.get(key)?.done.promise ?? Promise.resolve();
   }
 
+  public async underWay(key: string): Promise<void> {
+    while (this.status(key) === "starting") {
+      await this.changed(key);
+    }
+  }
+
   public take(key: string, piece: LogPiece): void {
     const run = this.live.get(key);
     if (run === undefined) {

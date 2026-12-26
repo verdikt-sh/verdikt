@@ -125,6 +125,15 @@ export async function addGitRepository(
   ).toBeVisible();
 }
 
+export async function expectFolds(area: Locator, text: Locator): Promise<void> {
+  const heightOf = async () => (await text.boundingBox())?.height ?? 0;
+  const folded = await heightOf();
+  await area.getByRole("button", { name: "Show more" }).click();
+  await expect.poll(heightOf).toBeGreaterThan(folded);
+  await area.getByRole("button", { name: "Show less" }).click();
+  await expect.poll(heightOf).toBe(folded);
+}
+
 async function expectComposerGone(page: Page): Promise<void> {
   await expect(prompt(page)).toHaveCount(0);
 }
