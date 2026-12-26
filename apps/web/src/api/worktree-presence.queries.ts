@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import {
   isPresenceRead,
   missingWorktreeTaskIds,
+  PRESENCE_REREAD_MS,
   worktreePresenceQuery,
 } from "~/lib/host-queries";
 import { isMissing, type MissingPresence } from "~/lib/missing-worktree";
@@ -18,10 +19,11 @@ export function useWorktreePresence(taskId: string, enabled: boolean) {
 export function useMissingWorktree(
   task: Pick<Task, "id" | "worktree"> | null,
 ): MissingPresence | null {
-  const presence = useWorktreePresence(
-    task?.id ?? "",
-    task?.worktree.status === "ready",
-  ).data;
+  const presence = useQuery({
+    ...worktreePresenceQuery(task?.id ?? ""),
+    enabled: task?.worktree.status === "ready",
+    staleTime: PRESENCE_REREAD_MS,
+  }).data;
   return isMissing(presence) ? presence : null;
 }
 

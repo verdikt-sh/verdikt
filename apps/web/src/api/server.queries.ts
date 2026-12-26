@@ -15,7 +15,7 @@ type KnownConnections = {
 };
 
 export function useServer() {
-  return useQuery(serverQuery());
+  return useQuery({ ...serverQuery(), refetchOnMount: false });
 }
 
 export function useDevices(orgId: string | null, enabled: boolean) {

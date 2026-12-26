@@ -25,7 +25,7 @@ import { isMissing } from "~/lib/missing-worktree";
 const PRESENCE_OF = "worktreePresenceOf";
 
 const NEWER_RELEASE_STALE_MS = 24 * 60 * 60 * 1000;
-const PRESENCE_REREAD_MS = 2000;
+export const PRESENCE_REREAD_MS = 2000;
 const LEFT_CONFLICT_REREAD_MS = 2000;
 const WORKFLOW_PHASES_REREAD_MS = 3000;
 const OUTPUT_REFRESH_MS = 60_000;
