@@ -17,6 +17,7 @@ const inputGroupVariants = cva(
           "h-8 rounded-lg border-input has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50 dark:bg-input/30",
         prompt:
           "rounded-xl bg-card shadow-xs focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+        list: "h-8 rounded-lg border-input/30 bg-input/30 *:data-[slot=input-group-control]:text-prompt",
         search:
           "h-7 gap-2 rounded-md border-input bg-background px-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/20 *:data-[slot=input-group-control]:h-auto *:data-[slot=input-group-control]:px-0 *:data-[slot=input-group-control]:text-row",
       },

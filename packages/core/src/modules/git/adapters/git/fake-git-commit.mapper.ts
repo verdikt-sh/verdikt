@@ -4,6 +4,7 @@ import type {
   GitBetweenInput,
   GitChange,
   GitCommitTreeInput,
+  GitConflictFile,
   GitMerge,
   GitMergeInput,
   GitTakePathsInput,
@@ -12,6 +13,7 @@ import type {
 type FakeFiles = Map<string, string>;
 
 const IGNORE_FILE = ".gitignore";
+const BINARY_BYTE = "\0";
 
 function linesIn(text: string | undefined): string[] {
   return text === undefined || text === ""
@@ -61,6 +63,23 @@ function changeOf(
     change: after === undefined ? "deleted" : "modified",
     added,
     removed,
+  };
+}
+
+function conflictOf(
+  path: string,
+  { mine, theirs }: { mine: string | undefined; theirs: string | undefined },
+): GitConflictFile {
+  const sides = [mine, theirs].filter((text) => text !== undefined);
+  const textual = sides.some((text) => text.includes(BINARY_BYTE))
+    ? "binary"
+    : "content";
+  return {
+    path,
+    name: path,
+    kind: sides.length < 2 ? "deleted" : textual,
+    ours: mine !== undefined,
+    theirs: theirs !== undefined,
   };
 }
 
@@ -210,7 +229,7 @@ export class FakeGitCommits {
       return { kind: "failed" };
     }
     const merged = new Map(left);
-    const conflicts: string[] = [];
+    const files: GitConflictFile[] = [];
     const marked = new Map(left);
     for (const path of new Set([...left.keys(), ...right.keys()])) {
       const was = start.get(path);
@@ -220,10 +239,13 @@ export class FakeGitCommits {
         continue;
       }
       if (mine !== was) {
-        conflicts.push(path);
+        const file = conflictOf(path, { mine, theirs: theirsNow });
+        files.push(file);
         marked.set(
           path,
-          `<<<<<<< ours\n${mine ?? ""}=======\n${theirsNow ?? ""}>>>>>>> theirs\n`,
+          file.kind === "content"
+            ? `<<<<<<< ours\n${mine ?? ""}=======\n${theirsNow ?? ""}>>>>>>> theirs\n`
+            : (mine ?? theirsNow ?? ""),
         );
       } else if (theirsNow === undefined) {
         merged.delete(path);
@@ -231,10 +253,12 @@ export class FakeGitCommits {
         merged.set(path, theirsNow);
       }
     }
-    if (conflicts.length > 0) {
+    if (files.length > 0) {
+      const sorted = files.toSorted((a, b) => a.path.localeCompare(b.path));
       return {
         kind: "conflict",
-        paths: conflicts.toSorted(),
+        paths: sorted.map(({ path }) => path),
+        files: sorted,
         tree: this.stored(marked),
       };
     }

@@ -201,7 +201,7 @@ export class FlowRunViewService {
       answer: this.answerOf(run, seq),
       done: after?.kind === "end",
       upcoming: after?.kind === "step" ? after.index : null,
-      next: run.runs().targetAt(seq + 1),
+      next: run.runs().targetAfter(seq),
       parent: this.subFlows.parentOf({ run, parent }),
       ...this.held.viewOf(run, seq),
     };

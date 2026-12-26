@@ -3,7 +3,10 @@ import { FolderGit2 } from "lucide-react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
 import { StartFromItem } from "~/features/new-task/components/start-from-item";
-import type { StartFrom } from "~/features/new-task/hooks/use-start-branch";
+import {
+  type StartFrom,
+  useLoadedStartName,
+} from "~/features/new-task/hooks/use-start-branch";
 import {
   type Loaded,
   placeholderOf,
@@ -36,6 +39,7 @@ export function RepositoryMenu({
   start = null,
   opened,
 }: RepositoryMenuProps) {
+  const startName = useLoadedStartName(start);
   return (
     <ChoiceMenu
       label="Repository"
@@ -52,7 +56,7 @@ export function RepositoryMenu({
       }))}
       chosen={chosen}
       onChoose={onChoose}
-      detail={start?.chosen?.name ?? null}
+      detail={startName}
       submenu={start === null ? null : <StartFromItem start={start} />}
       {...(opened !== undefined && { opened })}
       extras={[

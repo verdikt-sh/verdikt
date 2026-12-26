@@ -202,9 +202,24 @@ export interface GitChange {
   removed: number | null;
 }
 
+export type GitConflictKind = "content" | "binary" | "deleted" | "tangled";
+
+export interface GitConflictFile {
+  path: string;
+  name: string;
+  kind: GitConflictKind;
+  ours: boolean;
+  theirs: boolean;
+}
+
 export type GitMerge =
   | { kind: "merged"; tree: string }
-  | { kind: "conflict"; paths: string[]; tree: string }
+  | {
+      kind: "conflict";
+      paths: string[];
+      files: GitConflictFile[];
+      tree: string;
+    }
   | { kind: "failed" };
 
 export interface GitPort {

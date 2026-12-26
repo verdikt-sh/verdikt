@@ -60,7 +60,7 @@ async function addPlatform(
 ): Promise<void> {
   await addRepository(app, page, repo);
   await expect(menuButton(page, "Repository")).toHaveAccessibleName(
-    "Repository: platform",
+    "Repository: platform main",
   );
 }
 

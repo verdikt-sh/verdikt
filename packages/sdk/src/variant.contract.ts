@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
+import { chosenVersionSchema } from "./flow-run-step.js";
 import { scriptDiffSchema } from "./script.contract.js";
 
 export const variantPathSchema = z.string().min(1).max(1024);
@@ -65,14 +66,29 @@ export const variantChangesReadSchema = variantChangesSchema.nullable();
 
 export const variantDiffReadSchema = scriptDiffSchema.nullable();
 
+export const chooseVersionInputSchema = z.strictObject({
+  runId: z.string().min(1),
+  seq: z.number().int().nonnegative(),
+  lane: z.string().min(1),
+  path: z.string().min(1),
+  version: chosenVersionSchema,
+});
+
+export const versionChoiceSchema = z.strictObject({
+  outcome: z.enum(["chosen", "edited", "refused", "failed"]),
+});
+
 export const variantContract = {
   changes: oc.input(variantDirInputSchema).output(variantChangesReadSchema),
   fileDiff: oc.input(variantFileDiffInputSchema).output(variantDiffReadSchema),
   compare: oc.input(variantCompareInputSchema).output(variantDiffReadSchema),
   leftConflict: oc.input(taskMergeInputSchema).output(leftConflictReadSchema),
   putBackMerge: oc.input(taskMergeInputSchema).output(mergePutBackSchema),
+  chooseVersion: oc.input(chooseVersionInputSchema).output(versionChoiceSchema),
 };
 
+export type ChooseVersionInput = z.infer<typeof chooseVersionInputSchema>;
+export type VersionChoice = z.infer<typeof versionChoiceSchema>;
 export type VariantDirInput = z.infer<typeof variantDirInputSchema>;
 export type VariantFileDiffInput = z.infer<typeof variantFileDiffInputSchema>;
 export type VariantCompareInput = z.infer<typeof variantCompareInputSchema>;

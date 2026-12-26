@@ -16,6 +16,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
 import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
 import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
 import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
@@ -218,5 +219,39 @@ describe("the conflict a merge left in a task", () => {
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       new PutBackMergeCommand({ taskId: TASK }),
     );
+  });
+
+  it.each(["chosen", "edited", "refused", "failed"] as const)(
+    "answers what became of a version chosen for a file: %s",
+    async (outcome) => {
+      const execute = vi
+        .spyOn(app.get(CommandBus), "execute")
+        .mockResolvedValue(outcome);
+      const asked = {
+        runId: "r1",
+        seq: 4,
+        lane: "design",
+        path: "logo.svg",
+        version: "lane",
+      } as const;
+
+      await expect(client.variant.chooseVersion(asked)).resolves.toEqual({
+        outcome,
+      });
+      expect(execute).toHaveBeenCalledExactlyOnceWith(
+        new ChooseVersionCommand(asked),
+      );
+    },
+  );
+
+  it("refuses a version nobody offers, and one of a run that does not exist", async () => {
+    const asked = { runId: "r1", seq: 4, lane: "design", path: "logo.svg" };
+
+    await expect(
+      client.variant.chooseVersion({ ...asked, version: "lane" }),
+    ).resolves.toEqual({ outcome: "refused" });
+    await expect(
+      client.variant.chooseVersion({ ...asked, version: "both" as "lane" }),
+    ).rejects.toThrow("Input validation failed");
   });
 });

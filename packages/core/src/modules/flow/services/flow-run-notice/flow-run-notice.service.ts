@@ -24,6 +24,7 @@ import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/
 import { FlowVariantEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-ended.event";
 import { FlowVariantKeepRequestedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variant-keep-requested.event";
 import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import { StepRunEntity } from "@repo/core/modules/flow/domain/flow-run/step-run/step-run.entity";
 import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/task-run-changed.event";
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
@@ -201,6 +202,32 @@ export class FlowRunNoticeService {
         }),
       );
     }
+  }
+
+  public versionAwaited(run: FlowRunAggregate): void {
+    const waiting = run.currentStep();
+    const seq = waiting?.parentSeq ?? null;
+    const choice = waiting === null ? null : MergeChoiceVO.of(waiting);
+    if (
+      seq === null ||
+      choice?.isAwaited() !== true ||
+      !choice.hasNoSession()
+    ) {
+      return;
+    }
+    const names = (run.stepAt(seq)?.mergedLanes()?.waitingForAChoice() ?? [])
+      .flatMap((conflict) => conflict.names)
+      .join(", ");
+    this.events.publish(
+      new FlowStepSuspendedEvent({
+        runId: run.id,
+        taskId: run.taskId,
+        seq,
+        flow: run.snapshot.name,
+        waitsFor: "answer",
+        text: `Which version of ${names} should the merge keep?`,
+      }),
+    );
   }
 
   public askClosed(run: FlowRunAggregate, seq: number): void {

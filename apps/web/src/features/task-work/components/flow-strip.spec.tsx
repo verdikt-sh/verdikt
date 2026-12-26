@@ -3394,3 +3394,74 @@ it("says under the strip of a stopped run which file still has a conflict", asyn
     screen.getByRole("button", { name: "Put the files back" }),
   ).toBeEnabled();
 });
+
+it("offers no Next step while a file of the merge waits for a person to choose its version", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    conflict: { seq: 0, lane: "design", leavable: true },
+  });
+  host.taskRuns.mockResolvedValue({
+    runs: [
+      {
+        agent: "claude",
+        taskId: TASK_ID,
+        runId: "run-1",
+        flowName: "ship",
+        number: 1,
+        keptFrom: null,
+        numbered: false,
+        status: "waiting",
+        stop: null,
+        paused: false,
+        stepIndex: 0,
+        stepCount: 3,
+        steps: [
+          {
+            ...PLAYED,
+            seq: 0,
+            stepId: "merge",
+            status: "waiting",
+            target: { kind: "step", runId: "run-1", seq: 0 },
+            merge: {
+              phase: "held",
+              lanes: [
+                {
+                  lane: "design",
+                  outcome: "conflict",
+                  paths: ["icon.png"],
+                  hunks: 0,
+                  unmarked: [
+                    {
+                      path: "icon.png",
+                      names: ["icon.png"],
+                      versions: { before: "changed", lane: "changed" },
+                      from: { kind: "lane", lane: "docs" },
+                      edited: false,
+                      chosen: null,
+                    },
+                  ],
+                },
+              ],
+              next: null,
+              failure: "choice",
+              resolve: { model: "sonnet", effort: "medium", always: false },
+              agent: null,
+            },
+            sub: null,
+          },
+        ],
+        outputs: [],
+      },
+    ],
+  });
+  renderStrip();
+
+  expect(
+    await screen.findByText("docs and design both changed icon.png"),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Next step/u }),
+  ).not.toBeInTheDocument();
+  press("next-flow-step");
+  expect(host.next).not.toHaveBeenCalled();
+});

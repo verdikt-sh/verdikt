@@ -69,7 +69,7 @@ function BranchOption({
       <span className="flex min-w-0 items-center gap-2">
         <span
           title={branch.name}
-          className="min-w-0 truncate font-mono text-item"
+          className="min-w-0 truncate font-mono text-row"
         >
           {branch.name}
         </span>
@@ -93,14 +93,14 @@ function BranchNotes({
 }) {
   if (isPending) {
     return (
-      <p className="px-3 pt-1 pb-3 text-note-muted">
+      <p className="px-4 pt-1 pb-3 text-note-muted">
         {MESSAGES["BRANCHES.LOADING"].text}
       </p>
     );
   }
   if (isError && data === undefined) {
     return (
-      <div className="px-3 pt-1 pb-3">
+      <div className="px-4 pt-1 pb-3">
         <ErrorLine
           id="branches-error"
           text={MESSAGES["BRANCHES.NOT_LOADED"].text}
@@ -109,10 +109,10 @@ function BranchNotes({
     );
   }
   if (none) {
-    return <p className="px-3 pt-1 pb-3 text-note-muted">No branch matches.</p>;
+    return <p className="px-4 pt-1 pb-3 text-note-muted">No branch matches.</p>;
   }
   return hidden === 0 ? null : (
-    <p className="px-3 pb-3 text-note-muted">
+    <p className="px-4 pb-3 text-note-muted">
       {formatCounted(hidden, BRANCH)}. Type to find them.
     </p>
   );
@@ -176,7 +176,7 @@ export function BranchList({
   return (
     <div className="flex max-h-[inherit] min-h-0 flex-col">
       <div className="shrink-0 p-2 pb-1">
-        <InputGroup>
+        <InputGroup variant="list">
           <InputGroupInput
             ref={field}
             role="combobox"
@@ -218,7 +218,7 @@ export function BranchList({
               aria-label={label}
               className="not-first:mt-1.5"
             >
-              <PickListLabel>{label}</PickListLabel>
+              <PickListLabel variant="group">{label}</PickListLabel>
               {listed.map((branch) => (
                 <BranchOption
                   key={branch.ref}

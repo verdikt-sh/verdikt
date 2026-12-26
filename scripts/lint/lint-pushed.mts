@@ -14,6 +14,7 @@ const REPO_GUARDS = [
   "lint:css-boundaries",
   "lint:single-consumer-lib",
   "lint:first-screen",
+  "lint:server-calls",
   "lint:node-versions",
   "lint:token-contrast",
   "lint:test-isolation",

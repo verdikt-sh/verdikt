@@ -47,6 +47,16 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_MARKERS"
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
+  | "FLOW_STEP.MERGE_CHOICE"
+  | "FLOW_STEP.MERGE_CHOICES"
+  | "FLOW_STEP.CHANGED_BY_BOTH"
+  | "FLOW_STEP.CHANGED_THEN_DELETED"
+  | "FLOW_STEP.DELETED_THEN_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHANGED_SO_FAR_DELETED"
+  | "FLOW_STEP.DELETED_SO_FAR_CHANGED"
+  | "FLOW_STEP.CHOICE_TANGLED"
+  | "FLOW_STEP.CHOICE_EDITED"
   | "FLOW_STEP.IN_CONFLICT"
   | "FLOW_STEP.CONFLICT_LEFT"
   | "FLOW_STEP.CONFLICTS_LEFT"
@@ -178,6 +188,37 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.MERGE_DOCUMENTS": {
     text: "The parts were merged into the task's files, but some of their documents could not be brought back. Every lane keeps its worktree.",
+  },
+  "FLOW_STEP.MERGE_CHOICE": {
+    text: "Git could not combine some files. Choose the version to keep, or leave the part out.",
+  },
+  "FLOW_STEP.MERGE_CHOICES": {
+    text: "Choose the version to keep of each file",
+    detail: "{chosen} of {count} chosen. The merge goes on after the last one.",
+  },
+  "FLOW_STEP.CHANGED_BY_BOTH": {
+    text: "{side} and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_THEN_DELETED": {
+    text: "{side} changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_THEN_CHANGED": {
+    text: "{side} deleted {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_CHANGED": {
+    text: "The files so far and {lane} both changed {file}",
+  },
+  "FLOW_STEP.CHANGED_SO_FAR_DELETED": {
+    text: "The files so far changed {file}, {lane} deleted it",
+  },
+  "FLOW_STEP.DELETED_SO_FAR_CHANGED": {
+    text: "The files so far no longer have {file}, {lane} changed it",
+  },
+  "FLOW_STEP.CHOICE_TANGLED": {
+    text: "Git could not combine {files}: they were moved, deleted or replaced on both sides",
+  },
+  "FLOW_STEP.CHOICE_EDITED": {
+    text: "{file} was changed since the merge. Keeping another version replaces it.",
   },
   "FLOW_STEP.IN_CONFLICT": {
     text: "The conflict of {lane} is still in the task's files, so this step cannot be skipped.",

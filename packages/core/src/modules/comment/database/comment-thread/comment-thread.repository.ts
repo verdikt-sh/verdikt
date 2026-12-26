@@ -321,6 +321,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   }
 
   public async followTasks(tasks: readonly TaskWriter[]): Promise<void> {
+    const writers = new Map(tasks.map((task) => [task.taskId, task]));
     const moved: string[] = [];
     await this.db.transaction().execute(async (trx) => {
       const placed = await trx
@@ -371,7 +372,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         .select(["thread.task_id", "thread.org_id as thread_org_id"])
         .execute();
       for (const reply of replies) {
-        const to = tasks.find(({ taskId }) => taskId === reply.task_id);
+        const to = writers.get(reply.task_id);
         if (to === undefined || to.orgId === reply.org_id) {
           continue;
         }

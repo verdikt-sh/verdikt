@@ -1094,8 +1094,20 @@ it("draws the join of a part in conflict in the destructive tone", async () => {
     merge: {
       phase: "resolving" as const,
       lanes: [
-        { lane: "api", outcome: "merged" as const, paths: [], hunks: 0 },
-        { lane: "ui", outcome: "conflict" as const, paths: ["a.ts"], hunks: 1 },
+        {
+          lane: "api",
+          outcome: "merged" as const,
+          paths: [],
+          hunks: 0,
+          unmarked: [],
+        },
+        {
+          lane: "ui",
+          outcome: "conflict" as const,
+          paths: ["a.ts"],
+          hunks: 1,
+          unmarked: [],
+        },
       ],
       next: null,
       failure: null,
