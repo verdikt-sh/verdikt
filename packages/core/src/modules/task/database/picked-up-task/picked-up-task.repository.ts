@@ -6,6 +6,7 @@ import {
   type TaskDb,
 } from "@repo/core/modules/task/database/task.tables";
 import { PickedUpTaskAggregate } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
+import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { PickedUpTaskMapper } from "@repo/core/modules/task/mappers/picked-up-task.mapper";
 
 @Injectable()
@@ -61,6 +62,24 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
         )
         .execute();
     });
+  }
+
+  public async turnTogether(
+    ids: readonly AggregateID[],
+    state: TaskState,
+  ): Promise<PickedUpTaskAggregate[]> {
+    const rows = await this.db
+      .transaction()
+      .execute(async (trx) =>
+        trx
+          .updateTable("picked_up_task")
+          .set({ state })
+          .where("task_id", "in", ids)
+          .where("state", "<>", state)
+          .returningAll()
+          .execute(),
+      );
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async delete(task: PickedUpTaskAggregate): Promise<boolean> {
