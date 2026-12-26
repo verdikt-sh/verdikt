@@ -62,6 +62,32 @@ interface Compared {
   next: FlowSnapshot;
 }
 
+function serversOf(step: SnapshotStep): ReadonlySet<string> {
+  const steps = step.kind === "flow" ? step.flow.steps : [step];
+  return new Set(
+    steps.flatMap((one) =>
+      one.kind === "skill" ? one.mcp.map(({ name }) => name) : [],
+    ),
+  );
+}
+
+function sameCode(
+  { run, next }: Compared,
+  servers: ReadonlySet<string>,
+): boolean {
+  const after = next.launch?.serverCode ?? [];
+  return (run.snapshot.launch?.serverCode ?? [])
+    .filter(({ server }) => servers.has(server))
+    .every(({ server, path, fingerprint }) =>
+      after.every(
+        (code) =>
+          code.server !== server ||
+          code.path !== path ||
+          code.fingerprint === fingerprint,
+      ),
+    );
+}
+
 @Injectable()
 export class RunAgainDomainService {
   public constructor(
@@ -103,6 +129,31 @@ export class RunAgainDomainService {
       }),
       start,
     };
+  }
+
+  public isChanged(run: FlowRunAggregate, next: FlowSnapshot): boolean {
+    const { steps } = run.snapshot;
+    return (
+      steps.length !== next.steps.length ||
+      steps.some((before, index) => {
+        const after = next.steps[index];
+        return (
+          after === undefined || !this.isSame({ run, next }, { before, after })
+        );
+      })
+    );
+  }
+
+  public runsOfRepo({ skillVersions, steps }: FlowSnapshot): boolean {
+    return (
+      skillVersions.some(({ level }) => level === "project") ||
+      steps.some(
+        (step) =>
+          (step.kind === "skill" &&
+            step.mcp.some(({ origin }) => origin === "project")) ||
+          (step.kind === "flow" && step.flow.ref.level === "project"),
+      )
+    );
   }
 
   public abOf(run: FlowRunAggregate): AbTarget | null {
@@ -303,7 +354,10 @@ export class RunAgainDomainService {
     { run, next }: Compared,
     { before, after }: { before: SnapshotStep; after: SnapshotStep },
   ): boolean {
-    if (definitionOf(before) !== definitionOf(after)) {
+    if (
+      definitionOf(before) !== definitionOf(after) ||
+      !sameCode({ run, next }, serversOf(before))
+    ) {
       return false;
     }
     if (before.kind === "flow" && after.kind === "flow") {
@@ -337,11 +391,15 @@ export class RunAgainDomainService {
     const items = run.steps.filter(
       ({ stepId, item }) => stepId === step.id && item !== null,
     );
-    return items.length === 0
-      ? [step.skill]
-      : items.map(
-          ({ item }) => this.overrides.applied(step, item?.value ?? null).skill,
-        );
+    if (items.length === 0) {
+      return this.skillsOfAnyItem(step, {
+        before: run.snapshot.skillVersions,
+        after: [],
+      });
+    }
+    return items.map(
+      ({ item }) => this.overrides.applied(step, item?.value ?? null).skill,
+    );
   }
 
   private skillsOfAnyItem(

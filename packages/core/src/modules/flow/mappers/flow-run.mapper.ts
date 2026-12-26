@@ -36,11 +36,14 @@ import {
   workflowRunOf,
 } from "@repo/core/modules/flow/mappers/flow-run-step.mapper";
 import { flowSnapshotJson } from "@repo/core/modules/flow/mappers/flow-snapshot.mapper";
+import {
+  flowSourceSchema,
+  repoSourceSchema,
+} from "@repo/core/modules/flow/mappers/flow-source.mapper";
 import type { FlowRunStepTable } from "@repo/db/sqlite/tables/flow-run-step.table";
 import type { FlowRunTable } from "@repo/db/sqlite/tables/flow-run.table";
 import type { FlowStepAttemptTable } from "@repo/db/sqlite/tables/flow-step-attempt.table";
 import type { Selectable } from "kysely";
-import { z } from "zod";
 
 export interface StoredFlowRun {
   run: Selectable<FlowRunTable>;
@@ -61,16 +64,9 @@ function exitOf({
   return code === null && signal === null ? null : { code, signal };
 }
 
-const FLOW_SOURCE_JSON = versionedJson<FlowSource>(
-  z.discriminatedUnion("kind", [
-    z.object({
-      kind: z.literal("base"),
-      ref: z.string(),
-      commit: z.string(),
-    }),
-    z.object({ kind: z.literal("working-tree") }),
-  ]),
-);
+const FLOW_SOURCE_JSON = versionedJson(
+  repoSourceSchema,
+).nextVersion<FlowSource>(flowSourceSchema, (source) => source);
 
 export class FlowRunMapper implements PersistenceMapper<
   FlowRunAggregate,

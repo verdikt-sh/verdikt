@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ModifiedAgainItem } from "~/components/app-shell/modified-again-item";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import {
@@ -69,14 +70,14 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
           </ContextMenuItem>
         )}
         {againOffered({ status: run.status, parent: null }) ? (
-          <ContextMenuItem
-            onSelect={() => {
+          <ModifiedAgainItem
+            menu="context"
+            runId={run.runId}
+            icon={<RotateCcw aria-hidden="true" />}
+            onPick={() => {
               setAsked("again");
             }}
-          >
-            <RotateCcw aria-hidden="true" />
-            Run again…
-          </ContextMenuItem>
+          />
         ) : null}
         {stopOffered(run) ? (
           <>
@@ -105,8 +106,11 @@ export function RunMenu({ point, run, onClose }: RunMenuProps) {
           runId={run.runId}
           earlier={run.number}
           starting={runAgain.starting}
-          onStart={(from) => {
-            runAgain.start({ runId: run.runId, from, ab: null }, closeDialog);
+          onStart={() => {
+            runAgain.start(
+              { runId: run.runId, from: "worktree", ab: null },
+              closeDialog,
+            );
           }}
           onClose={closeDialog}
         />

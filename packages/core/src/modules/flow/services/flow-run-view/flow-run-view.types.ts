@@ -7,7 +7,6 @@ import type { AnswererKind } from "@repo/core/modules/flow/domain/flow/answerer.
 import type {
   AskField,
   FlowLevel,
-  FlowSource,
   FrozenScript,
   OutputType,
   RunStatus,
@@ -30,6 +29,7 @@ import type {
   RuledOut,
   VariantKind,
 } from "@repo/core/modules/flow/domain/services/step-choice/step-choice.domain-service";
+import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type {
   RunLanes,
   RunLaneView,
@@ -191,7 +191,7 @@ export interface FlowRunView {
   runId: string;
   status: RunStatus;
   flowName: string;
-  source: FlowSource | null;
+  source: FlowSourceResponseDto | null;
   steps: FlowRunStepView[];
   seq: number;
   stepIndex: number;
@@ -394,7 +394,7 @@ export interface StepWithRunsView {
 
 export interface StepsOfRunView {
   startedAt: string;
-  source: FlowSource | null;
+  source: FlowSourceResponseDto | null;
   steps: StepWithRunsView[];
 }
 

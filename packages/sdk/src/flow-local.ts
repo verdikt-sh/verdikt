@@ -57,6 +57,7 @@ export const flowSourceSchema = z.discriminatedUnion("kind", [
     commit: z.string(),
   }),
   z.strictObject({ kind: z.literal("working-tree") }),
+  z.strictObject({ kind: z.literal("worktree") }),
 ]);
 
 export const flowLevelSchema = z.enum(["organisation", "project", "personal"]);
@@ -66,6 +67,8 @@ export const offeredFlowLevelSchema = flowLevelSchema.exclude(["organisation"]);
 const flowVersionSchema = z.enum(["base", "local"]);
 
 export const launchFromSchema = flowVersionSchema.default("base");
+
+const runAgainFromSchema = z.enum([...flowVersionSchema.options, "worktree"]);
 
 export const localCopySchema = z.strictObject({
   files: z.number().int().positive(),
@@ -147,12 +150,12 @@ export const prepareFlowInputSchema = z.object({
 
 const runAgainTargetSchema = z.object({
   runId: z.string().min(1),
-  from: launchFromSchema,
+  from: runAgainFromSchema.default("base"),
 });
 
 export const runAgainPreviewSchema = z.object({
   runId: z.string().min(1),
-  from: flowVersionSchema.nullable().default(null),
+  from: runAgainFromSchema.nullable().default(null),
 });
 
 const itemValueSchema = z.union([
@@ -216,7 +219,7 @@ export const runAgainViewSchema = z.strictObject({
   flowId: z.string(),
   flowName: z.string(),
   number: z.number().int().positive(),
-  from: flowVersionSchema,
+  from: runAgainFromSchema,
   level: flowLevelSchema,
   source: flowSourceSchema.nullable(),
   commitBefore: z.string().nullable(),
@@ -225,6 +228,8 @@ export const runAgainViewSchema = z.strictObject({
   rows: z.array(againRowSchema),
   flowGone: z.boolean(),
   unchanged: z.boolean(),
+  changed: z.boolean(),
+  inWorktree: z.boolean(),
   ab: abAgainViewSchema.nullable(),
 });
 
@@ -245,6 +250,7 @@ export type FlowProblemDetail = z.infer<typeof flowProblemDetailSchema>;
 export type FlowSource = z.infer<typeof flowSourceSchema>;
 export type DiscardFlowFilesInput = z.infer<typeof discardFlowFilesInputSchema>;
 export type ListedLocalFile = z.infer<typeof listedLocalFileSchema>;
+export type RunAgainFrom = z.infer<typeof runAgainFromSchema>;
 export type LaunchFrom = z.infer<typeof launchFromSchema>;
 export type LocalChanges = z.infer<typeof localChangesSchema>;
 export type LocalCopy = z.infer<typeof localCopySchema>;

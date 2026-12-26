@@ -1098,7 +1098,13 @@ describe("FlowExpansionDomainService", () => {
             route: null,
           },
         ],
-        launch: { permissionMode: "accept-edits", fastMode: true },
+        launch: {
+          permissionMode: "accept-edits",
+          fastMode: true,
+          model: "sonnet",
+          effort: "medium",
+          serverCode: [],
+        },
       },
     });
     expect(startOf(launch)).toEqual({

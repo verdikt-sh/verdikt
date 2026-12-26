@@ -33,8 +33,6 @@ import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marke
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
   FlowCatalogService,
-  type LaunchableFlows,
-  type LaunchableInput,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
@@ -147,6 +145,10 @@ import {
   type LaunchScriptPlace,
   LaunchScriptService,
 } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import type {
+  LaunchableFlows,
+  LaunchableInput,
+} from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";

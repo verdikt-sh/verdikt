@@ -1,25 +1,23 @@
 import type { FlowRun } from "@repo/sdk";
-import { useNavigate } from "@tanstack/react-router";
 
 import { useRerunStep } from "~/api/flow.mutations";
+import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notifyFailure } from "~/lib/notify";
-import { stepLink } from "~/lib/step-link";
 
 export function useRerunAction(
   taskId: string,
   run: Pick<FlowRun, "runId" | "seq">,
 ) {
   const rerun = useRerunStep();
-  const navigate = useNavigate();
+  const goOnFromHere = useGoOnFromHere();
   return {
     label: "Rerun the step",
     busy: rerun.isPending,
     onClick: () => {
+      const goOnTo = goOnFromHere(taskId);
       void rerun.mutateAsync({ runId: run.runId, seq: run.seq }).then(
         ({ target }) => {
-          if (target !== null) {
-            void navigate(stepLink(taskId, target));
-          }
+          goOnTo(target);
         },
         (error: unknown) => {
           notifyFailure(error, "FLOW.STEP_NOT_RERUN");

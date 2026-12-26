@@ -20,7 +20,6 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   type McpDeclarations,
   McpServerService,
-  NO_MCP_SERVERS,
   PROJECT_MCP_FILE,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { BranchGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
@@ -38,6 +37,7 @@ import {
 export interface Place {
   level: NewFlowLevel;
   repoPath: string | null;
+  root: string | null;
   label: string;
   folder: string;
   heading: string;
@@ -54,8 +54,22 @@ export interface RepoStart {
   startRef: string | null;
 }
 
+export type RepoReading =
+  | { kind: "commit"; base: RepoBase }
+  | { kind: "local"; base: RepoBase }
+  | { kind: "folder"; root: string };
+
+interface RepoRead {
+  repo: RepoView;
+  root: string;
+  base: RepoBase | null;
+  uncommitted: boolean;
+  skills: Skill[];
+  servers: McpDeclarations;
+}
+
 function projectShelf(root: string, commit: string | null): SkillShelf {
-  return { level: "project", root, commit };
+  return { level: "project", root, commit, only: null };
 }
 
 @Injectable()
@@ -83,11 +97,11 @@ export class FlowPlaceService {
   }
 
   public shelvesOf(
-    { level, repoPath, base }: Place,
+    { level, root: ownRoot, base }: Place,
     { draft, repo }: { draft: boolean; repo: Place | null },
   ): SkillShelf[] {
     if (level === "personal") {
-      const root = repo?.repoPath ?? null;
+      const root = repo?.root ?? null;
       return [
         { level: "personal" },
         ...(root === null
@@ -96,12 +110,12 @@ export class FlowPlaceService {
       ];
     }
     return [
-      ...(repoPath === null || (!draft && base !== null)
+      ...(ownRoot === null || (!draft && base !== null)
         ? []
-        : [projectShelf(repoPath, null)]),
-      ...(repoPath === null || base === null
+        : [projectShelf(ownRoot, null)]),
+      ...(ownRoot === null || base === null
         ? []
-        : [projectShelf(repoPath, base.commit)]),
+        : [projectShelf(ownRoot, base.commit)]),
     ];
   }
 
@@ -121,12 +135,8 @@ export class FlowPlaceService {
     return folder === null ? [] : [{ folder, files: "any" }];
   }
 
-  private async atStartOf({ repo: { root }, startRef }: RepoStart): Promise<{
-    base: RepoBase | null;
-    uncommitted: boolean;
-    skills: Skill[];
-    servers: McpDeclarations;
-  }> {
+  private async atStartOf({ repo, startRef }: RepoStart): Promise<RepoRead> {
+    const { root } = repo;
     const base = await this.repos.startAt({ root, ref: startRef });
     const at = { root, commit: base?.commit ?? null };
     const [uncommitted, skills, servers] = await Promise.all([
@@ -134,7 +144,25 @@ export class FlowPlaceService {
       this.skills.projectAt(at),
       this.mcp.projectAt(at),
     ]);
-    return { base, uncommitted, skills, servers };
+    return { repo, root, base, uncommitted, skills, servers };
+  }
+
+  private async readAt(repo: RepoView, at: RepoReading): Promise<RepoRead> {
+    const root = at.kind === "folder" ? at.root : repo.root;
+    const base = at.kind === "folder" ? null : at.base;
+    const from = { root, commit: base?.commit ?? null };
+    const [skills, servers] = await Promise.all([
+      this.skills.projectAt(from),
+      this.mcp.projectAt({ ...from, declaredIn: repo.root }),
+    ]);
+    return {
+      repo,
+      root,
+      base,
+      uncommitted: at.kind !== "commit",
+      skills,
+      servers,
+    };
   }
 
   public async groupWithoutFlowsOf({
@@ -187,42 +215,54 @@ export class FlowPlaceService {
     const sorted = starts.toSorted((a, b) =>
       a.repo.name.localeCompare(b.repo.name, "en"),
     );
-    const repos = sorted.map(({ repo }) => repo);
-    const [personal, personalServers, read] = await Promise.all([
+    return this.placesOf(
+      await Promise.all(sorted.map((start) => this.atStartOf(start))),
+    );
+  }
+
+  public async reading(repo: RepoView, at: RepoReading): Promise<Place[]> {
+    return this.placesOf([await this.readAt(repo, at)]);
+  }
+
+  private async placesOf(read: readonly RepoRead[]): Promise<Place[]> {
+    const [personal, personalServers] = await Promise.all([
       this.skills.personal(),
       this.mcp.personal(),
-      Promise.all(sorted.map((start) => this.atStartOf(start))),
     ]);
-    const bases = read.map(({ base }) => base);
-    const byRepo = read.map(({ skills }) => skills);
-    const serversByRepo = read.map(({ servers }) => servers);
-    const projects = repos.map((repo, index): Place => ({
-      level: "project",
-      repoPath: repo.root,
-      label: repo.name,
-      folder: join(repo.root, FLOWS_FOLDER),
-      heading: PROJECT_FLOWS_SHOWN,
-      shown: PROJECT_FLOWS_SHOWN,
-      skills: this.skills.unique(byRepo[index] ?? []),
-      servers: this.mcp.merged([
-        personalServers,
-        serversByRepo[index] ?? NO_MCP_SERVERS,
-      ]),
-      base: bases[index] ?? null,
-      uncommitted: read[index]?.uncommitted ?? true,
-      repos: [],
-    }));
+    const projects = read.map(
+      ({ repo, root, base, uncommitted, skills, servers }): Place => ({
+        level: "project",
+        repoPath: repo.root,
+        root,
+        label: repo.name,
+        folder: join(root, FLOWS_FOLDER),
+        heading: PROJECT_FLOWS_SHOWN,
+        shown: PROJECT_FLOWS_SHOWN,
+        skills: this.skills.unique(skills),
+        servers: this.mcp.merged([personalServers, servers]),
+        base,
+        uncommitted,
+        repos: [],
+      }),
+    );
     return [
       ...projects,
       {
         level: "personal",
         repoPath: null,
+        root: null,
         label: PERSONAL_LABEL,
         folder: join(this.disk.home(), FLOWS_FOLDER),
         heading: PERSONAL_FLOWS_SHOWN,
         shown: PERSONAL_FLOWS_SHOWN,
-        skills: this.skills.unique([...byRepo.flat(), ...personal]),
-        servers: this.mcp.merged([personalServers, ...serversByRepo]),
+        skills: this.skills.unique([
+          ...read.flatMap(({ skills }) => skills),
+          ...personal,
+        ]),
+        servers: this.mcp.merged([
+          personalServers,
+          ...read.map(({ servers }) => servers),
+        ]),
         base: null,
         uncommitted: true,
         repos: projects.flatMap(({ repoPath, label, skills, servers }) =>

@@ -5,7 +5,6 @@ import {
   abSummaryOf,
   addedRows,
   againNoteOf,
-  againSummaryOf,
   budgetSummaryOf,
   budgetTextOf,
   cellOf,
@@ -14,6 +13,7 @@ import {
   keptRowsOf,
   listedRowsOf,
   listValueOf,
+  modifiedRefusalOf,
   newVariantOf,
   toggledRows,
   variantColumnsOf,
@@ -40,45 +40,42 @@ const AB: AbAgainView = {
   variants: [CAREFUL, FAST],
 };
 
-function view(rows: RunAgainView["rows"]): RunAgainView {
+function view(over: Partial<RunAgainView>): RunAgainView {
   return {
     runId: "r1",
     taskId: "t1",
     flowId: "project:/code:ship",
     flowName: "ship",
     number: 2,
-    from: "base",
+    from: "worktree",
     level: "project",
     source: null,
     commitBefore: "a1b2c3d",
     commitAfter: "a1b2c3d",
     refused: null,
-    rows,
+    rows: [],
     flowGone: false,
     unchanged: false,
+    changed: true,
+    inWorktree: true,
     ab: null,
+    ...over,
   };
 }
 
 describe("run again with the modified flow", () => {
-  it("says what the next run keeps and that the earlier one stays", () => {
-    expect(
-      againSummaryOf(
-        view([
-          { stepId: "research", kept: true, reason: "unchanged" },
-          { stepId: "ship", kept: false, reason: "changed" },
-        ]),
-        1,
-      ),
-    ).toBe(
-      "Run 2 keeps 1 step of run 1 and runs again from the first changed step, with today's flow frozen for it. Run 1 stays as it was.",
-    );
-    expect(
-      againSummaryOf(
-        view([{ stepId: "ship", kept: false, reason: "changed" }]),
-        1,
-      ),
-    ).toMatch(/^Run 2 starts from the first step/);
+  it.each([
+    [{}, null],
+    [
+      { changed: false, unchanged: true },
+      "The flow has not changed since this run",
+    ],
+    [{ changed: false }, "The flow has not changed since this run"],
+    [{ unchanged: true }, "This run ended before the steps that changed"],
+    [{ unchanged: true, refused: "/ship cannot run" }, null],
+    [{ flowGone: true }, null],
+  ])("greys %o with %o", (over, reason) => {
+    expect(modifiedRefusalOf(view(over))).toBe(reason);
   });
 
   it("gives each reason a note that names the earlier run", () => {

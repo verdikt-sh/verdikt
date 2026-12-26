@@ -195,8 +195,12 @@ The end of a flow run as canceled, with all it still runs and its child or paren
 _Avoid_: kill, abort
 
 **Run again**:
-A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow and skills as they read today and the scripts of the task's worktree, made of kept steps and the steps after them (ADR-0223, ADR-0228, ADR-0234, ADR-0251).
+A new flow run, in the same task, of a flow run that is over and is not a child run, frozen from the flow and skills as they read today and the scripts of the task's worktree, made of kept steps and the steps after them (ADR-0223, ADR-0228, ADR-0234, ADR-0251). Its flow is the **Worktree version**, or, for another A/B, the version the user picks (ADR-0279).
 _Avoid_: run it twice, clone the run
+
+**Worktree version**:
+The flow of a flow run and the skills, scripts and MCP servers it uses, as the worktree of its task holds them, committed or not, completed by the version launched for what the task did not change and by the user's home for what is personal (ADR-0279).
+_Avoid_: task copy, current version
 
 **Another A/B**:
 A run again that starts from a step up to a foreach step over a flow input, with the checked variants to run and the kept results of the others.
@@ -383,7 +387,7 @@ Going back once more, at the user's request, from a flow run whose loop limit st
 _Avoid_: extend the loop, extra round
 
 **Flow snapshot**:
-The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved, its frozen script, its brought scripts, the skill versions its skill steps run, the frozen refresh scripts of its outputs and the frozen declarations of the MCP servers a skill step names, and the choices its start made. A later edit of the file, a script or a skill changes no run.
+The flow as it was when its run began, with each step's step id, its args as written, its model and effort resolved, its frozen script, its brought scripts, the skill versions its skill steps run, the frozen refresh scripts of its outputs and the frozen declarations of the MCP servers a skill step names with the digest of their code, and the choices its start made. A later edit of the file, a script or a skill changes no run.
 _Avoid_: flow copy, frozen flow
 
 **Organisation flow**:
@@ -408,7 +412,7 @@ _Avoid_: stale draft, dropped flow
 
 **Local copy**:
 The files of a project flow in the repo's working tree, its own, those of its scripts and those of the skills it names or may run, that differ from the same flow at the base ref, or at the start branch of a new task (ADR-0268), one of them at least changed there and not only at the base ref (ADR-0218, ADR-0252).
-_Avoid_: local version, modified flow
+_Avoid_: local version
 
 **Deleted locally**:
 A project flow of the base ref whose file is gone from the repo's working tree, though the checked-out commit, or the one its branch left the base ref at, has it.
@@ -459,7 +463,7 @@ The version of a project flow with a local copy that a launch runs: the one of t
 _Avoid_: launch source, run origin
 
 **Flow source**:
-Where a project flow was read: a branch, the base ref or the start branch, and its commit, or the working tree (ADR-0190, ADR-0202, ADR-0218, ADR-0268).
+Where a project flow was read: a branch, the base ref or the start branch, and its commit, the working tree, or the worktree of a task that runs it again (ADR-0190, ADR-0202, ADR-0218, ADR-0268, ADR-0279).
 _Avoid_: origin, flow location
 
 **Launchable**:

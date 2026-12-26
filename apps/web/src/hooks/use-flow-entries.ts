@@ -6,6 +6,7 @@ import { useFlowRun } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
+import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import {
   currentSessionOf,
   type FlowEntry,
@@ -16,7 +17,6 @@ import {
   taskRunOf,
 } from "~/lib/flow-entries";
 import { notifyFailure } from "~/lib/notify";
-import { stepLink } from "~/lib/step-link";
 
 export type FlowSubject = { taskId: string; sessionId: string | null };
 
@@ -64,6 +64,7 @@ export function useFlowEntries(
   const { advance } = useAdvanceFlow();
   const rerun = useRerunStep();
   const navigate = useNavigate();
+  const goOnFromHere = useGoOnFromHere();
   const entries =
     run === null
       ? []
@@ -85,11 +86,10 @@ export function useFlowEntries(
       } else if (id === "next-step" && sessionId !== null && flow !== null) {
         advance(sessionId, flow);
       } else if (id === "rerun-step" && step !== null) {
+        const goOnTo = goOnFromHere(run.taskId);
         void rerun.mutateAsync({ runId: run.runId, seq: step.seq }).then(
           ({ target }) => {
-            if (target !== null) {
-              void navigate(stepLink(run.taskId, target));
-            }
+            goOnTo(target);
           },
           (error: unknown) => {
             notifyFailure(error, "FLOW.STEP_NOT_RERUN");

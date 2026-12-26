@@ -140,6 +140,17 @@ const snapshotMergeStepSchema = z.object({
 });
 
 const snapshotLaunchSchema = z.object({
+  model: z.string().nullable().default(null),
+  effort: z.enum(SESSION_EFFORTS).nullable().default(null),
+  serverCode: z
+    .array(
+      z.object({
+        server: z.string(),
+        path: z.string(),
+        fingerprint: z.string(),
+      }),
+    )
+    .default([]),
   permissionMode: z.enum(SESSION_PERMISSION_MODES),
   fastMode: z.boolean(),
 });
