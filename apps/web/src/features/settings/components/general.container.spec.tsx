@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { preferencesShowing } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
-import { ReportsContainer } from "~/features/settings/reports.container";
+import { GeneralContainer } from "~/features/settings/general.container";
 
 const host = vi.hoisted(() => ({
   get: vi.fn<() => Promise<Preferences>>(),
@@ -14,7 +14,20 @@ const host = vi.hoisted(() => ({
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
-  return fakeHost({ preference: { get: host.get, set: host.set } });
+  return fakeHost({
+    system: {
+      info: () =>
+        Promise.resolve({
+          version: "0.4.2",
+          channel: "beta" as const,
+          platform: "darwin",
+          pid: 1,
+          startedAt: "2026-11-11T09:00:00.000Z",
+          bootMs: null,
+        }),
+    },
+    preference: { get: host.get, set: host.set },
+  });
 });
 
 beforeEach(() => {
@@ -26,11 +39,11 @@ beforeEach(() => {
 async function shown() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ReportsContainer />
+      <GeneralContainer />
       <ToasterMount />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { name: "Reports" });
+  await screen.findByRole("region", { name: "Problem reports" });
 }
 
 async function saved(): Promise<unknown> {
@@ -43,14 +56,12 @@ async function saved(): Promise<unknown> {
 it("starts with Claude writing, gh posting and the actions attached", async () => {
   await shown();
 
+  expect(screen.getByRole("radio", { name: "Claude" })).toBeChecked();
   expect(
-    screen.getByRole("combobox", { name: "Who writes the issue" }),
-  ).toHaveTextContent("Claude");
-  expect(
-    screen.getByRole("switch", { name: "Post with gh when signed in" }),
+    screen.getByRole("switch", { name: "Post with the GitHub CLI" }),
   ).toBeChecked();
   expect(
-    screen.getByRole("switch", { name: "Attach recent actions" }),
+    screen.getByRole("switch", { name: "Attach your last actions" }),
   ).toBeChecked();
 });
 
@@ -64,33 +75,25 @@ it("shows what was chosen before", async () => {
   });
   await shown();
 
+  expect(screen.getByRole("radio", { name: "Me" })).toBeChecked();
   expect(
-    screen.getByRole("combobox", { name: "Who writes the issue" }),
-  ).toHaveTextContent("Me, as is");
-  expect(
-    screen.getByRole("switch", { name: "Post with gh when signed in" }),
+    screen.getByRole("switch", { name: "Post with the GitHub CLI" }),
   ).not.toBeChecked();
   expect(
-    screen.getByRole("switch", { name: "Attach recent actions" }),
+    screen.getByRole("switch", { name: "Attach your last actions" }),
   ).not.toBeChecked();
 });
 
 it("saves who writes the issue", async () => {
   await shown();
-  fireEvent.keyDown(
-    screen.getByRole("combobox", { name: "Who writes the issue" }),
-    { key: "Enter" },
-  );
-  fireEvent.keyDown(await screen.findByRole("option", { name: "Me, as is" }), {
-    key: "Enter",
-  });
+  fireEvent.click(screen.getByRole("radio", { name: "Me" }));
 
   expect(await saved()).toEqual({ name: "reportWriter", value: "as-is" });
 });
 
 it.each([
-  ["Post with gh when signed in", "reportPostsWithGh"],
-  ["Attach recent actions", "reportAttachesActions"],
+  ["Post with the GitHub CLI", "reportPostsWithGh"],
+  ["Attach your last actions", "reportAttachesActions"],
 ])("saves %s once switched", async (title, name) => {
   await shown();
   fireEvent.click(screen.getByRole("switch", { name: title }));
@@ -102,20 +105,30 @@ it("puts a refused switch back and says the change was not saved", async () => {
   host.set.mockRejectedValueOnce(new Error("refused"));
   await shown();
   fireEvent.click(
-    screen.getByRole("switch", { name: "Attach recent actions" }),
+    screen.getByRole("switch", { name: "Attach your last actions" }),
   );
 
   expect(
     await screen.findByText("Couldn't save your change"),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("switch", { name: "Attach recent actions" }),
+    screen.getByRole("switch", { name: "Attach your last actions" }),
   ).toBeChecked();
 });
 
 it("never attaches the prompts, and offers no switch for it", async () => {
   await shown();
 
-  expect(screen.getByText("Always off")).toBeInTheDocument();
+  expect(
+    screen.getByText("Their names only. Your prompts are never attached."),
+  ).toBeInTheDocument();
   expect(screen.getAllByRole("switch")).toHaveLength(2);
+});
+
+it("names the version of the app, its release channel and its licence", async () => {
+  await shown();
+
+  expect(
+    await screen.findByText("Verdikt 0.4.2 · beta channel · MIT licence"),
+  ).toBeInTheDocument();
 });

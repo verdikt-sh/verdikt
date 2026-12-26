@@ -1,34 +1,50 @@
 export const SETTINGS_SECTIONS = [
+  "general",
   "appearance",
-  "editor",
-  "shortcuts",
   "notifications",
-  "reports",
+  "shortcuts",
+  "agents",
+  "open-in",
   "scripts",
   "secrets",
-  "claude-code",
-  "agents",
   "organization",
-  "about",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
+  general: "General",
   appearance: "Appearance",
-  editor: "Default editor",
-  shortcuts: "Shortcuts",
   notifications: "Notifications",
-  reports: "Reports",
+  shortcuts: "Shortcuts",
+  agents: "Agents",
+  "open-in": "Open in",
   scripts: "Scripts",
   secrets: "Secrets",
-  "claude-code": "Claude Code",
-  agents: "Text given to agents",
   organization: "Organization",
-  about: "About",
 };
 
-let lastVisited: SettingsSection = "organization";
+export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
+  general: "about version licence license updates reports",
+  appearance: "theme system light dark mode",
+  notifications: "alerts test",
+  shortcuts: "keyboard keys",
+  agents: "claude code effort instructions text given",
+  "open-in": "default editor finder terminal command",
+  scripts: "launch teardown trust port worktree",
+  secrets: "token key environment keychain",
+  organization:
+    "members invite join devices server sync connect disconnect export account",
+};
+
+const MOVED_SECTIONS: ReadonlyMap<string, SettingsSection> = new Map([
+  ["about", "general"],
+  ["reports", "general"],
+  ["claude-code", "agents"],
+  ["editor", "open-in"],
+]);
+
+let lastVisited: SettingsSection = "general";
 
 export function lastSettingsSection(): SettingsSection {
   return lastVisited;
@@ -49,4 +65,8 @@ export function settingsSectionAt(pathname: string): SettingsSection | null {
     SETTINGS_SECTIONS.find((section) => pathname === settingsPath(section)) ??
     null
   );
+}
+
+export function movedSettingsSection(name: string): SettingsSection | null {
+  return MOVED_SECTIONS.get(name) ?? null;
 }

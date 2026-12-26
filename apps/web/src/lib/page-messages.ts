@@ -121,7 +121,6 @@ export type PageCode =
   | "PROMPT.TOO_LONG"
   | "FILES.NOT_LOADED"
   | "AGENT_INSTRUCTION.NOT_LOADED"
-  | "AGENT_FILES.NOT_LOADED"
   | "SESSION_ADDITIONS.NOT_LOADED"
   | "COMMENT.RESOLVED"
   | "COMMENT.DELETED"
@@ -391,9 +390,6 @@ export const PAGE_MESSAGES = {
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },
   "AGENT_INSTRUCTION.NOT_LOADED": { text: "The text could not be loaded." },
-  "AGENT_FILES.NOT_LOADED": {
-    text: "The files of this repo could not be read.",
-  },
   "SESSION_ADDITIONS.NOT_LOADED": {
     text: "The additions could not be loaded.",
   },

@@ -1,7 +1,7 @@
 import { createLazyFileRoute } from "@tanstack/react-router";
 
-import { AgentInstructionContainer } from "~/features/settings/agent-instruction.container";
+import { AgentsContainer } from "~/features/settings/agents.container";
 
 export const Route = createLazyFileRoute("/settings/agents")({
-  component: AgentInstructionContainer,
+  component: AgentsContainer,
 });

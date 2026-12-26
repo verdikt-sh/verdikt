@@ -111,7 +111,7 @@ test("leaving Settings goes back to the Board or to the colleague's task it was 
       await openColleagueTask(page);
       const task = page.url();
       await pressWithCommand(app, ",");
-      await page.getByRole("link", { name: "About" }).click();
+      await page.getByRole("link", { name: "Agents" }).click();
       await page.getByRole("link", { name: "Back to app" }).click();
       await expect(page).toHaveURL(task);
       await expect(memberTask(page)).toBeVisible();

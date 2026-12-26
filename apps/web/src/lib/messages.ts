@@ -264,7 +264,7 @@ const EXCEPTION_MESSAGES = {
   },
   "OPEN_IN.COMMAND_FAILED": {
     text: "{name} stopped with an error",
-    detail: "Check its command in Settings › Default editor.",
+    detail: "Check its command in Settings › Open in.",
   },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {

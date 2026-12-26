@@ -140,7 +140,6 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Git → Worktree**: a worktree is named from the repo's branches, worktrees and user name, added, locked, removed and made again by git, and the **Left work** of a lane is kept by a git snapshot under a ref (ADR-0244), and so is the **Uncommitted copy** of an archived task (ADR-0255).
 - **File watcher → Worktree**: a task folder watch is a folder watch of `FileWatcherService` on the task folder, kept to the extensions its page reads (ADR-0070).
 - **Worktree → Repo**: the first name a repo's branches start with comes from `WorktreeService`, which owns the rule, and `RepoService.startRefOf` reads the start branch a task recorded from `WorktreeService.startOf` (ADR-0268).
-- **Open in → Repo**: an **Agent file** opens in the repo's root, in the default editor of the Open in list, through `OpenInService.openInEditor`.
 - **Repo → Task**: a new task reads the root and the name of its repo from `RepoService`, has it refuse a **Start branch** that is gone (ADR-0268), and once its worktree is made has `RepoService.fetchBase` fetch the repo's base ref in the background (ADR-0190).
 - **Worktree → Task**: a new task has its worktree made by `WorktreeService`, and the task list shows each worktree's state.
 - **Preference → Task**: the write identity a task's row is written under is asked of `PreferenceService.writeIdentity()`, which answers the organisation's identity while one is set, and the local identity, read or minted once, otherwise.
