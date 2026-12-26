@@ -39,5 +39,5 @@ The run ref that marks a variant already set aside whose worktree is not yet bac
 _Avoid_: reset flag, reset lock
 
 **Keep marker**:
-The run ref of what the worktree held before a keep wrote in it, from which a keep a quit cut starts over (ADR-0266).
+The run ref of what the worktree held before a keep wrote in it, from which a keep a quit cut starts over (ADR-0281).
 _Avoid_: keep backup, keep lock

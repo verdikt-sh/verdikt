@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0266 — A run goes on by itself after a variant kept just before a quit
+# 0281 — A run goes on by itself after a variant kept just before a quit
 
 A user who clicks Keep has answered the last thing the run waited for, and may close Verdikt at once. The app then stopped the keep midway and recorded it as a failure, or stopped the step after it before it had run, and turned the task off at the next start: a run with nothing left to ask never reached its end. And a script the user stopped with "Turn off" read "failed", though nothing in it had failed. It changes these sections, whose ADRs stay accepted for the rest:
 
