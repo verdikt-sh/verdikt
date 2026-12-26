@@ -344,18 +344,18 @@ test("the effort picked in Settings is the one New task proposes, and an effort 
   });
 });
 
-test("Notifications starts with every kind and the sound on, and keeps a switched-off kind", async () => {
+test("Notifications starts with every kind of a session and the sound on, and keeps a switched-off kind", async () => {
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await openApp(app);
     await openSettings(app, page, "general");
     const nav = page.getByRole("navigation", { name: "Settings" });
+    const flows = page.getByRole("switch", { name: "Flow failed or finished" });
 
     await nav.getByRole("link", { name: "Notifications" }).click();
     for (const name of [
-      "A session finished answering",
-      "A session needs you",
-      "A flow fails or finishes",
-      "Someone comments",
+      "Needs you",
+      "Finished answering",
+      "Flow failed or finished",
       "Play a sound",
     ]) {
       await expect(page.getByRole("switch", { name })).toBeChecked();
@@ -363,20 +363,51 @@ test("Notifications starts with every kind and the sound on, and keeps a switche
     await expect(
       page.getByRole("button", { name: "Send a test notification" }),
     ).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Comments" })).toHaveCount(0);
 
-    await page.getByRole("switch", { name: "Someone comments" }).click();
-    await expect(
-      page.getByRole("switch", { name: "Someone comments" }),
-    ).not.toBeChecked();
+    await flows.focus();
+    await page.keyboard.press("Space");
+    await expect(flows).not.toBeChecked();
     await page.getByRole("link", { name: "Back to app" }).click();
     await openSettings(app, page, "notifications");
 
-    await expect(
-      page.getByRole("switch", { name: "Someone comments" }),
-    ).not.toBeChecked();
-    await expect(
-      page.getByRole("switch", { name: "A session needs you" }),
-    ).toBeChecked();
+    await expect(flows).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: "Needs you" })).toBeChecked();
+    await expectNoAccessibilityViolations(page, { electron: true });
+  });
+});
+
+test("Secrets keeps a secret without ever showing its value, until it is deleted", async () => {
+  const value = "planted-secret-value-0001";
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await openApp(app);
+    await openSettings(app, page, "general");
+    await page
+      .getByRole("navigation", { name: "Settings" })
+      .getByRole("link", { name: "Secrets" })
+      .click();
+    const add = page.getByRole("button", { name: "Add a secret" });
+    await add.click();
+    await page.getByLabel("Name", { exact: true }).fill("DEPLOY_TOKEN");
+    await page.getByLabel("Value", { exact: true }).fill(value);
+    await page.getByRole("button", { name: /^Save/u }).click();
+
+    const kept = page
+      .getByRole("list", { name: /^Secrets kept on/u })
+      .getByRole("listitem");
+    await expect(kept).toHaveCount(1);
+    await expect(kept).toContainText("DEPLOY_TOKEN");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await page.content()).not.toContain(value);
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await page.getByRole("button", { name: "Delete DEPLOY_TOKEN" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Delete/u })
+      .click();
+    await expect(kept).toHaveCount(0);
+    await expect(add).toBeFocused();
   });
 });
 

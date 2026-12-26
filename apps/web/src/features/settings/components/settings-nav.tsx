@@ -62,6 +62,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
 type SettingsNavProps = {
   back: AppScreen;
   organization: string;
+  inOrganisation: boolean;
   platform?: string | null;
   onFind: (setting: Setting) => void;
 };
@@ -88,6 +89,7 @@ function BackToApp({ back }: { back: AppScreen }) {
 export function SettingsNav({
   back,
   organization,
+  inOrganisation,
   platform = hostPlatform,
   onFind,
 }: SettingsNavProps) {
@@ -104,7 +106,10 @@ export function SettingsNav({
         aria-label="Settings"
         className="flex min-h-0 flex-col overflow-y-auto px-2 pb-3"
       >
-        <SettingsSearch scope={{ platform, organization }} onFind={onFind}>
+        <SettingsSearch
+          scope={{ platform, organization, inOrganisation }}
+          onFind={onFind}
+        >
           {GROUPS.map((group) => (
             <div
               key={group.label}

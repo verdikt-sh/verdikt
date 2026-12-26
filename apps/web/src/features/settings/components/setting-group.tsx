@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { useFoundSetting } from "~/features/settings/hooks/use-found-setting";
@@ -7,7 +7,6 @@ import type { Setting } from "~/features/settings/lib/setting";
 type SettingGroupProps = {
   note?: ReactNode;
   action?: ReactNode;
-  titleRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 } & (
   | { setting: Setting; title?: undefined }

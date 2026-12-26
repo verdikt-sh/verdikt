@@ -45,6 +45,7 @@ function renderAt(path: string) {
       <SettingsNav
         back={{ to: "/", search: {} }}
         organization="Northwind"
+        inOrganisation
         onFind={onFind}
       />
     ),
