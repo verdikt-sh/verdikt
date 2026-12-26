@@ -318,7 +318,7 @@ test("a half-typed draft comes back after Settings, after a reload and after a r
 
       await addRepository(app, page, repo);
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
-        "Repository: platform",
+        "Repository: platform main",
       );
       await page.keyboard.press("ControlOrMeta+Enter");
       await expect(page).toHaveURL(TASK_URL);
@@ -349,11 +349,11 @@ test("the repository, the model and the permission mode chosen are the ones prop
       await openNewTask(app, page);
       await addRepository(app, page, platform);
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
-        "Repository: platform",
+        "Repository: platform main",
       );
       await addRepository(app, page, widget);
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
-        "Repository: widget",
+        "Repository: widget main",
       );
 
       await choose(page, "Repository", /^platform/u);
@@ -394,7 +394,7 @@ test("the repository, the model and the permission mode chosen are the ones prop
       await openNewTask(app, page);
 
       await expect(menuButton(page, "Repository")).toHaveAccessibleName(
-        "Repository: platform",
+        "Repository: platform main",
       );
       await expect(menuButton(page, "Model")).toHaveAccessibleName(
         "Model: Fable",

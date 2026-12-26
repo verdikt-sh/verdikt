@@ -5,7 +5,7 @@ import { ChoiceMenu } from "~/components/choice-menu";
 import { StartFromItem } from "~/features/new-task/components/start-from-item";
 import {
   type StartFrom,
-  useStartName,
+  useLoadedStartName,
 } from "~/features/new-task/hooks/use-start-branch";
 import {
   type Loaded,
@@ -39,7 +39,7 @@ export function RepositoryMenu({
   start = null,
   opened,
 }: RepositoryMenuProps) {
-  const startName = useStartName(start);
+  const startName = useLoadedStartName(start);
   return (
     <ChoiceMenu
       label="Repository"
