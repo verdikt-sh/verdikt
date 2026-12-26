@@ -128,11 +128,25 @@ describe("StoredTaskListService", () => {
     const saved: string[] = [];
     bed.events
       .pipe(ofType(TaskSavedEvent))
-      .subscribe(({ taskId }) => saved.push(taskId));
+      .subscribe(({ taskIds }) => saved.push(...taskIds));
 
     await moveToTheTop();
 
     expect(saved).toEqual([LOWEST]);
+  });
+
+  it("keeps off a task renamed while the tasks left on turn off, under its new title", async () => {
+    await Promise.all([
+      bed.commands.execute(
+        new RenameTaskCommand({ taskId: LOWEST, title: "My own name" }),
+      ),
+      tasks.turnOffLeftOn([HIGHEST, LOWEST, PICKED]),
+    ]);
+
+    await expect(tasks.turnedOnIds()).resolves.toEqual([]);
+    await expect(listed(LOWEST)).resolves.toMatchObject({
+      title: "My own name",
+    });
   });
 
   it("turns no session off when a task turns on", async () => {
