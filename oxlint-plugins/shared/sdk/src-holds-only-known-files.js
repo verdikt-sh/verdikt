@@ -11,6 +11,7 @@ const fixedFiles = new Set([
   "task-title.ts",
   "storage-alert-words.ts",
   "shortcuts.ts",
+  "keymap.ts",
   "flow-run-step.ts",
   "flow-local.ts",
   "flow-step.ts",
@@ -25,7 +26,7 @@ export const srcHoldsOnlyKnownFiles = {
     type: "problem",
     docs: {
       description:
-        "Restrict packages/sdk/src to contracts, index.ts, the Electron bridge and client, the exception codes, the terminal channel, the UUIDv7 minter, the task title rule, the words of a storage alert, the keyboard shortcuts, the steps and suspension of a flow run, the steps of a flow and how they changed, the paths inside a variant's folder, the generated list of themes, and their specs, with no subfolder.",
+        "Restrict packages/sdk/src to contracts, index.ts, the Electron bridge and client, the exception codes, the terminal channel, the UUIDv7 minter, the task title rule, the words of a storage alert, the keyboard shortcuts and the keymap the user makes of them, the steps and suspension of a flow run, the steps of a flow and how they changed, the paths inside a variant's folder, the generated list of themes, and their specs, with no subfolder.",
     },
     schema: [],
   },
@@ -43,7 +44,7 @@ function describeUnknownFile(place) {
     return `\`${[...place.folders, place.fileName].join("/")}\` sits in a subfolder of \`packages/sdk/src\`, which stays flat so the whole host contract reads at a glance. Move it to \`src/\` as a \`<module>.contract.ts\`, or out of the sdk if it is not part of the contract or the Electron client.`;
   }
   if (isKnownFile(place.fileName)) return null;
-  return `\`${place.fileName}\` is not a file \`packages/sdk/src\` accepts: only \`<module>.contract.ts\`, \`index.ts\`, \`electron-bridge.ts\`, \`electron-client.ts\`, \`exception-codes.ts\`, \`terminal-channel.ts\`, \`uuid-v7.ts\`, \`task-title.ts\`, \`storage-alert-words.ts\`, \`shortcuts.ts\`, \`flow-run-step.ts\`, \`flow-local.ts\`, \`flow-step.ts\`, \`variant-path.ts\`, \`themes.gen.ts\` and a \`*.spec.ts\` beside one of them, because everything here ships to the UI bundle. Fold it into one of those files or move it out of the sdk.`;
+  return `\`${place.fileName}\` is not a file \`packages/sdk/src\` accepts: only \`<module>.contract.ts\`, \`index.ts\`, \`electron-bridge.ts\`, \`electron-client.ts\`, \`exception-codes.ts\`, \`terminal-channel.ts\`, \`uuid-v7.ts\`, \`task-title.ts\`, \`storage-alert-words.ts\`, \`shortcuts.ts\`, \`keymap.ts\`, \`flow-run-step.ts\`, \`flow-local.ts\`, \`flow-step.ts\`, \`variant-path.ts\`, \`themes.gen.ts\` and a \`*.spec.ts\` beside one of them, because everything here ships to the UI bundle. Fold it into one of those files or move it out of the sdk.`;
 }
 
 function isKnownFile(fileName) {

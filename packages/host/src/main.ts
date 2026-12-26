@@ -39,6 +39,7 @@ import {
   HOST_PTY_CHANNEL,
   HOST_SECRET_ANSWER,
   HOST_SERVICE,
+  HOST_SHORTCUT_CHANGES,
   HOST_THEME,
   HOST_WAKE,
   type HostFatalReason,
@@ -316,13 +317,25 @@ async function main({
         logger.error("the theme could not be announced", { err: error });
       });
   };
+  const announceShortcuts = (): void => {
+    preferences
+      .get("shortcuts")
+      .then((changes) => {
+        channel.send({ type: HOST_SHORTCUT_CHANGES, changes });
+      })
+      .catch((error: unknown) => {
+        logger.error("the shortcuts could not be announced", { err: error });
+      });
+  };
   app
     .get(EventBus)
     .pipe(ofType(PreferenceChangedEvent))
     .subscribe((event) => {
       if (THEME_PREFERENCES.has(event.name)) announceTheme();
+      if (event.name === "shortcuts") announceShortcuts();
     });
   announceTheme();
+  announceShortcuts();
   const testAgents = process.env[HOST_ENV.testAgents];
   if (testAgents !== undefined && testAgents !== "") {
     const seam = await import("@repo/host/test-agents").catch(

@@ -1,8 +1,9 @@
 import type { Logger } from "@repo/logging/logger";
 import {
+  type Keymap,
+  keymapOf,
   type ProblemReportAsk,
-  type Shortcut,
-  SHORTCUTS,
+  shortcutPressed,
 } from "@repo/sdk/electron-bridge";
 import { app, Menu, type MenuItemConstructorOptions, shell } from "electron";
 
@@ -10,38 +11,44 @@ import { openExternally } from "./security.js";
 
 const HOMEPAGE = "https://github.com/verdikt-sh/verdikt";
 
-const MOVED_CLOSE_WINDOW: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: "Shift+Command+W",
-  linux: "Ctrl+Shift+Q",
+const COMMAND_W = {
+  key: "w",
+  code: "KeyW",
+  meta: true,
+  alt: false,
+  shift: false,
+  ctrl: false,
 };
 
-export function closeWindowAccelerator(
-  shortcuts: readonly Shortcut[],
-  platform: NodeJS.Platform = process.platform,
-): string | null {
-  const replaced = shortcuts.some(
-    (shortcut) => shortcut.acts && shortcut.replacesMenuRole === "close",
-  );
-  return replaced ? (MOVED_CLOSE_WINDOW[platform] ?? null) : null;
+export function closeWindowAccelerator(keymap: Keymap): string | null {
+  if (keymap.platform === "darwin") {
+    return shortcutPressed(COMMAND_W, keymap) === null
+      ? null
+      : "Shift+Command+W";
+  }
+  return keymap.platform === "linux" ? "Ctrl+Shift+Q" : null;
 }
 
-function closeItem(): MenuItemConstructorOptions {
-  const accelerator = closeWindowAccelerator(SHORTCUTS);
+function closeItem(keymap: Keymap): MenuItemConstructorOptions {
+  const accelerator = closeWindowAccelerator(keymap);
   return accelerator === null
     ? { role: "close" }
     : { role: "close", accelerator };
 }
 
-function fileMenu(isMac: boolean): MenuItemConstructorOptions {
-  if (!isMac) return { role: "fileMenu" };
-  return { label: "File", submenu: [closeItem()] };
+function fileMenu(keymap: Keymap): MenuItemConstructorOptions {
+  if (keymap.platform !== "darwin") return { role: "fileMenu" };
+  return { label: "File", submenu: [closeItem(keymap)] };
 }
 
-function windowMenu(isMac: boolean): MenuItemConstructorOptions {
-  if (isMac) return { role: "windowMenu" };
+function windowMenu(keymap: Keymap): MenuItemConstructorOptions {
+  if (keymap.platform === "darwin") return { role: "windowMenu" };
   return {
     label: "Window",
-    submenu: [{ role: "minimize" }, { ...closeItem(), label: "Close Window" }],
+    submenu: [
+      { role: "minimize" },
+      { ...closeItem(keymap), label: "Close Window" },
+    ],
   };
 }
 
@@ -70,14 +77,42 @@ function macAppMenu(onAsk: (ask: MenuAsk) => void): MenuItemConstructorOptions {
   };
 }
 
-export function buildAppMenu(
-  logger: Logger,
-  onAsk: (ask: MenuAsk) => void,
+export type AppMenuOptions = {
+  platform: NodeJS.Platform;
+  logger: Logger;
+  onAsk: (ask: MenuAsk) => void;
+};
+
+export class AppMenu {
+  private keymap: Keymap;
+  private installed = false;
+
+  public constructor(private readonly options: AppMenuOptions) {
+    this.keymap = keymapOf(options.platform, {});
+  }
+
+  public install(): void {
+    this.installed = true;
+    Menu.setApplicationMenu(buildAppMenu(this.keymap, this.options));
+  }
+
+  public follow(keymap: Keymap): void {
+    const before = closeWindowAccelerator(this.keymap);
+    this.keymap = keymap;
+    if (this.installed && closeWindowAccelerator(keymap) !== before) {
+      this.install();
+    }
+  }
+}
+
+function buildAppMenu(
+  keymap: Keymap,
+  { logger, onAsk }: Pick<AppMenuOptions, "logger" | "onAsk">,
 ): Menu {
-  const isMac = process.platform === "darwin";
+  const isMac = keymap.platform === "darwin";
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu(onAsk)] : []),
-    fileMenu(isMac),
+    fileMenu(keymap),
     { role: "editMenu" },
     {
       label: "View",
@@ -93,7 +128,7 @@ export function buildAppMenu(
         { role: "togglefullscreen" },
       ],
     },
-    windowMenu(isMac),
+    windowMenu(keymap),
     {
       role: "help",
       submenu: [

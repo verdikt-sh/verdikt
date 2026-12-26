@@ -36,6 +36,7 @@ export function toPreferences(
     reportPostsWithGh: preferences.reportPostsWithGh,
     reportAttachesActions: preferences.reportAttachesActions,
     currentOrganisation: preferences.currentOrganisation,
+    shortcuts: preferences.shortcuts,
   };
 }
 

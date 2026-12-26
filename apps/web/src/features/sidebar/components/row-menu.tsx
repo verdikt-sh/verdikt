@@ -1,6 +1,7 @@
 import { FolderInput } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import {
   ContextMenuItem,
@@ -17,7 +18,6 @@ import type { MoveRequest, MoveTarget } from "~/hooks/use-move-request";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 import { focusedElement } from "~/lib/focused-element";
-import { hostPlatform } from "~/lib/host";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
 import { shortcutText } from "~/lib/shortcut-keys";
@@ -95,6 +95,7 @@ export function RowMenu({
   onFlowEntry,
 }: RowMenuProps) {
   const renaming = useRef(false);
+  const keymap = useKeymap();
   const opener = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -175,9 +176,9 @@ export function RowMenu({
               >
                 <Icon aria-hidden="true" />
                 {action.label}
-                {action.shortcut === null || hostPlatform === null ? null : (
+                {action.shortcut === null ? null : (
                   <ContextMenuShortcut>
-                    {shortcutText(action.shortcut, hostPlatform)}
+                    {shortcutText(action.shortcut, keymap)}
                   </ContextMenuShortcut>
                 )}
               </ContextMenuItem>

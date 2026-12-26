@@ -1,6 +1,6 @@
 # Preference
 
-A preference is a value the app keeps for the whole app on this device, such as the mode and the two themes, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the notification toggles the notification module reads (each kind and the sound), how a problem report is written, posted and what it attaches, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery`, `SetPreferenceCommand` and `PickThemeCommand`, which writes a theme and the mode that shows it at once, serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
+A preference is a value the app keeps for the whole app on this device, such as the mode and the two themes, the first launch, the choices New task keeps (the last repo, the model, the permission mode and the fast mode), the default effort set in Settings, the notification toggles the notification module reads (each kind and the sound), how a problem report is written, posted and what it attaches, the **Shortcut changes**, the Open in list, which the `open-in` module writes through this one, the local identity, which this module mints on first need, or the organisation's identity the sync module sets while attached; tasks and comments are written under the **Write identity** these two give. The host keeps it; the page may remember a passed first launch to skip a read. `PreferenceService` reads one, or its default when the user never changed it, and writes one; `GetPreferencesQuery`, `SetPreferenceCommand` and `PickThemeCommand`, which writes a theme and the mode that shows it at once, serve the page, and `PreferenceChangedEvent` announces each write. Each preference is one row of a table only the host has (ADR-0025).
 
 ## Language
 
@@ -23,6 +23,14 @@ _Avoid_: day theme
 **Dark theme**:
 The preference that names the **Theme** the app wears in dark, Dark until the user picks another.
 _Avoid_: night theme
+
+**Shortcut changes**:
+The preference that holds, for each platform, the chords the user gave a shortcut in place of its defaults, or none for one they cleared. The **Keymap** is worked out from it.
+_Avoid_: key bindings, custom shortcuts
+
+**Keymap**:
+The chords of every shortcut as they stand now: the defaults, with the **Shortcut changes** applied.
+_Avoid_: hotkeys, key mapping
 
 **First launch**:
 The preference that records whether the user has passed the First launch screen on this device.

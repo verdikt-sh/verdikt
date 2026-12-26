@@ -1,49 +1,73 @@
+import { bindingsIn, keymapOf } from "@repo/sdk/electron-bridge";
 import { expect, it } from "vitest";
 
 import {
   actsWhereFocused,
+  chordsOf,
   pressesShortcut,
-  shortcutChords,
   shortcutKeys,
   shortcutText,
 } from "~/lib/shortcut-keys";
 
+const MACOS = keymapOf("darwin", {});
+const LINUX = keymapOf("linux", {});
+
+it("spells the chord the user gave a shortcut, and nothing for one they cleared", () => {
+  const chord = {
+    key: "ArrowUp",
+    code: "ArrowUp",
+    match: "code",
+    meta: true,
+    alt: true,
+    shift: false,
+    ctrl: false,
+  } as const;
+  const keymap = keymapOf("darwin", {
+    darwin: { "command-menu": [chord], find: [] },
+  });
+
+  expect(shortcutKeys("command-menu", keymap)).toEqual(["⌥", "⌘", "↑"]);
+  expect(shortcutText("command-menu", keymap)).toBe("⌥⌘↑");
+  expect(shortcutKeys("find", keymap)).toEqual([]);
+  expect(shortcutText("find", keymap)).toBe("");
+});
+
 it("spells a chord's modifiers in the mockup's order, then its key", () => {
-  expect(shortcutKeys("toggle-sidebar", "darwin")).toEqual(["⌘", "B"]);
-  expect(shortcutKeys("toggle-right-panel", "darwin")).toEqual(["⌥", "⌘", "B"]);
-  expect(shortcutKeys("open-in-finder", "darwin")).toEqual(["⇧", "⌘", "O"]);
+  expect(shortcutKeys("toggle-sidebar", MACOS)).toEqual(["⌘", "B"]);
+  expect(shortcutKeys("toggle-right-panel", MACOS)).toEqual(["⌥", "⌘", "B"]);
+  expect(shortcutKeys("open-in-finder", MACOS)).toEqual(["⇧", "⌘", "O"]);
 });
 
 it("names the keys that have no character", () => {
-  expect(shortcutKeys("show-file-full-page", "darwin")).toEqual([
-    "⇧",
-    "⌘",
-    "↵",
-  ]);
-  expect(shortcutKeys("close", "darwin")).toEqual(["Esc"]);
+  expect(shortcutKeys("show-file-full-page", MACOS)).toEqual(["⇧", "⌘", "↵"]);
+  expect(shortcutKeys("close", MACOS)).toEqual(["Esc"]);
 });
 
 it("spells a run of chords as the range from its first key to its last", () => {
-  expect(shortcutKeys("go-to-task", "darwin")).toEqual(["⌘", "1–9"]);
-  expect(shortcutKeys("settings", "darwin")).toEqual(["⌘", ","]);
+  expect(shortcutKeys("go-to-task", MACOS)).toEqual(["⌘", "1–9"]);
+  expect(shortcutKeys("settings", MACOS)).toEqual(["⌘", ","]);
 });
 
 it("spells each chord of a shortcut that has several, and the first as its hint", () => {
-  expect(shortcutChords("open-file", "darwin")).toEqual([
+  expect(chordsOf(bindingsIn(MACOS, "open-file"), "darwin")).toEqual([
     ["⌘", "T"],
     ["⌘", "P"],
   ]);
-  expect(shortcutKeys("open-file", "darwin")).toEqual(["⌘", "T"]);
-  expect(shortcutChords("previous-tab", "darwin")).toEqual([
+  expect(shortcutKeys("open-file", MACOS)).toEqual(["⌘", "T"]);
+  expect(chordsOf(bindingsIn(MACOS, "previous-tab"), "darwin")).toEqual([
     ["⌃", "⇧", "Tab"],
     ["⇧", "⌘", "["],
   ]);
-  expect(shortcutChords("go-to-tab", "darwin")).toEqual([["⌃", "1–9"]]);
-  expect(shortcutChords("next-tab", "linux")).toEqual([["Ctrl", "Tab"]]);
+  expect(chordsOf(bindingsIn(MACOS, "go-to-tab"), "darwin")).toEqual([
+    ["⌃", "1–9"],
+  ]);
+  expect(chordsOf(bindingsIn(LINUX, "next-tab"), "linux")).toEqual([
+    ["Ctrl", "Tab"],
+  ]);
 });
 
 it("shows no key on a platform the registry declares no chord for", () => {
-  expect(shortcutKeys("toggle-sidebar", "win32")).toEqual([]);
+  expect(shortcutKeys("toggle-sidebar", keymapOf("win32", {}))).toEqual([]);
 });
 
 function keydown(init: KeyboardEventInit): KeyboardEvent {
@@ -102,23 +126,23 @@ it("tells a key that acts only where the focus is from a chord the whole app ans
 });
 
 it("spells a chord in words on Linux, Ctrl before Alt before Shift", () => {
-  expect(shortcutKeys("command-menu", "linux")).toEqual(["Ctrl", "Shift", "K"]);
-  expect(shortcutKeys("toggle-right-panel", "linux")).toEqual([
+  expect(shortcutKeys("command-menu", LINUX)).toEqual(["Ctrl", "Shift", "K"]);
+  expect(shortcutKeys("toggle-right-panel", LINUX)).toEqual([
     "Ctrl",
     "Alt",
     "B",
   ]);
-  expect(shortcutKeys("show-file-full-page", "linux")).toEqual([
+  expect(shortcutKeys("show-file-full-page", LINUX)).toEqual([
     "Ctrl",
     "Shift",
     "Enter",
   ]);
-  expect(shortcutKeys("go-to-task", "linux")).toEqual(["Ctrl", "1–9"]);
+  expect(shortcutKeys("go-to-task", LINUX)).toEqual(["Ctrl", "1–9"]);
 });
 
 it("joins a chord's keys with + on Linux and with nothing on macOS", () => {
-  expect(shortcutText("open-in-finder", "linux")).toBe("Ctrl+Alt+O");
-  expect(shortcutText("open-in-finder", "darwin")).toBe("⇧⌘O");
+  expect(shortcutText("open-in-finder", LINUX)).toBe("Ctrl+Alt+O");
+  expect(shortcutText("open-in-finder", MACOS)).toBe("⇧⌘O");
 });
 
 it("recognises Ctrl+Shift+K as the command menu on Linux, and not Ctrl+K, which the terminal needs", () => {
