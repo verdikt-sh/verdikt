@@ -69,16 +69,14 @@ function NoScript({ start, empty, onWrite }: Writing & { start: StartFrom }) {
   );
 }
 
-function ScriptButton({
+function AddScript({
   start,
-  found,
   empty,
   onWrite,
   field,
   reread,
 }: Writing & {
   start: StartFrom;
-  found: boolean;
   reread: () => void;
   field: LaunchScriptRowProps["field"];
 }) {
@@ -98,14 +96,8 @@ function ScriptButton({
         <ChoiceButton
           type="button"
           label={LABEL}
-          icon={
-            found ? (
-              <SquareTerminal aria-hidden="true" />
-            ) : (
-              <Plus aria-hidden="true" />
-            )
-          }
-          name={found ? "launch.sh" : "Add one"}
+          icon={<Plus aria-hidden="true" />}
+          name="Add one"
           detail={null}
         />
       </PopoverTrigger>
@@ -122,21 +114,15 @@ function ScriptButton({
         }}
       >
         <p className="font-mono text-item">.verdikt/launch.sh</p>
-        {found ? (
-          <p className="text-note-muted">
-            Runs once in each new worktree, before Claude starts.
-          </p>
-        ) : (
-          <NoScript
-            start={start}
-            empty={empty}
-            onWrite={(prompt) => {
-              wrote.current = true;
-              setOpen(false);
-              onWrite(prompt);
-            }}
-          />
-        )}
+        <NoScript
+          start={start}
+          empty={empty}
+          onWrite={(prompt) => {
+            wrote.current = true;
+            setOpen(false);
+            onWrite(prompt);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -176,8 +162,17 @@ export function LaunchScriptRow({
   return (
     <SettingRow label={LABEL}>
       {failed && <NotRead onRetry={reread} />}
-      {start !== null && found !== null && (
-        <ScriptButton start={start} found={found} reread={reread} {...rest} />
+      {found === true && (
+        <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+          <SquareTerminal
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-muted-foreground"
+          />
+          launch.sh
+        </span>
+      )}
+      {start !== null && found === false && (
+        <AddScript start={start} reread={reread} {...rest} />
       )}
     </SettingRow>
   );

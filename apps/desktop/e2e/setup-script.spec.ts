@@ -75,6 +75,10 @@ function setupScript(page: Page): Locator {
   return menuButton(page, "Setup script");
 }
 
+function foundScript(page: Page): Locator {
+  return page.getByText("launch.sh", { exact: true });
+}
+
 function about(page: Page): Locator {
   return page.getByRole("dialog", { name: "Setup script" });
 }
@@ -87,20 +91,14 @@ test("Setup script follows the branch the task starts from, whatever the checkou
     await expect(setupScript(page)).toHaveText("Add one");
 
     await startFrom(page, PREPARED);
-    await expect(setupScript(page)).toHaveText("launch.sh");
-    await setupScript(page).click();
-    await expect(about(page)).toHaveText(
-      ".verdikt/launch.shRuns once in each new worktree, before Claude starts.",
-    );
+    await expect(foundScript(page)).toBeVisible();
+    await expect(setupScript(page)).toHaveCount(0);
     await scanBothThemes(page);
-    await page.keyboard.press("Escape");
-    await expect(about(page)).toHaveCount(0);
-    await expect(prompt(page)).toBeVisible();
 
     await startFrom(page, "origin/main");
     await expect(setupScript(page)).toHaveText("Add one");
     git(root, "push", "--quiet", "origin", "prepared:main");
-    await expect(setupScript(page)).toHaveText("launch.sh");
+    await expect(foundScript(page)).toBeVisible();
   });
 });
 

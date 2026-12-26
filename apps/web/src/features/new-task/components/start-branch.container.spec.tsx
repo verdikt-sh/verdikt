@@ -516,6 +516,10 @@ function setupScript(name: string): Promise<HTMLElement> {
   return screen.findByRole("button", { name: `Setup script: ${name}` });
 }
 
+function foundScript(): Promise<HTMLElement> {
+  return screen.findByText("launch.sh");
+}
+
 async function openNoFlow() {
   openNewTask(`/new-task?flow=${NO_FLOW}`);
   const user = userEvent.setup();
@@ -550,7 +554,7 @@ describe("the setup script of a session without a flow", () => {
 
     answer.resolve({ found: true });
 
-    expect(await setupScript("launch.sh")).toBeVisible();
+    expect(await foundScript()).toBeVisible();
   });
 
   it("learns as it opens of a script committed since it was read", async () => {
@@ -560,24 +564,18 @@ describe("the setup script of a session without a flow", () => {
 
     await user.click(button);
 
-    expect(
-      await screen.findByText(
-        "Runs once in each new worktree, before Claude starts.",
-      ),
-    ).toBeVisible();
+    expect(await foundScript()).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("says when launch.sh runs", async () => {
+  it("names launch.sh with nothing to open", async () => {
     host.findLaunchScript.mockResolvedValue({ found: true });
-    const user = await openNoFlow();
+    await openNoFlow();
 
-    await user.click(await setupScript("launch.sh"));
-
-    const about = await screen.findByRole("dialog", { name: "Setup script" });
-    expect(about).toHaveTextContent(
-      ".verdikt/launch.shRuns once in each new worktree, before Claude starts.",
-    );
-    expect(within(about).queryByRole("button")).not.toBeInTheDocument();
+    expect(await foundScript()).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /^Setup script/u }),
+    ).not.toBeInTheDocument();
   });
 
   it("fills the prompt for Claude to write the script, launches nothing, and gives the prompt the focus", async () => {
@@ -670,7 +668,7 @@ describe("the setup script of a session without a flow", () => {
       flows: [{ ...summary("ship"), onCheckout: true }],
     });
     const user = await openNoFlow();
-    await setupScript("launch.sh");
+    await foundScript();
 
     await user.type(promptField(), "/ship the login");
 
@@ -692,6 +690,6 @@ describe("the setup script of a session without a flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await setupScript("launch.sh")).toBeVisible();
+    expect(await foundScript()).toBeVisible();
   });
 });
