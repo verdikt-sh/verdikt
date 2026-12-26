@@ -130,7 +130,7 @@ it("lists the secrets this Mac keeps by name, with where they are used, and the 
   ).toBeInTheDocument();
 });
 
-it("says what to add when this Mac keeps no secret, and when the shell has none", async () => {
+it("says what to add when this Mac keeps no secret, and leaves the shell out when it has none", async () => {
   host.list.mockResolvedValue({ ...KEPT, kept: [], shell: [] });
   openSecrets();
 
@@ -140,8 +140,10 @@ it("says what to add when this Mac keeps no secret, and when the shell has none"
     ),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("No secret a flow names is set in your shell."),
-  ).toBeInTheDocument();
+    screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent),
+  ).toEqual(["On this Mac"]);
   expect(
     screen.getByRole("button", { name: "Add a secret" }),
   ).toBeInTheDocument();
@@ -163,6 +165,26 @@ it("says the secrets could not be loaded, and loads them on Try again", async ()
   expect(
     screen.queryByText("Your secrets could not be loaded."),
   ).not.toBeInTheDocument();
+});
+
+it("moves the focus to the page's title after Try again when no secret can be added and the shell has none", async () => {
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockResolvedValue({ ...NO_KEYRING, shell: [] });
+  openSecrets();
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  await vi.waitFor(() => {
+    expect(tryAgain).not.toBeInTheDocument();
+  });
+  expect(
+    screen.queryByRole("button", { name: "Add a secret" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Secrets" }),
+  ).toHaveFocus();
 });
 
 it("adds a secret for every flow, and closes once it is kept", async () => {

@@ -63,10 +63,10 @@ export function SecretsContainer() {
   const [deleting, setDeleting] = useState<Deleting | null>(null);
   const tryAgain = useRef<HTMLButtonElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const shellTitle = useRef<HTMLHeadingElement>(null);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
   const followFocus = useFocusAfterRead(
     Math.max(secrets.dataUpdatedAt, secrets.errorUpdatedAt),
-    [tryAgain, addButton, shellTitle],
+    [tryAgain, addButton, pageTitle],
   );
   const readAgain = (): void => {
     if (secrets.isFetching) {
@@ -84,6 +84,7 @@ export function SecretsContainer() {
     <Page>
       <PageHeader
         title="Secrets"
+        titleRef={pageTitle}
         description="Handed to the scripts of your flows that name them. Agents never get one."
       />
       {secrets.isPending && !readFailed && <LoadingIndicator />}
@@ -146,10 +147,9 @@ export function SecretsContainer() {
           />
         </SettingGroup>
       )}
-      {list !== undefined && (
+      {list !== undefined && list.shell.length > 0 && (
         <SettingGroup
           title="From your shell"
-          titleRef={shellTitle}
           note="read, not kept. Agents see these"
         >
           <ShellSecretRows secrets={list.shell} />

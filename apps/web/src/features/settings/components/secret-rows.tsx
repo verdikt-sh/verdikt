@@ -104,11 +104,6 @@ export function KeptSecretRows({
 }
 
 export function ShellSecretRows({ secrets }: { secrets: ShellSecret[] }) {
-  if (secrets.length === 0) {
-    return (
-      <SettingNote>No secret a flow names is set in your shell.</SettingNote>
-    );
-  }
   return (
     <ul
       aria-label="Secrets from your shell"
