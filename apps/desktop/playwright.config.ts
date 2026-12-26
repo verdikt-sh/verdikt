@@ -53,4 +53,5 @@ export default defineConfig({
   ],
   reporter: [["list"]],
   outputDir: `test-results/${process.env.VERDIKT_E2E_RUN}`,
+  preserveOutput: "failures-only",
 });

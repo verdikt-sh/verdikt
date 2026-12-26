@@ -21,6 +21,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   outputDir: `test-results/${process.env.VERDIKT_E2E_RUN}`,
+  preserveOutput: "failures-only",
   projects: [
     {
       name: "chromium",
