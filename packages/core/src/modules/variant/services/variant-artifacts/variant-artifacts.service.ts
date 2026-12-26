@@ -7,9 +7,11 @@ import {
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import {
+  SET_ASIDE_FOLDERS,
   VariantPlaceDomainService,
   type VariantStepPlace,
 } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { VariantDocumentsService } from "@repo/core/modules/variant/services/variant-documents/variant-documents.service";
 
 export interface VariantArtifactFile {
   name: string;
@@ -35,6 +37,7 @@ export class VariantArtifactsService {
 
   public constructor(
     private readonly places: VariantPlaceDomainService,
+    private readonly documents: VariantDocumentsService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
     logging: LoggingService,
   ) {
@@ -72,12 +75,21 @@ export class VariantArtifactsService {
     step: VariantStepPlace,
     slug: string,
   ): Promise<VariantArtifactFile[]> {
+    return [
+      ...(await this.writtenBy(step, slug)),
+      ...(await this.changedDocumentsOf(step, slug)),
+    ];
+  }
+
+  public async writtenBy(
+    step: VariantStepPlace,
+    slug: string,
+  ): Promise<VariantArtifactFile[]> {
     const folder = this.places.folderOf(step, slug);
-    const written = (await this.disk.files(folder)).map((name) => ({
+    return (await this.disk.files(folder, SET_ASIDE_FOLDERS)).map((name) => ({
       name,
       path: `${folder}/${name}`,
     }));
-    return [...written, ...(await this.changedDocumentsOf(step, slug))];
   }
 
   public async changedDocumentsOf(
@@ -85,14 +97,9 @@ export class VariantArtifactsService {
     slug: string,
   ): Promise<VariantArtifactFile[]> {
     const documents = this.places.documentsOf(this.places.folderOf(step, slug));
-    const start = this.places.documentsOf(this.places.startFolder(step));
-    const changed: VariantArtifactFile[] = [];
-    for (const name of await this.disk.files(documents)) {
-      const path = `${documents}/${name}`;
-      if (!(await this.disk.sameFile({ from: path, to: `${start}/${name}` }))) {
-        changed.push({ name, path });
-      }
-    }
-    return changed;
+    return (await this.documents.sinceStart(step, documents)).map((name) => ({
+      name,
+      path: `${documents}/${name}`,
+    }));
   }
 }

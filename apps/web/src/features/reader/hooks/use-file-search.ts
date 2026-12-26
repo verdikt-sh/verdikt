@@ -3,7 +3,6 @@ import { useDeferredValue, useState } from "react";
 
 import type { FileIconKind } from "~/components/ui/document-thumbnail";
 import { useSearchedWorktreeFiles } from "~/features/reader/api/file.queries";
-import { iconKindOf } from "~/features/reader/lib/file-path";
 import {
   createFileSearch,
   type FileSearch,
@@ -11,6 +10,7 @@ import {
 } from "~/features/reader/lib/fuzzy-match";
 import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
+import { iconKindOf } from "~/lib/icon-kind";
 import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 
 export type TaskFile = {

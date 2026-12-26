@@ -1,10 +1,6 @@
 import { expect, it } from "vitest";
 
-import {
-  fileName,
-  iconKindOf,
-  shownPathOf,
-} from "~/features/reader/lib/file-path";
+import { fileName, shownPathOf } from "~/features/reader/lib/file-path";
 
 it("names a file by the last part of its path", () => {
   expect(fileName("src/api/router.ts")).toBe("router.ts");
@@ -21,13 +17,4 @@ it("shows a worktree file by its path in the worktree, and a task document by it
   );
   expect(shownPathOf("plan.md")).toBe("plan.md");
   expect(shownPathOf(".verdikt/tasks/plan.md")).toBe(".verdikt/tasks/plan.md");
-});
-
-it("draws a file by the kind its extension names", () => {
-  expect(iconKindOf("docs/plan.md")).toBe("markdown");
-  expect(iconKindOf("NOTES.Markdown")).toBe("markdown");
-  expect(iconKindOf("report.html")).toBe("html");
-  expect(iconKindOf("old/report.HTM")).toBe("html");
-  expect(iconKindOf("src/api/router.ts")).toBe("text");
-  expect(iconKindOf("Makefile")).toBe("text");
 });

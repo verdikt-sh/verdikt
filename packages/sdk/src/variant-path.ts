@@ -4,7 +4,7 @@ export const VARIANT_START_FOLDER = "start";
 
 const RUNS = `${VARIANT_RUNS_FOLDER}/`;
 
-interface VariantStepDir {
+export interface VariantStepDir {
   key: string;
   folder: string;
 }
@@ -16,10 +16,6 @@ export interface VariantDir extends VariantStepDir {
 export interface VariantPath extends VariantDir {
   step: string;
   file: string | null;
-}
-
-export interface VariantFilePath extends VariantDir {
-  file: string;
 }
 
 export function variantStepDirOf({ key, folder }: VariantStepDir): string {
@@ -76,12 +72,12 @@ export function variantDirIn(dir: string): VariantDir | null {
     : null;
 }
 
-export function variantFileIn(path: string): VariantFilePath | null {
-  const place = variantPathOf(path);
-  const file = place?.file ?? null;
-  return place === null || file === null
-    ? null
-    : { key: place.key, folder: place.folder, slug: place.slug, file };
+export function variantStepIn(step: string): VariantStepDir | null {
+  if (!step.startsWith(RUNS)) return null;
+  const [key = "", folder = "", ...rest] = step.slice(RUNS.length).split("/");
+  return rest.length === 0 && isPathSegment(key) && isPathSegment(folder)
+    ? { key, folder }
+    : null;
 }
 
 export function isVariantDir(path: string): boolean {

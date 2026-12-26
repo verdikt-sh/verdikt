@@ -1,4 +1,5 @@
 import type { DocumentKind } from "@repo/sdk";
+import { variantPathOf } from "@repo/sdk/variant-path";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useCommentThreads, useUnreadThreadIds } from "~/api/comment.queries";
@@ -40,7 +41,6 @@ import {
   NotLoaded,
   useMissingAtFirstRead,
 } from "~/features/reader/components/panel/tab-reader-states";
-import { VariantCompare } from "~/features/reader/components/variant/variant-compare";
 import { VariantSelect } from "~/features/reader/components/variant/variant-select";
 
 import "~/features/reader/components/find/find.css";
@@ -50,17 +50,12 @@ import type { PanelActions } from "~/features/reader/hooks/use-panel-actions";
 import type { ShownPlace } from "~/features/reader/hooks/use-panel-state";
 import { useReaderCopy } from "~/features/reader/hooks/use-reader-copy";
 import { useSelectionBubble } from "~/features/reader/hooks/use-selection-bubble";
-import {
-  fileName,
-  iconKindOf,
-  shownPathOf,
-} from "~/features/reader/lib/file-path";
+import { fileName, shownPathOf } from "~/features/reader/lib/file-path";
 import type {
   ReaderDocument,
   ReaderLinks,
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
-import { comparedOf } from "~/features/reader/lib/variant-path";
 import { useCloseWithin } from "~/hooks/use-close";
 import {
   useCommentDraft,
@@ -73,18 +68,13 @@ import { useShortcut } from "~/hooks/use-shortcut";
 import { formatAge } from "~/lib/age";
 import type { AnchoredThread } from "~/lib/comment-anchor";
 import { outdatedThreads } from "~/lib/comment-threads";
+import { iconKindOf } from "~/lib/icon-kind";
 import { readerKeyOf } from "~/lib/task-panels";
 import { terminalHasFocus } from "~/lib/terminal-focus";
 
 export type TabReaderActions = Pick<
   PanelActions,
-  | "leaveOut"
-  | "switchView"
-  | "followAnchor"
-  | "setView"
-  | "clearLines"
-  | "swap"
-  | "compare"
+  "leaveOut" | "switchView" | "followAnchor" | "setView" | "clearLines" | "swap"
 >;
 
 type TabReaderProps = {
@@ -280,6 +270,7 @@ export function TabReader({
     slot !== null && slot !== undefined && iconKindOf(path) === "markdown";
   const documentKind = useDocumentKindOf({ taskId, path }, source);
   const name = fileName(path);
+  const ofVariant = variantPathOf(path) !== null;
   const notShared =
     source.kind === "task" ? (
       <NotSharedBanner taskId={taskId} name={name} />
@@ -318,6 +309,7 @@ export function TabReader({
           kind="text"
           more={more}
           age={age}
+          givesWay={ofVariant}
           view={place.view}
           lines={null}
           onViewChange={actions.setView}
@@ -362,7 +354,6 @@ export function TabReader({
     fingerprint: read.fingerprint,
   };
   const commented = commenting && read.kind === "markdown";
-  const compared = comparedOf(path, place.compare);
   const body: BodyProps = {
     document,
     kind: read.kind,
@@ -394,14 +385,9 @@ export function TabReader({
           onViewChange={actions.setView}
           onClearLines={actions.clearLines}
           find={<FindButton pressed={bar.open} onToggle={bar.toggle} />}
+          givesWay={ofVariant}
           variant={
-            <VariantSelect
-              taskId={taskId}
-              path={path}
-              compare={compared}
-              onSwap={actions.swap}
-              onCompare={actions.compare}
-            />
+            <VariantSelect taskId={taskId} path={path} onSwap={actions.swap} />
           }
           comments={
             commented ? (
@@ -430,16 +416,7 @@ export function TabReader({
               onClose={closeFind}
             />
           )}
-          {compared !== null ? (
-            <VariantCompare
-              taskId={taskId}
-              path={path}
-              other={compared}
-              onStop={() => {
-                actions.compare(null);
-              }}
-            />
-          ) : commented ? (
+          {commented ? (
             <CommentedBody
               taskId={taskId}
               owner={source.kind === "member" ? "member" : "me"}

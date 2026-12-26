@@ -1,16 +1,15 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toGetVariantStepQuery,
+  toGetVariantFileDiffQuery,
+  toVariantStep,
   toChooseVersionCommand,
   toVersionChoice,
-  toGetVariantChangesQuery,
-  toGetVariantCompareQuery,
-  toGetVariantFileDiffQuery,
   toGetLeftConflictQuery,
   toLeftConflict,
   toMergePutBack,
   toPutBackMergeCommand,
-  toVariantChanges,
   toVariantDiff,
 } from "@repo/host/rpc/mappers/variant.mapper";
 import { hostContract } from "@repo/sdk";
@@ -18,19 +17,12 @@ import { hostContract } from "@repo/sdk";
 const os = implement(hostContract).$context<HostContext>();
 
 export const variantRouter = {
-  changes: os.variant.changes.handler(async ({ context, input }) =>
-    toVariantChanges(
-      await context.queryBus.execute(toGetVariantChangesQuery(input)),
-    ),
+  step: os.variant.step.handler(async ({ context, input }) =>
+    toVariantStep(await context.queryBus.execute(toGetVariantStepQuery(input))),
   ),
   fileDiff: os.variant.fileDiff.handler(async ({ context, input }) =>
     toVariantDiff(
       await context.queryBus.execute(toGetVariantFileDiffQuery(input)),
-    ),
-  ),
-  compare: os.variant.compare.handler(async ({ context, input }) =>
-    toVariantDiff(
-      await context.queryBus.execute(toGetVariantCompareQuery(input)),
     ),
   ),
   leftConflict: os.variant.leftConflict.handler(async ({ context, input }) =>

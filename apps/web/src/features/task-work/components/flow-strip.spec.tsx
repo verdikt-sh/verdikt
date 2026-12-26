@@ -1571,7 +1571,7 @@ it("lists the variants of a choose: step in the judge's order, the suggested one
   ]);
   expect(rows[0]).toBeChecked();
   expect(card).toHaveTextContent("#1 careful");
-  expect(card).toHaveTextContent("Session · Claude · 12m");
+  expect(card).toHaveTextContent("Claude · 12m");
   expect(card).toHaveTextContent("suggested");
   expect(card).toHaveTextContent("0.82");
   expect(card).toHaveTextContent("Smallest diff");
@@ -1607,36 +1607,6 @@ it("says that keeping a variant played from the same start applies it, and what 
   );
 });
 
-it("opens the changes of a variant played from the same start in a reader tab, without leaving the choice", async () => {
-  const dir = ".verdikt/runs/ship-1/pick/careful";
-  host.runStep.mockResolvedValue({
-    run: choiceRun({
-      ...CHOICE,
-      variantStep: true,
-      variants: [{ ...CHOICE.variants[0], dir }, CHOICE.variants[1]],
-    }),
-    seq: 1,
-    taskId: TASK_ID,
-  });
-  const { router } = renderStrip({ kind: "step", runId: "run-1", seq: 1 });
-
-  const card = await screen.findByRole("group", { name: "Choose a variant" });
-  expect(
-    within(card).queryByRole("button", { name: "Changes of fast" }),
-  ).not.toBeInTheDocument();
-  fireEvent.click(
-    within(card).getByRole("button", { name: "Changes of careful" }),
-  );
-
-  await vi.waitFor(() => {
-    expect(router.state.location.search).toMatchObject({
-      tabs: [`${dir}/`],
-    });
-  });
-  expect(card).toBeInTheDocument();
-  expect(within(card).getByRole("radio", { name: "careful" })).toBeChecked();
-});
-
 it("names the agent that played each skill variant of a choose: step, and none for a script variant", async () => {
   const [careful, fast] = CHOICE.variants;
   host.runStep.mockResolvedValue({
@@ -1653,7 +1623,7 @@ it("names the agent that played each skill variant of a choose: step, and none f
   renderStrip({ kind: "step", runId: "run-1", seq: 1 });
 
   const card = await screen.findByRole("group", { name: "Choose a variant" });
-  expect(card).toHaveTextContent("Session · Codex · 12m");
+  expect(card).toHaveTextContent("Codex · 12m");
   expect(card).toHaveTextContent("Script · 3m");
 });
 

@@ -17,6 +17,11 @@ const LINE_HEIGHT = 20;
 
 const HUNK_CONTEXT = 3;
 
+const TAB_SIZE = 8;
+
+const WIDE =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]|\p{Extended_Pictographic}/u;
+
 const MARKERS = {
   same: " ",
   added: "+",
@@ -34,21 +39,21 @@ type DiffLook = {
 
 const DIFF_LOOKS = {
   same: {
-    row: "flex h-full font-mono text-command whitespace-pre",
+    row: "flex h-full w-max min-w-(--line-width) font-mono text-command whitespace-pre",
     backdrop: null,
     gutter: "relative px-3 text-detail-muted tabular-nums",
     marker: "flex size-3.5 shrink-0 items-center",
     text: "flex items-center text-code-foreground",
   },
   added: {
-    row: "flex h-full bg-diff-added font-mono text-command whitespace-pre",
+    row: "flex h-full w-max min-w-(--line-width) bg-diff-added font-mono text-command whitespace-pre",
     backdrop: "absolute inset-0 bg-diff-added",
     gutter: "relative px-3 text-detail text-diff-added-foreground tabular-nums",
     marker: "flex size-3.5 shrink-0 items-center text-diff-added-foreground",
     text: "flex items-center text-code-foreground",
   },
   removed: {
-    row: "flex h-full bg-diff-removed font-mono text-command whitespace-pre",
+    row: "flex h-full w-max min-w-(--line-width) bg-diff-removed font-mono text-command whitespace-pre",
     backdrop: "absolute inset-0 bg-diff-removed",
     gutter:
       "relative px-3 text-detail text-diff-removed-foreground tabular-nums",
@@ -56,7 +61,7 @@ const DIFF_LOOKS = {
     text: "flex items-center text-code-foreground",
   },
   hunk: {
-    row: "flex h-full font-mono text-command whitespace-pre",
+    row: "flex h-full w-max min-w-(--line-width) font-mono text-command whitespace-pre",
     backdrop: null,
     gutter: "relative px-3 text-detail-muted tabular-nums",
     marker: "hidden",
@@ -137,6 +142,23 @@ function diffLinesOf(diff: ScriptDiff, hunks: boolean): ScriptLine[] {
   ]);
 }
 
+function columnsOf(text: string): number {
+  let columns = 0;
+  for (const character of text) {
+    if (character === "\t") columns += TAB_SIZE - (columns % TAB_SIZE);
+    else columns += WIDE.test(character) ? 2 : 1;
+  }
+  return columns;
+}
+
+function lineWidthOf(lines: readonly ScriptLine[]): string {
+  const columns = lines.reduce(
+    (most, line) => Math.max(most, line.gutter.length + columnsOf(line.text)),
+    0,
+  );
+  return `max(100%, calc(${String(columns)}ch + 3rem))`;
+}
+
 function rowKey(line: ScriptLine): string {
   return line.key;
 }
@@ -183,26 +205,31 @@ export function ScriptLines({
   diff?: ScriptDiff | null;
   hunks?: boolean;
 }) {
-  return diff === null ? (
-    <VirtualList
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-      className="min-h-0 overflow-auto py-2.5"
-      rows={linesOf(content)}
-      rowKey={rowKey}
-      rowHeight={rowHeight}
-      keepMounted={[]}
-      keepVisible={null}
-      renderRow={renderLine}
-    />
-  ) : (
+  if (diff === null) {
+    return (
+      <VirtualList
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        className="min-h-0 overflow-auto py-2.5"
+        rows={linesOf(content)}
+        rowKey={rowKey}
+        rowHeight={rowHeight}
+        keepMounted={[]}
+        keepVisible={null}
+        renderRow={renderLine}
+      />
+    );
+  }
+  const lines = diffLinesOf(diff, hunks);
+  return (
     <VirtualList
       role="region"
       aria-label={`Changes to ${label}`}
       tabIndex={0}
       className="min-h-0 overflow-auto py-1.5"
-      rows={diffLinesOf(diff, hunks)}
+      style={{ "--line-width": lineWidthOf(lines) }}
+      rows={lines}
       rowKey={rowKey}
       rowHeight={rowHeight}
       keepMounted={[]}
