@@ -103,7 +103,8 @@ export class ProcessScanService {
     } catch (error) {
       this.logger.warn("process scan failed", { err: error });
       for (const record of records()) {
-        if (record.reaping === null) {
+        const isExitHandled = !record.rootExited || record.adoptedAt !== null;
+        if (record.reaping === null && isExitHandled) {
           record.groups = record.rootExited ? [] : [record.tree.root.pid];
         }
       }

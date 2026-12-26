@@ -12,10 +12,6 @@ export const AGENT_SETTINGS = settingsOf("agents", {
     title: "Every session",
     words: "instructions system prompt text",
   },
-  "project-files": {
-    title: "From the project",
-    words: "AGENTS.md CLAUDE.md repository files instructions",
-  },
 });
 
 export const ADDITION_SETTINGS: Record<SessionAdditionKind, Setting> =

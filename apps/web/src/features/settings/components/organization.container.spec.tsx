@@ -19,6 +19,7 @@ const CONNECTION = {
   },
   account: { email: "alex@northwind.dev", role: "member", name: null },
   link: "reachable",
+  copiesConversations: true,
 };
 
 const NAMED = {

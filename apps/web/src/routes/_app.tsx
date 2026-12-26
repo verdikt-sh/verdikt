@@ -7,6 +7,7 @@ import {
 
 import { ArchiveConfirmContainer } from "~/features/archive/archive-confirm.container";
 import { DocumentCommentsContainer } from "~/features/comments/document-comments.container";
+import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
@@ -53,6 +54,7 @@ function AppLayout() {
     <>
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
+      <MoveConfirmContainer />
       <TerminalPreloadContainer />
       <ShellContainer
         sidebar={<SidebarContainer footer={<SidebarFooterContainer />} />}

@@ -913,3 +913,92 @@ describe("FlowRunAggregate, a lane in conflict nobody resolved", () => {
     expect(run.rerun({ seq, sessionId: null, at: LATER })?.seq).toBe(seq);
   });
 });
+
+describe("FlowRunAggregate, a conflict a run that is over left in the files", () => {
+  const LEFT = {
+    seq: 4,
+    paths: ["docs/api.md"],
+    lanes: ["api", "web", "docs"],
+    playedSince: false,
+  };
+
+  it.each([...STOPPED_ON_A_CONFLICT, ["under way", conflicted] as const])(
+    "says the conflict of a resolve session %s once the run is stopped, and not before",
+    (_, made) => {
+      const run = made();
+      expect(run.leftConflicts()).toStrictEqual([]);
+
+      run.cancel(LATER);
+
+      expect(run.leftConflicts()).toStrictEqual([
+        { ...LEFT, place: expect.objectContaining({ slug: "api" }) },
+      ]);
+    },
+  );
+
+  it("says the conflict git failed on while it wrote it", () => {
+    const run = lanesEnded();
+    merged(run, { report: { ...CONFLICT, failure: "git" } });
+    run.cancel(LATER);
+
+    expect(run.leftConflicts()).toMatchObject([LEFT]);
+  });
+
+  it("says no conflict that was resolved, left out or written nowhere", () => {
+    const resolved = conflicted();
+    resolved.replyEnded({ seq: 5, marker: false, at: LATER });
+    merged(resolved, { report: RESOLVED });
+    const leftOut = leaving();
+    merged(leftOut, { report: LEFT_OUT });
+    const nowhere = lanesEnded();
+    merged(nowhere, { report: { ...CONFLICT, failure: "conflict" } });
+
+    for (const run of [resolved, leftOut, nowhere]) {
+      run.cancel(LATER);
+      expect(run.leftConflicts()).toStrictEqual([]);
+    }
+  });
+
+  it("keeps the conflict a merge wrote while the run was being stopped, the run still stopped", () => {
+    const run = lanesEnded();
+    run.cancel(LATER);
+
+    expect(merged(run, { report: CONFLICT })).toStrictEqual({ kind: "held" });
+
+    expect(run.status).toBe("canceled");
+    expect(run.liveSeqs()).toEqual([]);
+    expect(run.leftConflicts()).toMatchObject([LEFT]);
+  });
+
+  it("ignores a merge without conflict that ends once the run is stopped, and a conflict for another step", () => {
+    const run = lanesEnded();
+    run.cancel(LATER);
+
+    expect(merged(run, { report: MERGED })).toStrictEqual({ kind: "ignored" });
+    expect(merged(run, { report: GIT_FAILED })).toStrictEqual({
+      kind: "ignored",
+    });
+    expect(merged(run, { report: CONFLICT, seq: 2 })).toStrictEqual({
+      kind: "ignored",
+    });
+    expect(run.leftConflicts()).toStrictEqual([]);
+  });
+
+  it("says each merge a restart played again, the newest first", () => {
+    const run = heldOnMarkers();
+    run.restart({ index: 1, args: null, nextSessionId: null, at: LATER });
+    const seq = run.currentStep()?.seq ?? 0;
+    merged(run, { report: CONFLICT, seq });
+    run.cancel(LATER);
+
+    expect(run.leftConflicts()).toMatchObject([{ ...LEFT, seq }, LEFT]);
+  });
+
+  it("says when another step played since", () => {
+    const run = heldOnMarkers();
+    run.restart({ index: 0, args: null, nextSessionId: null, at: LATER });
+    run.cancel(LATER);
+
+    expect(run.leftConflicts()).toMatchObject([{ ...LEFT, playedSince: true }]);
+  });
+});

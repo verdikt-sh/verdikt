@@ -63,6 +63,10 @@ vi.mock("~/lib/host", async () => {
       listUnread: () => new Promise(() => undefined),
     },
     script: { get: never },
+    variant: {
+      leftConflict: () => Promise.resolve(null),
+      putBackMerge: never,
+    },
     flow: {
       taskRuns: () => Promise.resolve({ runs: [] }),
       run: never,

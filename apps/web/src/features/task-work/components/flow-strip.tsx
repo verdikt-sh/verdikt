@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useRunPausing } from "~/api/flow.mutations";
 import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
+import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import { RestartRunDialog } from "~/components/restart-run-dialog";
@@ -164,6 +165,7 @@ export function FlowStrip({
           }}
         />
       </section>
+      <LeftConflictBanner taskId={taskId} edge="top" />
       {earlier ? null : <AnsweredStep run={run} />}
       {earlier ? null : (
         <HeldStepBanner

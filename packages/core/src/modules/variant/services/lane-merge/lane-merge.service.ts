@@ -1,6 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
-import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { FlowMergeCheckEvent } from "@repo/core/modules/flow/domain/flow-run/flow-merge-check.event";
 import {
   FlowMergeRequestedEvent,
@@ -15,7 +14,9 @@ import {
   VARIANT_DISK_PORT,
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { ConflictMarkerDomainService } from "@repo/core/modules/variant/domain/services/conflict-marker/conflict-marker.domain-service";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import {
   type StepWork,
@@ -46,8 +47,6 @@ interface LeftOutLane {
 
 const CONFLICT_FILE_MAX_BYTES = 16 * 1024 * 1024;
 
-const CONFLICT_MARKER = "<<<<<<<";
-
 const GIT_FAILED: MergeReport = { checked: [], commit: null, failure: "git" };
 
 @EventsHandler(FlowMergeRequestedEvent, FlowMergeCheckEvent)
@@ -56,7 +55,6 @@ export class LaneMergeService implements IEventHandler<
   FlowMergeRequestedEvent | FlowMergeCheckEvent
 > {
   private readonly logger: LoggerPort;
-  private readonly queue = new KeyedQueue();
 
   public constructor(
     private readonly flows: FlowService,
@@ -64,6 +62,8 @@ export class LaneMergeService implements IEventHandler<
     private readonly worktrees: WorktreeService,
     private readonly work: VariantWorkService,
     private readonly places: VariantPlaceDomainService,
+    private readonly markers: ConflictMarkerDomainService,
+    private readonly notes: MergeNoteService,
     private readonly artifacts: VariantArtifactsService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
     logging: LoggingService,
@@ -74,7 +74,7 @@ export class LaneMergeService implements IEventHandler<
   public handle(
     event: FlowMergeRequestedEvent | FlowMergeCheckEvent,
   ): Promise<void> {
-    return this.queue.run(event.props.runId, () =>
+    return this.notes.queued(event.props.runId, () =>
       this.mergedAndReported(event),
     );
   }
@@ -230,23 +230,12 @@ export class LaneMergeService implements IEventHandler<
     if (work === null) {
       return;
     }
-    const refs = this.places.mergeRefs(work.step, {
+    await this.notes.dropped({
+      step: work.step,
       seq: props.seq,
+      runId: props.runId,
       lanes: props.lanes.map(({ place }) => place.slug),
     });
-    for (const ref of refs) {
-      if (
-        !(await this.git.deleteRefs({
-          root: work.workspace.worktree,
-          prefix: ref,
-        }))
-      ) {
-        this.logger.warn("the start of a merge stayed", {
-          runId: props.runId,
-          ref,
-        });
-      }
-    }
   }
 
   private workOf(props: MergeRequest): Promise<StepWork | null> {
@@ -302,6 +291,10 @@ export class LaneMergeService implements IEventHandler<
           hunks,
           before: commit,
         });
+        await this.notes.note(
+          { step: work.step, seq: props.seq },
+          { from: now, to: next },
+        );
         const failure = await this.written(root, { from: now, to: next }).then(
           () => null,
           (error: unknown) => {
@@ -383,13 +376,7 @@ export class LaneMergeService implements IEventHandler<
         path,
         maxBytes: CONFLICT_FILE_MAX_BYTES,
       });
-      const text =
-        blob?.bytes === null || blob === null
-          ? ""
-          : new TextDecoder().decode(blob.bytes);
-      hunks += text
-        .split("\n")
-        .filter((line) => line.startsWith(CONFLICT_MARKER)).length;
+      hunks += this.markers.hunksIn(blob?.bytes ?? null);
     }
     return hunks;
   }

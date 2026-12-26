@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { failedSpecsOf } from "./gap-check.mts";
+import { failedSpecsOf, mutantLimitOf } from "./gap-check.mts";
 
 function reportOf(
   results: { name: string; status: string; assertions: string[] }[],
@@ -47,5 +47,14 @@ describe("failedSpecsOf", () => {
     ]);
 
     assert.deepEqual([...failedSpecsOf(report)], []);
+  });
+});
+
+describe("mutantLimitOf", () => {
+  test("leaves a mutant several times what the untouched specs took, however slow the machine", () => {
+    assert.equal(mutantLimitOf(500), 15_000);
+    assert.equal(mutantLimitOf(5_000), 50_000);
+    assert.equal(mutantLimitOf(30_000), 120_000);
+    assert.equal(mutantLimitOf(200_000), 600_000);
   });
 });

@@ -1,7 +1,5 @@
-import { BrowserWindow, nativeTheme } from "electron";
+import { BrowserWindow } from "electron";
 
-const LIGHT_BACKGROUND = "#ffffff";
-const DARK_BACKGROUND = "#0a0a0a";
 const TRAFFIC_LIGHT_POSITION = { x: 16, y: 18 };
 const SHOW_FALLBACK_MS = 2000;
 const OFF_SCREEN_POSITION = -30_000;
@@ -10,6 +8,10 @@ export type MainWindowOptions = {
   preload: string;
   url: string;
   inactive: boolean;
+  theme: {
+    background(): string;
+    onBackground(listener: () => void): () => void;
+  };
   onShown(): void;
 };
 
@@ -30,9 +32,6 @@ export function showWindow(
   }
 }
 
-const backgroundColor = (): string =>
-  nativeTheme.shouldUseDarkColors ? DARK_BACKGROUND : LIGHT_BACKGROUND;
-
 export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
@@ -41,7 +40,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     minHeight: 480,
     show: false,
     title: "Verdikt",
-    backgroundColor: backgroundColor(),
+    backgroundColor: options.theme.background(),
     acceptFirstMouse: true,
     ...(process.platform === "darwin"
       ? {
@@ -81,9 +80,12 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     options.onShown();
   };
   window.once("ready-to-show", show);
-  const followTheme = (): void => window.setBackgroundColor(backgroundColor());
-  nativeTheme.on("updated", followTheme);
-  window.once("closed", () => nativeTheme.off("updated", followTheme));
+  window.once(
+    "closed",
+    options.theme.onBackground(() =>
+      window.setBackgroundColor(options.theme.background()),
+    ),
+  );
   setTimeout(show, SHOW_FALLBACK_MS).unref();
 
   window.loadURL(options.url).catch(() => undefined);

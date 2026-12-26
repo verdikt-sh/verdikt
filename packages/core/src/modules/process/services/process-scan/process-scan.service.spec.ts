@@ -166,6 +166,28 @@ describe("ProcessScanService, through the processes it keeps on record", () => {
       expect(watchdog.lastTrees?.[0]?.members).toEqual(members);
     });
 
+    it("still stops what stayed in the group of a root when a scan fails while its exit is handled", async () => {
+      await boot();
+      const { pid, exited } = await service.start(INPUT);
+      port.addRow({ pid: ESCAPEE, ppid: 1, pgid: pid });
+      const adoption = Promise.withResolvers<never>();
+      const read = port.readTable.bind(port);
+      const reading = vi
+        .spyOn(port, "readTable")
+        .mockReturnValueOnce(adoption.promise)
+        .mockRejectedValue(new Error("no table"));
+
+      port.exit(pid, { code: 0, signal: null, error: null });
+      await vi.waitFor(() => {
+        expect(reading.mock.calls.length).toBeGreaterThan(2);
+      });
+      reading.mockImplementation(read);
+      adoption.reject(new Error("no table"));
+      await exited;
+
+      expect(port.rows.some((row) => row.pid === ESCAPEE)).toBe(false);
+    });
+
     it("keeps an escapee no scan saw on record, by its marker, until its owner is stopped", async () => {
       await boot();
       const { id, pid, exited } = await service.start({

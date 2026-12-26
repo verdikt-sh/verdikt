@@ -10,12 +10,17 @@ import {
   VARIANT_DISK_PORT,
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
+import { PutBackMergeCommandHandler } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command-handler";
+import { ConflictMarkerDomainService } from "@repo/core/modules/variant/domain/services/conflict-marker/conflict-marker.domain-service";
 import { VariantPlaceDomainService } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { GetLeftConflictQueryHandler } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query-handler";
 import { GetVariantChangesQueryHandler } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query-handler";
 import { GetVariantCompareQueryHandler } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query-handler";
 import { GetVariantFileDiffQueryHandler } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query-handler";
 import { LaneMergeService } from "@repo/core/modules/variant/services/lane-merge/lane-merge.service";
 import { LaneWorkspaceService } from "@repo/core/modules/variant/services/lane-workspace/lane-workspace.service";
+import { LeftConflictService } from "@repo/core/modules/variant/services/left-conflict/left-conflict.service";
+import { MergeNoteService } from "@repo/core/modules/variant/services/merge-note/merge-note.service";
 import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
 import { VariantViewService } from "@repo/core/modules/variant/services/variant-view/variant-view.service";
 import { VariantWorkService } from "@repo/core/modules/variant/services/variant-work/variant-work.service";
@@ -38,12 +43,17 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
       inject: [CoreConfigService, ProcessService],
     },
     VariantPlaceDomainService,
+    ConflictMarkerDomainService,
     VariantArtifactsService,
     VariantWorkspaceService,
     VariantWorkService,
+    MergeNoteService,
+    LeftConflictService,
     LaneMergeService,
     LaneWorkspaceService,
     VariantViewService,
+    GetLeftConflictQueryHandler,
+    PutBackMergeCommandHandler,
     GetVariantChangesQueryHandler,
     GetVariantFileDiffQueryHandler,
     GetVariantCompareQueryHandler,

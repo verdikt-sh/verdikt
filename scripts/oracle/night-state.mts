@@ -40,6 +40,7 @@ export interface NightState {
   failures: Readonly<Record<string, KnownFailure>>;
   gaps: Readonly<Record<string, KnownGap>>;
   calibrated: Readonly<Record<string, string>>;
+  judged: Readonly<Record<string, string>>;
 }
 
 type Novelty = "new" | "known" | "back";
@@ -84,12 +85,14 @@ interface Candidate {
 
 const NO_REPLAYS: Replays = { broken: 0, passed: 0, other: 0, problem: null };
 const OTHER_SEQUENCES = 5;
+const MOST_JUDGED = 10_000;
 
 export const EMPTY_STATE: NightState = {
   version: 1,
   failures: {},
   gaps: {},
   calibrated: {},
+  judged: {},
 };
 
 const FAILURE_TEXTS = [
@@ -146,6 +149,10 @@ function entriesOf<Value>(
   return kept;
 }
 
+function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
 export function stateOf(file: JsonObject): NightState {
   if (file.version !== 1) {
     throw new Error("The state file is of a version this runner cannot read");
@@ -154,10 +161,11 @@ export function stateOf(file: JsonObject): NightState {
     version: 1,
     failures: entriesOf(objectField(file, "failures"), isKnownFailure),
     gaps: entriesOf(objectField(file, "gaps"), isKnownGap),
-    calibrated: entriesOf(
-      objectField(file, "calibrated"),
-      (value) => typeof value === "string",
-    ),
+    calibrated: entriesOf(objectField(file, "calibrated"), isText),
+    judged:
+      file.judged === undefined
+        ? {}
+        : entriesOf(objectField(file, "judged"), isText),
   };
 }
 
@@ -339,7 +347,10 @@ function gapsAfter({ ledger, before, night }: Night): {
   const older = Object.entries(before.gaps).filter(
     ([fingerprint]) => !ledger.gaps.has(fingerprint),
   );
-  const left = older.filter(([, { owns }]) => !isChecked(owns));
+  const left = older.filter(
+    ([fingerprint, { owns }]) =>
+      !isChecked(owns) && !ledger.killed.has(fingerprint),
+  );
   return {
     gaps,
     closedGaps: older.length - left.length,
@@ -353,6 +364,18 @@ function gapsAfter({ ledger, before, night }: Night): {
       ),
     },
   };
+}
+
+function judgedAfter({ ledger, before, night }: Night): NightState["judged"] {
+  const tonight = [...ledger.judgedChunks];
+  const earlier = Object.entries(before.judged)
+    .filter(([key]) => !ledger.judgedChunks.has(key))
+    .toSorted(([, left], [, right]) => right.localeCompare(left))
+    .slice(0, Math.max(0, MOST_JUDGED - tonight.length));
+  return Object.fromEntries([
+    ...earlier,
+    ...tonight.map((key) => [key, night] as const),
+  ]);
 }
 
 export function judgeNight(night: Night): Verdicts {
@@ -384,6 +407,7 @@ export function judgeNight(night: Night): Verdicts {
         ...night.before.calibrated,
         ...Object.fromEntries(night.ledger.calibrated),
       },
+      judged: judgedAfter(night),
     },
   };
 }

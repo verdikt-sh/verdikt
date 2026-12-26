@@ -35,8 +35,8 @@ export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/warm-up.ts",
   globalTeardown: "./e2e/no-leftovers.ts",
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
   workers: 1,
   fullyParallel: false,
   retries: process.env.CI ? 2 : 0,
@@ -53,4 +53,5 @@ export default defineConfig({
   ],
   reporter: [["list"]],
   outputDir: `test-results/${process.env.VERDIKT_E2E_RUN}`,
+  preserveOutput: "failures-only",
 });

@@ -347,12 +347,9 @@ type Box = { x: number; y: number; width: number; height: number };
 
 type Layout = { sessions: Box; documents: Box; card: Box };
 
-function layoutOf(page: Page): Promise<Layout> {
+function layoutOf(page: Page): Promise<Layout | null> {
   return page.evaluate(() => {
-    const box = (element: Element | null | undefined): Box => {
-      if (element === null || element === undefined) {
-        throw new Error("the task view is not laid out");
-      }
+    const box = (element: Element): Box => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x, y, width, height };
     };
@@ -360,14 +357,16 @@ function layoutOf(page: Page): Promise<Layout> {
       [...document.querySelectorAll("section")].find(
         (section) => section.querySelector("h2")?.textContent === name,
       ) ?? null;
+    const sessions = region("Sessions");
+    const documents = region("Documents");
+    const card = document.querySelector(
+      '[role="list"][aria-label="Documents"] [role="listitem"]',
+    );
+    if (sessions === null || documents === null || card === null) return null;
     return {
-      sessions: box(region("Sessions")),
-      documents: box(region("Documents")),
-      card: box(
-        document.querySelector(
-          '[role="list"][aria-label="Documents"] [role="listitem"]',
-        ),
-      ),
+      sessions: box(sessions),
+      documents: box(documents),
+      card: box(card),
     };
   });
 }
@@ -380,7 +379,7 @@ async function settledLayout(page: Page, width: number): Promise<Layout> {
     .poll(async () => {
       layout = await layoutOf(page);
       const now = JSON.stringify(layout);
-      const settled = now === last;
+      const settled = layout !== null && now === last;
       last = now;
       return settled && (await page.evaluate(() => window.innerWidth));
     })

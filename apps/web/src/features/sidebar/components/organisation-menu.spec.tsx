@@ -40,9 +40,6 @@ async function showTrigger(
         organisations={ORGANISATIONS}
         current={NORTHWIND}
         personalUnread={false}
-        insightsOf={null}
-        storageAlert={false}
-        onExport={null}
         onSwitch={onSwitch}
         {...props}
       >
@@ -53,21 +50,6 @@ async function showTrigger(
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       home,
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/settings/organization",
-        component: pageSaying("Organization settings"),
-      }),
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/settings/general",
-        component: pageSaying("General settings"),
-      }),
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/insights",
-        component: pageSaying("Insights page"),
-      }),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/settings/organization/connect",
@@ -206,74 +188,16 @@ it.each([
   expect(onSwitch).toHaveBeenCalledWith(space);
 });
 
-it.each([
-  ["Join another organization", "Connect form"],
-  ["Manage Northwind", "Organization settings"],
-  [/^Settings/u, "General settings"],
-])("leads from %s to its page", async (item, page) => {
+it("only switches space, besides the way to join another organisation", async () => {
   await renderMenu();
 
-  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  const entries = screen.getAllByRole("menuitem");
+  expect(entries.map((entry) => entry.textContent)).toEqual([
+    "Join another organization",
+  ]);
+  fireEvent.click(screen.getByRole("menuitem"));
 
-  expect(await screen.findByText(page)).toBeInTheDocument();
-});
-
-it("manages no organisation while Personal is shown", async () => {
-  await renderMenu({ current: null });
-
-  expect(
-    screen.queryByRole("menuitem", { name: /^Manage/u }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("menuitem", { name: "Join another organization" }),
-  ).toBeInTheDocument();
-});
-
-it("offers to join a first organisation and to export a copy when there is none", async () => {
-  const onExport = vi.fn();
-  await renderMenu({ organisations: [], current: null, onExport });
-
-  expect(
-    screen
-      .getAllByRole("menuitem")
-      .map((item) => item.textContent.replace(/⌘,$/u, "")),
-  ).toEqual(["Settings", "Export a copy", "Join an organization"]);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Export a copy" }));
-  expect(onExport).toHaveBeenCalledOnce();
-});
-
-it("leads to the Insights of the shown organisation, named on the entry", async () => {
-  await renderMenu({ insightsOf: "Northwind" });
-
-  const entry = screen.getByRole("menuitem", { name: /^Insights/ });
-  expect(entry).toHaveTextContent("InsightsNorthwind");
-  fireEvent.click(entry);
-
-  expect(await screen.findByText("Insights page")).toBeInTheDocument();
-});
-
-it("has no Insights entry where the user cannot read them", async () => {
-  await renderMenu({ insightsOf: null });
-
-  expect(
-    screen.queryByRole("menuitem", { name: /Insights/ }),
-  ).not.toBeInTheDocument();
-});
-
-it("marks Insights when the shown organisation runs out of storage", async () => {
-  await renderMenu({ insightsOf: "Northwind", storageAlert: true });
-
-  expect(screen.getByRole("menuitem", { name: /^Insights/ })).toContainElement(
-    screen.getByLabelText("Running out of storage"),
-  );
-});
-
-it("leaves Insights unmarked while there is room", async () => {
-  await renderMenu({ insightsOf: "Northwind" });
-
-  expect(
-    screen.queryByLabelText("Running out of storage"),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByText("Connect form")).toBeInTheDocument();
 });
 
 it("shows the same trigger before its menu has loaded", async () => {

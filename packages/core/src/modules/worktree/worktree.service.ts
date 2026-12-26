@@ -4,7 +4,10 @@ import {
   type OnApplicationBootstrap,
 } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import type { FileWatch } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+import type {
+  FileWatch,
+  FileWatchSignal,
+} from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
 import {
   type GitUncommitted,
   GitService,
@@ -91,6 +94,7 @@ import {
   WorktreeRecreationService,
 } from "@repo/core/modules/worktree/services/worktree-recreation/worktree-recreation.service";
 import {
+  type RemovalStop,
   type RemoveWorktreeInput,
   type WorktreeRemoval,
   WorktreeRemovalService,
@@ -98,6 +102,7 @@ import {
 import {
   type UncommittedCopyInput,
   type UncommittedPutBack,
+  type UndoWriteInput,
   WorktreeUncommittedService,
 } from "@repo/core/modules/worktree/services/worktree-uncommitted/worktree-uncommitted.service";
 import type { WorktreeView } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
@@ -121,11 +126,7 @@ export type {
   KeptFiles,
   PutBackTaskFilesInput,
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
-export type {
-  RemovalStop,
-  RemoveWorktreeInput,
-  WorktreeRemoval,
-} from "@repo/core/modules/worktree/services/worktree-removal/worktree-removal.service";
+export type { RemovalStop, RemoveWorktreeInput, WorktreeRemoval };
 export type {
   RecreateWorktreeInput,
   WorktreeBranch,
@@ -150,15 +151,9 @@ export {
   type WorktreeKind,
   type WorktreeStatus,
 } from "@repo/core/modules/worktree/domain/worktree/worktree.aggregate";
-export type {
-  FileWatch,
-  FileWatchSignal,
-} from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
+export type { FileWatch, FileWatchSignal };
 export { LEFT_WITHOUT_CHECKOUT } from "@repo/core/modules/worktree/services/worktree-view/worktree-view.service";
-export type {
-  WorktreeRetryPlan,
-  WorktreeRetryRead,
-} from "@repo/core/modules/worktree/services/worktree-making/worktree-making.service";
+export type { WorktreeRetryPlan, WorktreeRetryRead };
 export type {
   TaskFolderEntry,
   TaskFolderNamesRequest,
@@ -349,6 +344,10 @@ export class WorktreeService implements OnApplicationBootstrap {
 
   public putBackUncommitted(taskId: string): Promise<UncommittedPutBack> {
     return this.uncommitted.putBack(taskId);
+  }
+
+  public undoWrite(input: UndoWriteInput): Promise<UncommittedPutBack> {
+    return this.uncommitted.undoWrite(input);
   }
 
   public uncommittedCopyOf(

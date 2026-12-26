@@ -165,6 +165,7 @@ afterEach(() => {
   }
   document.body.replaceChildren();
   document.documentElement.classList.remove("dark", "other");
+  delete document.documentElement.dataset.lightTheme;
 });
 
 function open(
@@ -584,6 +585,17 @@ it("takes its colours from the theme, and reads it again on a switch to dark", a
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   expect(term.options.theme?.background).toBe("#0f0f0f");
+});
+
+it("reads its colours again when another theme of the same mode is picked", async () => {
+  const theme = vi.fn(() => ({ background: "#f7f7f7" }));
+  openWith({ theme });
+
+  document.documentElement.dataset.lightTheme = "paper";
+
+  await vi.waitFor(() => {
+    expect(theme).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("tells the PTY each size the terminal takes", () => {

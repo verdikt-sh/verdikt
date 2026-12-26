@@ -30,6 +30,7 @@ import { BOOT_TIME_TOLERANCE_SECONDS } from "@repo/core/modules/process/services
 import {
   ProcessReaperService,
   type ReapOptions,
+  type ReapResult,
 } from "@repo/core/modules/process/services/process-reaper/process-reaper.service";
 
 export interface CleanupInput {
@@ -46,6 +47,7 @@ export interface CleanupResult {
 }
 
 const ROOT_DIRECTORY = "/";
+const ESCAPEE_READ_ATTEMPTS = 3;
 
 @Injectable()
 export class ProcessCleanupService {
@@ -135,20 +137,13 @@ export class ProcessCleanupService {
     };
   }
 
-  public async withMarkedEscapees(
+  public async reapWithEscapees(
     entry: RegisteredProcess & { groups: number[] },
-  ): Promise<ProcessTree> {
-    try {
-      const rows = await this.port.readTable();
-      const { tree } = this.adoptMarked(entry, rows);
-      return withGroupMembers({
-        rows,
-        tree,
-        groups: entry.groups,
-      });
-    } catch {
-      return entry.tree;
-    }
+    options: ReapOptions,
+  ): Promise<ReapResult> {
+    const found = await this.withEscapees(entry, options.pollMs);
+    const reaped = await this.reaper.reap(found ?? entry.tree, options);
+    return found === null ? { ...reaped, outcome: "unconfirmed" } : reaped;
   }
 
   public adoptMarked(
@@ -164,6 +159,31 @@ export class ProcessCleanupService {
       protection,
     });
     return adopted ?? entry;
+  }
+
+  private async withEscapees(
+    entry: RegisteredProcess & { groups: number[] },
+    pollMs: number,
+  ): Promise<ProcessTree | null> {
+    for (let attempt = 1; attempt <= ESCAPEE_READ_ATTEMPTS; attempt += 1) {
+      try {
+        const rows = await this.port.readTable();
+        const { tree } = this.adoptMarked(entry, rows);
+        return withGroupMembers({ rows, tree, groups: entry.groups });
+      } catch (error) {
+        this.logger.warn("process escapees could not be looked for", {
+          id: entry.id,
+          attempt,
+          err: error,
+        });
+      }
+      if (attempt < ESCAPEE_READ_ATTEMPTS) {
+        await new Promise((resolve) => {
+          setTimeout(resolve, pollMs);
+        });
+      }
+    }
+    return null;
   }
 
   private addMarkerProof({

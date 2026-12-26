@@ -1,7 +1,7 @@
-import type { Task } from "@repo/sdk";
 import { FolderInput } from "lucide-react";
-import { Fragment, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import {
   ContextMenuItem,
@@ -14,10 +14,10 @@ import {
 import { MenuAtPoint } from "~/features/sidebar/components/menu-at-point";
 import { pressesRowShortcut } from "~/features/sidebar/lib/row-shortcut";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
-import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { MoveRequest, MoveTarget } from "~/hooks/use-move-request";
 import type { RunRowAction } from "~/hooks/use-row-actions";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
-import { hostPlatform } from "~/lib/host";
+import { focusedElement } from "~/lib/focused-element";
 import { rowActionIcon } from "~/lib/row-action-icons";
 import type { RowAction, RowTarget } from "~/lib/row-actions";
 import { shortcutText } from "~/lib/shortcut-keys";
@@ -29,7 +29,7 @@ type RowMenuProps = {
   onRun: RunRowAction<unknown>;
   onClose: () => void;
   moveTargets: readonly MoveTarget[];
-  onMoveToOrganisation: (task: Task, target: MoveTarget) => void;
+  onMoveToOrganisation: (request: MoveRequest) => void;
   flowEntries: readonly FlowEntry[];
   onFlowEntry: (id: FlowEntryId) => void;
 };
@@ -95,13 +95,27 @@ export function RowMenu({
   onFlowEntry,
 }: RowMenuProps) {
   const renaming = useRef(false);
+  const keymap = useKeymap();
+  const opener = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const focused = focusedElement();
+    const inAMenu = (focused?.closest("[role=menu]") ?? null) !== null;
+    if (menu !== null && !inAMenu) {
+      opener.current = focused;
+    }
+  }, [menu]);
 
   const moves =
     target?.kind === "task" ? (
       <MoveItems
         targets={moveTargets}
         onMove={(each) => {
-          onMoveToOrganisation(target.task, each);
+          onMoveToOrganisation({
+            taskId: target.task.id,
+            target: each,
+            opener: opener.current,
+          });
         }}
       />
     ) : null;
@@ -162,9 +176,9 @@ export function RowMenu({
               >
                 <Icon aria-hidden="true" />
                 {action.label}
-                {action.shortcut === null || hostPlatform === null ? null : (
+                {action.shortcut === null ? null : (
                   <ContextMenuShortcut>
-                    {shortcutText(action.shortcut, hostPlatform)}
+                    {shortcutText(action.shortcut, keymap)}
                   </ContextMenuShortcut>
                 )}
               </ContextMenuItem>

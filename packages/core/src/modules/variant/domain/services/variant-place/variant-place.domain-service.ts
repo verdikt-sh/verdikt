@@ -105,6 +105,10 @@ export class VariantPlaceDomainService {
     return this.refOf(step, `${this.mergeSlug(seq)}.left-out/${lane}`);
   }
 
+  public wroteRef(step: VariantStepPlace, seq: number): string {
+    return this.refOf(step, `${VARIANT_START_FOLDER}.wrote-${String(seq)}`);
+  }
+
   public mergeRefs(
     step: VariantStepPlace,
     { seq, lanes }: { seq: number; lanes: readonly string[] },
@@ -115,7 +119,9 @@ export class VariantPlaceDomainService {
       ...lanes.map((lane) => `${merge}.${lane}`),
       `${merge}.again/`,
       `${merge}.left-out/`,
-    ].map((slug) => this.refOf(step, slug));
+    ]
+      .map((slug) => this.refOf(step, slug))
+      .concat(this.wroteRef(step, seq));
   }
 
   private mergeSlug(seq: number): string {

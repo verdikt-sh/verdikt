@@ -25,6 +25,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     document: { list: () => new Promise(() => undefined) },
+    variant: { leftConflict: () => new Promise(() => undefined) },
     task: {
       worktreePresence: (input: { taskId: string }) =>
         host.worktreePresence(input),

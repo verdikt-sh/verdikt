@@ -1,9 +1,18 @@
+import {
+  type MergePutBack as MergePutBackAnswer,
+  PutBackMergeCommand,
+} from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
+import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
+import type { GetLeftConflictResponseDto } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.response.dto";
 import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
 import type { GetVariantChangesResponseDto } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.response.dto";
 import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query";
 import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query";
 import type { GetVariantFileDiffResponseDto } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.response.dto";
 import type {
+  LeftConflictRead,
+  MergePutBack,
+  TaskMergeInput,
   VariantChangesRead,
   VariantCompareInput,
   VariantDirInput,
@@ -86,5 +95,34 @@ export function toVariantDiff(
       after: line.after,
       text: line.text,
     })),
+  };
+}
+
+export function toGetLeftConflictQuery(
+  input: TaskMergeInput,
+): GetLeftConflictQuery {
+  return new GetLeftConflictQuery({ taskId: input.taskId });
+}
+
+export function toLeftConflict(
+  conflict: GetLeftConflictResponseDto | null,
+): LeftConflictRead {
+  if (conflict === null) return null;
+  return { files: conflict.files, restorable: conflict.restorable };
+}
+
+export function toPutBackMergeCommand(
+  input: TaskMergeInput,
+): PutBackMergeCommand {
+  return new PutBackMergeCommand({ taskId: input.taskId });
+}
+
+export function toMergePutBack(answer: MergePutBackAnswer): MergePutBack {
+  return {
+    outcome: answer.outcome,
+    kept:
+      answer.kept === null
+        ? null
+        : { paths: answer.kept.paths, commit: answer.kept.commit },
   };
 }

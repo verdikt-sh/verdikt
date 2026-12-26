@@ -15,6 +15,7 @@
         "scripts/oracle/*.spec.mts",
         "scripts/oracle/**/vitest.config.ts",
         "scripts/perf/*.spec.mts",
+        "scripts/themes/*.spec.mts",
         "scripts/test-env/*.spec.{mts,ts}"
       ],
       "oxlint": {

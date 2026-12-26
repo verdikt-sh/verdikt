@@ -132,6 +132,7 @@ function workOn(tasks: readonly Task[]): number {
     shownDocument: null,
     spaces: { organisations: [], current: null, insightsOf: null },
     flow: null,
+    keymap: null,
     flows: [],
     flowConversations: [],
   };
@@ -432,6 +433,7 @@ const CONNECTION = {
   account: { email: "ada@northwind.dev", role: "member", name: null },
   link: "reachable",
   incompatibility: null,
+  copiesConversations: true,
 } as const;
 
 const PLAN_DOCUMENT = {
@@ -516,6 +518,7 @@ it("goes to the Insights of the organisation an admin shows", async () => {
         account: { email: "alex@northwind.dev", role: "admin", name: null },
         link: "reachable",
         incompatibility: null,
+        copiesConversations: true,
       });
     },
   });

@@ -5,7 +5,6 @@ import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { AgentFiles } from "~/features/settings/components/agent-files";
 import { ClaudeCodeLine } from "~/features/settings/components/claude-code-line";
 import {
   AdditionLines,
@@ -17,14 +16,13 @@ import {
 } from "~/features/settings/components/setting-group";
 import { SettingChoice } from "~/features/settings/components/setting-line";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
-import { useDefaultEditorName } from "~/hooks/use-open-path";
 import { EFFORT_LABELS, EFFORTS } from "~/lib/effort";
 import {
   agentInstructionQuery,
   sessionAdditionsQuery,
 } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
-import { notifyFailure, notifySaveRefused } from "~/lib/notify";
+import { notifySaveRefused } from "~/lib/notify";
 
 const EFFORT_OPTIONS = EFFORTS.map((value) => ({
   value,
@@ -83,7 +81,6 @@ function Additions() {
 
 export function AgentsContainer() {
   const claudeCode = useClaudeCode();
-  const editor = useDefaultEditorName() ?? "your editor";
   return (
     <Page>
       <PageHeader title="Agents" />
@@ -101,14 +98,6 @@ export function AgentsContainer() {
         <CommonText />
         <Additions />
       </SettingGroup>
-      <AgentFiles
-        onOpenFailed={(error) => {
-          notifyFailure(error, {
-            code: "UNEXPECTED",
-            values: { name: editor },
-          });
-        }}
-      />
     </Page>
   );
 }

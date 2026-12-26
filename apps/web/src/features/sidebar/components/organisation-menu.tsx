@@ -1,3 +1,4 @@
+import { ChevronsUpDown } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -21,9 +22,6 @@ export type OrganisationMenuProps = {
   organisations: readonly MenuOrganisation[];
   current: string | null;
   personalUnread: boolean;
-  insightsOf: string | null;
-  storageAlert: boolean;
-  onExport: (() => void) | null;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };
@@ -90,10 +88,14 @@ function MenuTrigger({
     <Button
       variant="sidebar-nav"
       size="nav-row"
-      className="-ml-1 min-w-0 flex-1"
+      className="min-w-0 flex-1 shrink"
       {...props}
     >
       {children}
+      <ChevronsUpDown
+        aria-hidden="true"
+        className="hidden size-3 @[15rem]:block"
+      />
       {elsewhere && <UnreadDot aria-label="Unread activity in another space" />}
     </Button>
   );

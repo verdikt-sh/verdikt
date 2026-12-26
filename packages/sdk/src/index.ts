@@ -256,16 +256,19 @@ export {
   preferencesSchema,
   reportWriterSchema,
   setPreferenceInputSchema,
-  themeSchema,
+  themeModeSchema,
+  type DarkTheme,
   type Effort,
   type FirstLaunch,
+  type LightTheme,
   type Model,
   type PermissionMode,
   type PreferenceDone,
   type Preferences,
   type ReportWriter,
+  type PickThemeInput,
   type SetPreferenceInput,
-  type Theme,
+  type ThemeMode,
 } from "./preference.contract.js";
 
 export {

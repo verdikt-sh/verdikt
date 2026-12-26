@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
-import type { MoveTarget } from "~/hooks/use-move-to-organisation";
+import type { MoveTarget } from "~/hooks/use-move-request";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
 
 const NORTHWIND = {
@@ -44,7 +44,8 @@ function openMenu({
     onRename: vi.fn<() => void>(),
     onCopyBranch: vi.fn<(branch: string) => void>(),
     onArchive: vi.fn<() => void>(),
-    onMoveToOrganisation: vi.fn<(target: MoveTarget) => void>(),
+    onMoveToOrganisation:
+      vi.fn<(target: MoveTarget, opener: HTMLElement | null) => void>(),
   };
   render(
     <TooltipProvider>
@@ -108,7 +109,10 @@ it("offers Move to the one organisation connected, before Archive", () => {
     within(menu).getByRole("menuitem", { name: "Move to Northwind" }),
   );
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(NORTHWIND);
+  expect(onMoveToOrganisation).toHaveBeenCalledWith(
+    NORTHWIND,
+    screen.getByLabelText("More actions"),
+  );
 });
 
 it("offers each organisation in a submenu when there are several", async () => {
@@ -123,7 +127,10 @@ it("offers each organisation in a submenu when there are several", async () => {
   fireEvent.keyDown(submenu, { key: "ArrowRight" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Contoso" }));
 
-  expect(onMoveToOrganisation).toHaveBeenCalledWith(CONTOSO);
+  expect(onMoveToOrganisation).toHaveBeenCalledWith(
+    CONTOSO,
+    screen.getByLabelText("More actions"),
+  );
 });
 
 it("puts the flow's entries after a separator, before Archive, without icons", () => {

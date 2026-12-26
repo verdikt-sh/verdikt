@@ -32,6 +32,11 @@ export interface UncommittedCopyInput {
   repoRoot: string;
 }
 
+export interface UndoWriteInput {
+  taskId: string;
+  wrote: string;
+}
+
 const FAILED = { kind: "failed" } as const;
 
 const NOTHING_THERE = { kind: "put-back", conflict: null } as const;
@@ -84,6 +89,15 @@ export class WorktreeUncommittedService {
     });
   }
 
+  public undoWrite({
+    taskId,
+    wrote,
+  }: UndoWriteInput): Promise<UncommittedPutBack> {
+    return this.inLine(taskId, async (place) =>
+      place === null ? FAILED : this.undone(place, wrote),
+    );
+  }
+
   public copyOf({
     taskId,
     repoRoot,
@@ -92,6 +106,53 @@ export class WorktreeUncommittedService {
       root: repoRoot,
       revision: `${ARCHIVED_REFS}/${taskId}`,
     });
+  }
+
+  private async undone(
+    place: UncommittedPlace,
+    wrote: string,
+  ): Promise<UncommittedPutBack> {
+    const { root, head } = place;
+    const before = await this.git.commitOf({ root, revision: `${wrote}^` });
+    const onDisk = await this.git.snapshot({
+      root,
+      parent: head,
+      message: "verdikt: the files of a task before a write is undone",
+      fromIndex: true,
+    });
+    const writes =
+      before === null
+        ? null
+        : await this.git.changesBetween({ root, from: before, to: wrote });
+    if (before === null || onDisk === null || writes === null) {
+      return FAILED;
+    }
+    const paths = writes.map(({ path }) => path);
+    const tree = await this.git.takePaths({
+      root,
+      tree: onDisk,
+      from: before,
+      paths,
+    });
+    const differs =
+      tree === null
+        ? null
+        : await this.git.changesBetween({ root, from: onDisk, to: tree });
+    if (tree === null || differs === null) {
+      return FAILED;
+    }
+    if (differs.length === 0) {
+      return NOTHING_THERE;
+    }
+    const conflict = await this.setAside(place, {
+      onDisk,
+      kept: before,
+      paths,
+    });
+    return conflict !== null &&
+      (await this.git.writeTree({ root, from: onDisk, to: tree }))
+      ? { kind: "put-back", conflict }
+      : FAILED;
   }
 
   private async copied(place: UncommittedPlace): Promise<boolean> {
@@ -219,7 +280,7 @@ export class WorktreeUncommittedService {
       root,
       tree,
       parent: kept,
-      message: "verdikt: the version a restored task's files replaced",
+      message: "verdikt: the version the files put back replaced",
     });
     if (commit === null) {
       return null;

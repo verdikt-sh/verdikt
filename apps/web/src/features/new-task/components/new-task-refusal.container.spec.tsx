@@ -50,6 +50,8 @@ const REPO = {
 };
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "claude-opus-4-1",
@@ -65,6 +67,7 @@ const PREFERENCES: Preferences = {
   reportWriter: "claude",
   reportPostsWithGh: true,
   reportAttachesActions: true,
+  shortcuts: {},
   currentOrganisation: null,
 };
 const OPUS: ClaudeModel = {

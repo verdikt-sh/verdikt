@@ -83,3 +83,24 @@ it("shows every placement as pending while one export runs, and runs no second o
     expect.objectContaining({ values: { file: EXPORTED.shownPath } }),
   );
 });
+
+it("says an export that is no longer in Downloads by its code", async () => {
+  const { ORPCError } = await import("@orpc/client");
+  host.run.mockResolvedValue(EXPORTED);
+  host.reveal.mockRejectedValue(
+    new ORPCError("EXPORT.NOT_FOUND", { status: 404 }),
+  );
+  host.notifyWithAction.mockImplementation((_, options) => {
+    (options as { onAction: () => void }).onAction();
+  });
+  const { result } = renderHook(() => useExport(), { wrapper });
+
+  act(() => {
+    result.current.run();
+  });
+
+  await waitFor(() => {
+    expect(host.notify).toHaveBeenCalledWith("EXPORT.NOT_FOUND");
+  });
+  expect(host.reveal).toHaveBeenCalledWith({ name: EXPORTED.name });
+});

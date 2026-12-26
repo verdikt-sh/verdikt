@@ -8,7 +8,7 @@ export type ReplayedKey = {
   modifiers: ReplayModifier[];
 };
 
-const MODIFIER_KEYS = new Set([
+const MODIFIER_KEYS: ReadonlySet<string> = new Set([
   "Shift",
   "Control",
   "Alt",
@@ -27,6 +27,10 @@ const RENAMED_KEYS: Readonly<Record<string, string>> = {
 };
 
 const UNSENDABLE_KEYS = new Set(["Dead", "Unidentified", "Process"]);
+
+export function isModifierKey(input: KeyInput): boolean {
+  return MODIFIER_KEYS.has(input.key);
+}
 
 function modifiersOf(input: KeyInput): ReplayModifier[] {
   const modifiers: ReplayModifier[] = [];
@@ -53,7 +57,7 @@ function typesText(input: KeyInput): boolean {
 }
 
 export function replayOf(input: KeyInput): ReplayedKey[] {
-  if (MODIFIER_KEYS.has(input.key) || UNSENDABLE_KEYS.has(input.key)) {
+  if (isModifierKey(input) || UNSENDABLE_KEYS.has(input.key)) {
     return [];
   }
   const keyCode = RENAMED_KEYS[input.key] ?? input.key;

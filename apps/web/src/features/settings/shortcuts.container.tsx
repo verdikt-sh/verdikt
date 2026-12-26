@@ -1,23 +1,49 @@
-import { Page, PageHeader } from "~/components/app-shell/page";
-import { ShortcutsTable } from "~/features/settings/components/shortcuts-table";
-import { hostPlatform } from "~/lib/host";
-import { shortcutText } from "~/lib/shortcut-keys";
+import { keymapOf, type ShortcutChanges } from "@repo/sdk/electron-bridge";
 
-function describeShortcuts(platform: string): string {
-  const modifier = platform === "darwin" ? "⌘ and ⌃" : "Ctrl";
-  const closeTab = shortcutText("close-tab", platform);
-  const confirm = shortcutText("confirm", platform);
-  return `Fixed: they never change without warning. Every ${modifier} shortcut also works while Claude has focus, except ${closeTab}; Esc, ${confirm} and U stay with Claude.`;
+import { useSavePreference } from "~/api/preference.mutations";
+import { usePreferences } from "~/api/preference.queries";
+import { Page, PageHeader } from "~/components/app-shell/page";
+import { ShortcutsList } from "~/features/settings/components/shortcuts-list";
+import { useShortcutEdit } from "~/features/settings/hooks/use-shortcut-edit";
+import { hostPlatform } from "~/lib/host";
+import { notifySaveRefused } from "~/lib/notify";
+
+function EditableShortcuts({ changes }: { changes: ShortcutChanges }) {
+  const savePreference = useSavePreference(notifySaveRefused);
+  const keymap = keymapOf(hostPlatform ?? "", changes);
+  const { edit, start, cancel, replace, reset, resetAll } = useShortcutEdit({
+    keymap,
+    changes,
+    onChange: (value) => {
+      savePreference({ name: "shortcuts", value });
+    },
+  });
+  return (
+    <ShortcutsList
+      keymap={keymap}
+      changes={changes}
+      edit={edit}
+      onRecord={start}
+      onCancel={cancel}
+      onReplace={replace}
+      onReset={reset}
+      onResetAll={resetAll}
+    />
+  );
 }
 
 export function ShortcutsContainer() {
+  const preferences = usePreferences();
+  if (preferences.data === undefined) {
+    return null;
+  }
   return (
     <Page>
       <PageHeader
         title="Shortcuts"
-        description={describeShortcuts(hostPlatform ?? "darwin")}
+        description="Click a shortcut to change it. Delete clears it, Esc cancels."
       />
-      <ShortcutsTable platform={hostPlatform} />
+      <EditableShortcuts changes={preferences.data.shortcuts} />
     </Page>
   );
 }

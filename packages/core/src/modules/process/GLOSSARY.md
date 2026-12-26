@@ -23,7 +23,7 @@ What the registry keeps of a process about to start, before it has a pid.
 _Avoid_: journal, reservation
 
 **Leftover**:
-A process tree that could not be confirmed gone, kept on record and looked for again at the next start or when its folder is closed.
+A process tree that could not be confirmed gone, or whose escaped processes could not be looked for, kept on record and looked for again at the next start or when its folder is closed.
 _Avoid_: zombie, stray
 
 **Closed folder**:

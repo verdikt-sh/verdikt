@@ -1,3 +1,4 @@
+import type { Server } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -6,62 +7,50 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
+import { useMoveRequest } from "~/hooks/use-move-request";
 import {
   type MoveToOrganisation,
   useMoveToOrganisation,
 } from "~/hooks/use-move-to-organisation";
-import { notify, notifyWithAction } from "~/lib/notify";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const NORTHWIND = { orgId: NORTHWIND_ID, name: "Northwind" };
 
 const host = vi.hoisted(() => ({
-  get: vi.fn<() => Promise<unknown>>(),
-  move: vi.fn<(input: unknown) => Promise<unknown>>(),
-  setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
-  never: () => new Promise(() => undefined),
+  get: vi.fn<() => Promise<Server>>(),
+  move: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
-vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const client = {
-    server: { get: () => host.get() },
-    preference: {
-      get: () => Promise.resolve({ currentOrganisation: null }),
-      set: (input: unknown) => host.setPreference(input),
-    },
-    task: {
-      list: host.never,
-      moveToOrganisation: (input: unknown) => host.move(input),
-    },
-  };
-  return { orpc: createTanstackQueryUtils(client as never) };
-});
-
-vi.mock("~/lib/notify", async () => {
-  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  const shown = vi.fn();
-  return {
-    notify: shown,
-    notifyWithAction: vi.fn(),
-    notifyFailure: failureNoticeOn(shown),
-  };
-});
+vi.mock("~/lib/host", async () =>
+  (await import("~/__tests__/fake-host")).fakeHost({
+    server: { get: host.get },
+    task: { moveToOrganisation: host.move },
+  }),
+);
 
 beforeEach(() => {
   host.get.mockReset();
   host.get.mockResolvedValue(
-    serverWith({ organisation: { name: "Northwind" } }, null),
+    serverWith(
+      {
+        organisation: { name: "Northwind" },
+        server: {
+          origin: "https://verdikt.northwind.dev",
+          host: "verdikt.northwind.dev",
+        },
+        account: { email: "alex@northwind.dev", role: "member", name: null },
+        link: "reachable",
+        incompatibility: null,
+        copiesConversations: true,
+      },
+      null,
+    ),
   );
   host.move.mockReset();
-  host.setPreference.mockReset();
-  host.setPreference.mockResolvedValue(null);
-  vi.mocked(notify).mockReset();
-  vi.mocked(notifyWithAction).mockReset();
 });
 
 async function mount(): Promise<{ moves: () => MoveToOrganisation }> {
@@ -79,11 +68,6 @@ async function mount(): Promise<{ moves: () => MoveToOrganisation }> {
         getParentRoute: () => rootRoute,
         path: "/",
         component: Probe,
-      }),
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/tasks/$taskId",
-        component: () => <p>The task</p>,
       }),
     ]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -118,40 +102,18 @@ it("offers every connected organisation for a Personal task, and none for a task
   );
 });
 
-it("says where the task went, and opens it there from the toast", async () => {
-  host.move.mockResolvedValue({ taskId: TASK_ID });
+it("asks before it moves, and leaves the task where it is", async () => {
   const { moves } = await mount();
+  const { result } = renderHook(() => useMoveRequest());
 
-  moves().move(TASK_ID, NORTHWIND);
-
-  await waitFor(() => {
-    expect(notifyWithAction).toHaveBeenCalledWith("TASK.MOVED", {
-      values: { organisation: "Northwind" },
-      onAction: expect.any(Function),
-    });
+  act(() => {
+    moves().ask({ taskId: TASK_ID, target: NORTHWIND, opener: null });
   });
-  expect(host.move).toHaveBeenCalledWith({
+
+  expect(result.current).toEqual({
     taskId: TASK_ID,
-    orgId: NORTHWIND_ID,
+    target: NORTHWIND,
+    opener: null,
   });
-
-  vi.mocked(notifyWithAction).mock.calls[0]?.[1].onAction();
-
-  expect(await screen.findByText("The task")).toBeInTheDocument();
-  expect(host.setPreference).toHaveBeenCalledWith({
-    name: "currentOrganisation",
-    value: NORTHWIND_ID,
-  });
-});
-
-it("says why a move failed by its code", async () => {
-  host.move.mockRejectedValue(new Error("the host failed"));
-  const { moves } = await mount();
-
-  moves().move(TASK_ID, NORTHWIND);
-
-  await waitFor(() => {
-    expect(notify).toHaveBeenCalledWith("UNEXPECTED");
-  });
-  expect(notifyWithAction).not.toHaveBeenCalled();
+  expect(host.move).not.toHaveBeenCalled();
 });

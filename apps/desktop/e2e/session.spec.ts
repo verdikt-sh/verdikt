@@ -391,6 +391,11 @@ for (const stopped of ["quit", "killed"] as const) {
           await typeLine(page, "the redirect is fixed");
           await expectTerminalText(page, "the redirect is fixed");
           if (stopped === "killed") {
+            await app.evaluate(({ BrowserWindow }) => {
+              for (const window of BrowserWindow.getAllWindows()) {
+                window.webContents.session.flushStorageData();
+              }
+            });
             await page.waitForTimeout(SCREEN_IS_KEPT_WITHIN_MS);
             app.process().kill("SIGKILL");
           }

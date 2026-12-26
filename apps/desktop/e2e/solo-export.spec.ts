@@ -12,7 +12,7 @@ import { withApp } from "./launch-app.js";
 import { fakeClaude } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
 import { homeOf } from "./script-tasks.js";
-import { openApp, openSpaceMenu } from "./server-screen.js";
+import { openApp, sidebar } from "./server-screen.js";
 import { openSessionView } from "./session-screen.js";
 
 const TITLE = "Throttle the tokens";
@@ -74,8 +74,11 @@ test("Export writes a zip of the solo work into Downloads and Show in Finder, or
       const home = await homeOf(app);
       const downloads = join(home, "Downloads");
 
-      const spaces = await openSpaceMenu(page, "Personal");
-      await spaces.getByRole("menuitem", { name: "Export a copy" }).click();
+      await sidebar(page)
+        .locator("footer")
+        .getByRole("link", { name: /^Personal/u })
+        .click();
+      await page.getByRole("button", { name: "Export a copy" }).click();
 
       const done = toast(page, "Exported a copy of your work");
       await expect(done).toContainText("~/Downloads/verdikt-export-");

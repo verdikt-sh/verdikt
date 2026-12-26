@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, Settings2, SquareArrowOutUpRight } from "lucide-react";
 import { useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
@@ -51,6 +52,7 @@ export function OpenInButton({
   platform = hostPlatform,
 }: OpenInButtonProps) {
   const first = items.at(0) ?? null;
+  const keymap = useKeymap(platform);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu modal={false}>
@@ -92,9 +94,9 @@ export function OpenInButton({
             >
               <Icon aria-hidden="true" />
               {item.name}
-              {shortcut === null || platform === null ? null : (
+              {shortcut === null ? null : (
                 <DropdownMenuShortcut>
-                  {shortcutText(shortcut, platform)}
+                  {shortcutText(shortcut, keymap)}
                 </DropdownMenuShortcut>
               )}
             </DropdownMenuItem>

@@ -11,6 +11,21 @@ declare global {
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
+function removeWhenStopped(home: string): void {
+  const remove = (): void => {
+    rmSync(home, { recursive: true, force: true });
+  };
+  process.on("exit", remove);
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      remove();
+      if (process.listenerCount(signal) === 0) {
+        process.kill(process.pid, signal);
+      }
+    });
+  }
+}
+
 export function prepareTestEnv(): void {
   if (globalThis.verdiktTestEnvPrepared === true) return;
   globalThis.verdiktTestEnvPrepared = true;
@@ -20,9 +35,7 @@ export function prepareTestEnv(): void {
     if (!(name in isolated)) Reflect.deleteProperty(process.env, name);
   }
   Object.assign(process.env, isolated);
-  process.on("exit", () => {
-    rmSync(home, { recursive: true, force: true });
-  });
+  removeWhenStopped(home);
   installGuards({
     home: realHome(),
     allowed: writableFolders(REPO_ROOT, process.env),

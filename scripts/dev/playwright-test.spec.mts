@@ -2,13 +2,21 @@ import assert from "node:assert/strict";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import {
+  after,
+  afterEach,
+  before,
+  beforeEach,
+  describe,
+  test,
+} from "node:test";
 
 import {
   browserExecutable,
@@ -16,6 +24,7 @@ import {
   missingBuild,
   newestFile,
   parseInvocation,
+  removeOldRuns,
   staleBuild,
 } from "./playwright-test.mts";
 
@@ -224,6 +233,51 @@ describe("staleBuild", () => {
   test("finds the newest file under a folder, and nothing in a folder that is not there", () => {
     assert.equal(newestFile(join(appDir, "absent")), null);
     assert.match(newestFile(join(appDir, "src"))?.path ?? "", /new\.ts$/);
+  });
+});
+
+function invocationOf(args: string[] = []) {
+  return { needs: [], browsers: [], sources: [], args };
+}
+
+describe("removeOldRuns", () => {
+  const OLDEST = "2026-01-01T10-00-00.000Z";
+  const MIDDLE = "2026-01-02T09-00-00.000Z";
+  const NEWEST = "2026-01-02T10-00-00.000Z";
+  let appDir = "";
+
+  beforeEach(() => {
+    appDir = mkdtempSync(join(tmpdir(), "playwright-runs-"));
+    for (const run of [MIDDLE, NEWEST, OLDEST]) {
+      mkdirSync(join(appDir, "test-results", run, "a-test"), {
+        recursive: true,
+      });
+    }
+  });
+
+  afterEach(() => rmSync(appDir, { recursive: true, force: true }));
+
+  function left(): string[] {
+    return readdirSync(join(appDir, "test-results")).toSorted();
+  }
+
+  test("removes the oldest runs and keeps the newest ones", () => {
+    removeOldRuns(appDir, invocationOf(), 2);
+    assert.deepEqual(left(), [MIDDLE, NEWEST]);
+  });
+
+  test("leaves alone what is not the folder of a run", () => {
+    mkdirSync(join(appDir, "test-results", "kept-by-hand"));
+    writeFileSync(join(appDir, "test-results", "probe.mts"), "");
+    removeOldRuns(appDir, invocationOf(), 0);
+    assert.deepEqual(left(), ["kept-by-hand", "probe.mts"]);
+  });
+
+  test("removes nothing when it only lists the tests, nor when no run was made yet", () => {
+    removeOldRuns(appDir, invocationOf(["--list"]), 0);
+    assert.deepEqual(left(), [OLDEST, MIDDLE, NEWEST]);
+    rmSync(join(appDir, "test-results"), { recursive: true });
+    assert.doesNotThrow(() => removeOldRuns(appDir, invocationOf(), 0));
   });
 });
 

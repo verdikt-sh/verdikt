@@ -90,14 +90,24 @@ function gapLane(
   files: readonly string[],
   {
     specs,
+    judged,
     workshop: { repo, options, ledger },
-  }: { specs: readonly OracleSpec[]; workshop: NightShop },
+  }: {
+    specs: readonly OracleSpec[];
+    judged: NightState["judged"];
+    workshop: NightShop;
+  },
 ): Lane {
   const { only, changedDays } = options;
   const changed = changedFiles(repo, changedDays).filter(
     (path) => only === null || path.includes(only),
   );
-  const { chunks, notRun } = planGaps(changed, { repo, files, specs });
+  const { chunks, notRun } = planGaps(changed, {
+    repo,
+    files,
+    specs,
+    judged,
+  });
   ledger.notRun.push(...notRun);
   for (const { owns, mutants } of chunks) {
     const check = ledger.gapChecks.get(owns) ?? {
@@ -160,7 +170,11 @@ function planNight(
       [
         search.rounds(SHARES.rounds),
         randomLane(specs, { share: SHARES.random, workshop }),
-        gapLane(files, { specs: every, workshop: shop }),
+        gapLane(files, {
+          specs: every,
+          judged: before.judged,
+          workshop: shop,
+        }),
         calibrationLane(specs, {
           share: SHARES.calibration,
           passed: before.calibrated,

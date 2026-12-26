@@ -8,6 +8,8 @@ export type HostCall = {
   answeredAt: number | null;
 };
 
+type RecordedCall = HostCall & { abandoned: boolean };
+
 export type WatchHostCallsOptions = {
   hold?: readonly string[];
   slow?: Readonly<Record<string, number>>;
@@ -22,7 +24,8 @@ type Recording = {
 const RECORD = "__verdiktHostCalls";
 
 function recordHostCalls({ record, held, slowed }: Recording): void {
-  const calls = new Map<string, HostCall>();
+  const abortFrame = 4;
+  const calls = new Map<string, RecordedCall>();
   const watched = new WeakSet<MessagePort>();
   Reflect.set(window, record, calls);
 
@@ -62,6 +65,11 @@ function recordHostCalls({ record, held, slowed }: Recording): void {
   ) => void;
   function postMessage(this: MessagePort, ...args: unknown[]): void {
     const frame = frames.of(args[0]);
+    const abandoned =
+      typeof frame?.i === "string" && frame.t === abortFrame
+        ? calls.get(frame.i)
+        : undefined;
+    if (abandoned !== undefined) abandoned.abandoned = true;
     const payload: unknown = frame?.p;
     const url: unknown =
       typeof payload === "object" && payload !== null
@@ -74,6 +82,7 @@ function recordHostCalls({ record, held, slowed }: Recording): void {
         procedure,
         sentAt: performance.now(),
         answeredAt: null,
+        abandoned: false,
       });
       if (held.includes(procedure)) {
         return;
@@ -110,13 +119,25 @@ export async function watchHostCalls(
   });
 }
 
-export function hostCalls(page: Page): Promise<HostCall[]> {
+function recordedCalls(page: Page): Promise<RecordedCall[]> {
   return page.evaluate(
     (record) => [
-      ...(Reflect.get(window, record) as Map<string, HostCall>).values(),
+      ...(Reflect.get(window, record) as Map<string, RecordedCall>).values(),
     ],
     RECORD,
   );
+}
+
+export async function hostCalls(page: Page): Promise<HostCall[]> {
+  return (await recordedCalls(page)).map(
+    ({ procedure, sentAt, answeredAt }) => ({ procedure, sentAt, answeredAt }),
+  );
+}
+
+export async function awaitedProcedures(page: Page): Promise<string[]> {
+  return (await recordedCalls(page))
+    .filter(({ answeredAt, abandoned }) => answeredAt === null && !abandoned)
+    .map(({ procedure }) => procedure);
 }
 
 const ANSWERS_AT_LOAD: Readonly<Record<string, number>> = {

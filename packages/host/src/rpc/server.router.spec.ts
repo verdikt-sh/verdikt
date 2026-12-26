@@ -897,6 +897,7 @@ describe("server procedures over a message port", () => {
           account: { email: "alex@northwind.dev", role: "member", name: null },
           link: "reachable",
           incompatibility: null,
+          copiesConversations: false,
         },
       ],
       shown: CONNECTED_ORGANISATION_ID,

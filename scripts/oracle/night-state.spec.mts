@@ -155,6 +155,32 @@ describe("judgeNight", () => {
     );
   });
 
+  test("remembers which night judged each part of the code, and reads a state written before that", () => {
+    const ledger = new Ledger();
+    ledger.judgedChunks.add("one");
+    const before = { ...EMPTY_STATE, judged: { one: "before", two: "before" } };
+    const { state } = judgeNight({ ledger, before, night: "tonight" });
+    const { judged: _, ...older } = EMPTY_STATE;
+
+    assert.deepEqual(state.judged, { one: "tonight", two: "before" });
+    assert.deepEqual(stateOf({ ...older }), EMPTY_STATE);
+  });
+
+  test("closes a gap whose change is noticed now, though its file is not judged to the end", () => {
+    const ledger = new Ledger();
+    ledger.killed.add("closed");
+    const known = { owns: "a.ts", firstSeen: "before" };
+    const before = { ...EMPTY_STATE, gaps: { closed: known, open: known } };
+    const { state, closedGaps } = judgeNight({
+      ledger,
+      before,
+      night: "tonight",
+    });
+
+    assert.equal(closedGaps, 1);
+    assert.deepEqual(Object.keys(state.gaps), ["open"]);
+  });
+
   test("tells two bugs of one law apart when neither sequence holds the other", () => {
     const other = failureOf(["drop"]);
     const { failures } = judge([SHORT, other], {

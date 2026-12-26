@@ -2,6 +2,7 @@ import type { OpenInItem } from "@repo/sdk";
 import { Plus } from "lucide-react";
 import { type RefObject, useEffect, useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { PageHeader, PageSection } from "~/components/app-shell/page";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -11,6 +12,7 @@ import { OpenInRow } from "~/features/settings/components/open-in-row";
 import { useReorder } from "~/features/settings/hooks/use-reorder";
 import type { CommandDraft } from "~/features/settings/lib/open-in-list";
 import { describeMenu } from "~/lib/open-in-menu";
+import { shortcutKeys } from "~/lib/shortcut-keys";
 
 export type OpenInFormTarget = { kind: "new" } | { kind: "edit"; id: string };
 
@@ -94,6 +96,8 @@ export function OpenInList({
   const { listRef, addRef } = useFocusReturn(form);
   const reorder = useReorder({ items, listRef, onReorder });
   const menu = describeMenu(reorder.items);
+  const keymap = useKeymap(platform);
+  const answersAShortcut = shortcutKeys("open-in-editor", keymap).length > 0;
   useFocusOnRestore(listRef, { restored, items: reorder.items });
 
   const remove = (id: string): void => {
@@ -118,13 +122,19 @@ export function OpenInList({
         titleRole="heading"
         description={
           <>
-            The menu follows this order. The first one answers
-            <ShortcutHint
-              id="open-in-editor"
-              platform={platform}
-              className="mx-0.5 align-[-2px]"
-            />
-            .
+            The menu follows this order.
+            {answersAShortcut && (
+              <>
+                {" "}
+                The first one answers
+                <ShortcutHint
+                  id="open-in-editor"
+                  platform={platform}
+                  className="mx-0.5 align-[-2px]"
+                />
+                .
+              </>
+            )}
           </>
         }
       >

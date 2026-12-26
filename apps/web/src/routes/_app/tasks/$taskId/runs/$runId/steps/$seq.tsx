@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { flowRunStepQuery, stepScriptRunQuery } from "~/lib/host-queries";
+import {
+  flowRunStepQuery,
+  leftConflictQuery,
+  stepScriptRunQuery,
+} from "~/lib/host-queries";
 import { leavePutDownTask } from "~/lib/put-down-task";
 import { validateStepSearch } from "~/lib/step-link";
 
@@ -12,6 +16,9 @@ export const Route = createFileRoute(
   beforeLoad: ({ context, params }) => leavePutDownTask({ context, params }),
   loader: ({ context, params, deps }) => {
     const seq = Number(params.seq);
+    void context.queryClient
+      .query(leftConflictQuery(params.taskId))
+      .catch(() => null);
     void context.queryClient
       .query(flowRunStepQuery(params.runId, seq))
       .catch(() => null);

@@ -14,6 +14,7 @@ import type {
   WorktreePresence,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -68,6 +69,7 @@ const host = vi.hoisted(() => ({
   countOpen: vi.fn<(input: unknown) => Promise<OpenCommentCounts>>(),
   listUnread: vi.fn<() => Promise<UnreadComments>>(),
   memberTask: vi.fn<(input: unknown) => Promise<MemberTaskView>>(),
+  leftConflict: vi.fn<(input: unknown) => Promise<LeftConflictRead>>(),
   taskRuns: vi.fn<(input: unknown) => Promise<TaskRuns>>(),
   flowRun: vi.fn<(input: unknown) => Promise<FlowRun>>(),
   nextStep: vi.fn<(input: unknown) => Promise<FlowRun>>(),
@@ -122,6 +124,10 @@ vi.mock("~/lib/host", async () => {
       get: () => new Promise(() => undefined),
       runs: () => new Promise(() => undefined),
       refreshOutput: () => new Promise(() => undefined),
+    },
+    variant: {
+      leftConflict: (input: unknown) => host.leftConflict(input),
+      putBackMerge: () => new Promise(() => undefined),
     },
     flow: {
       taskRuns: (input: unknown) => host.taskRuns(input),
@@ -262,6 +268,8 @@ beforeEach(() => {
   host.listUnread.mockResolvedValue({ threads: [] });
   host.memberTask.mockReset();
   host.memberTask.mockReturnValue(new Promise(() => undefined));
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.taskRuns.mockReset();
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.flowRun.mockReset();
@@ -404,6 +412,16 @@ it("shows no flow line for a task no flow ran on", async () => {
   expect(
     screen.queryByRole("region", { name: "Flow run" }),
   ).not.toBeInTheDocument();
+});
+
+it("says which file of the task still has a conflict", async () => {
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  openView({ tasks: [task(READY)], flowConversations: [] });
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(host.leftConflict).toHaveBeenCalledWith({ taskId: TASK_ID });
 });
 
 it("shows the last run of the task as a folded line", async () => {

@@ -100,6 +100,8 @@ export class Ledger {
   public readonly broken: BrokenRun[] = [];
   public readonly gaps = new Map<string, Gap>();
   public readonly gapChecks = new Map<string, GapCheck>();
+  public readonly judgedChunks = new Set<string>();
+  public readonly killed = new Set<string>();
   public readonly failures = new Map<string, Seen>();
   public readonly replays = new Map<string, Replays>();
   public readonly notRun: NotRun[] = [];

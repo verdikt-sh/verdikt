@@ -58,6 +58,16 @@ describe("ProcessService", () => {
     return logger.entries.map((entry) => entry.message);
   }
 
+  function failReadsUntilLooksFailed(times: number): void {
+    const read = port.readTable.bind(port);
+    vi.spyOn(port, "readTable").mockImplementation(() => {
+      const failed = messages().filter(
+        (message) => message === "process escapees could not be looked for",
+      ).length;
+      return failed < times ? Promise.reject(new Error("no table")) : read();
+    });
+  }
+
   function bootReadingShell(reads: Promise<ShellReadResult>[]): Promise<void> {
     shellReads = reads;
     return boot();
@@ -270,6 +280,47 @@ describe("ProcessService", () => {
       await vi.waitFor(() => {
         expect(port.rows.some((row) => row.pid === 7000)).toBe(false);
       });
+    });
+
+    it.each([
+      { title: "in its group", isMarked: false },
+      { title: "under its marker alone", isMarked: true },
+    ])(
+      "kills what a process left $title when the table cannot be read twice in a row as it exits",
+      async ({ isMarked }) => {
+        await boot();
+        const { id, pid, exited } = await service.start(INPUT);
+        port.addRow({ pid: 7000, ppid: 1, pgid: isMarked ? 7000 : pid });
+        port.details.set(7000, {
+          command: "server",
+          cwd: CWD,
+          marker: isMarked ? id : null,
+        });
+        failReadsUntilLooksFailed(1);
+
+        port.exit(pid, { code: 0, signal: null, error: null });
+        await exited;
+
+        expect(port.rows.some((row) => row.pid === 7000)).toBe(false);
+        expect(registry.state?.processes).toEqual([]);
+      },
+    );
+
+    it("keeps on record a process whose escapees could never be looked for", async () => {
+      await boot();
+      const { id, pid, exited } = await service.start(INPUT);
+      port.addRow({ pid: 7000, ppid: 1, pgid: 7000 });
+      port.details.set(7000, { command: "server", cwd: CWD, marker: id });
+      failReadsUntilLooksFailed(3);
+
+      port.exit(pid, { code: 0, signal: null, error: null });
+      await exited;
+
+      expect(registry.state?.processes.map((entry) => entry.id)).toEqual([id]);
+      await expect(
+        service.closeFolders({ folders: [CWD], apart: [] }),
+      ).resolves.toBe(true);
+      expect(port.rows.some((row) => row.pid === 7000)).toBe(false);
     });
 
     it("kills an escapee no scan saw, by its marker, on a normal reap", async () => {

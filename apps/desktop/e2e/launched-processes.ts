@@ -18,7 +18,8 @@ type Launch = { pgid: number; start: string };
 const LOG_VARIABLE = "VERDIKT_E2E_LAUNCH_LOG";
 const POLL_MS = 100;
 const GONE_TIMEOUT_MS = 5_000;
-const PS_TIMEOUT_MS = 5_000;
+const PS_TIMEOUT_MS = 30_000;
+const PS_MAX_BYTES = 64 * 1024 * 1024;
 
 function processTable(): Running[] {
   const output = execFileSync(
@@ -28,6 +29,7 @@ function processTable(): Running[] {
       encoding: "utf8",
       env: { ...process.env, LC_ALL: "C" },
       timeout: PS_TIMEOUT_MS,
+      maxBuffer: PS_MAX_BYTES,
     },
   );
   return output.split("\n").flatMap((line) => {

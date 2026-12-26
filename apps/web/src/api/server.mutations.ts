@@ -112,6 +112,7 @@ export function useCheckServer(showsChecking: boolean) {
       if (
         queryClient.isMutating({
           mutationKey: orpc.server.check.mutationKey(),
+          predicate: ({ state }) => state.variables === orgId,
         }) > 0
       ) {
         return;

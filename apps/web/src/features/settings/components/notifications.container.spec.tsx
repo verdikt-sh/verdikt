@@ -14,6 +14,8 @@ const host = vi.hoisted(() => ({
   openSystemSettings: vi.fn<() => Promise<null>>(),
   preferences: {
     theme: "system" as const,
+    lightTheme: "light" as const,
+    darkTheme: "dark" as const,
     firstLaunch: "done" as const,
     lastRepo: null,
     model: "opus",
@@ -29,6 +31,7 @@ const host = vi.hoisted(() => ({
     reportWriter: "claude",
     reportPostsWithGh: true,
     reportAttachesActions: true,
+    shortcuts: {},
     currentOrganisation: null,
   } satisfies Preferences,
 }));

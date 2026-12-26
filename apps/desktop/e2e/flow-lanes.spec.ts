@@ -1,13 +1,21 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
 import { addGitRepository, openNewTask, prompt } from "./new-task-screen.js";
 import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
 
 const ARGUMENT = "split the work";
 
@@ -50,6 +58,13 @@ while [ ! -f '${gate}' ]; do sleep 0.2; done
 `;
 }
 
+function clashingPartScript(gate: string): string {
+  return partScript(gate).replace(
+    "while ",
+    'echo "$VERDIKT_VARIANT" > prix.ts\nwhile ',
+  );
+}
+
 const CHECK = `#!/bin/sh
 for part in *.txt; do echo "$part: $(cat "$part")"; done
 `;
@@ -62,14 +77,22 @@ test.afterEach(() => {
 
 function writePersonalLanesFlow(
   home: string,
-  { name, flow, gate }: { name: string; flow: string; gate: string },
+  {
+    name,
+    flow,
+    part,
+  }: {
+    name: string;
+    flow: string;
+    part: string;
+  },
 ): void {
   const verdikt = join(home, ".verdikt");
   mkdirSync(join(verdikt, "flows"), { recursive: true });
   mkdirSync(join(verdikt, "scripts"), { recursive: true });
   writeFileSync(join(verdikt, "flows", `${name}.yaml`), flow);
   for (const [script, body] of [
-    ["part.sh", partScript(gate)],
+    ["part.sh", part],
     ["check.sh", CHECK],
   ] as const) {
     writeFileSync(join(verdikt, "scripts", script), body, { mode: 0o755 });
@@ -105,6 +128,20 @@ function lanesOf(repo: string): string[] {
     .filter((line) => line.includes(".lanes"));
 }
 
+function taskWorktreeOf(repo: string): string {
+  const paths = git(repo, "worktree", "list", "--porcelain")
+    .split("\n")
+    .filter((line) => line.startsWith("worktree ") && !line.includes(".lanes"))
+    .map((line) => line.slice("worktree ".length));
+  return paths.at(1) ?? "";
+}
+
+function conflictLeft(page: Page): Locator {
+  return page
+    .getByRole("status")
+    .filter({ hasText: "prix.ts still has a conflict" });
+}
+
 async function startFlow(page: Page, name: string): Promise<void> {
   await prompt(page).fill(`/${name} ${ARGUMENT}`);
   await page.keyboard.press("ControlOrMeta+Enter");
@@ -130,7 +167,7 @@ test("two own lanes of a run: step play at once in worktrees of their own, each 
     writePersonalLanesFlow(await homeOf(app), {
       name: "parts",
       flow: PARTS,
-      gate,
+      part: partScript(gate),
     });
     await startFlow(page, "parts");
 
@@ -171,7 +208,7 @@ test("two own lanes joined by a choose: step leave only the kept lane's part in 
     writePersonalLanesFlow(await homeOf(app), {
       name: "picked",
       flow: PICKED,
-      gate,
+      part: partScript(gate),
     });
     await startFlow(page, "picked");
 
@@ -189,4 +226,79 @@ test("two own lanes joined by a choose: step leave only the kept lane's part in 
     await expect(stepArea(page)).not.toContainText("ui.txt");
     await expect.poll(() => lanesOf(platform.root)).toEqual([]);
   });
+});
+
+test("a flow stopped on a conflict says which file still holds it, also after a relaunch, and puts the files back as they were before the merge", async () => {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  writeFileSync(join(platform.root, "prix.ts"), "start\n");
+  git(platform.root, "add", "prix.ts");
+  git(platform.root, "commit", "--quiet", "-m", "prices");
+  const gate = join(platform.root, "..", "parts-may-end");
+  writeFileSync(gate, "");
+  const userData = test.info().outputPath("user-data");
+  const home = prepareTestHome();
+  scratch.push({
+    ...platform,
+    remove: () => {
+      rmSync(home.home, { recursive: true, force: true });
+    },
+  });
+  await withApp(
+    userData,
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      writePersonalLanesFlow(await homeOf(app), {
+        name: "parts",
+        flow: PARTS,
+        part: clashingPartScript(gate),
+      });
+      await startFlow(page, "parts");
+
+      const prices = (): string =>
+        readFileSync(join(taskWorktreeOf(platform.root), "prix.ts"), "utf8");
+      await expect(laneRow(page, "ui")).toBeVisible();
+      await expect.poll(prices).toContain("<<<<<<<");
+      await expect(conflictLeft(page)).toBeHidden();
+      await page.getByRole("button", { name: "Flow actions" }).click();
+      await page.getByRole("menuitem", { name: "Stop flow…" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Stop flow" })
+        .click();
+
+      await expect(conflictLeft(page)).toBeVisible();
+      expect(prices()).toContain("<<<<<<<");
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expectNoAccessibilityViolations(page, { electron: true });
+      }
+    },
+    { home },
+  );
+  await withApp(
+    userData,
+    async (app) => {
+      const page = await reopenApp(app);
+      await expect(conflictLeft(page)).toBeVisible();
+      const worktree = taskWorktreeOf(platform.root);
+
+      await conflictLeft(page)
+        .getByRole("button", { name: "Put the files back" })
+        .click();
+
+      await expect(
+        page.getByText("The files are back as before the merge"),
+      ).toBeVisible();
+      await expect(conflictLeft(page)).toBeHidden();
+      expect(readFileSync(join(worktree, "prix.ts"), "utf8")).toBe("start\n");
+      expect(existsSync(join(worktree, "api.txt"))).toBe(false);
+      expect(
+        git(platform.root, "for-each-ref", "refs/verdikt/replaced"),
+      ).not.toBe("");
+    },
+    { home },
+  );
 });

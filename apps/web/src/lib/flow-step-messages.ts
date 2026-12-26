@@ -48,6 +48,11 @@ export type FlowStepCode =
   | "FLOW_STEP.MERGE_AGENT_FAILED"
   | "FLOW_STEP.MERGE_DOCUMENTS"
   | "FLOW_STEP.IN_CONFLICT"
+  | "FLOW_STEP.CONFLICT_LEFT"
+  | "FLOW_STEP.CONFLICTS_LEFT"
+  | "FLOW_STEP.CONFLICT_PUT_BACK"
+  | "FLOW_STEP.CONFLICT_STILL_PLAYING"
+  | "FLOW_STEP.CONFLICT_NOT_PUT_BACK"
   | "FLOW_STEP.LANE_WORKTREE_MAKING"
   | "FLOW_STEP.LANE_WORKTREE_REMOVED"
   | "FLOW_STEP.SUB_FLOW"
@@ -176,6 +181,27 @@ export const FLOW_STEP_MESSAGES = {
   },
   "FLOW_STEP.IN_CONFLICT": {
     text: "The conflict of {lane} is still in the task's files, so this step cannot be skipped.",
+  },
+  "FLOW_STEP.CONFLICT_LEFT": {
+    text: "{files} still has a conflict",
+    detail: "Putting the files back keeps the current version in git.",
+  },
+  "FLOW_STEP.CONFLICTS_LEFT": {
+    text: "{files} still have a conflict",
+    detail: "Putting the files back keeps the current version in git.",
+  },
+  "FLOW_STEP.CONFLICT_PUT_BACK": {
+    text: "The files are back as before the merge",
+    detail:
+      "{title} · {files}. The version they replaced is kept in commit {commit}: run git show {commit} in the worktree to see it.",
+  },
+  "FLOW_STEP.CONFLICT_STILL_PLAYING": {
+    text: "The files were not put back",
+    detail: "A flow of this task is still running or stopping.",
+  },
+  "FLOW_STEP.CONFLICT_NOT_PUT_BACK": {
+    text: "The files could not be put back",
+    detail: "Nothing you wrote is lost. Try again in a moment.",
   },
   "FLOW_STEP.LANE_WORKTREE_MAKING": {
     text: "Its own worktree is being made",

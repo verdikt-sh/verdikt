@@ -67,6 +67,13 @@ export class FlowRunStopService implements BeforeApplicationShutdown {
     return this.#clearing.track(() => this.clear(canceled));
   }
 
+  public clearedInTime(): Promise<boolean> {
+    return this.endsWithin(
+      this.#clearing.settled(),
+      this.timings.archiveWaitMs,
+    );
+  }
+
   public async neverCreated(
     runId: string,
     sessionIds: readonly string[],

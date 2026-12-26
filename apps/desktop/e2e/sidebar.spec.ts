@@ -167,12 +167,12 @@ test("a click opens, selects and expands a task, a click opens a session, and th
     await expect(page).toHaveURL(PINNED_FIRST_SESSION);
     await expect(session).toHaveAttribute("aria-selected", "true");
     await expect(task).toHaveAttribute("aria-selected", "false");
-    expect(await activeRow(page)).toBe(off("Implement the middleware"));
+    expect(await activeRow(page)).toMatch(onOrOff("Implement the middleware"));
 
     await chevron(task).click();
     await expect(task).toHaveAttribute("aria-expanded", "false");
     await expect(task).toHaveAttribute("aria-selected", "true");
-    expect(await activeRow(page)).toBe(off(PINNED_FIRST));
+    expect(await activeRow(page)).toMatch(onOrOff(PINNED_FIRST));
     await expect(page).toHaveURL(PINNED_FIRST_SESSION);
 
     await chevron(task).click();

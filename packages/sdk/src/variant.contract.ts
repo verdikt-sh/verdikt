@@ -22,6 +22,22 @@ export const variantCompareInputSchema = z.strictObject({
   right: variantPathSchema,
 });
 
+export const taskMergeInputSchema = z.strictObject({ taskId: z.uuid() });
+
+export const leftConflictSchema = z.strictObject({
+  files: z.array(z.string()),
+  restorable: z.boolean(),
+});
+
+export const leftConflictReadSchema = leftConflictSchema.nullable();
+
+export const mergePutBackSchema = z.strictObject({
+  outcome: z.enum(["put-back", "playing", "failed"]),
+  kept: z
+    .strictObject({ paths: z.array(z.string()), commit: z.string() })
+    .nullable(),
+});
+
 export const variantFileChangeSchema = z.enum(["A", "M", "D"]);
 
 export const variantChangedFileSchema = z.strictObject({
@@ -53,11 +69,17 @@ export const variantContract = {
   changes: oc.input(variantDirInputSchema).output(variantChangesReadSchema),
   fileDiff: oc.input(variantFileDiffInputSchema).output(variantDiffReadSchema),
   compare: oc.input(variantCompareInputSchema).output(variantDiffReadSchema),
+  leftConflict: oc.input(taskMergeInputSchema).output(leftConflictReadSchema),
+  putBackMerge: oc.input(taskMergeInputSchema).output(mergePutBackSchema),
 };
 
 export type VariantDirInput = z.infer<typeof variantDirInputSchema>;
 export type VariantFileDiffInput = z.infer<typeof variantFileDiffInputSchema>;
 export type VariantCompareInput = z.infer<typeof variantCompareInputSchema>;
+export type TaskMergeInput = z.infer<typeof taskMergeInputSchema>;
+export type LeftConflict = z.infer<typeof leftConflictSchema>;
+export type LeftConflictRead = z.infer<typeof leftConflictReadSchema>;
+export type MergePutBack = z.infer<typeof mergePutBackSchema>;
 export type VariantFileChange = z.infer<typeof variantFileChangeSchema>;
 export type VariantChangedFile = z.infer<typeof variantChangedFileSchema>;
 export type VariantArtifact = z.infer<typeof variantArtifactSchema>;

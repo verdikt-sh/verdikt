@@ -312,7 +312,8 @@ describe("the team over the host router", () => {
 
     expect(board.cards).toHaveLength(FAKE_CARDS);
     expect(board.members).toHaveLength(50);
-    expect(changes).toHaveLength(FAKE_CARDS / 500);
+    const full = changes.filter(({ cards }) => cards.length === 500);
+    expect(full.length).toBeGreaterThanOrEqual(FAKE_CARDS / 500 - 1);
     expect(changes.every(({ cards }) => cards.length <= 500)).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 import type { Repo, RepoBranch, RepoList, StartBranch } from "@repo/sdk";
-import type { DisconnectRepoInput, OpenAgentFileInput } from "@repo/sdk/repo";
+import type { DisconnectRepoInput } from "@repo/sdk/repo";
 import {
   type QueryClient,
   useMutation,
@@ -81,12 +81,4 @@ export function useChooseStartBranch() {
       },
     }),
   );
-}
-
-export function useOpenAgentFile() {
-  return useMutation({
-    mutationKey: orpc.repo.openAgentFile.mutationKey(),
-    mutationFn: (input: OpenAgentFileInput) =>
-      orpc.repo.openAgentFile.call(input),
-  });
 }

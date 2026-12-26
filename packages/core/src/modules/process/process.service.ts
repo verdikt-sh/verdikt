@@ -396,8 +396,8 @@ export class ProcessService
     if (!record.rootExited) {
       await this.launcher.tellStop(record);
     }
-    const { outcome, tree } = await this.reaper.reap(
-      await this.cleanup.withMarkedEscapees(record),
+    const { outcome, tree } = await this.cleanup.reapWithEscapees(
+      record,
       options,
     );
     this.launcher.stopTimeout(record);

@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import {
+  closeSync,
   existsSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -20,15 +22,21 @@ const USAGE =
 
 const MUTANT_CONFIG = join(import.meta.dirname, "vitest.config.ts");
 
+export const BASELINE_LIMIT_MS = 600_000;
+
 const RUN_LIMIT_MS = 120_000;
 
 const MIN_RUN_LIMIT_MS = 15_000;
 
 const BASELINE_FACTOR = 10;
 
+const SLOW_BASELINE_FACTOR = 3;
+
+const OUTPUT_LINES = 40;
+
 const UNRUN_STATUSES = new Set(["skipped", "todo"]);
 
-const TEST_LIMIT_MS = 15_000;
+const TEST_LIMIT_MS = 30_000;
 
 interface Suite {
   name: string;
@@ -118,6 +126,8 @@ type Verdict = "killed" | "timed out" | "SURVIVED";
 interface Outcome {
   verdict: Verdict;
   took: number;
+  failed: string[];
+  output: string;
 }
 
 const running = new Set<number>();
@@ -137,6 +147,8 @@ async function runSuite(
   const started = Date.now();
   const plan = join(bench.scratch, `${label}.plan.json`);
   const output = join(bench.scratch, `${label}.report.json`);
+  const log = join(bench.scratch, `${label}.log`);
+  const written = openSync(log, "w");
   writeFileSync(
     plan,
     JSON.stringify({ owns: bench.owns, config: bench.config, text }),
@@ -161,11 +173,12 @@ async function runSuite(
     ],
     {
       cwd: bench.pkg,
-      stdio: "ignore",
+      stdio: ["ignore", written, written],
       detached: true,
       env: { ...process.env, VERDIKT_MUTANT_PLAN: plan },
     },
   );
+  closeSync(written);
   const { pid } = child;
   if (pid !== undefined) running.add(pid);
   const run = { timedOut: false };
@@ -181,14 +194,22 @@ async function runSuite(
   clearTimeout(timer);
   if (pid !== undefined) running.delete(pid);
   const took = Date.now() - started;
-  if (run.timedOut) return { verdict: "timed out", took };
-  const passed =
-    code === 0 &&
-    existsSync(output) &&
-    failedSpecsOf(readFileSync(output, "utf8")).size === 0;
-  rmSync(plan, { force: true });
-  rmSync(output, { force: true });
-  return { verdict: passed ? "SURVIVED" : "killed", took };
+  const said = readFileSync(log, "utf8");
+  const failed =
+    !run.timedOut && existsSync(output)
+      ? [...failedSpecsOf(readFileSync(output, "utf8"))]
+      : null;
+  for (const path of [plan, output, log]) rmSync(path, { force: true });
+  if (run.timedOut) {
+    return { verdict: "timed out", took, failed: [], output: said };
+  }
+  const passed = code === 0 && failed?.length === 0;
+  return {
+    verdict: passed ? "SURVIVED" : "killed",
+    took,
+    failed: failed ?? [],
+    output: said,
+  };
 }
 
 function describeMutant(mutant: Mutant, owns: string): string {
@@ -242,23 +263,40 @@ function writeVerdicts(
   });
 }
 
+class BaselineError extends Error {
+  public readonly why: string;
+
+  public constructor(why: string, output: string) {
+    super(
+      `The specs before any mutant: ${why}\n${output.split("\n").slice(-OUTPUT_LINES).join("\n")}`,
+    );
+    this.why = why;
+  }
+}
+
+export function mutantLimitOf(baselineMs: number): number {
+  const roomy = Math.min(RUN_LIMIT_MS, BASELINE_FACTOR * baselineMs);
+  return Math.max(MIN_RUN_LIMIT_MS, roomy, SLOW_BASELINE_FACTOR * baselineMs);
+}
+
 async function baselineLimit(
   bench: Bench,
   { suite, text }: { suite: Suite; text: string },
 ): Promise<number> {
-  const { verdict, took } = await runSuite(bench, {
+  const { verdict, took, failed, output } = await runSuite(bench, {
     suite,
     text,
-    limit: RUN_LIMIT_MS,
+    limit: BASELINE_LIMIT_MS,
     label: `baseline-${suite.name}`,
   });
-  if (verdict !== "SURVIVED") {
-    throw new Error(`The suite ${suite.name} fails before any mutant`);
+  if (verdict === "timed out") throw new BaselineError("too slow", output);
+  if (verdict === "killed") {
+    throw new BaselineError(
+      `failed: ${failed.map((spec) => relative(bench.pkg, spec)).join(", ") || "no spec"}`,
+      output,
+    );
   }
-  return Math.min(
-    RUN_LIMIT_MS,
-    Math.max(MIN_RUN_LIMIT_MS, BASELINE_FACTOR * took),
-  );
+  return mutantLimitOf(took);
 }
 
 async function main(): Promise<void> {
@@ -328,6 +366,11 @@ async function main(): Promise<void> {
       `Done in ${String(Math.round((Date.now() - started) / 1000))} s.\n`,
     );
     for (const result of results) reportSuite(result, owns);
+  } catch (error) {
+    if (error instanceof BaselineError && request.report !== null) {
+      writeJson(request.report, { owns, suites: [], baseline: error.why });
+    }
+    throw error;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

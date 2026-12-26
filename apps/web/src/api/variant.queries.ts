@@ -1,5 +1,6 @@
 import type { ChoiceSuspension, ScriptDiff, TaskRun } from "@repo/sdk";
 import type {
+  LeftConflict,
   VariantChanges,
   VariantCompareInput,
   VariantDirInput,
@@ -9,7 +10,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useTaskRuns } from "~/api/flow.queries";
 import { orpc } from "~/lib/host";
-import { flowRunStepQuery } from "~/lib/host-queries";
+import { flowRunStepQuery, leftConflictQuery } from "~/lib/host-queries";
 
 export type ChoiceVariant = ChoiceSuspension["variants"][number];
 
@@ -47,6 +48,10 @@ export function useStepVariants(taskId: string): readonly ChoiceVariant[] {
   });
   const suspension = read.data?.run.suspension ?? null;
   return suspension?.kind === "choice" ? suspension.variants : NO_VARIANTS;
+}
+
+export function useLeftConflict(taskId: string): LeftConflict | null {
+  return useQuery(leftConflictQuery(taskId)).data ?? null;
 }
 
 export function useVariantChanges(
