@@ -99,7 +99,8 @@ function useTaskFiles(state: PanelState) {
     task,
     worktreePath,
     listed: listed ?? NO_DOCUMENTS,
-    documents: task === null ? NO_VERSIONED : versioned,
+    documents:
+      task === null || worktree?.status === "failed" ? NO_VERSIONED : versioned,
     failed: task !== null && documentList.isError,
     readAt,
   };

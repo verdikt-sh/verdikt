@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { createGitRepo, git, installSlowGit } from "./git-repo.js";
-import { answeredAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
+import { settledAtLoad, hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import { mockupTasks } from "./mockup-tasks.js";
 import {
@@ -114,7 +114,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
       await expect(page).toHaveURL(TASK_VIEW);
       await expect
         .poll(() =>
-          answeredAtLoad(page, [
+          settledAtLoad(page, [
             "task.list",
             "repo.list",
             "preference.get",
@@ -123,6 +123,7 @@ test("⌘N shows New task from a task, with its four menus, with no host call on
             "flow.groups",
             "flow.findLaunchScript",
             "document.list",
+            "document.listFiles",
             "comment.countOpen",
             "openIn.list",
           ]),

@@ -1,26 +1,13 @@
 import type { FlowRun, FlowRunSkillStep, StepTarget } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { Ellipsis, Lock, Workflow } from "lucide-react";
-import { useState } from "react";
+import { Lock, Workflow } from "lucide-react";
 
 import { useRunPausing } from "~/api/flow.mutations";
 import { useFlowRunAt, useTaskRuns } from "~/api/flow.queries";
+import { FlowRunMenu } from "~/components/app-shell/flow-run-menu";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
-import { StopRunDialog } from "~/components/app-shell/stop-run-dialog";
 import { FlowEntryItems } from "~/components/flow-entry-items";
-import { RestartRunDialog } from "~/components/restart-run-dialog";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -32,10 +19,6 @@ import { FlowProgress } from "~/features/task-work/components/flow-progress";
 import { HeldStepBanner } from "~/features/task-work/components/held-step-banner";
 import { LaneBar } from "~/features/task-work/components/lane-bar";
 import { RoundsMenu } from "~/features/task-work/components/rounds-menu";
-import {
-  RunAgainDialogs,
-  RunAgainItems,
-} from "~/features/task-work/components/run-again-menu";
 import { ShownWithRoom } from "~/features/task-work/components/shown-with-room";
 import { SubStepHeading } from "~/features/task-work/components/sub-step-heading";
 import { AnsweredStep } from "~/features/task-work/components/suspended-step";
@@ -44,10 +27,6 @@ import { VersionChoiceBanner } from "~/features/task-work/components/version-cho
 import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
 import { useAdvanceFlow } from "~/hooks/use-advance-flow";
-import { usePauseFlow } from "~/hooks/use-pause-flow";
-import { useRestartFrom } from "~/hooks/use-restart-from";
-import { useResumeFlow } from "~/hooks/use-resume-flow";
-import { useRunAgainFrom } from "~/hooks/use-run-again-from";
 import { useShortcut } from "~/hooks/use-shortcut";
 import {
   type FlowEntry,
@@ -55,18 +34,8 @@ import {
   flowEntriesOf,
 } from "~/lib/flow-entries";
 import { shortDigestOf, sourceNameOf } from "~/lib/flow-launch-from";
-import { formatCount } from "~/lib/format";
 import { awaitsAChoice } from "~/lib/merge-choice";
-import {
-  againOffered,
-  isOver,
-  pauseOffered,
-  playedSteps,
-  restartOffered,
-  resumeOffered,
-  stepName,
-  stopOffered,
-} from "~/lib/run-control";
+import { isOver, resumeOffered } from "~/lib/run-control";
 import { isEarlierSession } from "~/lib/step-attempts";
 import { conflictedMergeOf } from "~/lib/step-runs";
 import { graphLink } from "~/lib/task-view-search";
@@ -165,7 +134,7 @@ export function FlowStrip({
           advancing={advancing}
           onNext={onNext}
         />
-        <FlowRunMenu
+        <StripMenu
           taskId={taskId}
           run={run}
           entries={entries}
@@ -203,7 +172,7 @@ export function FlowStrip({
   );
 }
 
-function FlowRunMenu({
+function StripMenu({
   taskId,
   run,
   entries,
@@ -214,140 +183,16 @@ function FlowRunMenu({
   entries: readonly FlowEntry[];
   onEntry: (id: FlowEntryId) => void;
 }) {
-  const [restartAt, setRestartAt] = useState<number | null>(null);
-  const restartFrom = useRestartFrom(taskId);
-  const [stopping, setStopping] = useState(false);
-  const pause = usePauseFlow();
-  const pausing = useRunPausing(run.runId);
-  const resumeFlow = useResumeFlow(taskId);
-  const played = restartOffered(run) ? playedSteps(run) : [];
-  const [again, setAgain] = useState<"ab" | "modified" | null>(null);
-  const runAgain = useRunAgainFrom(taskId);
-  const over = againOffered(run);
   return (
-    <>
-      <DropdownMenu modal={false}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost-muted"
-                size="icon-sm"
-                aria-label="Flow actions"
-              >
-                <Ellipsis aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>Flow actions</TooltipContent>
-        </Tooltip>
-        <DropdownMenuContent align="end" className="w-auto max-w-80 min-w-56">
-          <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
-          {stopOffered(run) || played.length > 0 || over ? (
-            <DropdownMenuSeparator />
-          ) : null}
-          {pauseOffered(run) ? (
-            <DropdownMenuItem
-              onSelect={() => {
-                pause(run.runId);
-              }}
-            >
-              Pause flow
-            </DropdownMenuItem>
-          ) : null}
-          {resumeOffered(run) && !pausing ? (
-            <DropdownMenuItem
-              onSelect={() => {
-                resumeFlow.resume(run.runId);
-              }}
-            >
-              Resume flow
-            </DropdownMenuItem>
-          ) : null}
-          {played.length > 0 ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                Restart from step…
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                {played.map(({ index, step }) => (
-                  <DropdownMenuItem
-                    key={index}
-                    onSelect={() => {
-                      setRestartAt(index);
-                    }}
-                  >
-                    {formatCount(index + 1)}. {stepName(step)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : null}
-          {over ? (
-            <RunAgainItems
-              runId={run.runId}
-              onPick={(kind) => {
-                setAgain(kind);
-              }}
-            />
-          ) : null}
-          {stopOffered(run) ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => {
-                setStopping(true);
-              }}
-            >
-              Stop flow…
-            </DropdownMenuItem>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {restartAt === null ? null : (
-        <RestartRunDialog
-          flow={run}
-          index={restartAt}
-          restarting={restartFrom.restarting}
-          onRestart={(args) => {
-            restartFrom.restart(
-              { runId: run.runId, index: restartAt, args },
-              () => {
-                setRestartAt(null);
-              },
-            );
-          }}
-          onClose={() => {
-            setRestartAt(null);
-          }}
-        />
-      )}
-      {again === null ? null : (
-        <RunAgainDialogs
-          taskId={taskId}
-          run={run}
-          kind={again}
-          starting={runAgain.starting}
-          onStart={(input) => {
-            runAgain.start(input, () => {
-              setAgain(null);
-            });
-          }}
-          onClose={() => {
-            setAgain(null);
-          }}
-        />
-      )}
-      {runAgain.dialog}
-      {stopping ? (
-        <StopRunDialog
-          taskId={taskId}
-          flow={run}
-          onClose={() => {
-            setStopping(false);
-          }}
-        />
-      ) : null}
-    </>
+    <FlowRunMenu
+      taskId={taskId}
+      run={run}
+      flow={run}
+      resumable={resumeOffered(run) ? run.runId : null}
+      entries={
+        <FlowEntryItems menu="dropdown" entries={entries} onRun={onEntry} />
+      }
+    />
   );
 }
 

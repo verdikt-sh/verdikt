@@ -359,7 +359,12 @@ test("a flow started in a task whose launch.sh was refused waits for it, across 
       userData,
       async (app) => {
         const page = await reopenApp(app);
-        await page.getByRole("link", { name: "Open step" }).click();
+        await page
+          .getByRole("tree", { name: "Tasks" })
+          .getByRole("treeitem", { level: 3 })
+          .first()
+          .getByRole("link")
+          .click();
         await expect(page.getByText("Step 1 was stopped")).toBeVisible();
         await page.getByRole("button", { name: "Retry" }).click();
 
