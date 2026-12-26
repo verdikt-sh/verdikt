@@ -159,6 +159,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       missing: [],
       questions: [
         {
+          role: "flow",
           level: "project",
           root: FLOW_BED_ROOT,
           script: "scripts/check.sh",

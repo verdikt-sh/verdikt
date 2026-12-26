@@ -91,11 +91,15 @@ function sessionsSection(page: Page): Locator {
 async function startTask(
   app: ElectronApplication,
   page: Page,
-  { platform, text }: { platform: ScriptRepo; text: string },
+  {
+    platform,
+    text,
+    trusting = false,
+  }: { platform: ScriptRepo; text: string; trusting?: boolean },
 ): Promise<{ taskId: string; sessionId: string }> {
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
-  return submitSession(page, text);
+  return submitSession(page, text, { trusting });
 }
 
 async function openTaskView(page: Page, title: string): Promise<void> {
@@ -252,8 +256,11 @@ test("New session on a task that is off says it turns it back on, then runs laun
   );
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
-    await startTask(app, page, { platform, text: FIRST_PROMPT });
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await startTask(app, page, {
+      platform,
+      text: FIRST_PROMPT,
+      trusting: true,
+    });
     await expectTerminalText(page, "fake claude");
     await nextClaudeStart(0);
     const claude = reportedArgv(fakeClaudeState()).map(({ pid }) => pid);

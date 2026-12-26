@@ -12,13 +12,17 @@ import { lastPid, pidsSaying } from "./log-files.js";
 import {
   addGitRepository,
   openNewTask,
+  prompt,
+  startQuestion,
   submitTask,
+  trustAndStart,
 } from "./new-task-screen.js";
 import {
   commitAll,
   homeOf,
   launchLog,
   portIn,
+  repoAskingInItsTask,
   repoWithLaunch,
   type ScriptRepo,
   taskShell,
@@ -94,6 +98,15 @@ function repo(
   return made;
 }
 
+function repoAskingLate(
+  script: string,
+  options: { executable?: boolean } = {},
+): ScriptRepo {
+  const made = repoAskingInItsTask(script, options);
+  scratch.push(made);
+  return made;
+}
+
 async function scanBothThemes(page: Page): Promise<void> {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -106,8 +119,8 @@ function worktreeOf(home: string, slug: string): string {
   return join(home, "Verdikt", "worktrees", "platform", slug);
 }
 
-test("a new launch.sh asks first; Don't run and Esc run nothing; ⌘↵ runs it with its ports, and a second task of the repo does not ask", async () => {
-  const platform = repo(WAITS_FOR_GO, { executable: false });
+test("a launch.sh first read in the worktree asks there; Don't run and Esc run nothing; ⌘↵ runs it with its ports, and a second task of the repo does not ask", async () => {
+  const platform = repoAskingLate(WAITS_FOR_GO, { executable: false });
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     const home = await homeOf(app);
@@ -177,9 +190,7 @@ test("a launch that exits 3 shows its log and its error lines, says the agent ha
     const home = await homeOf(app);
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, "Fix the login");
-    await expect(trustDialog(page)).toBeVisible();
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await submitTask(page, "Fix the login", { trusting: true });
 
     const log = launchLog(page);
     await expect(log).toContainText("attempt 1");
@@ -247,12 +258,16 @@ test("the script shown and run is the one of the worktree, when the main checkou
     const page = await app.firstWindow();
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, "Fix the login");
-
-    await expect(trustDialog(page)).toContainText("echo from origin main");
-    await expect(trustDialog(page)).not.toContainText("old commit");
+    await prompt(page).fill("Fix the login");
     await page.keyboard.press("ControlOrMeta+Enter");
-    await expect(taskShell(page)).toBeVisible();
+
+    await expect(startQuestion(page)).toContainText("echo from origin main");
+    await expect(startQuestion(page)).not.toContainText("old commit");
+    await trustAndStart(page);
+    await expect(
+      page.getByRole("link", { name: "Fix the login" }).first(),
+    ).toBeVisible();
+    await expect(trustDialog(page)).toHaveCount(0);
   });
 });
 
@@ -266,8 +281,7 @@ test("what a passed launch leaves running is stopped with the app, and nothing s
       const home = await homeOf(app);
       await openNewTask(app, page);
       await addGitRepository(app, page, platform.root);
-      await submitTask(page, "Fix the login");
-      await page.getByRole("button", { name: /Trust and run/u }).click();
+      await submitTask(page, "Fix the login", { trusting: true });
       await expect(taskShell(page)).toBeVisible();
       server = Number(
         readFileSync(
@@ -287,7 +301,7 @@ test("what a passed launch leaves running is stopped with the app, and nothing s
 });
 
 test("a launch that writes 20,000 lines is read once, followed by one stream, and keeps only its last lines on screen", async () => {
-  const platform = repo(FLOODS);
+  const platform = repoAskingLate(FLOODS);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await watchHostCalls(app);
     const home = await homeOf(app);
@@ -325,7 +339,7 @@ test("a launch that writes 20,000 lines is read once, followed by one stream, an
 });
 
 test("a launch.sh of 500 lines keeps its header and both buttons in the window, mounts only what it shows, and answers Esc and ⌘↵", async () => {
-  const platform = repo(LONG);
+  const platform = repoAskingLate(LONG);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await openNewTask(app, page);
@@ -364,8 +378,7 @@ test("a launch that calls a command it cannot find shows the PATH it ran with", 
     const page = await app.firstWindow();
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, "Fix the login");
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await submitTask(page, "Fix the login", { trusting: true });
 
     const log = launchLog(page);
     await expect(
@@ -389,8 +402,7 @@ test("a launch cut short by the host dying shows as failed with Run again once t
       const home = await homeOf(app);
       await openNewTask(app, page);
       await addGitRepository(app, page, platform.root);
-      await submitTask(page, "Fix the login");
-      await page.getByRole("button", { name: /Trust and run/u }).click();
+      await submitTask(page, "Fix the login", { trusting: true });
       const log = launchLog(page);
       await expect(log).toContainText("waiting");
       const worktree = worktreeOf(home, "fix-the-login");
@@ -426,7 +438,7 @@ test("a launch cut short by the host dying shows as failed with Run again once t
 });
 
 test("Settings › Scripts lists the repo once trusted, Revoke drops it and makes the next task ask again, and How scripts work leads there", async () => {
-  const platform = repo(PASSES);
+  const platform = repoAskingLate(PASSES);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await app.firstWindow();
     await openNewTask(app, page);

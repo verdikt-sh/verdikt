@@ -24,7 +24,6 @@ import {
 import {
   homeOf,
   launchLog,
-  portIn,
   repoWithScripts,
   type ScriptRepo,
   taskShell,
@@ -126,11 +125,9 @@ async function startTask(
   );
   await openNewTask(app, page);
   await addGitRepository(app, page, platform.root);
-  await submitTask(page, TASK);
-  await page.getByRole("button", { name: /Trust and run/u }).click();
-  const log = launchLog(page);
-  await expect(log).toContainText("port=");
-  return { worktree, port: await portIn(log) };
+  await submitTask(page, TASK, { trusting: true });
+  await expect.poll(() => marker(worktree, "launches")).toMatch(/^\d+$/u);
+  return { worktree, port: Number(marker(worktree, "launches")) };
 }
 
 async function turnOffFromView(page: Page): Promise<void> {
@@ -437,8 +434,7 @@ test("Turn off during a launch that loops stops it, then runs teardown", async (
     );
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, TASK);
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    await submitTask(page, TASK, { trusting: true });
     await expect(launchLog(page)).toContainText("waiting");
     const launch = captured(Number(marker(worktree, "launch.pid")));
     expect(alive([launch])).toEqual([launch]);

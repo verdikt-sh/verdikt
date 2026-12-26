@@ -828,10 +828,50 @@ describe("ScriptService", () => {
         repoId: expect.any(String),
         name: "platform",
         scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
+        flowScripts: [],
+        mcpServers: [],
       },
     ]);
     expect(asked.state.question).toMatchObject({ kind: "first", diff: null });
     expect((await trust.trusted()).repos).toEqual([]);
+  });
+
+  it("lists everything a repo is trusted for, flow scripts and MCP servers included, and revokes it all", async () => {
+    bed = await bootScripts();
+    await bed.addRepo({ root: SCRIPT_TEST_ROOT, userName: "Ada Lovelace" });
+    await bed.addRepo({ root: "/code/widget", userName: "Ada Lovelace" });
+    const approvals = bed.module.get(TrustService);
+    for (const script of [
+      ".verdikt/scripts/context.sh",
+      ".verdikt/mcp.yaml#issues",
+      ".verdikt/scripts/notes#1.sh",
+    ]) {
+      await approvals.approve({
+        root: SCRIPT_TEST_ROOT,
+        script,
+        content: LAUNCH,
+        fingerprint: approvals.fingerprintOf(LAUNCH),
+      });
+    }
+    const trust = bed.module.get(ScriptTrustService);
+
+    const { repos } = await trust.trusted();
+    await trust.revoke(repos[0]?.repoId ?? "");
+
+    expect(repos).toEqual([
+      {
+        repoId: expect.any(String),
+        name: "platform",
+        scripts: [],
+        flowScripts: [
+          ".verdikt/scripts/context.sh",
+          ".verdikt/scripts/notes#1.sh",
+        ],
+        mcpServers: [".verdikt/mcp.yaml#issues"],
+      },
+    ]);
+    expect((await trust.trusted()).repos).toEqual([]);
+    expect(await approvals.trusted()).toEqual([]);
   });
 
   it("asks about a changed script with its diff from the version last trusted", async () => {

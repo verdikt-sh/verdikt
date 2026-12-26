@@ -1,4 +1,9 @@
 import type { TestingModule } from "@nestjs/testing";
+import {
+  TRUSTED_SCRIPT_REPOSITORY,
+  type TrustedScriptRepositoryPort,
+} from "@repo/core/modules/trust/database/trusted-script/trusted-script.repository.port";
+import { TrustedScriptAggregate } from "@repo/core/modules/trust/domain/trusted-script/trusted-script.aggregate";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
@@ -198,6 +203,58 @@ describe("TrustService", () => {
 
     expect(teardown.question).toMatchObject({ kind: "new", diff: null });
     expect(elsewhere.question).toMatchObject({ kind: "first", diff: null });
+  });
+
+  it.each(["launch", "teardown"])(
+    "holds one trust for the %s of a repo, whether it is asked about by its name or by its file",
+    async (script) => {
+      const file = `.verdikt/${script}.sh`;
+      await approve(LAUNCH, file);
+
+      const byName = await trust.check({ root: ROOT, script, content: LAUNCH });
+      const changed = await trust.check({
+        root: ROOT,
+        script: file,
+        content: `${LAUNCH}pnpm build\n`,
+      });
+
+      expect(byName.question).toBeNull();
+      expect(changed.question).toMatchObject({
+        kind: "changed",
+        diff: { added: 1, removed: 0 },
+      });
+      expect(await trust.trusted()).toEqual([
+        { root: ROOT, scripts: [script] },
+      ]);
+    },
+  );
+
+  it("knows a launch.sh approved under its file before the two were one", async () => {
+    await module
+      .get<symbol, TrustedScriptRepositoryPort>(TRUSTED_SCRIPT_REPOSITORY, {
+        strict: false,
+      })
+      .save(
+        TrustedScriptAggregate.approve({
+          id: "0190a3c2-7b1e-7c00-8000-0000000000aa",
+          root: ROOT,
+          script: ".verdikt/launch.sh",
+          fingerprint: trust.fingerprintOf(LAUNCH),
+          content: LAUNCH,
+          at: new Date("2026-11-14T10:00:00.000Z"),
+        }),
+      );
+
+    const answer = await trust.check({
+      root: ROOT,
+      script: "launch",
+      content: LAUNCH,
+    });
+
+    expect(answer.question).toBeNull();
+    expect(await trust.trusted()).toEqual([
+      { root: ROOT, scripts: ["launch"] },
+    ]);
   });
 
   it("keeps the last twenty versions of a script, so an older one asks again", async () => {

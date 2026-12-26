@@ -63,8 +63,7 @@ test("after launch passes, the task's shell opens by itself in the worktree with
       const home = await homeOf(app);
       await openNewTask(app, page);
       await addGitRepository(app, page, platform.root);
-      await submitTask(page, "Fix the login");
-      await page.getByRole("button", { name: /Trust and run/u }).click();
+      await submitTask(page, "Fix the login", { trusting: true });
       const log = launchLog(page);
       await expect(log).toContainText("port=");
       const port = await portIn(log);
@@ -145,8 +144,7 @@ test("after launch fails no shell opens, and the host refuses one with SCRIPT.LA
     await installTerminalProbe(page, test.info().outputPath("probe"));
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    const taskId = await submitTask(page, "Fix the login");
-    await page.getByRole("button", { name: /Trust and run/u }).click();
+    const taskId = await submitTask(page, "Fix the login", { trusting: true });
     await expect(
       launchLog(page).getByText(/^launch\.sh exited with code 3 after /u),
     ).toBeVisible();

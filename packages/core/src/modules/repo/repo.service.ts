@@ -244,6 +244,13 @@ export class RepoService implements OnApplicationBootstrap {
       : this.mergeBase({ root, from, to });
   }
 
+  public headOf(root: string): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit a checkout is on could not be read",
+      () => this.git.head(root),
+    );
+  }
+
   public async remoteRefsFolder({
     root,
   }: Pick<RepoView, "root">): Promise<string | null> {
@@ -445,13 +452,6 @@ export class RepoService implements OnApplicationBootstrap {
       this.currentBranch({ root }),
     ]);
     return head === null && branch !== null;
-  }
-
-  private headOf(root: string): Promise<string | null> {
-    return this.unlessGitFails(
-      "the commit a checkout is on could not be read",
-      () => this.git.head(root),
-    );
   }
 
   private mergeBase(input: GitCommitsInput): Promise<string | null> {

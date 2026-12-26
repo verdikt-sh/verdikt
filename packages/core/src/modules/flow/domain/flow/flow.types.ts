@@ -465,11 +465,22 @@ export interface FlowLaunch {
   onCheckout: boolean;
   requires: string[];
   refused: string | null;
+  launchScript: FrozenScript | null;
   serverScripts: FrozenScript[];
   suggestScripts: FrozenScript[];
   skills: FrozenSkill[];
   unread: UnreadScript[];
 }
+
+export type ExpandedLaunch = Omit<
+  FlowLaunch,
+  | "source"
+  | "launchScript"
+  | "serverScripts"
+  | "suggestScripts"
+  | "skills"
+  | "unread"
+>;
 
 export type StepTarget =
   | { kind: "session"; sessionId: string }
