@@ -1,7 +1,8 @@
 import type { FlowSummary, NewFlowLevel, Repo } from "@repo/sdk";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 
 import { ErrorLine } from "~/components/error-line";
+import { FieldRow } from "~/components/field-row";
 import {
   InputGroup,
   InputGroupAddon,
@@ -42,27 +43,6 @@ const STARTS: readonly { start: StartFrom; label: string }[] = [
   { start: "copy", label: "Copy of a flow" },
 ];
 
-function Row({
-  label,
-  labelId,
-  children,
-}: {
-  label: string;
-  labelId: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4">
-      <span id={labelId} className="text-note-muted">
-        {label}
-      </span>
-      <div className="@container flex min-w-0 flex-wrap items-center gap-2">
-        {children}
-      </div>
-    </div>
-  );
-}
-
 export function PlaceField({
   level,
   onLevel,
@@ -72,7 +52,7 @@ export function PlaceField({
 }) {
   const id = useId();
   return (
-    <Row label="Saved in" labelId={id}>
+    <FieldRow label="Saved in" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
         {PLACES.map((place) => (
           <SegmentedControlItem
@@ -91,7 +71,7 @@ export function PlaceField({
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
-    </Row>
+    </FieldRow>
   );
 }
 
@@ -108,7 +88,7 @@ export function RepositoryField({
     onRepo(id);
   });
   return (
-    <Row label="Repository" labelId={useId()}>
+    <FieldRow label="Repository" labelId={useId()}>
       <Select
         value={repo.id}
         onValueChange={(value) => {
@@ -132,7 +112,7 @@ export function RepositoryField({
           <SelectItem value={ADD_REPOSITORY}>Add repository…</SelectItem>
         </SelectContent>
       </Select>
-    </Row>
+    </FieldRow>
   );
 }
 
@@ -154,7 +134,7 @@ export function NameField({
   const problemId = useId();
   return (
     <>
-      <Row label="Name" labelId={id}>
+      <FieldRow label="Name" labelId={id}>
         <InputGroup className="w-64">
           <InputGroupAddon>
             <InputGroupText>/</InputGroupText>
@@ -171,7 +151,7 @@ export function NameField({
             }}
           />
         </InputGroup>
-      </Row>
+      </FieldRow>
       {problem !== null && (
         <div className="pl-28">
           <ErrorLine id={problemId} text={nameProblemText(problem)} />
@@ -224,7 +204,7 @@ export function StartField({
     return null;
   }
   return (
-    <Row label="Start from" labelId={id}>
+    <FieldRow label="Start from" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
         {STARTS.map((each) => (
           <SegmentedControlItem
@@ -243,6 +223,6 @@ export function StartField({
       {start === "copy" && (
         <CopyPicker flows={flows} from={from} onFrom={onFrom} />
       )}
-    </Row>
+    </FieldRow>
   );
 }

@@ -2,9 +2,9 @@ import type { FlowDetail } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { AskClaudeButton } from "~/components/ask-claude-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
-import { AskClaudeButton } from "~/features/flows/components/ask-claude-button";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";

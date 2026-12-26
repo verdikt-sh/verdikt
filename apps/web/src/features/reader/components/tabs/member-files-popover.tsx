@@ -1,9 +1,9 @@
 import type { MemberDocument } from "@repo/sdk";
 import { useId } from "react";
 
+import { GroupTitle } from "~/components/group-title";
 import {
   FileGroups,
-  GroupTitle,
   NoDocumentsYet,
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";

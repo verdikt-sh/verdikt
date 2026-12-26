@@ -1,77 +1,60 @@
-import type { FlowRun, FlowRunStep, StepScriptRun, Task } from "@repo/sdk";
+import type {
+  FlowRun,
+  FlowRunStep,
+  StepTarget,
+  Task,
+  TaskRun,
+} from "@repo/sdk";
 import { Navigate, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import {
-  useFlowRunStep,
-  useStepsOfRun,
-  useSubFlowOf,
-  useTaskRuns,
-} from "~/api/flow.queries";
+import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { NotFound } from "~/components/app-shell/not-found";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
-import { WorktreeFailed } from "~/components/worktree-failed";
-import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { AnsweredStage } from "~/features/task-work/components/answered-stage";
 import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
 import { MergeHeldBanner } from "~/features/task-work/components/merge-held-banner";
 import { OnceWorktreeBack } from "~/features/task-work/components/once-worktree-back";
-import { ScriptLog } from "~/features/task-work/components/script-log";
-import { StepLaunch } from "~/features/task-work/components/step-launch";
-import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import {
   StepHeader,
   StepNotice,
 } from "~/features/task-work/components/step-notice";
-import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
+import { StepScriptWork } from "~/features/task-work/components/step-script-work";
 import { VariantLeft } from "~/features/task-work/components/variant-left";
 import { WorkLine } from "~/features/task-work/components/work-switch";
-import { stepScriptEnding } from "~/features/task-work/lib/script-end";
-import { useRetryWorktree } from "~/hooks/use-retry-worktree";
-import { formatCount } from "~/lib/format";
-import { itemPlayedAt } from "~/lib/item-runs";
-import { failureAt, laneAt } from "~/lib/lanes";
 import { type LeftVariant, leftVariantAt } from "~/lib/left-variants";
 import { MESSAGES } from "~/lib/messages";
 import { statusLook } from "~/lib/run-status";
-import { flowRunSuffix } from "~/lib/run-title";
 import { stepLink } from "~/lib/step-link";
 import { mergeAt, variantPartAt } from "~/lib/step-runs";
 
-type ScriptStep = Extract<FlowRunStep, { kind: "script" }>;
-type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type SubFlowStep = Extract<FlowRunStep, { kind: "flow" }>;
 
-function headOf(step: StepScriptRun, portShown: boolean): string | null {
-  if (step.worktree === null) {
-    return null;
-  }
-  const port =
-    step.port === null || portShown
-      ? ""
-      : ` · VERDIKT_PORT=${String(step.port)}`;
-  return `${step.worktree}${port}`;
-}
-
-function titleOf(
-  { id }: ScriptStep,
-  { round, ofRun }: { round: number; ofRun: string | null },
-): string {
-  return [id, round > 0 ? `round ${formatCount(round + 1)}` : null, ofRun]
-    .filter((part) => part !== null)
-    .join(" · ");
-}
-
-function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
-  if (step?.status === "running") {
-    return "working";
-  }
-  return step?.status === "failed" ? "failed" : "idle";
+function itemPlayedAt(
+  runs: readonly TaskRun[],
+  { runId, seq }: { runId: string; seq: number },
+): StepTarget | null {
+  const steps =
+    [
+      ...runs,
+      ...runs.flatMap((run) => run.steps.flatMap(({ sub }) => sub ?? [])),
+    ].find((run) => run.runId === runId)?.steps ?? [];
+  const first = steps.find((step) => step.seq === seq + 1);
+  if (first?.item?.index !== 0 || first.variants !== null) return null;
+  const items = steps.filter(
+    (step) =>
+      step.item !== null &&
+      step.stepId === first.stepId &&
+      step.seq === first.seq + step.item.index,
+  );
+  const shown =
+    items.find(({ status }) => status === "failed") ?? items.at(-1) ?? first;
+  return shown.target;
 }
 
 export function StepWorkContainer() {
@@ -227,7 +210,7 @@ function RunStepWork({
     );
   }
   return (
-    <StepWork
+    <StepScriptWork
       task={task}
       runId={runId}
       seq={seq}
@@ -237,95 +220,6 @@ function RunStepWork({
       neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
     />
   );
-}
-
-function StepWork({
-  task,
-  runId,
-  seq,
-  attempt,
-  run,
-  step,
-  neverRan,
-}: {
-  task: Task;
-  runId: string;
-  seq: number;
-  attempt: number | null;
-  run: FlowRun;
-  step: ScriptStep;
-  neverRan: NeverRan;
-}) {
-  const { id: taskId, title: taskTitle, worktree } = task;
-  const ofRun = flowRunSuffix(useTaskRuns([taskId]), runId);
-  const worktreeRetry = useRetryWorktree(task);
-  const { script, loading, failed } = useStepScriptRun(
-    { runId, seq, attempt },
-    { stepRuns: step.status === "running" },
-  );
-  return (
-    <>
-      <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>{titleOf(step, { round: run.round, ofRun })}</HeaderTitle>
-        <StatusGlyph
-          status={
-            run.stop?.kind === "limit" && attempt === null
-              ? "needs-input"
-              : glyphOf(script)
-          }
-        />
-      </StepHeader>
-      <FlowStrip
-        taskId={taskId}
-        target={{ kind: "step", runId, seq }}
-        attempt={attempt}
-        offersNextStep={false}
-      />
-      <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
-        {worktree.status === "failed" ? (
-          <WorkLine>
-            <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />
-          </WorkLine>
-        ) : (
-          <StepLaunch
-            taskId={taskId}
-            running={
-              step.status === "running" &&
-              attempt === null &&
-              worktree.status === "ready"
-            }
-            starting={script?.starting === true}
-          >
-            <StepScriptBody
-              script={script}
-              loading={loading}
-              failed={failed}
-              missing={missingOf({ step, attempt, neverRan })}
-            />
-          </StepLaunch>
-        )}
-      </section>
-    </>
-  );
-}
-
-function missingOf({
-  step,
-  attempt,
-  neverRan,
-}: {
-  step: ScriptStep;
-  attempt: number | null;
-  neverRan: NeverRan;
-}): string | null {
-  if (attempt !== null) {
-    return MESSAGES["FLOW_STEP.LOG_NOT_KEPT"].text;
-  }
-  return step.status === null || step.status === "running"
-    ? null
-    : MESSAGES[
-        step.status === "interrupted" ? "FLOW_STEP.STOPPED_BEFORE" : neverRan
-      ].text;
 }
 
 function VariantStepLeft({ task, left }: { task: Task; left: LeftVariant }) {
@@ -419,53 +313,5 @@ function FlowStepWork({
       step={step}
       message={subFlowMessageOf(step)}
     />
-  );
-}
-
-function StepScriptBody({
-  script,
-  loading,
-  failed,
-  missing,
-}: {
-  script: StepScriptRun | null;
-  loading: boolean;
-  failed: boolean;
-  missing: string | null;
-}) {
-  if (script !== null) {
-    return <StepScriptArea script={script} />;
-  }
-  if (failed) {
-    return <WorkLine>{MESSAGES["FLOW_STEP.NOT_LOADED"].text}</WorkLine>;
-  }
-  return loading || missing === null ? (
-    <LoadingIndicator />
-  ) : (
-    <WorkLine>{missing}</WorkLine>
-  );
-}
-
-function StepScriptArea({ script }: { script: StepScriptRun }) {
-  const { steps } = useStepsOfRun(script.runId);
-  const inLane = (laneAt(steps, script.seq)?.port ?? null) !== null;
-  return (
-    <>
-      {script.ending === "changed" && script.diff !== null ? (
-        <StepScriptDiff path={script.script} diff={script.diff} />
-      ) : (
-        <ScriptLog
-          source={{
-            name: `./${script.script}`,
-            command: `./${script.script}`,
-            log: script.log,
-            head: headOf(script, inLane),
-            ending: stepScriptEnding(script, failureAt(steps, script)),
-            running: script.status === "running",
-          }}
-        />
-      )}
-      <StepLogBar step={script} />
-    </>
   );
 }
