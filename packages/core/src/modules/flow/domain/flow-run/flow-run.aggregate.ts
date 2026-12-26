@@ -1333,7 +1333,11 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   }
 
   public isPaused(): boolean {
-    return this.props.pausedAt !== null;
+    return this.props.pausedAt !== null && !this.isOver();
+  }
+
+  public endedPaused(): boolean {
+    return this.props.pausedAt !== null && this.isOver();
   }
 
   public stepAt(seq: number): StepRunEntity | null {
@@ -2659,7 +2663,9 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return;
     }
     this.props.endedAt = at;
-    this.props.pausedAt = null;
+    if (status !== "success" || this.parent() === null) {
+      this.props.pausedAt = null;
+    }
     this.#pending = this.#pending.runFinished({ status, at });
     this.settles(status, at);
   }

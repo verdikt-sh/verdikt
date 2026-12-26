@@ -47,6 +47,18 @@ export function heldOnAgent(
   return failure === "markers" || failure === "agent";
 }
 
+export function failureAt(
+  steps: StepsOfRunRead,
+  { seq, attempt }: { seq: number; attempt: number },
+): string | null {
+  const played = steps?.steps
+    .flatMap(({ stepRuns }) => stepRuns)
+    .find((stepRun) => stepRun.seq === seq);
+  return (
+    played?.attempts.find((one) => one.attempt === attempt)?.failure ?? null
+  );
+}
+
 export function laneAt(steps: StepsOfRunRead, seq: number): PlayedLane | null {
   const played = steps?.steps
     .flatMap(({ stepRuns }) => stepRuns)

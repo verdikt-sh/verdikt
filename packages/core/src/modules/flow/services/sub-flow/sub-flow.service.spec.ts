@@ -1058,6 +1058,38 @@ steps:
     );
   });
 
+  it("holds the parent before its next step when its child run is paused on its last step, until it is resumed", async () => {
+    const parentId = await launched();
+    const childId = await onChild(parentId);
+    const control = bed.module.get(FlowRunControlService);
+    await expect(control.pause(childId)).resolves.toBe(true);
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(async () => {
+      await expect(runsOf()).resolves.toMatchObject([
+        { id: parentId, status: "waiting" },
+        { id: childId, status: "success" },
+      ]);
+    });
+    expect(
+      started.filter(({ script }) => script.path === "scripts/check.sh"),
+    ).toHaveLength(1);
+    await expect(control.resume(childId)).resolves.toBeNull();
+
+    await control.resume(parentId);
+
+    await expect(scriptStarted("scripts/check.sh", 2)).resolves.toMatchObject({
+      runId: parentId,
+      seq: 2,
+    });
+  });
+
   it("catches up on restart: a parent waiting on a finished child goes on, and one whose child is gone starts it again", async () => {
     const parentId = await launched();
     const childId = await onChild(parentId);
