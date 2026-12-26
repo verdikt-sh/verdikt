@@ -5,11 +5,13 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
+import { useVariantStep } from "~/api/variant.queries";
 import { documentListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   status: { current: "connected" },
   list: vi.fn<(input: unknown) => Promise<DocumentList>>(),
+  variantStep: vi.fn<(input: unknown) => Promise<null>>(),
   watchList:
     vi.fn<
       (
@@ -27,6 +29,7 @@ vi.mock("~/lib/host", async () => {
       watchList: (input: unknown, options?: { signal?: AbortSignal }) =>
         host.watchList(input, options),
     },
+    variant: { step: (input: unknown) => host.variantStep(input) },
   };
   return {
     hostConnectionStatus: () => host.status.current,
@@ -76,6 +79,7 @@ beforeEach(() => {
   host.status.current = "connected";
   host.list.mockReset();
   host.watchList.mockReset();
+  host.variantStep.mockReset();
 });
 
 it("reads the list, then writes each list the host publishes into it", async () => {
@@ -93,6 +97,36 @@ it("reads the list, then writes each list the host publishes into it", async () 
   expect(host.watchList.mock.calls[0]?.[0]).toEqual({
     taskId: TASK_ID,
     after: 0,
+  });
+});
+
+it("reads what the variants of a step wrote again when the documents change", async () => {
+  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.variantStep.mockResolvedValue(null);
+  const changed = Promise.withResolvers<undefined>();
+  host.watchList.mockResolvedValueOnce(
+    (async function* () {
+      await changed.promise;
+      yield { documents: [PLAN, PROMPT], next: 1 };
+      await new Promise(() => undefined);
+    })(),
+  );
+  const step = { taskId: TASK_ID, step: ".verdikt/runs/ship-1/try" };
+
+  renderHook(
+    () => {
+      useDocumentList(TASK_ID, true);
+      useVariantStep(step);
+    },
+    { wrapper },
+  );
+  await vi.waitFor(() => {
+    expect(host.variantStep).toHaveBeenCalledOnce();
+  });
+  changed.resolve(undefined);
+
+  await vi.waitFor(() => {
+    expect(host.variantStep).toHaveBeenCalledTimes(2);
   });
 });
 

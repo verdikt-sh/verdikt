@@ -6,21 +6,15 @@ import { scriptDiffSchema } from "./script.contract.js";
 
 export const variantPathSchema = z.string().min(1).max(1024);
 
-export const variantDirInputSchema = z.strictObject({
+export const variantStepInputSchema = z.strictObject({
   taskId: z.uuid(),
-  dir: variantPathSchema,
+  step: variantPathSchema,
 });
 
 export const variantFileDiffInputSchema = z.strictObject({
   taskId: z.uuid(),
   dir: variantPathSchema,
   path: variantPathSchema,
-});
-
-export const variantCompareInputSchema = z.strictObject({
-  taskId: z.uuid(),
-  left: variantPathSchema,
-  right: variantPathSchema,
 });
 
 export const taskMergeInputSchema = z.strictObject({ taskId: z.uuid() });
@@ -56,13 +50,20 @@ export const variantArtifactSchema = z.strictObject({
 });
 
 export const variantChangesSchema = z.strictObject({
+  slug: z.string(),
   added: z.number().int(),
   removed: z.number().int(),
   files: z.array(variantChangedFileSchema),
   artifacts: z.array(variantArtifactSchema),
 });
 
-export const variantChangesReadSchema = variantChangesSchema.nullable();
+export const variantStepReadSchema = z
+  .strictObject({
+    fromStart: z.boolean(),
+    variants: z.array(variantChangesSchema),
+    documents: z.array(variantArtifactSchema),
+  })
+  .nullable();
 
 export const variantDiffReadSchema = scriptDiffSchema.nullable();
 
@@ -79,19 +80,17 @@ export const versionChoiceSchema = z.strictObject({
 });
 
 export const variantContract = {
-  changes: oc.input(variantDirInputSchema).output(variantChangesReadSchema),
+  step: oc.input(variantStepInputSchema).output(variantStepReadSchema),
   fileDiff: oc.input(variantFileDiffInputSchema).output(variantDiffReadSchema),
-  compare: oc.input(variantCompareInputSchema).output(variantDiffReadSchema),
   leftConflict: oc.input(taskMergeInputSchema).output(leftConflictReadSchema),
   putBackMerge: oc.input(taskMergeInputSchema).output(mergePutBackSchema),
   chooseVersion: oc.input(chooseVersionInputSchema).output(versionChoiceSchema),
 };
 
+export type VariantStepInput = z.infer<typeof variantStepInputSchema>;
+export type VariantFileDiffInput = z.infer<typeof variantFileDiffInputSchema>;
 export type ChooseVersionInput = z.infer<typeof chooseVersionInputSchema>;
 export type VersionChoice = z.infer<typeof versionChoiceSchema>;
-export type VariantDirInput = z.infer<typeof variantDirInputSchema>;
-export type VariantFileDiffInput = z.infer<typeof variantFileDiffInputSchema>;
-export type VariantCompareInput = z.infer<typeof variantCompareInputSchema>;
 export type TaskMergeInput = z.infer<typeof taskMergeInputSchema>;
 export type LeftConflict = z.infer<typeof leftConflictSchema>;
 export type LeftConflictRead = z.infer<typeof leftConflictReadSchema>;
@@ -100,5 +99,5 @@ export type VariantFileChange = z.infer<typeof variantFileChangeSchema>;
 export type VariantChangedFile = z.infer<typeof variantChangedFileSchema>;
 export type VariantArtifact = z.infer<typeof variantArtifactSchema>;
 export type VariantChanges = z.infer<typeof variantChangesSchema>;
-export type VariantChangesRead = z.infer<typeof variantChangesReadSchema>;
+export type VariantStepRead = z.infer<typeof variantStepReadSchema>;
 export type VariantDiffRead = z.infer<typeof variantDiffReadSchema>;

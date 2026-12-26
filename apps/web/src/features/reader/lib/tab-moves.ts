@@ -15,6 +15,13 @@ export function withoutTab(search: PanelSearch, path: string): PanelSearch {
   return withTab({ ...search, tabs: left }, { path: shown });
 }
 
+export function withoutTabs(
+  search: PanelSearch,
+  paths: readonly string[],
+): PanelSearch {
+  return paths.reduce(withoutTab, search);
+}
+
 export function withTabAt(
   search: PanelSearch,
   { path, index }: { path: string; index: number },
@@ -108,11 +115,4 @@ export function withTabSwapped(
     return tab === to ? [] : [tab];
   });
   return withTab({ ...search, tabs }, { path: to });
-}
-
-export function withCompared(
-  search: PanelSearch,
-  slug: string | null,
-): PanelSearch {
-  return { ...search, cmp: slug ?? undefined };
 }

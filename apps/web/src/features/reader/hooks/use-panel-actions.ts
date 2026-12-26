@@ -4,10 +4,10 @@ import { useWritePanel } from "~/features/reader/hooks/use-write-panel";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
 import {
   withAnchor,
-  withCompared,
   withLines,
   withOtherView,
   withoutTab,
+  withoutTabs,
   withTabBeside,
   withTabMoved,
   withTabNumbered,
@@ -23,6 +23,7 @@ export type PanelActions = {
   showNumbered: (index: number) => void;
   close: (path: string) => void;
   leaveOut: (path: string) => void;
+  leaveOutAll: (paths: readonly string[]) => void;
   move: (path: string, index: number) => void;
   toggleFullPage: () => void;
   showFullPage: (path: string) => void;
@@ -31,7 +32,6 @@ export type PanelActions = {
   clearLines: () => void;
   followAnchor: (anchor: string | null) => void;
   swap: (from: string, to: string) => void;
-  compare: (slug: string | null) => void;
 };
 
 function anyTab(): boolean {
@@ -66,6 +66,9 @@ export function usePanelActions(
       leaveOut(path);
     },
     leaveOut,
+    leaveOutAll: (paths) => {
+      write((search) => withoutTabs(search, paths));
+    },
     move: (path, index) => {
       write((search) => withTabMoved(search, { path, index }));
     },
@@ -94,9 +97,6 @@ export function usePanelActions(
     },
     swap: (from, to) => {
       write((search) => withTabSwapped(search, { from, to }));
-    },
-    compare: (slug) => {
-      write((search) => withCompared(search, slug));
     },
   };
 }

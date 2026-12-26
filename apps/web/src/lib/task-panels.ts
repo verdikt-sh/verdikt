@@ -1,4 +1,5 @@
 import type { ReadingScroll, TabMemory, TaskPanel } from "@repo/sdk/task-panel";
+import { isVariantDir, variantPathOf } from "@repo/sdk/variant-path";
 import { create } from "zustand";
 
 import {
@@ -133,13 +134,31 @@ export function panelOf(memory: TaskPanel): PanelSearch {
   return panel;
 }
 
+function sameTab(path: string, other: string): boolean {
+  return (
+    path === other ||
+    (isVariantDir(path) &&
+      isVariantDir(other) &&
+      variantPathOf(path)?.step === variantPathOf(other)?.step)
+  );
+}
+
+export function withPath(tabs: readonly string[], path: string): string[] {
+  const at = tabs.findIndex((tab) => sameTab(tab, path));
+  if (at === -1) return [...tabs, path];
+  return tabs.flatMap((tab, index) => {
+    if (index === at) return [path];
+    return sameTab(tab, path) ? [] : [tab];
+  });
+}
+
 export function linkedPanel(taskId: string, path: string): PanelSearch {
   const memory = memoryOf(taskId);
   const kept = memory === null ? {} : panelOf(memory);
   const tabs = kept.tabs ?? [];
   const tab = memory?.tabs.find((known) => known.path === path);
   const panel: PanelSearch = {
-    tabs: tabs.includes(path) ? tabs : [...tabs, path],
+    tabs: withPath(tabs, path),
     doc: path,
     ...(tab === undefined ? {} : placeOf(tab)),
   };
@@ -228,7 +247,7 @@ export function withTab<Search extends PanelSearch>(
       : { ...recalled, at: undefined, lines: tab.lines };
   return {
     ...search,
-    tabs: tabs.includes(tab.path) ? tabs : [...tabs, tab.path],
+    tabs: withPath(tabs, tab.path),
     doc: tab.path,
     ...cleared(PLACE_KEYS),
     ...place,

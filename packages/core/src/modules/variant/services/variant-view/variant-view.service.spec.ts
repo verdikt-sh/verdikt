@@ -1,4 +1,7 @@
-import { VariantViewService } from "@repo/core/modules/variant/services/variant-view/variant-view.service";
+import {
+  type VariantChanges,
+  VariantViewService,
+} from "@repo/core/modules/variant/services/variant-view/variant-view.service";
 import {
   bootVariants,
   CAREFUL,
@@ -6,20 +9,14 @@ import {
   VARIANT_TASK_ID as TASK_ID,
   type VariantBed,
 } from "@repo/core/test-utils/variant-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const DIR = ".verdikt/runs/r1/try";
+const STEP = { key: "r1", folder: "try" };
 const OTHER_TASK = "0190a3c2-7b1e-7c00-8000-0000000000ff";
 
 function dirOf(slug: string): { key: string; folder: string; slug: string } {
   return { key: "r1", folder: "try", slug };
-}
-
-function fileOf(
-  slug: string,
-  file: string,
-): { key: string; folder: string; slug: string; file: string } {
-  return { ...dirOf(slug), file };
 }
 
 describe("VariantViewService", () => {
@@ -36,6 +33,11 @@ describe("VariantViewService", () => {
   afterEach(async () => {
     await variants.bed.module.close();
   });
+
+  async function changesOf(slug: string): Promise<VariantChanges | null> {
+    const read = await view.step({ taskId: TASK_ID, step: STEP });
+    return read?.variants.find((variant) => variant.slug === slug) ?? null;
+  }
 
   async function playCareful(text = "a\nb\n"): Promise<void> {
     const files = variants.bed.git.filesOf(variants.worktree);
@@ -55,12 +57,10 @@ describe("VariantViewService", () => {
   it("lists what a variant changed since the start, with its artifacts", async () => {
     await playCareful();
 
-    const changes = await view.changes({
-      taskId: TASK_ID,
-      dir: dirOf("careful"),
-    });
+    const changes = await changesOf("careful");
 
     expect(changes).toEqual({
+      slug: "careful",
       added: 3,
       removed: 1,
       files: [
@@ -96,10 +96,7 @@ describe("VariantViewService", () => {
       plan: "terse plan\n",
     });
 
-    const changes = await view.changes({
-      taskId: TASK_ID,
-      dir: dirOf("terse"),
-    });
+    const changes = await changesOf("terse");
 
     expect(changes).toMatchObject({ added: 1, removed: 0 });
     expect(changes?.files.map(({ path }) => path)).toEqual(["terse.ts"]);
@@ -113,10 +110,7 @@ describe("VariantViewService", () => {
       plan: "the plan\n",
     });
 
-    const changes = await view.changes({
-      taskId: TASK_ID,
-      dir: dirOf("terse"),
-    });
+    const changes = await changesOf("terse");
 
     expect(changes?.artifacts).toEqual([]);
     expect(changes?.files).toEqual([
@@ -133,10 +127,7 @@ describe("VariantViewService", () => {
     });
     await variants.keep(TERSE);
 
-    const changes = await view.changes({
-      taskId: TASK_ID,
-      dir: dirOf("careful"),
-    });
+    const changes = await changesOf("careful");
 
     expect(changes?.files).toEqual([]);
     expect(changes?.artifacts.map((artifact) => artifact.name)).toEqual([
@@ -145,15 +136,30 @@ describe("VariantViewService", () => {
     ]);
   });
 
-  it("knows no variant that has neither a ref nor a folder, nor the start, nor a folder the host could not read", async () => {
+  it("lists neither a variant that has no ref and no artifact nor the start, and reads nothing without a step or a worktree", async () => {
     await playCareful();
 
-    for (const dir of [dirOf("quick"), dirOf("start"), null]) {
-      expect(await view.changes({ taskId: TASK_ID, dir })).toBeNull();
-    }
-    expect(
-      await view.changes({ taskId: OTHER_TASK, dir: dirOf("careful") }),
-    ).toBeNull();
+    const read = await view.step({ taskId: TASK_ID, step: STEP });
+
+    expect(read?.fromStart).toBe(true);
+    expect(read?.variants.map(({ slug }) => slug)).toEqual(["careful"]);
+    expect(await view.step({ taskId: TASK_ID, step: null })).toBeNull();
+    expect(await view.step({ taskId: OTHER_TASK, step: STEP })).toBeNull();
+  });
+
+  it("lists an artifact a variant wrote in a folder", async () => {
+    await playCareful();
+    variants.disk.put(
+      `${variants.worktree}/${DIR}/careful/charts/a.html`,
+      "a\n",
+    );
+
+    expect((await changesOf("careful"))?.artifacts).toContainEqual(
+      expect.objectContaining({
+        name: "charts/a.html",
+        path: `${DIR}/careful/charts/a.html`,
+      }),
+    );
   });
 
   it("diffs one changed file of a variant against the start, line by line", async () => {
@@ -216,63 +222,43 @@ describe("VariantViewService", () => {
     expect(diff).toEqual({ added: 0, removed: 0, lines: [] });
   });
 
-  it("compares the same artifact of two variants, and a file one of them lacks", async () => {
+  it("lists the documents written in the task since the variants started, in a folder too, and none of those that stayed as they were", async () => {
+    variants.disk.put(`${variants.documents}/task.md`, "# Task\n");
     await playCareful();
-    await variants.play(TERSE, {
-      file: "terse.ts",
-      text: "t\n",
-      plan: "terse plan\n",
-    });
+    const before = await view.step({ taskId: TASK_ID, step: STEP });
+    variants.disk.put(`${variants.documents}/report.html`, "<h1>R</h1>\n");
+    variants.disk.put(`${variants.documents}/reports/table.html`, "<b></b>\n");
+    variants.disk.put(`${variants.documents}/plan.md`, "judged plan\n");
+    variants.disk.put(`${variants.documents}/.DS_Store`, "x");
 
-    const both = await view.compare({
-      taskId: TASK_ID,
-      left: fileOf("careful", "documents/plan.md"),
-      right: fileOf("terse", "documents/plan.md"),
-    });
-    const lacking = await view.compare({
-      taskId: TASK_ID,
-      left: fileOf("careful", "notes.txt"),
-      right: fileOf("terse", "notes.txt"),
-    });
+    const after = await view.step({ taskId: TASK_ID, step: STEP });
 
-    expect(both).toEqual({
-      added: 1,
-      removed: 1,
-      lines: [
-        { change: "removed", before: 1, after: null, text: "careful plan" },
-        { change: "added", before: null, after: 1, text: "terse plan" },
-      ],
-    });
-    expect(lacking).toEqual({
-      added: 0,
-      removed: 1,
-      lines: [{ change: "removed", before: 1, after: null, text: "artifact" }],
-    });
+    const folder = variants.documents.slice(variants.worktree.length + 1);
+    expect(before?.documents).toEqual([]);
+    expect(
+      after?.documents.map(({ name, path, bytes }) => ({ name, path, bytes })),
+    ).toEqual([
+      { name: "plan.md", path: `${folder}/plan.md`, bytes: 12 },
+      { name: "report.html", path: `${folder}/report.html`, bytes: 11 },
+      {
+        name: "reports/table.html",
+        path: `${folder}/reports/table.html`,
+        bytes: 8,
+      },
+    ]);
   });
 
-  it("compares nothing the host could not read, nothing of the start, and nothing for a task without a worktree", async () => {
+  it("says when there is no start to tell the changes and the documents from", async () => {
     await playCareful();
+    vi.spyOn(variants.bed.git, "commitOf").mockResolvedValue(null);
+    variants.disk.put(`${variants.documents}/report.html`, "<h1>R</h1>\n");
 
-    expect(
-      await view.compare({
-        taskId: TASK_ID,
-        left: null,
-        right: fileOf("careful", "notes.txt"),
-      }),
-    ).toBeNull();
-    expect(
-      await view.compare({
-        taskId: TASK_ID,
-        left: fileOf("start", "notes.txt"),
-        right: fileOf("careful", "notes.txt"),
-      }),
-    ).toBeNull();
-    expect(
-      await view.compare({
-        taskId: OTHER_TASK,
-        left: fileOf("careful", "notes.txt"),
-        right: fileOf("terse", "notes.txt"),
-      }),
-    ).toBeNull();
+    const read = await view.step({ taskId: TASK_ID, step: STEP });
+
+    expect(read).toMatchObject({
+      fromStart: false,
+      documents: [],
+      variants: [{ slug: "careful", files: [] }],
+    });
   });
 });

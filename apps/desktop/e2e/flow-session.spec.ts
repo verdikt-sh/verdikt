@@ -188,6 +188,7 @@ const LONG_NAME = "a-file-of-the-build-with-a-name-longer-than-the-card.txt";
 
 const LONG_NAMES = `${BUILD_WAY}echo built > "${LONG_NAME}"
 echo built > "another-${LONG_NAME}"
+echo built > "$VERDIKT_ARTIFACTS_DIR/${LONG_NAME}"
 `;
 
 const SHIP = `#!/bin/sh
@@ -887,7 +888,7 @@ test("a notify: script answers a choose: step with the agent command, and the ru
   });
 });
 
-test("the choice card shows the long file names of its variants whole while the changes of one are open beside it, at every width", async () => {
+test("the choice card holds the long names of its variants' documents while the changes of one are open beside it, at every width", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -898,9 +899,11 @@ test("the choice card shows the long file names of its variants whole while the 
     await prompt(page).fill(`/chosen ${ARGUMENT}`);
     await page.keyboard.press("ControlOrMeta+Enter");
 
-    await expect(choiceCard(page)).toContainText(LONG_NAME);
+    await expect(
+      choiceCard(page).getByRole("button", { name: `${LONG_NAME} of plain` }),
+    ).toBeVisible();
     await choiceCard(page)
-      .getByRole("button", { name: "Changes of plain" })
+      .getByRole("button", { name: /^Changes of plain/u })
       .click();
     await expect(
       taskPanel(page).getByRole("region", { name: "Changed files" }),
@@ -912,7 +915,7 @@ test("the choice card shows the long file names of its variants whole while the 
   });
 });
 
-test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the others' artifacts as task documents", async () => {
+test("the variants checked at launch each run from the same start, the card shows what each changed, and Keep leaves only the winner's change in the worktree and the artifacts of each as task documents", async () => {
   const platform = repoWithSkills();
   scratch.push(platform);
   writeFileSync(join(platform.root, "notes.txt"), "start\n");
@@ -933,11 +936,11 @@ test("the variants checked at launch each run from the same start, the card show
 
     const variants = choiceCard(page)
       .getByRole("radiogroup", { name: "Variants" })
-      .locator(":scope > div");
+      .getByRole("group");
     await expect(variants).toHaveText([
-      /careful.*\+2 −1 · 2 files/u,
-      /terse.*\+2 −1 · 2 files/u,
-      /quick.*\+2 −1 · 2 files/u,
+      /careful.*2 files \+2 −1/u,
+      /terse.*2 files \+2 −1/u,
+      /quick.*2 files \+2 −1/u,
     ]);
     expect(readFileSync(seen, "utf8")).toBe(
       [
@@ -951,14 +954,14 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(tasksTree(page)).not.toContainText("wild");
 
     await choiceCard(page)
-      .getByRole("button", { name: "Changes of careful" })
+      .getByRole("button", { name: /^Changes of careful/u })
       .click();
     await expect(
       taskPanel(page).getByRole("region", { name: "Changed files" }),
     ).toContainText("variant-careful.txt");
     await taskPanel(page)
       .getByRole("button", {
-        name: "Close changes · careful",
+        name: "Close Changes",
         includeHidden: true,
       })
       .click();
@@ -976,12 +979,11 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(stepArea(page)).not.toContainText("variant-careful.txt");
     await expect(stepArea(page)).not.toContainText("variant-quick.txt");
 
-    for (const loser of ["careful", "quick"]) {
-      await expect(taskDocumentRow(page, `variants/${loser}`)).toContainText(
+    for (const slug of ["careful", "quick", "terse"]) {
+      await expect(taskDocumentRow(page, `variants/${slug}`)).toContainText(
         "summary.md",
       );
     }
-    await expect(taskDocumentRow(page, "variants/terse")).toHaveCount(0);
   });
 });
 

@@ -8,28 +8,27 @@ import {
 } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
 import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
 import type { GetLeftConflictResponseDto } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.response.dto";
-import { GetVariantChangesQuery } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.query";
-import type { GetVariantChangesResponseDto } from "@repo/core/modules/variant/queries/get-variant-changes/get-variant-changes.response.dto";
-import { GetVariantCompareQuery } from "@repo/core/modules/variant/queries/get-variant-compare/get-variant-compare.query";
 import { GetVariantFileDiffQuery } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.query";
 import type { GetVariantFileDiffResponseDto } from "@repo/core/modules/variant/queries/get-variant-file-diff/get-variant-file-diff.response.dto";
+import { GetVariantStepQuery } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.query";
+import type { GetVariantStepResponseDto } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.response.dto";
 import type {
+  VariantArtifact,
+  VariantFileChange,
+  VariantDiffRead,
+  VariantFileDiffInput,
+  VariantStepInput,
+  VariantStepRead,
   ChooseVersionInput,
   LeftConflictRead,
   MergePutBack,
   TaskMergeInput,
-  VariantChangesRead,
-  VariantCompareInput,
-  VariantDirInput,
-  VariantFileChange,
-  VariantDiffRead,
-  VariantFileDiffInput,
   VersionChoice,
 } from "@repo/sdk/variant";
-import { variantDirIn, variantFileIn } from "@repo/sdk/variant-path";
+import { variantDirIn, variantStepIn } from "@repo/sdk/variant-path";
 
 const CHANGE_LETTERS: Record<
-  GetVariantChangesResponseDto["files"][number]["change"],
+  GetVariantStepResponseDto["variants"][number]["files"][number]["change"],
   VariantFileChange
 > = {
   added: "A",
@@ -37,34 +36,43 @@ const CHANGE_LETTERS: Record<
   deleted: "D",
 };
 
-export function toGetVariantChangesQuery(
-  input: VariantDirInput,
-): GetVariantChangesQuery {
-  return new GetVariantChangesQuery({
+export function toGetVariantStepQuery(
+  input: VariantStepInput,
+): GetVariantStepQuery {
+  return new GetVariantStepQuery({
     taskId: input.taskId,
-    dir: variantDirIn(input.dir),
+    step: variantStepIn(input.step),
   });
 }
 
-export function toVariantChanges(
-  changes: GetVariantChangesResponseDto | null,
-): VariantChangesRead {
-  if (changes === null) return null;
+function toVariantArtifact(artifact: VariantArtifact): VariantArtifact {
   return {
-    added: changes.added,
-    removed: changes.removed,
-    files: changes.files.map((file) => ({
-      path: file.path,
-      change: CHANGE_LETTERS[file.change],
-      added: file.added,
-      removed: file.removed,
+    name: artifact.name,
+    path: artifact.path,
+    bytes: artifact.bytes,
+    at: artifact.at,
+  };
+}
+
+export function toVariantStep(
+  step: GetVariantStepResponseDto | null,
+): VariantStepRead {
+  if (step === null) return null;
+  return {
+    fromStart: step.fromStart,
+    variants: step.variants.map((variant) => ({
+      slug: variant.slug,
+      added: variant.added,
+      removed: variant.removed,
+      files: variant.files.map((file) => ({
+        path: file.path,
+        change: CHANGE_LETTERS[file.change],
+        added: file.added,
+        removed: file.removed,
+      })),
+      artifacts: variant.artifacts.map(toVariantArtifact),
     })),
-    artifacts: changes.artifacts.map((artifact) => ({
-      name: artifact.name,
-      path: artifact.path,
-      bytes: artifact.bytes,
-      at: artifact.at,
-    })),
+    documents: step.documents.map(toVariantArtifact),
   };
 }
 
@@ -75,16 +83,6 @@ export function toGetVariantFileDiffQuery(
     taskId: input.taskId,
     dir: variantDirIn(input.dir),
     path: input.path,
-  });
-}
-
-export function toGetVariantCompareQuery(
-  input: VariantCompareInput,
-): GetVariantCompareQuery {
-  return new GetVariantCompareQuery({
-    taskId: input.taskId,
-    left: variantFileIn(input.left),
-    right: variantFileIn(input.right),
   });
 }
 

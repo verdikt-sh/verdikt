@@ -8,13 +8,18 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   VARIANT_DISK_PORT,
+  type VariantCopyInput,
   type VariantDiskPort,
 } from "@repo/core/modules/variant/adapters/variant-disk/variant-disk.port";
 import {
   VariantPlaceDomainService,
   type VariantStepPlace,
 } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
-import { VariantArtifactsService } from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import {
+  type VariantArtifactFile,
+  VariantArtifactsService,
+} from "@repo/core/modules/variant/services/variant-artifacts/variant-artifacts.service";
+import { VariantDocumentsService } from "@repo/core/modules/variant/services/variant-documents/variant-documents.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import { variantDocumentsOf } from "@repo/server-contract/document-path";
 
@@ -30,6 +35,12 @@ export interface StepWork {
 }
 
 const KEPT_FILE_MAX_BYTES = 16 * 1024 * 1024;
+
+const DOCUMENTS_NOT_SET_ASIDE =
+  "The documents of the task could not be set aside.";
+
+const DOCUMENTS_NOT_WRITTEN =
+  "The documents of the variants could not be written.";
 
 export class VariantWorkFailed extends Error {
   public static because(reason: string): never {
@@ -47,6 +58,7 @@ export class VariantWorkService {
     private readonly places: VariantPlaceDomainService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
     private readonly artifacts: VariantArtifactsService,
+    private readonly documents: VariantDocumentsService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "variant" });
@@ -185,38 +197,47 @@ export class VariantWorkService {
         "Git could not put the worktree back to the start snapshot.",
       );
     }
-    await this.copiedIn(work, this.places.startFolder(work.step));
+    const start = this.places.startFolder(work.step);
+    const { taskFolder } = work.workspace;
+    const documents = this.places.documentsOf(start);
+    if (taskFolder !== null && (await this.disk.exists(documents))) {
+      await this.disk.replace({ from: documents, to: taskFolder });
+    }
+    await this.stateBack(work, start);
   }
 
   public async copiedOut(work: StepWork, folder: string): Promise<void> {
     const { worktree, taskFolder } = work.workspace;
     await this.disk.ignoreAll(this.places.runsFolder(worktree));
     if (taskFolder !== null) {
-      await this.disk.replace({
+      await this.setAside({
         from: taskFolder,
         to: this.places.documentsOf(folder),
       });
     }
     for (const path of work.variantStep.state) {
-      await this.disk.replace({
+      await this.setAside({
         from: `${worktree}/${path}`,
         to: this.places.stateOf(folder, path),
       });
     }
   }
 
-  public async copiedIn(work: StepWork, folder: string): Promise<void> {
-    const { worktree, taskFolder } = work.workspace;
-    const documents = this.places.documentsOf(folder);
-    if (taskFolder !== null && (await this.disk.exists(documents))) {
-      await this.disk.replace({ from: documents, to: taskFolder });
+  public async winnerBack(work: StepWork, slug: string): Promise<void> {
+    const { taskFolder } = work.workspace;
+    if (taskFolder !== null) {
+      const { step } = work;
+      const back =
+        (await this.documents.merged({ taskFolder, step, slug })) &&
+        (await this.artifactsAdded(taskFolder, {
+          slug,
+          artifacts: await this.artifacts.writtenBy(step, slug),
+        }));
+      if (!back) {
+        VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
+      }
     }
-    for (const path of work.variantStep.state) {
-      await this.disk.replace({
-        from: this.places.stateOf(folder, path),
-        to: `${worktree}/${path}`,
-      });
-    }
+    await this.stateBack(work, this.places.folderOf(work.step, slug));
   }
 
   public async setLoserAside(
@@ -225,14 +246,15 @@ export class VariantWorkService {
   ): Promise<void> {
     const { worktree, taskFolder } = work.workspace;
     const folder = this.places.folderOf(work.step, loser.slug);
-    if (work.variantStep.keep === "artifacts" && taskFolder !== null) {
-      const into = `${taskFolder}/${variantDocumentsOf(loser.slug)}`;
-      for (const { name, path } of await this.artifacts.artifactsOf(
-        work.step,
-        loser.slug,
-      )) {
-        await this.disk.copyFile({ from: path, to: `${into}/${name}` });
-      }
+    if (
+      work.variantStep.keep === "artifacts" &&
+      taskFolder !== null &&
+      !(await this.artifactsAdded(taskFolder, {
+        slug: loser.slug,
+        artifacts: await this.artifacts.artifactsOf(work.step, loser.slug),
+      }))
+    ) {
+      VariantWorkFailed.because(DOCUMENTS_NOT_WRITTEN);
     }
     await this.disk.remove(this.places.filesOf(folder));
     const ref = this.places.refOf(work.step, loser.slug);
@@ -240,6 +262,39 @@ export class VariantWorkService {
       this.logger.warn("the run ref of a variant set aside stayed", {
         runId,
         ref,
+      });
+    }
+  }
+
+  private async setAside(input: VariantCopyInput): Promise<void> {
+    if (!(await this.disk.replace(input))) {
+      VariantWorkFailed.because(DOCUMENTS_NOT_SET_ASIDE);
+    }
+  }
+
+  private async artifactsAdded(
+    taskFolder: string,
+    {
+      slug,
+      artifacts,
+    }: { slug: string; artifacts: readonly VariantArtifactFile[] },
+  ): Promise<boolean> {
+    const into = `${taskFolder}/${variantDocumentsOf(slug)}`;
+    for (const { name, path } of artifacts) {
+      if (
+        !(await this.documents.added({ from: path, to: `${into}/${name}` }))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private async stateBack(work: StepWork, folder: string): Promise<void> {
+    for (const path of work.variantStep.state) {
+      await this.disk.replace({
+        from: this.places.stateOf(folder, path),
+        to: `${work.workspace.worktree}/${path}`,
       });
     }
   }

@@ -8,9 +8,9 @@ import {
   VARIANT_START_FOLDER,
   variantDirIn,
   variantDirOf,
-  variantFileIn,
   variantPathOf,
   variantStepDirOf,
+  variantStepIn,
   withVariant,
 } from "./variant-path.js";
 
@@ -123,15 +123,17 @@ it("reads a variant's folder with or without its last slash, and nothing deeper"
   expect(variantDirIn("docs")).toBeNull();
 });
 
-it("reads a file inside a variant's folder, and not the folder itself", () => {
-  expect(variantFileIn(`${STEP}/careful/documents/plan.md`)).toEqual({
-    key: "run-1",
-    folder: "implement",
-    slug: "careful",
-    file: "documents/plan.md",
-  });
-  expect(variantFileIn(`${STEP}/careful/`)).toBeNull();
-  expect(variantFileIn("state.json")).toBeNull();
+it("reads the folder of a variant step, and nothing above or below it", () => {
+  expect(variantStepIn(STEP)).toEqual({ key: "run-1", folder: "implement" });
+  for (const path of [
+    `${STEP}/careful`,
+    `${STEP}/`,
+    ".verdikt/runs/run-1",
+    ".verdikt/runs/run-1/..",
+    "docs/run-1/implement",
+  ]) {
+    expect(variantStepIn(path)).toBeNull();
+  }
 });
 
 it("tells a variant's changes tab from a file of the variant", () => {

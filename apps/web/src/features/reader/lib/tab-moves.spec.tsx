@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   withAnchor,
-  withCompared,
   withLines,
   withOtherView,
   withoutTab,
+  withoutTabs,
   withTabAt,
   withTabBeside,
   withTabMoved,
@@ -241,7 +241,6 @@ describe("withTabSwapped", () => {
       at: undefined,
       dv: undefined,
       lines: undefined,
-      cmp: undefined,
     });
   });
 
@@ -253,7 +252,22 @@ describe("withTabSwapped", () => {
   });
 });
 
-it("compares the file on display with another variant, and stops comparing", () => {
-  expect(withCompared(SHOWN, "terse").cmp).toBe("terse");
-  expect(withCompared({ ...SHOWN, cmp: "terse" }, null).cmp).toBeUndefined();
+it("closes several tabs at once, and shows the one left", () => {
+  expect(withoutTabs(SHOWN, ["b.md", "c.md"])).toMatchObject({
+    tabs: ["a.md"],
+    doc: "a.md",
+  });
+});
+
+it("reopens the changes of a variant in the place of the ones of its step", () => {
+  const step = ".verdikt/runs/ship-1/try";
+  expect(
+    withTabAt(
+      { tabs: ["a.md", `${step}/terse/`], doc: "a.md" },
+      { path: `${step}/careful/`, index: 0 },
+    ),
+  ).toMatchObject({
+    tabs: [`${step}/careful/`, "a.md"],
+    doc: `${step}/careful/`,
+  });
 });
