@@ -93,6 +93,8 @@ export interface RepoFork {
   fork: string | null;
 }
 
+const ORIGIN_BRANCHES = "refs/remotes/origin/";
+
 const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
@@ -128,6 +130,20 @@ export class RepoService implements OnApplicationBootstrap {
     return found === null
       ? null
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async isBaseMissing({
+    root,
+  }: Pick<RepoView, "root">): Promise<boolean> {
+    const missing = await this.unlessGitFails(
+      "whether a repo has a base ref could not be told",
+      async () =>
+        (await this.git.baseRef(root)) === null &&
+        (await this.git.branchRefs(root)).some(({ ref }) =>
+          ref.startsWith(ORIGIN_BRANCHES),
+        ),
+    );
+    return missing ?? false;
   }
 
   public async startAt({
@@ -226,6 +242,13 @@ export class RepoService implements OnApplicationBootstrap {
     return from === null || to === null
       ? null
       : this.mergeBase({ root, from, to });
+  }
+
+  public headOf(root: string): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit a checkout is on could not be read",
+      () => this.git.head(root),
+    );
   }
 
   public async remoteRefsFolder({
@@ -429,13 +452,6 @@ export class RepoService implements OnApplicationBootstrap {
       this.currentBranch({ root }),
     ]);
     return head === null && branch !== null;
-  }
-
-  private headOf(root: string): Promise<string | null> {
-    return this.unlessGitFails(
-      "the commit a checkout is on could not be read",
-      () => this.git.head(root),
-    );
   }
 
   private mergeBase(input: GitCommitsInput): Promise<string | null> {

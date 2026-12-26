@@ -40,6 +40,7 @@ const CHECK_SCRIPT = "#!/bin/sh\njq --version\n";
 
 function question(over: Partial<StartQuestion> = {}): StartQuestion {
   return {
+    role: "flow",
     level: "project",
     root: "/code/platform",
     script: "scripts/check.sh",
@@ -124,6 +125,25 @@ it("lists every script of the flow it has not run yet, with its place and its wh
   expect(
     await screen.findAllByText("jq --version", { exact: false }),
   ).toHaveLength(2);
+});
+
+it("says launch.sh prepares the worktree, first among the scripts of the task", async () => {
+  await open({
+    flow: "ship-compare",
+    refused: null,
+    missing: [],
+    secrets: [],
+    questions: [
+      question({ role: "launch", script: ".verdikt/launch.sh" }),
+      question(),
+    ],
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("Run the 2 scripts of this task?");
+  expect(dialog).toHaveTextContent(
+    /launch\.sh\s*project, new · prepares the worktree.*scripts\/check\.sh/su,
+  );
 });
 
 it("says a server comes from the user's own file", async () => {

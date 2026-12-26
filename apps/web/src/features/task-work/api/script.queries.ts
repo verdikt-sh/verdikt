@@ -1,4 +1,5 @@
 import type {
+  ScriptInput,
   ScriptName,
   ScriptRun,
   ScriptRunChange,
@@ -66,9 +67,13 @@ async function follow({
   }
 }
 
-export function useScriptRun(taskId: string, script: ScriptName) {
+export function useScriptRun({
+  taskId,
+  script,
+  enabled = true,
+}: ScriptInput & { enabled?: boolean }) {
   const queryClient = useQueryClient();
-  const query = useQuery(scriptRunQuery(taskId, script));
+  const query = useQuery({ ...scriptRunQuery(taskId, script), enabled });
   const live = isLive(query.data);
   const fetchedAt = query.dataUpdatedAt;
   useEffect(() => {
@@ -121,7 +126,8 @@ async function followStep({
   signal: AbortSignal;
 }): Promise<void> {
   const { queryKey } = stepScriptRunQuery(input);
-  const after = queryClient.getQueryData(queryKey)?.log.next ?? 0;
+  const read = queryClient.getQueryData(queryKey);
+  const after = read?.status === "running" ? read.log.next : 0;
   const changes = await orpc.script.watchStep.call(
     { ...input, after },
     { signal },
@@ -135,14 +141,18 @@ async function followStep({
   }
 }
 
-export function useStepScriptRun({ runId, seq, attempt }: StepScriptInput): {
+export function useStepScriptRun(
+  { runId, seq, attempt }: StepScriptInput,
+  { stepRuns }: { stepRuns: boolean },
+): {
   script: StepScriptRun | null;
   loading: boolean;
   failed: boolean;
 } {
   const queryClient = useQueryClient();
   const query = useQuery(stepScriptRunQuery({ runId, seq, attempt }));
-  const live = query.data?.status === "running";
+  const awaited = stepRuns && attempt === null;
+  const live = awaited || query.data?.status === "running";
   const fetchedAt = query.dataUpdatedAt;
   useEffect(() => {
     if (!live || fetchedAt === 0) {

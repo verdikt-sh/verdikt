@@ -11,9 +11,11 @@ import {
   ScriptDiffDomainService,
 } from "@repo/core/modules/trust/domain/services/script-diff/script-diff.domain-service";
 import { TrustedScriptAggregate } from "@repo/core/modules/trust/domain/trusted-script/trusted-script.aggregate";
+import { trustedNameOf } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
 import { TrustedWorkspaceVO } from "@repo/core/modules/trust/domain/trusted-workspace/trusted-workspace.vo";
 
 export type { TrustedWorkspaceVO as TrustedWorkspace };
+export { LAUNCH_SCRIPT_PATH } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
 export type {
   ScriptDiff,
   ScriptDiffChange,
@@ -80,13 +82,22 @@ export class TrustService {
     return this.diffs.between(before, after);
   }
 
-  public async check(input: TrustInput): Promise<TrustAnswer> {
-    const fingerprint = this.fingerprints.of(input.content);
-    const known = await this.versions.findByRoot(input.root);
-    const same = known.filter((version) => version.script === input.script);
+  public async check({
+    root,
+    content,
+    ...asked
+  }: TrustInput): Promise<TrustAnswer> {
+    const script = trustedNameOf(asked.script);
+    const fingerprint = this.fingerprints.of(content);
+    const known = await this.versions.findByRoot(root);
+    const same = known
+      .filter((version) => trustedNameOf(version.script) === script)
+      .toSorted(
+        (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
+      );
     if (same.some((version) => version.fingerprint === fingerprint)) {
       return {
-        trusted: new TrustedWorkspaceVO({ ...input, fingerprint }),
+        trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
         question: null,
       };
     }
@@ -96,11 +107,11 @@ export class TrustService {
       question: {
         kind: this.kindOf({ known: known.length, same: same.length }),
         fingerprint,
-        content: input.content,
+        content,
         diff:
           latest === undefined
             ? null
-            : this.diffs.between(latest.content, input.content),
+            : this.diffs.between(latest.content, content),
       },
     };
   }
@@ -124,8 +135,9 @@ export class TrustService {
 
   public async approve({
     fingerprint: shown,
-    ...input
+    ...asked
   }: ApproveTrustInput): Promise<TrustAnswer> {
+    const input = { ...asked, script: trustedNameOf(asked.script) };
     const fingerprint = this.fingerprints.of(input.content);
     if (fingerprint !== shown) {
       return this.check(input);
@@ -147,14 +159,12 @@ export class TrustService {
   }
 
   public async trusted(): Promise<TrustedRoot[]> {
-    const scripts = new Map<string, string[]>();
+    const scripts = new Map<string, Set<string>>();
     for (const version of await this.versions.findLatestOfEachScript()) {
-      scripts.set(version.root, [
-        ...(scripts.get(version.root) ?? []),
-        version.script,
-      ]);
+      const names = scripts.get(version.root) ?? new Set();
+      scripts.set(version.root, names.add(trustedNameOf(version.script)));
     }
-    return [...scripts].map(([root, names]) => ({ root, scripts: names }));
+    return [...scripts].map(([root, names]) => ({ root, scripts: [...names] }));
   }
 
   public async revoke(root: string): Promise<void> {

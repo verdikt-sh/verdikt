@@ -247,3 +247,13 @@ export type NotReadyIn = z.infer<typeof notReadyInSchema>;
 export const flowIdInputSchema = z.object({ id: z.string().min(1) });
 
 export type FlowIdInput = z.infer<typeof flowIdInputSchema>;
+
+export const flowCatalogChangeSchema = z.strictObject({});
+
+export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
+
+export const flowTrustedSchema = z.strictObject({
+  trusted: z.number().int().nonnegative(),
+});
+
+export type FlowTrusted = z.infer<typeof flowTrustedSchema>;

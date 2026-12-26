@@ -113,7 +113,7 @@ export class StepTerminalService
       }
       return;
     }
-    if (this.leaving) {
+    if (this.leaving || this.flows.isQuitting()) {
       return;
     }
     const start = new AbortController();
@@ -201,6 +201,9 @@ export class StepTerminalService
   private async opened(step: StepTerminalInput): Promise<boolean> {
     if (!(await this.awaitsStart(step.sessionId))) {
       return false;
+    }
+    if (this.flows.isQuitting()) {
+      return true;
     }
     step.signal.throwIfAborted();
     try {

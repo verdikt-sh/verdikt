@@ -9,6 +9,8 @@ export interface TrustedRepoResponseDto {
   repoId: string;
   name: string;
   scripts: TrustedRepoScriptResponseDto[];
+  flowScripts: string[];
+  mcpServers: string[];
 }
 
 export interface TrustedReposResponseDto {

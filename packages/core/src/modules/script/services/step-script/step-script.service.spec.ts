@@ -29,6 +29,10 @@ import { LiveScriptService } from "@repo/core/modules/script/services/live-scrip
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StartupTurnOffService } from "@repo/core/modules/script/services/startup-turn-off/startup-turn-off.service";
+import {
+  type StepPlace,
+  StepPlaceService,
+} from "@repo/core/modules/script/services/step-place/step-place.service";
 import { StepScriptViewService } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
@@ -42,6 +46,7 @@ import {
   seedFlowRun,
   settledScript,
 } from "@repo/core/test-utils/script-testing";
+import { pause } from "@repo/core/test-utils/terminal-testing";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 class FolderGoneException extends ExceptionBase {
@@ -56,6 +61,7 @@ const WORKTREE = `${SCRIPT_TEST_WORKTREES}/fix-the-login`;
 const PERSONAL = "/fake/home/.verdikt";
 const RUN_ID = "0190a3c2-7b1e-7c00-8000-00000000f10e";
 const FIRST_PID = 5000;
+const SECOND_PID = 5001;
 const MINUTE = 60_000;
 const TOKEN = "xoxb-planted-step-secret-4417";
 const COPY = `${IN_MEMORY_COPIES}1/check.sh`;
@@ -172,6 +178,30 @@ describe("StepScriptService", () => {
       .step({ runId: RUN_ID, seq: 1, attempt });
   }
 
+  function watched(after = 0) {
+    const views: StepScriptRunResponseDto[] = [];
+    const stop = new AbortController();
+    const over = (async () => {
+      for await (const step of bed.module
+        .get(ScriptService)
+        .watchStep(
+          { runId: RUN_ID, seq: 1, attempt: null, after },
+          { signal: stop.signal },
+        )) {
+        views.push(step);
+      }
+    })();
+    return {
+      lines: () =>
+        views.flatMap(({ log }) => log.lines.map((line) => line.text)),
+      attempts: () => [...new Set(views.map(({ attempt }) => attempt))],
+      stop: () => {
+        stop.abort();
+      },
+      over,
+    };
+  }
+
   async function settled(): Promise<StepScriptRunResponseDto> {
     return vi.waitFor(async () => {
       const step = await view();
@@ -185,6 +215,48 @@ describe("StepScriptService", () => {
     await vi.waitFor(() => {
       expect(bed.processes.spawned).toHaveLength(1);
     });
+  }
+
+  async function bootAsking(): Promise<void> {
+    bed = await bootScripts();
+    ended = vi.fn((_input: ScriptStepEndInput) => Promise.resolve());
+    vi.spyOn(bed.module.get(FlowService), "scriptStepEnded").mockImplementation(
+      ended,
+    );
+    bed.scripts.write(`${WORKTREE}/.verdikt/launch.sh`, LAUNCH);
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await bed.createTask({ index: 1, title: "Fix the login" });
+    await launchIs("waiting");
+    await seedFlowRun(bed.module, { runId: RUN_ID, taskId: scriptTaskId(1) });
+    await trusted(frozen());
+  }
+
+  async function launchIs(status: string): Promise<void> {
+    await vi.waitFor(async () => {
+      const { state } = await bed.service.run(scriptTaskId(1), "launch");
+      expect(state.status).toBe(status);
+    });
+  }
+
+  async function approveLaunch(): Promise<void> {
+    await bed.service.approve({
+      taskId: scriptTaskId(1),
+      script: "launch",
+      fingerprint: bed.module.get(TrustService).fingerprintOf(LAUNCH),
+    });
+  }
+
+  async function waits(spawns: number): Promise<void> {
+    await pause(30);
+    expect(bed.processes.spawned).toHaveLength(spawns);
+    expect(await view()).toMatchObject({ status: "running", starting: true });
+  }
+
+  async function commandAt(spawns: number): Promise<string[] | undefined> {
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(spawns);
+    });
+    return bed.processes.spawned.at(-1)?.args;
   }
 
   it("runs a trusted project script from the worktree, with its stdin and its variables, and goes on when it exits 0", async () => {
@@ -668,6 +740,157 @@ describe("StepScriptService", () => {
 
     await expect(settled()).resolves.toMatchObject({ status: "success" });
     expect(bed.processes.spawned[0]).toMatchObject({ cwd: WORKTREE });
+  });
+
+  describe("in a task whose worktree is already there", () => {
+    const passed = { code: 0, signal: null, error: null };
+
+    it("waits while launch asks, then runs once launch was approved and passed", async () => {
+      await bootAsking();
+
+      start(frozen());
+      await waits(0);
+      await approveLaunch();
+      await waits(1);
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("waits after launch was declined, and runs once it was reviewed and passed", async () => {
+      await bootAsking();
+      await bed.service.decline({ taskId: scriptTaskId(1), script: "launch" });
+
+      start(frozen());
+      await waits(0);
+      await launchIs("waiting");
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("waits for a launch that still runs", async () => {
+      await bootAsking();
+      await approveLaunch();
+
+      start(frozen());
+      await waits(1);
+      bed.processes.exit(FIRST_PID, passed);
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it.each([0, 3])(
+      "runs at once after a launch that exited %i",
+      async (code) => {
+        await bootAsking();
+        await approveLaunch();
+        bed.processes.exit(FIRST_PID, { ...passed, code });
+        await settledScript(bed.module, {
+          taskId: scriptTaskId(1),
+          script: "launch",
+          statuses: [code === 0 ? "passed" : "failed"],
+        });
+
+        start(frozen());
+
+        expect(await commandAt(2)).toEqual(["bash", COPY]);
+      },
+    );
+
+    it("runs after a launch already under way fails, as it did", async () => {
+      await bootAsking();
+      await approveLaunch();
+
+      start(frozen());
+      await waits(1);
+      bed.processes.exit(FIRST_PID, { ...passed, code: 3 });
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+    });
+
+    it("keeps waiting when the launch it asked about fails, until a run again passes", async () => {
+      await bootAsking();
+      start(frozen());
+      await waits(0);
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, { ...passed, code: 3 });
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["failed"],
+      });
+      await waits(1);
+
+      await bed.service.run(scriptTaskId(1), "launch");
+      await waits(2);
+      bed.processes.exit(FIRST_PID + 1, passed);
+
+      expect(await commandAt(3)).toEqual(["bash", COPY]);
+    });
+
+    it("runs the script of a variant in its own worktree once the task's launch passed", async () => {
+      await bootAsking();
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["passed"],
+      });
+      const [lane] = await bed.module.get(WorktreeService).addLanes([
+        {
+          state: [],
+          parentSeq: 0,
+          taskId: scriptTaskId(1),
+          runId: RUN_ID,
+          seq: 1,
+          name: "try-careful",
+          commit: "HEAD",
+        },
+      ]);
+      const path = lane?.place.path ?? "";
+      bed.scripts.write(`${path}/scripts/check.sh`, CHECK);
+
+      start(frozen(), { lane: true });
+
+      expect(await commandAt(2)).toEqual(["bash", COPY]);
+      expect(bed.processes.spawned.at(-1)?.cwd).toBe(path);
+    });
+
+    it("waits for the launch a turn on runs again", async () => {
+      await bootAsking();
+      await approveLaunch();
+      bed.processes.exit(FIRST_PID, passed);
+      await settledScript(bed.module, {
+        taskId: scriptTaskId(1),
+        script: "launch",
+        statuses: ["passed"],
+      });
+      await bed.turnTask({ index: 1, state: "off" });
+      await bed.turnTask({ index: 1, state: "on" });
+
+      start(frozen());
+      await vi.waitFor(() => {
+        expect(bed.processes.spawned).toHaveLength(2);
+      });
+      await waits(2);
+      bed.processes.exit(FIRST_PID + 1, passed);
+
+      expect(await commandAt(3)).toEqual(["bash", COPY]);
+    });
+
+    it("ends as stopped and runs nothing when the task turns off while launch asks", async () => {
+      await bootAsking();
+      start(frozen());
+      await waits(0);
+
+      await bed.turnTask({ index: 1, state: "off" });
+
+      expect(await settled()).toMatchObject({ ending: "stopped" });
+      expect(bed.processes.spawned).toHaveLength(0);
+    });
   });
 
   it("ends a first step script in an error, as one whose worktree failed, when the worktree it waits for cannot be created", async () => {
@@ -1347,6 +1570,90 @@ describe("StepScriptService", () => {
     expect(ended).not.toHaveBeenCalled();
   });
 
+  it("begins no script once Verdikt quits, so that the next start knows it never began", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    start(script);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await expect(view()).resolves.toBeNull();
+    expect(bed.processes.spawned).toEqual([]);
+  });
+
+  it.each([
+    ["Verdikt quits", async () => Promise.resolve()],
+    [
+      "the host is torn down",
+      (): Promise<void> =>
+        bed.module.get(ScriptProgressService).onModuleDestroy(),
+    ],
+  ])(
+    "keeps no trace of a script that was still starting when %s",
+    async (_name, tornDown) => {
+      await boot();
+      const script = frozen();
+      bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+      await trusted(script);
+      const place = Promise.withResolvers<StepPlace>();
+      vi.spyOn(
+        bed.module.get(StepPlaceService),
+        "placeAfterLaunch",
+      ).mockReturnValue(place.promise);
+      start(script);
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toMatchObject({ status: "running" });
+      });
+
+      vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+      await tornDown();
+      place.resolve({ kind: "off", ending: "interrupted" });
+
+      await vi.waitFor(async () => {
+        await expect(view()).resolves.toBeNull();
+      });
+      expect(bed.processes.spawned).toEqual([]);
+      expect(ended).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records the end of a script that ends while Verdikt quits", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    vi.spyOn(bed.module.get(FlowService), "isQuitting").mockReturnValue(true);
+
+    bed.processes.exit(FIRST_PID, { code: 0, signal: null, error: null });
+
+    expect(await settled()).toMatchObject({ status: "success" });
+    await vi.waitFor(() => {
+      expect(ended).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("tells the flow whether an attempt of a script began", async () => {
+    const tells = vi.spyOn(FlowService.prototype, "tellsBegunScriptsWith");
+    await boot();
+    const began = tells.mock.calls[0]?.[0];
+    const attempt = { runId: RUN_ID, seq: 1, attempt: 0 };
+    await expect(began?.(attempt)).resolves.toBe(false);
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+
+    start(script);
+    await spawned();
+
+    await expect(began?.(attempt)).resolves.toBe(true);
+    await expect(began?.({ ...attempt, attempt: 1 })).resolves.toBe(false);
+  });
+
   it("keeps the log and the end of the attempt before when a step runs again", async () => {
     await boot();
     const script = frozen();
@@ -1372,6 +1679,67 @@ describe("StepScriptService", () => {
       exitCode: 1,
       log: { lines: [{ text: "red" }] },
     });
+  });
+
+  it("follows a script asked for before it began, from its first line", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      true,
+    );
+    const seen = watched();
+    await expect(view()).resolves.toBeNull();
+
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "out", text: "Hello\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["Hello"]);
+    });
+    seen.stop();
+  });
+
+  it("follows the next attempt of a script asked for before that attempt began, not the end of the one before", async () => {
+    await boot();
+    const script = frozen();
+    bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
+    await trusted(script);
+    start(script);
+    await spawned();
+    bed.processes.write(FIRST_PID, { stream: "err", text: "red\n" });
+    bed.processes.exit(FIRST_PID, { code: 1, signal: null, error: null });
+    await settled();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockImplementation(
+      ({ begun }) => Promise.resolve(begun === 0),
+    );
+    const seen = watched(1);
+
+    start(script, { attempt: 1 });
+    await vi.waitFor(() => {
+      expect(bed.processes.spawned).toHaveLength(2);
+    });
+    bed.processes.write(SECOND_PID, { stream: "out", text: "green\n" });
+
+    await vi.waitFor(() => {
+      expect(seen.lines()).toEqual(["green"]);
+    });
+    expect(seen.attempts()).toEqual([1]);
+    seen.stop();
+  });
+
+  it("leaves a step that awaits no script at once", async () => {
+    await boot();
+    vi.spyOn(bed.module.get(FlowService), "awaitsScript").mockResolvedValue(
+      false,
+    );
+    const seen = watched();
+
+    await seen.over;
+
+    expect(seen.attempts()).toEqual([]);
   });
 
   it("marks the step scripts a stopped host left running as interrupted, with their log", async () => {

@@ -231,7 +231,7 @@ The commands a flow needs on the user's machine before it may start, the command
 _Avoid_: dependencies, prerequisites, needs
 
 **Start question**:
-The single question the start of a flow asks before anything is created, about the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
+The single question a start asks before anything is created, about `launch.sh` when the start makes a worktree, a task without a flow included (ADR-0272), the scripts and the server approvals the user does not trust yet, the suggest scripts of the flow included (ADR-0250), the commands it requires, the step secrets that are missing and the remote MCP servers not signed in yet; a step whose MCP servers run something not trusted by then asks it again for itself, and a step test asks it for its one script and its secrets (ADR-0205, ADR-0222, ADR-0235, ADR-0250).
 _Avoid_: trust prompt, launch check, preflight
 
 **Step args**:
@@ -267,7 +267,7 @@ The run status of a flow run, and of its step run, stopped on an ask step, on a 
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off during an agent step or a variant (ADR-0247); such a run is not over, and waits until the user continues, reruns or skips the step. A script step is never started again by itself.
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off (ADR-0247, ADR-0271); such a run is not over, and waits until the user continues, reruns or skips the step. The page words it "was stopped".
 _Avoid_: crashed, stale, orphaned
 
 **Hand-over**:

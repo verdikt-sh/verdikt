@@ -39,6 +39,8 @@ const host = vi.hoisted(() => ({
   launch: vi.fn<(input: unknown) => Promise<unknown>>(),
   stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
   runLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  trustLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
+  declineLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -56,6 +58,8 @@ vi.mock("~/lib/host", async () => {
       get: (input: unknown) => host.launch(input),
       stop: (input: unknown) => host.stopLaunch(input),
       run: (input: unknown) => host.runLaunch(input),
+      trust: (input: unknown) => host.trustLaunch(input),
+      decline: (input: unknown) => host.declineLaunch(input),
       watchRun: () => Promise.resolve(noChange()),
     },
     openIn: {
@@ -479,10 +483,96 @@ it("says a step that is still running is running, and follows its log", async ()
   });
 });
 
+function runningStep(): FlowRun {
+  return {
+    ...RUN,
+    status: "running",
+    steps: RUN.steps.map((step, index) =>
+      index === 1 ? { ...step, status: "running" } : step,
+    ),
+  };
+}
+
+it.each([
+  ["no script yet", null],
+  ["the end of the attempt before", stepRun({ attempt: 0 })],
+])(
+  "follows the log of a running step opened before its script starts, on %s",
+  async (_name, read) => {
+    host.runStep.mockResolvedValue({
+      run: runningStep(),
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    host.step.mockResolvedValue(read);
+    const begun = Promise.withResolvers<StepScriptRun>();
+    host.watchStep.mockResolvedValue(
+      (async function* started() {
+        yield await begun.promise;
+      })(),
+    );
+    openStep({ tasks: [task()], flowConversations: [] });
+    await vi.waitFor(() => {
+      expect(host.watchStep).toHaveBeenCalledWith({
+        runId: RUN_ID,
+        seq: 1,
+        attempt: null,
+        after: 0,
+      });
+    });
+
+    begun.resolve(
+      stepRun({
+        id: `${RUN_ID}/1/2`,
+        attempt: 1,
+        status: "running",
+        ending: null,
+        exitCode: null,
+        endedAt: null,
+        log: {
+          lines: [{ n: 0, stream: "out", text: "Second 1 of 30" }],
+          dropped: 0,
+          next: 1,
+        },
+      }),
+    );
+
+    expect(await screen.findByText("Second 1 of 30")).toBeInTheDocument();
+    expect(screen.queryByText(/failed \| 211/u)).not.toBeInTheDocument();
+  },
+);
+
+it("waits for no script on the page of an earlier attempt", async () => {
+  host.runStep.mockResolvedValue({
+    run: runningStep(),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.step.mockResolvedValue(stepRun({}));
+  openStep({ tasks: [task()], flowConversations: [] }, "1?attempt=0");
+
+  await screen.findByRole("log");
+
+  expect(host.watchStep).not.toHaveBeenCalled();
+});
+
+const WAITING_LAUNCH = {
+  status: "waiting",
+  question: {
+    kind: "first",
+    fingerprint: "abc",
+    content: "#!/bin/sh\npnpm install\n",
+    lineCount: 2,
+    diff: null,
+  },
+  end: null,
+  runningSince: null,
+} satisfies ScriptRun["state"];
+
 function openWaitingStep(
   state: ScriptRun["state"],
   { starting }: { starting: boolean } = { starting: true },
-): void {
+): ScriptRun {
   const launch = {
     taskId: TASK_ID,
     script: "launch",
@@ -518,7 +608,55 @@ function openWaitingStep(
   host.stopLaunch.mockResolvedValue(launch);
   host.runLaunch.mockResolvedValue(launch);
   openStep({ tasks: [task()], flowConversations: [] });
+  return launch;
 }
+
+it("asks for launch.sh on a step that waits for it, with one question and no log, then shows the log once it is trusted", async () => {
+  const launch = openWaitingStep(WAITING_LAUNCH);
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Run launch.sh from platform?");
+  expect(dialog).toHaveTextContent("pnpm install");
+  expect(screen.queryByText(/^running ·/u)).not.toBeInTheDocument();
+  host.trustLaunch.mockResolvedValue({
+    ...launch,
+    state: { status: "passed", question: null, end: null, runningSince: null },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Trust and run/u }));
+
+  expect(await screen.findByText(/^running ·/u)).toBeInTheDocument();
+  expect(host.trustLaunch).toHaveBeenCalledWith({
+    taskId: TASK_ID,
+    script: "launch",
+    fingerprint: "abc",
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("says nothing ran once launch.sh is refused on a step, and offers to review it", async () => {
+  const launch = openWaitingStep(WAITING_LAUNCH);
+  const declined = {
+    ...launch,
+    state: {
+      status: "declined",
+      question: null,
+      end: null,
+      runningSince: null,
+    },
+  } satisfies ScriptRun;
+  host.declineLaunch.mockResolvedValue(declined);
+  host.runLaunch.mockResolvedValue({ ...launch, state: WAITING_LAUNCH });
+  fireEvent.click(await screen.findByRole("button", { name: /Don't run/u }));
+
+  expect(
+    await screen.findByText("launch did not run, so the step has not started"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/^running ·/u)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review the script" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Run launch.sh from platform?",
+  );
+});
 
 it("says on a step that waits for a launch.sh of more than ten minutes that it is still running, and stops it", async () => {
   openWaitingStep({

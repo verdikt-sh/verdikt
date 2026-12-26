@@ -39,6 +39,10 @@ import {
   type FlowConversationView,
   FlowConversationsService,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+import {
+  FlowKeptRunService,
+  type ScriptBegan,
+} from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   FlowLeftConflictService,
@@ -70,6 +74,7 @@ import {
   type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -133,6 +138,7 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -233,9 +239,11 @@ export class FlowService implements OnApplicationBootstrap {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly launches: FlowLaunchService,
+    private readonly launchScripts: LaunchScriptService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
+    private readonly keptRuns: FlowKeptRunService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -342,7 +350,10 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
-    return this.startCheck.prepare(await this.expand(input));
+    const launch = await this.expand(input);
+    return launch === null
+      ? this.startCheck.prepareTask(await this.launchScripts.of(input))
+      : this.startCheck.prepare(launch);
   }
 
   public async signIn({
@@ -362,7 +373,13 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
-    return launch === null ? 0 : this.startCheck.trust({ launch, questions });
+    if (launch !== null) {
+      return this.startCheck.trust({ launch, questions });
+    }
+    const script = await this.launchScripts.of(input);
+    return script === null
+      ? 0
+      : this.startCheck.trustScript({ script, questions });
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
@@ -422,12 +439,32 @@ export class FlowService implements OnApplicationBootstrap {
     this.stops.stopsScriptsWith(stop);
   }
 
+  public tellsBegunScriptsWith(began: ScriptBegan): void {
+    this.keptRuns.tellsBegunScriptsWith(began);
+  }
+
+  public tasksOfKeptRuns(): string[] {
+    return this.keptRuns.taskIds();
+  }
+
+  public keptRunsGoOn(): Promise<void> {
+    return this.keptRuns.goOn();
+  }
+
+  public isQuitting(): boolean {
+    return this.sessions.isQuitting();
+  }
+
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
     return this.reads.runStep(input);
   }
 
   public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
     return this.reads.placeOfStep(input);
+  }
+
+  public awaitsScript(input: AwaitsScriptInput): Promise<boolean> {
+    return this.reads.awaitsScript(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {

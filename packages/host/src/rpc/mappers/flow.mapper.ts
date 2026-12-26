@@ -230,6 +230,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
       repoPath: group.repoPath,
       label: group.label,
       path: group.path,
+      baseRefMissing: group.baseRefMissing,
       flows: group.flows.map((flow) => ({
         id: flow.id,
         token: flow.token,

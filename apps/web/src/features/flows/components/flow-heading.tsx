@@ -4,8 +4,8 @@ import { SquareArrowOutUpRight } from "lucide-react";
 
 import { PageHeader } from "~/components/app-shell/page";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
+import { LongText } from "~/components/long-text";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { LongText } from "~/features/flows/components/long-text";
 import { useOpenFlowInEditor } from "~/features/flows/hooks/use-open-flow-in-editor";
 import { versionNameOf } from "~/lib/flow-launch-from";
 

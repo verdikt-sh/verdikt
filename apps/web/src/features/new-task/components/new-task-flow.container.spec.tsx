@@ -22,7 +22,8 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -283,6 +284,7 @@ function openNewTask({
         repoPath: null,
         label: "Personal",
         path: "~/.verdikt/flows",
+        baseRefMissing: false,
         flows: [
           {
             ...MY_SHIP_SUMMARY,
@@ -778,6 +780,54 @@ it("shows what a step does when it is clicked, in the list and in the graph", as
     "aria-selected",
     "true",
   );
+});
+
+it("folds a long prompt of a step behind Show more, in the list and in the graph, each step folded on its own", async () => {
+  const user = userEvent.setup();
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+  height.mockReturnValue(200);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  openNewTask({
+    detail: {
+      ...READY_SHIP,
+      steps: READY_SHIP.steps.map((step) => ({
+        ...step,
+        args: `Do ${step.id}`,
+      })),
+    },
+  });
+  const steps = within(await screen.findByRole("region", { name: "Preview" }));
+  const promptOf = (id: string): HTMLElement =>
+    steps.getByText(`Do ${id}`, { selector: "dd p" });
+
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+  expect(promptOf("plan")).toHaveClass("line-clamp-6");
+  await user.click(steps.getByRole("button", { name: "Show more" }));
+  expect(promptOf("plan")).not.toHaveClass("line-clamp-6");
+  await user.click(steps.getByRole("button", { name: "Show less" }));
+  expect(promptOf("plan")).toHaveClass("line-clamp-6");
+
+  await user.click(steps.getByRole("button", { name: "Graph" }));
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+  await user.click(steps.getByRole("button", { name: "Show more" }));
+  await user.click(steps.getByRole("button", { name: /build/u }));
+  expect(promptOf("build")).toHaveClass("line-clamp-6");
+  expect(steps.getByRole("button", { name: "Show more" })).toBeVisible();
+});
+
+it("offers no Show more on a prompt that fits", async () => {
+  const user = userEvent.setup();
+  openNewTask({ detail: READY_SHIP });
+  const steps = within(await screen.findByRole("region", { name: "Preview" }));
+
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+
+  expect(steps.getByText("Then")).toBeVisible();
+  expect(
+    steps.queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
 });
 
 it("stays on the list on ↵ over a flow that asks for nothing, with the focus on Launch", async () => {

@@ -7,6 +7,10 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 
 export type LaunchEnd = "passed" | "absent" | "off";
 
+export type WorktreeLaunchEnd = LaunchEnd | "failed" | "idle";
+
+type EndOf<End> = (status: ScriptRunStateResponseDto["status"]) => End | null;
+
 export interface LaunchWait {
   signal: AbortSignal;
   start: () => Promise<void>;
@@ -43,9 +47,13 @@ export class LaunchWaitService {
     await start();
     for (;;) {
       signal.throwIfAborted();
-      const end = await this.nextEnd(taskId, {
+      const end = await this.nextEnd<LaunchEnd>(taskId, {
         signal,
-        fresh: () => this.watch.opens(launch) > floor,
+        endOf: (status) =>
+          this.watch.opens(launch) > floor &&
+          (status === "passed" || status === "absent")
+            ? status
+            : null,
       });
       if (end !== null) {
         return end;
@@ -53,10 +61,38 @@ export class LaunchWaitService {
     }
   }
 
-  private async nextEnd(
+  public async endedInWorktree(
     taskId: string,
-    { signal, fresh }: { signal: AbortSignal; fresh: () => boolean },
-  ): Promise<LaunchEnd | null> {
+    signal: AbortSignal,
+  ): Promise<WorktreeLaunchEnd> {
+    let asked = false;
+    for (;;) {
+      signal.throwIfAborted();
+      const end = await this.nextEnd<WorktreeLaunchEnd>(taskId, {
+        signal,
+        endOf: (status) => {
+          if (status === "waiting" || status === "declined") {
+            asked = true;
+            return null;
+          }
+          return status === "passed" ||
+            status === "absent" ||
+            status === "idle" ||
+            (status === "failed" && !asked)
+            ? status
+            : null;
+        },
+      });
+      if (end !== null) {
+        return end;
+      }
+    }
+  }
+
+  private async nextEnd<End extends string>(
+    taskId: string,
+    { signal, endOf }: { signal: AbortSignal; endOf: EndOf<End> },
+  ): Promise<End | "off" | null> {
     const round = new AbortController();
     const wake = AbortSignal.any([signal, round.signal]);
     const opened = Promise.race([
@@ -68,8 +104,9 @@ export class LaunchWaitService {
         this.lastStateOf(taskId),
         abortion(wake),
       ]);
-      if (fresh() && (last?.status === "passed" || last?.status === "absent")) {
-        return last.status;
+      const end = last === null ? null : endOf(last.status);
+      if (end !== null) {
+        return end;
       }
       if ((await this.tasks.stateOf(taskId)) === "off") {
         return "off";

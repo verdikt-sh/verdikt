@@ -98,6 +98,10 @@ export class VariantPlaceDomainService {
     return `${this.refOf(step, `${VARIANT_START_FOLDER}.left.${slug}`)}/${commit}`;
   }
 
+  public keepRef(step: VariantStepPlace, seq: number): string {
+    return this.refOf(step, `${VARIANT_START_FOLDER}.keep/${String(seq)}`);
+  }
+
   public leftOutRef(
     step: VariantStepPlace,
     { seq, lane }: { seq: number; lane: string },

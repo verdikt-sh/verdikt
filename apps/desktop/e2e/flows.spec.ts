@@ -7,7 +7,14 @@ import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 import { installFakeOpen } from "./fake-open.js";
 import { git } from "./git-repo.js";
 import { withApp } from "./launch-app.js";
-import { addGitRepository, openNewTask } from "./new-task-screen.js";
+import {
+  addGitRepository,
+  expectFolds,
+  flowOption,
+  menuButton,
+  openNewTask,
+  pressNewTask,
+} from "./new-task-screen.js";
 import {
   commitAll,
   homeOf,
@@ -281,7 +288,13 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
   );
   writeFileSync(
     join(platform.root, "scripts", "check.sh"),
-    "#!/bin/sh\necho checked\n",
+    [
+      "#!/bin/sh",
+      "echo checked",
+      '"$VERDIKT_COMMAND" output short=done',
+      `"$VERDIKT_COMMAND" output long="${"The release notes are ready. ".repeat(60)}"`,
+      "",
+    ].join("\n"),
     { mode: 0o755 },
   );
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -314,6 +327,13 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(card).toContainText("Passed");
     await expect(card.getByRole("button", { name: "Run again" })).toBeVisible();
+    const sent = card.getByLabel("What was sent").getByRole("listitem");
+    const long = sent.filter({ hasText: "release notes" });
+    await expect(sent.filter({ hasText: "done" })).toBeVisible();
+    await expectFolds(long, long.getByRole("paragraph"));
+    await expect(card.getByRole("button", { name: "Show more" })).toHaveCount(
+      1,
+    );
     await expect
       .poll(() => git(platform.root, "worktree", "list").split("\n").length)
       .toBe(1);
@@ -324,6 +344,74 @@ test("Test on a script step not yet approved asks to approve it on the spot, run
     await expect(
       page.getByRole("heading", { level: 1, name: "/check" }),
     ).toBeVisible();
+  });
+});
+
+test("a repo on trunk says its base ref is missing, in Flows and in New task, until the remote names it", async () => {
+  const platform = repoWithShipFlow();
+  scratch.push(platform);
+  const { root } = platform;
+  commitAll(root, "add the flows");
+  git(root, "branch", "--move", "trunk");
+  git(join(root, ".."), "init", "--quiet", "--bare", "remote.git");
+  git(root, "remote", "add", "origin", join(root, "..", "remote.git"));
+  git(root, "push", "--quiet", "origin", "trunk");
+  const missing = "The main branch of the remote was not found";
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, root);
+
+    await openFlows(page);
+    const group = page.getByRole("region", { name: /^platform/u });
+    await expect(group.getByRole("note")).toContainText(missing);
+    await expect(group.getByRole("note")).toContainText(
+      "git remote set-head origin <branch>",
+    );
+    await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+
+    await pressNewTask(app);
+    const note = page.getByRole("region", { name: "Flows" }).getByRole("note");
+    await expect(note).toContainText(missing);
+    await expect(flowOption(page, "/ship")).toBeVisible();
+    await expectNoAccessibilityViolations(page, { electron: true });
+    await menuButton(page, "Flows from").click();
+    await page.getByRole("menuitem", { name: /^Start from/u }).click();
+    await page.getByRole("option", { name: "origin/trunk" }).click();
+    await expect(note).toHaveCount(0);
+    await expect(flowOption(page, "/ship")).toBeVisible();
+
+    await openFlows(page);
+    await expect(group.getByRole("note")).toBeVisible();
+    git(root, "remote", "set-head", "origin", "trunk");
+    await expect(group.getByRole("note")).toHaveCount(0);
+    await expect(group.getByRole("link", { name: /^\/ship/u })).toBeVisible();
+  });
+});
+
+test("New flow asks what to start from only where there is a flow to copy", async () => {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  await withApp(test.info().outputPath("user-data"), async (app) => {
+    const page = await app.firstWindow();
+    await openNewTask(app, page);
+    await addGitRepository(app, page, platform.root);
+
+    await openFlows(page);
+    await page.getByRole("link", { name: "Write the first one" }).click();
+    const form = page.getByRole("main", { name: "New flow" });
+    await expect(form.getByRole("textbox", { name: "Name" })).toBeVisible();
+    await expect(form.getByText("Start from")).toHaveCount(0);
+    await expect(form.getByRole("button", { name: "Empty" })).toHaveCount(0);
+
+    const flows = join(platform.root, ".verdikt", "flows");
+    mkdirSync(flows, { recursive: true });
+    writeFileSync(join(flows, "ship.yaml"), SHIP);
+    await form.getByRole("button", { name: "Copy of a flow" }).click();
+    await form.getByRole("combobox", { name: "Flow to copy" }).click();
+    await page.getByRole("option", { name: "/ship" }).click();
+    await expect(form.getByText("Start from")).toBeVisible();
   });
 });
 

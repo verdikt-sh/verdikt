@@ -10,6 +10,7 @@ import { notifyFailure } from "~/lib/notify";
 type MemberRepository = {
   repo: Pick<Repo, "id" | "name"> | null;
   unknown: boolean;
+  newWorktree: boolean;
   ask: () => void;
   menu: React.ReactNode;
 };
@@ -43,6 +44,7 @@ export function useMemberRepository(taskId: string): MemberRepository {
   return {
     repo,
     unknown: repo === null && matched.isSuccess,
+    newWorktree: !settled,
     ask: () => {
       setOpen(true);
     },

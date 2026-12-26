@@ -3,6 +3,8 @@ import type { Message } from "~/lib/page-messages";
 export type FlowCode =
   | "FLOW.FILES_CHANGED_SINCE"
   | "FLOWS.NOT_LOADED"
+  | "FLOWS.BASE_REF_MISSING"
+  | "FLOWS.PICK_START_BRANCH"
   | "FLOW_START.QUESTION"
   | "FLOW_START.TEST_QUESTION"
   | "FLOW_STEP.NOT_TRUSTED"
@@ -23,6 +25,11 @@ export const FLOW_MESSAGES = {
     detail: "They changed after Discard listed them, so it did not touch them.",
   },
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
+  "FLOWS.BASE_REF_MISSING": {
+    text: "The main branch of the remote was not found",
+    detail: "Verdikt shows the flows of your checkout instead.",
+  },
+  "FLOWS.PICK_START_BRANCH": { text: "Pick a branch under Start from." },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
   },

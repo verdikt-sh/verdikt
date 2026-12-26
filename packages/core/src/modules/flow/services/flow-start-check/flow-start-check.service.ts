@@ -34,7 +34,10 @@ import {
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
 
+export type StartQuestionRole = "launch" | "flow";
+
 export interface StartQuestion {
+  role: StartQuestionRole;
   level: FlowLevel;
   root: string;
   script: string;
@@ -96,20 +99,26 @@ export class FlowStartCheckService {
     private readonly agents: StepAgentDomainService,
   ) {}
 
-  public async prepare(launch: FlowLaunch | null): Promise<StartCheck> {
-    if (launch !== null) {
-      this.refuseUnread(launch.unread);
-    }
-    if (launch === null) {
-      return {
-        flow: null,
-        refused: null,
-        missing: [],
-        questions: [],
-        secrets: [],
-        signIns: [],
-      };
-    }
+  public async prepareTask(
+    launchScript: FrozenScript | null,
+  ): Promise<StartCheck> {
+    return {
+      flow: null,
+      refused: null,
+      missing: [],
+      questions: this.withRoles(
+        await this.questionsOf(
+          this.asked.unique(launchScript === null ? [] : [launchScript]),
+        ),
+        launchScript,
+      ),
+      secrets: [],
+      signIns: [],
+    };
+  }
+
+  public async prepare(launch: FlowLaunch): Promise<StartCheck> {
+    this.refuseUnread(launch.unread);
     const [missing, questions, secrets, signIns] = await Promise.all([
       this.shell.missing([
         ...launch.requires,
@@ -135,7 +144,7 @@ export class FlowStartCheckService {
       flow: launch.flow.name,
       refused: launch.refused,
       missing,
-      questions,
+      questions: this.withRoles(questions, launch.launchScript),
       secrets,
       signIns,
     };
@@ -260,6 +269,20 @@ export class FlowStartCheckService {
         );
   }
 
+  private withRoles(
+    questions: readonly StartQuestion[],
+    launchScript: FrozenScript | null,
+  ): StartQuestion[] {
+    return questions.map((question) => ({
+      ...question,
+      role:
+        question.root === launchScript?.root &&
+        question.script === launchScript.path
+          ? "launch"
+          : "flow",
+    }));
+  }
+
   private playedOf(launch: FlowLaunch): SnapshotStep[] {
     return launch.flow.steps.flatMap((step) =>
       step.kind === "flow" ? [step, ...step.flow.steps] : [step],
@@ -274,7 +297,11 @@ export class FlowStartCheckService {
 
   private askedOf(launch: FlowLaunch): FrozenScript[] {
     return this.asked.unique(
-      [...this.asked.scriptsOf(launch.flow.steps), ...launch.suggestScripts],
+      [
+        ...(launch.launchScript === null ? [] : [launch.launchScript]),
+        ...this.asked.scriptsOf(launch.flow.steps),
+        ...launch.suggestScripts,
+      ],
       launch.serverScripts,
     );
   }
@@ -333,6 +360,7 @@ export class FlowStartCheckService {
     return question === null
       ? null
       : {
+          role: "flow",
           level: script.level,
           root: script.root,
           script: script.path,

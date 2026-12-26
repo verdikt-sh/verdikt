@@ -84,6 +84,28 @@ export function menuButton(page: Page, label: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${label}: `, "u") });
 }
 
+export function branchField(page: Page): Locator {
+  return page.getByRole("combobox", { name: "Find a branch" });
+}
+
+export function branchOption(page: Page, name: string): Locator {
+  return page
+    .getByRole("listbox", { name: "Branches" })
+    .getByRole("option", { name: new RegExp(`^${name}`, "u") });
+}
+
+export async function openBranches(page: Page, menu: string): Promise<void> {
+  await menuButton(page, menu).click();
+  await page.getByRole("menuitem", { name: /^Start from/u }).click();
+  await expect(branchField(page)).toBeFocused();
+}
+
+export async function chooseBranch(page: Page, name: string): Promise<void> {
+  await openBranches(page, "Flows from");
+  await branchOption(page, name).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 export function newTaskLink(page: Page): Locator {
   return page
     .getByRole("navigation", { name: "Main" })
@@ -125,16 +147,37 @@ export async function addGitRepository(
   ).toBeVisible();
 }
 
+export async function expectFolds(area: Locator, text: Locator): Promise<void> {
+  const heightOf = async () => (await text.boundingBox())?.height ?? 0;
+  const folded = await heightOf();
+  await area.getByRole("button", { name: "Show more" }).click();
+  await expect.poll(heightOf).toBeGreaterThan(folded);
+  await area.getByRole("button", { name: "Show less" }).click();
+  await expect.poll(heightOf).toBe(folded);
+}
+
 async function expectComposerGone(page: Page): Promise<void> {
   await expect(prompt(page)).toHaveCount(0);
+}
+
+export function startQuestion(page: Page): Locator {
+  return page.getByRole("dialog", { name: /^Run the .* of this task\?$/u });
+}
+
+export async function trustAndStart(page: Page): Promise<void> {
+  await startQuestion(page)
+    .getByRole("button", { name: "Trust and start" })
+    .click();
 }
 
 export async function submitSession(
   page: Page,
   text: string,
+  { trusting = false }: { trusting?: boolean } = {},
 ): Promise<SubmittedTask> {
   await prompt(page).fill(text);
   await page.keyboard.press("ControlOrMeta+Enter");
+  if (trusting) await trustAndStart(page);
   await expect(page).toHaveURL(SESSION_URL);
   await expectComposerGone(page);
   const [, taskId = "", sessionId = ""] = SESSION_URL.exec(page.url()) ?? [];
@@ -167,8 +210,12 @@ export async function openTaskView(page: Page, taskId: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`, "u"));
 }
 
-export async function submitTask(page: Page, text: string): Promise<string> {
-  const { taskId } = await submitSession(page, text);
+export async function submitTask(
+  page: Page,
+  text: string,
+  options: { trusting?: boolean } = {},
+): Promise<string> {
+  const { taskId } = await submitSession(page, text, options);
   await openTaskWork(page, taskId);
   return taskId;
 }

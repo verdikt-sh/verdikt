@@ -3,11 +3,13 @@ import { z } from "zod";
 
 import {
   createFlowFileInputSchema,
+  flowCatalogChangeSchema,
   flowFileCreatedSchema,
   flowIdInputSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
   flowSourceSchema,
+  flowTrustedSchema,
   localChangesSchema,
   listedItemSchema,
   localCopySchema,
@@ -275,6 +277,7 @@ export const flowGroupSchema = z.strictObject({
   repoPath: z.string().nullable(),
   label: z.string(),
   path: z.string(),
+  baseRefMissing: z.boolean(),
   flows: z.array(flowEntrySchema),
 });
 
@@ -307,9 +310,8 @@ export const flowDetailSchema = flowSummarySchema.extend({
 
 export const flowDetailReadSchema = flowDetailSchema.nullable();
 
-export const flowCatalogChangeSchema = z.strictObject({});
-
 export const startQuestionSchema = z.strictObject({
+  role: z.enum(["launch", "flow"]),
   level: flowLevelSchema,
   root: z.string(),
   script: z.string(),
@@ -360,10 +362,6 @@ export const stepHandledSchema = z.strictObject({
 
 export const stepRerunSchema = z.strictObject({
   target: stepTargetSchema.nullable(),
-});
-
-export const flowTrustedSchema = z.strictObject({
-  trusted: z.number().int().nonnegative(),
 });
 
 export const flowContract = {
@@ -480,7 +478,6 @@ export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
 export type FlowInput = z.infer<typeof flowInputSchema>;
 export type InputType = z.infer<typeof inputTypeSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
-export type FlowCatalogChange = z.infer<typeof flowCatalogChangeSchema>;
 export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
@@ -489,7 +486,6 @@ export type TrustStepInput = z.infer<typeof trustStepInputSchema>;
 export type StepTestPrepared = z.infer<typeof stepTestPreparedSchema>;
 export type StepTestPreparedRead = z.infer<typeof stepTestPreparedReadSchema>;
 export type TrustStepTestInput = z.infer<typeof trustStepTestInputSchema>;
-export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type StepHandled = z.infer<typeof stepHandledSchema>;
 export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;

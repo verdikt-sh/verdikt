@@ -14,6 +14,10 @@ export const SCRIPT_MESSAGES = {
     text: "launch did not run, so the agent has not started",
     detail: SCRIPT_DECLINED_DETAIL,
   },
+  "SCRIPT.LAUNCH_DECLINED_STEP": {
+    text: "launch did not run, so the step has not started",
+    detail: SCRIPT_DECLINED_DETAIL,
+  },
   "SCRIPT.TEARDOWN_DECLINED": {
     text: "teardown did not run",
     detail: SCRIPT_DECLINED_DETAIL,

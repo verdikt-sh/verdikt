@@ -39,7 +39,7 @@ const QUIT_COPY_TIMEOUT_MS = 400;
 export class SessionProgramService {
   private readonly logger: LoggerPort;
   private readonly endedByTurn = new Set<string>();
-  private isQuitting = false;
+  private quits = false;
 
   public constructor(
     private readonly processes: ProcessService,
@@ -113,7 +113,7 @@ export class SessionProgramService {
     exit: SessionExit | null,
   ): Promise<void> {
     const ending = await this.writer.run(sessionId, async (queued) => {
-      if (this.isQuitting) {
+      if (this.quits) {
         return null;
       }
       if (this.isLive(sessionId)) {
@@ -148,9 +148,13 @@ export class SessionProgramService {
   }
 
   public async quitting(): Promise<void> {
-    this.isQuitting = true;
+    this.quits = true;
     this.reports.stop();
     await this.conversations.quit(QUIT_COPY_TIMEOUT_MS);
+  }
+
+  public isQuitting(): boolean {
+    return this.quits;
   }
 
   public turnOff(id: string): Promise<TurnedSession> {
@@ -183,7 +187,7 @@ export class SessionProgramService {
       return leave(found, at);
     });
     this.queue.look();
-    if (before.awaited && !this.isQuitting) {
+    if (before.awaited && !this.quits) {
       await this.agents.ended(session, null);
     }
     const reaped = await this.processes.reapOwner({ kind: "session", id });

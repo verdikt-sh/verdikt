@@ -1,9 +1,9 @@
 import type { ClaudeModel, FlowDefaults, FlowStep } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
+import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
-import { LongText } from "~/features/flows/components/long-text";
 import { StepTestButton } from "~/features/flows/components/step-test";
 import { STEP_KINDS, stepNameOf } from "~/lib/flow-step";
 import { stepSettingsOf } from "~/lib/step-settings";

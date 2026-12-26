@@ -36,6 +36,17 @@ vi.mock("~/lib/host", async () => {
     repo: { list: () => host.pending(), add: () => host.pending() },
     preference: { get: () => host.pending(), set: () => host.pending() },
     skill: { list: () => host.pending() },
+    flow: {
+      prepare: () =>
+        Promise.resolve({
+          flow: null,
+          refused: null,
+          missing: [],
+          secrets: [],
+          signIns: [],
+          questions: [],
+        }),
+    },
     claudeCode: { find: () => host.pending(), models: () => host.pending() },
   };
   return fakeHost(client as never);

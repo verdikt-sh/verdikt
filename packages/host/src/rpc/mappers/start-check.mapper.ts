@@ -17,6 +17,7 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
       signedIn,
     })),
     questions: check.questions.map((question) => ({
+      role: question.role,
       level: question.level,
       root: question.root,
       script: question.script,

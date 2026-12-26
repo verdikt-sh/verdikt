@@ -145,7 +145,7 @@ export class FlowScriptStepService {
     if (run === null) {
       return;
     }
-    if (stopped && (await this.turnOffs.interrupts(run, seq))) {
+    if (stopped && (await this.turnOffs.cuts(run, seq))) {
       await this.runs.save(run);
       this.notice.runChanged(run);
       return;
@@ -350,6 +350,9 @@ export class FlowScriptStepService {
     run: FlowRunAggregate,
     failure: StepFailInput,
   ): Promise<boolean> {
+    if (this.sessions.isQuitting()) {
+      return true;
+    }
     if (!run.startFailed(failure)) {
       return false;
     }

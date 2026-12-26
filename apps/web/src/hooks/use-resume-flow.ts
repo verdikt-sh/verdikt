@@ -1,8 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
-
 import { useResumeRun } from "~/api/flow.mutations";
+import { useGoOnTo } from "~/hooks/use-go-on-to";
 import { notifyFailure } from "~/lib/notify";
-import { stepLink } from "~/lib/step-link";
 
 export type ResumeFlow = {
   resume: (runId: string) => void;
@@ -10,16 +8,14 @@ export type ResumeFlow = {
 
 export function useResumeFlow(taskId: string): ResumeFlow {
   const resumeRun = useResumeRun();
-  const navigate = useNavigate();
+  const goOnTo = useGoOnTo(taskId);
   return {
     resume: (runId) => {
       resumeRun.mutate(
         { runId },
         {
           onSuccess: ({ target }) => {
-            if (target !== null) {
-              void navigate(stepLink(taskId, target));
-            }
+            goOnTo(target);
           },
           onError: (error) => {
             notifyFailure(error, "FLOW.RUN_NOT_RESUMED");

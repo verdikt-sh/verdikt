@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import {
@@ -15,10 +16,12 @@ import {
   sql,
 } from "kysely";
 
+const ROWS_AT_ONCE = 500;
+
 type ActivityTables =
   TaskActivityDb extends Kysely<infer Tables> ? Tables : never;
 
-function enqueued(taskId: string, { alive } = { alive: false }) {
+function enqueued(taskIds: readonly string[], { alive } = { alive: false }) {
   return (
     insert: InsertQueryBuilder<
       ActivityTables,
@@ -41,7 +44,7 @@ function enqueued(taskId: string, { alive } = { alive: false }) {
             "task_activity.id",
             sql.lit(1).as("revision"),
           ])
-          .where("task_activity.id", "=", taskId)
+          .where("task_activity.id", "in", taskIds)
           .$if(alive, (query) =>
             query.where("task_activity.deleted_at", "is", null),
           ),
@@ -79,6 +82,19 @@ export class TaskActivityRepository implements TaskActivityRepositoryPort {
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<TaskActivityAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("task_activity")
+        .selectAll()
+        .where("id", "in", asked)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
   public async save(
     activities: TaskActivityAggregate | readonly TaskActivityAggregate[],
   ): Promise<void> {
@@ -89,16 +105,35 @@ export class TaskActivityRepository implements TaskActivityRepositoryPort {
       return;
     }
     await this.db.transaction().execute(async (trx) => {
-      for (const row of rows) {
-        const { id, created_at: _created, ...changed } = row;
+      for (let start = 0; start < rows.length; start += ROWS_AT_ONCE) {
+        const written = rows.slice(start, start + ROWS_AT_ONCE);
         await trx
           .insertInto("task_activity")
-          .values(row)
-          .onConflict((conflict) => conflict.column("id").doUpdateSet(changed))
+          .values(written)
+          .onConflict((conflict) =>
+            conflict.column("id").doUpdateSet((update) => ({
+              org_id: update.ref("excluded.org_id"),
+              owner: update.ref("excluded.owner"),
+              visibility: update.ref("excluded.visibility"),
+              updated_at: update.ref("excluded.updated_at"),
+              deleted_at: update.ref("excluded.deleted_at"),
+              flow_name: update.ref("excluded.flow_name"),
+              personal: update.ref("excluded.personal"),
+              run_status: update.ref("excluded.run_status"),
+              step_name: update.ref("excluded.step_name"),
+              step_round: update.ref("excluded.step_round"),
+              step_index: update.ref("excluded.step_index"),
+              step_count: update.ref("excluded.step_count"),
+              sessions: update.ref("excluded.sessions"),
+              working: update.ref("excluded.working"),
+              needs_input: update.ref("excluded.needs_input"),
+              failed: update.ref("excluded.failed"),
+            })),
+          )
           .execute();
         await trx
           .insertInto("task_activity_outbox")
-          .$call(enqueued(id))
+          .$call(enqueued(written.map(({ id }) => id)))
           .execute();
       }
     });
@@ -117,7 +152,7 @@ export class TaskActivityRepository implements TaskActivityRepositoryPort {
     const result = await this.db.transaction().execute(async (trx) => {
       await trx
         .insertInto("task_activity_outbox")
-        .$call(enqueued(activity.id, { alive: true }))
+        .$call(enqueued([activity.id], { alive: true }))
         .execute();
       return trx
         .updateTable("task_activity")
