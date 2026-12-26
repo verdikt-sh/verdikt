@@ -5,13 +5,10 @@ import { DropHint } from "~/components/ui/drop-hint";
 import { InputGroupMirroredTextarea } from "~/components/ui/input-group";
 import { cn } from "~/lib/cn";
 
-const promptFieldVariants = cva(
-  "group/prompt-field relative flex w-full [anchor-scope:--prompt-token]",
-  {
-    variants: { size: { grow: "", fill: "h-full" } },
-    defaultVariants: { size: "grow" },
-  },
-);
+const promptFieldVariants = cva("group/prompt-field relative flex w-full", {
+  variants: { size: { grow: "", fill: "h-full" } },
+  defaultVariants: { size: "grow" },
+});
 
 function PromptFieldRoot({
   className,
@@ -44,17 +41,8 @@ function PromptFieldMark({
   );
 }
 
-function PromptFieldToken({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="prompt-field-token"
-      className={cn("[anchor-name:--prompt-token]", className)}
-      {...props}
-    />
-  );
+function PromptFieldToken(props: React.ComponentProps<"span">) {
+  return <span data-slot="prompt-field-token" {...props} />;
 }
 
 function PromptFieldTextarea({
@@ -70,97 +58,6 @@ function PromptFieldTextarea({
       )}
       {...props}
     />
-  );
-}
-
-function PromptFieldList({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      role="listbox"
-      data-slot="prompt-field-list"
-      className={cn(
-        "absolute top-9.5 left-3 z-20 [position-anchor:--prompt-token] [position-visibility:anchors-visible] supports-[top:anchor(bottom)]:top-[calc(anchor(bottom,--spacing(8.25))+(--spacing(1.25)))] max-h-74 w-[440px] max-w-[calc(100%-1.5rem)] animate-in overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg duration-100 fade-in-0 zoom-in-95",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
-function PromptFieldListHeader({
-  title,
-  source,
-  hint,
-}: {
-  title: string;
-  source?: string;
-  hint?: React.ReactNode;
-}) {
-  return (
-    <div
-      role="presentation"
-      data-slot="prompt-field-list-header"
-      className="sticky top-0 z-10 flex items-center gap-1.5 bg-popover px-2 pt-1 pb-1.5 text-menu-label-muted shadow-[0_-4px_var(--popover)]"
-    >
-      <span>{title}</span>
-      {source === undefined ? null : (
-        <span className="font-mono font-normal">{source}</span>
-      )}
-      {hint === undefined ? null : (
-        <span className="ml-auto flex items-center gap-1.5 font-normal">
-          {hint}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function PromptFieldOption({
-  label,
-  description,
-  badge,
-  selected,
-  className,
-  ...props
-}: Omit<React.ComponentProps<"div">, "children"> & {
-  label: string;
-  description: string | null;
-  badge?: React.ReactNode;
-  selected: boolean;
-}) {
-  const option = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (selected && typeof option.current?.scrollIntoView === "function") {
-      option.current.scrollIntoView({ block: "nearest" });
-    }
-  }, [selected]);
-
-  return (
-    <div
-      ref={option}
-      role="option"
-      aria-selected={selected}
-      tabIndex={-1}
-      data-slot="prompt-field-option"
-      className={cn(
-        "flex h-8 cursor-pointer items-center gap-3 rounded-md px-2 select-none aria-selected:bg-accent",
-        className,
-      )}
-      {...props}
-    >
-      <span className="shrink-0 font-mono text-row">{label}</span>
-      {badge}
-      {description === null ? null : (
-        <span className="min-w-0 truncate text-note-muted">{description}</span>
-      )}
-    </div>
   );
 }
 
@@ -183,10 +80,7 @@ function PromptFieldDropHint({
 
 export {
   PromptFieldDropHint,
-  PromptFieldList,
-  PromptFieldListHeader,
   PromptFieldMark,
-  PromptFieldOption,
   PromptFieldRoot,
   PromptFieldTextarea,
   PromptFieldToken,

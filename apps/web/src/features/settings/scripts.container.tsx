@@ -29,7 +29,7 @@ export function ScriptsContainer() {
           )}
           {trusted.isSuccess && (
             <TrustedRepos
-              repos={trusted.data.repos}
+              trusted={trusted.data}
               onRevoke={(repoId) => {
                 revoke.mutate(repoId, {
                   onError: (error) => {

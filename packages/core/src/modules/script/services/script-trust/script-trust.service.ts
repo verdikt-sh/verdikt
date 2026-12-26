@@ -27,16 +27,25 @@ export class ScriptTrustService {
     ]);
     const trusted = new Map(roots.map(({ root, scripts }) => [root, scripts]));
     const listed = repos.flatMap(({ id, name, root }) => {
-      const names = trusted.get(root) ?? [];
+      const names = (trusted.get(root) ?? []).filter(this.isOfRepo);
       return names.length === 0
         ? []
         : [{ repoId: id, name, ...this.byKind(names) }];
     });
     return {
       repos: listed,
+      personalMcpServers: (trusted.get(this.servers.personalRoot()) ?? [])
+        .filter(this.isPersonal)
+        .toSorted(),
       portRangeSize: this.ports.rangeSize(),
     };
   }
+
+  private readonly isPersonal = (script: string): boolean =>
+    this.servers.isPersonalServer(script);
+
+  private readonly isOfRepo = (script: string): boolean =>
+    !this.isPersonal(script);
 
   private byKind(
     names: readonly string[],
@@ -53,8 +62,12 @@ export class ScriptTrustService {
     };
   }
 
-  public async revoke(repoId: string): Promise<void> {
-    const repo = await this.repos.get(repoId);
-    await this.trust.revoke(repo.root);
+  public async revoke(repoId: string | null): Promise<void> {
+    if (repoId === null) {
+      await this.trust.revoke(this.servers.personalRoot(), this.isPersonal);
+      return;
+    }
+    const { root } = await this.repos.get(repoId);
+    await this.trust.revoke(root, this.isOfRepo);
   }
 }

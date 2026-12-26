@@ -59,7 +59,12 @@ vi.mock("~/lib/host", async () => {
     skill: { list: host.skills },
     claudeCode: { find: host.pending, models: host.pending },
     script: {
-      trusted: () => Promise.resolve({ repos: [], portRangeSize: 10 }),
+      trusted: () =>
+        Promise.resolve({
+          repos: [],
+          personalMcpServers: [],
+          portRangeSize: 10,
+        }),
     },
     flow: {
       list: host.flows,

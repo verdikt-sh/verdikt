@@ -1,4 +1,9 @@
-import type { FlowSummary, LocalCopy, Skill } from "@repo/sdk";
+import type {
+  FlowSummary,
+  ListedSkillLevel,
+  LocalCopy,
+  Skill,
+} from "@repo/sdk";
 
 import { isLocalDraft } from "~/lib/flow-launch-from";
 import { matching } from "~/lib/name-matching";
@@ -26,7 +31,17 @@ export type MenuRow =
       local: LocalCopy | null;
       deletedLocally: boolean;
     }
-  | { kind: "skill"; name: string; description: string | null };
+  | {
+      kind: "skill";
+      name: string;
+      description: string | null;
+      level: ListedSkillLevel;
+    };
+
+export type MenuSection = {
+  of: "flow" | ListedSkillLevel;
+  rows: { row: MenuRow; index: number }[];
+};
 
 export type Segment =
   | { kind: "text"; text: string }
@@ -69,6 +84,8 @@ export function menuOf({
   const launchable =
     token.start === 0 ? flows.filter((flow) => flow.launchable) : [];
   const flowNames = new Set(launchable.map((flow) => flow.name));
+  const offered = skills.filter((skill) => !flowNames.has(skill.name));
+  const levels = new Set(offered.map((skill) => skill.level));
   return [
     ...matching(launchable, token.typed).map(
       ({ name, description, stepCount, local, deletedLocally }): MenuRow => ({
@@ -80,15 +97,32 @@ export function menuOf({
         deletedLocally,
       }),
     ),
-    ...matching(
-      skills.filter((skill) => !flowNames.has(skill.name)),
-      token.typed,
-    ).map(({ name, description }): MenuRow => ({
-      kind: "skill",
-      name,
-      description,
-    })),
+    ...[...levels].flatMap((level) =>
+      matching(
+        offered.filter((skill) => skill.level === level),
+        token.typed,
+      ).map(({ name, description }): MenuRow => ({
+        kind: "skill",
+        name,
+        description,
+        level,
+      })),
+    ),
   ];
+}
+
+export function menuSectionsOf(rows: readonly MenuRow[]): MenuSection[] {
+  const sections: MenuSection[] = [];
+  for (const [index, row] of rows.entries()) {
+    const of = row.kind === "flow" ? "flow" : row.level;
+    const last = sections.at(-1);
+    if (last?.of === of) {
+      last.rows.push({ row, index });
+    } else {
+      sections.push({ of, rows: [{ row, index }] });
+    }
+  }
+  return sections;
 }
 
 export function flowNamedIn<T extends Pick<FlowSummary, "name">>(

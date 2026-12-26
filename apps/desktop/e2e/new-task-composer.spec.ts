@@ -92,7 +92,7 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
 
       await expect(skillList(page)).toBeVisible();
       await expect(skillList(page)).toContainText(
-        "Skills.claude/skills/↵ or Tab to insert",
+        "This repository .claude/skills/↵ or Tab to insert",
       );
       await expect(skillNames(page)).toHaveText([
         "/create-plan",
@@ -100,6 +100,11 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
         "/research-codebase",
         "/tdd",
       ]);
+      await expect(
+        skillList(page)
+          .getByRole("group", { name: "Your skills ~/.claude/skills/" })
+          .getByRole("option"),
+      ).toHaveCount(2);
       await expect(skillList(page).getByRole("option").nth(3)).toContainText(
         "Red, then green.",
       );
@@ -112,10 +117,14 @@ test("/ lists the skills of the repo and of the home folder, filters as it is ty
 
       await page.keyboard.type("re");
       await expect(skillNames(page)).toHaveText([
-        "/research-codebase",
         "/create-plan",
+        "/research-codebase",
       ]);
       await page.keyboard.press("ArrowDown");
+      await expect(
+        skillList(page).getByRole("option", { selected: true }),
+      ).toHaveText(/^\/research-codebase/u);
+      await page.keyboard.press("ArrowUp");
       await expect(
         skillList(page).getByRole("option", { selected: true }),
       ).toHaveText(/^\/create-plan/u);

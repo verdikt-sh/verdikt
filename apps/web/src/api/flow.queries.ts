@@ -202,10 +202,21 @@ export function useFlowChanges(input: FlowChangesInput): {
   };
 }
 
-export function useSuggestions(
+export function useSuggestions(input: SuggestInput | null): {
+  answer: SuggestAnswer | null;
+  loading: boolean;
+} {
+  const query = useQuery(flowSuggestQuery(input));
+  return { answer: query.data?.answer ?? null, loading: query.isFetching };
+}
+
+export function useKeptSuggestions(
   input: SuggestInput | null,
 ): SuggestAnswer | null {
-  return useQuery(flowSuggestQuery(input)).data?.answer ?? null;
+  return (
+    useQuery({ ...flowSuggestQuery(input), enabled: false }).data?.answer ??
+    null
+  );
 }
 
 export function useFlowRun(sessionId: string | null): FlowRun | null {

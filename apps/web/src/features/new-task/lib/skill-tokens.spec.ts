@@ -8,12 +8,9 @@ import {
   withSkill,
 } from "~/features/new-task/lib/skill-tokens";
 
-const SKILLS = [
-  { name: "code-review", description: null },
-  { name: "create-plan", description: null },
-  { name: "research-codebase", description: null },
-  { name: "tdd", description: null },
-];
+const SKILLS = ["code-review", "create-plan", "research-codebase", "tdd"].map(
+  (name) => ({ name, description: null, level: "project" as const }),
+);
 
 describe("tokenAt", () => {
   it("finds a / that starts the text, with what follows it up to the caret", () => {
@@ -199,9 +196,19 @@ describe("menuOf", () => {
         local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
-      { kind: "skill", name: "create-plan", description: null },
-      { kind: "skill", name: "research-codebase", description: null },
-      { kind: "skill", name: "tdd", description: null },
+      {
+        kind: "skill",
+        name: "create-plan",
+        description: null,
+        level: "project",
+      },
+      {
+        kind: "skill",
+        name: "research-codebase",
+        description: null,
+        level: "project",
+      },
+      { kind: "skill", name: "tdd", description: null, level: "project" },
     ]);
   });
 
@@ -217,8 +224,18 @@ describe("menuOf", () => {
         local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
       },
-      { kind: "skill", name: "research-codebase", description: null },
-      { kind: "skill", name: "create-plan", description: null },
+      {
+        kind: "skill",
+        name: "research-codebase",
+        description: null,
+        level: "project",
+      },
+      {
+        kind: "skill",
+        name: "create-plan",
+        description: null,
+        level: "project",
+      },
     ]);
   });
 
@@ -228,7 +245,9 @@ describe("menuOf", () => {
     ).toEqual([]);
     expect(
       menuOf({ flows: FLOWS, skills: SKILLS, token: tokenAt("Then /td", 8) }),
-    ).toEqual([{ kind: "skill", name: "tdd", description: null }]);
+    ).toEqual([
+      { kind: "skill", name: "tdd", description: null, level: "project" },
+    ]);
   });
 
   it("lists nothing without a token", () => {

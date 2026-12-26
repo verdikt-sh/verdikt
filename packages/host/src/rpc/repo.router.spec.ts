@@ -453,8 +453,12 @@ describe("the repos and the real tasks over the host router", () => {
       client.skill.list({ repoId: repo?.id ?? "" }),
     ).resolves.toEqual({
       skills: [
-        { name: "tdd", description: "Red, then green." },
-        { name: "create-plan", description: "Write a plan." },
+        { name: "tdd", description: "Red, then green.", level: "project" },
+        {
+          name: "create-plan",
+          description: "Write a plan.",
+          level: "personal",
+        },
       ],
     });
   });
