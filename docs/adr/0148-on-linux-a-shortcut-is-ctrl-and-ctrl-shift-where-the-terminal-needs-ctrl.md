@@ -16,4 +16,4 @@ The hints spell a Linux chord in words, `Ctrl+Shift+K`, where macOS shows glyphs
 
 Rejected: plain Ctrl chords, which take Ctrl+K, Ctrl+W and Ctrl+[ from the shell; Ctrl outside the terminal and Ctrl+Shift inside it, which gives a shortcut two chords and depends on where the focus is; and the Super key, which GNOME keeps for its own shortcuts.
 
-[ADR-0265](0265-the-user-can-change-each-shortcut-and-the-main-process-follows-the-keymap.md) keeps these chords as the defaults, and refuses the user a chord the terminal needs.
+[ADR-0266](0266-the-user-can-change-each-shortcut-and-the-main-process-follows-the-keymap.md) keeps these chords as the defaults, and refuses the user a chord the terminal needs.
