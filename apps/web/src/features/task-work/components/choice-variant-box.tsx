@@ -1,38 +1,26 @@
-import { variantPathOf } from "@repo/sdk/variant-path";
-import { FileDiff } from "lucide-react";
-
-import type { ChoiceVariant, useVariantStep } from "~/api/variant.queries";
-import { ChangeCounts } from "~/components/change-counts";
+import type { ChoiceVariant } from "~/api/variant.queries";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Progress } from "~/components/ui/progress";
 import { RadioGroupItem } from "~/components/ui/radio-group";
 import { VariantDot } from "~/components/variant-dot";
-import { DocumentButtons } from "~/features/task-work/components/document-buttons";
-import { useShowInReader } from "~/hooks/use-show-in-reader";
+import {
+  type StepRead,
+  VariantProduced,
+} from "~/features/task-work/components/variant-produced";
 import { agentLabel } from "~/lib/agent";
 import { cn } from "~/lib/cn";
 import { STEP } from "~/lib/flow-node";
 import { STEP_KINDS } from "~/lib/flow-step";
 import {
-  formatChange,
   formatCount,
   formatCounted,
   formatDuration,
   formatScore,
-  type Noun,
 } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import { failureClass, statusLook } from "~/lib/run-status";
 import type { VariantColour } from "~/lib/variant-colour";
-import { producedSomething, shownDocumentsOf } from "~/lib/variant-documents";
-
-type StepRead = ReturnType<typeof useVariantStep>;
-
-const SHOWN_DOCUMENTS = 3;
-
-const FILE: Noun = { one: "file", other: "files" };
 
 const RULED_OUT = {
   failed: "FLOW_STEP.VARIANT_FAILED",
@@ -68,60 +56,6 @@ function ruledOutClass(
 
 function filledOf(score: number): number {
   return Math.round(Math.min(Math.max(score, 0), 1) * 100);
-}
-
-function Produced({
-  label,
-  dir,
-  read,
-}: {
-  label: string;
-  dir: string;
-  read: StepRead;
-}) {
-  const show = useShowInReader();
-  if (read.failed) {
-    return (
-      <span className="text-detail-muted">
-        {messageOf("READER.VARIANT_NOT_READ", { variant: label }).text}
-      </span>
-    );
-  }
-  if (read.data === null) return null;
-  const slug = variantPathOf(`${dir}/`)?.slug;
-  const changes = read.data.variants.find((one) => one.slug === slug);
-  if (changes === undefined || !producedSomething(changes)) {
-    return read.data.fromStart ? (
-      <span className="text-detail-muted">Changed nothing</span>
-    ) : null;
-  }
-  const { files, added, removed } = changes;
-  const documents = shownDocumentsOf(changes.artifacts);
-  const count = formatCounted(files.length, FILE);
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {files.length > 0 && (
-        <Button
-          size="xs"
-          variant="outline"
-          aria-label={`Changes of ${label}, ${count} ${formatChange(added)} ${formatChange(-removed)}`}
-          className="relative"
-          onClick={() => {
-            show({ path: `${dir}/` });
-          }}
-        >
-          <FileDiff aria-hidden="true" />
-          {`${count} `}
-          <ChangeCounts added={added} removed={removed} />
-        </Button>
-      )}
-      <DocumentButtons
-        documents={documents}
-        of={label}
-        atMost={SHOWN_DOCUMENTS}
-      />
-    </span>
-  );
 }
 
 function Score({ label, score }: { label: string; score: number }) {
@@ -193,7 +127,9 @@ export function ChoiceVariantBox({
             {line}
           </span>
         ))}
-        {dir === null ? null : <Produced label={label} dir={dir} read={read} />}
+        {dir === null ? null : (
+          <VariantProduced label={label} dir={dir} read={read} />
+        )}
       </div>
     </div>
   );

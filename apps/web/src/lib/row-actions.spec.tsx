@@ -209,6 +209,17 @@ it("offers a session Turn off, Rename, Mark as unread then Archive session, and 
   ).toEqual(["Turn off", "Rename", "Mark as unread", "Archive session"]);
 });
 
+it("offers no Rename for a session its row does not show the title of", () => {
+  expect(
+    labels(
+      rowActions(
+        { kind: "session", task: task(), session: session(), titled: false },
+        READY,
+      ),
+    ),
+  ).toEqual(["Turn off", "Mark as unread", "Archive session"]);
+});
+
 it("offers Resume for a session that is off", () => {
   const off = session({ state: "off" });
 

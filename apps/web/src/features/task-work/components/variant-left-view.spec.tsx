@@ -13,12 +13,10 @@ import {
 } from "~/features/task-work/components/variant-left-view";
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
-const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
-const NOW = new Date("2026-12-18T11:00:00.000Z");
 
 const LEFT: VariantLeftViewProps = {
-  taskId: TASK_ID,
   label: "terse",
+  kept: "careful",
   colour: "bg-variant-2",
   documents: [
     {
@@ -30,12 +28,7 @@ const LEFT: VariantLeftViewProps = {
       path: `.verdikt/tasks/${TASK_ID}/variants/terse/review.md`,
     },
   ],
-  transcript: {
-    sessionId: SESSION_ID,
-    title: "implement · terse",
-    at: "2026-12-18T10:53:00.000Z",
-  },
-  now: NOW,
+  changes: <button type="button">1 file</button>,
 };
 
 async function renderLeft(props: VariantLeftViewProps) {
@@ -55,37 +48,34 @@ async function renderLeft(props: VariantLeftViewProps) {
   };
 }
 
-it("tells what is left of a variant that was not kept: its artifacts and its session, read only", async () => {
+it("says which version the worktree holds, and leads to the changes and the artifacts of the variant", async () => {
   expect((await renderLeft(LEFT)).heading).toBeVisible();
 
   expect(
-    screen.getByText("Its worktree and its code are gone. What is left:"),
+    screen.getByText("The worktree holds careful’s version."),
   ).toBeVisible();
+  expect(screen.getByRole("button", { name: "1 file" })).toBeVisible();
   const artifacts = screen.getByRole("list", { name: "Artifacts · 2" });
   expect(
     within(artifacts)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual(["variants/terse/plan.md", "variants/terse/review.md"]);
-  const session = screen.getByRole("link", { name: /implement · terse/ });
-  expect(session).toHaveAttribute(
-    "href",
-    `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
-  );
-  expect(within(session).getByText("7m · read only")).toBeVisible();
   expect(
     screen.getByText(
       "The artifacts are documents of the task: on this device, and on the organization's server when it syncs.",
     ),
   ).toBeVisible();
+  expect(screen.queryByText(/gone|read only/u)).not.toBeInTheDocument();
 });
 
-it("says no artifact was kept, and shows no session when the variant had none", async () => {
-  await renderLeft({ ...LEFT, documents: [], transcript: null });
+it("says none of the artifacts were added to the task when there are none", async () => {
+  await renderLeft({ ...LEFT, documents: [] });
 
-  expect(screen.getByText("No artifact was kept.")).toBeVisible();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  expect(screen.queryByText("Transcript")).not.toBeInTheDocument();
+  expect(
+    screen.getByText("None of its artifacts were added to the task."),
+  ).toBeVisible();
+  expect(screen.queryByText(/documents of the task/u)).not.toBeInTheDocument();
 });
 
 it("opens an artifact of the variant in the reader", async () => {

@@ -32,7 +32,6 @@ import {
 import {
   joinOf,
   lastRoundOf,
-  type RunVariant,
   variantCountOf,
   type VariantLine,
   variantLines,
@@ -79,8 +78,6 @@ export type StepRunsAt = {
   shown: string;
   stepRuns: StepRunLine[];
 };
-
-export type LeftVariant = { variant: RunVariant; target: StepTarget };
 
 type Joined = {
   stepRuns: readonly StepRun[];
@@ -177,21 +174,6 @@ function sessionNote(
   return taker === undefined ? null : `same session as ${taker.id}`;
 }
 
-export function leftVariantAt(
-  runs: readonly TaskRun[],
-  { runId, seq }: { runId: string; seq: number },
-): LeftVariant | null {
-  const step = runs
-    .find((run) => run.runId === runId)
-    ?.steps.find((candidate) => candidate.seq === seq);
-  const variant = step?.variants?.find(
-    (candidate) => candidate.seq === seq && candidate.kept === "not-kept",
-  );
-  return step === undefined || variant === undefined
-    ? null
-    : { variant, target: step.target };
-}
-
 export function mergeAt(
   runs: readonly TaskRun[],
   { runId, seq }: { runId: string; seq: number },
@@ -217,7 +199,7 @@ function playsAVariant(step: TaskRunStep | undefined): boolean {
   return step?.variants?.some((variant) => variant.seq === step.seq) ?? false;
 }
 
-function sameTarget(one: StepTarget, other: StepTarget): boolean {
+export function sameTarget(one: StepTarget, other: StepTarget): boolean {
   return one.kind === "session"
     ? other.kind === "session" && one.sessionId === other.sessionId
     : other.kind === "step" &&

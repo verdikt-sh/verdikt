@@ -8,6 +8,7 @@ import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-
 import { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
+import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-step-answer/flow-step-answer.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -376,6 +377,277 @@ describe("FlowVariantStepService, a session that cannot be created", () => {
       const run = await storedRun();
       expect(run.status).toBe("suspended");
       expect(run.currentStep()?.stepId).toBe("pick");
+    });
+  });
+});
+
+const JUDGE = "#!/bin/sh\nexit 0\n";
+
+const THREE_VARIANTS = SKILL_VARIANTS.replace(
+  "      terse\n",
+  "      terse\n      bold\n",
+);
+
+const JUDGED_VARIANTS = THREE_VARIANTS.replace(
+  "  - choose:",
+  `  - run: ./scripts/judge.sh
+    id: judge
+    outputs: { choice: { type: text } }
+  - choose:`,
+).replace("ask: Which one?", "answer: ${{ steps.judge.outputs }}");
+
+const NESTED_VARIANTS = `steps:
+  - skill: implement
+  - flow: /inner
+    id: try
+    foreach: |
+      careful
+      terse
+  - choose: \${{ steps.try.outputs }}
+    id: pick
+    ask: Which one?
+`;
+
+const INNER = `steps:
+  - skill: review
+    then: goes-on
+`;
+
+const IN_APP = {
+  kind: "person" as const,
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
+describe("FlowVariantStepService, the conversations of the variants once one is kept", () => {
+  let bed: FlowBed;
+  let flows: FlowService;
+  let sessions: SessionService;
+  let judged: FlowScriptStepStartedEvent["props"][];
+
+  beforeEach(async () => {
+    bed = await bootFlows();
+    flows = bed.module.get(FlowService);
+    sessions = bed.module.get(SessionService);
+    judged = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowScriptStepStartedEvent))
+      .subscribe(({ props }) => judged.push(props));
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+      { folder: "review", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "asked", text: THREE_VARIANTS },
+      { name: "judged", text: JUDGED_VARIANTS },
+      { name: "nested", text: NESTED_VARIANTS },
+      { name: "inner", text: INNER },
+    ]);
+    bed.flowDisk.putScripts(FLOW_BED_ROOT, { "scripts/judge.sh": JUDGE });
+    const trust = bed.module.get(TrustService);
+    await trust.approve({
+      root: FLOW_BED_ROOT,
+      script: "scripts/judge.sh",
+      content: JUDGE,
+      fingerprint: trust.fingerprintOf(JUDGE),
+    });
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+  });
+
+  function repository(): FlowRunRepositoryPort {
+    return bed.module.get<symbol, FlowRunRepositoryPort>(FLOW_RUN_REPOSITORY);
+  }
+
+  async function storedRun(): Promise<FlowRunAggregate> {
+    const run = await repository().bySessionId(SESSION_ID);
+    if (run === null) {
+      throw new Error("the run is not stored");
+    }
+    return run;
+  }
+
+  async function sessionAt(seq: number): Promise<string> {
+    return vi.waitUntil(async () => {
+      const sessionId = (await storedRun()).stepAt(seq)?.sessionId ?? null;
+      return sessionId !== null && (await sessions.titleOf(sessionId)) !== null
+        ? sessionId
+        : null;
+    });
+  }
+
+  async function launched(prompt: string): Promise<void> {
+    await createFlowTask(bed, {
+      startRef: null,
+      inputs: null,
+      from: "base",
+      orgId: null,
+      id: TASK_ID,
+      prompt,
+      session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
+    });
+    await vi.waitFor(storedRun);
+    await flows.next({ sessionId: SESSION_ID, fromStep: 0 });
+  }
+
+  async function played(prompt: string): Promise<string[]> {
+    await launched(prompt);
+    const ids: string[] = [];
+    for (const seq of [2, 3, 4]) {
+      const sessionId = await sessionAt(seq);
+      ids.push(sessionId);
+      await flows.next({ sessionId, fromStep: seq });
+    }
+    return ids;
+  }
+
+  async function asked(seq: number): Promise<string> {
+    return vi.waitUntil(async () => {
+      const run = await storedRun();
+      return run.stepAt(seq)?.isIn("suspended") === true ? run.id : null;
+    });
+  }
+
+  async function chosen(seq: number, answer: string): Promise<void> {
+    const runId = await asked(seq);
+    await bed.module
+      .get(FlowStepAnswerService)
+      .answered({ runId, seq, answer, fields: {}, answerer: IN_APP });
+  }
+
+  async function everyOneOn(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      await sessions.turn(id, "on");
+    }
+  }
+
+  async function onAmong(ids: readonly string[]): Promise<string[]> {
+    const views = (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
+    return ids.filter(
+      (id) => views.find((view) => view.id === id)?.state === "on",
+    );
+  }
+
+  it("turns off those of the variants set aside when a person chooses, and leaves the kept one as it is", async () => {
+    const ids = await played("/asked");
+    await asked(5);
+    await everyOneOn(ids);
+
+    await chosen(5, "terse");
+
+    await vi.waitFor(async () => {
+      expect(await onAmong(ids)).toEqual([ids[1]]);
+    });
+  });
+
+  it("turns them off when a script relays the answer", async () => {
+    const ids = await played("/asked");
+    const runId = await asked(5);
+    await everyOneOn(ids);
+
+    await flows.relayAnswer({
+      runId,
+      seq: 5,
+      choice: "terse",
+      answerer: {
+        kind: "script",
+        by: "@ana",
+        via: "Slack",
+        note: null,
+        script: "scripts/notify.sh",
+      },
+    });
+
+    await vi.waitFor(async () => {
+      expect(await onAmong(ids)).toEqual([ids[1]]);
+    });
+  });
+
+  it("turns them off when a judge decides alone", async () => {
+    const ids = await played("/judged");
+    await vi.waitFor(() => {
+      expect(judged).toHaveLength(1);
+    });
+    await everyOneOn(ids);
+
+    await flows.scriptStepEnded({
+      runId: judged[0]?.runId ?? "",
+      seq: 5,
+      status: "success",
+      outputs: { choice: "terse" },
+    });
+
+    await vi.waitFor(async () => {
+      expect(await onAmong(ids)).toEqual([ids[1]]);
+    });
+  });
+
+  it("turns none off when the kept variant could not be applied", async () => {
+    const ids = await played("/asked");
+    await asked(5);
+    await everyOneOn(ids);
+    vi.spyOn(bed.git, "mergeTrees").mockResolvedValue({ kind: "failed" });
+
+    await chosen(5, "terse");
+
+    await vi.waitFor(async () => {
+      expect((await storedRun()).stepAt(5)?.status).toBe("failed");
+    });
+    expect(await onAmong(ids)).toEqual(ids);
+  });
+
+  it("keeps the choice when a conversation cannot be turned off", async () => {
+    const ids = await played("/asked");
+    await asked(5);
+    await everyOneOn(ids);
+    const turn = sessions.turn.bind(sessions);
+    vi.spyOn(sessions, "turn").mockImplementation((id, state) =>
+      id === ids[0] ? Promise.reject(new Error("no answer")) : turn(id, state),
+    );
+
+    await chosen(5, "terse");
+
+    await vi.waitFor(async () => {
+      expect(await onAmong(ids)).toEqual([ids[0], ids[1]]);
+      expect((await storedRun()).status).toBe("success");
+    });
+  });
+
+  it("turns off those of the sub-flow of a variant set aside", async () => {
+    await launched("/nested");
+    const { id: runId } = await storedRun();
+    const ids: string[] = [];
+    for (const count of [1, 2]) {
+      const sessionId = await vi.waitUntil(async () => {
+        const children = await repository().childrenOf([runId]);
+        const id = children
+          .find((child) => child.parent()?.seq === count + 1)
+          ?.stepAt(0)?.sessionId;
+        return id !== undefined &&
+          id !== null &&
+          (await sessions.titleOf(id)) !== null
+          ? id
+          : null;
+      });
+      ids.push(sessionId);
+      await flows.replyEnded({
+        sessionId,
+        lastAssistantMessage: "Done.\n\n<verdikt-step-done/>",
+        stepIndex: 0,
+      });
+    }
+    await asked(4);
+    await everyOneOn(ids);
+
+    await chosen(4, "terse");
+
+    await vi.waitFor(async () => {
+      expect(await onAmong(ids)).toEqual([ids[1]]);
     });
   });
 });

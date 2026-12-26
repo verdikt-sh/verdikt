@@ -118,7 +118,7 @@ describe("VariantViewService", () => {
     ]);
   });
 
-  it("keeps the artifacts of a variant not kept, without its ref or its files", async () => {
+  it("still reads the files and the artifacts of a variant not kept", async () => {
     await playCareful();
     await variants.play(TERSE, {
       file: "terse.ts",
@@ -129,7 +129,9 @@ describe("VariantViewService", () => {
 
     const changes = await changesOf("careful");
 
-    expect(changes?.files).toEqual([]);
+    expect(changes?.files.map(({ path }) => path)).toEqual(
+      expect.arrayContaining(["app.ts"]),
+    );
     expect(changes?.artifacts.map((artifact) => artifact.name)).toEqual([
       "notes.txt",
       "plan.md",

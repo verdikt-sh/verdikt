@@ -38,11 +38,19 @@ export function runGraphLink({
   return linkOptions({ to: "/tasks/$taskId", params: { taskId }, search });
 }
 
-export function graphLink(taskId: string, step: string | null) {
-  const search: Omit<TaskViewSearch, "view"> =
-    step === null
-      ? { rename: false, graph: true }
-      : { rename: false, graph: true, graphStep: step };
+export function graphLink(
+  taskId: string,
+  {
+    step = null,
+    runId = null,
+  }: { step?: string | null; runId?: string | null } = {},
+) {
+  const search: Omit<TaskViewSearch, "view"> = {
+    rename: false,
+    graph: true,
+    ...(step === null ? {} : { graphStep: step }),
+    ...(runId === null ? {} : { run: runId }),
+  };
   return linkOptions({ to: "/tasks/$taskId", params: { taskId }, search });
 }
 

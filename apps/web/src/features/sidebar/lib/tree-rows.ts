@@ -1,4 +1,4 @@
-import type { Session, SubStep, Task, TaskRun } from "@repo/sdk";
+import type { Session, StepTarget, SubStep, Task, TaskRun } from "@repo/sdk";
 
 import type { PhaseRow } from "~/features/sidebar/lib/phase-rows";
 import {
@@ -36,13 +36,8 @@ import type { WorkflowStepShown } from "~/lib/workflow-status";
 
 type RowLevel = 2 | 3 | 4;
 
-export type VariantOpen =
-  | { kind: "session"; sessionId: string }
-  | { kind: "step"; seq: number }
-  | null;
-
 type RunChild = {
-  parent: RunRowKey | StepRowKey;
+  parent: RunRowKey | StepRowKey | VariantsRowKey;
   level: 3 | 4;
   label: string;
   taskId: string;
@@ -114,6 +109,7 @@ export type TreeRow =
       kind: "variants";
       key: VariantsRowKey;
       aside: string | null;
+      expanded: boolean;
       attention: RunAttention;
     } & RunChild)
   | ({
@@ -122,7 +118,7 @@ export type TreeRow =
       mark: string;
       agent: AgentLabel | null;
       colour: VariantColour | null;
-      open: VariantOpen;
+      open: StepTarget | null;
       worktree: string | null;
       attention: RunAttention;
     } & RunChild)
@@ -145,7 +141,7 @@ export type TreeMove = {
 
 type FoldableRow = Extract<
   TreeRow,
-  { kind: "task" | "run" | "step" | "session" }
+  { kind: "task" | "run" | "variants" | "step" | "session" }
 >;
 
 type TreeShown = {
@@ -350,10 +346,11 @@ export function moveSelection(
   }
 }
 
-function foldable(row: TreeRow): row is FoldableRow {
+export function foldable(row: TreeRow): row is FoldableRow {
   return (
     row.kind === "task" ||
     row.kind === "run" ||
+    row.kind === "variants" ||
     ((row.kind === "step" || row.kind === "session") && row.expanded !== null)
   );
 }

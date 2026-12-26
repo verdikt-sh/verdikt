@@ -48,6 +48,7 @@ export class FlowRunMergeViewService {
           kind: "choose",
           id: step.id,
           question: step.question,
+          variants: step.variants,
           transition: "goes-on",
           status,
           round,

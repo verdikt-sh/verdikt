@@ -2,17 +2,22 @@ import type { TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { useCloseChosenVariants } from "~/features/reader/hooks/use-close-chosen-variants";
 import { taskRunsQuery } from "~/lib/host-queries";
+import { rememberPanel } from "~/lib/task-panels";
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({});
 });
 
-const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
+let taskId = "";
+
+beforeEach(() => {
+  taskId = crypto.randomUUID();
+});
 const RUNS = ".verdikt/runs";
 
 type Kept = NonNullable<TaskRun["steps"][number]["variants"]>[number]["kept"];
@@ -23,14 +28,14 @@ function stepOf(dir: string, kept: Kept) {
 
 function closedAmong(tabs: string[], steps: unknown[]): string[] {
   const queryClient = new QueryClient();
-  const queryKey: readonly unknown[] = taskRunsQuery([TASK_ID]).queryKey;
+  const queryKey: readonly unknown[] = taskRunsQuery([taskId]).queryKey;
   queryClient.setQueryData(queryKey, {
     runs: [{ steps }],
   });
   const leaveOutAll = vi.fn<(paths: readonly string[]) => void>();
   renderHook(
     () => {
-      useCloseChosenVariants({ taskId: TASK_ID, tabs }, { leaveOutAll });
+      useCloseChosenVariants({ taskId, tabs }, { leaveOutAll });
     },
     {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -96,4 +101,41 @@ it("leaves the tabs of a step played again open, whatever was kept before", () =
       ],
     ),
   ).toEqual([]);
+});
+
+it("closes them once: a tab opened again after the choice stays, and closes again only after another choice", () => {
+  const tabs = [`${RUNS}/ship-1/try/careful/`];
+  const chosen = [{ ...stepOf("ship-1/try/careful", "kept"), sub: null }];
+  const waiting = [{ ...stepOf("ship-1/try/careful", null), sub: null }];
+
+  expect(closedAmong([], chosen)).toEqual([]);
+  expect(closedAmong(tabs, chosen)).toEqual([]);
+  expect(closedAmong(tabs, [])).toEqual([]);
+  expect(closedAmong(tabs, waiting)).toEqual([]);
+  expect(closedAmong(tabs, chosen)).toEqual(tabs);
+});
+
+it("waits for the tabs a task gets back before it counts the choice as handled", () => {
+  const path = `${RUNS}/ship-1/try/careful/`;
+  const chosen = [{ ...stepOf("ship-1/try/careful", "kept"), sub: null }];
+  rememberPanel(taskId, { tabs: [path], doc: path });
+
+  expect(closedAmong([], chosen)).toEqual([]);
+  expect(closedAmong([path], chosen)).toEqual([path]);
+  expect(closedAmong([path], chosen)).toEqual([]);
+});
+
+it("remembers what it closed when Verdikt opens again", async () => {
+  const path = `${RUNS}/ship-1/try/careful/`;
+  expect(
+    closedAmong(
+      [path],
+      [{ ...stepOf("ship-1/try/careful", "kept"), sub: null }],
+    ),
+  ).toEqual([path]);
+
+  vi.resetModules();
+  const again = await import("~/features/reader/lib/closed-choices");
+
+  expect(again.closedChoicesOf(taskId)).toEqual([`${RUNS}/ship-1/try`]);
 });

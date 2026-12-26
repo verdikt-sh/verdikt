@@ -61,6 +61,7 @@ const RUN: FlowRun = {
       kind: "choose",
       id: "pick",
       question: "Which plan goes on?",
+      variants: "try",
       transition: "goes-on",
       status: "suspended",
       round: 0,

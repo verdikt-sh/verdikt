@@ -17,7 +17,7 @@ import {
   RouterProvider,
   useParams,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -71,6 +71,8 @@ vi.mock("~/lib/host", async () => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const RUN_ID = "0190a4c0-0000-7000-8000-00000000f10e";
+
+const SESSION_ID = "0190a4c0-0000-7000-9000-000000000002";
 
 const RUN = {
   runId: RUN_ID,
@@ -203,6 +205,23 @@ function task(): Task {
   };
 }
 
+function withSession(): Task {
+  return {
+    ...task(),
+    sessions: [
+      {
+        id: SESSION_ID,
+        title: "implement · terse",
+        status: "idle",
+        markedUnread: false,
+        state: "off",
+        lastActiveAt: "2026-12-18T10:53:00.000Z",
+        conversationMissing: false,
+      },
+    ],
+  };
+}
+
 function stepRun(over: Partial<StepScriptRun>): StepScriptRun {
   return {
     id: `${RUN_ID}/1/1`,
@@ -303,6 +322,7 @@ function openStep(list: TaskList, at: number | string = 1) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 it("reads a script step that failed: its title and round, its log with how it ended, and a bar with nothing to answer", async () => {
@@ -804,6 +824,7 @@ it("shows the choice card of a suspended choose step, and nothing of an approval
               kind: "choose",
               id: "pick",
               question: "Which build goes on?",
+              variants: "build",
               transition: "goes-on",
               status: "suspended",
               round: 0,
@@ -842,6 +863,7 @@ it("shows a choose step already answered with who kept which variant, rather tha
               kind: "choose",
               id: "pick",
               question: "Which build goes on?",
+              variants: "build",
               transition: "goes-on",
               status: "success",
               round: 0,
@@ -863,9 +885,14 @@ it("shows a choose step already answered with who kept which variant, rather tha
   });
   openStep({ tasks: [task()], flowConversations: [] });
 
-  expect(await screen.findByLabelText("Answered")).toHaveTextContent(
-    "Kept fancy",
+  expect(
+    await screen.findByRole("heading", { name: "Kept fancy" }),
+  ).toBeVisible();
+  expect(screen.getByRole("region", { name: "Step" })).toHaveTextContent(
+    /by you, in the app · 19 Dec/u,
   );
+  expect(screen.queryByLabelText("Answered")).not.toBeInTheDocument();
+  expect(screen.queryByText(/it is over/u)).not.toBeInTheDocument();
   expect(screen.getByRole("banner")).toHaveTextContent("pick");
   expect(host.step).not.toHaveBeenCalled();
 });
@@ -1048,7 +1075,7 @@ it("says a script step rejected before it ran ended its run, rather than loading
   ).not.toBeInTheDocument();
 });
 
-it("shows what is left of a variant that was not kept, rather than its step", async () => {
+function listsAVariantLeft(target: (label: string) => string): void {
   const variants = [
     { label: "careful", rank: 1, kept: "kept" as const, seq: 0 },
     { label: "terse", rank: 2, kept: "not-kept" as const, seq: 1 },
@@ -1084,12 +1111,118 @@ it("shows what is left of a variant that was not kept, rather than its step", as
           kept: false,
           variants,
           status: "success",
-          target: { kind: "session", sessionId: `gone-${label}` },
+          target: { kind: "session", sessionId: target(label) },
           item: { index: seq, count: 2, label },
+          sub: null,
         })),
       },
     ],
   });
+}
+
+it("lists the variants of an answered choice, and a click opens the conversation of one", async () => {
+  listsAVariantLeft((label) => (label === "terse" ? SESSION_ID : "gone"));
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      status: "failed",
+      seq: 2,
+      stepIndex: 1,
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: null,
+              variants: "try",
+              transition: "goes-on",
+              status: "success",
+              round: 0,
+            }
+          : step,
+      ),
+      answer: {
+        kind: "script",
+        by: "@ana",
+        via: "Slack #ship",
+        note: "Shorter is better",
+        script: "scripts/notify.sh",
+        choice: "careful",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 2,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [withSession()], flowConversations: [] }, "2");
+
+  const list = await screen.findByRole("list", { name: "Variants" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["carefulkept", "tersenot kept"]);
+  expect(within(list).getByRole("link", { name: /terse/u })).toHaveAttribute(
+    "href",
+    `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
+  );
+  const page = screen.getByRole("region", { name: "Step" });
+  expect(page).toHaveTextContent("by @ana through Slack #ship");
+  expect(page).toHaveTextContent("“Shorter is better”");
+});
+
+it("does not say a variant is kept while it could not be applied", async () => {
+  host.runStep.mockResolvedValue({
+    run: {
+      ...RUN,
+      steps: RUN.steps.map((step, index) =>
+        index === 1
+          ? {
+              kind: "choose",
+              id: "pick",
+              question: null,
+              variants: "try",
+              transition: "goes-on",
+              status: "failed",
+              round: 0,
+            }
+          : step,
+      ),
+      answer: {
+        kind: "person",
+        by: null,
+        via: null,
+        note: null,
+        script: null,
+        choice: "careful",
+        at: "2026-12-19T10:00:00.000Z",
+      },
+    },
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  openStep({ tasks: [task()], flowConversations: [] });
+
+  expect(
+    await screen.findByRole("heading", { name: "Picked careful" }),
+  ).toBeVisible();
+});
+
+it("goes from the step of a variant that was not kept to its conversation", async () => {
+  listsAVariantLeft(() => SESSION_ID);
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
+  const router = openStep({ tasks: [withSession()], flowConversations: [] });
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      `/tasks/${TASK_ID}/sessions/${SESSION_ID}`,
+    );
+  });
+});
+
+it("shows what is left of a variant that was not kept and has no conversation, rather than its step", async () => {
+  listsAVariantLeft((label) => `gone-${label}`);
+  host.runStep.mockResolvedValue({ run: RUN, seq: 1, taskId: TASK_ID });
   host.documents.mockResolvedValue({
     documents: ["variants/terse/plan.md", "variants/careful/plan.md"].map(
       (name) => ({
@@ -1153,6 +1286,7 @@ it("shows the join block of a merge step that joins every part, from the merge i
             status: "success",
             target: { kind: "step", runId: RUN_ID, seq: 1 },
             item: null,
+            sub: null,
             merge: {
               phase: "done",
               lanes: [

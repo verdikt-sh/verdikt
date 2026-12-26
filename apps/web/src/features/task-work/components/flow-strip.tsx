@@ -39,6 +39,7 @@ import {
 import { ShownWithRoom } from "~/features/task-work/components/shown-with-room";
 import { SubStepHeading } from "~/features/task-work/components/sub-step-heading";
 import { AnsweredStep } from "~/features/task-work/components/suspended-step";
+import { VariantLeftBanner } from "~/features/task-work/components/variant-left-banner";
 import { VersionChoiceBanner } from "~/features/task-work/components/version-choice-banner";
 import { WaitingSubFlowBanner } from "~/features/task-work/components/waiting-sub-flow-banner";
 import { useFollowsTheNextStep } from "~/features/task-work/hooks/use-follows-the-next-step";
@@ -120,7 +121,7 @@ export function FlowStrip({
   useShortcut("next-flow-step", onNext);
   useShortcut("toggle-flow-graph", () => {
     if (run !== null) {
-      void navigate(graphLink(taskId, null));
+      void navigate(graphLink(taskId));
     }
   });
   if (run === null) {
@@ -183,6 +184,7 @@ export function FlowStrip({
             run={run}
           />
           <VersionChoiceBanner run={run} merge={merge} />
+          <VariantLeftBanner taskId={taskId} target={target} />
         </>
       )}
       {earlier || run.parent === null || !isOver(run.status) ? null : (

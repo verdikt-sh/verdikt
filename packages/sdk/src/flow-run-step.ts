@@ -71,6 +71,7 @@ export const flowRunChooseStepSchema = z.strictObject({
   kind: z.literal("choose"),
   id: z.string(),
   question: z.string().nullable(),
+  variants: z.string(),
   transition: z.literal("goes-on"),
   status: stepStatusSchema,
   round: z.number().int().nonnegative(),

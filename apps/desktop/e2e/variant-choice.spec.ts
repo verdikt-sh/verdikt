@@ -352,6 +352,22 @@ test("one Changes tab goes from a variant to the other, never to one that wrote 
     await expect(choiceCard(page)).toBeHidden();
     await expect(openFiles(page)).toHaveCount(0);
     await expect.poll(() => readHome(place, "result")).toBe("terse");
+
+    const tree = page.getByRole("tree", { name: "Tasks" });
+    await tree.getByRole("treeitem", { name: /^try · 4 variants/u }).click();
+    await tree
+      .getByRole("treeitem", { name: /^careful, /u })
+      .getByRole("link")
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "careful · not kept" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("The worktree holds terse’s version."),
+    ).toBeVisible();
+    await shot(page, "script-variant-set-aside");
+    await page.getByRole("button", { name: /^Changes of careful/u }).click();
+    await expect(chips(page)).toHaveText(["careful", "terse"]);
   });
 });
 

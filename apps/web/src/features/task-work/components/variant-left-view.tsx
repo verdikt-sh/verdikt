@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import { FileText, MessageSquare } from "lucide-react";
+import { FileText } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -10,37 +10,26 @@ import {
 } from "~/components/ui/card";
 import { VariantDot } from "~/components/variant-dot";
 import { useShowInReader } from "~/hooks/use-show-in-reader";
-import { formatAge } from "~/lib/age";
-import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
 import type { VariantColour } from "~/lib/variant-colour";
 
 type VariantDocument = { name: string; path: string };
 
-type VariantTranscript = {
-  sessionId: string;
-  title: string;
-  at: string;
-};
-
 export type VariantLeftViewProps = {
-  taskId: string;
   label: string;
+  kept: string;
   colour: VariantColour | null;
   documents: readonly VariantDocument[];
-  transcript: VariantTranscript | null;
-  now: Date;
+  changes: ReactNode;
 };
-
-const ROW = "flex h-11 items-center gap-3 border-t px-4 text-item";
 
 function Artifacts({ documents }: { documents: readonly VariantDocument[] }) {
   const show = useShowInReader();
   if (documents.length === 0) {
     return (
       <p className="border-t px-4 py-3 text-detail-muted">
-        No artifact was kept.
+        {messageOf("FLOW_STEP.VARIANT_NO_DOCUMENTS").text}
       </p>
     );
   }
@@ -73,60 +62,31 @@ function Artifacts({ documents }: { documents: readonly VariantDocument[] }) {
   );
 }
 
-function Transcript({
-  taskId,
-  transcript,
-  now,
-}: Pick<VariantLeftViewProps, "taskId" | "now"> & {
-  transcript: VariantTranscript;
-}) {
-  return (
-    <section>
-      <div className="border-t px-4 py-3 text-item font-medium">Transcript</div>
-      <Link
-        to="/tasks/$taskId/sessions/$sessionId"
-        params={{ taskId, sessionId: transcript.sessionId }}
-        className={cn(ROW, "hover:bg-accent/50")}
-      >
-        <MessageSquare
-          aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground"
-        />
-        <span className="min-w-0 flex-1 truncate">{transcript.title}</span>
-        <span className="shrink-0 text-detail-muted tabular-nums">
-          {`${formatAge(new Date(transcript.at), now)} · read only`}
-        </span>
-      </Link>
-    </section>
-  );
-}
-
 export function VariantLeftView({
-  taskId,
   label,
+  kept,
   colour,
   documents,
-  transcript,
-  now,
+  changes,
 }: VariantLeftViewProps) {
   return (
     <div className="mx-auto w-full max-w-2xl p-6">
       <Card size="list">
-        <CardHeader className="py-4">
-          <CardTitle role="heading" aria-level={2}>
-            <span className="flex items-center gap-2">
-              {colour !== null && <VariantDot colour={colour} />}
-              {`${label} · not kept`}
-            </span>
-          </CardTitle>
-          <CardDescription>
-            {messageOf("FLOW_STEP.VARIANT_GONE").text}
-          </CardDescription>
-        </CardHeader>
+        <div className="p-4">
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              <span className="flex items-center gap-2">
+                {colour !== null && <VariantDot colour={colour} />}
+                {`${label} · not kept`}
+              </span>
+            </CardTitle>
+            <CardDescription>
+              {messageOf("FLOW_STEP.WORKTREE_HOLDS", { kept }).text}
+            </CardDescription>
+            {changes}
+          </CardHeader>
+        </div>
         <Artifacts documents={documents} />
-        {transcript !== null && (
-          <Transcript taskId={taskId} transcript={transcript} now={now} />
-        )}
         {documents.length > 0 && (
           <p className="border-t px-4 py-3 text-detail-muted">
             {messageOf("FLOW_STEP.VARIANT_DOCUMENTS").text}

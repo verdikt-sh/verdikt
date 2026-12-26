@@ -2,7 +2,7 @@ import type { DocumentKind } from "@repo/sdk";
 import { variantPathOf } from "@repo/sdk/variant-path";
 import { FileDiff } from "lucide-react";
 
-import type { ChoiceVariant } from "~/api/variant.queries";
+import type { OfferedVariant } from "~/api/variant.queries";
 import { TabLink } from "~/components/app-shell/tab-link";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { FileKindIcon } from "~/components/ui/document-thumbnail";
@@ -31,7 +31,7 @@ export type TabGestures = {
 type TabProps = TabGestures & {
   path: string;
   kind: DocumentKind | null;
-  variants: readonly ChoiceVariant[];
+  variants: readonly OfferedVariant[];
   shown: boolean;
   lifted: boolean;
   unread: boolean;
