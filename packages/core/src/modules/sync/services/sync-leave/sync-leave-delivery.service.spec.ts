@@ -6,12 +6,21 @@ import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import {
+  replyInThread,
+  writeCommentThread,
+} from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
   bootSyncDelivery,
   type SyncDeliveryBed,
 } from "@repo/core/test-utils/sync-delivery-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const THREAD = "0190a3c2-7b1e-7c00-8000-000000010001";
+const LATER_THREAD = "0190a3c2-7b1e-7c00-8000-000000010002";
+const COMMENT = "0190a3c2-7b1e-7c00-8000-000000020001";
+const LATER_COMMENT = "0190a3c2-7b1e-7c00-8000-000000020002";
 
 interface Hold {
   reached: Promise<void>;
@@ -56,6 +65,13 @@ describe("SyncLeaveService while something else is being written", () => {
     await bed.close();
   });
 
+  function holdMemberNames(): Hold {
+    const server = bed.core.module.get(ServerService);
+    const hold = holdOnce(server.memberNames.bind(server));
+    vi.spyOn(server, "memberNames").mockImplementationOnce(hold.held);
+    return hold;
+  }
+
   async function leaveDuring(
     { reached, release }: Hold,
     writing: Promise<unknown>,
@@ -68,6 +84,15 @@ describe("SyncLeaveService while something else is being written", () => {
     release();
     await Promise.all([writing, leaving]);
     bed.tick();
+  }
+
+  function writeThread(threadId: string, commentId: string): Promise<unknown> {
+    return writeCommentThread(bed.core.commands, {
+      threadId,
+      taskId: documentTaskId(1),
+      path: "plan.md",
+      commentIds: [commentId],
+    });
   }
 
   it("keeps the session of a sign-in the keychain was still writing when the held leave ran", async () => {
@@ -140,5 +165,36 @@ describe("SyncLeaveService while something else is being written", () => {
 
     await expect(bed.onDevice()).resolves.toEqual([]);
     expect(bed.titlesOn(bed.orgId)).toEqual(["Fix the login"]);
+  });
+
+  it("never sends a reply written while the organisation of its thread was left", async () => {
+    await writeThread(THREAD, COMMENT);
+    await bed.settle();
+    expect(bed.commentsOnServer()).toEqual([COMMENT]);
+    bed.tick();
+    const hold = holdMemberNames();
+
+    await leaveDuring(
+      hold,
+      replyInThread(bed.core.commands, {
+        threadId: THREAD,
+        commentId: LATER_COMMENT,
+      }),
+    );
+    await bed.connect();
+    await bed.settle();
+
+    expect(bed.commentsOnServer()).toEqual([COMMENT]);
+  });
+
+  it("never sends a comment thread opened while the organisation of its task was left", async () => {
+    const hold = holdMemberNames();
+
+    await leaveDuring(hold, writeThread(LATER_THREAD, LATER_COMMENT));
+    await bed.connect();
+    await bed.settle();
+
+    expect(bed.threadsOnServer()).toEqual([]);
+    expect(bed.commentsOnServer()).toEqual([]);
   });
 });

@@ -113,6 +113,10 @@ import {
   type NotifiedCommentCursorTable,
 } from "@repo/db/sqlite/tables/notified-comment-cursor.table";
 import {
+  NOTIFIED_COMMENT_COLUMNS,
+  type NotifiedCommentTable,
+} from "@repo/db/sqlite/tables/notified-comment.table";
+import {
   NOTIFIED_STORAGE_ALERT_COLUMNS,
   type NotifiedStorageAlertTable,
 } from "@repo/db/sqlite/tables/notified-storage-alert.table";
@@ -235,6 +239,7 @@ export interface HostTables {
   member_document_copy: MemberDocumentCopyTable;
   conversation_upload: ConversationUploadTable;
   session_screen: SessionScreenTable;
+  notified_comment: NotifiedCommentTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
@@ -291,6 +296,7 @@ export const SQLITE_COLUMNS = {
   member_document_copy: MEMBER_DOCUMENT_COPY_COLUMNS,
   conversation_upload: CONVERSATION_UPLOAD_COLUMNS,
   session_screen: SESSION_SCREEN_COLUMNS,
+  notified_comment: NOTIFIED_COMMENT_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,

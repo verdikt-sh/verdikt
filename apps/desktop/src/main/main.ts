@@ -275,6 +275,7 @@ function start(): void {
       preload: paths.preload,
       url: rendererSource.url,
       inactive,
+      theme: themeSource,
       onShown: () => timing("window-shown"),
     });
     captureRendererLogs(window.webContents, {
@@ -474,7 +475,7 @@ function start(): void {
     powerMonitor.on("resume", () => {
       supervisor.wake();
     });
-    serveAppProtocol(() => paths.web);
+    serveAppProtocol(() => paths.web, themeSource);
     serveDocumentFrame();
     hardenSession(session.defaultSession, () => rendererSource);
     await themeRestored;

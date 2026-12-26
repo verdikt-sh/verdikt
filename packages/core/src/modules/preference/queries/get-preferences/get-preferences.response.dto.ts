@@ -1,14 +1,18 @@
 import type {
+  DarkTheme,
   Effort,
   FirstLaunch,
+  LightTheme,
   Model,
   PermissionMode,
   ReportWriter,
-  Theme,
+  ThemeMode,
 } from "@repo/core/modules/preference/domain/preference/preference.catalog";
 
 export interface GetPreferencesResponseDto {
-  theme: Theme;
+  theme: ThemeMode;
+  lightTheme: LightTheme;
+  darkTheme: DarkTheme;
   firstLaunch: FirstLaunch;
   lastRepo: string | null;
   model: Model;

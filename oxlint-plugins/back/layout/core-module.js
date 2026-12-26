@@ -108,7 +108,7 @@ export function readFolderVocabulary({ directory, folder }) {
   );
 }
 
-const PERF_WORD = "perf";
+const SPEC_KIND_WORDS = new Set(["perf", "oracle"]);
 
 export function readSourceName(fileName) {
   const extensionStart = fileName.lastIndexOf(".");
@@ -117,7 +117,9 @@ export function readSourceName(fileName) {
   const words = fileName.slice(0, extensionStart).split(".");
   const isSpec = words.length > 1 && words.at(-1) === "spec";
   if (isSpec) words.pop();
-  if (isSpec && words.length > 1 && words.at(-1) === PERF_WORD) words.pop();
+  if (isSpec && words.length > 1 && SPEC_KIND_WORDS.has(words.at(-1))) {
+    words.pop();
+  }
   return { extension, isSpec, words };
 }
 

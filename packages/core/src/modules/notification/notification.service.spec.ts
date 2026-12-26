@@ -840,13 +840,83 @@ describe("the notifications", () => {
       expect(notifier.notified.map(({ body }) => body)).toEqual(["comment 6"]);
     });
 
+    it("says nothing again of a comment told once, when its task comes back in the very pull that brings its edit (ADR-0263)", async () => {
+      await pulled(5);
+      await pulled(6, [arrival(6)]);
+
+      await pulled(10, [arrival(9, { commentId: commentId(6) }), arrival(10)]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual([
+        "comment 6",
+        "comment 10",
+      ]);
+    });
+
+    it("says nothing again of a comment edited in a page it could not take into account (ADR-0263)", async () => {
+      await pulled(5);
+      await pulled(6, [arrival(6)]);
+      vi.spyOn(
+        bed.module.get<symbol, NotifiedCommentCursorRepositoryPort>(
+          NOTIFIED_COMMENT_CURSOR_REPOSITORY,
+        ),
+        "getKnowing",
+      ).mockRejectedValueOnce(new Error("the database is locked"));
+      await pulled(9);
+
+      await pulled(9, [arrival(9, { commentId: commentId(6) })]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual(["comment 6"]);
+    });
+
+    it("remembers a comment before it shows it, so one whose notification was lost is not told later (ADR-0154)", async () => {
+      await pulled(5);
+      const notify = vi
+        .spyOn(notifier, "notify")
+        .mockRejectedValueOnce(new Error("the app stopped"));
+      await pulled(6, [arrival(6)]);
+      expect(notify).toHaveBeenCalledOnce();
+
+      await pulled(9, [arrival(9, { commentId: commentId(6) })]);
+
+      expect(notify).toHaveBeenCalledOnce();
+    });
+
+    it("says nothing of a comment the first pull brought, nor of one that came while comments were off, once they are edited and come back", async () => {
+      await pulled(5, [arrival(5)]);
+      await turnOff("notifyComments");
+      await pulled(6, [arrival(6)]);
+      await turnOn("notifyComments");
+
+      await pulled(9, [
+        arrival(8, { commentId: commentId(5) }),
+        arrival(9, { commentId: commentId(6) }),
+      ]);
+
+      expect(notifier.notified).toEqual([]);
+    });
+
+    it("tells a comment it passed over once the user wrote in its thread and it comes back edited", async () => {
+      await pulled(5);
+      await pulled(6, [arrival(6, { documentMine: false })]);
+
+      await pulled(9, [
+        arrival(9, {
+          commentId: commentId(6),
+          documentMine: false,
+          iWroteInThread: true,
+        }),
+      ]);
+
+      expect(notifier.notified.map(({ body }) => body)).toEqual(["comment 9"]);
+    });
+
     it("still tells the next pull after one that could not be read", async () => {
       await pulled(5);
       vi.spyOn(
         bed.module.get<symbol, NotifiedCommentCursorRepositoryPort>(
           NOTIFIED_COMMENT_CURSOR_REPOSITORY,
         ),
-        "getById",
+        "getKnowing",
       ).mockRejectedValueOnce(new Error("the database is locked"));
 
       await expect(pulled(6, [arrival(6)])).resolves.toBeUndefined();
@@ -908,6 +978,28 @@ describe("the comments, across a restart", () => {
 
   afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it("says nothing again, after a restart, of a comment told before it (ADR-0263)", async () => {
+    const before = await bootNotifications(directory, { onDisk: true });
+    await connectTeam(before);
+    await pullsOn(before)(5);
+    await pullsOn(before)(6, [arrival(6)]);
+    await before.module.close();
+
+    const after = await bootNotifications(directory, { onDisk: true });
+    try {
+      await pullsOn(after)(9, [
+        arrival(8),
+        arrival(9, { commentId: commentId(6) }),
+      ]);
+
+      expect(after.notifier.notified.map(({ body }) => body)).toEqual([
+        "comment 8",
+      ]);
+    } finally {
+      await after.module.close();
+    }
   });
 
   it("tells the comments posted while the app was closed, from where it stopped (HumanLayer)", async () => {

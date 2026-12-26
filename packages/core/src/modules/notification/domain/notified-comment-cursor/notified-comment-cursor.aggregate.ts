@@ -2,6 +2,12 @@ import { Entity } from "@repo/core/libs/ddd/entity.base";
 
 export interface NotifiedCommentCursorProps {
   seq: number;
+  notified: ReadonlySet<string>;
+}
+
+export interface NumberedComment {
+  commentId: string;
+  seq: number;
 }
 
 export interface StartNotifiedCommentCursorInput {
@@ -16,7 +22,7 @@ export class NotifiedCommentCursorAggregate extends Entity<NotifiedCommentCursor
   ): NotifiedCommentCursorAggregate {
     return new NotifiedCommentCursorAggregate({
       id: input.orgId,
-      props: { seq: input.seq },
+      props: { seq: input.seq, notified: new Set() },
       createdAt: input.at,
       updatedAt: input.at,
     });
@@ -28,6 +34,18 @@ export class NotifiedCommentCursorAggregate extends Entity<NotifiedCommentCursor
 
   public get seq(): number {
     return this.props.seq;
+  }
+
+  public get notified(): ReadonlySet<string> {
+    return this.props.notified;
+  }
+
+  public isNews({ commentId, seq }: NumberedComment): boolean {
+    return this.isPast(seq) && !this.props.notified.has(commentId);
+  }
+
+  public remember(commentIds: readonly string[]): void {
+    this.props.notified = new Set([...this.props.notified, ...commentIds]);
   }
 
   public isPast(seq: number): boolean {

@@ -7,6 +7,7 @@ import {
   toFlowRunAskStep,
   toFlowRunChooseStep,
   toFlowRunMergeStep,
+  toMergeConflict,
   toFlowRunFlowStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
@@ -56,6 +57,7 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     missing: [...run.missing],
     stop: toRouteStop(run).stop,
     paused: run.paused,
+    conflict: run.conflict === null ? null : toMergeConflict(run.conflict),
     suspension:
       run.suspension === null
         ? null
@@ -96,6 +98,7 @@ export function toFlowRunRead(run: FlowRunResponseDto | null): FlowRunRead {
     missing: [...run.missing],
     stop: toRouteStop(run).stop,
     paused: run.paused,
+    conflict: run.conflict === null ? null : toMergeConflict(run.conflict),
     suspension:
       run.suspension === null
         ? null

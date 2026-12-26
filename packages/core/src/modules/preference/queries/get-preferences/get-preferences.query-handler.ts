@@ -14,6 +14,8 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
   ): Promise<GetPreferencesResponseDto> {
     const [
       theme,
+      lightTheme,
+      darkTheme,
       firstLaunch,
       lastRepo,
       model,
@@ -32,6 +34,8 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
       currentOrganisation,
     ] = await Promise.all([
       this.preferences.get("theme"),
+      this.preferences.get("lightTheme"),
+      this.preferences.get("darkTheme"),
       this.preferences.get("firstLaunch"),
       this.preferences.get("lastRepo"),
       this.preferences.get("model"),
@@ -51,6 +55,8 @@ export class GetPreferencesQueryHandler implements IQueryHandler<GetPreferencesQ
     ]);
     return {
       theme,
+      lightTheme,
+      darkTheme,
       firstLaunch,
       lastRepo,
       model,

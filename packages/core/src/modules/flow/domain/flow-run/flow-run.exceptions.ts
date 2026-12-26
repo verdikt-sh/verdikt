@@ -8,3 +8,11 @@ export class FlowRunStaleException extends ExceptionBase {
 export class FlowStepEndedWellException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_STEP_ENDED_WELL;
 }
+
+export class FlowStepInConflictException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_STEP_IN_CONFLICT;
+}
+
+export class FlowChildRunOverException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_CHILD_RUN_OVER;
+}

@@ -71,6 +71,8 @@ import * as replaceFlowChangeNewFlowAndWorktree from "@repo/db/sqlite/migrations
 import * as addRepoDisconnectedAt from "@repo/db/sqlite/migrations/0070-add-repo-disconnected-at";
 import * as createSyncWithdrawal from "@repo/db/sqlite/migrations/0071-create-sync-withdrawal";
 import * as addWorktreeDetachedCommit from "@repo/db/sqlite/migrations/0072-add-worktree-detached-commit";
+import * as createNotifiedComment from "@repo/db/sqlite/migrations/0073-create-notified-comment";
+import * as keepCommentsAlreadyHereAsNotified from "@repo/db/sqlite/migrations/0074-keep-comments-already-here-as-notified";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -148,4 +150,7 @@ export const sqliteMigrations: Migrations = {
   "0070-add-repo-disconnected-at": addRepoDisconnectedAt,
   "0071-create-sync-withdrawal": createSyncWithdrawal,
   "0072-add-worktree-detached-commit": addWorktreeDetachedCommit,
+  "0073-create-notified-comment": createNotifiedComment,
+  "0074-keep-comments-already-here-as-notified":
+    keepCommentsAlreadyHereAsNotified,
 };

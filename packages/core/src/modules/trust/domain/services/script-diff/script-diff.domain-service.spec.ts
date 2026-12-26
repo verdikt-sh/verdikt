@@ -1,5 +1,18 @@
 import { ScriptDiffDomainService } from "@repo/core/modules/trust/domain/services/script-diff/script-diff.domain-service";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+
+function mostShared(
+  [first, ...before]: readonly string[],
+  after: readonly string[],
+): number {
+  if (first === undefined) return 0;
+  const place = after.indexOf(first);
+  const without = mostShared(before, after);
+  return place === -1
+    ? without
+    : Math.max(without, 1 + mostShared(before, after.slice(place + 1)));
+}
 
 function numbered(prefix: string, length: number): string[] {
   return Array.from({ length }, (_, index) => `${prefix} ${String(index)}`);
@@ -136,5 +149,37 @@ describe("ScriptDiffDomainService", () => {
       after: 2506,
       text: "tail 2",
     });
+  });
+
+  it("gives both versions back whole and in order, with as few changes as can be", async () => {
+    const version = fc.array(fc.constantFrom("a", "b", "c", "d"), {
+      maxLength: 9,
+    });
+
+    await fc.assert(
+      fc.property(version, version, (before, after) => {
+        const { added, removed, lines } = diffs.between(
+          before.map((line) => `${line}\n`).join(""),
+          after.map((line) => `${line}\n`).join(""),
+        );
+        const old = lines.filter((line) => line.change !== "added");
+        const next = lines.filter((line) => line.change !== "removed");
+        const shared = mostShared(before, after);
+
+        expect(old.map((line) => line.text)).toEqual(before);
+        expect(old.map((line) => line.before)).toEqual(
+          before.map((_, index) => index + 1),
+        );
+        expect(next.map((line) => line.text)).toEqual(after);
+        expect(next.map((line) => line.after)).toEqual(
+          after.map((_, index) => index + 1),
+        );
+        expect({ added, removed }).toEqual({
+          added: after.length - shared,
+          removed: before.length - shared,
+        });
+      }),
+      { seed: 1, numRuns: 300 },
+    );
   });
 });

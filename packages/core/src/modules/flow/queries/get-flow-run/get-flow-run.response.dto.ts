@@ -8,6 +8,7 @@ import type {
   RunStatus,
   Transition,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { UnresolvedConflict } from "@repo/core/modules/flow/domain/flow/merge.types";
 import type { FlowSourceResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
@@ -139,6 +140,7 @@ export interface FlowRunResponseDto {
   missing: string[];
   stop: RouteStop | null;
   paused: boolean;
+  conflict: UnresolvedConflict | null;
   suspension: SuspensionResponseDto | null;
   answer: RecordedAnswerResponseDto | null;
   done: boolean;

@@ -68,7 +68,10 @@ import {
   type WorktreeRepositoryPort,
 } from "@repo/core/modules/worktree/database/worktree/worktree.repository.port";
 import { LockedCopiesPathService } from "@repo/core/modules/worktree/services/locked-copies-path/locked-copies-path.service";
-import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  type CoreTestingModule,
+  createCoreTestingModule,
+} from "@repo/core/test-utils/core-testing";
 import {
   organisationPluginOverrides,
   type PluginBedOptions,
@@ -107,6 +110,7 @@ export interface TaskCreationBedOptions {
   dialect?: DatabaseDialectPort;
   env?: Record<string, string>;
   init?: boolean;
+  beforeInit?: (app: Pick<CoreTestingModule, "module" | "clock">) => void;
   imports?: (Type | DynamicModule)[];
   overrides?: { provide: InjectionToken; useValue: unknown }[];
   plugin?: PluginBedOptions;
@@ -217,6 +221,7 @@ export async function bootTaskCreation(
     ],
   });
   if (options.init !== false) {
+    options.beforeInit?.({ module, clock });
     await module.init();
     await module.get(OrganisationPluginService).refresh();
   }

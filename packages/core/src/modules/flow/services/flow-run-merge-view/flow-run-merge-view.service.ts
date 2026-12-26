@@ -151,7 +151,7 @@ export class FlowRunMergeViewService {
           phase,
           lanes: merge.lanes(),
           next: next === null ? null : { id: next.id, does: doesOf(next) },
-          failure: step.merge?.failure ?? held,
+          failure: phase === "held" ? (step.merge?.failure ?? held) : null,
           resolve: {
             model: policy.model,
             effort: policy.effort,

@@ -178,7 +178,7 @@ function StepNode({
 function GraphNodes({ graph, nodes }: FlowGraphCanvasProps) {
   const { taskId, run, steps, lines, current, picked, onPick } = nodes;
   const [restartAt, setRestartAt] = useState<number | null>(null);
-  const restarts = restartOffered(run.status);
+  const restarts = restartOffered({ status: run.status, parent: null });
   return (
     <>
       {graph.frames.map((frame) => {

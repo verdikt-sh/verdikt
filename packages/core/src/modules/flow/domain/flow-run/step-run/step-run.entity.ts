@@ -176,10 +176,7 @@ export class StepRunEntity extends Entity<StepRunProps> {
   }
 
   public mergeAttempt(): string | null {
-    const { attempt, mergeReopened } = this.props;
-    return attempt === 0 && mergeReopened === 0
-      ? null
-      : `${String(attempt)}-${String(mergeReopened)}`;
+    return this.attempts().mergeToken(this.props.mergeReopened);
   }
 
   public static idOf(runId: string, seq: number): string {
@@ -321,6 +318,13 @@ export class StepRunEntity extends Entity<StepRunProps> {
     return this.props.mergeReopened;
   }
 
+  public mergedLanes(): MergeLanesVO | null {
+    const { merge } = this.props;
+    return merge === null || merge.checked.length === 0
+      ? null
+      : new MergeLanesVO(merge);
+  }
+
   public checkFails(failure: MergeReport["failure"], at: Date): void {
     if (this.props.merge !== null) {
       this.props.merge = { ...this.props.merge, failure };
@@ -440,10 +444,11 @@ export class StepRunEntity extends Entity<StepRunProps> {
 
   public reruns(sessionId: string | null, at: Date): void {
     this.opensAttempt(at);
-    const merge = this.resolveTarget() === null ? null : this.props.merge;
+    const { merge, parentSeq } = this.props;
     this.resumes(sessionId, at);
-    this.props.merge = merge;
-    this.checkFails(null, at);
+    if (merge !== null) {
+      this.props.merge = new MergeLanesVO(merge).onRetry(parentSeq !== null);
+    }
   }
 
   private opensAttempt(at: Date): void {

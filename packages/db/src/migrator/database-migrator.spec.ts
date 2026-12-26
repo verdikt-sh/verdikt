@@ -691,6 +691,66 @@ describe("DatabaseMigrator", () => {
       ]);
     });
 
+    it("creates the notified comments as a STRICT table, holding the comments of others already there that concern the user", async () => {
+      const beforeTheNotified = Object.fromEntries(
+        Object.entries(sqliteMigrations).filter(
+          ([name]) => name <= "0071-create-sync-withdrawal",
+        ),
+      );
+      await new DatabaseMigrator(db, beforeTheNotified).migrateToLatest();
+      const comment = ({
+        table = "member_comment",
+        id,
+        threadId,
+        deletedAt = null,
+      }: {
+        table?: string;
+        id: string;
+        threadId: string;
+        deletedAt?: string | null;
+      }) =>
+        sql`insert into ${sql.table(table)} (id, org_id, owner, thread_id, body, created_at, updated_at, deleted_at) values (${id}, 'org-1', 'someone', ${threadId}, 'Why?', 'a', 'b', ${deletedAt})`.execute(
+          db,
+        );
+      const thread = (table: string, id: string, taskId: string) =>
+        sql`insert into ${sql.table(table)} (id, org_id, owner, task_id, path, anchor_json, created_at, updated_at) values (${id}, 'org-1', 'someone', ${taskId}, 'plan.md', '{}', 'a', 'b')`.execute(
+          db,
+        );
+      await sql`insert into task (id, org_id, owner, title, repo_name, position, created_at, updated_at) values ('my-task', 'org-1', 'me', 'Ship it', 'platform', 1, 'a', 'b')`.execute(
+        db,
+      );
+      await thread("comment_thread", "my-thread", "their-task");
+      await thread("member_comment_thread", "on-my-task", "my-task");
+      await thread("member_comment_thread", "i-wrote-in", "their-task");
+      await thread("member_comment_thread", "not-mine", "their-task");
+      await comment({ table: "comment", id: "c-mine", threadId: "i-wrote-in" });
+      await comment({ id: "c-1", threadId: "my-thread" });
+      await comment({ id: "c-2", threadId: "on-my-task" });
+      await comment({ id: "c-3", threadId: "i-wrote-in" });
+      await comment({ id: "c-4", threadId: "not-mine" });
+      await comment({ id: "c-5", threadId: "my-thread", deletedAt: "c" });
+
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'notified_comment'`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }]);
+      await expect(
+        db
+          .selectFrom("notified_comment")
+          .selectAll()
+          .orderBy("comment_id")
+          .execute(),
+      ).resolves.toEqual([
+        { org_id: "org-1", comment_id: "c-1" },
+        { org_id: "org-1", comment_id: "c-2" },
+        { org_id: "org-1", comment_id: "c-3" },
+      ]);
+    });
+
     it("creates the task panels as a STRICT table, one per task, with no session named while on the task view", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
       const insert = (panel: string) =>

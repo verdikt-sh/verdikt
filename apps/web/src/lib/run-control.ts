@@ -32,7 +32,7 @@ export function isStepCut(flow: FlowRun): boolean {
 }
 
 function isInterruptedHere(flow: FlowRun): boolean {
-  return isStepCut(flow) && flow.skipTo !== null;
+  return isStepCut(flow) && (flow.skipTo !== null || flow.conflict !== null);
 }
 
 export function retryOffered(flow: FlowRun): boolean {
@@ -40,7 +40,10 @@ export function retryOffered(flow: FlowRun): boolean {
 }
 
 export function skipOffered(flow: FlowRun): boolean {
-  return retryOffered(flow) || flow.stop?.kind === "needs";
+  return (
+    flow.conflict === null &&
+    (retryOffered(flow) || flow.stop?.kind === "needs")
+  );
 }
 
 export function retriedWithOthers(flow: FlowRun): boolean {
@@ -75,8 +78,11 @@ export function againOffered(
   return isOver(flow.status) && flow.parent === null;
 }
 
-export function restartOffered(status: RunStatus): boolean {
-  return status !== "running";
+export function restartOffered({
+  status,
+  parent,
+}: Pick<FlowRun, "status" | "parent">): boolean {
+  return status !== "running" && !(isOver(status) && parent !== null);
 }
 
 export function playedSteps(

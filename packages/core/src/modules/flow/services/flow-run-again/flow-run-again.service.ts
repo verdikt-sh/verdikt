@@ -10,6 +10,7 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
 import { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-run/flow-run.exceptions";
 import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   FlowLaunch,
@@ -91,7 +92,7 @@ export class FlowRunAgainService {
       );
     }
     if (run.parent() !== null) {
-      throw new ArgumentInvalidException(
+      throw new FlowChildRunOverException(
         "a child run runs again through its parent's flow: step",
         { metadata: { runId } },
       );

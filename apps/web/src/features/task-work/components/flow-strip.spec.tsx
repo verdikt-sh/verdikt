@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type {
   FlowRun,
   FlowRunStepRead,
@@ -11,6 +12,7 @@ import type {
   SubFlowRun,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
+import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -131,6 +133,14 @@ const host = vi.hoisted(() => ({
         seq: number;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leaveLaneOut:
+    vi.fn<
+      (input: {
+        runId: string;
+        seq: number;
+        lane: string;
+      }) => Promise<{ handled: boolean }>
+    >(),
   restartRun:
     vi.fn<
       (input: {
@@ -139,6 +149,8 @@ const host = vi.hoisted(() => ({
         args: string | null;
       }) => Promise<{ target: StepTarget | null }>
     >(),
+  leftConflict:
+    vi.fn<(input: { taskId: string }) => Promise<LeftConflictRead>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun:
@@ -186,6 +198,7 @@ vi.mock("~/lib/host", async () => {
         approveStep: host.approveStep,
         rejectStep: host.rejectStep,
         skipStep: host.skipStep,
+        leaveLaneOut: host.leaveLaneOut,
         restartRun: host.restartRun,
         pauseRun: host.pauseRun,
         resumeRun: host.resumeRun,
@@ -201,6 +214,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }) },
+      variant: { leftConflict: host.leftConflict },
     },
     {
       onShortcut: (listener: (fired: ShortcutFired) => void) => {
@@ -274,6 +288,7 @@ function runAt({
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -299,6 +314,9 @@ beforeEach(() => {
   host.approveStep.mockReset();
   host.rejectStep.mockReset();
   host.skipStep.mockReset();
+  host.leaveLaneOut.mockReset();
+  host.leftConflict.mockReset();
+  host.leftConflict.mockResolvedValue(null);
   host.restartRun.mockReset();
   host.pauseRun.mockReset();
   host.resumeRun.mockReset();
@@ -648,6 +666,7 @@ function argsRun(): FlowRun {
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -754,6 +773,7 @@ function scriptRun(next: StepTarget | null): FlowRun {
     skipTo: [],
     reruns: [],
     stop: null,
+    conflict: null,
     suspension: null,
     answer: null,
     paused: false,
@@ -2028,6 +2048,99 @@ it("says on a failed variant, which has no Retry of its own, that Retry on an in
   ).not.toBeInTheDocument();
 });
 
+it.each<[string, Partial<FlowRun>]>([
+  ["interrupted", { status: "interrupted" }],
+  ["failed", { stop: { kind: "failed" } }],
+])(
+  "offers Retry and Leave out, never Skip, on an %s merge with a conflict to resolve",
+  async (_, over) => {
+    host.runStep.mockResolvedValue({
+      run: heldScriptRun({
+        ...over,
+        conflict: { seq: 4, lane: "docs", leavable: true },
+      }),
+      seq: 5,
+      taskId: TASK_ID,
+    });
+    host.leaveLaneOut.mockResolvedValue({ handled: true });
+    renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(
+      "The conflict of docs is still in the task's files",
+    );
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Skip" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave docs out" }));
+
+    await vi.waitFor(() => {
+      expect(host.leaveLaneOut).toHaveBeenCalledExactlyOnceWith({
+        runId: "run-1",
+        seq: 4,
+        lane: "docs",
+      });
+    });
+  },
+);
+
+it("offers Continue beside Retry and Leave out on a resolve session cut off by a restart of the app", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      status: "interrupted",
+      continues: true,
+      skipTo: null,
+      conflict: { seq: 4, lane: "docs", leavable: true },
+    }),
+    seq: 5,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+  const banner = await screen.findByRole("alert");
+  expect(
+    within(banner)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Continue", "Retry", "Leave docs out"]);
+});
+
+it("offers only Retry while git failed to leave the part out", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({
+      stop: { kind: "failed" },
+      conflict: { seq: 4, lane: "docs", leavable: false },
+    }),
+    seq: 5,
+    taskId: TASK_ID,
+  });
+  renderStrip({ kind: "step", runId: "run-1", seq: 5 });
+
+  const banner = await screen.findByRole("alert");
+  expect(
+    within(banner)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Retry"]);
+});
+
+it("says the way out when the host refuses to skip a conflict", async () => {
+  host.runStep.mockResolvedValue({
+    run: heldScriptRun({ stop: { kind: "failed" } }),
+    seq: 1,
+    taskId: TASK_ID,
+  });
+  host.skipStep.mockRejectedValue(new ORPCError("FLOW.STEP_IN_CONFLICT"));
+  renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+
+  expect(
+    await screen.findByText("This merge still has a conflict to resolve"),
+  ).toBeVisible();
+});
+
 it("says which skipped step a step needs the outputs of, and offers only to skip it too", async () => {
   host.runStep.mockResolvedValue({
     run: heldScriptRun({ stop: { kind: "needs", steps: ["tests"] } }),
@@ -2328,6 +2441,66 @@ it("restarts the run from a step it played, with that step's input changed", asy
     index: 0,
     args: "the other bug",
   });
+});
+
+it("offers no restart and no new run on a child run that is over, whose main flow alone plays it again", async () => {
+  const parent = {
+    runId: "run-parent",
+    seq: 3,
+    flowName: "ship-compare",
+    stepId: "final",
+    stepIndex: 3,
+    stepCount: 4,
+  };
+  host.run.mockResolvedValue({ ...overRun(), parent });
+  renderStrip();
+
+  await openFlowActions();
+
+  expect(
+    screen.getAllByRole("menuitem").map((item) => item.textContent),
+  ).toEqual([expect.stringContaining("Open flow graph")]);
+  expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+  expect(host.runAgainView).not.toHaveBeenCalled();
+});
+
+it("says to relaunch from the main flow when the child run ended before its restart was confirmed", async () => {
+  const waiting = runAt({ stepIndex: 0 });
+  host.run.mockResolvedValue({
+    ...waiting,
+    status: "waiting",
+    steps: waiting.steps.map((step, index) => ({
+      ...step,
+      status: index === 0 ? "failed" : null,
+    })),
+    stop: { kind: "failed" },
+    parent: {
+      runId: "run-parent",
+      seq: 3,
+      flowName: "ship-compare",
+      stepId: "final",
+      stepIndex: 3,
+      stepCount: 4,
+    },
+  });
+  host.restartRun.mockRejectedValue(new ORPCError("FLOW.CHILD_RUN_OVER"));
+  renderStrip();
+
+  await openFlowActions();
+  fireEvent.keyDown(
+    screen.getByRole("menuitem", { name: "Restart from step…" }),
+    { key: "ArrowRight" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "1. research" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Restart from research",
+    }),
+  );
+
+  expect(
+    await screen.findByText(/Relaunch it from the main flow/u),
+  ).toBeInTheDocument();
 });
 
 const AGAIN: RunAgainView = {
@@ -3203,4 +3376,20 @@ it("shows no sub-step heading on a top-level step", async () => {
   expect(strip).not.toHaveTextContent("›");
   expect(strip).not.toHaveTextContent("sub-step");
   expect(strip).toHaveTextContent("Step 2 of 3");
+});
+
+it("says under the strip of a stopped run which file still has a conflict", async () => {
+  host.run.mockResolvedValue({
+    ...runAt({ stepIndex: 0 }),
+    status: "canceled",
+  });
+  host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
+  renderStrip();
+
+  expect(
+    await screen.findByText("prix.ts still has a conflict"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Put the files back" }),
+  ).toBeEnabled();
 });

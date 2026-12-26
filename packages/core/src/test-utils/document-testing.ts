@@ -62,14 +62,16 @@ export async function bootDocuments({
   env = {},
   overrides = [],
   dialect,
+  beforeInit,
 }: Pick<
   TaskCreationBedOptions,
-  "imports" | "env" | "overrides" | "dialect"
+  "imports" | "env" | "overrides" | "dialect" | "beforeInit"
 > = {}): Promise<DocumentBed> {
   const bed = await bootTaskCreation({
     env,
     overrides,
     ...(dialect === undefined ? {} : { dialect }),
+    ...(beforeInit === undefined ? {} : { beforeInit }),
     imports: [CoreDocumentModule, CoreShareableDocumentModule, ...imports],
   });
   const repo = await bed.addRepo({

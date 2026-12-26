@@ -76,8 +76,9 @@ async function showTrigger(
 }
 
 async function renderMenu(props: Partial<OrganisationMenuProps> = {}) {
-  const { onSwitch, trigger } = await showTrigger(OrganisationMenu, props);
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  const { onSwitch } = await showTrigger(OrganisationMenu, props);
+  const shownNow = screen.getByRole("button", { name: /Northwind/ });
+  fireEvent.pointerDown(shownNow, { button: 0, ctrlKey: false });
   await screen.findByRole("menu");
   return { onSwitch };
 }

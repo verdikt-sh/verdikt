@@ -1,6 +1,11 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 
-import { type HostTheme, isHostTheme } from "@repo/host/host-protocol";
+import {
+  backgroundOf,
+  DEFAULT_HOST_THEME,
+  type HostTheme,
+  readHostTheme,
+} from "@repo/host/host-protocol";
 import type { Logger } from "@repo/logging/logger";
 import { nativeTheme } from "electron";
 
@@ -10,15 +15,26 @@ export type ThemeSourceOptions = {
   logger: Logger;
 };
 
-const FOLLOW_THE_SYSTEM: HostTheme = "system";
-
 function themeIn(text: string): HostTheme | null {
   try {
-    const theme: unknown = Reflect.get(Object(JSON.parse(text)), "theme");
-    return isHostTheme(theme) ? theme : null;
+    const stored: unknown = JSON.parse(text);
+    const read = (name: string): unknown => Reflect.get(Object(stored), name);
+    return readHostTheme({
+      mode: read("theme"),
+      lightTheme: read("lightTheme"),
+      darkTheme: read("darkTheme"),
+    });
   } catch {
     return null;
   }
+}
+
+function storedText({ mode, lightTheme, darkTheme }: HostTheme): string {
+  return JSON.stringify({ theme: mode, lightTheme, darkTheme });
+}
+
+function isSame(one: HostTheme, other: HostTheme | null): boolean {
+  return other !== null && storedText(one) === storedText(other);
 }
 
 function isAbsent(error: unknown): boolean {
@@ -26,8 +42,9 @@ function isAbsent(error: unknown): boolean {
 }
 
 export class ThemeSource {
-  private current: HostTheme = FOLLOW_THE_SYSTEM;
+  private shown: HostTheme = DEFAULT_HOST_THEME;
   private knownOnDisk: HostTheme | null = null;
+  private readonly backgroundListeners = new Set<() => void>();
   private applied = false;
   private writing: Promise<void> = Promise.resolve();
 
@@ -39,20 +56,40 @@ export class ThemeSource {
       this.knownOnDisk ??= stored;
     }
     if (!this.applied) {
-      this.set(stored ?? FOLLOW_THE_SYSTEM);
+      this.set(stored ?? DEFAULT_HOST_THEME);
     }
   }
 
   public apply(theme: HostTheme): void {
     this.applied = true;
-    if (theme !== this.current) {
+    if (!isSame(theme, this.shown)) {
       this.set(theme);
     }
-    if (theme === this.knownOnDisk) {
+    if (isSame(theme, this.knownOnDisk)) {
       return;
     }
     this.knownOnDisk = theme;
     this.writing = this.writing.then(() => this.write(theme));
+  }
+
+  public current(): HostTheme {
+    return this.shown;
+  }
+
+  public background(): string {
+    const { lightTheme, darkTheme } = this.shown;
+    return backgroundOf(
+      nativeTheme.shouldUseDarkColors ? darkTheme : lightTheme,
+    );
+  }
+
+  public onBackground(listener: () => void): () => void {
+    this.backgroundListeners.add(listener);
+    nativeTheme.on("updated", listener);
+    return () => {
+      this.backgroundListeners.delete(listener);
+      nativeTheme.off("updated", listener);
+    };
   }
 
   public written(): Promise<void> {
@@ -60,8 +97,13 @@ export class ThemeSource {
   }
 
   private set(theme: HostTheme): void {
-    this.current = theme;
-    nativeTheme.themeSource = theme;
+    this.shown = theme;
+    if (nativeTheme.themeSource !== theme.mode) {
+      nativeTheme.themeSource = theme.mode;
+    }
+    for (const listener of this.backgroundListeners) {
+      listener();
+    }
   }
 
   private async read(): Promise<HostTheme | null> {
@@ -90,7 +132,7 @@ export class ThemeSource {
       return theme;
     } catch (error) {
       if (isAbsent(error)) {
-        return FOLLOW_THE_SYSTEM;
+        return DEFAULT_HOST_THEME;
       }
       logger.warn("boot config unreadable, the theme follows the system", {
         err: error,
@@ -105,7 +147,7 @@ export class ThemeSource {
     const { file, logger } = this.options;
     const temporary = `${file}.tmp`;
     try {
-      await writeFile(temporary, JSON.stringify({ theme }));
+      await writeFile(temporary, storedText(theme));
       await rename(temporary, file);
     } catch (error) {
       logger.error("boot config could not be written", { err: error });

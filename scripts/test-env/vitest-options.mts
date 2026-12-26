@@ -31,6 +31,7 @@ interface SuitesOptions {
   unit: string[];
   integration?: string[];
   perf?: string[];
+  oracle?: string[];
   alsoOnIntegration?: {
     name: string;
     include: string[];
@@ -43,6 +44,8 @@ const SETUP = fileURLToPath(new URL("vitest-setup.mts", import.meta.url));
 const UNIT_PROJECT = "unit";
 const INTEGRATION_PROJECT = "integration";
 const PERF_PROJECT = "perf";
+const ORACLE_PROJECT = "oracle";
+const ORACLE_SPEC = ".oracle.spec";
 
 const HALF_THE_CORES = "50%";
 const MAX_WORKERS = process.env.VERDIKT_TEST_MAX_WORKERS ?? HALF_THE_CORES;
@@ -58,17 +61,31 @@ export function isolatedVitest(
   };
 }
 
+function namesOracleInUnit(argv: readonly string[]): boolean {
+  const project = argv.indexOf("--project");
+  const isUnit =
+    argv.includes(`--project=${UNIT_PROJECT}`) ||
+    (project !== -1 && argv[project + 1] === UNIT_PROJECT);
+  return isUnit && argv.some((argument) => argument.includes(ORACLE_SPEC));
+}
+
 export function testSuites({
   unit,
   integration = [],
   perf = [],
+  oracle = [],
   alsoOnIntegration,
 }: SuitesOptions): Suites {
   const apart = [...configDefaults.exclude, ...integration, ...perf];
+  const outOfUnit = namesOracleInUnit(process.argv) ? [] : oracle;
   const projects: ProjectConfig[] = [
     {
       extends: true,
-      test: { name: UNIT_PROJECT, include: unit, exclude: apart },
+      test: {
+        name: UNIT_PROJECT,
+        include: unit,
+        exclude: [...apart, ...outOfUnit],
+      },
     },
   ];
   if (integration.length > 0) {
@@ -92,6 +109,12 @@ export function testSuites({
     projects.push({
       extends: true,
       test: { name: PERF_PROJECT, include: perf },
+    });
+  }
+  if (oracle.length > 0) {
+    projects.push({
+      extends: true,
+      test: { name: ORACLE_PROJECT, include: oracle },
     });
   }
   return { projects };

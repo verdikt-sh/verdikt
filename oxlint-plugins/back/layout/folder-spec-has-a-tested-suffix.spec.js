@@ -31,6 +31,11 @@ suite(rule, {
       source,
     },
     {
+      title: "the laws of an aggregate, in an oracle spec",
+      file: inFlows("domain/step.aggregate.oracle.spec.ts"),
+      source,
+    },
+    {
       title: "a mapper spec",
       file: inFlows("mappers/step.mapper.spec.ts"),
       source,

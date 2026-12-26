@@ -7,8 +7,10 @@ import { FlowMergeCheckEvent } from "@repo/core/modules/flow/domain/flow-run/flo
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import { FlowRunRecoveryService } from "@repo/core/modules/flow/services/flow-run-recovery/flow-run-recovery.service";
 import { FlowStepFailureService } from "@repo/core/modules/flow/services/flow-step-failure/flow-step-failure.service";
+import { GitService } from "@repo/core/modules/git/git.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -277,4 +279,73 @@ describe("FlowStepHandoverService, through FlowService", () => {
       expect((await storedRun(runId)).currentStep()?.stepId).toBe("ship");
     });
   });
+
+  async function resolveEnds(runId: string): Promise<void> {
+    replyEnds();
+    await vi.waitFor(async () => {
+      expect((await storedRun(runId)).status).toBe("waiting");
+    });
+  }
+
+  it.each<[string, (runId: string) => Promise<void>]>([
+    ["left markers", resolveEnds],
+    [
+      "stopped on an error",
+      (runId) =>
+        bed.module.get(FlowStepFailureService).failed({
+          runId,
+          seq: RESOLVE_SEQ,
+          reason: "The agent stopped.",
+          err: null,
+        }),
+    ],
+    [
+      "was cut off by a restart of the app",
+      async (runId) => {
+        vi.spyOn(bed.module.get(SessionService), "isLive").mockReturnValue(
+          false,
+        );
+        await bed.module.get(FlowRunRecoveryService).recovered(runId);
+      },
+    ],
+    [
+      "was checked by a git that failed",
+      async (runId) => {
+        vi.spyOn(bed.module.get(GitService), "treeFile").mockRejectedValueOnce(
+          new Error("git went away"),
+        );
+        await resolveEnds(runId);
+      },
+    ],
+  ])(
+    "refuses to skip a conflict whose resolve session %s, and leaves the part out with no marker left",
+    async (_, stopped) => {
+      const runId = await onResolveSession();
+      await stopped(runId);
+      const control = bed.module.get(FlowRunControlService);
+      const before = await storedRun(runId);
+      expect(["waiting", "interrupted"]).toContain(before.status);
+      expect((await taskFiles()).get("app.ts")).toContain("<<<<<<<");
+
+      await expect(
+        control.skip({ runId, seq: RESOLVE_SEQ }),
+      ).rejects.toMatchObject({ code: "FLOW.STEP_IN_CONFLICT" });
+
+      expect((await storedRun(runId)).version).toBe(before.version);
+      const { conflict } = (await flows.runStep({ runId, seq: RESOLVE_SEQ }))
+        ?.run ?? { conflict: null };
+      expect(conflict).toStrictEqual({
+        seq: MERGE_SEQ,
+        lane: "web",
+        leavable: true,
+      });
+      await expect(
+        control.leaveLaneOut({ runId, seq: MERGE_SEQ, lane: "web" }),
+      ).resolves.toBe(true);
+      await vi.waitFor(async () => {
+        expect((await storedRun(runId)).currentStep()?.stepId).toBe("ship");
+      });
+      expect((await taskFiles()).get("app.ts")).not.toContain("<<<<<<<");
+    },
+  );
 });

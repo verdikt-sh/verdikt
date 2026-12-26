@@ -45,7 +45,7 @@ export function RestartRunDialog({
   if (plan === null) {
     return null;
   }
-  const offered = restartOffered(flow.status);
+  const offered = restartOffered(flow);
   const confirm = (): void => {
     onRestart(plan.input === null || input === plan.input ? null : input);
   };

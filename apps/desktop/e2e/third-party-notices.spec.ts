@@ -21,5 +21,6 @@ test(
     expect(notices).toContain("SIL OPEN FONT LICENSE");
     expect(notices).toContain("zod@");
     expect(notices).toContain("better-sqlite3@");
+    expect(notices).toContain("https://github.com/nordtheme/nord");
   },
 );

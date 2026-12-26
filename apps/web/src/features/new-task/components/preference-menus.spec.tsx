@@ -10,6 +10,8 @@ vi.mock("~/lib/host", () => ({ hostPlatform: "darwin" }));
 
 const PREFERENCES: Preferences = {
   theme: "system",
+  lightTheme: "light",
+  darkTheme: "dark",
   firstLaunch: "done",
   lastRepo: null,
   model: "opus",

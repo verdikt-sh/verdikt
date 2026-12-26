@@ -37,9 +37,8 @@ export function reachesNoTest(files: readonly string[]): boolean {
 }
 
 export function skippedJobs({ event, headBranch, files }: Run): string[] {
-  if (event !== PULL_REQUEST || headBranch.startsWith(RELEASE_BRANCH)) {
-    return [];
-  }
+  if (event !== PULL_REQUEST) return [];
+  if (headBranch.startsWith(RELEASE_BRANCH)) return [MACOS_JOB];
   if (reachesNoTest(files)) return [...HEAVY_JOBS, MACOS_JOB];
   const noContainer =
     files.length > 0 &&

@@ -21,6 +21,7 @@ import {
   RecordingServer,
   withoutComputerName,
 } from "@repo/core/test-utils/server-testing";
+import type { TaskCreationBedOptions } from "@repo/core/test-utils/task-creation-testing";
 
 const OPEN = {
   encrypt: (plain: string) => Promise.resolve(plain),
@@ -51,9 +52,16 @@ export interface Outside {
 
 export async function openDeliveryApp(
   { directory, secrets, api, machine }: Outside,
-  onDisk: boolean,
+  {
+    onDisk,
+    beforeInit = () => undefined,
+  }: {
+    onDisk: boolean;
+    beforeInit?: NonNullable<TaskCreationBedOptions["beforeInit"]>;
+  },
 ): Promise<DocumentBed> {
   const bed = await bootDocuments({
+    beforeInit,
     ...(onDisk
       ? {
           dialect: new SqliteDatabaseDialectAdapter({

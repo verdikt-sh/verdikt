@@ -36,6 +36,25 @@ describe("NotifiedCommentCursorAggregate", () => {
     ]);
   });
 
+  it("counts a comment past it as news once, whatever its later numbers", () => {
+    const cursor = NotifiedCommentCursorAggregate.start({
+      orgId: ORG,
+      seq: 40,
+      at: AT,
+    });
+    cursor.remember(["told"]);
+    cursor.remember(["silenced"]);
+
+    expect(
+      [
+        { commentId: "told", seq: 41 },
+        { commentId: "silenced", seq: 42 },
+        { commentId: "behind", seq: 40 },
+        { commentId: "new", seq: 43 },
+      ].map((comment) => cursor.isNews(comment)),
+    ).toEqual([false, false, false, true]);
+  });
+
   it("moves forward and never back", () => {
     const cursor = NotifiedCommentCursorAggregate.start({
       orgId: ORG,
