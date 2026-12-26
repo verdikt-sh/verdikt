@@ -137,6 +137,22 @@ export function updateComment(
     .whereRef("comment.thread_id", "=", "excluded.thread_id");
 }
 
+export function commentsNamed(
+  ids: readonly string[],
+): (
+  eb: ExpressionBuilder<CommentTables, never>,
+) => SelectQueryBuilder<
+  CommentTables,
+  "comment",
+  Pick<Selectable<CommentTable>, "id" | "org_id">
+> {
+  return (eb) =>
+    eb
+      .selectFrom("comment")
+      .select(["id", "org_id"])
+      .where("id", "in", ["", ...ids]);
+}
+
 export function myThreadsMatching(
   db: CommentDb,
   filter: ThreadFilter,

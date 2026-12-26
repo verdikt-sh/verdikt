@@ -8,6 +8,7 @@ import {
   bumpRevision,
   byPathThenId,
   commentsIn,
+  commentsNamed,
   leftBehind,
   liveThreadEntry,
   myThreadsMatching,
@@ -216,12 +217,8 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     );
   }
 
-  public async applyRemote({
-    owner,
-    threads,
-    strays,
-    away,
-  }: PulledCommentThreads): Promise<void> {
+  public async applyRemote(pulled: PulledCommentThreads): Promise<void> {
+    const { threads, strays, away } = pulled;
     const stored = threads.map((thread) => this.#mapper.toPersistence(thread));
     const ids = stored.flatMap(({ thread, comments }) => [
       thread.id,
@@ -245,8 +242,14 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
         ...pending.map(({ row_id }) => row_id),
         ...resolving.map(({ thread_id }) => thread_id),
       ]);
+      const kept = await trx
+        .selectFrom("comment_thread")
+        .select(["id", "org_id"])
+        .where("id", "in", ["", ...ids])
+        .unionAll(commentsNamed(ids))
+        .execute();
       const { freeThreads, freeComments, theirThreads, theirComments, gone } =
-        this.#mapper.splitPulled({ stored, owner, waiting, strays, away });
+        this.#mapper.splitPulled({ ...pulled, stored, waiting, kept });
       if (freeThreads.length > 0) {
         await trx
           .insertInto("comment_thread")

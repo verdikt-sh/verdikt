@@ -23,7 +23,10 @@ import {
   CommentThreadNotFoundException,
 } from "@repo/core/modules/comment/domain/comment-thread/comment-thread.exceptions";
 import type { CommentEntity } from "@repo/core/modules/comment/domain/comment-thread/comment/comment.entity";
-import { CommentThreadMapper } from "@repo/core/modules/comment/mappers/comment-thread.mapper";
+import {
+  ANCHOR,
+  CommentThreadMapper,
+} from "@repo/core/modules/comment/mappers/comment-thread.mapper";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
 import { countQueries } from "@repo/core/test-utils/count-queries";
@@ -126,6 +129,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       table: "comment_thread" | "member_comment_thread" | "member_comment",
     ): Promise<{ id: string }[]> {
       return db.selectFrom(table).select("id").execute();
+    }
+
+    async function ownRows(): Promise<unknown> {
+      return {
+        threads: await db.selectFrom("comment_thread").selectAll().execute(),
+        comments: await db.selectFrom("comment").selectAll().execute(),
+      };
     }
 
     async function outboxOpened(): Promise<void> {
@@ -788,6 +798,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           threads: [],
           strays: [MAPPER.toStray({ threadId: pulled.id, comment })],
           away: [],
+          threadsOnMyTasks: new Set(),
         });
         const early = await threads.getById(pulled.id);
         await threads.applyRemote(
@@ -807,6 +818,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           threads: [],
           strays: [],
           away: [pulled.id],
+          threadsOnMyTasks: new Set(),
         });
 
         await expect(threads.getById(pulled.id)).resolves.toBeNull();
@@ -824,6 +836,72 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     describe("applying the rows pulled from the server", () => {
+      function echoOfDeletion(
+        thread: CommentThreadAggregate,
+      ): PulledCommentThreads {
+        const { thread: row, comments } = MAPPER.toPersistence(thread);
+        const gone = {
+          org_id: AUTHOR.orgId,
+          owner: AUTHOR.owner,
+          updated_at: REPLIED,
+          deleted_at: REPLIED,
+        };
+        const deleted = MAPPER.toDomain({
+          thread: {
+            ...row,
+            ...gone,
+            path: "….md",
+            anchor_json: ANCHOR.stringify({
+              unit: "block",
+              exact: "…",
+              prefix: null,
+              suffix: null,
+            }),
+          },
+          comments: comments.map((comment) => ({
+            ...comment,
+            ...gone,
+            body: "",
+          })),
+        });
+        return {
+          ...pulledRows([deleted], AUTHOR.owner),
+          threadsOnMyTasks: new Set([thread.id]),
+        };
+      }
+
+      it.each([
+        ["Personal", { orgId: "personal", owner: "this-device" }],
+        ["another organisation", { orgId: "contoso", owner: "contoso-member" }],
+        [
+          "another organisation, under the same member id",
+          { orgId: "contoso", owner: AUTHOR.owner },
+        ],
+      ])(
+        "leaves a thread and a comment of a task of mine now in %s as they are when the echo of their deletion is pulled",
+        async (_place, author) => {
+          const kept = CommentThreadAggregate.open(opening({ author }));
+          await threads.save(kept);
+          const before = await ownRows();
+
+          await threads.applyRemote(echoOfDeletion(kept));
+
+          await expect(ownRows()).resolves.toEqual(before);
+        },
+      );
+
+      it("applies the deletion to a thread and a comment still in the organisation pulled", async () => {
+        const kept = CommentThreadAggregate.open(opening());
+        await threads.save(kept);
+
+        await threads.applyRemote(echoOfDeletion(kept));
+
+        await expect(ownRows()).resolves.toMatchObject({
+          threads: [{ deleted_at: REPLIED }],
+          comments: [{ deleted_at: REPLIED, body: "" }],
+        });
+      });
+
       it("inserts a thread and its comment, keeps the server's times, and neither fills the outbox nor announces", async () => {
         await outboxOpened();
         const seen = announced();
@@ -904,7 +982,7 @@ function pulledRows(
   threads: readonly CommentThreadAggregate[],
   owner: string,
 ): PulledCommentThreads {
-  return { owner, threads, strays: [], away: [] };
+  return { owner, threads, strays: [], away: [], threadsOnMyTasks: new Set() };
 }
 
 function firstCommentOf(thread: CommentThreadAggregate): CommentEntity {
