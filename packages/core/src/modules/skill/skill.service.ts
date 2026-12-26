@@ -23,7 +23,7 @@ import type {
 } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 import type {
   InstalledClaudePlugin,
-  ListedSkill,
+  OfferedSkills,
   Skill,
   SkillFile,
   SkillLevel,
@@ -110,14 +110,18 @@ export class SkillService {
   public async list(
     repoId: string,
     start: StartRefAsk = { startRef: null, taskId: null },
-  ): Promise<ListedSkill[]> {
+  ): Promise<OfferedSkills> {
     const { root } = await this.repos.get(repoId);
     const ref = await this.repos.startRefOf({ root }, start);
     const [project, personal] = await Promise.all([
       this.files.projectAtStart({ root, ref }),
       this.files.personal(),
     ]);
-    return this.catalog.listed({ project, personal });
+    const sources = { project, personal };
+    return {
+      skills: this.catalog.listed(sources),
+      outranked: this.catalog.outranked(sources),
+    };
   }
 
   public async projectAt({

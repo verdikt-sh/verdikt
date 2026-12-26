@@ -44,6 +44,13 @@ export class SkillCatalogDomainService {
       .map(({ skill, source }) => ({ ...skill, level: source }));
   }
 
+  public outranked({ project, personal }: SkillSources): ListedSkill[] {
+    const winning = this.byName({ project: [], personal });
+    return this.listed({ project, personal: [] }).filter(({ name }) =>
+      winning.has(name),
+    );
+  }
+
   public placeOf(sources: SkillSources, name: string): SkillPlace | null {
     const placed = this.byName(sources).get(name);
     return placed === undefined

@@ -95,6 +95,7 @@ export const INPUT_TYPES = [
   "switch",
   "file",
   "branch",
+  "skill",
 ] as const;
 
 export type InputType = (typeof INPUT_TYPES)[number];

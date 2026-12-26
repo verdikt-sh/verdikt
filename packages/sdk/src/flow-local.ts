@@ -10,6 +10,23 @@ import { startRefSchema } from "./repo.contract.js";
 import { scriptDiffSchema } from "./script.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
+export const inputTypeSchema = z.enum([
+  "prompt",
+  "text",
+  "number",
+  "choice",
+  "path",
+  "member",
+  "model",
+  "date",
+  "url",
+  "list",
+  "switch",
+  "file",
+  "branch",
+  "skill",
+]);
+
 export const sourceLineSchema = z.strictObject({
   number: z.number().int().positive(),
   text: z.string(),
@@ -266,3 +283,4 @@ export const flowTrustedSchema = z.strictObject({
 });
 
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
+export type InputType = z.infer<typeof inputTypeSchema>;

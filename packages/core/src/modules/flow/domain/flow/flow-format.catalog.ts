@@ -16,7 +16,9 @@ A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digit
 
 ## Inputs
 
-Each input has a name (letters, digits and _, never \`arguments\`) and a \`type:\`, one type or a list of them: prompt (long text), text, number, switch, date, choice, list, path, member, model, file, branch, url. The text typed after \`/<name>\` fills the first input. Other keys, all optional: \`label:\`, \`description:\`, \`required: true\`, \`default:\`, \`options:\` (for a choice) with \`many: true\` to take several, \`min:\` and \`max:\` (for a number), \`secret: true\`, \`suggest: ./<script>\` (offers values while typing) with \`strict: true\` to take only those.
+Each input has a name (letters, digits and _, never \`arguments\`) and a \`type:\`, one type or a list of them: prompt (long text), text, number, switch, date, choice, list, path, member, model, file, branch, url, skill. The text typed after \`/<name>\` fills the first input. Other keys, all optional: \`label:\`, \`description:\`, \`required: true\`, \`default:\`, \`options:\` (for a choice) with \`many: true\` to take several, \`min:\` and \`max:\` (for a number), \`secret: true\`, \`suggest: ./<script>\` (offers values while typing) with \`strict: true\` to take only those.
+
+\`type: skill\` makes the user pick a skill in a list, for a step that runs it (see \`skill:\`). It mixes with no other type, takes no \`secret:\`, and a flow that asks for one cannot be called by a \`flow:\` step.
 
 \`\`\`yaml
 version: 2
@@ -49,7 +51,7 @@ A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`,
 
 ### \`skill:\`, an agent session
 
-\`skill: <name>\` runs a skill the repository offers in a new session. Name only a skill that exists. Its keys:
+\`skill: <name>\` runs a skill the repository offers in a new session. Name only a skill that exists. To run the one the user picks at launch, write \`skill: \${{ inputs.<name> }}\` with an \`id:\`, where the input has \`type: skill\` and \`required: true\` or a \`default:\`. No other reference works in \`skill:\`. Its keys:
 
 - \`args:\`: the text the skill gets; without it, the text typed after \`/<name>\`.
 - \`then:\`: \`waits\` (the default, the user clicks Next step) or \`goes-on\` (goes on by itself once done).

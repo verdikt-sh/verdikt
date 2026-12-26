@@ -1,6 +1,6 @@
 import { ListSkillsQuery } from "@repo/core/modules/skill/queries/list-skills/list-skills.query";
 import type { ListSkillsResponseDto } from "@repo/core/modules/skill/queries/list-skills/list-skills.response.dto";
-import type { ListSkillsInput, SkillList } from "@repo/sdk";
+import type { ListSkillsInput, Skill, SkillList } from "@repo/sdk";
 
 export function toListSkillsQuery(input: ListSkillsInput): ListSkillsQuery {
   return new ListSkillsQuery({
@@ -10,12 +10,17 @@ export function toListSkillsQuery(input: ListSkillsInput): ListSkillsQuery {
   });
 }
 
+function toSkill(skill: ListSkillsResponseDto["skills"][number]): Skill {
+  return {
+    name: skill.name,
+    description: skill.description,
+    level: skill.level,
+  };
+}
+
 export function toSkillList(list: ListSkillsResponseDto): SkillList {
   return {
-    skills: list.skills.map((skill) => ({
-      name: skill.name,
-      description: skill.description,
-      level: skill.level,
-    })),
+    skills: list.skills.map(toSkill),
+    outranked: list.outranked.map(toSkill),
   };
 }

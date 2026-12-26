@@ -17,6 +17,7 @@ import type {
   FlowLaunchFrom,
   FlowSnapshot,
   FlowSource,
+  InputValue,
   SnapshotSkillStep,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -24,6 +25,7 @@ import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-sc
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import type { AgainStart } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
+import { SkillPickVO } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.vo";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import type {
   AbAgain,
@@ -62,6 +64,17 @@ function refusalOf({ refused, unread }: FlowLaunch): string | null {
   return unread.length === 0
     ? refused
     : `Verdikt cannot read ${listed(unread)}: a script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB.`;
+}
+
+function givenAgain(
+  { type, value }: InputValue,
+  { skillVersions }: FlowSnapshot,
+): string {
+  const version =
+    type === "skill"
+      ? (skillVersions.find(({ skill }) => skill === value) ?? null)
+      : null;
+  return version === null ? value : SkillPickVO.textOf(version);
 }
 
 @Injectable()
@@ -145,7 +158,12 @@ export class FlowRunAgainService {
       },
       inputs:
         argument === "" && inputs.length > 0
-          ? Object.fromEntries(inputs.map(({ name, value }) => [name, value]))
+          ? Object.fromEntries(
+              inputs.map((input) => [
+                input.name,
+                givenAgain(input, run.snapshot),
+              ]),
+            )
           : null,
       from,
       startRef: null,

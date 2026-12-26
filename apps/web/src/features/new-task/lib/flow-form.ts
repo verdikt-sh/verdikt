@@ -20,6 +20,7 @@ export type FormControl =
   | "code"
   | "model"
   | "variants"
+  | "skill"
   | "text";
 
 const CONTROLS = {
@@ -36,6 +37,7 @@ const CONTROLS = {
   text: "text",
   member: "text",
   model: "model",
+  skill: "skill",
 } as const satisfies Record<InputType, FormControl>;
 
 const SWITCH_OFF = "false";
@@ -58,6 +60,19 @@ export function controlOf(input: FlowInput): FormControl {
 
 export function takesPrompt(input: FlowInput): boolean {
   return controlOf(input) === "textarea" && !input.secret;
+}
+
+function namesSkills(input: FlowInput): boolean {
+  return takesPrompt(input) || controlOf(input) === "skill";
+}
+
+export function offersSkills(
+  known: Pick<FlowDetail, "launchAsk" | "inputs"> | null,
+): boolean {
+  return (
+    known !== null &&
+    (known.launchAsk === "text" || known.inputs.some(namesSkills))
+  );
 }
 
 export function offersValues(input: FlowInput): boolean {

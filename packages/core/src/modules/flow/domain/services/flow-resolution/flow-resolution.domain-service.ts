@@ -371,6 +371,7 @@ export class FlowResolutionDomainService {
             this.stepProblem({
               step,
               index,
+              inputs: definition.inputs,
               skills: known,
               servers,
             }));

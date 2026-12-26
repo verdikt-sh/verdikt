@@ -460,6 +460,7 @@ describe("the repos and the real tasks over the host router", () => {
           level: "personal",
         },
       ],
+      outranked: [],
     });
   });
 

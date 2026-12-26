@@ -4,6 +4,7 @@ import type {
   FlowSummary,
   Preferences,
   Repo,
+  Skill,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -118,6 +119,11 @@ const MODELS: ClaudeModels = {
       resolvedModel: null,
     },
   ],
+};
+const RETITLE: Skill = {
+  name: "retitle",
+  description: "Change the page title.",
+  level: "project",
 };
 const SHIP_ID = "project:/code/platform:ship";
 const SHIP_SUMMARY: FlowSummary = {
@@ -247,7 +253,9 @@ function openNewTask({
   detail = SHIP,
   localDetail = detail,
   loading = false,
+  skills = [],
 }: {
+  skills?: Skill[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -271,7 +279,8 @@ function openNewTask({
     lastRepo,
   });
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
-    skills: [],
+    skills,
+    outranked: [],
   });
   queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
   if (!loading) {
@@ -1356,6 +1365,32 @@ async function openShip(detail: FlowDetail = SHIP): Promise<HTMLElement> {
   openNewTask({ at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`, detail });
   return screen.findByRole("form", { name: "Inputs of /ship" });
 }
+
+it("launches a flow with the skill picked in its field, and refuses to without one", async () => {
+  const detail = withInput({ types: ["skill"] });
+  openNewTask({
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+    detail,
+    skills: [RETITLE],
+  });
+  const field = await screen.findByRole("button", {
+    name: "Goal: Choose a skill",
+  });
+  expect(field).toHaveFocus();
+  pressConfirm();
+  expect(await screen.findByText("/ship needs its Goal.")).toBeVisible();
+
+  fireEvent.click(field);
+  fireEvent.click(await screen.findByRole("option", { name: /^\/retitle/u }));
+  expect(screen.getByRole("button", { name: "Goal: /retitle" })).toBeVisible();
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ inputs: { goal: "project/retitle" } }),
+    );
+  });
+});
 
 it("keeps the prompt of a second flow sent while the first one still starts", async () => {
   host.prepare.mockReturnValue(new Promise(() => undefined));

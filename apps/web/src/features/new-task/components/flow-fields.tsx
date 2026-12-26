@@ -51,7 +51,7 @@ function SuggestedInputRow({
 }: {
   id: string;
   repo: Repo | null;
-  flow: Pick<FlowSummary, "name" | "inputs">;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
   input: FlowInput;
   value: string;
   error: string | undefined;
@@ -73,6 +73,7 @@ function SuggestedInputRow({
       error={error}
       suggested={suggested}
       skills={skills}
+      flowLevel={flow.level}
       onEdited={onEdited}
       note={<SuggestNote answer={answer} />}
     />
@@ -89,7 +90,7 @@ export function FlowFields({
   onChange,
   onEdited,
 }: {
-  flow: Pick<FlowSummary, "name" | "inputs">;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
   repo: Repo | null;
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;

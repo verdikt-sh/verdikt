@@ -255,6 +255,7 @@ function openNewTask({
   queryClient.setQueryData(preferencesQuery().queryKey, PREFERENCES);
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
     skills: [],
+    outranked: [],
   });
   queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
   queryClient.setQueryData(flowListQuery(PLATFORM.id).queryKey, {

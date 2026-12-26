@@ -9,6 +9,11 @@ export interface ListedSkill extends Skill {
   level: ListedSkillLevel;
 }
 
+export interface OfferedSkills {
+  skills: ListedSkill[];
+  outranked: ListedSkill[];
+}
+
 export interface SkillFile {
   folder: string;
   text: string;

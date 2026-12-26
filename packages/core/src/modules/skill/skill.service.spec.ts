@@ -33,10 +33,15 @@ describe("SkillService", () => {
 
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([
-      { name: "deploy", description: "Ship it.", level: "project" },
-      { name: "tdd", description: "Personal TDD.", level: "personal" },
-    ]);
+    ).resolves.toEqual({
+      skills: [
+        { name: "deploy", description: "Ship it.", level: "project" },
+        { name: "tdd", description: "Personal TDD.", level: "personal" },
+      ],
+      outranked: [
+        { name: "tdd", description: "Project TDD.", level: "project" },
+      ],
+    });
   });
 
   it("lists the repo's skills first, then the personal ones, each by name", async () => {
@@ -50,7 +55,9 @@ describe("SkillService", () => {
       { folder: "ask", text: "" },
     ]);
 
-    const listed = await bed.module.get(SkillService).list(bed.repoId);
+    const { skills: listed } = await bed.module
+      .get(SkillService)
+      .list(bed.repoId);
 
     expect(listed.map(({ name }) => name)).toEqual([
       "review",
@@ -71,9 +78,9 @@ describe("SkillService", () => {
 
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([
-      { name: "research", description: null, level: "personal" },
-    ]);
+    ).resolves.toMatchObject({
+      skills: [{ name: "research", description: null, level: "personal" }],
+    });
   });
 
   it("gives the personal skills alone, and one skill per name among several lists, by name", async () => {
@@ -197,7 +204,10 @@ describe("SkillService", () => {
       await expect(skills.fileOf("northwind:review", null)).resolves.toBe(
         `${CLONE}/skills/code-review/SKILL.md`,
       );
-      await expect(skills.list(bed.repoId)).resolves.toEqual([]);
+      await expect(skills.list(bed.repoId)).resolves.toEqual({
+        skills: [],
+        outranked: [],
+      });
     });
 
     it("is never one whose name holds no colon", async () => {
@@ -251,9 +261,9 @@ describe("SkillService", () => {
         "docs/SKILL.md": "Elsewhere.\n",
       });
 
-      await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "deploy", description: "Ship it.", level: "project" },
-      ]);
+      await expect(skills.list(bed.repoId)).resolves.toMatchObject({
+        skills: [{ name: "deploy", description: "Ship it.", level: "project" }],
+      });
       await expect(skills.levelOf(bed.repoId, "deploy")).resolves.toBe(
         "project",
       );
@@ -265,9 +275,11 @@ describe("SkillService", () => {
     it("are those of the working tree when git cannot read the ref", async () => {
       const skills = await bootAtBase(null);
 
-      await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "draft", description: "On a branch.", level: "project" },
-      ]);
+      await expect(skills.list(bed.repoId)).resolves.toMatchObject({
+        skills: [
+          { name: "draft", description: "On a branch.", level: "project" },
+        ],
+      });
     });
   });
 

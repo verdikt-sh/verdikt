@@ -15,6 +15,7 @@ import {
   type SnapshotStepsInput,
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import type { SkillPick } from "@repo/core/modules/flow/domain/skill-pick/skill-pick.types";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import {
@@ -34,6 +35,7 @@ export interface SubFlowFreezeInput {
   origins: ReadonlyMap<string, FlowOrigin>;
   choices: FlowChoices;
   taskId: string | null;
+  picks: readonly SkillPick[];
 }
 
 interface CalleeFreezeInput {
@@ -75,11 +77,12 @@ export class SubFlowFreezeService {
     origins,
     choices,
     taskId,
+    picks,
   }: SubFlowFreezeInput): Promise<FrozenLaunch> {
     const task = taskId === null ? null : await this.taskScripts.of(taskId);
     const [own, ownSkills] = await Promise.all([
       this.scripts.frozen({ flow, origin, task }),
-      this.skills.frozenOf({ flow, origin }),
+      this.skills.frozenOf({ flow, origin, picks }),
     ]);
     const skills = { ...ownSkills };
     const brought = new Map(own.brought.map((one) => [one.path, one]));
@@ -134,7 +137,7 @@ export class SubFlowFreezeService {
     const definition = callee.definition;
     const [{ scripts, unread, brought }, skills] = await Promise.all([
       this.scripts.frozen({ flow: callee, origin, task }),
-      this.skills.frozenOf({ flow: callee, origin }),
+      this.skills.frozenOf({ flow: callee, origin, picks: [] }),
     ]);
     const steps =
       definition === null

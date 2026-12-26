@@ -167,6 +167,7 @@ const SKILLS: SkillList = {
     { name: "code-review", description: "Review a branch.", level: "project" },
     { name: "tdd", description: null, level: "project" },
   ],
+  outranked: [],
 };
 const CHECKED: FlowSummary = {
   id: "project:/code/widget:checked",
