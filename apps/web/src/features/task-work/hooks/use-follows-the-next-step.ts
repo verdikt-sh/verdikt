@@ -3,16 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { useTaskRuns } from "~/api/flow.queries";
+import {
+  followInto,
+  isFollowedInto,
+  stopFollowing,
+  targetKey,
+} from "~/lib/followed-step";
 import { stepLink } from "~/lib/step-link";
 import { variantPartAt } from "~/lib/step-runs";
-
-const FOLLOWED: { into: string | null } = { into: null };
-
-function targetKey(target: StepTarget): string {
-  return target.kind === "session"
-    ? `session:${target.sessionId}`
-    : `step:${target.runId}/${String(target.seq)}`;
-}
 
 export function useFollowsTheNextStep({
   taskId,
@@ -35,19 +33,18 @@ export function useFollowsTheNextStep({
     }
     seen.current = { here, next };
     if (next === null || next === undefined) {
-      if (next === null && FOLLOWED.into === here) {
-        FOLLOWED.into = null;
+      if (next === null && isFollowedInto(here)) {
+        stopFollowing();
       }
       return;
     }
     const appeared = before.here === here && before.next === null;
-    const carriedOn =
-      part === "parent" || (part === "variant" && FOLLOWED.into === here);
+    const carriedOn = part === "parent" || isFollowedInto(here);
     if (!appeared && (!carriedOn || left.current === here)) {
       return;
     }
     left.current = here;
-    FOLLOWED.into = targetKey(next);
+    followInto(next);
     void navigate({ ...stepLink(taskId, next), replace: part === "parent" });
   }, [navigate, taskId, here, next, part]);
 }
