@@ -91,9 +91,9 @@ const LAWS: Law[] = [
   {
     id: "git-merges-the-lanes-in-file-order",
     statement:
-      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, and fails with the reason when git fails",
+      "a merge step asks git to merge every lane, goes to the next step once each is merged or left out, opens a resolve session on the first lane in conflict, fails with the reason when git fails, and keeps the conflict git wrote as the run was stopped",
     authority:
-      'ADR-0226: "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session"; ADR-0216: "A failed step stops its run"',
+      'ADR-0226: "Stop leaves a conflict in the files, and the task says so", "git checks each one against the task and the lanes merged before it, and merges them in file order, with no agent", "A lane in conflict goes to a resolve session"; ADR-0216: "A failed step stops its run"',
   },
   {
     id: "the-files-are-checked-at-each-reply",
@@ -285,6 +285,18 @@ function gitFails(world: World, wroteOn: number | null): void {
   world.work = null;
 }
 
+function conflictsLate(world: World, git: Git): void {
+  if (git.says !== "conflict" && git.says !== "failure while it wrote") return;
+  const merge = world.rows.findLast(
+    (row) => row.parent === null && row.step === "merge",
+  );
+  if (merge === undefined) return;
+  merge.report = [...LABELS.slice(0, git.item).map(() => "merged"), "conflict"];
+  merge.held = git.says === "conflict" ? null : "git";
+  world.marked = git.item;
+  world.states.push("a conflict written once the run was over");
+}
+
 function holds(world: World, reason: string): void {
   const child = currentOf(world);
   child.held = reason;
@@ -379,6 +391,7 @@ function endsUnfinished(world: World): void {
 
 const PLAYED: Handlers<Action, World, void> = {
   git: (world, { git }) => {
+    if (isOver(world)) conflictsLate(world, git);
     if (world.work === null) return;
     if (git.says === "failure") gitFails(world, null);
     else if (git.says === "failure while it wrote") gitFails(world, git.item);
@@ -1073,6 +1086,7 @@ const ORACLE: Oracle<History> = {
       "skip refused once waiting",
       "skip refused once interrupted",
       "git failed while it wrote",
+      "a conflict written once the run was over",
       "no session",
       "a resolve step not started",
       "git asked again",
