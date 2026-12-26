@@ -27,7 +27,6 @@ import {
   taskListQuery,
   unreadCommentsQuery,
 } from "~/lib/host-queries";
-import { notify, notifyWithAction } from "~/lib/notify";
 
 const CONNECTION = {
   orgId: NORTHWIND_ID,
@@ -42,8 +41,6 @@ const CONNECTION = {
 } as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({
-  run: vi.fn<() => Promise<unknown>>(),
-  reveal: vi.fn<(input: unknown) => Promise<unknown>>(),
   setPreference: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
@@ -67,8 +64,7 @@ vi.mock("~/lib/host", async () => {
       disconnect: () => new Promise(() => undefined),
     },
     export: {
-      run: () => host.run(),
-      reveal: (input: unknown) => host.reveal(input),
+      run: () => new Promise(() => undefined),
     },
   };
   return {
@@ -79,23 +75,9 @@ vi.mock("~/lib/host", async () => {
   };
 });
 
-vi.mock("~/lib/notify", async () => {
-  const { failureNoticeOn } = await import("~/__tests__/fake-failure-notice");
-  const shown = vi.fn();
-  return {
-    notify: shown,
-    notifyWithAction: vi.fn(),
-    notifyFailure: failureNoticeOn(shown),
-  };
-});
-
 beforeEach(() => {
-  host.run.mockReset();
-  host.reveal.mockReset();
   host.setPreference.mockReset();
   host.setPreference.mockResolvedValue(null);
-  vi.mocked(notify).mockReset();
-  vi.mocked(notifyWithAction).mockReset();
 });
 
 type Seed = {
