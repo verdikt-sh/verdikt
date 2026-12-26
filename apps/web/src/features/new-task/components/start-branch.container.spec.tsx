@@ -388,6 +388,11 @@ it("highlights the branch under the pointer, and keeps the field focused", async
 it("starts a session without a flow from the branch chosen in the repository menu", async () => {
   openNewTask(`/new-task?flow=${NO_FLOW}`);
   const user = userEvent.setup();
+  expect(
+    await screen.findByRole("button", {
+      name: "Repository: platform origin/main",
+    }),
+  ).toBeVisible();
   await openBranchesFrom(/^Repository: platform/u);
   await user.click(await screen.findByRole("option", { name: "try" }));
   expect(
