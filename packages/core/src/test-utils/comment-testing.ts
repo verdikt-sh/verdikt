@@ -156,6 +156,7 @@ export function sharedTasks(
       away: new Set(),
       flowConversations: new Set(),
       mine: new Set(taskIds),
+      mineAnywhere: new Set(taskIds),
     });
 }
 

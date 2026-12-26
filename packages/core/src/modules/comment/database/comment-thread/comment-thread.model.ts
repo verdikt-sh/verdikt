@@ -140,6 +140,44 @@ export function updateComment(
     .whereRef("comment.thread_id", "=", "excluded.thread_id");
 }
 
+export function waitingAmong(
+  ids: readonly string[],
+): (
+  entries: SelectQueryBuilder<CommentTables, "comment_outbox", object>,
+) => SelectQueryBuilder<CommentTables, "comment_outbox", { row_id: string }> {
+  return (entries) =>
+    entries
+      .select("row_id")
+      .where("row_id", "in", ["", ...ids])
+      .unionAll((eb) =>
+        eb
+          .selectFrom("comment_resolution_outbox")
+          .select("thread_id as row_id")
+          .where("thread_id", "in", ["", ...ids]),
+      );
+}
+
+export function keptAmong(
+  ids: readonly string[],
+): (
+  threads: SelectQueryBuilder<CommentTables, "comment_thread", object>,
+) => SelectQueryBuilder<
+  CommentTables,
+  "comment_thread",
+  Pick<Selectable<CommentTable>, "id" | "org_id">
+> {
+  return (threads) =>
+    threads
+      .select(["id", "org_id"])
+      .where("id", "in", ["", ...ids])
+      .unionAll((eb) =>
+        eb
+          .selectFrom("comment")
+          .select(["id", "org_id"])
+          .where("id", "in", ["", ...ids]),
+      );
+}
+
 export function myThreadsMatching(
   db: CommentDb,
   filter: ThreadFilter,

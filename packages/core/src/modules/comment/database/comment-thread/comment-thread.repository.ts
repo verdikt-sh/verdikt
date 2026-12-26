@@ -10,6 +10,7 @@ import {
   changedAmong,
   commentsIn,
   entriesOf,
+  keptAmong,
   leftBehind,
   liveThreadEntry,
   movedEntries,
@@ -26,6 +27,7 @@ import {
   updateComment,
   updateThread,
   writtenBy,
+  waitingAmong,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.model";
 import type {
   CommentThreadRepositoryPort,
@@ -203,12 +205,8 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     this.announce(changedAmong(stored));
   }
 
-  public async applyRemote({
-    owner,
-    threads,
-    strays,
-    away,
-  }: PulledCommentThreads): Promise<void> {
+  public async applyRemote(pulled: PulledCommentThreads): Promise<void> {
+    const { threads, strays, away } = pulled;
     const stored = threads.map((thread) => this.#mapper.toPersistence(thread));
     const ids = stored.flatMap(({ thread, comments }) => [
       thread.id,
@@ -220,20 +218,15 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     await this.db.transaction().execute(async (trx) => {
       const pending = await trx
         .selectFrom("comment_outbox")
-        .select("row_id")
-        .where("row_id", "in", ["", ...ids])
+        .$call(waitingAmong(ids))
         .execute();
-      const resolving = await trx
-        .selectFrom("comment_resolution_outbox")
-        .select("thread_id")
-        .where("thread_id", "in", ["", ...ids])
+      const waiting = new Set(pending.map(({ row_id }) => row_id));
+      const kept = await trx
+        .selectFrom("comment_thread")
+        .$call(keptAmong(ids))
         .execute();
-      const waiting = new Set([
-        ...pending.map(({ row_id }) => row_id),
-        ...resolving.map(({ thread_id }) => thread_id),
-      ]);
       const { freeThreads, freeComments, theirThreads, theirComments, gone } =
-        this.#mapper.splitPulled({ stored, owner, waiting, strays, away });
+        this.#mapper.splitPulled({ ...pulled, stored, waiting, kept });
       if (freeThreads.length > 0) {
         await trx
           .insertInto("comment_thread")

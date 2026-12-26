@@ -141,8 +141,10 @@ export class SyncPullService {
         ),
       ),
     });
+    const owners = await this.tasks.owners();
+    const mineAnywhere = new Set(owners.map(({ taskId }) => taskId));
     const here = new Set(
-      (await this.tasks.owners())
+      owners
         .filter(({ orgId }) => orgId === identity.orgId)
         .map(({ taskId }) => taskId),
     );
@@ -195,6 +197,7 @@ export class SyncPullService {
           ),
           flowConversations,
           mine: new Set(taskIds.filter((id) => here.has(id))),
+          mineAnywhere: new Set(taskIds.filter((id) => mineAnywhere.has(id))),
         };
       },
     });
