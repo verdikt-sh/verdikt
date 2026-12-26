@@ -21,6 +21,7 @@ type PageTitleProps = {
 
 type PageHeaderProps = {
   title: string;
+  titleRef?: React.Ref<HTMLHeadingElement>;
   description?: React.ReactNode;
   scale?: "page" | "view" | "welcome" | "blocking" | "prompt";
 };
@@ -160,13 +161,20 @@ export function PageTitle({
 
 export function PageHeader({
   title,
+  titleRef,
   description,
   scale = "page",
 }: PageHeaderProps) {
   const classes = HEADER_CLASSES[scale];
   return (
     <div className={classes.header}>
-      <h1 className={classes.title}>{title}</h1>
+      <h1
+        ref={titleRef}
+        tabIndex={titleRef === undefined ? undefined : -1}
+        className={cn(classes.title, titleRef !== undefined && "outline-none")}
+      >
+        {title}
+      </h1>
       {description !== undefined && (
         <p className={classes.description}>{description}</p>
       )}

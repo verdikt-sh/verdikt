@@ -11,7 +11,7 @@ const host = vi.hoisted(() => ({
   set: vi.fn<(input: unknown) => Promise<unknown>>(),
   delete: vi.fn<(input: unknown) => Promise<unknown>>(),
   keepInFile: vi.fn<() => Promise<unknown>>(),
-  notify: vi.fn<(code: string) => void>(),
+  notify: vi.fn<(code: string, values?: unknown) => void>(),
 }));
 
 vi.mock("~/lib/notify", async () => {
@@ -83,15 +83,22 @@ beforeEach(() => {
   host.list.mockResolvedValue(KEPT);
 });
 
-function openSecrets(): void {
+function openSecrets() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const screenWith = (page: boolean) => (
     <QueryClientProvider client={queryClient}>
-      <SecretsContainer />
-    </QueryClientProvider>,
+      {page && <SecretsContainer />}
+    </QueryClientProvider>
   );
+  const { rerender } = render(screenWith(true));
+  return {
+    queryClient,
+    leave: () => {
+      rerender(screenWith(false));
+    },
+  };
 }
 
 function rowOf(name: string): HTMLElement {
@@ -107,35 +114,88 @@ it("lists the secrets this Mac keeps by name, with where they are used, and the 
 
   await screen.findByText("SLACK_BOT_TOKEN");
   expect(
-    screen.getByRole("heading", { level: 2, name: "This Mac" }),
+    screen.getByRole("heading", { level: 2, name: "On this Mac" }),
   ).toBeInTheDocument();
   expect(screen.getByText("encrypted by the Keychain")).toBeInTheDocument();
   expect(rowOf("SLACK_BOT_TOKEN")).toHaveTextContent(
-    /xoxb•••• · replaced 3d ago/u,
-  );
-  expect(rowOf("SLACK_BOT_TOKEN")).toHaveTextContent(
-    "used by /ship, /ship-compare · last used now",
+    "xoxb••••Used by /ship, /ship-compare, last used now · replaced 3d ago",
   );
   expect(rowOf("NPM_TOKEN")).toHaveTextContent(
-    "•••• · added 2d ago · only for /ship-compare",
+    "••••Used by no flow, never used · added 2d ago · only for /ship-compare",
   );
-  expect(rowOf("NPM_TOKEN")).toHaveTextContent("used by no flow · never used");
   const shell = screen.getByRole("list", { name: "Secrets from your shell" });
-  expect(shell).toHaveTextContent("GITHUB_TOKENshellused by /ship");
+  expect(shell).toHaveTextContent("GITHUB_TOKENUsed by /ship");
   expect(
-    screen.getByText("read, not kept · agents see these too"),
+    screen.getByText("read, not kept. Agents see these"),
   ).toBeInTheDocument();
+});
+
+it("says what to add when this Mac keeps no secret, and leaves the shell out when it has none", async () => {
+  host.list.mockResolvedValue({ ...KEPT, kept: [], shell: [] });
+  openSecrets();
+
+  expect(
+    await screen.findByText(
+      "Add a token or a key that a script needs, such as SLACK_BOT_TOKEN.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent),
+  ).toEqual(["On this Mac"]);
+  expect(
+    screen.getByRole("button", { name: "Add a secret" }),
+  ).toBeInTheDocument();
+});
+
+it("says the secrets could not be loaded, and loads them on Try again", async () => {
+  host.list.mockRejectedValueOnce(new Error("unread"));
+  openSecrets();
+
+  expect(
+    await screen.findByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  const tryAgain = screen.getByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  expect(await screen.findByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
+  expect(
+    screen.queryByText("Your secrets could not be loaded."),
+  ).not.toBeInTheDocument();
+});
+
+it("moves the focus to the page's title after Try again when no secret can be added and the shell has none", async () => {
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockResolvedValue({ ...NO_KEYRING, shell: [] });
+  openSecrets();
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  await vi.waitFor(() => {
+    expect(tryAgain).not.toBeInTheDocument();
+  });
+  expect(
+    screen.queryByRole("button", { name: "Add a secret" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Secrets" }),
+  ).toHaveFocus();
 });
 
 it("adds a secret for every flow, and closes once it is kept", async () => {
   host.set.mockResolvedValue({ state: "set", refusal: null });
-  openSecrets();
+  const { queryClient } = openSecrets();
   await screen.findByText("SLACK_BOT_TOKEN");
 
   fireEvent.click(screen.getByRole("button", { name: "Add a secret" }));
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent(
-    "Kept on this Mac, encrypted by the Keychain. Shorter than 8 characters is refused: it could not be masked.",
+    "Kept on this Mac, encrypted by the Keychain. Use at least 8 characters: Verdikt could not hide a shorter value in logs.",
   );
   fireEvent.change(within(dialog).getByLabelText("Name"), {
     target: { value: "SENTRY_TOKEN" },
@@ -153,6 +213,70 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
     value: "sntrys-planted-0001",
     flows: null,
   });
+  await vi.waitFor(() => {
+    expect(queryClient.getMutationCache().getAll()).toEqual([]);
+  });
+});
+
+it("keeps Try again in place, with the focus and off, while the secrets are read again", async () => {
+  const again = Promise.withResolvers<unknown>();
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockReturnValueOnce(again.promise);
+  openSecrets();
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+
+  await vi.waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  });
+  expect(tryAgain).toBeInTheDocument();
+  expect(tryAgain).toBeEnabled();
+  expect(tryAgain).toHaveFocus();
+  expect(
+    screen.getByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  fireEvent.click(tryAgain);
+  expect(host.list).toHaveBeenCalledTimes(2);
+
+  again.reject(new Error("unread"));
+
+  await vi.waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "false");
+  });
+  expect(tryAgain).toHaveFocus();
+});
+
+it("says a later read failed, above the secrets it already had, until one succeeds", async () => {
+  const { queryClient } = openSecrets();
+  await screen.findByText("SLACK_BOT_TOKEN");
+  const again = Promise.withResolvers<unknown>();
+  host.list
+    .mockRejectedValueOnce(new Error("unread"))
+    .mockReturnValueOnce(again.promise);
+
+  await queryClient.invalidateQueries();
+
+  const tryAgain = await screen.findByRole("button", { name: "Try again" });
+  expect(
+    screen.getByText("Your secrets could not be loaded."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("SLACK_BOT_TOKEN")).toBeInTheDocument();
+  tryAgain.focus();
+  fireEvent.click(tryAgain);
+  await vi.waitFor(() => {
+    expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+  });
+  expect(tryAgain).toBeEnabled();
+  expect(tryAgain).toHaveFocus();
+
+  again.resolve(KEPT);
+
+  await vi.waitFor(() => {
+    expect(tryAgain).not.toBeInTheDocument();
+  });
+  expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
 });
 
 it("says why a value is refused, and keeps the dialog open", async () => {
@@ -171,7 +295,7 @@ it("says why a value is refused, and keeps the dialog open", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: /Save/u }));
 
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-    "Shorter than 8 characters is refused: it could not be masked.",
+    "Use at least 8 characters: Verdikt could not hide a shorter value in logs.",
   );
   expect(screen.getByRole("dialog")).toBeInTheDocument();
 });
@@ -220,6 +344,100 @@ it("deletes a secret once asked, and says the flows that name it will ask for it
   });
 });
 
+async function confirmDeletion(name: string): Promise<void> {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `Delete ${name}` }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/u }));
+}
+
+it("takes a deleted secret off the list before the answer, with the focus on Add a secret", async () => {
+  host.delete.mockReturnValue(new Promise(() => undefined));
+  openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+
+  await vi.waitFor(() => {
+    expect(screen.queryByText("SLACK_BOT_TOKEN")).not.toBeInTheDocument();
+  });
+  expect(screen.getByText("NPM_TOKEN")).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(screen.getByRole("button", { name: "Add a secret" })).toHaveFocus();
+  });
+});
+
+it.each([
+  ["refuses", () => Promise.reject(new Error("refused"))],
+  ["could not erase it", () => Promise.resolve({ deleted: false })],
+])(
+  "puts a secret back at its place, and says so, when the host %s",
+  async (_case, answer) => {
+    host.delete.mockImplementation(answer);
+    openSecrets();
+    await confirmDeletion("SLACK_BOT_TOKEN");
+
+    await vi.waitFor(() => {
+      expect(host.notify).toHaveBeenCalledExactlyOnceWith(
+        "SECRET.NOT_DELETED",
+        {
+          name: "SLACK_BOT_TOKEN",
+          device: "this Mac",
+        },
+      );
+    });
+    expect(
+      screen
+        .getAllByRole("button", { name: /^Replace / })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Replace SLACK_BOT_TOKEN", "Replace NPM_TOKEN"]);
+  },
+);
+
+it("says a secret was not deleted even once the page is left", async () => {
+  const answer = Promise.withResolvers<unknown>();
+  host.delete.mockReturnValue(answer.promise);
+  const { leave } = openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+  await vi.waitFor(() => {
+    expect(host.delete).toHaveBeenCalledOnce();
+  });
+
+  leave();
+  answer.reject(new Error("refused"));
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("SECRET.NOT_DELETED", {
+      name: "SLACK_BOT_TOKEN",
+      device: "this Mac",
+    });
+  });
+});
+
+it("says the first of two secrets was not deleted when only the second was", async () => {
+  const first = Promise.withResolvers<unknown>();
+  host.delete
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValue({ deleted: true });
+  openSecrets();
+  await confirmDeletion("SLACK_BOT_TOKEN");
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  await confirmDeletion("NPM_TOKEN");
+  await vi.waitFor(() => {
+    expect(host.delete).toHaveBeenCalledTimes(2);
+  });
+
+  first.reject(new Error("refused"));
+
+  await vi.waitFor(() => {
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("SECRET.NOT_DELETED", {
+      name: "SLACK_BOT_TOKEN",
+      device: "this Mac",
+    });
+  });
+});
+
 it("keeps nothing on a computer without a keyring until the user agrees to the plain-text file", async () => {
   host.list.mockResolvedValue(NO_KEYRING);
   host.keepInFile.mockResolvedValue({ kept: true });
@@ -248,7 +466,7 @@ it("keeps nothing on a computer without a keyring until the user agrees to the p
   );
 
   expect(
-    await screen.findByText("secrets.env · 0600 · plain text"),
+    await screen.findByText("in secrets.env, plain text, readable by you only"),
   ).toBeInTheDocument();
   expect(host.keepInFile).toHaveBeenCalledTimes(1);
   expect(

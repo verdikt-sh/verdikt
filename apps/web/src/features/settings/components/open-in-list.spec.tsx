@@ -27,7 +27,10 @@ const ITEMS: OpenInItem[] = [
   },
 ];
 
-function renderList(form: OpenInFormTarget | null = null) {
+function renderList(
+  form: OpenInFormTarget | null = null,
+  items: OpenInItem[] = ITEMS,
+) {
   const handlers = {
     onReorder: vi.fn(),
     onToggleHidden: vi.fn(),
@@ -38,25 +41,13 @@ function renderList(form: OpenInFormTarget | null = null) {
   };
   const view = render(
     <TooltipProvider>
-      <OpenInList
-        items={ITEMS}
-        detected
-        platform="darwin"
-        form={form}
-        {...handlers}
-      />
+      <OpenInList items={items} platform="darwin" form={form} {...handlers} />
     </TooltipProvider>,
   );
   const rerender = (next: OpenInFormTarget | null) => {
     view.rerender(
       <TooltipProvider>
-        <OpenInList
-          items={ITEMS}
-          detected
-          platform="darwin"
-          form={next}
-          {...handlers}
-        />
+        <OpenInList items={items} platform="darwin" form={next} {...handlers} />
       </TooltipProvider>,
     );
   };
@@ -86,7 +77,19 @@ it("lists the items in order, ⌘ O on the first, ⇧ ⌘ O on Finder, the badge
   expect(within(row("tmux window")).queryByText("⌘")).not.toBeInTheDocument();
   expect(
     screen.getByRole("region", { name: "Apps and commands" }),
-  ).toHaveTextContent("The first one answers");
+  ).toHaveTextContent("in the order of the menu");
+});
+
+it("says where files open when the menu has no editor", () => {
+  renderList(null, [
+    { id: "zed", kind: "editor", name: "Zed", hidden: true },
+    { id: "finder", kind: "finder", name: "Finder", hidden: false },
+  ]);
+
+  expect(
+    screen.getByText(/With no editor in the menu, files open in Finder\./u),
+  ).toBeVisible();
+  expect(screen.queryByText("Default editor")).not.toBeInTheDocument();
 });
 
 it("opens the form to add a command, in place of the Add button", () => {
@@ -150,11 +153,9 @@ it("keeps the focus in the list when a command is removed while the add form is 
   expect(screen.getByRole("button", { name: "Move Finder" })).toHaveFocus();
 });
 
-it("names the default editor in the header from the order being dragged", () => {
+it("moves the default editor badge with the order being dragged", () => {
   renderList();
-  expect(screen.getByText(/first editor of the list below/)).toHaveTextContent(
-    "first editor of the list below: Zed.",
-  );
+  expect(within(row("Zed")).getByText("Default editor")).toBeVisible();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: "Move Zed" }), {
     button: 0,
@@ -166,9 +167,7 @@ it("names the default editor in the header from the order being dragged", () => 
   expect(
     within(row("Zed")).queryByText("Default editor"),
   ).not.toBeInTheDocument();
-  expect(screen.getByText(/first editor of the list below/)).toHaveTextContent(
-    "first editor of the list below: tmux window.",
-  );
+  expect(within(row("tmux window")).getByText("Default editor")).toBeVisible();
 });
 
 it("asks for a move when an arrow key is pressed on a handle", () => {

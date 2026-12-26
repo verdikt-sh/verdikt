@@ -15,17 +15,15 @@ import {
   settingsSectionAt,
 } from "~/lib/settings-section";
 
-function useOrganizationLabel(name: string | undefined): string {
-  const connections = useServer().data?.connections.length ?? 0;
-  return name ?? (connections > 0 ? "Organizations" : "Connect…");
-}
-
 export function SettingsContainer() {
   const navigate = useNavigate();
   const paused = useSharingPause() !== null;
   const { orgId, connection } = useCurrentConnection();
   const back = lastAppScreen(orgId);
-  const organization = useOrganizationLabel(connection?.organisation.name);
+  const inOrganisation = (useServer().data?.connections.length ?? 0) > 0;
+  const organization =
+    connection?.organisation.name ??
+    (inOrganisation ? "Organizations" : "Connect…");
   const [found, setFound] = useState<Setting | null>(null);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
@@ -43,7 +41,12 @@ export function SettingsContainer() {
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row">
-      <SettingsNav back={back} organization={organization} onFind={setFound} />
+      <SettingsNav
+        back={back}
+        organization={organization}
+        inOrganisation={inOrganisation}
+        onFind={setFound}
+      />
       <main
         role="region"
         aria-label="Settings"
