@@ -452,7 +452,7 @@ function RestoreInPlace({
 function WorktreeLine({ task }: { task: Task }) {
   const { worktree } = task;
   const retry = useRetryWorktree(task);
-  if (worktree.status === "creating") {
+  if (worktree.status === "creating" && worktree.kind === "worktree") {
     return <TaskLine>{MESSAGES["WORKTREE.CREATING"].text}</TaskLine>;
   }
   if (worktree.status === "failed") {

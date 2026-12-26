@@ -25,6 +25,10 @@ import type {
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  LaunchNoteDomainService,
+  type LaunchNoteInput,
+} from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
@@ -266,6 +270,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly launchNotes: LaunchNoteDomainService,
     private readonly conflicts: FlowLeftConflictService,
     private readonly mergeChoices: FlowMergeChoiceService,
     logging: LoggingService,
@@ -395,6 +400,20 @@ export class FlowService implements OnApplicationBootstrap {
 
   public broughtOf(taskId: string): Promise<BroughtFile[]> {
     return this.taskScripts.filesOf(taskId);
+  }
+
+  public launchNote(input: LaunchNoteInput): string {
+    return this.launchNotes.noteOf(input);
+  }
+
+  public async launchNoteOf(
+    taskId: string,
+    told: Omit<LaunchNoteInput, "flow">,
+  ): Promise<string | null> {
+    const [launched] = await this.runs.ofTasks([taskId]);
+    return launched === undefined
+      ? null
+      : this.launchNotes.noteOf({ ...told, flow: launched.snapshot });
   }
 
   public createSession(

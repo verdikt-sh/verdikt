@@ -109,7 +109,12 @@ export function PromptForm({
     setTried(false);
     onLaunch(
       newTaskOf(
-        { prompt, inputs: null, from: version.from },
+        {
+          prompt,
+          inputs: null,
+          from: version.from,
+          flow: version.flow,
+        },
         { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
       ),
     );

@@ -25,7 +25,7 @@ The first words of a document after its title, without marks or tags.
 _Avoid_: preview, summary, snippet
 
 **Initial prompt**:
-The document that holds the prompt a task was created with.
+The document that holds the prompt a task was created with, or the **Launch note** of the flow it was launched with (ADR-0277).
 _Avoid_: task file, brief
 
 **File kind**:

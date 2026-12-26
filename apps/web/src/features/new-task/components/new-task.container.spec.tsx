@@ -77,7 +77,10 @@ vi.mock("~/lib/host", async () => {
       get: (input: unknown) => host.getFlow(input),
       prepare: (input: unknown) => host.prepare(input),
       trust: (input: unknown) => host.trust(input),
+      runStep: () => Promise.resolve(null),
+      taskRuns: () => Promise.resolve({ runs: [] }),
     },
+    script: { step: () => Promise.resolve(null) },
     mcpServer: {
       signIn: (input: unknown) => host.signIn(input),
       signInSettled: (input: unknown) => host.signInSettled(input),
@@ -276,6 +279,11 @@ async function openNewTask({
       ]),
       createRoute({
         getParentRoute: () => rootRoute,
+        path: "/tasks/$taskId",
+        component: () => <p>Task</p>,
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
         path: "/tasks/$taskId/sessions/$sessionId",
         component: () => <p>Session</p>,
       }),
@@ -304,6 +312,7 @@ async function openNewTask({
   return {
     prompt,
     leave: view.unmount,
+    goHome: () => act(() => router.navigate({ to: "/" })),
     search: () => router.state.location.search,
     pathname: () => router.state.location.pathname,
     tasks: () => queryClient.getQueryData<TaskList>(taskListQuery().queryKey),
@@ -688,20 +697,25 @@ it("gives the prompt back when the screen is left while the host is asked again 
     .mockResolvedValueOnce({ ...ASKS_NOTHING, flow: "checked" })
     .mockReturnValueOnce(again.promise);
   host.create.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
-  const { prompt, leave } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
     expect(host.prepare).toHaveBeenCalledTimes(2);
   });
 
-  leave();
-  again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
-  await again.promise;
+  pressEscape(await screen.findByRole("textbox", { name: "Prompt" }));
+  await screen.findByRole("listbox", { name: "Flows" });
+  await act(async () => {
+    again.resolve({ ...ASKS_LAUNCH, flow: "checked" });
+    await again.promise;
+  });
 
-  const back = await openNewTask({ draft: "kept" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await vi.waitFor(() => {
-    expect(back.prompt).toHaveValue("/checked the logout");
+    expect(localStorage.getItem("verdikt:new-task-draft")).toBe(
+      "/checked the logout",
+    );
   });
 });
 
@@ -904,15 +918,14 @@ it("says a flow could not be launched even once the screen was left while it was
     questions: [],
   });
   host.create.mockReturnValue(sent.promise);
-  const { prompt } = await openNewTask({ flows: { flows: [CHECKED] } });
+  const { prompt, goHome } = await openNewTask({ flows: { flows: [CHECKED] } });
   fireEvent.change(prompt, { target: { value: "/checked the logout" } });
   fireEvent.click(launchButton());
   await vi.waitFor(() => {
     expect(host.create).toHaveBeenCalledOnce();
   });
 
-  pressEscape(prompt);
-  await screen.findByRole("listbox", { name: "Flows" });
+  await goHome();
   sent.reject(new ORPCError("REPO.GONE", { message: "REPO.GONE" }));
 
   expect(

@@ -38,7 +38,7 @@ import { WorktreeWaitService } from "@repo/core/modules/worktree/services/worktr
 
 export interface WorktreeRetryRead {
   repoId: string | null;
-  written: { startRef: string | null } | null;
+  written: { startRef: string | null; launchNote: string | null } | null;
   neverMade: boolean;
 }
 

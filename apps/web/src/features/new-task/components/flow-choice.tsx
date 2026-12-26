@@ -42,10 +42,11 @@ import type { NewTask } from "~/lib/task-cache";
 
 type FlowChoiceProps = {
   pick: string;
+  from: LaunchFrom;
   shown: ShownView;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
 };
 
 type Opening = {
@@ -230,6 +231,7 @@ function FlowPreview({
 
 export function FlowChoice({
   pick,
+  from,
   shown,
   starting,
   onOpen,
@@ -238,6 +240,7 @@ export function FlowChoice({
   const launchButton = useRef<HTMLButtonElement>(null);
   const { list, previewed } = useFlowPick({
     pick,
+    from,
     starting,
     onOpen,
     onLaunch,
@@ -246,8 +249,8 @@ export function FlowChoice({
     },
   });
   useConfirm(list.launch, list.picked !== null);
-  const openingOf = (id: string, from: LaunchFrom): Opening => ({
-    to: { id, from, repo: list.repo },
+  const openingOf = (id: string, version: LaunchFrom): Opening => ({
+    to: { id, from: version, repo: list.repo },
     onOpen: list.remember,
   });
   return (

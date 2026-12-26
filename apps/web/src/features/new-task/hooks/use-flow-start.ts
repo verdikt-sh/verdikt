@@ -37,6 +37,7 @@ export function useFlowStart(flowId: string): FlowStart {
           prompt: text === null ? flow.token : `${flow.token} ${text}`,
           inputs: text === null ? filledOf(flow.inputs, fill.values) : null,
           from: launchFromOf(flow, from),
+          flow,
         },
         { repo, choice, orgId: preferences.data?.currentOrganisation ?? null },
       );
