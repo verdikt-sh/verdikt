@@ -1,6 +1,5 @@
 import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
-import { FolderGit2 } from "lucide-react";
 import {
   type RefObject,
   useEffectEvent,
@@ -10,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -20,15 +20,14 @@ import {
   NothingToFill,
 } from "~/features/new-task/components/flow-fields";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
+import { FormRepository } from "~/features/new-task/components/form-repository";
 import {
   type BackToList,
   FillHeader,
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
-import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { StepsPane } from "~/features/new-task/components/steps-pane";
-import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { LaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
@@ -41,14 +40,19 @@ import {
   initialValuesOf,
   unmetOf,
   refusedOf,
+  offersSkills,
   waitsForSource,
 } from "~/features/new-task/lib/flow-form";
+import { goneSkillsOf } from "~/features/new-task/lib/skill-picks";
+import {
+  branchGoneOf,
+  flowMissingOf,
+} from "~/features/new-task/lib/start-branch-problem";
 import {
   useFlowFill,
   useFlowFillActions,
 } from "~/features/new-task/stores/flow-fills";
 import { useConfirm } from "~/hooks/use-confirm";
-import { useConnectRepo } from "~/hooks/use-connect-repo";
 import {
   hasLocalCopy,
   launchFromOf,
@@ -56,6 +60,7 @@ import {
   LOCAL_COPY,
 } from "~/lib/flow-launch-from";
 import { messageOf } from "~/lib/messages";
+import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
 const FIRST_CONTROL =
@@ -92,36 +97,6 @@ function repoProblemOf(
     ? null
     : messageOf("FLOW_FORM.OTHER_REPO", { flow: flow.token, repo: repo.name })
         .text;
-}
-
-function RepositoryOf({
-  chosen: { home, repos, lastRepo, repo },
-}: {
-  chosen: ReturnType<typeof useTaskRepo>;
-}) {
-  const choose = useChooseRepo();
-  const addRepository = useConnectRepo(({ id }) => {
-    choose(id);
-  });
-  if (home !== null) {
-    return (
-      <p className="flex min-w-0 items-center gap-1.5 text-note-muted">
-        <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="truncate">{home.name}</span>
-      </p>
-    );
-  }
-  return (
-    <div className="-ml-2 min-w-0">
-      <RepositoryMenu
-        repos={repos}
-        lastRepo={lastRepo}
-        chosen={repo?.id ?? null}
-        onChoose={choose}
-        onAdd={addRepository}
-      />
-    </div>
-  );
 }
 
 function textErrorOf(
@@ -217,7 +192,7 @@ function shownFillOf(
 
 function wrongValuesOf(
   known: FlowDetail | FlowSummary,
-  { values }: FlowFill,
+  { values, skills }: Pick<FlowFill, "values"> & { skills: OfferedSkills },
 ): FormValues {
   const inputs =
     "source" in known
@@ -226,6 +201,7 @@ function wrongValuesOf(
   return {
     ...unmetOf({ token: known.token, inputs }, values),
     ...refusedOf(inputs, values),
+    ...goneSkillsOf(inputs, { values, skills }),
   };
 }
 
@@ -242,6 +218,12 @@ function problemOf({
 }): string | null {
   if (known === null) {
     return null;
+  }
+  if (known.level === "personal") {
+    const here = chosen.flows.flows.find(({ id }) => id === known.id);
+    if (here !== undefined) {
+      return here.problem;
+    }
   }
   const own = flow === null ? known.problem : launchProblemOf(flow, from);
   return own ?? repoProblemOf(known, chosen);
@@ -268,6 +250,7 @@ function LaunchLabel({
 function FormBody({
   form: { flow, known, chosen, kept, tried, unfinished },
   ids: { idOf, textId },
+  skills,
   onEdited,
   onChange,
 }: {
@@ -280,6 +263,7 @@ function FormBody({
     unfinished: readonly string[];
   };
   ids: { idOf: (input: string) => string; textId: string };
+  skills: OfferedSkills;
   onEdited: () => void;
   onChange: (fill: FlowFill) => void;
 }) {
@@ -295,6 +279,7 @@ function FormBody({
           id={textId}
           value={kept.text}
           error={error ?? undefined}
+          skills={skills}
           onChange={(text) => {
             onChange({ ...kept, text });
           }}
@@ -312,13 +297,14 @@ function FormBody({
       return (
         <FlowFields
           flow={known}
-          repoId={chosen.repo?.id ?? null}
+          repo={chosen.repo}
           values={fill.values}
           errors={
             tried
-              ? { ...wrongValuesOf(known, fill), ...unread }
+              ? { ...wrongValuesOf(known, { ...fill, skills }), ...unread }
               : refusedOf(known.inputs, fill.values)
           }
+          skills={skills}
           idOf={idOf}
           onEdited={onEdited}
           onChange={(input, value) => {
@@ -345,6 +331,10 @@ export function FlowForm({
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
   const { chosen, offered, loading, startOf } = useFlowStart(id);
+  const skills = useSkills(
+    offersSkills(known) ? (chosen.repo?.id ?? null) : null,
+    startAskOf(chosen.repo),
+  );
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);
   const { change } = useFlowFillActions();
@@ -362,7 +352,8 @@ export function FlowForm({
     { fields, launch: launchButton },
   );
 
-  const problem = problemOf({ flow, known, from, chosen });
+  const gone = branchGoneOf(chosen.repo, chosen.flows);
+  const problem = gone ?? problemOf({ flow, known, from, chosen });
 
   const unreadNames = (): string[] =>
     (known?.inputs ?? [])
@@ -385,7 +376,10 @@ export function FlowForm({
     setTried(true);
     const unread = unreadNames();
     setUnfinished(unread);
-    const wrongValues = wrongValuesOf(known, shownFillOf(known, given));
+    const wrongValues = wrongValuesOf(known, {
+      ...shownFillOf(known, given),
+      skills,
+    });
     const wrong =
       unread[0] ?? known.inputs.find(({ name }) => name in wrongValues)?.name;
     if (wrong !== undefined) {
@@ -440,7 +434,7 @@ export function FlowForm({
           header={<FillHeader title="Your inputs" back={back} />}
           footer={
             <>
-              <RepositoryOf chosen={chosen} />
+              <FormRepository chosen={chosen} />
               <Button
                 ref={launchButton}
                 type="submit"
@@ -459,7 +453,9 @@ export function FlowForm({
           }
         >
           {flow === null && !reading ? (
-            <FlowNotLoaded failed={failed} />
+            <FlowNotLoaded
+              text={gone ?? flowMissingOf({ flowId: id, failed }, chosen.home)}
+            />
           ) : (
             <div
               ref={fields}
@@ -473,6 +469,7 @@ export function FlowForm({
                 <FormBody
                   form={{ flow, known, chosen, kept, tried, unfinished }}
                   ids={{ idOf, textId }}
+                  skills={skills}
                   onEdited={forgetFinished}
                   onChange={(fill) => {
                     change(id, fill);

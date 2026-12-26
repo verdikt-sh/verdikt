@@ -14,4 +14,17 @@ export class KeyedQueue {
       .catch(() => null);
     return next;
   }
+
+  public runAll<T>(
+    keys: readonly string[],
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const alone = [...new Set(keys)]
+      .toSorted()
+      .reduceRight<() => Promise<T>>(
+        (next, key) => () => this.run(key, next),
+        work,
+      );
+    return alone();
+  }
 }

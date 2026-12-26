@@ -15,18 +15,24 @@ import type {
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
-import type { MergeReport } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type {
+  MergeReport,
+  OpenVersionChoice,
+} from "@repo/core/modules/flow/domain/flow/merge.types";
 import type {
   VariantKept,
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import {
+  LaunchNoteDomainService,
+  type LaunchNoteInput,
+} from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
   FlowCatalogService,
-  type LaunchableFlows,
   type WatchCatalogOptions,
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
@@ -35,6 +41,10 @@ import {
   type FlowConversationView,
   FlowConversationsService,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+import {
+  FlowKeptRunService,
+  type ScriptBegan,
+} from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
 import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   FlowLeftConflictService,
@@ -42,9 +52,25 @@ import {
   type TaskLeftConflict,
 } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
 import {
+  FlowMergeChoiceService,
+  type VersionChoice,
+  type VersionChoiceOutcome,
+  type VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
+import {
   FlowNewService,
   type NewFlowTargetInput,
 } from "@repo/core/modules/flow/services/flow-new/flow-new.service";
+import {
+  FlowRunArchiveService,
+  type PutRunsAwayOptions,
+  type UnfinishedRunNeeds,
+} from "@repo/core/modules/flow/services/flow-run-archive/flow-run-archive.service";
+import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
+import type {
+  VariantCarry,
+  VariantsCarried,
+} from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.types";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
 import {
   type FlowRunChange,
@@ -60,6 +86,7 @@ import {
   type LaneSteps,
 } from "@repo/core/modules/flow/services/flow-run-stop/flow-run-stop.service";
 import type {
+  AwaitsScriptInput,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -72,6 +99,7 @@ import type {
   StepPlayPlace,
   StepsOfRunView,
   TaskRunView,
+  VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 import {
   FlowScriptStepService,
@@ -116,6 +144,7 @@ import {
   type SuggesterInput,
 } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import {
+  type ComingBack,
   type FlowTasks,
   FlowTaskTurnService,
 } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
@@ -123,6 +152,14 @@ import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
+import {
+  type LaunchScriptPlace,
+  LaunchScriptService,
+} from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import type {
+  LaunchableFlows,
+  LaunchableInput,
+} from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -149,7 +186,14 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
+export type {
+  VersionChoice,
+  VersionChoiceOutcome,
+  VersionWritten,
+} from "@repo/core/modules/flow/services/flow-merge-choice/flow-merge-choice.service";
 export type { TaskLeftConflict } from "@repo/core/modules/flow/services/flow-left-conflict/flow-left-conflict.service";
+export type { VariantsCarried };
 export type { VariantOutcomeInput } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 export type {
   Flow,
@@ -180,6 +224,7 @@ export type {
   SessionPlayView,
   TaskRunStepView,
   TaskRunView,
+  VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
 export type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 export type { OutputsByStep } from "@repo/core/modules/flow/domain/flow-run/flow-run.types";
@@ -217,9 +262,11 @@ export class FlowService implements OnApplicationBootstrap {
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
     private readonly sessions: SessionService,
     private readonly launches: FlowLaunchService,
+    private readonly launchScripts: LaunchScriptService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
+    private readonly keptRuns: FlowKeptRunService,
     private readonly scriptSteps: FlowScriptStepService,
     private readonly startCheck: FlowStartCheckService,
     private readonly queue: FlowRunQueueService,
@@ -239,7 +286,11 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly variantSteps: FlowVariantStepService,
     private readonly failures: FlowStepFailureService,
     private readonly taskScripts: TaskScriptsService,
+    private readonly launchNotes: LaunchNoteDomainService,
     private readonly conflicts: FlowLeftConflictService,
+    private readonly mergeChoices: FlowMergeChoiceService,
+    private readonly code: FlowRunCodeService,
+    private readonly archives: FlowRunArchiveService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -259,8 +310,13 @@ export class FlowService implements OnApplicationBootstrap {
         error,
       });
     });
-    for (const runId of await this.recovery.unfinished()) {
-      await this.recovery.recovered(runId);
+    try {
+      await this.code.recovered();
+      for (const runId of await this.recovery.unfinished()) {
+        await this.recovery.recovered(runId);
+      }
+    } finally {
+      this.archives.recovered();
     }
   }
 
@@ -270,8 +326,8 @@ export class FlowService implements OnApplicationBootstrap {
     return this.catalog.watch(options);
   }
 
-  public list(repoId: string): Promise<LaunchableFlows> {
-    return this.catalog.launchable(repoId, "base");
+  public list(input: Omit<LaunchableInput, "from">): Promise<LaunchableFlows> {
+    return this.catalog.launchable({ ...input, from: "base" });
   }
 
   public changeTargetOf(id: string): Promise<FlowTarget> {
@@ -325,7 +381,14 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public async prepare(input: ExpandInput): Promise<StartCheck> {
-    return this.startCheck.prepare(await this.expand(input));
+    const launch = await this.expand(input);
+    return launch === null
+      ? this.startCheck.prepareTask(await this.launchScripts.of(input))
+      : this.startCheck.prepare(launch);
+  }
+
+  public hasLaunchScript(place: LaunchScriptPlace): Promise<boolean> {
+    return this.launchScripts.isAt(place);
   }
 
   public async signIn({
@@ -345,7 +408,13 @@ export class FlowService implements OnApplicationBootstrap {
 
   public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
-    return launch === null ? 0 : this.startCheck.trust({ launch, questions });
+    if (launch !== null) {
+      return this.startCheck.trust({ launch, questions });
+    }
+    const script = await this.launchScripts.of(input);
+    return script === null
+      ? 0
+      : this.startCheck.trustScript({ script, questions });
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
@@ -354,6 +423,20 @@ export class FlowService implements OnApplicationBootstrap {
 
   public broughtOf(taskId: string): Promise<BroughtFile[]> {
     return this.taskScripts.filesOf(taskId);
+  }
+
+  public launchNote(input: LaunchNoteInput): string {
+    return this.launchNotes.noteOf(input);
+  }
+
+  public async launchNoteOf(
+    taskId: string,
+    told: Omit<LaunchNoteInput, "flow">,
+  ): Promise<string | null> {
+    const [launched] = await this.runs.ofTasks([taskId]);
+    return launched === undefined
+      ? null
+      : this.launchNotes.noteOf({ ...told, flow: launched.snapshot });
   }
 
   public createSession(
@@ -383,6 +466,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.taskRuns(taskIds);
   }
 
+  public variantFolders(taskId: string): Promise<VariantFolderView[]> {
+    return this.reads.variantFolders(taskId);
+  }
+
   public openAsks(taskId: string): Promise<OpenAskView[]> {
     return this.reads.openAsks(taskId);
   }
@@ -397,12 +484,51 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.refresher(input);
   }
 
-  public stopRunsOf(taskId: string): Promise<void> {
-    return this.control.stopRunsOf(taskId);
+  public putRunsAway(
+    taskId: string,
+    options: PutRunsAwayOptions,
+  ): Promise<boolean> {
+    return this.archives.putAway(taskId, options);
+  }
+
+  public bringRunsBack(taskId: string, signal: AbortSignal): Promise<boolean> {
+    return this.archives.bringBack(taskId, signal);
+  }
+
+  public reopensSession(sessionId: string): Promise<boolean> {
+    return this.archives.reopens(sessionId);
+  }
+
+  public unfinishedRunNeeds(taskId: string): Promise<UnfinishedRunNeeds> {
+    return this.archives.needsOf(taskId);
   }
 
   public stopsScriptsWith(stop: ScriptStop): void {
     this.stops.stopsScriptsWith(stop);
+  }
+
+  public carriesVariantsWith(carry: VariantCarry): void {
+    this.code.carriesVariantsWith(carry);
+  }
+
+  public codeKept(played: { runId: string; seq: number }): Promise<void> {
+    return this.code.kept(played);
+  }
+
+  public tellsBegunScriptsWith(began: ScriptBegan): void {
+    this.keptRuns.tellsBegunScriptsWith(began);
+  }
+
+  public tasksOfKeptRuns(): string[] {
+    return this.keptRuns.taskIds();
+  }
+
+  public keptRunsGoOn(): Promise<void> {
+    return this.keptRuns.goOn();
+  }
+
+  public isQuitting(): boolean {
+    return this.sessions.isQuitting();
   }
 
   public runStep(input: RunStepInput): Promise<FlowRunStepRead | null> {
@@ -411,6 +537,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public placeOfStep(input: RunStepInput): Promise<StepPlayPlace | null> {
     return this.reads.placeOfStep(input);
+  }
+
+  public awaitsScript(input: AwaitsScriptInput): Promise<boolean> {
+    return this.reads.awaitsScript(input);
   }
 
   public trailOf(input: RunStepInput): Promise<string[]> {
@@ -427,6 +557,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public enterOutput(input: EnterOutputInput): Promise<boolean> {
     return this.stepOutputs.entered(input);
+  }
+
+  public waitsForTasksWith(comingBack: ComingBack): void {
+    this.taskTurns.waitsForTasksWith(comingBack);
   }
 
   public turnTasksWith(tasks: FlowTasks): void {
@@ -481,12 +615,24 @@ export class FlowService implements OnApplicationBootstrap {
     return this.queued(input.runId, () => this.variantSteps.setAside(input));
   }
 
-  public variantKept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
-    return this.queued(input.runId, () => this.variantSteps.kept(input));
+  public async variantKept(
+    input: VariantOutcomeInput<VariantKept>,
+  ): Promise<void> {
+    await this.queued(input.runId, () => this.variantSteps.kept(input));
+    if (input.outcome.kind === "kept") {
+      await this.stops.leftSessionsEnded(input);
+    }
   }
 
   public lanesMerged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
     return this.queued(input.runId, () => this.variantSteps.merged(input));
+  }
+
+  public chooseVersion(
+    asked: VersionChoice,
+    write: (choice: OpenVersionChoice) => Promise<VersionWritten>,
+  ): Promise<VersionChoiceOutcome> {
+    return this.mergeChoices.chosen(asked, write);
   }
 
   public leftConflicts(taskId: string): Promise<TaskLeftConflict[]> {

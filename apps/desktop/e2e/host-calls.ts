@@ -156,3 +156,14 @@ export async function answeredAtLoad(
       ).length >= (ANSWERS_AT_LOAD[procedure] ?? 1),
   );
 }
+
+export async function settledAtLoad(
+  page: Page,
+  procedures: readonly string[],
+): Promise<boolean> {
+  const calls = await hostCalls(page);
+  return (
+    calls.every((call) => call.answeredAt !== null) &&
+    (await answeredAtLoad(page, procedures))
+  );
+}

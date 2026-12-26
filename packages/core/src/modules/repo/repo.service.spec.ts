@@ -1,6 +1,9 @@
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
-import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import {
+  BranchGoneException,
+  RepoGoneException,
+} from "@repo/core/modules/repo/domain/repo/repo.exceptions";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootTaskCreation,
@@ -34,7 +37,34 @@ describe("RepoService", () => {
       id: added?.id,
       root: "/code/platform",
       name: "platform",
+      startRef: null,
     });
+  });
+
+  it("reads the commit of the branch asked for, and that of the base ref when none is", async () => {
+    await bed.addRepo({
+      root: "/code/platform",
+      remotes: { origin: ["main", "feat/login"] },
+    });
+    const ref = "refs/remotes/origin/feat/login";
+    const commit = "f".repeat(40);
+    bed.git.commitBranch({ root: "/code/platform", ref, commit, tree: {} });
+    const repos = bed.module.get(RepoService);
+    const root = "/code/platform";
+
+    const asked = await repos.startAt({ root, ref });
+
+    expect(asked).toEqual({
+      ref: "origin/feat/login",
+      commit,
+      refFile: `/code/platform/.git/${ref}`,
+    });
+    await expect(repos.startAt({ root, ref: null })).resolves.toEqual(
+      await repos.base({ root }),
+    );
+    await expect(
+      repos.startAt({ root, ref: "refs/heads/gone" }),
+    ).rejects.toBeInstanceOf(BranchGoneException);
   });
 
   it("says a repo it does not know is gone", async () => {

@@ -40,6 +40,7 @@ describe("TurnTaskCommandHandler", () => {
       const repo = await bed.addRepo({ root: "/code/platform" });
       await bed.commands.execute(
         new CreateTaskCommand({
+          startRef: null,
           inputs: null,
           from: "base",
           orgId: null,

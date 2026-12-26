@@ -1,7 +1,7 @@
 import type {
-  FlowDetail,
-  FlowSource,
-  LaunchFrom,
+  ForegroundCommands,
+  RunAgainCode,
+  RunAgainFrom,
   RunAgainView,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,93 +17,62 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 
 const host = vi.hoisted(() => ({
-  get: vi.fn<(input: { id: string }) => Promise<FlowDetail>>(),
   runAgainView:
     vi.fn<
       (input: {
         runId: string;
-        from?: LaunchFrom | null | undefined;
+        from?: RunAgainFrom | null | undefined;
       }) => Promise<RunAgainView>
     >(),
+  foregroundCommands: vi.fn<() => Promise<ForegroundCommands>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   return fakeHost({
-    flow: { get: host.get, runAgainView: host.runAgainView },
+    flow: { runAgainView: host.runAgainView },
+    terminal: { foregroundCommands: host.foregroundCommands },
   });
 });
-
-const BASE = {
-  kind: "base",
-  ref: "origin/main",
-  commit: "a1b2c3d4e5",
-} as const;
-
-const SHIP: FlowDetail = {
-  id: "project:/code:ship",
-  token: "/ship",
-  name: "ship",
-  description: "",
-  level: "project",
-  repoPath: "/code",
-  stepCount: 2,
-  launchAsk: "nothing",
-  onCheckout: false,
-  launchable: true,
-  problem: null,
-  local: { files: 1, only: false, outdated: false, branch: "feat/ship" },
-  deletedLocally: false,
-  deletable: false,
-  source: BASE,
-  label: "platform",
-  path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
-  problemDetail: null,
-  localChanges: null,
-  inputs: [],
-  steps: [],
-};
 
 const KEPT = { stepId: "check", kept: true, reason: "unchanged" } as const;
 const ADDED = { stepId: "tag", kept: false, reason: "new" } as const;
 
-function viewFrom(
-  from: LaunchFrom,
-  over: Partial<RunAgainView> = {},
-): RunAgainView {
+function viewOf(over: Partial<RunAgainView> = {}): RunAgainView {
   return {
     runId: "run-1",
-    flowId: SHIP.id,
+    taskId: "t1",
+    flowId: "project:/code:ship",
     flowName: "ship",
     number: 2,
-    from,
+    from: "worktree",
     level: "project",
-    source: from === "base" ? BASE : { kind: "working-tree" },
-    commitBefore: null,
+    source: { kind: "worktree" },
+    commitBefore: "a1b2c3d",
     commitAfter: null,
     refused: null,
-    rows: from === "base" ? [KEPT] : [KEPT, ADDED],
+    rows: [KEPT, ADDED],
     flowGone: false,
-    unchanged: from === "base",
+    unchanged: false,
+    changed: true,
+    inWorktree: true,
+    code: null,
     ab: null,
     ...over,
   };
 }
 
 beforeEach(() => {
-  host.get.mockReset();
-  host.get.mockResolvedValue(SHIP);
   host.runAgainView.mockReset();
-  host.runAgainView.mockImplementation(({ from }) =>
-    Promise.resolve(viewFrom(from ?? "local")),
-  );
+  host.runAgainView.mockResolvedValue(viewOf());
+  host.foregroundCommands.mockReset();
+  host.foregroundCommands.mockResolvedValue({ commands: [] });
 });
 
 async function openDialog(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
-  const onStart = vi.fn<(from: LaunchFrom) => void>();
+  const onStart = vi.fn<() => void>();
   const root = createRootRoute({
     component: () => (
       <RunAgainDialog
@@ -129,72 +98,147 @@ async function openDialog(
   return { onStart, unmount };
 }
 
-it("compares with the version the earlier run came from, and starts it", async () => {
+it("reads the new version in the task's worktree, without a commit nor a choice, and starts it", async () => {
   const { onStart } = await openDialog();
 
-  expect(await screen.findByText(/^Compared with/u)).toHaveTextContent(
-    "Compared with your local copy",
+  expect(await screen.findByText(/^New version read/u)).toHaveTextContent(
+    /^New version read from the worktree of this task$/u,
   );
+  expect(host.runAgainView).toHaveBeenCalledExactlyOnceWith({
+    runId: "run-1",
+    from: "worktree",
+  });
+  expect(screen.queryByText("Run from")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("frozen for it");
   expect(screen.getAllByRole("listitem").at(-1)).toHaveTextContent(
     "tagruns againnew in this flow",
   );
   fireEvent.click(screen.getByRole("button", { name: "Start run 2" }));
 
-  expect(onStart).toHaveBeenCalledExactlyOnceWith("local");
+  expect(onStart).toHaveBeenCalledOnce();
 });
 
-it("lets choose the other version when the local copy differs from the base", async () => {
+it.each<{ over: Partial<RunAgainView>; shown: string }>([
+  {
+    over: { source: { kind: "working-tree" }, inWorktree: false },
+    shown: "your local copy",
+  },
+  {
+    over: { level: "personal", source: null, inWorktree: false },
+    shown: "your personal flow",
+  },
+  {
+    over: { level: "personal", source: null },
+    shown: "your personal flow and the worktree of this task",
+  },
+])("says the new version comes from $shown", async ({ over, shown }) => {
+  host.runAgainView.mockResolvedValue(viewOf(over));
   await openDialog();
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: "origin/main · a1b2c3d" }),
-  );
-
-  expect(
-    await screen.findByText("Nothing changed since run 1."),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/^Compared with/u)).toHaveTextContent(
-    "Compared with origin/main · a1b2c3d",
+  expect(await screen.findByText(/^New version read/u)).toHaveTextContent(
+    new RegExp(`^New version read from ${shown}$`, "u"),
   );
 });
 
-it("offers no choice while both versions are the same", async () => {
-  host.get.mockResolvedValue({ ...SHIP, local: null });
-  await openDialog();
-
-  await screen.findByText(/^Compared with/u);
-
-  expect(screen.queryByText("Run from")).not.toBeInTheDocument();
-});
+const CODE: RunAgainCode = {
+  current: "demo/ship",
+  branch: "demo/ship-run-2",
+  start: "before",
+  checkpoints: ["check"],
+  blocked: null,
+};
 
 it.each<{
-  level: RunAgainView["level"];
-  source: FlowSource | null;
-  shown: string;
+  over: Partial<RunAgainCode>;
+  rows: RunAgainView["rows"];
+  told: string;
 }>([
-  { level: "personal", source: null, shown: "your personal flow" },
   {
-    level: "organisation",
-    source: null,
-    shown: "the flow of your organisation",
+    over: {},
+    rows: [KEPT, ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as they were after check. The commits stay on demo/ship. Verdikt itself keeps the files not committed, your own changes included. The modified flow comes along, not committed.",
   },
-])("names a $level flow", async ({ level, source, shown }) => {
-  host.runAgainView.mockResolvedValue(viewFrom("local", { level, source }));
-  await openDialog();
+  {
+    over: {},
+    rows: [ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as they were before run 1.",
+  },
+  {
+    over: { start: "left" },
+    rows: [KEPT, ADDED],
+    told: "Starts on a new branch, demo/ship-run-2, from the files as run 1 left them.",
+  },
+  {
+    over: { start: "now" },
+    rows: [KEPT, ADDED],
+    told: "from the files as they are now. Verdikt kept no copy of the files from before this step.",
+  },
+  {
+    over: { start: "stays" },
+    rows: [KEPT, ADDED],
+    told: "Goes on in the same worktree, on demo/ship, with the files as they are now.",
+  },
+])(
+  "says on which branch and from which files it starts: $over",
+  async ({ over, rows, told }) => {
+    host.runAgainView.mockResolvedValue(
+      viewOf({ rows, code: { ...CODE, ...over } }),
+    );
+    await openDialog();
 
-  expect(await screen.findByText(/^Compared with/u)).toHaveTextContent(
-    `Compared with ${shown}`,
+    await screen.findAllByRole("listitem");
+    expect(screen.getByRole("dialog")).toHaveTextContent(told);
+    expect(screen.getByRole("button", { name: "Start run 2" })).toBeEnabled();
+  },
+);
+
+it("warns that a command still runs in a terminal when the files go back, and still starts", async () => {
+  host.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });
+  host.runAgainView.mockResolvedValue(viewOf({ code: CODE }));
+  const { onStart } = await openDialog();
+
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "pnpm dev is still running in the terminal: its files change under it.",
   );
+  fireEvent.click(screen.getByRole("button", { name: "Start run 2" }));
+  expect(onStart).toHaveBeenCalledOnce();
 });
 
-it("says that what changed is not reached rather than that nothing changed", async () => {
-  host.runAgainView.mockResolvedValue(viewFrom("local", { unchanged: true }));
+it.each(["now", "stays"] as const)(
+  "says nothing of a command when the files stay as they are: %s",
+  async (start) => {
+    host.foregroundCommands.mockResolvedValue({ commands: ["pnpm dev"] });
+    host.runAgainView.mockResolvedValue(viewOf({ code: { ...CODE, start } }));
+    await openDialog();
+
+    await screen.findAllByRole("listitem");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(host.foregroundCommands).not.toHaveBeenCalled();
+  },
+);
+
+it("says why it cannot start while git is in the middle of a merge, and starts nothing", async () => {
+  const blocked =
+    "A merge is under way in this worktree. Finish it or abort it, then start.";
+  host.runAgainView.mockResolvedValue(viewOf({ code: { ...CODE, blocked } }));
+  const { onStart } = await openDialog();
+
+  expect(await screen.findByText(blocked)).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).not.toHaveTextContent("demo/ship-run-2");
+  const start = screen.getByRole("button", { name: "Start run 2" });
+  expect(start).toBeDisabled();
+  fireEvent.click(start);
+  expect(onStart).not.toHaveBeenCalled();
+});
+
+it("starts nothing once the change is put back while the window opens", async () => {
+  host.runAgainView.mockResolvedValue(
+    viewOf({ rows: [KEPT], changed: false, unchanged: true }),
+  );
   await openDialog();
 
   expect(
-    await screen.findByText(
-      "Run 1 ended before the steps that changed: nothing runs again.",
-    ),
+    await screen.findByText("The flow has not changed since this run"),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Start run 2" })).toBeDisabled();
 });
@@ -217,6 +261,6 @@ it("never opens on what it compared the last time", async () => {
 
   expect(screen.queryByText("tag")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Start run/u })).toBeDisabled();
-  next.resolve(viewFrom("local", { rows: [KEPT], unchanged: true }));
+  next.resolve(viewOf({ rows: [KEPT], unchanged: true }));
   expect(await screen.findByText("check")).toBeInTheDocument();
 });

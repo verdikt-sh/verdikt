@@ -10,6 +10,7 @@ import {
   SOURCE,
   workspaceScripts,
 } from "./lint-targets.mts";
+import { touchesServerCalls } from "./server-calls.mts";
 
 export function oxlintCommands(files: readonly string[]): string[] {
   const targets = lintTargets(workspaceScripts());
@@ -38,12 +39,19 @@ function firstScreenCommands(files: readonly string[]): string[] {
     : [];
 }
 
+function serverCallsCommands(files: readonly string[]): string[] {
+  return files.some((path) => touchesServerCalls(relative(process.cwd(), path)))
+    ? ["pnpm --loglevel silent lint:server-calls"]
+    : [];
+}
+
 export function checksFor(files: readonly string[]): string[] {
   return [
     `oxfmt --no-error-on-unmatched-pattern ${files.join(" ")}`,
     ...oxlintCommands(files),
     `tsx scripts/lint/personal-info.mts ${files.join(" ")}`,
     ...firstScreenCommands(files),
+    ...serverCallsCommands(files),
     ...knipCommands(files),
   ];
 }

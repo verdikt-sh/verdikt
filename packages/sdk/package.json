@@ -12,6 +12,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./checkpoint": "./src/checkpoint.contract.ts",
     "./electron-bridge": "./src/electron-bridge.ts",
     "./electron-client": "./src/electron-client.ts",
     "./exception-codes": "./src/exception-codes.ts",

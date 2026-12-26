@@ -3,6 +3,8 @@ import type { Message } from "~/lib/page-messages";
 export type FlowCode =
   | "FLOW.FILES_CHANGED_SINCE"
   | "FLOWS.NOT_LOADED"
+  | "FLOWS.BASE_REF_MISSING"
+  | "FLOWS.PICK_START_BRANCH"
   | "FLOW_START.QUESTION"
   | "FLOW_START.TEST_QUESTION"
   | "FLOW_STEP.NOT_TRUSTED"
@@ -13,7 +15,6 @@ export type FlowCode =
   | "FLOW.CHANGE_UNREADABLE"
   | "FLOW.NO_BASE_REF"
   | "FLOW.NOT_WRITTEN_YET"
-  | "FLOW.READ_ONLY"
   | "FLOW_CONVERSATION.LOST"
   | "FLOW_CONVERSATION.ARCHIVED"
   | "FLOW_CONVERSATION.NOT_ARCHIVED";
@@ -24,6 +25,11 @@ export const FLOW_MESSAGES = {
     detail: "They changed after Discard listed them, so it did not touch them.",
   },
   "FLOWS.NOT_LOADED": { text: "Your flows could not be loaded." },
+  "FLOWS.BASE_REF_MISSING": {
+    text: "The main branch of the remote was not found",
+    detail: "Verdikt shows the flows of your checkout instead.",
+  },
+  "FLOWS.PICK_START_BRANCH": { text: "Pick a branch under Start from." },
   "FLOW_START.QUESTION": {
     text: "Each script runs as you, with the network.",
   },
@@ -58,9 +64,6 @@ export const FLOW_MESSAGES = {
   },
   "FLOW.NOT_WRITTEN_YET": {
     text: "The first step shows here once it is written.",
-  },
-  "FLOW.READ_ONLY": {
-    text: "A flow of the organisation is read-only here.",
   },
   "FLOW_CONVERSATION.LOST": {
     text: "This conversation is no longer on this computer.",

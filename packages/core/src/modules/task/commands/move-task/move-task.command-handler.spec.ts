@@ -48,6 +48,7 @@ describe("MoveTaskCommandHandler", () => {
       for (const id of IDS) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            startRef: null,
             inputs: null,
             from: "base",
             orgId: null,

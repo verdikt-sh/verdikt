@@ -40,6 +40,7 @@ describe("AddRepoCommandHandler", () => {
       name: "platform",
       firstName: "ada",
       root: ROOT,
+      startBranch: null,
     });
     await expect(bed.queries.execute(new ListReposQuery())).resolves.toEqual({
       repos: [added],
@@ -83,6 +84,7 @@ describe("AddRepoCommandHandler", () => {
       id: repoId,
       root: ROOT,
       name: "platform",
+      startRef: null,
     });
     await expect(bed.commands.execute(new AddRepoCommand())).resolves.toEqual(
       first,

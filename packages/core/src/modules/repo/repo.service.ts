@@ -24,57 +24,50 @@ import {
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
-import { RepoGoneException } from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import {
+  BranchGoneException,
+  RepoGoneException,
+} from "@repo/core/modules/repo/domain/repo/repo.exceptions";
+import type {
+  RepoView,
+  RepoIdentity,
+  RepoBase,
+  RepoBranch,
+  RepoStartInput,
+  StartRefAsk,
+  RepoBaseFilesInput,
+  RepoForkInput,
+  RepoWorktreeInput,
+  RepoFork,
+} from "@repo/core/modules/repo/domain/repo/repo.types";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
+import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
-export interface RepoView {
-  id: string;
-  root: string;
-  name: string;
-}
-
-export interface RepoIdentity {
-  remote: string | null;
-  name: string;
-}
-
-export interface RepoBase {
-  ref: string;
-  commit: string;
-  refFile: string;
-}
-
-export interface RepoBaseFilesInput {
-  root: string;
-  commit: string;
-  folder: string;
-  keep: (path: string) => boolean;
-  maxBytes: number;
-}
+export type {
+  RepoView,
+  RepoIdentity,
+  RepoBase,
+  RepoBranch,
+  RepoStartInput,
+  StartRefAsk,
+  RepoBaseFilesInput,
+  RepoForkInput,
+  RepoWorktreeInput,
+  RepoFork,
+} from "@repo/core/modules/repo/domain/repo/repo.types";
 
 export type RepoBaseFile = GitTreeFile;
 
-export interface RepoForkInput {
-  root: string;
-  base: Pick<RepoBase, "commit">;
-}
+export type RepoCommitFile = GitTreeBlob;
 
-export interface RepoWorktreeInput {
-  root: string;
-  worktree: string;
-}
-
-export interface RepoFork {
-  head: string | null;
-  fork: string | null;
-}
+const ORIGIN_BRANCHES = "refs/remotes/origin/";
 
 const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
 export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
 
-function viewOf({ id, root, name }: RepoAggregate): RepoView {
-  return { id, root, name };
+function viewOf({ id, root, name, startRef }: RepoAggregate): RepoView {
+  return { id, root, name, startRef };
 }
 
 @Injectable()
@@ -86,6 +79,7 @@ export class RepoService implements OnApplicationBootstrap {
     @Inject(REPO_REPOSITORY) private readonly repos: RepoRepositoryPort,
     private readonly git: GitService,
     private readonly remotes: RepoRemoteDomainService,
+    private readonly worktrees: WorktreeService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
     logging: LoggingService,
@@ -105,6 +99,109 @@ export class RepoService implements OnApplicationBootstrap {
       : { ref: found.name, commit: found.commit, refFile: found.refFile };
   }
 
+  public async isBaseMissing({
+    root,
+  }: Pick<RepoView, "root">): Promise<boolean> {
+    const missing = await this.unlessGitFails(
+      "whether a repo has a base ref could not be told",
+      async () =>
+        (await this.git.baseRef(root)) === null &&
+        (await this.git.branchRefs(root)).some(({ ref }) =>
+          ref.startsWith(ORIGIN_BRANCHES),
+        ),
+    );
+    return missing ?? false;
+  }
+
+  public async startAt({
+    root,
+    ref,
+  }: RepoStartInput): Promise<RepoBase | null> {
+    if (ref === null) {
+      return this.base({ root });
+    }
+    const found = await this.git.refAt(root, ref);
+    if (found === null) {
+      throw new BranchGoneException("the branch to start from is gone", {
+        metadata: { ref },
+      });
+    }
+    return { ref: found.name, commit: found.commit, refFile: found.refFile };
+  }
+
+  public async startNameOf({
+    root,
+    ref,
+  }: RepoStartInput): Promise<string | null> {
+    const chosen =
+      ref === null
+        ? null
+        : await this.unlessGitFails(
+            "the branch to start from could not be read",
+            () => this.git.refAt(root, ref),
+          );
+    return (
+      chosen?.name ??
+      (await this.base({ root }))?.ref ??
+      this.currentBranch({ root })
+    );
+  }
+
+  public async startRefOf(
+    { root }: Pick<RepoView, "root">,
+    { startRef, taskId }: StartRefAsk,
+  ): Promise<string | null> {
+    if (taskId === null) {
+      return startRef;
+    }
+    const { startRef: started } = await this.worktrees.startOf(taskId);
+    const found = started === null ? null : await this.git.refAt(root, started);
+    return found === null ? null : started;
+  }
+
+  public async isUncommittedOffered({
+    root,
+    ref,
+  }: RepoStartInput): Promise<boolean> {
+    if (ref === null) {
+      return true;
+    }
+    const [base, current] = await Promise.all([
+      this.base({ root }),
+      this.currentBranch({ root }),
+    ]);
+    return (
+      ref === `refs/remotes/${base?.ref ?? ""}` ||
+      ref === `refs/heads/${current ?? ""}`
+    );
+  }
+
+  public async branches({
+    root,
+  }: Pick<RepoView, "root">): Promise<RepoBranch[]> {
+    const [listed, base, current] = await Promise.all([
+      this.git.branchRefs(root),
+      this.git.baseRef(root),
+      this.git.currentBranch(root),
+    ]);
+    const branches = listed.map((branch): RepoBranch => {
+      const checkedOut = branch.place === "local" && branch.name === current;
+      return {
+        ...branch,
+        checkedOut,
+        isDefault:
+          base === null
+            ? checkedOut
+            : branch.place === "remote" && branch.name === base.name,
+      };
+    });
+    return branches.toSorted(
+      (left, right) =>
+        Number(left.place === "local") - Number(right.place === "local") ||
+        Number(right.isDefault) - Number(left.isDefault),
+    );
+  }
+
   public async forkOf({ root, base }: RepoForkInput): Promise<RepoFork> {
     const head = await this.headOf(root);
     return {
@@ -119,14 +216,28 @@ export class RepoService implements OnApplicationBootstrap {
   public async startOf({
     root,
     worktree,
+    startRef,
   }: RepoWorktreeInput): Promise<string | null> {
     const [from, to] = await Promise.all([
       this.headOf(worktree),
-      this.base({ root }).then((base) => base?.commit ?? this.headOf(root)),
+      this.startAt({ root, ref: startRef }).then(
+        (start) => start?.commit ?? this.headOf(root),
+      ),
     ]);
     return from === null || to === null
       ? null
       : this.mergeBase({ root, from, to });
+  }
+
+  public async isBehind({ root, from, to }: GitCommitsInput): Promise<boolean> {
+    return from !== to && (await this.mergeBase({ root, from, to })) === from;
+  }
+
+  public headOf(root: string): Promise<string | null> {
+    return this.unlessGitFails(
+      "the commit a checkout is on could not be read",
+      () => this.git.head(root),
+    );
   }
 
   public async remoteRefsFolder({
@@ -206,7 +317,7 @@ export class RepoService implements OnApplicationBootstrap {
 
   public async baseFile(
     input: GitCommitFileInput,
-  ): Promise<GitTreeBlob | null> {
+  ): Promise<RepoCommitFile | null> {
     const read = await this.unlessGitFails(
       "a file of a repo's base ref could not be read",
       async () => ({ blob: await this.git.treeFile(input) }),
@@ -330,13 +441,6 @@ export class RepoService implements OnApplicationBootstrap {
       this.currentBranch({ root }),
     ]);
     return head === null && branch !== null;
-  }
-
-  private headOf(root: string): Promise<string | null> {
-    return this.unlessGitFails(
-      "the commit a checkout is on could not be read",
-      () => this.git.head(root),
-    );
   }
 
   private mergeBase(input: GitCommitsInput): Promise<string | null> {

@@ -55,6 +55,7 @@ describe("SuggestRunService", () => {
   ): Promise<SuggestAnswer | null> {
     return bed.commands.execute(
       new SuggestFlowInputCommand({
+        startRef: null,
         repoId: bed.repoId,
         flow: "ship",
         input,
@@ -75,6 +76,7 @@ describe("SuggestRunService", () => {
       },
       inputs: null,
       from: "base",
+      startRef: null,
       taskId: null,
     } as const;
     const flows = bed.module.get(FlowService);

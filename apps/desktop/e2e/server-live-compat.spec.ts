@@ -24,6 +24,7 @@ import {
   openApp,
   openOrganization,
   openOrganizationFromFoot,
+  organizationCard,
   reopenApp,
   sidebar,
 } from "./server-screen.js";
@@ -76,7 +77,7 @@ async function connectedToTheFront(
   const page = await openApp(app, "light");
   await openOrganization(app, page);
   await connectTo(page, server, OWNER);
-  await expect(page.getByLabel("Organization", { exact: true })).toBeVisible();
+  await expect(organizationCard(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(LEFT_SETTINGS);
   return page;

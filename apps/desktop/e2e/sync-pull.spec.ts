@@ -22,6 +22,7 @@ import {
   comeToTheFront,
   openApp,
   openOrganization,
+  organizationCard,
   sidebar,
 } from "./server-screen.js";
 import { openSessionView } from "./session-screen.js";
@@ -108,9 +109,7 @@ test("a rename and a reply pushed by another Mac of the same member reach the sc
       const page = await openApp(app, "light");
       await openOrganization(app, page);
       await connectTo(page, server, OWNER);
-      await expect(
-        page.getByLabel("Organization", { exact: true }),
-      ).toBeVisible();
+      await expect(organizationCard(page)).toBeVisible();
       await leaveSettings(page);
       await expect(syncStatus(page)).toHaveText("Synced");
       const created = await createTask(app, page, TITLE);

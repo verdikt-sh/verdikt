@@ -466,7 +466,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
   },
   "go-to-task": async (scene) => {
     const { app, page } = scene;
-    await page.goto(`${APP_URL}settings/about`);
+    await page.goto(`${APP_URL}settings/general`);
     await sendKeys(app, shortcut("go-to-task", 0));
     await expect(page).toHaveURL(taskViewOf(scene));
   },
@@ -483,7 +483,7 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
     await expect(flowOption(page, "No flow")).toBeVisible();
   },
   confirm: async ({ app, page }) => {
-    await page.goto(`${APP_URL}settings/editor`);
+    await page.goto(`${APP_URL}settings/open-in`);
     await page.getByRole("button", { name: "Add a custom command" }).click();
     await page.getByLabel("Name", { exact: true }).fill("Lazygit");
     await page.getByLabel("Command", { exact: true }).fill("lazygit -p {path}");

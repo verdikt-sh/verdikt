@@ -94,8 +94,11 @@ describe("DeleteFlowCommand", () => {
   }
 
   async function deletable(id: string): Promise<boolean | undefined> {
-    return (await bed.queries.execute(new GetFlowQuery({ id, from: "base" })))
-      ?.deletable;
+    return (
+      await bed.queries.execute(
+        new GetFlowQuery({ startRef: null, taskId: null, id, from: "base" }),
+      )
+    )?.deletable;
   }
 
   it("deletes the file of a flow no commit holds, with the scripts only it runs", async () => {
@@ -185,7 +188,14 @@ describe("DeleteFlowCommand", () => {
       .subscribe((event) => events.push(event));
 
     await expect(
-      bed.queries.execute(new GetFlowQuery({ id: task.flowId, from: "base" })),
+      bed.queries.execute(
+        new GetFlowQuery({
+          startRef: null,
+          taskId: null,
+          id: task.flowId,
+          from: "base",
+        }),
+      ),
     ).resolves.toMatchObject({ deletable: true });
     await deleted(task.flowId);
     following.unsubscribe();

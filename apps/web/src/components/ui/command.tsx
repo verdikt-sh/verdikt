@@ -145,7 +145,7 @@ function CommandGroup({
 }
 
 const commandItemVariants = cva(
-  "relative flex h-8 cursor-default items-center gap-2.5 rounded-lg px-2 text-[13px] outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:text-muted-foreground data-selected:bg-muted data-selected:text-foreground data-selected:**:data-[slot=kbd]:bg-foreground/10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[15px]",
+  "relative flex h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:text-muted-foreground data-selected:bg-muted data-selected:text-foreground data-selected:**:data-[slot=kbd]:bg-foreground/10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[15px]",
   {
     variants: {
       faded: {

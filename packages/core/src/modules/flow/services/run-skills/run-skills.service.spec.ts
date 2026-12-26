@@ -4,8 +4,13 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
+import {
+  FLOW_DB,
+  type FlowDb,
+} from "@repo/core/modules/flow/database/flow.tables";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { GetFlowRunQuery } from "@repo/core/modules/flow/queries/get-flow-run/get-flow-run.query";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
@@ -19,7 +24,9 @@ import {
   type FakeTree,
   FLOW_BED_ROOT,
   type FlowBed,
+  taskTitles,
 } from "@repo/core/test-utils/flow-testing";
+import { keepPlugin } from "@repo/core/test-utils/skill-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +46,17 @@ const CHOICES = {
   permissionMode: "ask",
   fastMode: false,
 } as const;
+
+function withoutVersions(snapshot: string): string {
+  return snapshot.replaceAll(
+    /"skillVersions":\[[^\]]*\]/gu,
+    '"skillVersions":[]',
+  );
+}
+
+function gone(skill: string): string {
+  return `There is no skill /${skill} to run here: pick another one.`;
+}
 
 describe("the skills a flow run freezes", () => {
   let bed: FlowBed;
@@ -64,19 +82,58 @@ describe("the skills a flow run freezes", () => {
 
   async function launched(
     prompt = "/pair the login",
-    from: "base" | "local" = "base",
+    {
+      from = "base",
+      inputs = null,
+    }: {
+      from?: "base" | "local";
+      inputs?: Record<string, string> | null;
+    } = {},
   ): Promise<void> {
     await createFlowTask(bed, {
+      startRef: null,
       id: TASK_ID,
       orgId: null,
       prompt,
       from,
-      inputs: null,
+      inputs,
       session: firstSessionOf(TASK_ID, { model: "opus", effort: "high" }),
     });
     await vi.waitFor(async () => {
       await expect(runOf(SESSION_ID)).resolves.not.toBeNull();
     });
+  }
+
+  async function picks(
+    skill: string,
+    prompt = "/pick",
+  ): Promise<string | null> {
+    const { refused } = await bed.queries.execute(
+      new PrepareFlowQuery({
+        startRef: null,
+        repoId: bed.repoId,
+        prompt,
+        choices: CHOICES,
+        inputs: { skill },
+        from: "base",
+        taskId: null,
+      }),
+    );
+    return refused;
+  }
+
+  async function againReasons(runId: string): Promise<string[]> {
+    const view = await bed.queries.execute(
+      new GetRunAgainQuery({ runId, from: null }),
+    );
+    return view.rows.map(({ reason }) => reason);
+  }
+
+  async function endedRun(): Promise<string> {
+    const runId = (await runOf(SESSION_ID))?.id ?? "";
+    await secondStep();
+    await bed.commands.execute(new StopRunCommand({ runId }));
+    return runId;
   }
 
   function runOf(sessionId: string): Promise<FlowRunAggregate | null> {
@@ -85,20 +142,49 @@ describe("the skills a flow run freezes", () => {
       .bySessionId(sessionId);
   }
 
-  async function startOf(
-    sessionId: string,
-  ): Promise<{ prompt: string; skill: string | null; folder: string }> {
+  async function argsOf(sessionId: string): Promise<string[]> {
     let args: string[] = [];
     await bed.module.get(SessionService).start({ sessionId }, (start) => {
       args = start.args;
       return Promise.resolve(null);
     });
+    return args;
+  }
+
+  async function startOf(
+    sessionId: string,
+  ): Promise<{ prompt: string; skill: string | null; folder: string }> {
+    const args = await argsOf(sessionId);
     const folder = PLUGIN_DIR.exec(args.join(" "))?.groups?.folder ?? "";
     return {
       prompt: args.at(-1) ?? "",
       skill: bed.skillStore.fileIn(folder, "skills/judge/SKILL.md"),
       folder,
     };
+  }
+
+  async function launchedBefore(
+    skillVersions: (text: string) => string,
+  ): Promise<void> {
+    await launched();
+    const db = bed.module.get<symbol, FlowDb>(FLOW_DB);
+    const { flow_snapshot: snapshot } = await db
+      .selectFrom("flow_run")
+      .select("flow_snapshot")
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable("flow_run")
+      .set({
+        flow_name: "northwind:pair",
+        flow_level: "organisation",
+        flow_source: null,
+        flow_snapshot: skillVersions(
+          snapshot
+            .replaceAll('"skill":"judge"', '"skill":"northwind:judge"')
+            .replaceAll('"name":"pair"', '"name":"northwind:pair"'),
+        ),
+      })
+      .execute();
   }
 
   async function secondStep(): Promise<string> {
@@ -168,7 +254,7 @@ describe("the skills a flow run freezes", () => {
         ".claude/skills/judge/SKILL.md": "of the base",
       });
 
-      await launched("/pair the login", from);
+      await launched("/pair the login", { from });
 
       await expect(startOf(SESSION_ID)).resolves.toMatchObject({ skill });
     },
@@ -271,6 +357,141 @@ describe("the skills a flow run freezes", () => {
     await expect(reasons()).resolves.toEqual(["changed", "changed"]);
   });
 
+  describe("with a skill picked at launch", () => {
+    const PICK = [
+      "inputs:",
+      "  skill: { type: skill, required: true }",
+      "steps:",
+      "  - skill: ${{ inputs.skill }}",
+      "    id: work",
+      "    args: Go with ${{ inputs.skill }}.",
+      "",
+    ].join("\n");
+    const TWICE = `${PICK}  - skill: \${{ inputs.skill }}\n    id: again\n`;
+    const GO = "/verdikt-flow:judge Go with judge.";
+
+    beforeEach(() => {
+      bed.flowDisk.put(FLOWS, [
+        { name: "pick", text: PICK },
+        { name: "twice", text: TWICE },
+        {
+          name: "both",
+          text: `${PICK}  - skill: judge\n`,
+        },
+        {
+          name: "items",
+          text: `${PICK}  - skill: other\n    foreach:\n      - { label: one, skill: judge }\n`,
+        },
+      ]);
+      skillIs(PERSONAL_SKILLS, "personal");
+    });
+
+    it.each([
+      { picked: "project/judge", level: "project", skill: "launched" },
+      { picked: "personal/judge", level: "personal", skill: "personal" },
+      { picked: "judge", level: "project", skill: "launched" },
+      { picked: "/judge", level: "project", skill: "launched" },
+    ])(
+      "runs $picked as it was at the launch, though it is edited before the step starts",
+      async ({ picked, level, skill }) => {
+        await launched("/pick", { inputs: { skill: picked } });
+        skillIs(PROJECT_SKILLS, "edited");
+        skillIs(PERSONAL_SKILLS, "edited");
+
+        await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+          prompt: GO,
+          skill,
+        });
+        const run = await runOf(SESSION_ID);
+        expect(run?.snapshot).toMatchObject({
+          inputs: [{ name: "skill", type: "skill", value: "judge" }],
+          steps: [{ id: "work", skill: "judge" }],
+          skillVersions: [{ skill: "judge", level }],
+        });
+      },
+    );
+
+    it("takes the skill typed after the flow's name", async () => {
+      await launched("/pick judge");
+
+      await expect(startOf(SESSION_ID)).resolves.toMatchObject({ prompt: GO });
+    });
+
+    it("refuses a skill that is nowhere, or not at the level picked", async () => {
+      bed.skillDisk.put(PERSONAL_SKILLS, [{ folder: "mine", text: "" }]);
+
+      await expect(picks("nowhere")).resolves.toBe(gone("nowhere"));
+      await expect(picks("project/mine")).resolves.toBe(gone("mine"));
+      await expect(picks("personal/mine")).resolves.toBeNull();
+      await expect(picks("mine")).resolves.toBeNull();
+      await expect(picks("two words")).resolves.toBe(
+        '/pick takes skill for skill, and "two words" is not one.',
+      );
+    });
+
+    it.each(["/both", "/items"])(
+      "refuses a pick whose name %s runs too, with another text",
+      async (prompt) => {
+        bed.skillDisk.put(PROJECT_SKILLS, [
+          { folder: "judge", text: "launched" },
+          { folder: "other", text: "launched" },
+        ]);
+        await expect(picks("personal/judge", prompt)).resolves.toBe(
+          "/judge is two different skills in this run, one of this repo and one of yours: pick the other one, or rename one.",
+        );
+        await expect(picks("project/judge", prompt)).resolves.toBeNull();
+      },
+    );
+
+    it.each(["project", "personal"])(
+      "runs the step again once the %s skill picked was edited, and not when the other of its name was",
+      async (level) => {
+        await launched("/twice", { inputs: { skill: `${level}/judge` } });
+        const runId = await endedRun();
+        const [own, other] =
+          level === "project"
+            ? [PROJECT_SKILLS, PERSONAL_SKILLS]
+            : [PERSONAL_SKILLS, PROJECT_SKILLS];
+        skillIs(other, "edited");
+        await expect(againReasons(runId)).resolves.toEqual([
+          "unchanged",
+          "unfinished",
+        ]);
+
+        skillIs(own, "edited");
+
+        await expect(againReasons(runId)).resolves.toEqual([
+          "changed",
+          "changed",
+        ]);
+      },
+    );
+
+    it("counts the skills edited in the checkout as local changes of the flow, which may run any of them", async () => {
+      onBase({
+        ".verdikt/flows/twice.yaml": TWICE,
+        ".claude/skills/judge/SKILL.md": "of the base",
+      });
+      await launched("/twice", { inputs: { skill: "project/judge" } });
+      await expect(startOf(SESSION_ID)).resolves.toMatchObject({
+        skill: "of the base",
+      });
+      const runId = await endedRun();
+      const viewed = async (from: "base" | "local") => {
+        const { rows } = await bed.queries.execute(
+          new GetRunAgainQuery({ runId, from }),
+        );
+        return rows.map(({ reason }) => reason);
+      };
+
+      await expect(viewed("base")).resolves.toEqual([
+        "unchanged",
+        "unfinished",
+      ]);
+      await expect(viewed("local")).resolves.toEqual(["changed", "changed"]);
+    });
+  });
+
   it("refuses a launch whose skill it cannot keep, saying why", async () => {
     vi.spyOn(bed.module.get(SkillService), "frozen").mockResolvedValue({
       skills: [],
@@ -279,6 +500,7 @@ describe("the skills a flow run freezes", () => {
 
     const check = await bed.queries.execute(
       new PrepareFlowQuery({
+        startRef: null,
         repoId: bed.repoId,
         prompt: "/pair the login",
         choices: CHOICES,
@@ -312,6 +534,7 @@ describe("the skills a flow run freezes", () => {
       });
 
     const launch = await bed.module.get(FlowService).expand({
+      startRef: null,
       repoId: bed.repoId,
       prompt: "/try",
       choices: CHOICES,
@@ -323,5 +546,89 @@ describe("the skills a flow run freezes", () => {
     expect(frozen.mock.lastCall?.[0].names).toContain("huge");
     expect(launch?.refused).toBeNull();
     expect(launch?.flow.skills).toEqual(["judge"]);
+  });
+
+  describe("a run an earlier Verdikt launched with an organisation skill", () => {
+    const CLONE =
+      "/data/organisation-plugins/0193f5a0-7c1e-7a00-8000-000000000001/northwind/agent-skills";
+
+    function keptOnDisk(): void {
+      keepPlugin(bed.module, { namespace: "northwind", folder: CLONE });
+      skillIs(`${CLONE}/skills`, "of the organisation");
+    }
+
+    it("goes on with the version the run froze, with nothing of the plugin left on the device", async () => {
+      await launchedBefore((snapshot) => snapshot);
+
+      const next = await secondStep();
+
+      expect((await runOf(SESSION_ID))?.stepAt(1)?.status).toBe("running");
+      const args = await argsOf(next);
+      const folder = PLUGIN_DIR.exec(args.join(" "))?.groups?.folder ?? "";
+      expect(
+        bed.skillStore.fileIn(folder, "skills/northwind__judge/SKILL.md"),
+      ).toBe("launched");
+    });
+
+    it("goes on from the copy of the plugin left on the device when the run froze no skill, and no other session gets it", async () => {
+      await launchedBefore(withoutVersions);
+      keptOnDisk();
+
+      const next = await secondStep();
+
+      const args = await argsOf(next);
+      expect(args.join(" ")).toContain(`--plugin-dir ${CLONE}`);
+      expect(args.at(-1)).toMatch(/^\/northwind:judge/u);
+      await bed.commands.execute(
+        new StopRunCommand({ runId: (await runOf(SESSION_ID))?.id ?? "" }),
+      );
+      await addFlowSession(bed, {
+        ...CHOICES,
+        id: ADDED_ID,
+        taskId: TASK_ID,
+        prompt: "/pair the logout",
+      });
+      expect((await argsOf(ADDED_ID)).join(" ")).not.toContain(CLONE);
+    });
+
+    it("still shows its run under the organisation flow's name, which Run again no longer finds", async () => {
+      await launchedBefore((snapshot) => snapshot);
+      const run = await runOf(SESSION_ID);
+
+      await expect(
+        bed.queries.execute(new GetFlowRunQuery({ sessionId: SESSION_ID })),
+      ).resolves.toMatchObject({ flowName: "northwind:pair" });
+      await expect(
+        bed.module.get(FlowService).stepOf(SESSION_ID, 0),
+      ).resolves.toMatchObject({
+        flow: "northwind:pair",
+        level: "organisation",
+        skill: "northwind:judge",
+      });
+      await bed.commands.execute(new StopRunCommand({ runId: run?.id ?? "" }));
+      await expect(
+        bed.queries.execute(
+          new GetRunAgainQuery({ runId: run?.id ?? "", from: null }),
+        ),
+      ).resolves.toMatchObject({ level: "organisation", flowGone: true });
+      await expect(taskTitles(bed)).resolves.toHaveLength(1);
+    });
+
+    it("says why the step cannot go on when neither is left, and starts it on Retry once it is back", async () => {
+      await launchedBefore(withoutVersions);
+
+      await secondStep();
+
+      const run = await runOf(SESSION_ID);
+      expect(run?.stepAt(1)).toMatchObject({
+        status: "failed",
+        failure:
+          "This step calls /northwind:judge, a skill this device no longer has. Start the flow again with a skill of the repo or your own.",
+      });
+      keptOnDisk();
+      await expect(
+        bed.module.get(FlowService).rerunStep({ runId: run?.id ?? "", seq: 1 }),
+      ).resolves.toMatchObject({ kind: "session" });
+    });
   });
 });

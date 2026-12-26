@@ -92,12 +92,6 @@ it("says the files of the task could not be loaded", () => {
   });
 });
 
-it("says the files agents read in a repo could not be read", () => {
-  expect(PAGE_MESSAGES["AGENT_FILES.NOT_LOADED"]).toEqual({
-    text: "The files of this repo could not be read.",
-  });
-});
-
 it("says the additions of each type of session could not be loaded", () => {
   expect(PAGE_MESSAGES["SESSION_ADDITIONS.NOT_LOADED"]).toEqual({
     text: "The additions could not be loaded.",

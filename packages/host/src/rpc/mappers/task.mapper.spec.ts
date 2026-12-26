@@ -233,6 +233,7 @@ it("passes the first session's choices into the command, and its sessions out wi
     inputs: { goal: "Fix the login" },
     repoId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
     from: "base",
+    startRef: "refs/remotes/origin/next",
     session: {
       id: "0190a3c2-7b1e-7c00-9000-000000000001",
       model: "sonnet",
@@ -244,6 +245,9 @@ it("passes the first session's choices into the command, and its sessions out wi
   Reflect.set(input.session, "smuggled", true);
 
   expect(toCreateTaskCommand(input).props.orgId).toBe(input.orgId);
+  expect(toCreateTaskCommand(input).props.startRef).toBe(
+    "refs/remotes/origin/next",
+  );
   expect(toCreateTaskCommand(input).props.inputs).toStrictEqual({
     goal: "Fix the login",
   });

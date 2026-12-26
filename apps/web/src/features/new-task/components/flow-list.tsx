@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquare, Plus, SearchIcon, Workflow } from "lucide-react";
 import { useId, useRef } from "react";
 
+import { BaseRefMissing } from "~/components/base-ref-missing";
 import { ErrorLine } from "~/components/error-line";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { Button } from "~/components/ui/button";
@@ -23,6 +24,7 @@ import {
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import type { FlowPick } from "~/features/new-task/hooks/use-flow-pick";
 import { usePickKeys } from "~/features/new-task/hooks/use-pick-keys";
+import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { stepCountOf } from "~/lib/flow-node";
 import { MESSAGES } from "~/lib/messages";
 import { NO_FLOW, NO_FLOW_NAME, NO_FLOW_SUMMARY } from "~/lib/new-task-search";
@@ -45,35 +47,40 @@ function FlowOption({
       icon={<Workflow aria-hidden="true" />}
       onClick={onPick}
     >
-      <span className="flex min-w-0 items-center gap-2">
+      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
         <span
           title={flow.token}
-          className="min-w-0 truncate font-mono text-item"
+          className="col-span-2 truncate font-mono text-item @xl/launch:col-span-1"
         >
           {flow.token}
         </span>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-detail-muted">
+        <span className="col-start-2 row-start-2 flex items-center gap-1.5 text-detail-muted @xl/launch:row-start-1">
           <FlowVersionBadge flow={flow} />
           <span className="hidden @xl/launch:inline">
             {stepCountOf(flow.stepCount)}
           </span>
         </span>
+        {flow.description !== null && (
+          <span className="col-start-1 row-start-2 truncate text-note-muted @xl/launch:col-span-2">
+            {flow.description}
+          </span>
+        )}
       </span>
-      {flow.description !== null && (
-        <span className="truncate text-note-muted">{flow.description}</span>
-      )}
     </PickListOption>
   );
 }
 
 function ListNotes({ list: { read, rows } }: { list: FlowPick }) {
+  const { from, chosen } = read;
+  const gone =
+    from === "repository" ? branchGoneOf(chosen.repo, chosen.flows) : null;
   return (
     <>
       {read.failed && (
         <div className="px-3 py-2">
           <ErrorLine
             id="flows-error"
-            text={MESSAGES["FLOWS.NOT_LOADED"].text}
+            text={gone ?? MESSAGES["FLOWS.NOT_LOADED"].text}
           />
         </div>
       )}
@@ -125,10 +132,10 @@ export function FlowList({ list }: { list: FlowPick }) {
       }
       footer={
         <>
-          <div className="-ml-2 min-w-0">
+          <div className="-mr-3 -ml-2.5 min-w-0">
             <FlowsFromMenu read={read} filter={filter} />
           </div>
-          <Button variant="ghost-muted" size="sm" className="-mr-2" asChild>
+          <Button variant="ghost-muted" size="sm" className="-mr-2.5" asChild>
             <Link to="/flows/new">
               <Plus aria-hidden="true" />
               <span className="sr-only @2xl/launch:not-sr-only">New flow</span>
@@ -137,6 +144,13 @@ export function FlowList({ list }: { list: FlowPick }) {
         </>
       }
     >
+      {read.baseRefMissing && (
+        <div className="p-2 pb-0">
+          <BaseRefMissing>
+            {MESSAGES["FLOWS.PICK_START_BRANCH"].text}
+          </BaseRefMissing>
+        </div>
+      )}
       <PickList
         id={listId}
         aria-label="Flows"

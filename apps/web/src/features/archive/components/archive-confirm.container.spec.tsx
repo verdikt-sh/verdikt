@@ -149,7 +149,13 @@ function ask(task: Task): void {
 beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.documents.mockResolvedValue({
-    documents: [{ path: "a.md" }, { path: "b.md" }, { path: "c.md" }],
+    documents: [
+      { name: "a.md", path: "a.md" },
+      { name: "b.md", path: "b.md" },
+      { name: "variants/careful/b.md", path: "variants/careful/b.md" },
+      { name: "c.md", path: "c.md" },
+    ],
+    variantDocuments: [],
   });
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.archiveSettled.mockResolvedValue({ outcome: "done" });
@@ -191,7 +197,7 @@ it("opens at once from the cache, then counts the documents and the uncommitted 
   expect(dialog).toHaveTextContent("Runs teardown, keeps a copy");
 });
 
-it("warns of the runs of the task that are not over, and not of those that are", async () => {
+it("names the runs of the task that are not over, and not those that are", async () => {
   host.uncommitted.mockResolvedValue({
     uncommitted: { kind: "none" },
     teardown: false,
@@ -200,27 +206,23 @@ it("warns of the runs of the task that are not over, and not of those that are",
     runs: [
       { status: "success", flowName: "plan", steps: [] },
       { status: "waiting", flowName: "ship", steps: [] },
-      {
-        status: "running",
-        flowName: "compare",
-        steps: [{ lane: { worktree: "try-careful", port: null }, sub: null }],
-      },
+      { status: "running", flowName: "compare", steps: [] },
     ],
   });
   await mount();
 
   ask(TASK);
 
-  expect(
-    await screen.findByText(
-      "The flows ship, compare are not finished: they will be stopped, with their sessions. The lane worktrees are deleted, with their uncommitted work.",
-    ),
-  ).toBeInTheDocument();
+  await waitFor(() => {
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "The flows ship, compare are not finished: what they run is stopped. Restore the task to go on with them.",
+    );
+  });
   expect(screen.getByRole("dialog")).not.toHaveTextContent("plan");
   expect(host.taskRuns).toHaveBeenCalledWith({ taskIds: [TASK.id] });
 });
 
-it("warns that a flow would be stopped until the runs of the task are read, and when they cannot be", async () => {
+it("says that a flow would be stopped until the runs of the task are read, and when they cannot be", async () => {
   const runs = Promise.withResolvers<unknown>();
   host.uncommitted.mockResolvedValue({
     uncommitted: { kind: "none" },
@@ -232,11 +234,11 @@ it("warns that a flow would be stopped until the runs of the task are read, and 
   ask(TASK);
 
   const text =
-    "A flow that is not finished will be stopped, with its sessions.";
-  expect(await screen.findByText(text)).toBeInTheDocument();
+    "What a flow still runs is stopped. Restore the task to go on with it.";
+  expect(await screen.findByRole("dialog")).toHaveTextContent(text);
   runs.reject(new Error("the host is gone"));
   await act(() => Promise.resolve());
-  expect(screen.getByText(text)).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toHaveTextContent(text);
 });
 
 it("archives the task and closes on Archive", async () => {

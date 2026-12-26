@@ -1,11 +1,18 @@
 import type { Notification, NotificationKind } from "@repo/sdk/notification";
-import { X } from "lucide-react";
+import {
+  CircleCheck,
+  CircleX,
+  Database,
+  type LucideIcon,
+  MessageSquare,
+  Shield,
+  X,
+} from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { useCountdown } from "~/features/notifications/hooks/use-countdown";
 import { cn } from "~/lib/cn";
-import { NOTIFICATION_KIND_ICONS } from "~/lib/notification-kind";
 
 export const BANNER_DURATION_MS = 5000;
 
@@ -15,6 +22,17 @@ const ACTION_LABELS: Record<NotificationKind, string> = {
   "step-failed": "Review",
   comment: "Open thread",
   storage: "Open Storage",
+};
+
+const KIND_ICONS: Record<
+  NotificationKind,
+  { glyph: LucideIcon; className: string }
+> = {
+  "reply-finished": { glyph: CircleCheck, className: "text-success" },
+  "needs-you": { glyph: Shield, className: "text-warning" },
+  "step-failed": { glyph: CircleX, className: "text-destructive" },
+  comment: { glyph: MessageSquare, className: "text-info" },
+  storage: { glyph: Database, className: "text-warning" },
 };
 
 export type BannerPlace = { y: number; scale: number; layer: number };
@@ -41,7 +59,7 @@ export function NotificationBanner({
   onDismiss,
 }: NotificationBannerProps) {
   useCountdown({ running, durationMs: BANNER_DURATION_MS, onEnd: onDismiss });
-  const icon = NOTIFICATION_KIND_ICONS[notification.kind];
+  const icon = KIND_ICONS[notification.kind];
   const Glyph = icon.glyph;
   const closeOnEscape = (event: React.KeyboardEvent): void => {
     if (event.key !== "Escape") return;

@@ -98,7 +98,9 @@ export function subRowKeysOf(taskId: string, sub: SubFlowRun): string[] {
   return sub.steps.map((step) => targetRowKey({ taskId, ...sub }, step));
 }
 
-export function rowKeysOf(run: TaskRun): string[] {
+export function rowKeysOf(
+  run: Pick<TaskRun, "taskId" | "runId" | "steps">,
+): string[] {
   return run.steps.flatMap((step) => [
     targetRowKey(run, step),
     ...(step.sub === null ? [] : subRowKeysOf(run.taskId, step.sub)),

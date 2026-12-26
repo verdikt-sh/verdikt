@@ -6,6 +6,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
@@ -25,8 +26,9 @@ async function renderNav(
   newTaskDisabledReason: string | null,
   {
     showBoard = false,
+    insights = null,
     path = "/",
-  }: { showBoard?: boolean; path?: string } = {},
+  }: Partial<ComponentProps<typeof SidebarNav>> & { path?: string } = {},
 ) {
   const rootRoute = createRootRoute({
     component: () => (
@@ -34,6 +36,7 @@ async function renderNav(
         <SidebarNav
           newTaskDisabledReason={newTaskDisabledReason}
           showBoard={showBoard}
+          insights={insights}
         />
       </TooltipProvider>
     ),
@@ -49,6 +52,7 @@ async function renderNav(
       }),
       createRoute({ getParentRoute: () => rootRoute, path: "/archived" }),
       createRoute({ getParentRoute: () => rootRoute, path: "/flows" }),
+      createRoute({ getParentRoute: () => rootRoute, path: "/insights" }),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/flows/$flowId",
@@ -187,5 +191,50 @@ it("keeps Flows marked as the current page on one flow", async () => {
   expect(screen.getByRole("link", { name: "Flows" })).toHaveAttribute(
     "aria-current",
     "page",
+  );
+});
+
+it("leads to Insights, last, still marked as the current page with a filter", async () => {
+  const { pathname } = await renderNav(null, {
+    showBoard: true,
+    insights: { runningOut: false },
+    path: "/insights?period=7d",
+  });
+
+  expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
+    /^New taskBoardArchivedFlowsInsights$/u,
+  );
+  const insights = screen.getByRole("link", { name: "Insights" });
+  expect(insights).toHaveAttribute("aria-current", "page");
+  fireEvent.click(screen.getByRole("link", { name: "Flows" }));
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/flows");
+  });
+  fireEvent.click(insights);
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/insights");
+  });
+});
+
+it("has no Insights row where the user cannot read them", async () => {
+  await renderNav(null, { showBoard: true });
+
+  expect(
+    screen.queryByRole("link", { name: /Insights/u }),
+  ).not.toBeInTheDocument();
+});
+
+it("warns on Insights when the organisation runs out of storage, and says why in its tooltip", async () => {
+  await renderNav(null, { insights: { runningOut: true } });
+  const insights = screen.getByRole("link", { name: /^Insights/u });
+
+  expect(insights).toContainElement(
+    screen.getByRole("img", { name: "Running out of storage" }),
+  );
+  act(() => {
+    insights.focus();
+  });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    /^Running out of storage$/u,
   );
 });

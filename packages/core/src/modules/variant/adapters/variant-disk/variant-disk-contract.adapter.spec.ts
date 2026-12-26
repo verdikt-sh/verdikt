@@ -1,7 +1,9 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
+  readlink,
   realpath,
   rm,
   stat as statPath,
@@ -242,18 +244,34 @@ describe.each([
     expect(await disk.read(join(root, "careful/files/src/a.ts"))).toBe("a\n");
   });
 
-  it("lists the files right inside a folder, not its folders, and nothing for a missing one", async () => {
+  it("lists every file under a folder, those of the folders left out aside, and nothing for a missing one", async () => {
     const root = await boot({
       "careful/plan.md": "p\n",
-      "careful/notes.txt": "n\n",
+      "careful/charts/deep/a.html": "a\n",
       "careful/files/src/a.ts": "a\n",
+      "careful/charts/files/b.html": "b\n",
     });
 
-    expect(await disk.port.files(join(root, "careful"))).toEqual([
-      "notes.txt",
+    expect(await disk.port.files(join(root, "careful"), ["files"])).toEqual([
+      "charts/deep/a.html",
+      "charts/files/b.html",
       "plan.md",
     ]);
     expect(await disk.port.files(join(root, "nowhere"))).toEqual([]);
+  });
+
+  it("lists the folders right inside a folder, and nothing for a missing one", async () => {
+    const root = await boot({
+      "try/terse/plan.md": "p\n",
+      "try/careful/files/a.ts": "a\n",
+      "try/notes.txt": "n\n",
+    });
+
+    expect(await disk.port.folders(join(root, "try"))).toEqual([
+      "careful",
+      "terse",
+    ]);
+    expect(await disk.port.folders(join(root, "nowhere"))).toEqual([]);
   });
 
   it("removes a folder with all it holds, and keeps git out of a folder", async () => {
@@ -336,6 +354,87 @@ describe("NodeVariantDiskAdapter replacing a folder", () => {
     ).resolves.toBe(true);
 
     expect(await disk.read(target)).toBe("start\n");
+  });
+});
+
+describe("NodeVariantDiskAdapter copying a file", () => {
+  let disk: Disk;
+
+  beforeEach(async () => {
+    disk = await realDisk();
+  });
+
+  afterEach(async () => {
+    await disk.close();
+  });
+
+  it("copies a file whose name is as long as a name may be, over the one there, and leaves nothing beside it", async () => {
+    const name = `${"r".repeat(252)}.md`;
+    await disk.write(join(disk.root, "from", name), "new\n");
+    await disk.write(join(disk.root, "to", name), "old\n");
+
+    await expect(
+      disk.port.copyFile({
+        from: join(disk.root, "from", name),
+        to: join(disk.root, "to", name),
+      }),
+    ).resolves.toBe(true);
+
+    expect(await disk.read(join(disk.root, "to", name))).toBe("new\n");
+    expect(await readdir(join(disk.root, "to"))).toEqual([name]);
+  });
+
+  it("leaves nothing behind when the file cannot be copied", async () => {
+    await mkdir(join(disk.root, "to"));
+
+    await expect(
+      disk.port.copyFile({
+        from: join(disk.root, "missing.md"),
+        to: join(disk.root, "to/missing.md"),
+      }),
+    ).resolves.toBe(false);
+
+    expect(await readdir(join(disk.root, "to"))).toEqual([]);
+  });
+
+  it("lists and copies a link as a link, and tells two links apart by where they lead", async () => {
+    await disk.write(join(disk.root, "from/plan.md"), "p\n");
+    await symlink("plan.md", join(disk.root, "from/latest.md"));
+    await symlink("nowhere.md", join(disk.root, "from/broken.md"));
+    const link = join(disk.root, "to/broken.md");
+
+    await disk.port.copyFile({
+      from: join(disk.root, "from/broken.md"),
+      to: link,
+    });
+
+    expect(await disk.port.files(join(disk.root, "from"))).toEqual([
+      "broken.md",
+      "latest.md",
+      "plan.md",
+    ]);
+    expect(await readlink(link)).toBe("nowhere.md");
+    expect(await disk.port.exists(link)).toBe(true);
+    await expect(
+      disk.port.sameFile({ from: join(disk.root, "from/broken.md"), to: link }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.sameFile({ from: join(disk.root, "from/latest.md"), to: link }),
+    ).resolves.toBe(false);
+  });
+
+  it("copies the links of a folder as they are, so the copy tells no change", async () => {
+    await disk.write(join(disk.root, "from/plan.md"), "p\n");
+    await symlink("plan.md", join(disk.root, "from/latest.md"));
+
+    await disk.port.replace({
+      from: join(disk.root, "from"),
+      to: join(disk.root, "deep/er/to"),
+    });
+
+    expect(await readlink(join(disk.root, "deep/er/to/latest.md"))).toBe(
+      "plan.md",
+    );
   });
 });
 

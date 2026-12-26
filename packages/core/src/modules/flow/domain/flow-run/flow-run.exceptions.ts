@@ -16,3 +16,7 @@ export class FlowStepInConflictException extends ExceptionBase {
 export class FlowChildRunOverException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.FLOW_CHILD_RUN_OVER;
 }
+
+export class FlowWorktreeNotBackException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.FLOW_WORKTREE_NOT_BACK;
+}

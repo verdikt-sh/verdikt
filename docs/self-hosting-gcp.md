@@ -41,7 +41,6 @@ PROJECT=<project id> DOMAIN=verdikt.example.com ORG_NAME="Example" scripts/gcp/d
 | `DB_TIER`              | The Cloud SQL machine, `db-custom-1-3840` (one dedicated core, 3.75 GB) by default. Avoid `db-f1-micro`, which has no SLA. |
 | `TRUSTED_PROXIES`      | `2` by default: see [The members' addresses](#the-members-addresses).                                                      |
 | `INGRESS`              | `internal-and-cloud-load-balancing` by default: the service answers only through the load balancer.                        |
-| `PLUGIN_REPOSITORY`    | `VERDIKT_ORGANIZATION_PLUGIN_REPOSITORY`, as `owner/name`, when the organization has a plugin repository.                  |
 | `CONVERSATIONS_MAX_GB` | `VERDIKT_CONVERSATIONS_MAX_GB`, `20` by default.                                                                           |
 
 The first run takes about fifteen minutes, most of it for the Cloud SQL instance. It ends with the address of the load balancer:

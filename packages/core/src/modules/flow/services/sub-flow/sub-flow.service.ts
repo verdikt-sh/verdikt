@@ -253,7 +253,11 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
     await this.queue.queued(child.id, async () => {
       await this.runs.save(child);
       const head = child.currentStep();
-      if (head !== null) {
+      if (
+        head !== null &&
+        !child.isOver() &&
+        child.variantRequest()?.kind !== "starting"
+      ) {
         await this.scriptSteps.opened(child, { from: null, next: head, at });
       }
       this.notice.runChanged(child);
@@ -314,6 +318,9 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
       return;
     }
     const outputs = child.runs().lastOutputs();
+    if (child.endedPaused()) {
+      run.pause(this.clock.now());
+    }
     await this.ended(
       run,
       child.status === "success"

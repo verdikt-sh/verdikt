@@ -8,7 +8,7 @@ export function useUpdateCheckMenu(): void {
   const navigate = useNavigate();
   const { mutate } = useCheckReleasesNow();
   const receive = useEffectEvent(() => {
-    void navigate({ to: "/settings/about" });
+    void navigate({ to: "/settings/general" });
     mutate();
   });
   useEffect(

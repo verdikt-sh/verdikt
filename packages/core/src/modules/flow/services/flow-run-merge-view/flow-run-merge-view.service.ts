@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
+import { MergeChoiceVO } from "@repo/core/modules/flow/domain/flow-run/merge-choice/merge-choice.vo";
 import {
   type MergeAgentState,
   MergePhaseVO,
@@ -47,6 +48,7 @@ export class FlowRunMergeViewService {
           kind: "choose",
           id: step.id,
           question: step.question,
+          variants: step.variants,
           transition: "goes-on",
           status,
           round,
@@ -118,6 +120,7 @@ export class FlowRunMergeViewService {
           sessionId: child.sessionId,
           status: child.status,
           held: child.isHeld(),
+          chooses: MergeChoiceVO.of(child).hasNoSession(),
           review: target.kind === "review",
           paths: target.kind === "review" ? [] : [...target.paths],
           hunks: target.kind === "review" ? 0 : target.hunks,
@@ -158,7 +161,7 @@ export class FlowRunMergeViewService {
             always: policy.always,
           },
           agent:
-            agent === null
+            agent === null || agent.chooses
               ? null
               : {
                   seq: agent.seq,

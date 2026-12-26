@@ -23,9 +23,6 @@ export function toAccount(
     organization: {
       id: account.organizationId,
       name: account.organizationName,
-      ...(account.pluginRepository === null
-        ? {}
-        : { pluginRepository: account.pluginRepository }),
       documents: {
         keptKinds: [...documents.keptKinds],
         maxBytes: documents.maxBytes,

@@ -44,7 +44,8 @@ export function PageShortcuts({ takeEarly }: PageShortcutsProps) {
             return;
           }
           const landing = taskLanding(task.id, task.sessions);
-          if (!router.matchRoute(landing)) {
+          const { pathname } = router.buildLocation(landing);
+          if (router.latestLocation.pathname !== pathname) {
             void router.navigate(landing);
           }
         });

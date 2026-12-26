@@ -30,7 +30,7 @@ function LaunchRestoring({
   onCheckout: boolean;
   launchScreen: React.ReactNode;
 }) {
-  const launch = useScriptRun(taskId, "launch");
+  const launch = useScriptRun({ taskId, script: "launch" });
   const run = launch.data;
   const steps = restoreStepsOf(
     { ...restore, port: restore.port ?? run?.port ?? null },
