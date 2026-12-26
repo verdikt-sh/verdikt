@@ -10,6 +10,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { ofOneVersion } from "~/__tests__/versioned-documents";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popover";
 
@@ -51,6 +52,7 @@ function document(name: string): Document {
     excerpt: "",
     modifiedAt: READ_AT.toISOString(),
     initialPrompt: name === "task.md",
+    fingerprint: null,
   };
 }
 
@@ -63,7 +65,7 @@ function show() {
             taskId={TASK_ID}
             branch="alex/fix-the-login"
             worktreePath="/Users/someone/worktrees/fix-the-login"
-            documents={[document("plan.md"), document("task.md")]}
+            documents={ofOneVersion([document("plan.md"), document("task.md")])}
             failed={false}
             openTabs={[`${FOLDER}/plan.md`]}
             readAt={READ_AT}

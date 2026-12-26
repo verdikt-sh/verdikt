@@ -5,20 +5,19 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
-import {
-  useOpenCommentCounts,
-  useUnreadCommentsByPath,
-} from "~/api/comment.queries";
+import { useUnreadCommentsByPath } from "~/api/comment.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
+import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
+import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { WorktreeFailed } from "~/components/worktree-failed";
@@ -33,6 +32,7 @@ import {
   PickedUpActivity,
   PickedUpDocuments,
 } from "~/features/task-view/components/picked-up-task";
+import { RunList } from "~/features/task-view/components/run-list";
 import { SessionList } from "~/features/task-view/components/session-list";
 import { TaskBreadcrumb } from "~/features/task-view/components/task-breadcrumb";
 import { TaskMenu } from "~/features/task-view/components/task-menu";
@@ -109,9 +109,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   ).data;
   const unreadComments = useUnreadCommentsByPath(taskId);
   const notShared = useNotShared(taskId);
-  const openComments = useOpenCommentCounts(taskId, {
-    enabled: task !== null && !pickedUp,
-  });
+  const documents = useVersionedDocuments(
+    task === null || pickedUp ? null : taskId,
+  );
   const runs = useTaskRuns([taskId]);
   const runAsked = useSearch({
     from: "/_app/tasks/$taskId/",
@@ -214,7 +214,8 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
           </TaskMeta>
           {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
-          <div className="mt-4 empty:hidden">
+          <div className="mt-4 flex flex-col gap-2 empty:hidden">
+            <PutBackBanner taskId={task.id} />
             <LeftConflictBanner taskId={task.id} edge="around" />
           </div>
           <LastRunLine
@@ -230,6 +231,9 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
               });
             }}
           />
+          {listsRuns(task, { runs, presence }) && (
+            <RunList taskId={task.id} runs={runs} />
+          )}
           {task.worktree.status === "ready" ? (
             <TaskViewColumns
               main={
@@ -243,13 +247,12 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                 ) : (
                   <DocumentList
                     layoutFrom="/tasks/$taskId/"
-                    documents={documentList.data ?? null}
+                    documents={documents}
                     failed={documentList.isError}
                     view={view}
                     scrollParent={scroll}
                     taskTitle={task.title}
                     readAt={new Date(documentList.dataUpdatedAt)}
-                    openComments={openComments}
                     unreadComments={unreadComments}
                     notShared={notShared}
                   />
@@ -297,6 +300,22 @@ function shownRunOf(
   asked: string | null,
 ): TaskRun | null {
   return runs.find(({ runId }) => runId === asked) ?? runs.at(-1) ?? null;
+}
+
+function listsRuns(
+  task: Task,
+  {
+    runs,
+    presence,
+  }: { runs: readonly TaskRun[]; presence: WorktreePresence | undefined },
+): boolean {
+  return (
+    runs.length > 0 &&
+    task.worktree.kind === "worktree" &&
+    task.worktree.status === "ready" &&
+    !isPickedUp(task) &&
+    !isMissing(presence)
+  );
 }
 
 function LastRunLine({
@@ -452,7 +471,7 @@ function RestoreInPlace({
 function WorktreeLine({ task }: { task: Task }) {
   const { worktree } = task;
   const retry = useRetryWorktree(task);
-  if (worktree.status === "creating") {
+  if (worktree.status === "creating" && worktree.kind === "worktree") {
     return <TaskLine>{MESSAGES["WORKTREE.CREATING"].text}</TaskLine>;
   }
   if (worktree.status === "failed") {

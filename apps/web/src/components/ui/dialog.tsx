@@ -52,6 +52,7 @@ const VEILS: Readonly<Record<DialogSize, DialogVeil>> = {
   default: "standard",
   script: "standard",
   canvas: "strong",
+  code: "standard",
 };
 
 function DialogOverlay({
@@ -89,6 +90,7 @@ const dialogContentVariants = cva(
           "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[600px]",
         canvas:
           "inset-6 flex w-auto max-w-none translate-none flex-col gap-0 overflow-hidden bg-background p-0 shadow-2xl sm:inset-10",
+        code: "flex h-[80dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1100px,calc(100%-4rem))]",
       },
     },
     defaultVariants: { layout: "padded", size: "default" },
@@ -159,7 +161,7 @@ type DialogTextVariant = NonNullable<
 
 type DialogScale = Exclude<DialogTextVariant, "script" | "canvas">;
 
-type DialogSize = "default" | "script" | "canvas";
+type DialogSize = "default" | "script" | "canvas" | "code";
 
 const TITLE_ROLES: Partial<Record<DialogTextVariant, string>> = {
   dialog: "text-dialog-title",
@@ -174,7 +176,8 @@ const DESCRIPTION_ROLES: Partial<Record<DialogTextVariant, string>> = {
 };
 
 function textVariant(scale: DialogScale, size: DialogSize): DialogTextVariant {
-  return size === "default" ? scale : size;
+  if (size === "default") return scale;
+  return size === "code" ? "script" : size;
 }
 
 const OVER_A_DIALOG = "[data-sonner-toaster], [data-slot=popover-content]";

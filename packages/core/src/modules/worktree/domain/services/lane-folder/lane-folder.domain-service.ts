@@ -4,11 +4,13 @@ import { Injectable } from "@nestjs/common";
 
 const LANE_REFS = "lanes";
 const LAST_LEFT = "last";
+const AWAY_HEAD = "head";
 const LANES_SUFFIX = ".lanes";
 const RUN_KEY_LENGTH = 12;
 const EARLIER_KEY_LENGTH = 8;
 const HEAD_LENGTH = 12;
-const DOCUMENTS = [".verdikt/tasks", ".verdikt/runs"];
+const ARTIFACTS = ".verdikt/runs";
+const DOCUMENTS = [".verdikt/tasks", ARTIFACTS];
 const GIT_LINK = "gitdir: ";
 const PARENT = "..";
 const SEGMENTS = /[\\/]/u;
@@ -76,6 +78,10 @@ export class LaneFolderDomainService {
     return `${this.laneRefsOf(lane)}/${LAST_LEFT}`;
   }
 
+  public awayHeadRefOf(lane: LaneRefsInput): string {
+    return `${this.laneRefsOf(lane)}/${AWAY_HEAD}`;
+  }
+
   public gitFolderOf(path: string, link: string): string | null {
     return link.startsWith(GIT_LINK)
       ? resolve(path, link.slice(GIT_LINK.length).trim())
@@ -84,6 +90,10 @@ export class LaneFolderDomainService {
 
   public ignoredKeptOf(state: readonly string[]): string[] {
     return [...DOCUMENTS, ...state];
+  }
+
+  public archivedKeptOf(state: readonly string[]): string[] {
+    return [ARTIFACTS, ...state];
   }
 
   public mayRemove({

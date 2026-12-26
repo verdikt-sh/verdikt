@@ -37,7 +37,7 @@ type Shown = {
   documents?: number | null;
   uncommitted?: Uncommitted | undefined;
   teardown?: boolean;
-  unfinished?: { flows: string[]; lanes: boolean } | null;
+  unfinished?: string[] | null;
 };
 
 function Screen({ shown, onConfirm }: { shown: Shown; onConfirm: () => void }) {
@@ -57,11 +57,7 @@ function Screen({ shown, onConfirm }: { shown: Shown; onConfirm: () => void }) {
           documents={shown.documents ?? null}
           uncommitted={shown.uncommitted}
           teardown={shown.teardown ?? false}
-          unfinished={
-            shown.unfinished === undefined
-              ? { flows: [], lanes: false }
-              : shown.unfinished
-          }
+          unfinished={shown.unfinished === undefined ? [] : shown.unfinished}
           onClose={() => {
             setOpen(false);
           }}
@@ -277,33 +273,38 @@ it.each([
 
 it.each([
   [
-    { flows: ["ship"], lanes: false },
-    "The flow ship is not finished: it will be stopped, with its sessions.",
+    ["ship"],
+    "The flow ship is not finished: what it runs is stopped. Restore the task to go on with it.",
   ],
   [
-    { flows: ["ship", "plan"], lanes: false },
-    "The flows ship, plan are not finished: they will be stopped, with their sessions.",
+    ["ship", "plan"],
+    "The flows ship, plan are not finished: what they run is stopped. Restore the task to go on with them.",
   ],
   [
-    { flows: ["ship"], lanes: true },
-    "it will be stopped, with its sessions. The lane worktrees are deleted, with their uncommitted work.",
+    null,
+    "What a flow still runs is stopped. Restore the task to go on with it.",
   ],
-  [null, "A flow that is not finished will be stopped, with its sessions."],
-])("warns of the flows an archive stops: %j", (unfinished, text) => {
+])("says what happens to the unfinished flows: %j", (unfinished, text) => {
   expect(openDialog({ unfinished }).dialog).toHaveTextContent(text);
 });
 
-it("warns of the flow an archive stops for a checkout task too", () => {
+it("says what happens to the unfinished flow of a checkout task too", () => {
   const { dialog } = openDialog({
     task: { ...TASK, worktree: CHECKOUT },
-    unfinished: { flows: ["ship"], lanes: false },
+    unfinished: ["ship"],
   });
 
   expect(dialog).toHaveTextContent(
-    "are kept as they are. The flow ship is not finished: it will be stopped, with its sessions.",
+    "are kept as they are. The flow ship is not finished: what it runs is stopped.",
   );
 });
 
-it("says nothing of a flow when the task has none unfinished, nor of lanes when a flow has none", () => {
-  expect(openDialog().dialog).not.toHaveTextContent(/flow|lane/);
+it("says nothing of a flow when the task has none unfinished", () => {
+  expect(openDialog().dialog).not.toHaveTextContent(/flow/);
+});
+
+it("gives no count when the task folder holds no document", () => {
+  const { dialog } = openDialog({ documents: 0 });
+
+  expect(dialog).toHaveTextContent("Keeps a copy of its documents and deletes");
 });

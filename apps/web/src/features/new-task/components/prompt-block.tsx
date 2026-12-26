@@ -56,6 +56,7 @@ export function PromptBlock({
       )}
       <PromptField
         ref={promptRef}
+        aria-label="Prompt"
         value={prompt}
         onChange={onPromptChange}
         skills={skills}

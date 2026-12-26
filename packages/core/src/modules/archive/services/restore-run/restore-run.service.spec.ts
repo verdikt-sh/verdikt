@@ -14,6 +14,7 @@ import { basename, dirname, join } from "node:path";
 import { ArchiveRunAggregate } from "@repo/core/modules/archive/domain/archive-run/archive-run.aggregate";
 import type { RestoreRunResponseDto } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.response.dto";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GitService } from "@repo/core/modules/git/git.service";
 import type { ScriptName } from "@repo/core/modules/script/script.config";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -528,6 +529,30 @@ describe("ArchiveService.restore", () => {
       run: { step: "documents", failure: { cause: "unknown", detail: null } },
     });
   });
+
+  it.each(["worktree", "documents"])(
+    "says the flow could not come back when its %s step does not bring it back",
+    async (step) => {
+      await boot();
+      await readyTask();
+      await archived();
+      vi.spyOn(worktrees(), "bringLanesBack").mockResolvedValueOnce(
+        step !== "worktree",
+      );
+      vi.spyOn(bed.module.get(FlowService), "bringRunsBack").mockResolvedValue(
+        false,
+      );
+
+      await bed.restore(1);
+
+      await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+        outcome: "failed",
+      });
+      await expect(bed.restoreRun(1)).resolves.toMatchObject({
+        run: { step, failure: { cause: "flow-not-back", detail: null } },
+      });
+    },
+  );
 
   it("replays every step from the worktree when it is tried again", async () => {
     await boot();
@@ -1059,7 +1084,7 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
     await rm(top, { recursive: true, force: true });
   });
 
-  async function readyTask(): Promise<void> {
+  async function readyTask(startRef?: string): Promise<void> {
     top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-commits-")));
     root = join(top, "platform");
     git(top, "init", "--quiet", "--initial-branch=main", root);
@@ -1067,6 +1092,11 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
     await writeFile(join(root, "README.md"), "# Platform\n");
     git(root, "add", "README.md");
     git(root, "commit", "--quiet", "-m", "first");
+    if (startRef !== undefined) {
+      git(root, "switch", "--quiet", "--create", "next");
+      commitIn(root, "only on next");
+      git(root, "switch", "--quiet", "main");
+    }
     processes = await bootRealProcessService();
     bed = await bootRealArchives({
       processes: processes.service,
@@ -1074,7 +1104,12 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
       keptDocuments: join(top, "archived-documents"),
     });
     const repoId = await bed.seedRepo(root);
-    await bed.createTask({ repoId, index: 1, title: "Fix the login" });
+    await bed.createTask({
+      repoId,
+      index: 1,
+      title: "Fix the login",
+      ...(startRef === undefined ? {} : { startRef }),
+    });
     await vi.waitFor(async () => {
       const place = await bed.module.get(WorktreeService).placeOf(TASK);
       expect(place).not.toBeNull();
@@ -1387,6 +1422,46 @@ describe("ArchiveService keeps every commit on this device's git and disk", () =
     await archived();
     await restored();
     expect(headOf(path)).toBe(branch);
+    expect(verdiktRefs()).toEqual([refOf(commit)]);
+  });
+
+  it("keeps the commits of a task that started from another branch, on its branch and on a detached HEAD, though that branch is gone", async () => {
+    await readyTask("refs/heads/next");
+    expect(shaOf(path, "HEAD")).toBe(shaOf(root, "next"));
+    const onBranch = commitIn(path, "on the branch of the task");
+    git(root, "branch", "--quiet", "-D", "next");
+
+    await archived();
+    collectGarbage();
+    await restored();
+    expect(headOf(path)).toBe(branch);
+    expect(shaOf(path, "HEAD")).toBe(onBranch);
+
+    git(path, "switch", "--quiet", "--detach");
+    const detached = commitIn(path, "on a detached HEAD");
+    await archived();
+    expect(verdiktRefs()).toEqual([refOf(detached)]);
+    collectGarbage();
+    await restored();
+    expect(headOf(path)).toBe("");
+    expect(shaOf(path, "HEAD")).toBe(detached);
+    expect(verdiktRefs()).toEqual([]);
+  });
+
+  it("starts a missing worktree again from the branch its task started from, and keeps the detached commit it was on", async () => {
+    await readyTask("refs/heads/next");
+    git(path, "switch", "--quiet", "--detach");
+    const commit = commitIn(path, "on a detached HEAD");
+    git(root, "branch", "--quiet", "-D", branch);
+    await rm(path, { recursive: true, force: true });
+
+    await bed.restoreWorktree(1, "new-from-base");
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "done",
+    });
+
+    expect(headOf(path)).toBe(branch);
+    expect(shaOf(path, "HEAD")).toBe(shaOf(root, "next"));
     expect(verdiktRefs()).toEqual([refOf(commit)]);
   });
 });

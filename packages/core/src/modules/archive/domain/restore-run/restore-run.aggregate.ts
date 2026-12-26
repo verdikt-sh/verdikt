@@ -84,11 +84,15 @@ export class RestoreRunAggregate extends Entity<RestoreRunProps> {
     return !this.hasFailed();
   }
 
+  public hasWorktreeBack(): boolean {
+    return this.props.step === "launch" || this.props.step === "resume";
+  }
+
   public survivesRestart(at: Date): boolean {
     if (this.hasFailed()) {
       return true;
     }
-    if (this.props.step === "launch" || this.props.step === "resume") {
+    if (this.hasWorktreeBack()) {
       return false;
     }
     this.fail({ cause: "interrupted", detail: null }, at);

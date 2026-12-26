@@ -18,6 +18,7 @@ const NOTHING = () => undefined;
 function stack(tabs: readonly string[], doc: string) {
   return (
     <TabStack
+      documents={[]}
       state={{ taskId: "task", tabs, doc, full: false, place: {} }}
       source={{ kind: "task" }}
       focusOnShow={null}
@@ -34,7 +35,6 @@ function stack(tabs: readonly string[], doc: string) {
         clearLines: NOTHING,
         followAnchor: NOTHING,
         swap: NOTHING,
-        compare: NOTHING,
       }}
     />
   );

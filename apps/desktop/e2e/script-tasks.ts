@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   chmodSync,
   mkdirSync,
   mkdtempSync,
@@ -7,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   type ElectronApplication,
@@ -73,6 +74,35 @@ export function repoWithLaunch(
       rmSync(top, { recursive: true, force: true });
     },
   };
+}
+
+export function checkOutAnotherLaunch(root: string, script: string): void {
+  const checkedOut = join(dirname(root), "checked-out-launch.sh");
+  writeFileSync(checkedOut, script);
+  appendFileSync(
+    join(root, ".git", "info", "attributes"),
+    ".verdikt/launch.sh filter=another-launch\n",
+  );
+  git(
+    root,
+    "config",
+    "filter.another-launch.smudge",
+    `cat > /dev/null; cat '${checkedOut}'`,
+  );
+}
+
+export function repoAskingInItsTask(
+  script: string,
+  options: { executable?: boolean } = {},
+): ScriptRepo {
+  const made = repoWithLaunch(script, options);
+  writeFileSync(
+    join(made.root, ".verdikt", "launch.sh"),
+    new Uint8Array([0xff]),
+  );
+  commitAll(made.root, "commit launch.sh as bytes that are not text");
+  checkOutAnotherLaunch(made.root, script);
+  return made;
 }
 
 export function repoWithScripts({

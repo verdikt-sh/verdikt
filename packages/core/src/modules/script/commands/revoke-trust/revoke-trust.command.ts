@@ -1,7 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 export interface RevokeTrustProps {
-  repoId: string;
+  repoId: string | null;
 }
 
 export class RevokeTrustCommand extends Command<void> {

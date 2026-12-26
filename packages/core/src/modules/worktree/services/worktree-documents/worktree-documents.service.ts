@@ -20,7 +20,7 @@ import { WorktreeLineService } from "@repo/core/modules/worktree/services/worktr
 
 export interface RestoreTaskFileInput {
   taskId: string;
-  prompt: string;
+  prompt: string | null;
 }
 
 export interface PutBackTaskFilesInput {
@@ -113,8 +113,16 @@ export class WorktreeDocumentsService {
     taskId,
     prompt,
   }: RestoreTaskFileInput): Promise<boolean> {
+    const text = (await this.worktrees.getById(taskId))?.launchNote ?? prompt;
+    if (text === null) {
+      return false;
+    }
     const written = await this.inLine(taskId, (worktree) =>
-      this.disk.restoreTaskFile({ worktree, slug: basename(worktree), prompt }),
+      this.disk.restoreTaskFile({
+        worktree,
+        slug: basename(worktree),
+        prompt: text,
+      }),
     );
     return written === true;
   }

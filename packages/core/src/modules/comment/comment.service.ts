@@ -60,6 +60,12 @@ export type {
   CommentThreadResponseDto,
 } from "@repo/core/modules/comment/mappers/comment-thread.response.dto";
 
+export interface CommentedDocumentMove {
+  taskId: string;
+  from: string;
+  to: string;
+}
+
 export interface CommentCountInput {
   taskIds: readonly string[];
 }
@@ -269,6 +275,12 @@ export class CommentService {
       });
       await this.threads.returnTask({ taskId, orgId: from.orgId, to });
     });
+  }
+
+  public moveDocument(move: CommentedDocumentMove): Promise<void> {
+    return this.owners.write(() =>
+      this.threads.moveDocument({ ...move, at: this.clock.now() }),
+    );
   }
 
   public async rowsOfTasks(

@@ -4,6 +4,7 @@ import type {
   FlowSummary,
   Preferences,
   Repo,
+  Skill,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -22,7 +23,8 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -69,12 +71,14 @@ const PLATFORM = {
   name: "platform",
   firstName: "ada",
   root: "/code/platform",
+  startBranch: null,
 };
 const WIDGET = {
   id: "0190a4c0-0000-7000-8000-0000000000bb",
   name: "widget",
   firstName: "ada",
   root: "/code/widget",
+  startBranch: null,
 };
 const PREFERENCES: Preferences = {
   theme: "system",
@@ -116,6 +120,11 @@ const MODELS: ClaudeModels = {
     },
   ],
 };
+const RETITLE: Skill = {
+  name: "retitle",
+  description: "Change the page title.",
+  level: "project",
+};
 const SHIP_ID = "project:/code/platform:ship";
 const SHIP_SUMMARY: FlowSummary = {
   id: SHIP_ID,
@@ -154,6 +163,7 @@ const SHIP_SUMMARY: FlowSummary = {
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
   deletable: false,
+  notReadyIn: [],
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -199,17 +209,10 @@ const MY_SHIP_SUMMARY: FlowSummary = {
   level: "personal",
   repoPath: null,
 };
-const ORG_SHIP_SUMMARY: FlowSummary = {
-  ...SHIP_SUMMARY,
-  id: "organisation::northwind:ship",
-  token: "/northwind:ship",
-  name: "northwind:ship",
-  level: "organisation",
-  repoPath: null,
-};
 const MY_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   ...MY_SHIP_SUMMARY,
   source: null,
   label: "Personal",
@@ -250,9 +253,9 @@ function openNewTask({
   detail = SHIP,
   localDetail = detail,
   loading = false,
-  shared = [],
+  skills = [],
 }: {
-  shared?: FlowSummary[];
+  skills?: Skill[];
   loading?: boolean;
   flows?: FlowSummary[];
   lastRepo?: string | null;
@@ -276,7 +279,8 @@ function openNewTask({
     lastRepo,
   });
   queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, {
-    skills: [],
+    skills,
+    outranked: [],
   });
   queryClient.setQueryData(claudeModelsQuery().queryKey, MODELS);
   if (!loading) {
@@ -284,27 +288,12 @@ function openNewTask({
   }
   queryClient.setQueryData(flowGroupsQuery().queryKey, {
     groups: [
-      ...(shared.length === 0
-        ? []
-        : [
-            {
-              kind: "organisation" as const,
-              repoPath: null,
-              label: "Northwind",
-              path: "northwind/flows",
-              flows: shared.map((flow) => ({
-                ...flow,
-                inputCount: 0,
-                chain: [{ label: "plan", path: null }],
-                extension: ".yaml" as const,
-              })),
-            },
-          ]),
       {
         kind: "personal",
         repoPath: null,
         label: "Personal",
         path: "~/.verdikt/flows",
+        baseRefMissing: false,
         flows: [
           {
             ...MY_SHIP_SUMMARY,
@@ -314,6 +303,7 @@ function openNewTask({
               { label: "build", path: null },
             ],
             extension: ".yaml",
+            notReadyIn: [],
           },
         ],
       },
@@ -324,7 +314,10 @@ function openNewTask({
     queryClient.setQueryData(flowQuery(SHIP_ID).queryKey, detail);
   }
   if (localDetail !== null) {
-    queryClient.setQueryData(flowQuery(SHIP_ID, "local").queryKey, localDetail);
+    queryClient.setQueryData(
+      flowQuery(SHIP_ID, { from: "local" }).queryKey,
+      localDetail,
+    );
   }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, {
@@ -513,6 +506,7 @@ if (PLAN === undefined || BUILD === undefined) throw new Error("no steps");
 const TEXT_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   launchAsk: "text",
   inputs: [],
   steps: [{ ...PLAN, takesLaunchText: true }, BUILD],
@@ -795,6 +789,54 @@ it("shows what a step does when it is clicked, in the list and in the graph", as
     "aria-selected",
     "true",
   );
+});
+
+it("folds a long prompt of a step behind Show more, in the list and in the graph, each step folded on its own", async () => {
+  const user = userEvent.setup();
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+  height.mockReturnValue(200);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  openNewTask({
+    detail: {
+      ...READY_SHIP,
+      steps: READY_SHIP.steps.map((step) => ({
+        ...step,
+        args: `Do ${step.id}`,
+      })),
+    },
+  });
+  const steps = within(await screen.findByRole("region", { name: "Preview" }));
+  const promptOf = (id: string): HTMLElement =>
+    steps.getByText(`Do ${id}`, { selector: "dd p" });
+
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+  expect(promptOf("plan")).toHaveClass("line-clamp-6");
+  await user.click(steps.getByRole("button", { name: "Show more" }));
+  expect(promptOf("plan")).not.toHaveClass("line-clamp-6");
+  await user.click(steps.getByRole("button", { name: "Show less" }));
+  expect(promptOf("plan")).toHaveClass("line-clamp-6");
+
+  await user.click(steps.getByRole("button", { name: "Graph" }));
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+  await user.click(steps.getByRole("button", { name: "Show more" }));
+  await user.click(steps.getByRole("button", { name: /build/u }));
+  expect(promptOf("build")).toHaveClass("line-clamp-6");
+  expect(steps.getByRole("button", { name: "Show more" })).toBeVisible();
+});
+
+it("offers no Show more on a prompt that fits", async () => {
+  const user = userEvent.setup();
+  openNewTask({ detail: READY_SHIP });
+  const steps = within(await screen.findByRole("region", { name: "Preview" }));
+
+  await user.click(steps.getByRole("button", { name: /plan/u }));
+
+  expect(steps.getByText("Then")).toBeVisible();
+  expect(
+    steps.queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
 });
 
 it("stays on the list on ↵ over a flow that asks for nothing, with the focus on Launch", async () => {
@@ -1099,6 +1141,7 @@ const LOCAL = { files: 2, only: false, outdated: false, branch: "feat/ship" };
 const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   deletable: false,
+  notReadyIn: [],
   local: LOCAL,
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   localChanges: {
@@ -1323,6 +1366,32 @@ async function openShip(detail: FlowDetail = SHIP): Promise<HTMLElement> {
   return screen.findByRole("form", { name: "Inputs of /ship" });
 }
 
+it("launches a flow with the skill picked in its field, and refuses to without one", async () => {
+  const detail = withInput({ types: ["skill"] });
+  openNewTask({
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}`,
+    detail,
+    skills: [RETITLE],
+  });
+  const field = await screen.findByRole("button", {
+    name: "Goal: Choose a skill",
+  });
+  expect(field).toHaveFocus();
+  pressConfirm();
+  expect(await screen.findByText("/ship needs its Goal.")).toBeVisible();
+
+  fireEvent.click(field);
+  fireEvent.click(await screen.findByRole("option", { name: /^\/retitle/u }));
+  expect(screen.getByRole("button", { name: "Goal: /retitle" })).toBeVisible();
+  pressConfirm();
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ inputs: { goal: "project/retitle" } }),
+    );
+  });
+});
+
 it("keeps the prompt of a second flow sent while the first one still starts", async () => {
   host.prepare.mockReturnValue(new Promise(() => undefined));
   openNewTask({ at: `/new-task?flow=${NO_FLOW}` });
@@ -1349,6 +1418,7 @@ it("does not continue on ↵ with a local copy that cannot start", async () => {
     detail: {
       ...LOCAL_SHIP,
       deletable: false,
+      notReadyIn: [],
       localChanges: { ...localChanges, problem: "Step 2 is broken." },
     },
     at: `/new-task?pick=${encodeURIComponent(SHIP_ID)}`,
@@ -1591,6 +1661,19 @@ it("says a personal flow of the same name replaces a project flow, and launches 
   expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
 });
 
+it("says why a personal flow is not ready in the repository chosen, and launches nothing there", async () => {
+  const problem =
+    "Step 1 gives the agent the MCP server notes, which neither .verdikt/mcp.yaml nor ~/.verdikt/mcp.yaml declares.";
+  openNewTask({
+    flows: [{ ...MY_SHIP_SUMMARY, launchable: false, problem }],
+    at: `/new-task?flow=${encodeURIComponent(MY_SHIP_ID)}`,
+  });
+  const form = await screen.findByRole("form", { name: "Inputs of /ship" });
+
+  expect(await within(form).findByRole("alert")).toHaveTextContent(problem);
+  expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
 it("names the repository of a project flow while its flows load, without a menu", async () => {
   openNewTask({
     loading: true,
@@ -1631,11 +1714,15 @@ it("keeps the repository of a flow in the prompt, from All flows to No flow and 
   ).toBeVisible();
 });
 
-async function chooseFrom(name: RegExp): Promise<void> {
+async function openSources(): Promise<void> {
   fireEvent.pointerDown(
     await screen.findByRole("button", { name: /^Flows from/u }),
     { button: 0, ctrlKey: false },
   );
+}
+
+async function chooseFrom(name: RegExp): Promise<void> {
+  await openSources();
   fireEvent.click(await screen.findByRole("menuitemradio", { name }));
 }
 
@@ -1659,18 +1746,21 @@ it("lists the flows of Personal once chosen, with the filter ready for the keys,
   ).toBeVisible();
 });
 
-it("offers the flows the organisation shares as a source, lists them alone, and leaves them out when it shares none", async () => {
-  openNewTask({ shared: [ORG_SHIP_SUMMARY] });
-  await screen.findByRole("option", { name: /^\/ship/u });
+it("starts from the repository when the organisation's flows were the last source chosen", async () => {
+  localStorage.setItem("verdikt:flows-from", "organisation");
+  openNewTask();
 
-  await chooseFrom(
-    /^Northwind.*Shared by your organisation, for any repository/u,
-  );
-
+  expect(await screen.findByRole("option", { name: /^\/ship/u })).toBeVisible();
+  await openSources();
   expect(
-    await screen.findByRole("option", { name: /^\/northwind:ship/u }),
-  ).toHaveAttribute("aria-selected", "true");
-  expect(screen.getAllByRole("option")).toHaveLength(2);
+    (await screen.findAllByRole("menuitemradio")).map(
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual([
+    expect.stringContaining("platform"),
+    expect.stringContaining("widget"),
+    expect.stringContaining("Personal"),
+  ]);
 });
 
 it.each([

@@ -28,6 +28,8 @@ export interface WorktreeProps {
   status: WorktreeStatus;
   kind: WorktreeKind;
   failure: WorktreeFailure | null;
+  startRef: string | null;
+  launchNote: string | null;
 }
 
 export interface StartWorktreeInput {
@@ -35,10 +37,15 @@ export interface StartWorktreeInput {
   repoId: string;
   path: string;
   branch: string;
+  startRef?: string | null;
+  launchNote?: string | null;
   at: Date;
 }
 
-export interface CheckoutInput extends Omit<StartWorktreeInput, "repoId"> {
+export interface CheckoutInput extends Omit<
+  StartWorktreeInput,
+  "repoId" | "launchNote"
+> {
   repoId: string | null;
 }
 
@@ -58,6 +65,8 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
         status: "creating",
         kind: "worktree",
         failure: null,
+        startRef: input.startRef ?? null,
+        launchNote: input.launchNote ?? null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -75,6 +84,8 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
         status: "ready",
         kind: "checkout",
         failure: null,
+        startRef: input.startRef ?? null,
+        launchNote: null,
       },
       createdAt: input.at,
       updatedAt: input.at,
@@ -107,6 +118,14 @@ export class WorktreeAggregate extends Entity<WorktreeProps> {
 
   public get failure(): WorktreeFailure | null {
     return this.props.failure;
+  }
+
+  public get startRef(): string | null {
+    return this.props.startRef;
+  }
+
+  public get launchNote(): string | null {
+    return this.props.launchNote;
   }
 
   public get kind(): WorktreeKind {

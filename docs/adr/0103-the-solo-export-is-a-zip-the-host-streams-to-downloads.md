@@ -4,7 +4,7 @@ status: accepted
 
 # 0103 — The solo export is a zip the host streams to Downloads
 
-A user who works solo keeps their only copy of their work on this Mac. "Export" in the sidebar footer and "Export a copy" in Settings give them a copy they can keep anywhere, which the host writes and the page only asks for.
+A user who works solo keeps their only copy of their work on this Mac. "Export a copy", in Settings, where the foot of the sidebar leads, gives them a copy they can keep anywhere, which the host writes and the page only asks for.
 
 **A business module of the core.** The `export` module reads the tasks from `TaskService`, live then archived, the documents of each from `ShareableDocumentService`, the same list the sync sends, and the comment threads of each from `CommentService`. Its domain services name a folder per task by a readable slug of its title, `-2` and `-3` on a clash (one rule for folders, files and the zip itself), lays the task folder's documents flat and keeps the path of an added one, and writes `manifest.json` (version 1) last at the root: each task's details, its documents with their size and SHA-256, its threads with the comments they still show. No id, no absolute path, no server, no token goes in. An archived task, or a live one whose worktree folder is gone, has its documents read from the copy the archive kept, filtered by the same rule, and the export only reads that copy, never writes to it; a task with neither comes with its details and comments only. A thread on a document the export did not write names no file.
 

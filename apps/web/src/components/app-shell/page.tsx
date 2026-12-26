@@ -21,6 +21,8 @@ type PageTitleProps = {
 
 type PageHeaderProps = {
   title: string;
+  mark?: React.ReactNode;
+  titleRef?: React.Ref<HTMLHeadingElement>;
   description?: React.ReactNode;
   scale?: "page" | "view" | "welcome" | "blocking" | "prompt";
 };
@@ -28,6 +30,7 @@ type PageHeaderProps = {
 type PageSectionProps = {
   title: string;
   titleRole?: "label" | "group" | "heading";
+  look?: "plain" | "ruled";
   titleRef?: React.Ref<HTMLHeadingElement>;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -38,6 +41,14 @@ const SECTION_TITLE_CLASSES = {
   label: "text-row font-medium",
   group: "text-group-title",
   heading: "text-section-title",
+} as const;
+
+const SECTION_CLASSES = {
+  plain: { header: "items-baseline gap-x-2", title: "" },
+  ruled: {
+    header: "min-h-8 items-end gap-x-3 border-b pb-2",
+    title: "shrink-0 outline-none",
+  },
 } as const;
 
 const PAGE_CLASSES = {
@@ -151,13 +162,35 @@ export function PageTitle({
 
 export function PageHeader({
   title,
+  mark,
+  titleRef,
   description,
   scale = "page",
 }: PageHeaderProps) {
   const classes = HEADER_CLASSES[scale];
+  const heading = (
+    <h1
+      ref={titleRef}
+      tabIndex={titleRef === undefined ? undefined : -1}
+      className={cn(
+        mark !== undefined && "min-w-0 truncate",
+        classes.title,
+        titleRef !== undefined && "outline-none",
+      )}
+    >
+      {title}
+    </h1>
+  );
   return (
     <div className={classes.header}>
-      <h1 className={classes.title}>{title}</h1>
+      {mark === undefined ? (
+        heading
+      ) : (
+        <div className="flex items-center gap-2.5">
+          {mark}
+          {heading}
+        </div>
+      )}
       {description !== undefined && (
         <p className={classes.description}>{description}</p>
       )}
@@ -182,38 +215,53 @@ export function HeaderTitle({
 export function PageSection({
   title,
   titleRole = "label",
+  look = "plain",
   titleRef,
   description,
   action,
   children,
 }: PageSectionProps) {
   const titleId = useId();
+  const classes = SECTION_CLASSES[look];
   return (
     <section aria-labelledby={titleId}>
       <div
         className={cn(
-          "flex items-baseline gap-x-2",
-          action === undefined ? "mb-2 flex-wrap" : "mb-4",
+          "flex",
+          classes.header,
+          look === "plain" &&
+            (action === undefined ? "mb-2 flex-wrap" : "mb-4"),
         )}
       >
         <h2
           ref={titleRef}
           id={titleId}
           tabIndex={titleRef === undefined ? undefined : -1}
-          className={SECTION_TITLE_CLASSES[titleRole]}
+          className={cn(SECTION_TITLE_CLASSES[titleRole], classes.title)}
         >
           {title}
         </h2>
         {description !== undefined && (
-          <span className="text-item-detail-muted">{description}</span>
+          <span
+            className={cn(
+              "text-item-detail-muted",
+              look === "ruled" && "min-w-0 truncate",
+            )}
+          >
+            {description}
+          </span>
         )}
         {action !== undefined && (
-          <div className="ml-auto flex h-0 items-center self-center">
+          <div className="ml-auto flex h-0 shrink-0 items-center self-center">
             {action}
           </div>
         )}
       </div>
-      {children}
+      {look === "ruled" ? (
+        <div className="divide-y divide-border/60">{children}</div>
+      ) : (
+        children
+      )}
     </section>
   );
 }

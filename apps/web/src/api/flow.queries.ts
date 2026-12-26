@@ -1,4 +1,5 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
   FlowChangesRead,
   FlowDetail,
@@ -8,6 +9,7 @@ import type {
   FlowSummary,
   LaunchFrom,
   ListedLocalFile,
+  RunAgainFrom,
   RunAgainView,
   StepsOfRunRead,
   StepTarget,
@@ -17,6 +19,7 @@ import type {
   TaskRun,
   WorkflowPhase,
 } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/exception-codes";
 import {
   keepPreviousData,
   type QueryClient,
@@ -40,12 +43,18 @@ import {
   flowRunQuery,
   flowRunStepQuery,
   flowSuggestQuery,
+  launchScriptQuery,
   runAgainQuery,
   stepsOfRunQuery,
   taskListQuery,
   taskRunsQuery,
   workflowPhasesQuery,
 } from "~/lib/host-queries";
+import {
+  AT_DEFAULT,
+  type FlowReadOptions,
+  type StartAsk,
+} from "~/lib/start-ask";
 import { subFlowAt } from "~/lib/step-runs";
 import type { WorkflowStepShown } from "~/lib/workflow-status";
 
@@ -58,23 +67,48 @@ const NO_RUNS: readonly TaskRun[] = [];
 const NO_PHASES: readonly WorkflowPhase[] = [];
 const NO_STEP: WorkflowStepShown = { runId: "", seq: 0, running: false };
 
-export function useFlows(repoId: string | null): {
+export function useFlows(
+  repoId: string | null,
+  start: StartAsk = AT_DEFAULT,
+): {
   flows: FlowSummary[];
   listed: boolean;
   loading: boolean;
   failed: boolean;
+  branchGone: boolean;
   reread: () => void;
 } {
-  const query = useQuery({ ...flowListQuery(repoId), retryOnMount: false });
+  const query = useQuery({
+    ...flowListQuery(repoId, start),
+    retryOnMount: false,
+  });
+  const branchGone = exceptionCodeOf(query.error) === "REPO.BRANCH_GONE";
   return {
-    flows: query.data?.flows ?? [],
+    flows: branchGone ? [] : (query.data?.flows ?? []),
     listed: query.data !== undefined,
     loading: repoId !== null && query.isPending,
     failed: query.isError,
+    branchGone,
     reread: () => {
       if (repoId !== null) {
         void query.refetch();
       }
+    },
+  };
+}
+
+export function useLaunchScript(at: FindLaunchScriptInput | null): {
+  found: boolean | null;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery({ ...launchScriptQuery(at), retryOnMount: false });
+  return {
+    found: query.isError ? null : (query.data?.found ?? null),
+    failed:
+      query.isError && exceptionCodeOf(query.error) !== "REPO.BRANCH_GONE",
+    reread: () => {
+      void query.refetch();
     },
   };
 }
@@ -89,14 +123,14 @@ export function useFlowGroups(): {
 
 export function useFlow(
   id: string | null,
-  from: LaunchFrom = "base",
+  options: FlowReadOptions = {},
 ): {
   flow: FlowDetail | null;
   loading: boolean;
   failed: boolean;
 } {
   const query = useQuery({
-    ...flowQuery(id ?? "", from),
+    ...flowQuery(id ?? "", options),
     enabled: id !== null,
   });
   return {
@@ -112,27 +146,40 @@ function versionsOf(flow: FlowSummary): LaunchFrom[] {
 
 async function preloadFlows(
   queryClient: QueryClient,
-  { flows, signal }: { flows: readonly FlowSummary[]; signal: AbortSignal },
+  {
+    flows,
+    startRef,
+    signal,
+  }: {
+    flows: readonly FlowSummary[];
+    startRef: string | null;
+    signal: AbortSignal;
+  },
 ): Promise<void> {
   for (const flow of flows) {
     for (const from of versionsOf(flow)) {
       if (signal.aborted) {
         return;
       }
-      await queryClient.query(flowQuery(flow.id, from)).catch(() => null);
+      await queryClient
+        .query(flowQuery(flow.id, { from, start: { startRef, taskId: null } }))
+        .catch(() => null);
     }
   }
 }
 
-export function usePreloadedFlows(flows: readonly FlowSummary[]): void {
+export function usePreloadedFlows(
+  flows: readonly FlowSummary[],
+  startRef: string | null = null,
+): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     const stop = new AbortController();
-    void preloadFlows(queryClient, { flows, signal: stop.signal });
+    void preloadFlows(queryClient, { flows, startRef, signal: stop.signal });
     return () => {
       stop.abort();
     };
-  }, [flows, queryClient]);
+  }, [flows, startRef, queryClient]);
 }
 
 export function useFlowDeletion({
@@ -156,10 +203,21 @@ export function useFlowChanges(input: FlowChangesInput): {
   };
 }
 
-export function useSuggestions(
+export function useSuggestions(input: SuggestInput | null): {
+  answer: SuggestAnswer | null;
+  loading: boolean;
+} {
+  const query = useQuery(flowSuggestQuery(input));
+  return { answer: query.data?.answer ?? null, loading: query.isFetching };
+}
+
+export function useKeptSuggestions(
   input: SuggestInput | null,
 ): SuggestAnswer | null {
-  return useQuery(flowSuggestQuery(input)).data?.answer ?? null;
+  return (
+    useQuery({ ...flowSuggestQuery(input), enabled: false }).data?.answer ??
+    null
+  );
 }
 
 export function useFlowRun(sessionId: string | null): FlowRun | null {
@@ -186,7 +244,7 @@ export function useFlowRunStep({
 
 export function useRunAgainView(
   runId: string,
-  from: LaunchFrom | null,
+  from: RunAgainFrom | null,
 ): { view: RunAgainView | null; failed: boolean } {
   const query = useQuery({
     ...runAgainQuery(runId, from),
@@ -315,19 +373,21 @@ async function follow(
     await queryClient.invalidateQueries({
       queryKey: taskListQuery().queryKey,
     });
-    const { sessionId } = change.value;
-    if (sessionId !== null) {
-      void queryClient.invalidateQueries({
-        queryKey: flowRunQuery(sessionId).queryKey,
-      });
-    }
+    void queryClient.invalidateQueries({ queryKey: orpc.flow.run.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.flow.runStep.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.flow.taskRuns.key() });
     void queryClient.invalidateQueries({
       queryKey: orpc.flow.stepsOfRun.key(),
     });
     void queryClient.invalidateQueries({ queryKey: orpc.script.runs.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.script.step.key() });
     void queryClient.invalidateQueries({ queryKey: orpc.variant.key() });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodes.key(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.checkpoint.runCodeCounts.key(),
+    });
   }
 }
 
@@ -366,6 +426,7 @@ function rereadCatalog(queryClient: QueryClient): void {
     orpc.flow.changes.key(),
     orpc.flow.deletion.key(),
     orpc.flow.list.key(),
+    orpc.flow.findLaunchScript.key(),
     orpc.flow.runAgainView.key(),
     orpc.skill.list.key(),
   ]) {

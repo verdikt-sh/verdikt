@@ -404,6 +404,7 @@ async function open(flow: StartedFlow): Promise<FlowWorld> {
   await createFlowTask(first, {
     inputs: null,
     from: "base",
+    startRef: null,
     orgId: null,
     id: FLOW_TASK,
     prompt: `/${flow}`,

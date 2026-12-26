@@ -20,6 +20,7 @@ import {
   APP_URL,
   commandMenu,
   confirmMove,
+  disconnectButton,
   moveQuestion,
   openApp,
   openOrganization,
@@ -32,7 +33,7 @@ import { taskRow } from "./session-status-screen.js";
 import { idsOf, leaveSettings, OWNER, rowsOf } from "./sync-screen.js";
 
 const CREATES_A_TASK = 120_000;
-const SECTION_GAP_PX = 32;
+const SECTION_GAP_PX = 36;
 
 const IN_NORTHWIND = "Rate card for Northwind";
 const IN_CONTOSO = "Onboarding for Contoso";
@@ -96,10 +97,7 @@ async function tasksOn(server: RealServer): Promise<string[]> {
 
 async function disconnectFrom(page: Page, organisation: string): Promise<void> {
   await openOrganizationFromFoot(page, organisation);
-  await page
-    .getByRole("group", { name: "Disconnect" })
-    .getByRole("button", { name: "Disconnect" })
-    .click();
+  await disconnectButton(page).click();
   const dialog = page.getByRole("dialog", {
     name: `Disconnect from ${organisation}?`,
   });
@@ -150,9 +148,9 @@ test.describe("against two real servers", () => {
             const page = await openApp(app, "light");
             await openOrganization(app, page);
             await connectTo(page, northwind, OWNER);
-            await expect(
-              page.getByRole("group", { name: "Organization" }),
-            ).toContainText("Northwind");
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+              "Northwind",
+            );
             await leaveSettings(page);
             await expect(shownSpace(page, "Northwind")).toBeVisible();
 
@@ -266,7 +264,7 @@ test.describe("against two real servers", () => {
             const gap = await gapBetween(
               page.getByRole("region", { name: "Your organizations" }),
               page.getByRole("region", {
-                name: "Connect with an existing account",
+                name: "Sign in",
               }),
             );
             expect(gap).toBe(SECTION_GAP_PX);

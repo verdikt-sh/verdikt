@@ -10,10 +10,11 @@ export function useRevokeTrust() {
   const write = optimisticMutation(queryClient, {
     queryKey: trustedReposQuery().queryKey,
     mutationKey: orpc.script.revoke.mutationKey(),
-    call: (repoId: string) => orpc.script.revoke.call({ repoId }),
+    call: (repoId: string | null) => orpc.script.revoke.call({ repoId }),
     apply: (trusted: TrustedRepos, repoId) => ({
       ...trusted,
       repos: trusted.repos.filter((repo) => repo.repoId !== repoId),
+      personalMcpServers: repoId === null ? [] : trusted.personalMcpServers,
     }),
     revert: (trusted, { input, before }) => {
       const shown = new Set(trusted.repos.map(({ repoId }) => repoId));
@@ -22,6 +23,10 @@ export function useRevokeTrust() {
         repos: before.repos.filter(
           ({ repoId }) => repoId === input || shown.has(repoId),
         ),
+        personalMcpServers:
+          input === null
+            ? before.personalMcpServers
+            : trusted.personalMcpServers,
       };
     },
   });

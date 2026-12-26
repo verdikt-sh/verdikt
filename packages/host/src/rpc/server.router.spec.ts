@@ -208,6 +208,7 @@ describe("server access link procedures over a message port", () => {
         },
         invitedBy: "Léa Moreau",
         email: null,
+        copiesConversations: false,
       },
       suggestedName: "Alex Martin",
     });
@@ -233,6 +234,7 @@ describe("server access link procedures over a message port", () => {
         server: { host: "http://verdikt.northwind.dev", origin: null },
         invitedBy: null,
         email: null,
+        copiesConversations: false,
       },
       suggestedName: "Alex Martin",
     });

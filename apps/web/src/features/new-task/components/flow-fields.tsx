@@ -2,10 +2,12 @@ import type {
   FlowDetail,
   FlowInput,
   FlowSummary,
+  Repo,
   SuggestAnswer,
 } from "@repo/sdk";
 import { Rocket } from "lucide-react";
 
+import type { OfferedSkills } from "~/api/skill.queries";
 import {
   Field,
   FieldDescription,
@@ -13,9 +15,9 @@ import {
   FieldGroup,
   FieldLabel,
 } from "~/components/ui/field";
-import { Textarea } from "~/components/ui/textarea";
 import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
 import { PaneNote } from "~/features/new-task/components/pane-note";
+import { PromptInput } from "~/features/new-task/components/prompt-input";
 import { useInputSuggestions } from "~/features/new-task/hooks/use-input-suggestions";
 import type { FormValues } from "~/features/new-task/lib/flow-form";
 import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
@@ -31,36 +33,36 @@ function SuggestNote({ answer }: { answer: SuggestAnswer | null }) {
       </p>
     );
   }
-  return answer?.kind === "failed" && answer.reason !== "superseded" ? (
+  return answer?.kind === "failed" ? (
     <p className="text-detail-muted">{MESSAGES["FLOW_SUGGEST.FAILED"].text}</p>
   ) : null;
 }
 
 function SuggestedInputRow({
   id,
-  repoId,
+  repo,
   flow,
   input,
   value,
   error,
+  skills,
   onChange,
   onEdited,
 }: {
   id: string;
-  repoId: string | null;
-  flow: Pick<FlowSummary, "name" | "inputs">;
+  repo: Repo | null;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
   input: FlowInput;
   value: string;
   error: string | undefined;
+  skills: OfferedSkills;
   onChange: (value: string) => void;
   onEdited: () => void;
 }) {
-  const { answer, ask } = useInputSuggestions({
-    repoId,
+  const { answer, suggested } = useInputSuggestions({
+    repo,
     flow: flow.name,
     input: input.name,
-    query: value,
-    suggests: input.suggests,
   });
   return (
     <FlowInputRow
@@ -69,8 +71,9 @@ function SuggestedInputRow({
       value={value}
       onChange={onChange}
       error={error}
-      suggestions={answer?.kind === "suggestions" ? answer.suggestions : []}
-      onAsk={ask}
+      suggested={suggested}
+      skills={skills}
+      flowLevel={flow.level}
       onEdited={onEdited}
       note={<SuggestNote answer={answer} />}
     />
@@ -79,17 +82,19 @@ function SuggestedInputRow({
 
 export function FlowFields({
   flow,
-  repoId,
+  repo,
   values,
   errors,
+  skills,
   idOf,
   onChange,
   onEdited,
 }: {
-  flow: Pick<FlowSummary, "name" | "inputs">;
-  repoId: string | null;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
+  repo: Repo | null;
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;
+  skills: OfferedSkills;
   idOf: (input: string) => string;
   onChange: (input: string, value: string) => void;
   onEdited: () => void;
@@ -100,11 +105,12 @@ export function FlowFields({
         <SuggestedInputRow
           key={input.name}
           id={idOf(input.name)}
-          repoId={repoId}
+          repo={repo}
           flow={flow}
           input={input}
           value={values[input.name] ?? ""}
           error={errors[input.name]}
+          skills={skills}
           onEdited={onEdited}
           onChange={(value) => {
             onChange(input.name, value);
@@ -129,12 +135,14 @@ export function LaunchTextField({
   id,
   value,
   error,
+  skills,
   onChange,
 }: {
   steps: FlowDetail["steps"];
   id: string;
   value: string;
   error: string | undefined;
+  skills: OfferedSkills;
   onChange: (value: string) => void;
 }) {
   return (
@@ -148,17 +156,14 @@ export function LaunchTextField({
       <FieldDescription id={`${id}-about`} scale="note">
         {`A ticket, a link or a few words.${givenTo(steps)}`}
       </FieldDescription>
-      <Textarea
+      <PromptInput
         id={id}
-        text="body"
-        className="min-h-32 resize-y"
+        skills={skills}
         aria-required
         aria-invalid={error !== undefined || undefined}
         aria-describedby={`${id}-about${error === undefined ? "" : ` ${id}-error`}`}
         value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
+        onChange={onChange}
       />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </Field>

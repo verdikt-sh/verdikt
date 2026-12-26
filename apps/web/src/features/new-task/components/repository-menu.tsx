@@ -2,6 +2,11 @@ import type { RepoList } from "@repo/sdk";
 import { FolderGit2 } from "lucide-react";
 
 import { ChoiceMenu } from "~/components/choice-menu";
+import { StartFromItem } from "~/features/new-task/components/start-from-item";
+import {
+  type StartFrom,
+  useLoadedStartName,
+} from "~/features/new-task/hooks/use-start-branch";
 import {
   type Loaded,
   placeholderOf,
@@ -16,6 +21,7 @@ type RepositoryMenuProps = {
   onChoose: (repoId: string) => void;
   onAdd: () => void;
   placeholder?: string;
+  start?: StartFrom | null;
   opened?: React.ComponentProps<typeof ChoiceMenu>["opened"];
 };
 
@@ -30,8 +36,10 @@ export function RepositoryMenu({
   onChoose,
   onAdd,
   placeholder = NO_REPOSITORY,
+  start = null,
   opened,
 }: RepositoryMenuProps) {
+  const startName = useLoadedStartName(start);
   return (
     <ChoiceMenu
       label="Repository"
@@ -48,6 +56,8 @@ export function RepositoryMenu({
       }))}
       chosen={chosen}
       onChoose={onChoose}
+      detail={startName}
+      submenu={start === null ? null : <StartFromItem start={start} />}
       {...(opened !== undefined && { opened })}
       extras={[
         ...retryOf(repos, REPOS_LOAD.failed),

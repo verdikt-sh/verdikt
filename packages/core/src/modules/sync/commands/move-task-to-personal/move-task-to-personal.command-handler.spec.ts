@@ -173,8 +173,9 @@ describe("MoveTaskToPersonalCommandHandler", () => {
   }
 
   async function onThisDevice() {
+    const sharings = await bed.core.module.get(TaskService).sharingsOf([TASK]);
     return {
-      task: await bed.core.module.get(TaskService).sharingOf(TASK),
+      task: sharings.get(TASK),
       title: await bed.core.module.get(TaskService).titleOf(TASK),
       ...(await commentRowsOnDevice(bed.core.module)),
       documents: (await documentRowsOf(bed.core, TASK)).map((document) => ({

@@ -8,6 +8,7 @@ import {
 import type {
   LocalMcpServer,
   McpDeclarations,
+  McpServer,
   McpSource,
 } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { McpCatalogDomainService } from "@repo/core/modules/mcp-server/domain/services/mcp-catalog/mcp-catalog.domain-service";
@@ -26,7 +27,6 @@ import {
   type McpSignInStart,
   McpSignInService,
 } from "@repo/core/modules/mcp-server/services/mcp-sign-in/mcp-sign-in.service";
-import { OrganisationPluginService } from "@repo/core/modules/organisation-plugin/organisation-plugin.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 
 export {
@@ -44,11 +44,12 @@ export type { McpSignInStart } from "@repo/core/modules/mcp-server/services/mcp-
 export { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
 
 export const PROJECT_MCP_FILE = ".verdikt/mcp.yaml";
-export const ORGANISATION_MCP_FILE = "mcp.yaml";
+export const PERSONAL_MCP_SHOWN = `~/${PROJECT_MCP_FILE}`;
 
 export interface ProjectMcpInput {
   root: string;
   commit: string | null;
+  declaredIn?: string;
 }
 
 @Injectable()
@@ -56,7 +57,6 @@ export class McpServerService {
   public constructor(
     @Inject(MCP_DISK_PORT) private readonly disk: McpDiskPort,
     private readonly repos: RepoService,
-    private readonly plugins: OrganisationPluginService,
     private readonly catalog: McpCatalogDomainService,
     private readonly grants: McpGrantService,
     private readonly signIns: McpSignInService,
@@ -68,6 +68,18 @@ export class McpServerService {
     place: McpCodePlace,
   ): Promise<McpApproval> {
     return this.approvals.approvalOf(server, place);
+  }
+
+  public isProjectServer(script: string): boolean {
+    return this.approvals.isServerOf(PROJECT_MCP_FILE, script);
+  }
+
+  public isPersonalServer(script: string): boolean {
+    return this.approvals.isServerOf(PERSONAL_MCP_SHOWN, script);
+  }
+
+  public personalRoot(): string {
+    return this.disk.home();
   }
 
   public grant(request: McpGrantRequest): Promise<McpGrantOutcome> {
@@ -97,9 +109,10 @@ export class McpServerService {
   public async projectAt({
     root,
     commit,
+    declaredIn = root,
   }: ProjectMcpInput): Promise<McpDeclarations> {
     return this.declared({
-      source: { origin: "project", root, file: PROJECT_MCP_FILE },
+      source: { origin: "project", root: declaredIn, file: PROJECT_MCP_FILE },
       text:
         commit === null
           ? await this.disk.read({ root, path: PROJECT_MCP_FILE })
@@ -107,25 +120,23 @@ export class McpServerService {
     });
   }
 
-  public async organisation(): Promise<McpDeclarations> {
-    const plugin = await this.plugins.currentFolder();
-    return plugin === null
-      ? this.catalog.merged([])
-      : this.declared({
-          source: {
-            origin: "organisation",
-            root: plugin.path,
-            file: ORGANISATION_MCP_FILE,
-          },
-          text: await this.disk.read({
-            root: plugin.path,
-            path: ORGANISATION_MCP_FILE,
-          }),
-        });
+  public async personal(): Promise<McpDeclarations> {
+    const root = this.personalRoot();
+    return this.declared({
+      source: { origin: "personal", root, file: PERSONAL_MCP_SHOWN },
+      text: await this.disk.read({ root, path: PROJECT_MCP_FILE }),
+    });
   }
 
   public merged(listed: readonly McpDeclarations[]): McpDeclarations {
     return this.catalog.merged(listed);
+  }
+
+  public changedBetween(
+    before: McpDeclarations,
+    after: McpDeclarations,
+  ): McpServer[] {
+    return this.catalog.changedBetween(before, after);
   }
 
   private async atCommit({

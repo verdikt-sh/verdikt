@@ -18,6 +18,7 @@ import {
 
 import { ErrorLine } from "~/components/error-line";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
+import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
@@ -222,9 +223,13 @@ function TestResult({ test }: { test: StepTest }) {
           <p className="text-detail-muted">What was sent</p>
           <ul aria-label="What was sent" className="flex flex-col gap-0.5">
             {test.outputs.map((output) => (
-              <li key={output.key} className="text-note">
-                <span className="font-mono text-note-muted">{output.key}</span>{" "}
-                {output.value}
+              <li key={`${test.startedAt}:${output.key}`} className="text-note">
+                <LongText lines={6}>
+                  <span className="font-mono text-note-muted">
+                    {output.key}
+                  </span>{" "}
+                  {output.value}
+                </LongText>
               </li>
             ))}
           </ul>

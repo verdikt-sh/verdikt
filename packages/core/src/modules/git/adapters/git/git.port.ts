@@ -12,6 +12,12 @@ export interface GitRepository {
   root: string;
 }
 
+export interface GitBranchRef {
+  ref: string;
+  name: string;
+  place: "remote" | "local";
+}
+
 export interface GitRepositoryInput {
   git: string;
   root: string;
@@ -140,7 +146,9 @@ export interface GitSnapshotInput extends GitRepositoryInput {
   parent: string;
   message: string;
   whole?: { ignored: readonly string[] };
+  folders?: readonly string[];
   fromIndex?: boolean;
+  staged?: boolean;
 }
 
 export interface GitSetRefInput extends GitRepositoryInput {
@@ -150,6 +158,10 @@ export interface GitSetRefInput extends GitRepositoryInput {
 
 export interface GitRefPrefixInput extends GitRepositoryInput {
   prefix: string;
+}
+
+export interface GitRefInput extends GitRepositoryInput {
+  ref: string;
 }
 
 export interface GitBetweenInput extends GitRepositoryInput {
@@ -167,6 +179,7 @@ export interface GitTakePathsInput extends GitRepositoryInput {
   tree: string;
   from: string;
   paths: readonly string[];
+  renamed?: ReadonlyMap<string, string>;
 }
 
 export interface GitCommitTreeInput extends GitRepositoryInput {
@@ -192,9 +205,24 @@ export interface GitChange {
   removed: number | null;
 }
 
+export type GitConflictKind = "content" | "binary" | "deleted" | "tangled";
+
+export interface GitConflictFile {
+  path: string;
+  name: string;
+  kind: GitConflictKind;
+  ours: boolean;
+  theirs: boolean;
+}
+
 export type GitMerge =
   | { kind: "merged"; tree: string }
-  | { kind: "conflict"; paths: string[]; tree: string }
+  | {
+      kind: "conflict";
+      paths: string[];
+      files: GitConflictFile[];
+      tree: string;
+    }
   | { kind: "failed" };
 
 export interface GitPort {
@@ -219,6 +247,8 @@ export interface GitPort {
   currentBranch(input: GitRepositoryInput): Promise<string | null>;
   restoreFiles(input: GitRestoreInput): Promise<boolean>;
   baseRef(input: GitRepositoryInput): Promise<GitBaseRef | null>;
+  refAt(input: GitRefInput): Promise<GitBaseRef | null>;
+  branchRefs(input: GitRepositoryInput): Promise<GitBranchRef[]>;
   mergeBase(input: GitBetweenInput): Promise<string | null>;
   remoteRefsFolder(input: GitRepositoryInput): Promise<string | null>;
   treeFiles(input: GitTreeFilesInput): Promise<GitTreeFile[] | null>;

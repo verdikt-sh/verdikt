@@ -96,6 +96,17 @@ it("puts the action of a section in its heading row, after the description", () 
   ).toBeInTheDocument();
 });
 
+it("names a ruled section after its title too, with its description beside it", () => {
+  render(
+    <PageSection title="Members" titleRole="group" look="ruled" description="3">
+      <p>List</p>
+    </PageSection>,
+  );
+
+  const section = screen.getByRole("region", { name: "Members" });
+  expect(section).toHaveTextContent(/^Members3List$/u);
+});
+
 it("sets a welcome title larger than a page title when asked", () => {
   render(<PageHeader scale="welcome" title="Welcome to Verdikt" />);
 

@@ -1,6 +1,7 @@
 import type {
+  FindLaunchScriptInput,
   FlowChangesInput,
-  LaunchFrom,
+  RunAgainFrom,
   MemberDocumentPathInput,
   RefreshOutputInput,
   ScriptName,
@@ -21,6 +22,11 @@ import {
 import { orpc } from "~/lib/host";
 import { loadQuery } from "~/lib/load-query";
 import { isMissing } from "~/lib/missing-worktree";
+import {
+  AT_DEFAULT,
+  type FlowReadOptions,
+  type StartAsk,
+} from "~/lib/start-ask";
 
 const PRESENCE_OF = "worktreePresenceOf";
 
@@ -69,6 +75,13 @@ export async function cancelRestoreReads(
 
 export function repoListQuery() {
   return orpc.repo.list.queryOptions({ staleTime: Infinity });
+}
+
+export function branchListQuery(repoId: string | null) {
+  return orpc.repo.branches.queryOptions({
+    input: repoId === null ? skipToken : { repoId },
+    staleTime: Infinity,
+  });
 }
 
 export function syncStatusQuery() {
@@ -172,10 +185,6 @@ export function sessionAdditionsQuery() {
   return orpc.session.additions.queryOptions({ staleTime: Infinity });
 }
 
-export function agentFilesQuery(repoId: string) {
-  return orpc.repo.agentFiles.queryOptions({ input: { repoId } });
-}
-
 export function sessionScreenQuery(sessionId: string) {
   return orpc.session.lastScreen.queryOptions({
     input: { sessionId },
@@ -246,6 +255,10 @@ export function leftConflictQuery(taskId: string) {
   });
 }
 
+export function putBackQuery(taskId: string) {
+  return orpc.checkpoint.putBack.queryOptions({ input: { taskId } });
+}
+
 export async function invalidatePresence(
   queryClient: QueryClient,
   taskId: string,
@@ -307,21 +320,33 @@ export function commentAuthorQuery() {
   return orpc.comment.author.queryOptions({ staleTime: Infinity });
 }
 
-export function skillListQuery(repoId: string | null) {
+export function skillListQuery(
+  repoId: string | null,
+  start: StartAsk = AT_DEFAULT,
+) {
   return orpc.skill.list.queryOptions({
-    input: repoId === null ? skipToken : { repoId },
+    input: repoId === null ? skipToken : { repoId, ...start },
     staleTime: Infinity,
   });
 }
 
-export function flowListQuery(repoId: string | null) {
+export function flowListQuery(
+  repoId: string | null,
+  start: StartAsk = AT_DEFAULT,
+) {
+  const input = repoId === null ? skipToken : { repoId, ...start };
   return queryOptions({
-    queryKey: orpc.flow.list.queryKey({
-      input: repoId === null ? skipToken : { repoId },
-    }),
-    queryFn:
-      repoId === null ? skipToken : () => orpc.flow.list.call({ repoId }),
+    queryKey: orpc.flow.list.queryKey({ input }),
+    queryFn: input === skipToken ? skipToken : () => orpc.flow.list.call(input),
     staleTime: Infinity,
+  });
+}
+
+export function launchScriptQuery(input: FindLaunchScriptInput | null) {
+  return orpc.flow.findLaunchScript.queryOptions({
+    input: input ?? skipToken,
+    staleTime: Infinity,
+    refetchOnWindowFocus: "always",
   });
 }
 
@@ -351,7 +376,7 @@ export function taskRunsQuery(taskIds: readonly string[]) {
   });
 }
 
-export function runAgainQuery(runId: string, from: LaunchFrom | null) {
+export function runAgainQuery(runId: string, from: RunAgainFrom | null) {
   const input = { runId, from };
   return queryOptions({
     queryKey: orpc.flow.runAgainView.queryKey({ input }),
@@ -417,9 +442,12 @@ export function flowGroupsQuery() {
   return orpc.flow.groups.queryOptions({ staleTime: Infinity });
 }
 
-export function flowQuery(id: string, from: LaunchFrom = "base") {
+export function flowQuery(
+  id: string,
+  { from = "base", start = AT_DEFAULT }: FlowReadOptions = {},
+) {
   return orpc.flow.get.queryOptions({
-    input: { id, from },
+    input: { id, from, ...start },
     staleTime: Infinity,
   });
 }

@@ -7,6 +7,7 @@ export interface SuggesterInput {
   repoId: string;
   flow: string;
   input: string;
+  startRef: string | null;
 }
 
 @Injectable()
@@ -20,8 +21,14 @@ export class FlowSuggestService {
     repoId,
     flow: name,
     input,
+    startRef,
   }: SuggesterInput): Promise<FrozenScript | null> {
-    const { flows, origins } = await this.catalog.launchable(repoId, "base");
+    const { flows, origins } = await this.catalog.launchable({
+      repoId,
+      from: "base",
+      startRef,
+      taskId: null,
+    });
     const flow = flows.find((one) => one.ref.name === name) ?? null;
     const path =
       flow?.definition?.inputs.find((one) => one.name === input)?.suggest ??

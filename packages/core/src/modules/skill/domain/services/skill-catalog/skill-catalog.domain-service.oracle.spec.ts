@@ -26,20 +26,17 @@ interface File {
 interface Input {
   project: File[];
   personal: File[];
-  organisation: File[] | null;
 }
 
 type History = readonly Input[];
-
-const NAMESPACE = "agent-skills";
 
 const LAWS: Law[] = [
   {
     id: "offers-each-name-once",
     statement:
-      "each skill is offered once under its name, the personal one over the project one, an organisation one beside them under the plugin's namespace",
+      "each skill is offered once under its name, the personal one over the project one, those of the repo first, then the personal ones, each by name",
     authority:
-      'ADR-0047: "a personal skill wins over a project skill of the same name"; ADR-0162: an organisation skill is listed as `<namespace>:<skill>`; skill-catalog.domain-service.spec "lets the last folder by name win when two folders of one source give the same name, whatever order they come in"',
+      'ADR-0047: "a personal skill wins over a project skill of the same name"; skill-catalog.domain-service.spec "lets the last folder by name win when two folders of one source give the same name, whatever order they come in", "lists the repo\'s skills first, then the personal ones, each by name"',
   },
   {
     id: "describes-each-skill",
@@ -90,24 +87,16 @@ function winnersOf(files: readonly File[]): Map<string, File> {
   return winners;
 }
 
-function listedOf({ project, personal, organisation }: Input): Skill[] {
-  const offered = new Map([
-    ...winnersOf(project),
-    ...winnersOf(personal),
-    ...[...winnersOf(organisation ?? [])].map(
-      ([name, file]): [string, File] => [`${NAMESPACE}:${name}`, file],
-    ),
-  ]);
-  return sorted(
-    [...offered].map(([name, file]) => ({
-      name,
-      description: descriptionOf(file),
-    })),
-  );
+function listedOf({ project, personal }: Input): Skill[] {
+  const own = winnersOf(personal);
+  const shared = [...winnersOf(project)].filter(([name]) => !own.has(name));
+  return [...sorted(shared), ...sorted([...own])];
 }
 
-function sorted(skills: readonly Skill[]): Skill[] {
-  return skills.toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+function sorted(winners: readonly [string, File][]): Skill[] {
+  return winners
+    .map(([name, file]) => ({ name, description: descriptionOf(file) }))
+    .toSorted((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
 function observationsOf(input: Input, listed: readonly Skill[]): Observation[] {
@@ -149,14 +138,10 @@ const NAMES_OF: NamesOf = (files) => catalog.namesOf(files);
 function driverWith(listed: Listed, namesOf: NamesOf): Driver<History> {
   return (inputs, observe) => {
     for (const input of inputs) {
-      const { project, personal, organisation } = input;
+      const { project, personal } = input;
       const skills = listed({
         project: filesOf(project),
         personal: filesOf(personal),
-        organisation:
-          organisation === null
-            ? null
-            : { namespace: NAMESPACE, files: filesOf(organisation) },
       });
       for (const { checkpoint, value } of observationsOf(input, skills)) {
         observe(checkpoint, value);
@@ -202,7 +187,6 @@ const EVERY_FILE: Input[] = NAMES.flatMap((name) =>
       INVOCABLE.map((invocable) => ({
         project: [{ ...PLAIN, name, description, body, invocable }],
         personal: [],
-        organisation: null,
       })),
     ),
   ),
@@ -216,15 +200,13 @@ const EVERY_CLASH: Input[] = [
   {
     project: [described({ description: "Project" })],
     personal: [described({ description: "Personal" })],
-    organisation: [described({ description: "Organisation" })],
   },
   {
     project: [
       described({ folder: "b", name: "same", description: "From b" }),
       described({ folder: "a", name: "same", description: "From a" }),
     ],
-    personal: [],
-    organisation: [
+    personal: [
       described({ folder: "a", name: "same", description: "From a" }),
       described({ folder: "b", name: "same", description: "From b" }),
       described({ folder: "c", name: "same", invocable: "false" }),
@@ -233,12 +215,10 @@ const EVERY_CLASH: Input[] = [
   {
     project: [described({ description: "Project" })],
     personal: [described({ invocable: "false" })],
-    organisation: [],
   },
   {
     project: [described({ folder: "zebra" }), described({ folder: "Apple" })],
     personal: [described({ folder: "n\u0007" })],
-    organisation: null,
   },
 ];
 
@@ -261,7 +241,7 @@ const ORACLE: Oracle<History> = {
   ],
   laws: LAWS,
   limits:
-    "Folders of one source have different names, as on a disk. How a frontmatter is read has its own oracle. The order of the list is the one its spec asks for, by name in English.",
+    "Folders of one source have different names, as on a disk. How a frontmatter is read has its own oracle. The order of the names is the English one.",
   checkpoints: {
     "offered *": "offers-each-name-once",
     "described *": "describes-each-skill",
@@ -271,7 +251,6 @@ const ORACLE: Oracle<History> = {
     .record({
       project: files,
       personal: files,
-      organisation: fc.option(files),
     })
     .map((input) => [input]),
   constructed: {
@@ -304,12 +283,8 @@ const ORACLE: Oracle<History> = {
       name: "a project skill that wins over a personal one",
       laws: ["offers-each-name-once"],
       driver: driverWith(
-        ({ project, personal, organisation }) =>
-          LISTED({
-            project: [...personal, ...project],
-            personal: [],
-            organisation,
-          }).slice(1),
+        ({ project, personal }) =>
+          LISTED({ project: [...personal, ...project], personal: [] }).slice(1),
         NAMES_OF,
       ),
     },
@@ -326,9 +301,7 @@ const ORACLE: Oracle<History> = {
       name: "the names of the skills offered only",
       laws: ["names-every-skill-called"],
       driver: driverWith(LISTED, (project) =>
-        LISTED({ project, personal: [], organisation: null }).map(
-          ({ name }) => name,
-        ),
+        LISTED({ project, personal: [] }).map(({ name }) => name),
       ),
     },
   ],

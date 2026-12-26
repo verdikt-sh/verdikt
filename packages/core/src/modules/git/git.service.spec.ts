@@ -2,6 +2,7 @@ import {
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
+import { FakeGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/fake-git-switch.adapter";
 import {
   FAKE_GIT,
   FakeGitAdapter,
@@ -33,7 +34,11 @@ describe("GitService", () => {
   });
 
   it("runs every command with the git it found on the agent environment's PATH", async () => {
-    const service = new GitService(port, shellWith("/fake/empty:/fake/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/fake/empty:/fake/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
     const add = vi.spyOn(port, "addWorktree");
 
     await expect(service.userName(ROOT)).resolves.toBe("Ada Lovelace");
@@ -60,7 +65,11 @@ describe("GitService", () => {
   });
 
   it("lists, unlocks, locks, removes and inventories a worktree with the git it found", async () => {
-    const service = new GitService(port, shellWith("/fake/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/fake/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
     const path = "/fake/worktrees/fix";
     await service.addWorktree({
       root: ROOT,
@@ -109,7 +118,11 @@ describe("GitService", () => {
   });
 
   it("probes once, then keeps the git it found", async () => {
-    const service = new GitService(port, shellWith("/fake/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/fake/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
     const versions = vi.spyOn(port, "version");
 
     await service.branches(ROOT);
@@ -119,7 +132,11 @@ describe("GitService", () => {
   });
 
   it("refuses when no git is on the PATH, and looks again next time", async () => {
-    const service = new GitService(port, shellWith("/nowhere"));
+    const service = new GitService(
+      port,
+      shellWith("/nowhere"),
+      new FakeGitSwitchAdapter(port),
+    );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
     port.executables.set("/nowhere/git", "git version 2.40.0");
@@ -131,7 +148,11 @@ describe("GitService", () => {
     port.executables.set(APPLE_SHIM, "git version 2.39.5 (Apple Git-154)");
     port.developerTools = false;
     const versions = vi.spyOn(port, "version");
-    const service = new GitService(port, shellWith("/usr/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/usr/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
     expect(versions).not.toHaveBeenCalled();
@@ -139,21 +160,33 @@ describe("GitService", () => {
 
   it("uses Apple's git when the developer tools are installed", async () => {
     port.executables.set(APPLE_SHIM, "git version 2.39.5 (Apple Git-154)");
-    const service = new GitService(port, shellWith("/usr/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/usr/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
 
     await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
   });
 
   it("asks nothing of the developer tools for another git", async () => {
     port.developerTools = false;
-    const service = new GitService(port, shellWith("/fake/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/fake/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
 
     await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
   });
 
   it("refuses a git that prints no version", async () => {
     port.executables.set(FAKE_GIT, null);
-    const service = new GitService(port, shellWith("/fake/bin"));
+    const service = new GitService(
+      port,
+      shellWith("/fake/bin"),
+      new FakeGitSwitchAdapter(port),
+    );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
   });
@@ -162,7 +195,11 @@ describe("GitService", () => {
     "refuses a git whose version cannot be read (%s) as missing, not as too old",
     async (printed) => {
       port.executables.set(FAKE_GIT, printed);
-      const service = new GitService(port, shellWith("/fake/bin"));
+      const service = new GitService(
+        port,
+        shellWith("/fake/bin"),
+        new FakeGitSwitchAdapter(port),
+      );
 
       await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
     },
@@ -172,7 +209,11 @@ describe("GitService", () => {
     "refuses %s, older than 2.38",
     async (printed) => {
       port.executables.set(FAKE_GIT, printed);
-      const service = new GitService(port, shellWith("/fake/bin"));
+      const service = new GitService(
+        port,
+        shellWith("/fake/bin"),
+        new FakeGitSwitchAdapter(port),
+      );
 
       await expect(service.branches(ROOT)).rejects.toThrow(GitTooOldException);
     },
@@ -182,7 +223,11 @@ describe("GitService", () => {
     "accepts %s",
     async (printed) => {
       port.executables.set(FAKE_GIT, printed);
-      const service = new GitService(port, shellWith("/fake/bin"));
+      const service = new GitService(
+        port,
+        shellWith("/fake/bin"),
+        new FakeGitSwitchAdapter(port),
+      );
 
       await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
     },

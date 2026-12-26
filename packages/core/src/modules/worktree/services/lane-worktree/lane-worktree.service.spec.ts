@@ -607,6 +607,89 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     ]);
   });
 
+  async function laneIds(): Promise<string[]> {
+    const lanes = await bed.module.get(WorktreeService).lanesOfTask(TASK);
+    return lanes.map(({ laneId }) => laneId);
+  }
+
+  it("puts a lane away with its ignored state, and removes the lanes of the other runs", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [mine, other] = await worktrees.addLanes([
+      { ...lane(2, "parts-api"), state: ["state.json"] },
+      { ...lane(2, "parts-api"), runId: RUN_SAME_MINUTE },
+    ]);
+    const { path, laneId } = mine?.place ?? { path: "", laneId: "" };
+    await writeFile(join(root, ".git", "info", "exclude"), "state.json\n");
+    await writeFile(join(path, "state.json"), "{}\n");
+    const input = { taskId: TASK, runIds: [RUN], repoRoot: root };
+
+    await expect(worktrees.clearLanes(input)).resolves.toBe(true);
+
+    expect(await exists(path)).toBe(false);
+    expect(await exists(other?.place.path ?? "")).toBe(false);
+    await expect(laneIds()).resolves.toEqual([laneId]);
+    await expect(worktrees.clearLanes(input)).resolves.toBe(true);
+    await expect(laneIds()).resolves.toEqual([laneId]);
+
+    await expect(worktrees.bringLanesBack(TASK)).resolves.toBe(true);
+
+    expect(await readFile(join(path, "state.json"), "utf8")).toBe("{}\n");
+  });
+
+  it("puts away nothing of a lane a process holds, and leaves it as it was", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
+    vi.spyOn(
+      bed.module.get(ProcessService),
+      "closeFolders",
+    ).mockResolvedValueOnce(false);
+
+    await expect(
+      worktrees.clearLanes({ taskId: TASK, runIds: [RUN], repoRoot: root }),
+    ).resolves.toBe(false);
+
+    await expect(
+      worktrees.laneAt({ taskId: TASK, runId: RUN, seq: 2 }),
+    ).resolves.toEqual(added?.place);
+  });
+
+  it("forgets a lane whose folder is gone with nothing kept of it", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
+    await rm(added?.place.path ?? "", { recursive: true });
+
+    await expect(
+      worktrees.clearLanes({ taskId: TASK, runIds: [RUN], repoRoot: root }),
+    ).resolves.toBe(true);
+    await expect(laneIds()).resolves.toEqual([]);
+  });
+
+  it("puts away a lane whose folder an interrupted archive left without git, since its work was kept", async () => {
+    const worktrees = bed.module.get(WorktreeService);
+    const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
+    const { path, laneId } = added?.place ?? { path: "", laneId: "" };
+    await writeFile(join(path, "new.ts"), "new\n");
+    const input = { taskId: TASK, runIds: [RUN], repoRoot: root };
+    const saved = vi
+      .spyOn(
+        bed.module.get<symbol, LaneWorktreeRepositoryPort>(
+          LANE_WORKTREE_REPOSITORY,
+        ),
+        "save",
+      )
+      .mockRejectedValueOnce(new Error("the database is locked"))
+      .mockRejectedValueOnce(new Error("the database is locked"));
+    await expect(worktrees.clearLanes(input)).rejects.toThrow("locked");
+    expect(saved).toHaveBeenCalled();
+    expect(await exists(path)).toBe(false);
+
+    await expect(worktrees.clearLanes(input)).resolves.toBe(true);
+    await expect(laneIds()).resolves.toEqual([laneId]);
+    await expect(worktrees.bringLanesBack(TASK)).resolves.toBe(true);
+
+    expect(await readFile(join(path, "new.ts"), "utf8")).toBe("new\n");
+  });
+
   it("keeps the commits a lane made after a removal that failed, beside what that removal kept", async () => {
     const worktrees = bed.module.get(WorktreeService);
     const [added] = await worktrees.addLanes([lane(2, "parts-api")]);
@@ -1020,7 +1103,7 @@ describe("WorktreeService lanes, on this device's git and disk", () => {
     git(root, "worktree", "add", "--quiet", "--detach", "--lock", path, first);
     const worktrees = bed.module.get(WorktreeService);
 
-    await worktrees.failInterrupted();
+    await worktrees.onApplicationBootstrap();
 
     await expect(lanes.getById(left.id)).resolves.toBeNull();
     expect(await exists(path)).toBe(false);

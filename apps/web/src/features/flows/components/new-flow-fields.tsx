@@ -220,13 +220,13 @@ export function StartField({
   onFrom: (id: string) => void;
 }) {
   const id = useId();
-  const offered = STARTS.filter(
-    (each) => each.start === "empty" || flows.length > 0,
-  );
+  if (flows.length === 0) {
+    return null;
+  }
   return (
     <Row label="Start from" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
-        {offered.map((each) => (
+        {STARTS.map((each) => (
           <SegmentedControlItem
             key={each.start}
             type="button"

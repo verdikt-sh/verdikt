@@ -117,6 +117,7 @@ describe("FlowRunAgainService", () => {
     from: "base" | "local" = "base",
   ): Promise<string> {
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from,
       orgId: null,
@@ -211,6 +212,7 @@ describe("FlowRunAgainService", () => {
         return Promise.resolve();
       },
       isOn: () => Promise.resolve(true),
+      isArchived: () => Promise.resolve(false),
     });
 
     await bed.module
@@ -229,6 +231,7 @@ describe("FlowRunAgainService", () => {
     flows.turnTasksWith({
       turnOn: () => Promise.reject(new Error("the task is archived")),
       isOn: () => Promise.resolve(false),
+      isArchived: () => Promise.resolve(true),
     });
 
     await expect(
@@ -370,6 +373,7 @@ describe("FlowRunAgainService", () => {
       { name: "shipped", text: lanes("      api\n      ui\n") },
     ]);
     await createFlowTask(bed, {
+      startRef: null,
       inputs: null,
       from: "base",
       orgId: null,
