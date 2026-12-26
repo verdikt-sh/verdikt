@@ -542,6 +542,16 @@ test("Settings stays usable 360 px wide, with nothing scrolling sideways", async
         ),
       );
       expect(overflow.every((extra) => extra <= 0)).toBe(true);
+      const cut = await page
+        .getByRole("region", { name: "Settings" })
+        .locator("section > :first-child")
+        .getByText(/./u)
+        .evaluateAll((texts) =>
+          texts
+            .filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)
+            .map(({ textContent }) => textContent),
+        );
+      expect(cut).toEqual([]);
     }
     await nav.getByRole("link", { name: "Connect…" }).click();
     const connect = page.getByRole("button", { name: "Connect" });

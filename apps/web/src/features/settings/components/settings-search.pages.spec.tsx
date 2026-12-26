@@ -21,6 +21,7 @@ import { GeneralContainer } from "~/features/settings/general.container";
 import { FoundSettingContext } from "~/features/settings/hooks/use-found-setting";
 import { searchableSettings } from "~/features/settings/lib/settings-search";
 import { NotificationsContainer } from "~/features/settings/notifications.container";
+import { ScriptsContainer } from "~/features/settings/scripts.container";
 import { ShortcutsContainer } from "~/features/settings/shortcuts.container";
 import type { SettingsSection } from "~/lib/settings-section";
 
@@ -29,6 +30,14 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
+    script: {
+      trusted: () =>
+        Promise.resolve({
+          repos: [],
+          personalMcpServers: [],
+          portRangeSize: 10,
+        }),
+    },
     session: {
       agentInstruction: () => Promise.resolve({ text: "Text", lines: 1 }),
       additions: () =>
@@ -49,6 +58,7 @@ const PAGES: Partial<Record<SettingsSection, ComponentType>> = {
   notifications: NotificationsContainer,
   shortcuts: ShortcutsContainer,
   agents: AgentsContainer,
+  scripts: ScriptsContainer,
 };
 
 const EVERYTHING = searchableSettings({

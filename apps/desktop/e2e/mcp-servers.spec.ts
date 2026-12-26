@@ -179,13 +179,13 @@ test("Settings lists a server only the user declares, and Revoke makes the next 
         name: "Repositories you trust",
       });
       await expect(trusted.getByRole("listitem").last()).toHaveText(
-        /^Personal\s*Trusted · 1 MCP server\s*~\/\.verdikt\/mcp\.yaml#notes\s*Revoke$/u,
+        /^Personal\s*1 MCP server\s*~\/\.verdikt\/mcp\.yaml#notes\s*Revoke$/u,
       );
       await expectNoAccessibilityViolations(page, { electron: true });
       await page.getByRole("button", { name: "Revoke Personal" }).click();
-      await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+      await expect(page.getByText("None yet.")).toBeVisible();
       await openScripts(app, page);
-      await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+      await expect(page.getByText("None yet.")).toBeVisible();
 
       await page.keyboard.press("Escape");
       await openNewTask(app, page);
