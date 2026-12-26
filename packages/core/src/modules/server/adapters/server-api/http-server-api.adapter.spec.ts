@@ -106,6 +106,22 @@ describe("HttpServerApiAdapter on the wire", () => {
     expect(seen[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
   });
 
+  it("takes a deletion of conversation copies the server failed at as unfinished, not as a server out of reach", async () => {
+    answer = json(500, { code: "INTERNAL_SERVER_ERROR", status: 500 });
+
+    await expect(
+      api.deleteConversationCopies(
+        { origin, token: TOKEN },
+        "0190a3c2-7b1e-7c00-8000-0000000000d1",
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      failure: "refused",
+      reason: "unfinished",
+    });
+    expect(seen[0]?.url).toBe("/api/v1/conversations/delete");
+  });
+
   it("takes the document settings the server announces for its organisation", async () => {
     answer = json(200, {
       ...ACCOUNT,

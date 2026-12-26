@@ -26,6 +26,7 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import {
   type ConversationChunkUpload,
+  type DeleteConversationCopiesRefusal,
   type PutConversationChunkRefusal,
   SERVER_API_PORT,
   type ServerAnswer,
@@ -39,6 +40,8 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
+import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
@@ -81,20 +84,53 @@ const SCRIPT: FakeServerScriptInput = {
   accounts: [...ACCOUNTS],
 };
 
+type DeletionAnswer = ServerAnswer<null, DeleteConversationCopiesRefusal>;
+
 type ChunkAnswer = ServerAnswer<null, PutConversationChunkRefusal>;
 
 export class ChunkServer extends RecordingServer {
   public readonly chunks: ConversationChunkUpload[] = [];
   public readonly origins: string[] = [];
   public readonly answers = new Map<number, ChunkAnswer>();
+  public readonly deletions: string[] = [];
+  public readonly deletionAnswers: DeletionAnswer[] = [];
+  public readonly sent: string[] = [];
+  public readonly deletionOrigins: string[] = [];
+  public cutAfterDeletion: (() => Promise<void>) | null = null;
   public mostInFlight = 0;
   private inFlight = 0;
   private gate: Promise<void> | null = null;
+  private deletionGate: Promise<void> | null = null;
 
   public holdChunk(): () => void {
     const { promise, resolve } = Promise.withResolvers<undefined>();
     this.gate = promise;
     return () => resolve(undefined);
+  }
+
+  public holdDeletion(): () => void {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    this.deletionGate = promise;
+    return () => resolve(undefined);
+  }
+
+  public override async deleteConversationCopies(
+    session: SessionKey,
+    taskId: string,
+  ): Promise<DeletionAnswer> {
+    this.deletions.push(taskId);
+    this.deletionOrigins.push(session.origin);
+    this.sent.push(`delete ${taskId}`);
+    const gate = this.deletionGate;
+    this.deletionGate = null;
+    await gate;
+    const answer =
+      this.deletionAnswers.shift() ??
+      (await super.deleteConversationCopies(session, taskId));
+    const cut = this.cutAfterDeletion;
+    this.cutAfterDeletion = null;
+    await cut?.();
+    return cut === null ? answer : { ok: false, failure: "unreachable" };
   }
 
   public override async putConversationChunk(
@@ -103,6 +139,7 @@ export class ChunkServer extends RecordingServer {
   ): Promise<ChunkAnswer> {
     const index = this.chunks.push(chunk) - 1;
     this.origins.push(session.origin);
+    this.sent.push(`chunk ${chunk.taskId}`);
     this.inFlight += 1;
     this.mostInFlight = Math.max(this.mostInFlight, this.inFlight);
     try {
@@ -222,6 +259,28 @@ export const REKEYED_CIPHER: SecretCipher = {
     ),
 };
 
+type BedImports = NonNullable<TaskCreationBedOptions["imports"]>;
+
+function quietSyncUnlessGiven(imports: BedImports): BedImports {
+  const given = imports.some(
+    (imported) => "module" in imported && imported.module === CoreSyncModule,
+  );
+  const quiet = {
+    returnedTasksInOrganisationAgain: () => Promise.resolve([]),
+    tasksWithCopiesToDelete: () => Promise.resolve([]),
+  };
+  return given
+    ? []
+    : [
+        {
+          module: class QuietSyncModule {},
+          global: true,
+          providers: [{ provide: SyncService, useValue: quiet }],
+          exports: [SyncService],
+        },
+      ];
+}
+
 export async function bootUploads({
   directory,
   api,
@@ -235,7 +294,7 @@ export async function bootUploads({
   api?: ChunkServer;
   files?: SizedConversationFile;
   cipher?: typeof PLAIN_CIPHER;
-  imports?: NonNullable<TaskCreationBedOptions["imports"]>;
+  imports?: BedImports;
   adapters?: "native" | "fake";
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
 }): Promise<UploadBed> {
@@ -254,6 +313,7 @@ export async function bootUploads({
     imports: [
       CoreSecretStoreModule.forRoot({ cipher }),
       CoreServerModule.forRoot({ scriptFile }),
+      ...quietSyncUnlessGiven(imports),
       CoreConversationUploadModule,
       ...imports,
     ],

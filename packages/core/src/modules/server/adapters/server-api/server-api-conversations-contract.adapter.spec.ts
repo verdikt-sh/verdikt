@@ -44,6 +44,9 @@ const OTHER_SIGN_IN = {
 };
 
 const COPY_ID = "0190a3c2-7b1e-7c00-8000-0000000000a1";
+const OTHER_COPY_ID = "0190a3c2-7b1e-7c00-8000-0000000000a2";
+const THIRD_COPY_ID = "0190a3c2-7b1e-7c00-8000-0000000000a3";
+const OTHER_TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000d2";
 const SESSION_ID = "0190a3c2-7b1e-7c00-9000-0000000000b1";
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-0000000000d1";
 const CONVERSATION_ID = "4b1f6c1e-2c4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -178,6 +181,60 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
           chunkOf(FIRST, { seq: 0, start: 0 }),
         ),
       ).toEqual(refusedFor("store-full"));
+    });
+
+    it("deletes every copy a member holds of a task, theirs alone, and takes no more chunk of them", async () => {
+      const first = chunkOf(FIRST, { seq: 0, start: 0 });
+      const other = await signIn(OTHER_SIGN_IN);
+      const theirs = { ...first, copyId: OTHER_COPY_ID };
+      const elsewhere = {
+        ...first,
+        copyId: THIRD_COPY_ID,
+        taskId: OTHER_TASK_ID,
+      };
+      await api.putConversationChunk(session, first);
+      await api.putConversationChunk(session, elsewhere);
+      await api.putConversationChunk(other, theirs);
+
+      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual(
+        STORED,
+      );
+      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual(
+        STORED,
+      );
+
+      const second = chunkOf(SECOND, { seq: 1, start: FIRST.length });
+      expect(await api.putConversationChunk(session, second)).toEqual(
+        refusedFor("conflict"),
+      );
+      expect(
+        await api.putConversationChunk(other, {
+          ...second,
+          copyId: OTHER_COPY_ID,
+        }),
+      ).toEqual(STORED);
+      expect(
+        await api.putConversationChunk(session, {
+          ...second,
+          copyId: THIRD_COPY_ID,
+          taskId: OTHER_TASK_ID,
+        }),
+      ).toEqual(STORED);
+    });
+
+    it("deletes nothing for a session it does not know, nor while the server is out of reach", async () => {
+      expect(
+        await api.deleteConversationCopies(
+          { origin, token: "unknown" },
+          TASK_ID,
+        ),
+      ).toEqual({ ok: false, failure: "unauthorized" });
+      await script({ answers: "unreachable" });
+
+      expect(await api.deleteConversationCopies(session, TASK_ID)).toEqual({
+        ok: false,
+        failure: "unreachable",
+      });
     });
 
     it("refuses a session it does not know", async () => {

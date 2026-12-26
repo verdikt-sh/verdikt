@@ -11,6 +11,7 @@ import {
 } from "@repo/core/modules/server/adapters/device-name/device-name.port";
 import {
   type ConversationChunkUpload,
+  type ConversationCopiesDeletion,
   type Device,
   type DirectoryMember,
   type DocumentContent,
@@ -53,6 +54,7 @@ import {
   APPEND_SKILL_USES_REFUSALS,
   FRICTIONS_REFUSALS,
   CONVERSATION_CHUNK_REFUSALS,
+  CONVERSATION_DELETION_REFUSALS,
   PUT_DOCUMENT_REFUSALS,
   READ_DOCUMENT_REFUSALS,
   ServerAnswerDomainService,
@@ -295,6 +297,27 @@ export class ServerService {
         return put.ok ? { ok: true, value: "stored" as const } : put;
       },
       refusals: CONVERSATION_CHUNK_REFUSALS,
+    });
+  }
+
+  public deleteConversationCopies({
+    orgId,
+    taskId,
+    beforeSend,
+  }: {
+    orgId: string;
+    taskId: string;
+    beforeSend: () => Promise<boolean>;
+  }): Promise<ConversationCopiesDeletion> {
+    return this.call({
+      orgId,
+      send: async (session) => {
+        if (!(await beforeSend()))
+          return { ok: true, value: "not-asked" as const };
+        const asked = await this.api.deleteConversationCopies(session, taskId);
+        return asked.ok ? { ok: true, value: "deleted" as const } : asked;
+      },
+      refusals: CONVERSATION_DELETION_REFUSALS,
     });
   }
 

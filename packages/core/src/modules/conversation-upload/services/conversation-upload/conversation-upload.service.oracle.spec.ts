@@ -20,6 +20,7 @@ import { ConversationUploadMapper } from "@repo/core/modules/conversation-upload
 import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
 import { ConversationBeginningService } from "@repo/core/modules/conversation-upload/services/conversation-beginning/conversation-beginning.service";
 import { ConversationUploadService } from "@repo/core/modules/conversation-upload/services/conversation-upload/conversation-upload.service";
+import { CopyDeletionService } from "@repo/core/modules/conversation-upload/services/copy-deletion/copy-deletion.service";
 import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -33,6 +34,7 @@ import { ServerUnreachableException } from "@repo/core/modules/server/domain/ser
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { SizedConversationFile } from "@repo/core/test-utils/conversation-upload-testing";
 import {
@@ -126,7 +128,7 @@ const LAWS: Law[] = [
 ];
 
 const LIMITS =
-  "One conversation of one member, over a repository in memory that stores the mapped rows and a server that judges a chunk as ChunkDomainService of apps/server does, without pruning. No flow secret is set, only the reading of them fails: what the mask hides is left to the service spec. A rewrite always changes the last 64 KiB sent, since one that keeps them is not seen, by design. A file that changes between its size and its bytes being read is left to the service spec, and several organisations and members too.";
+  "One conversation of one member, over a repository in memory that stores the mapped rows and a server that judges a chunk as ChunkDomainService of apps/server does, without pruning. No flow secret is set, only the reading of them fails: what the mask hides is left to the service spec. A rewrite always changes the last 64 KiB sent, since one that keeps them is not seen, by design. A file that changes between its size and its bytes being read is left to the service spec, and several organisations and members too. No task was returned to Personal, so no deletion of copies is asked: that is left to the spec of CopyDeletionService.";
 
 const size = fc.oneof(
   { weight: 5, arbitrary: fc.integer({ min: 1, max: 300 }) },
@@ -940,6 +942,14 @@ async function worldOf(
         ConversationBeginningService,
         MaskedChunkService,
         ChunkDeliveryService,
+        CopyDeletionService,
+        {
+          provide: SyncService,
+          useValue: {
+            returnedTasksInOrganisationAgain: () => Promise.resolve([]),
+            tasksWithCopiesToDelete: () => Promise.resolve([]),
+          },
+        },
         {
           provide: FlowSecretService,
           useValue: {

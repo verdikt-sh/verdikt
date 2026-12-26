@@ -89,6 +89,44 @@ export class SyncReturnedTaskService {
     }));
   }
 
+  public async withCopiesToDelete({
+    orgId,
+    owner,
+  }: Omit<ReturnedTask, "taskId">): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom("returned_task")
+      .select("task_id")
+      .where("org_id", "=", orgId)
+      .where("owner", "=", owner)
+      .where("stage", "=", "returned")
+      .where("conversations", "=", "pending")
+      .orderBy("created_at")
+      .orderBy("task_id")
+      .execute();
+    return rows.map(({ task_id: taskId }) => taskId);
+  }
+
+  public async markCopiesDeleted({
+    orgId,
+    taskId,
+  }: Omit<ReturnedTask, "owner">): Promise<void> {
+    await this.db
+      .updateTable("returned_task")
+      .set({ conversations: "deleted" })
+      .where("org_id", "=", orgId)
+      .where("task_id", "=", taskId)
+      .where("stage", "=", "returned")
+      .execute();
+  }
+
+  public async all(): Promise<Omit<ReturnedTask, "owner">[]> {
+    const rows = await this.db
+      .selectFrom("returned_task")
+      .select(["org_id", "task_id"])
+      .execute();
+    return rows.map((row) => ({ orgId: row.org_id, taskId: row.task_id }));
+  }
+
   public async idsOf(orgId: string): Promise<Set<string>> {
     const rows = await this.db
       .selectFrom("returned_task")

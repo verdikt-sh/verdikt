@@ -4,7 +4,7 @@ status: accepted
 
 # 0267 — A member deletes the server's copies of their conversations, by task
 
-[ADR-0112](0112-conversations-are-copied-to-the-server.md) copies each member's conversations to the server of the organization and set aside a deletion from the product. A task taken back from an organization needs one: its author must be able to have the server delete what it holds of their conversations of that task. This record adds that deletion; the rest of ADR-0112 and [ADR-0194](0194-what-the-server-keeps-and-how-it-deletes.md) stays as it is, and no app calls it yet.
+[ADR-0112](0112-conversations-are-copied-to-the-server.md) copies each member's conversations to the server of the organization and set aside a deletion from the product. A task taken back from an organization needs one: its author must be able to have the server delete what it holds of their conversations of that task. This record adds that deletion; the rest of ADR-0112 and [ADR-0194](0194-what-the-server-keeps-and-how-it-deletes.md) stays as it is. The app asks for it once a **Return** ended ([ADR-0268](0268-a-task-goes-back-to-personal-and-its-organisation-is-asked-to-forget-it.md)).
 
 **The member names a task, never a copy.** `POST /api/v1/conversations/delete`, open to members, takes one task id and deletes every conversation copy the member signed in holds of it, in the organization of the server. The app cannot name them all: a rewritten conversation starts a new copy, and the app forgets the old one. Nobody deletes the copies of another member, an administrator included, who has the storage policy of ADR-0194 for that. The server offers it under a feature of its own, `conversation-deletion`, even when it keeps no conversation any more, since older copies may remain.
 

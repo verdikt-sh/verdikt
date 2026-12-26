@@ -21,6 +21,7 @@ import {
   type FollowStep,
 } from "@repo/core/modules/conversation-upload/domain/services/conversation-follow/conversation-follow.domain-service";
 import { ChunkDeliveryService } from "@repo/core/modules/conversation-upload/services/chunk-delivery/chunk-delivery.service";
+import { CopyDeletionService } from "@repo/core/modules/conversation-upload/services/copy-deletion/copy-deletion.service";
 import { MaskedChunkService } from "@repo/core/modules/conversation-upload/services/masked-chunk/masked-chunk.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -30,6 +31,8 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { OrganisationLeftEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-left.event";
+import { ReturnEndedEvent } from "@repo/core/modules/sync/domain/sync-organisation/return-ended.event";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -53,6 +56,7 @@ type UploadEvent =
   | ServerStateChangedEvent
   | ServerCheckedEvent
   | OrganisationLeftEvent
+  | ReturnEndedEvent
   | TaskMovedToOrganisationEvent
   | TaskReturnedToPersonalEvent;
 
@@ -76,6 +80,7 @@ function keyOf({ orgId, owner }: ConversationUploadOwner): string {
   ServerStateChangedEvent,
   ServerCheckedEvent,
   OrganisationLeftEvent,
+  ReturnEndedEvent,
   TaskMovedToOrganisationEvent,
   TaskReturnedToPersonalEvent,
 )
@@ -107,6 +112,8 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     private readonly clock: ClockService,
     private readonly masked: MaskedChunkService,
     private readonly delivery: ChunkDeliveryService,
+    private readonly copies: CopyDeletionService,
+    private readonly sync: SyncService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "conversation-upload" });
@@ -213,7 +220,11 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
 
   private async uploadTo(orgId: string): Promise<void> {
     const owner = await this.memberOf(orgId);
-    if (owner === null || !(await this.mayUpload(orgId))) {
+    if (owner === null) {
+      return;
+    }
+    await this.copies.deleteReturned(owner, () => this.closed);
+    if (!(await this.mayUpload(orgId))) {
       return;
     }
     await this.reconcile(owner);
@@ -232,6 +243,8 @@ export class ConversationUploadService implements IEventHandler<UploadEvent> {
     if (!this.swept && !(await this.server.hasUnreadableSession())) {
       const connections = await this.server.connections();
       await this.uploads.deleteOutside(connections.map(({ orgId }) => orgId));
+      const again = await this.sync.returnedTasksInOrganisationAgain();
+      again.forEach((taskId) => this.moved.add(taskId));
       this.swept = true;
     }
     for (const orgId of this.left) {
