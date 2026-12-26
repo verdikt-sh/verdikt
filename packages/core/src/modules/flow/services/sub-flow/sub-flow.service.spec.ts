@@ -26,6 +26,7 @@ import { FlowChildRunOverException } from "@repo/core/modules/flow/domain/flow-r
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowStepFailedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-failed.event";
 import { FlowStepSuspendedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-step-suspended.event";
+import { FlowVariantsStartingEvent } from "@repo/core/modules/flow/domain/flow-run/flow-variants-starting.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { GetRunAgainQuery } from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
 import { FlowRunControlService } from "@repo/core/modules/flow/services/flow-run-control/flow-run-control.service";
@@ -554,6 +555,59 @@ steps:
       runId: parentId,
       steps: { final: { outputs: { tag: '["alpha-tag","beta-tag"]' } } },
     });
+  });
+
+  it("asks for the lanes of a sub-flow that starts on variants, and never runs its first step outside one", async () => {
+    const asked: FlowVariantsStartingEvent["props"][] = [];
+    bed.module
+      .get(EventBus)
+      .pipe(ofType(FlowVariantsStartingEvent))
+      .subscribe((event) => asked.push(event.props));
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "ship", text: SHIP },
+      {
+        name: "final",
+        text: `version: 2
+inputs:
+  version: { type: text, required: true }
+steps:
+  - run: ./scripts/tag.sh
+    id: tags
+    workspace: own
+    foreach: |
+      alpha
+      beta
+  - choose: \${{ steps.tags.outputs }}
+    id: pick
+    ask: Which one ships?
+    merge: winner
+`,
+      },
+    ]);
+    const parentId = await launched();
+    await flows.scriptStepEnded({
+      runId: parentId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(asked[0]).toMatchObject({ seq: 0, places: [{}, {}] });
+    expect(asked[0]?.runId).not.toBe(parentId);
+    await vi.waitFor(() => {
+      expect(started.map(({ seq }) => seq)).toContain(2);
+    });
+    expect(
+      started
+        .filter(({ script }) => script.path === "scripts/tag.sh")
+        .map(({ seq, variant }) => ({ seq, inVariant: variant !== null })),
+    ).toEqual([
+      { seq: 1, inVariant: true },
+      { seq: 2, inVariant: true },
+    ]);
   });
 
   it("refuses to run a child run again on its own: its parent's flow: step runs it again", async () => {

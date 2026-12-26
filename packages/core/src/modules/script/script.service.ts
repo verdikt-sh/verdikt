@@ -57,7 +57,6 @@ import {
 import {
   type StepScriptInput,
   StepScriptViewService,
-  type WatchStepScriptInput,
 } from "@repo/core/modules/script/services/step-script/step-script-view.service";
 import {
   StepTestService,
@@ -311,9 +310,9 @@ export class ScriptService implements IEventHandler<
   }
 
   public watchStep(
-    input: WatchStepScriptInput,
+    ...watched: Parameters<StepScriptViewService["watchStep"]>
   ): AsyncGenerator<StepScriptRunResponseDto> {
-    return this.steps.watchStep(input);
+    return this.steps.watchStep(...watched);
   }
 
   public watchStepTest(

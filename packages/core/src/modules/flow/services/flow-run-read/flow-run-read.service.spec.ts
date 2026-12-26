@@ -23,6 +23,10 @@ const SHIP = `steps:
   - flow: /final
 `;
 
+const SHIP_ON = `${SHIP}  - run: ./scripts/last.sh
+    id: last
+`;
+
 const FINAL = `steps:
   - run: ./scripts/tag.sh
     id: tag
@@ -69,12 +73,14 @@ describe("FlowRunReadService", () => {
       .subscribe((event) => started.push(event.props));
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "ship", text: SHIP },
+      { name: "ship-on", text: SHIP_ON },
       { name: "final", text: FINAL },
     ]);
     const scripts = {
       "scripts/check.sh": CHECK,
       "scripts/tag.sh": CHECK,
       "scripts/tell.sh": CHECK,
+      "scripts/last.sh": CHECK,
     };
     bed.flowDisk.putScripts(FLOW_BED_ROOT, scripts);
     const trust = bed.module.get(TrustService);
@@ -115,8 +121,8 @@ describe("FlowRunReadService", () => {
     });
   }
 
-  async function playingChild() {
-    await launch("/ship v2");
+  async function playingChild(prompt = "/ship v2") {
+    await launch(prompt);
     const parent = await scriptStarted("scripts/check.sh");
     await bed.module.get(FlowService).scriptStepEnded({
       runId: parent.runId,
@@ -240,6 +246,59 @@ describe("FlowRunReadService", () => {
     await expect(
       reads.runStep({ runId: parentId, seq: 1 }),
     ).resolves.toMatchObject({ run: { parent: null } });
+  });
+
+  it("goes from the last step of an ended child run to the step of the parent after it, once it has one", async () => {
+    const { parentId, childId } = await playingChild("/ship-on v2");
+    const flows = bed.module.get(FlowService);
+    const nextOf = async (seq: number) =>
+      (await reads.runStep({ runId: childId, seq }))?.run.next;
+    await expect(nextOf(0)).resolves.toBeNull();
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 0,
+      status: "success",
+      outputs: {},
+    });
+    await vi.waitFor(async () => {
+      await expect(nextOf(0)).resolves.toEqual({
+        kind: "step",
+        runId: childId,
+        seq: 1,
+      });
+    });
+    await expect(nextOf(1)).resolves.toBeNull();
+
+    await flows.scriptStepEnded({
+      runId: childId,
+      seq: 1,
+      status: "success",
+      outputs: {},
+    });
+    await scriptStarted("scripts/last.sh");
+    await expect(nextOf(1)).resolves.toEqual({
+      kind: "step",
+      runId: parentId,
+      seq: 2,
+    });
+    await expect(nextOf(0)).resolves.toMatchObject({ runId: childId });
+  });
+
+  it("awaits the script of a running script step until that attempt began, and none for a step that ended or plays no script", async () => {
+    const { parentId, childId } = await playingChild();
+
+    await expect(
+      reads.awaitsScript({ runId: childId, seq: 0, begun: null }),
+    ).resolves.toBe(true);
+    await expect(
+      reads.awaitsScript({ runId: childId, seq: 0, begun: 0 }),
+    ).resolves.toBe(false);
+    for (const seq of [0, 1]) {
+      await expect(
+        reads.awaitsScript({ runId: parentId, seq, begun: null }),
+      ).resolves.toBe(false);
+    }
   });
 
   it("tells the trail of a step of a child run, from the flow: step that started it, and none for a step of the parent", async () => {

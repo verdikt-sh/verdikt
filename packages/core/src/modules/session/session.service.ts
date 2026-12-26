@@ -402,6 +402,10 @@ export class SessionService implements OnApplicationBootstrap {
     return this.programs.quitting();
   }
 
+  public isQuitting(): boolean {
+    return this.programs.isQuitting();
+  }
+
   public reported(sessionId: string, state: StatusReportState): void {
     this.reports.reported(sessionId, state);
   }
