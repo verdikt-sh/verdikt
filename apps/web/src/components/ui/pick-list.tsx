@@ -1,3 +1,4 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { cn } from "~/lib/cn";
@@ -13,12 +14,28 @@ function PickList({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function PickListLabel({ className, ...props }: React.ComponentProps<"p">) {
+const pickListLabelVariants = cva("truncate px-2", {
+  variants: {
+    variant: {
+      default: "pt-2 pb-1.5 text-detail-muted",
+      group: "pt-1.5 pb-1 text-note-muted font-medium",
+    },
+  },
+  defaultVariants: {
+    variant: "default",
+  },
+});
+
+function PickListLabel({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<"p"> & VariantProps<typeof pickListLabelVariants>) {
   return (
     <p
       role="presentation"
       data-slot="pick-list-label"
-      className={cn("truncate px-2 pt-2 pb-1.5 text-detail-muted", className)}
+      className={cn(pickListLabelVariants({ variant }), className)}
       {...props}
     />
   );

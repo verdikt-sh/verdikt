@@ -32,7 +32,11 @@ export function useStartBranch(repo: Repo | null): StartFrom | null {
   };
 }
 
-export function useStartName({ repoId, chosen }: StartFrom): string | null {
-  const { data } = useBranches(chosen === null ? repoId : null);
+export function useStartName(start: StartFrom | null): string | null {
+  const chosen = start?.chosen ?? null;
+  const { data } = useBranches(
+    chosen === null ? (start?.repoId ?? null) : null,
+  );
+  if (start === null) return null;
   return chosen?.name ?? defaultOf(data?.branches ?? [])?.name ?? null;
 }
