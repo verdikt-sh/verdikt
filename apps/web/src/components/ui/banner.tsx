@@ -17,6 +17,7 @@ type BannerAction = {
   disabled?: boolean;
   external?: boolean;
   busy?: boolean;
+  outlined?: boolean;
 } & (
   | { onClick: () => void; link?: never }
   | {
@@ -91,12 +92,12 @@ const buttonVariants = cva("", {
   variants: {
     edge: { top: "", bottom: "", around: "bg-background" },
     fit: { line: "", wrap: "" },
-    first: { true: "", false: "" },
+    outlined: { true: "", false: "" },
   },
   compoundVariants: [
     { edge: "top", fit: "line", className: "leading-compact" },
     { edge: "top", fit: "wrap", className: "leading-4.5" },
-    { edge: "top", first: true, className: "bg-background" },
+    { edge: "top", outlined: true, className: "bg-background" },
   ],
 });
 
@@ -116,18 +117,18 @@ function BannerButton({
   action,
   edge,
   fit,
-  first,
+  outlined,
 }: {
   action: BannerAction;
   edge: BannerEdge;
   fit: BannerFit;
-  first: boolean;
+  outlined: boolean;
 }) {
   const busy = action.busy === true;
   const look = {
     size: ACTION_SIZE[edge],
-    variant: first ? ("outline" as const) : ("ghost" as const),
-    className: buttonVariants({ edge, fit, first }),
+    variant: outlined ? ("outline" as const) : ("ghost" as const),
+    className: buttonVariants({ edge, fit, outlined }),
   };
   if (action.link !== undefined) {
     return (
@@ -212,7 +213,7 @@ function Banner({
               action={action}
               edge={edge}
               fit={fit}
-              first={index === 0}
+              outlined={action.outlined ?? index === 0}
             />
           ))}
         </div>

@@ -1,9 +1,11 @@
 import { ValueObject } from "@repo/core/libs/ddd/value-object.base";
 import type {
+  ChosenVersion,
   LaneMergeOutcome,
   MergeFailure,
   MergeReport,
   ResolveTarget,
+  UnmarkedConflict,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
 
 type LaneInConflict = Extract<LaneMergeOutcome, { outcome: "conflict" }>;
@@ -27,7 +29,48 @@ export class MergeLanesVO extends ValueObject<MergeReport> {
   }
 
   public conflictPaths(): string[] {
-    return this.conflict()?.paths ?? [];
+    return this.conflict()?.marked ?? [];
+  }
+
+  public waitingForAChoice(): UnmarkedConflict[] {
+    return (this.conflict()?.unmarked ?? []).filter(
+      ({ chosen }) => chosen === null,
+    );
+  }
+
+  public openChoice(
+    lane: string,
+    { path, version }: { path: string; version: ChosenVersion },
+  ): { before: string; conflict: UnmarkedConflict } | null {
+    const inConflict = this.conflict();
+    const conflict = this.waitingForAChoice().find((one) => one.path === path);
+    if (inConflict?.lane !== lane || conflict === undefined) {
+      return null;
+    }
+    const isOffered =
+      version === "as-is"
+        ? conflict.versions === null || conflict.edited
+        : conflict.versions !== null;
+    return isOffered ? { before: inConflict.before, conflict } : null;
+  }
+
+  public withConflictAt(
+    path: string,
+    change: Partial<Pick<UnmarkedConflict, "edited" | "chosen">>,
+  ): MergeReport {
+    return {
+      ...this.props,
+      checked: this.props.checked.map((lane) =>
+        lane.outcome === "conflict"
+          ? {
+              ...lane,
+              unmarked: lane.unmarked.map((conflict) =>
+                conflict.path === path ? { ...conflict, ...change } : conflict,
+              ),
+            }
+          : lane,
+      ),
+    };
   }
 
   public resolveTarget(): ResolveTarget {
@@ -39,7 +82,7 @@ export class MergeLanesVO extends ValueObject<MergeReport> {
       ? {
           kind: "resolve",
           lane: lane.lane,
-          paths: lane.paths,
+          paths: lane.marked,
           hunks: lane.hunks,
         }
       : { kind: "resolve", lane: lane.lane, paths: [], hunks: 0 };

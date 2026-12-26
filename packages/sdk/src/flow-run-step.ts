@@ -171,11 +171,32 @@ export const runLaneSchema = z.strictObject({
   port: z.number().int().nonnegative().nullable(),
 });
 
+const versionStateSchema = z.enum(["changed", "deleted"]);
+
+export const chosenVersionSchema = z.enum(["before", "lane", "as-is"]);
+
+const mergedSideSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("task") }),
+  z.strictObject({ kind: z.literal("lane"), lane: z.string() }),
+]);
+
+const unmarkedConflictSchema = z.strictObject({
+  path: z.string(),
+  names: z.array(z.string()),
+  versions: z
+    .strictObject({ before: versionStateSchema, lane: versionStateSchema })
+    .nullable(),
+  from: mergedSideSchema.nullable(),
+  edited: z.boolean(),
+  chosen: chosenVersionSchema.nullable(),
+});
+
 export const laneMergeSchema = z.strictObject({
   lane: z.string(),
   outcome: z.enum(["merged", "conflict", "left-out"]),
   paths: z.array(z.string()),
   hunks: z.number().int().nonnegative(),
+  unmarked: z.array(unmarkedConflictSchema),
 });
 
 export const mergeConflictSchema = z.strictObject({
@@ -203,7 +224,7 @@ export const runMergeSchema = z.strictObject({
   lanes: z.array(laneMergeSchema),
   next: z.strictObject({ id: z.string(), does: z.string() }).nullable(),
   failure: z
-    .enum(["conflict", "git", "markers", "agent", "documents"])
+    .enum(["conflict", "git", "markers", "agent", "documents", "choice"])
     .nullable(),
   resolve: z.strictObject({
     model: z.string(),
@@ -297,6 +318,9 @@ export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
 export type FlowRunMergeStep = z.infer<typeof flowRunMergeStepSchema>;
 export type FlowRunFlowStep = z.infer<typeof flowRunFlowStepSchema>;
 export type LaneMerge = z.infer<typeof laneMergeSchema>;
+export type ChosenVersion = z.infer<typeof chosenVersionSchema>;
+export type MergedSide = z.infer<typeof mergedSideSchema>;
+export type UnmarkedConflict = z.infer<typeof unmarkedConflictSchema>;
 export type MergeConflict = z.infer<typeof mergeConflictSchema>;
 export type RunMerge = z.infer<typeof runMergeSchema>;
 export type MergeAgent = z.infer<typeof mergeAgentSchema>;

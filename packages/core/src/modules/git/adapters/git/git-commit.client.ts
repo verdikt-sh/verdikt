@@ -197,7 +197,6 @@ export class GitCommitClient {
       "merge-tree",
       "--write-tree",
       "-z",
-      "--name-only",
       `--merge-base=${base}`,
       ours,
       theirs,

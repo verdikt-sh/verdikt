@@ -9,3 +9,7 @@ export function useRepos() {
 export function useBranches(repoId: string | null) {
   return useQuery(branchListQuery(repoId));
 }
+
+export function useLoadedBranches(repoId: string | null) {
+  return useQuery({ ...branchListQuery(repoId), enabled: false });
+}
