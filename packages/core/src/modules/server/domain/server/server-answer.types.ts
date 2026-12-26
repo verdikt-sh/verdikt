@@ -28,6 +28,13 @@ export type PutConversationChunkRefusal =
 
 export type SentConversationChunk = "stored" | PutConversationChunkRefusal;
 
+export type DeleteConversationCopiesRefusal = "unfinished";
+
+export type ConversationCopiesDeletion =
+  | "deleted"
+  | "not-asked"
+  | DeleteConversationCopiesRefusal;
+
 export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
 
 export type AppendSkillUsesRefusal = "invalid";
