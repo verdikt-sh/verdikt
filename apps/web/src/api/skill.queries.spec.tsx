@@ -17,7 +17,9 @@ vi.mock("~/lib/host", async () => {
 });
 
 const REPO_ID = "0190a4c0-0000-7000-8000-0000000000aa";
-const TDD: SkillList = { skills: [{ name: "tdd", description: "Red." }] };
+const TDD: SkillList = {
+  skills: [{ name: "tdd", description: "Red.", level: "project" }],
+};
 
 beforeEach(() => {
   host.list.mockReset();
@@ -63,7 +65,10 @@ it("reads the skills again when asked, and keeps the old ones until they answer"
   queryClient.setQueryData(skillListQuery(REPO_ID).queryKey, TDD);
   const { result } = render(queryClient, REPO_ID);
   host.list.mockResolvedValue({
-    skills: [...TDD.skills, { name: "deploy", description: null }],
+    skills: [
+      ...TDD.skills,
+      { name: "deploy", description: null, level: "project" },
+    ],
   });
 
   act(() => {

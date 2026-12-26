@@ -72,6 +72,14 @@ export class McpServerService {
     return this.approvals.isServerOf(PROJECT_MCP_FILE, script);
   }
 
+  public isPersonalServer(script: string): boolean {
+    return this.approvals.isServerOf(PERSONAL_MCP_SHOWN, script);
+  }
+
+  public personalRoot(): string {
+    return this.disk.home();
+  }
+
   public grant(request: McpGrantRequest): Promise<McpGrantOutcome> {
     return this.grants.grant(request);
   }
@@ -110,7 +118,7 @@ export class McpServerService {
   }
 
   public async personal(): Promise<McpDeclarations> {
-    const root = this.disk.home();
+    const root = this.personalRoot();
     return this.declared({
       source: { origin: "personal", root, file: PERSONAL_MCP_SHOWN },
       text: await this.disk.read({ root, path: PROJECT_MCP_FILE }),

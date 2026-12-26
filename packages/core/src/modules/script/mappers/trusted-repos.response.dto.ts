@@ -15,5 +15,6 @@ export interface TrustedRepoResponseDto {
 
 export interface TrustedReposResponseDto {
   repos: TrustedRepoResponseDto[];
+  personalMcpServers: string[];
   portRangeSize: number;
 }

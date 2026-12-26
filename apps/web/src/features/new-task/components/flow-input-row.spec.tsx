@@ -1,9 +1,16 @@
 import type { FlowInput } from "@repo/sdk";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { FlowInputRow } from "~/features/new-task/components/flow-input-row";
+
+const NOTHING_SUGGESTED = {
+  suggestions: [],
+  loading: false,
+  search: () => {},
+};
+const NO_SKILLS = { skills: [], reread: () => {} };
 
 function listInput(
   items: FlowInput["items"],
@@ -36,8 +43,8 @@ function rowed(input: FlowInput) {
       value=""
       onChange={onChange}
       error={undefined}
-      suggestions={[]}
-      onAsk={() => {}}
+      suggested={NOTHING_SUGGESTED}
+      skills={NO_SKILLS}
       note={null}
     />,
   );
@@ -170,8 +177,8 @@ it("wraps a long text on several lines, takes a pasted line break as a space, an
         value=""
         onChange={onChange}
         error={undefined}
-        suggestions={[]}
-        onAsk={() => {}}
+        suggested={NOTHING_SUGGESTED}
+        skills={NO_SKILLS}
         note={null}
       />
     </form>,
@@ -227,8 +234,8 @@ it("never sends the form from the buttons of a field, only changes the value", (
           value=""
           onChange={onChange}
           error={undefined}
-          suggestions={[]}
-          onAsk={() => {}}
+          suggested={NOTHING_SUGGESTED}
+          skills={NO_SKILLS}
           note={null}
         />
       ))}
@@ -245,4 +252,64 @@ it("never sends the form from the buttons of a field, only changes the value", (
   expect(onChange).toHaveBeenCalledWith("api");
   expect(onChange).toHaveBeenCalledWith('["careful","deep"]');
   expect(onSubmit).not.toHaveBeenCalled();
+});
+
+const TYPED = { ...listInput(null), name: "request", items: null };
+
+const ADA = { value: "ada", label: "Ada" };
+
+function typeSlashIn(input: FlowInput): HTMLInputElement | HTMLTextAreaElement {
+  render(
+    <FlowInputRow
+      input={input}
+      value="/"
+      onChange={() => {}}
+      error={undefined}
+      suggested={{ ...NOTHING_SUGGESTED, suggestions: [ADA] }}
+      skills={{
+        skills: [{ name: "tdd", description: null, level: "project" }],
+        reread: () => {},
+      }}
+      note={null}
+    />,
+  );
+  const field = screen.getByLabelText<HTMLInputElement>(/^request/u);
+  act(() => {
+    field.focus();
+  });
+  field.setSelectionRange(1, 1);
+  fireEvent.select(field);
+  fireEvent.click(field);
+  return field;
+}
+
+it("lists the skills under a / in a prompt input", () => {
+  const field = typeSlashIn({ ...TYPED, types: ["prompt"], required: true });
+
+  expect(screen.getByRole("listbox", { name: "Skills" })).toHaveTextContent(
+    "/tdd",
+  );
+  expect(field).toHaveAccessibleName(/^request/u);
+  expect(field).toBeRequired();
+});
+
+it("lists no skill in a text input", () => {
+  typeSlashIn({ ...TYPED, types: ["text"] });
+
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["a prompt", { types: ["prompt"] }],
+  ["a text with a suggest script", { types: ["text"], suggests: true }],
+] as const)("lists nothing in a secret input, be it %s", (_what, input) => {
+  const field = typeSlashIn({
+    ...TYPED,
+    ...input,
+    types: [...input.types],
+    secret: true,
+  });
+
+  expect(field).toHaveAttribute("type", "password");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });

@@ -13,7 +13,9 @@ describe("SkillCatalogDomainService", () => {
     project: readonly SkillFile[],
     personal: readonly SkillFile[] = [],
   ) {
-    return catalog.listed({ project, personal });
+    return catalog
+      .listed({ project, personal })
+      .map(({ name, description }) => ({ name, description }));
   }
 
   it("names a skill after its frontmatter, and describes it with its description", () => {
@@ -117,6 +119,21 @@ describe("SkillCatalogDomainService", () => {
     expect(listed([alpha, beta])).toEqual(expected);
     expect(listed([beta, alpha])).toEqual(expected);
     expect(listed([], [beta, alpha])).toEqual(expected);
+  });
+
+  it("says which level each skill comes from, the personal one for a name both hold", () => {
+    expect(
+      catalog
+        .listed({
+          project: [file("tdd", ""), file("deploy", "")],
+          personal: [file("tdd", ""), file("ask", "")],
+        })
+        .map(({ name, level }) => [name, level]),
+    ).toEqual([
+      ["deploy", "project"],
+      ["ask", "personal"],
+      ["tdd", "personal"],
+    ]);
   });
 
   it("lists the repo's skills first, then the personal ones, each by name", () => {

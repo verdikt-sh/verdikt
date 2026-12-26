@@ -34,8 +34,8 @@ describe("SkillService", () => {
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
     ).resolves.toEqual([
-      { name: "deploy", description: "Ship it." },
-      { name: "tdd", description: "Personal TDD." },
+      { name: "deploy", description: "Ship it.", level: "project" },
+      { name: "tdd", description: "Personal TDD.", level: "personal" },
     ]);
   });
 
@@ -71,7 +71,9 @@ describe("SkillService", () => {
 
     await expect(
       bed.module.get(SkillService).list(bed.repoId),
-    ).resolves.toEqual([{ name: "research", description: null }]);
+    ).resolves.toEqual([
+      { name: "research", description: null, level: "personal" },
+    ]);
   });
 
   it("gives the personal skills alone, and one skill per name among several lists, by name", async () => {
@@ -86,7 +88,9 @@ describe("SkillService", () => {
 
     const personal = await skills.personal();
 
-    expect(personal).toEqual([{ name: "tdd", description: "Personal TDD." }]);
+    expect(personal).toEqual([
+      { name: "tdd", description: "Personal TDD.", level: "personal" },
+    ]);
     expect(
       skills.unique([
         { name: "tdd", description: "Project TDD." },
@@ -95,7 +99,7 @@ describe("SkillService", () => {
       ]),
     ).toEqual([
       { name: "deploy", description: null },
-      { name: "tdd", description: "Personal TDD." },
+      { name: "tdd", description: "Personal TDD.", level: "personal" },
     ]);
   });
 
@@ -248,7 +252,7 @@ describe("SkillService", () => {
       });
 
       await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "deploy", description: "Ship it." },
+        { name: "deploy", description: "Ship it.", level: "project" },
       ]);
       await expect(skills.levelOf(bed.repoId, "deploy")).resolves.toBe(
         "project",
@@ -262,7 +266,7 @@ describe("SkillService", () => {
       const skills = await bootAtBase(null);
 
       await expect(skills.list(bed.repoId)).resolves.toEqual([
-        { name: "draft", description: "On a branch." },
+        { name: "draft", description: "On a branch.", level: "project" },
       ]);
     });
   });

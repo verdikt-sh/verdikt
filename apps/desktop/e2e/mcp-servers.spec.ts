@@ -2,7 +2,13 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  type ElectronApplication,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from "@playwright/test";
 import { expectNoAccessibilityViolations } from "@repo/e2e/accessibility";
 
 import { withApp } from "./launch-app.js";
@@ -16,6 +22,7 @@ import {
   addGitRepository,
   openNewTask,
   openTaskView,
+  pressWithCommand,
   prompt,
 } from "./new-task-screen.js";
 import {
@@ -71,6 +78,14 @@ async function openFlows(page: Page): Promise<void> {
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Flows" })
     .click();
+}
+
+async function openScripts(
+  app: ElectronApplication,
+  page: Page,
+): Promise<void> {
+  await pressWithCommand(app, ",");
+  await page.getByRole("link", { name: "Scripts", exact: true }).click();
 }
 
 async function launch(page: Page, text: string): Promise<void> {
@@ -134,6 +149,49 @@ test("a step calls a tool of a server only the user declares, once they approved
       await expectTerminalText(
         page,
         "notes answered: mine read the second notes",
+      );
+    },
+    { env: claudeCallingTools() },
+  );
+});
+
+test("Settings lists a server only the user declares, and Revoke makes the next launch ask for it", async () => {
+  const platform = repoWithReadFlow();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const home = await homeOf(app);
+      const script = join(home, "tools", "notes.mjs");
+      writeNotesServer(script, "the first notes");
+      declareNotes(home, { script, owner: "mine" });
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await launch(page, "/read the login");
+      await trustAndStart(page);
+
+      await openNewTask(app, page);
+      await launch(page, "/read the logout");
+      await expect(page).toHaveURL(SESSION_PAGE);
+
+      await openScripts(app, page);
+      const trusted = page.getByRole("list", {
+        name: "Repositories you trust",
+      });
+      await expect(trusted.getByRole("listitem").last()).toHaveText(
+        /^Personal\s*Trusted · 1 MCP server\s*~\/\.verdikt\/mcp\.yaml#notes\s*Revoke$/u,
+      );
+      await expectNoAccessibilityViolations(page, { electron: true });
+      await page.getByRole("button", { name: "Revoke Personal" }).click();
+      await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+      await openScripts(app, page);
+      await expect(page.getByText("No repository trusted yet.")).toBeVisible();
+
+      await page.keyboard.press("Escape");
+      await openNewTask(app, page);
+      await launch(page, "/read the bills");
+      await expect(startQuestion(page)).toContainText(
+        "~/.verdikt/mcp.yaml#notes",
       );
     },
     { env: claudeCallingTools() },

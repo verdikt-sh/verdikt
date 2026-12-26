@@ -429,6 +429,7 @@ describe("the scripts of a task over the host router", () => {
           mcpServers: [],
         },
       ],
+      personalMcpServers: [],
       portRangeSize: 10,
     });
     expect(revoked).toBeNull();

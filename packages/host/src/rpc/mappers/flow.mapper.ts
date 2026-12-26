@@ -26,6 +26,10 @@ import { ListFlowsQuery } from "@repo/core/modules/flow/queries/list-flows/list-
 import type { ListFlowsResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import {
+  toFlowDefaults,
+  toFlowInput,
+} from "@repo/host/rpc/mappers/flow-input.mapper";
+import {
   toAnswerStepCommand,
   toApproveStepCommand,
   toRejectStepCommand,
@@ -49,7 +53,6 @@ import type {
   CreateFlowFileInput,
   FlowFileCreated,
   FlowDeletionRead,
-  FlowDefaults,
   FlowDetailRead,
   FlowGroups,
   DiscardFlowFilesInput,
@@ -60,7 +63,6 @@ import type {
   FlowProblemDetail,
   FlowRunInput,
   FlowRunStepRead,
-  FlowInput,
   FlowTrusted,
   StepRerun,
   PrepareFlowInput,
@@ -260,38 +262,6 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         deletedLocally: flow.deletedLocally,
       })),
     })),
-  };
-}
-
-export function toFlowDefaults(
-  defaults: FlowDetailResponseDto["defaults"],
-): FlowDefaults {
-  return {
-    model: defaults.model,
-    effort: defaults.effort,
-    permissions: defaults.permissions,
-  };
-}
-
-export function toFlowInput(
-  input: FlowDetailResponseDto["inputs"][number],
-): FlowInput {
-  return {
-    name: input.name,
-    types: [...input.types],
-    required: input.required,
-    default: input.default,
-    label: input.label,
-    description: input.description,
-    options: [...input.options],
-    many: input.many,
-    min: input.min,
-    max: input.max,
-    suggests: input.suggests,
-    strict: input.strict,
-    secret: input.secret,
-    items: input.items,
-    budget: input.budget,
   };
 }
 

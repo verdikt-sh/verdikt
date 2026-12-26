@@ -133,11 +133,12 @@ export const trustedRepoSchema = z.strictObject({
 
 export const trustedReposSchema = z.strictObject({
   repos: z.array(trustedRepoSchema),
+  personalMcpServers: z.array(z.string()),
   portRangeSize: z.number().int(),
 });
 
 export const revokeTrustInputSchema = z.object({
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
 });
 
 export const scriptDoneSchema = z.null();
