@@ -10,8 +10,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { ofOneVersion, ofVersions } from "~/__tests__/versioned-documents";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { FilesView } from "~/features/reader/components/files/files-view";
+import type { VersionedDocument } from "~/lib/document-versions";
 
 type FileList = { files: string[]; truncated: boolean; next: number };
 
@@ -77,6 +79,7 @@ function document(name: string, minutesAgo: number): Document {
     excerpt: "",
     modifiedAt: new Date(READ_AT.getTime() - minutesAgo * 60_000).toISOString(),
     initialPrompt: name === "task.md",
+    fingerprint: null,
   };
 }
 
@@ -91,6 +94,7 @@ function show(
     openTabs?: readonly string[];
     onOpened?: () => void;
     documents?: readonly Document[];
+    versioned?: readonly VersionedDocument[];
     keepsQuery?: boolean;
   } = {},
 ) {
@@ -101,7 +105,9 @@ function show(
           <FilesView
             taskId={TASK_ID}
             worktreePath={WORKTREE}
-            documents={props.documents ?? DOCUMENTS}
+            documents={
+              props.versioned ?? ofOneVersion(props.documents ?? DOCUMENTS)
+            }
             failed={false}
             openTabs={props.openTabs ?? []}
             readAt={READ_AT}
@@ -150,7 +156,7 @@ beforeEach(() => {
   host.openFile.mockResolvedValue({ name: "Zed" });
   host.notify.mockReset();
   host.list.mockReset();
-  host.list.mockResolvedValue({ documents: DOCUMENTS });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: DOCUMENTS });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(32);
@@ -479,4 +485,47 @@ it("shows no drop hint while files are dragged over the list: a file is added by
 
   expect(leftToTheApp).toBe(true);
   expect(asFragment()).toEqual(shown);
+});
+
+it("gives a document one row, with how many versions it has, in the list and in the search", async () => {
+  const plan = ofVersions({
+    worktree: { fingerprint: "b" },
+    variants: [
+      { label: "careful", kept: "not-kept", fingerprint: "a" },
+      { label: "terse", kept: "kept", fingerprint: "b" },
+    ],
+  });
+  host.listFiles.mockResolvedValue({
+    files: plan.versions.flatMap(({ files }) => files),
+    truncated: false,
+    next: 1,
+  });
+  show({ versioned: [plan], openTabs: [plan.versions[1]?.path ?? ""] });
+
+  const list = await screen.findByRole("list", { name: "Artifacts" });
+  const link = within(list).getByRole("link");
+  expect(link).toHaveTextContent(/^plan\.md2/u);
+  expect(within(link).getByRole("img", { name: "2 versions" })).toBeVisible();
+  expect(link).toHaveAttribute("data-open");
+
+  const options = within(await type("plan")).getAllByRole("option");
+  expect(options).toHaveLength(1);
+  expect(options[0]).toHaveTextContent(/^plan\.md2/u);
+});
+
+it("counts the variants of a document while the choice waits", async () => {
+  show({
+    versioned: [
+      ofVersions({
+        worktree: null,
+        variants: [
+          { label: "careful", kept: null, fingerprint: "a" },
+          { label: "terse", kept: null, fingerprint: "b" },
+        ],
+      }),
+    ],
+  });
+
+  const list = await screen.findByRole("list", { name: "Artifacts" });
+  expect(within(list).getByRole("link")).toHaveTextContent(/^plan\.md2/u);
 });

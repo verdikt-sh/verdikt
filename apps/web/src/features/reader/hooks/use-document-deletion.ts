@@ -1,12 +1,19 @@
-import type { Document } from "@repo/sdk";
 import { useState } from "react";
 
-import { useDocumentDelete } from "~/features/reader/api/document.mutations";
-import { fileName } from "~/features/reader/lib/file-path";
+import {
+  type DeletedVersion,
+  useDocumentDelete,
+} from "~/features/reader/api/document.mutations";
+import {
+  isDeletable,
+  versionAt,
+  type VersionedDocument,
+} from "~/lib/document-versions";
 import { notifyFailure } from "~/lib/notify";
 
-export type PendingDeletion = {
-  path: string;
+export type PendingDeletion = DeletedVersion & {
+  label: string;
+  others: number;
   opener: HTMLElement | null;
 };
 
@@ -17,20 +24,10 @@ export type DocumentDeletion = {
 
 type DocumentDeletionInput = {
   taskId: string;
-  documents: readonly Document[] | null;
+  documents: readonly VersionedDocument[] | null;
   enabled: boolean;
-  onDeleted: (path: string) => void;
+  onDeleted: (version: DeletedVersion) => void;
 };
-
-function deletablePaths(
-  documents: readonly Document[] | null,
-): ReadonlySet<string> {
-  return new Set(
-    (documents ?? [])
-      .filter((document) => !document.initialPrompt)
-      .map((document) => document.path),
-  );
-}
 
 export function useDocumentDeletion({
   taskId,
@@ -40,20 +37,34 @@ export function useDocumentDeletion({
 }: DocumentDeletionInput) {
   const remove = useDocumentDelete(taskId, {
     onDeleted,
-    onFailed: (path, error) => {
+    onFailed: ({ name }, error) => {
       notifyFailure(error, {
         code: "UNEXPECTED",
-        values: { file: fileName(path) },
+        values: { file: name },
       });
     },
   });
   const [pending, setPending] = useState<PendingDeletion | null>(null);
-  const paths = deletablePaths(documents);
+  const shownAt = (path: string) => versionAt(documents ?? [], path);
   const deletion: DocumentDeletion | undefined = enabled
     ? {
-        deletable: (path) => paths.has(path),
+        deletable: (path) => {
+          const shown = shownAt(path);
+          return shown !== null && isDeletable(shown.version);
+        },
         ask: (path, opener) => {
-          setPending({ path, opener });
+          const shown = shownAt(path);
+          if (shown === null) return;
+          const { document, version } = shown;
+          const others = document.versions.filter((one) => one !== version);
+          setPending({
+            name: document.name,
+            files: version.files,
+            next: others[0]?.path ?? null,
+            label: version.label,
+            others: others.length,
+            opener,
+          });
         },
       }
     : undefined;
@@ -63,8 +74,6 @@ export function useDocumentDeletion({
     close: () => {
       setPending(null);
     },
-    confirm: (path: string) => {
-      remove(path);
-    },
+    confirm: remove,
   };
 }

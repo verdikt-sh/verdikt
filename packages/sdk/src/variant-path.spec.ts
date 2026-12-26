@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   absoluteVariantDirOf,
+  filedDocumentIn,
   isPathSegment,
   isVariantDir,
   namesAVariant,
   VARIANT_START_FOLDER,
   variantDirIn,
   variantDirOf,
+  variantDocumentsOf,
   variantPathOf,
   variantStepDirOf,
   variantStepIn,
+  withoutNumber,
   withVariant,
 } from "./variant-path.js";
 
@@ -159,4 +162,46 @@ it.each([
   ["a/b", false],
 ])("takes %j as one path segment: %s", (segment, taken) => {
   expect(isPathSegment(segment)).toBe(taken);
+});
+
+it.each([
+  ["variants/careful/plan.md", { key: null, slug: "careful", file: "plan.md" }],
+  [
+    "variants/careful@r2/plan.md",
+    { key: "r2", slug: "careful", file: "plan.md" },
+  ],
+  ["variants/me@home/plan.md", { key: null, slug: "me@home", file: "plan.md" }],
+  ["plan.md", null],
+  ["variants/plan.md", null],
+  ["variants/careful/deep/plan.md", null],
+  ["notes/careful/plan.md", null],
+])(
+  "reads the variant a document of the task folder is filed under: %s",
+  (name, filed) => {
+    expect(filedDocumentIn(name)).toEqual(filed);
+  },
+);
+
+it.each([
+  [{ key: "r1", slug: "terse" }, "variants/terse", null],
+  [{ key: "r12", slug: "terse" }, "variants/terse@r12", "r12"],
+])(
+  "files the documents of the variant %o in %s, and reads its run back",
+  (variant, folder, key) => {
+    expect(variantDocumentsOf(variant)).toBe(folder);
+    expect(filedDocumentIn(`${folder}/plan.md`)).toEqual({
+      key,
+      slug: "terse",
+      file: "plan.md",
+    });
+  },
+);
+
+it.each([
+  ["plan-2.md", "plan.md"],
+  ["plan-12", "plan"],
+  ["plan.md", "plan.md"],
+  ["2026-plan.md", "2026-plan.md"],
+])("reads the name %s without its number as %s", (name, plain) => {
+  expect(withoutNumber(name)).toBe(plain);
 });

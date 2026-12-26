@@ -28,14 +28,14 @@ import {
   usePanelState,
 } from "~/features/reader/hooks/use-panel-state";
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
-import { kindsByPath } from "~/features/reader/lib/file-path";
+import { kindsOfFiles } from "~/features/reader/lib/file-path";
 import { editorLabel } from "~/features/reader/lib/opens-where";
 import type { ReaderLinks } from "~/features/reader/lib/reader-document";
 import { listedAmong } from "~/features/reader/lib/tab-moves";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { copyBranch } from "~/lib/copy-branch";
-import { firstNameOf } from "~/lib/member-document";
+import { firstNameOf, memberDocumentsOf } from "~/lib/member-document";
 import { MESSAGES } from "~/lib/messages";
 import { openOutside } from "~/lib/open-outside";
 
@@ -125,6 +125,7 @@ function MemberTaskPanel({
     );
   }
   const { doc, full } = shown;
+  const documents = memberDocumentsOf(view.documents);
   return (
     <>
       <PanelPortal>
@@ -132,7 +133,7 @@ function MemberTaskPanel({
           <TabBar
             tabs={shown.tabs}
             doc={doc}
-            kinds={kindsByPath(view.documents)}
+            kinds={kindsOfFiles(documents)}
             unreadComments={unreadComments}
             onClose={actions.close}
             onMove={actions.move}
@@ -151,6 +152,7 @@ function MemberTaskPanel({
           key={shown.taskId}
           state={shown}
           source={{ kind: "member", owner: { name: view.member.name } }}
+          documents={documents}
           focusOnShow={focusOnShow}
           links={MEMBER_LINKS}
           actions={actions}

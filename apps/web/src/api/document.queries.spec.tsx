@@ -4,6 +4,7 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { useOpenCommentCounts } from "~/api/comment.queries";
 import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
 import { useVariantStep } from "~/api/variant.queries";
 import { documentListQuery } from "~/lib/host-queries";
@@ -12,6 +13,7 @@ const host = vi.hoisted(() => ({
   status: { current: "connected" },
   list: vi.fn<(input: unknown) => Promise<DocumentList>>(),
   variantStep: vi.fn<(input: unknown) => Promise<null>>(),
+  countOpen: vi.fn<(input: unknown) => Promise<{ counts: [] }>>(),
   watchList:
     vi.fn<
       (
@@ -28,6 +30,11 @@ vi.mock("~/lib/host", async () => {
       list: (input: unknown) => host.list(input),
       watchList: (input: unknown, options?: { signal?: AbortSignal }) =>
         host.watchList(input, options),
+    },
+    comment: {
+      countOpen: (input: unknown) => host.countOpen(input),
+      listThreads: () => Promise.resolve({ threads: [] }),
+      listUnread: () => Promise.resolve({ threads: [] }),
     },
     variant: { step: (input: unknown) => host.variantStep(input) },
   };
@@ -51,6 +58,7 @@ function document(name: string, modifiedAt: string): Document {
     excerpt: "",
     modifiedAt,
     initialPrompt: name === "task.md",
+    fingerprint: null,
   };
 }
 
@@ -61,7 +69,7 @@ async function* published(...lists: (readonly Document[])[]) {
   let next = 0;
   for (const documents of lists) {
     next += 1;
-    yield await Promise.resolve({ documents, next });
+    yield await Promise.resolve({ documents, variantDocuments: [], next });
   }
   await new Promise(() => undefined);
 }
@@ -83,7 +91,7 @@ beforeEach(() => {
 });
 
 it("reads the list, then writes each list the host publishes into it", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
   host.watchList.mockResolvedValueOnce(published([PLAN, PROMPT]));
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
@@ -100,14 +108,15 @@ it("reads the list, then writes each list the host publishes into it", async () 
   });
 });
 
-it("reads what the variants of a step wrote again when the documents change", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+it("reads what the variants of a step wrote, and the comments a choice may have moved, again when the documents change", async () => {
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
   host.variantStep.mockResolvedValue(null);
+  host.countOpen.mockResolvedValue({ counts: [] });
   const changed = Promise.withResolvers<undefined>();
   host.watchList.mockResolvedValueOnce(
     (async function* () {
       await changed.promise;
-      yield { documents: [PLAN, PROMPT], next: 1 };
+      yield { variantDocuments: [], documents: [PLAN, PROMPT], next: 1 };
       await new Promise(() => undefined);
     })(),
   );
@@ -117,22 +126,31 @@ it("reads what the variants of a step wrote again when the documents change", as
     () => {
       useDocumentList(TASK_ID, true);
       useVariantStep(step);
+      useOpenCommentCounts(TASK_ID);
     },
     { wrapper },
   );
   await vi.waitFor(() => {
     expect(host.variantStep).toHaveBeenCalledOnce();
+    expect(host.countOpen).toHaveBeenCalledOnce();
   });
   changed.resolve(undefined);
 
   await vi.waitFor(() => {
     expect(host.variantStep).toHaveBeenCalledTimes(2);
+    expect(host.countOpen).toHaveBeenCalledTimes(2);
   });
 });
 
 it("reads the list again when the stream breaks, then follows it once more", async () => {
-  host.list.mockResolvedValueOnce({ documents: [PROMPT] });
-  host.list.mockResolvedValue({ documents: [PROMPT, PLAN] });
+  host.list.mockResolvedValueOnce({
+    variantDocuments: [],
+    documents: [PROMPT],
+  });
+  host.list.mockResolvedValue({
+    variantDocuments: [],
+    documents: [PROMPT, PLAN],
+  });
   host.watchList.mockRejectedValueOnce(new Error("gone"));
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
@@ -150,7 +168,7 @@ it("reads the list again when the stream breaks, then follows it once more", asy
 it("stops after the second broken stream, with the list it read, and says so", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const gone = new Error("gone");
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
   host.watchList.mockRejectedValue(gone);
 
   const { result } = renderHook(() => useDocumentList(TASK_ID, true), {
@@ -182,7 +200,7 @@ it("follows nothing while the worktree is not ready", async () => {
 
 it("follows nothing while the host is not connected", async () => {
   host.status.current = "reconnecting";
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
 
   const { result } = renderHook(() => useDocumentList(TASK_ID, true), {
     wrapper,
@@ -195,7 +213,7 @@ it("follows nothing while the host is not connected", async () => {
 });
 
 it("stops following once unmounted", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
   host.watchList.mockReturnValue(new Promise(() => undefined));
 
   const { unmount } = renderHook(() => useDocumentList(TASK_ID, true), {
@@ -214,7 +232,7 @@ it("stops following once unmounted", async () => {
 });
 
 it("keeps when the list was read until what it watches changes", async () => {
-  host.list.mockResolvedValue({ documents: [PROMPT] });
+  host.list.mockResolvedValue({ variantDocuments: [], documents: [PROMPT] });
   host.watchList.mockReturnValue(new Promise(() => undefined));
   const { result, rerender } = renderHook(
     ({ read }: { read: unknown }) => ({

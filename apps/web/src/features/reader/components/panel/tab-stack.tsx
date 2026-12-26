@@ -17,12 +17,14 @@ import type {
   ReaderLinks,
   ReaderSource,
 } from "~/features/reader/lib/reader-document";
+import { versionAt, type VersionedDocument } from "~/lib/document-versions";
 import { loadedCode } from "~/lib/loaded-code";
 import { recalledTab } from "~/lib/task-panels";
 
 type TabStackProps = {
   state: PanelState & { taskId: string };
   source: ReaderSource;
+  documents: readonly VersionedDocument[];
   deletion?: DocumentDeletion | undefined;
   focusOnShow: string | null;
   links: ReaderLinks;
@@ -50,6 +52,7 @@ function useTabReader(): typeof TabReader | null {
 export function TabStack({
   state,
   source,
+  documents,
   deletion,
   focusOnShow,
   links,
@@ -76,6 +79,7 @@ export function TabStack({
                 taskId={taskId}
                 path={path}
                 source={source}
+                document={versionAt(documents, path)?.document ?? null}
                 onDelete={
                   deletion?.deletable(path) === true
                     ? (opener: HTMLElement | null) => {

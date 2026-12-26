@@ -8,8 +8,10 @@ export interface DocumentResponseDto {
   excerpt: string;
   modifiedAt: string;
   initialPrompt: boolean;
+  fingerprint: string | null;
 }
 
 export interface ListDocumentsResponseDto {
   documents: DocumentResponseDto[];
+  variantDocuments: DocumentResponseDto[];
 }

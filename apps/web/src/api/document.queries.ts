@@ -22,10 +22,18 @@ async function follow({ queryClient, taskId, signal }: Follow): Promise<void> {
     { signal },
   );
   for await (const change of changes) {
-    queryClient.setQueryData(queryKey, { documents: change.documents });
-    void queryClient.invalidateQueries({
-      queryKey: orpc.variant.step.key({ input: { taskId } }),
+    queryClient.setQueryData(queryKey, {
+      documents: change.documents,
+      variantDocuments: change.variantDocuments,
     });
+    for (const changed of [
+      orpc.variant.step.key({ input: { taskId } }),
+      orpc.comment.countOpen.key({ input: { taskId } }),
+      orpc.comment.listThreads.key({ input: { taskId } }),
+      orpc.comment.listUnread.key(),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey: changed });
+    }
   }
 }
 
@@ -60,6 +68,19 @@ export function useDocumentList(taskId: string, ready: boolean) {
   return query;
 }
 
+function filesOf({ documents, variantDocuments }: DocumentList) {
+  return [...documents, ...variantDocuments];
+}
+
+export function useCachedDocumentFiles(taskId: string | null) {
+  const { data } = useQuery({
+    ...documentListQuery(taskId ?? NO_TASK),
+    enabled: false,
+    select: filesOf,
+  });
+  return taskId === null ? null : (data ?? null);
+}
+
 export function useCachedDocumentListed(
   taskId: string | null,
   path: string,
@@ -81,7 +102,7 @@ export function useCachedDocumentKind(
     ...documentListQuery(taskId ?? NO_TASK),
     enabled: false,
     select: (list: DocumentList) =>
-      list.documents.find((document) => document.path === path)?.kind ?? null,
+      filesOf(list).find((document) => document.path === path)?.kind ?? null,
   });
   return taskId === null ? null : (data ?? null);
 }

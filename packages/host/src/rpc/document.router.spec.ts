@@ -211,13 +211,13 @@ describe("the documents and files of a task over the host router", () => {
     await expect(
       client.document.delete({
         taskId: TASK_ID,
-        path: ".verdikt/tasks/fix-the-login/plan.md",
+        paths: [".verdikt/tasks/fix-the-login/plan.md"],
       }),
     ).resolves.toBeNull();
     const prompt = await safe(
       client.document.delete({
         taskId: TASK_ID,
-        path: ".verdikt/tasks/fix-the-login/task.md",
+        paths: [".verdikt/tasks/fix-the-login/task.md"],
       }),
     );
 

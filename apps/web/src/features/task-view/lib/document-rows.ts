@@ -1,5 +1,4 @@
-import type { Document } from "@repo/sdk";
-
+import type { VersionedDocument } from "~/lib/document-versions";
 import type { DocumentView } from "~/lib/document-view";
 
 const GRID_COLUMN_MIN = 260;
@@ -14,7 +13,7 @@ export const LIST_ROW_HEIGHT = LIST_LINE_HEIGHT + LIST_RULE;
 export const GRID_OVERSCAN = 2;
 export const LIST_OVERSCAN = 5;
 
-type PositionedDocument = { document: Document; position: number };
+type PositionedDocument = { document: VersionedDocument; position: number };
 
 export type DocumentLayoutRow = {
   key: string;
@@ -27,7 +26,7 @@ export function columnsFor(width: number): number {
 }
 
 export function toDocumentRows(
-  documents: readonly Document[],
+  documents: readonly VersionedDocument[],
   layout: { view: DocumentView; columns: number },
 ): DocumentLayoutRow[] {
   const perRow = layout.view === "list" ? 1 : Math.max(1, layout.columns);
@@ -37,7 +36,7 @@ export function toDocumentRows(
       .slice(start, start + perRow)
       .map((document, index) => ({ document, position: start + index + 1 }));
     rows.push({
-      key: `${layout.view}:${inRow[0]?.document.path ?? String(start)}`,
+      key: `${layout.view}:${inRow[0]?.document.front.path ?? String(start)}`,
       documents: inRow,
     });
   }

@@ -2,9 +2,13 @@ import type { Document, FileRead } from "@repo/sdk";
 import { isVariantDir } from "@repo/sdk/variant-path";
 
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
-import { useDocumentList, useDocumentListReadAt } from "~/api/document.queries";
+import {
+  useCachedDocumentFiles,
+  useDocumentList,
+  useDocumentListReadAt,
+} from "~/api/document.queries";
 import { useTaskList } from "~/api/task.queries";
-import { useStepVariants } from "~/api/variant.queries";
+import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
 import {
   usePrefetchTabs,
@@ -31,15 +35,18 @@ import {
 import { useParseAhead } from "~/features/reader/hooks/use-parsed-document";
 import { useReaderLinks } from "~/features/reader/hooks/use-reader-links";
 import { useTabPanel } from "~/features/reader/hooks/use-tab-panel";
-import { kindsByPath } from "~/features/reader/lib/file-path";
+import { kindsOfFiles } from "~/features/reader/lib/file-path";
 import type { ReaderSource } from "~/features/reader/lib/reader-document";
 import { copyBranch } from "~/lib/copy-branch";
+import type { VersionedDocument } from "~/lib/document-versions";
 import { isPickedUp } from "~/lib/picked-up-task";
 import { recalledTab } from "~/lib/task-panels";
 
 const NO_PATHS: readonly string[] = [];
 
 const NO_DOCUMENTS: readonly Document[] = [];
+
+const NO_VERSIONED: readonly VersionedDocument[] = [];
 
 const TASK_SOURCE: ReaderSource = { kind: "task" };
 
@@ -74,6 +81,7 @@ function useTaskFiles(state: PanelState) {
     worktree?.status === "ready" ? (worktree.path ?? null) : null;
   const documentList = useDocumentList(taskId, worktreePath !== null);
   const listed = documentList.data ?? null;
+  const versioned = useVersionedDocuments(state.taskId);
   const readAt = useDocumentListReadAt(taskId, listed);
   const contents = usePrefetchTabs({
     taskId,
@@ -85,12 +93,13 @@ function useTaskFiles(state: PanelState) {
   useParseAhead(hiddenRenderedTabs(state, contents));
   useRereadChangedDocuments({
     taskId,
-    documents: listed,
+    documents: useCachedDocumentFiles(state.taskId),
   });
   return {
     task,
     worktreePath,
-    documents: task === null ? [] : listed,
+    listed: listed ?? NO_DOCUMENTS,
+    documents: task === null ? NO_VERSIONED : versioned,
     failed: task !== null && documentList.isError,
     readAt,
   };
@@ -108,16 +117,15 @@ export function Panel() {
     taskId: state.taskId ?? "",
     documents: files.documents,
     enabled: files.task !== null && !isPickedUp(files.task),
-    onDeleted: actions.leaveOut,
+    onDeleted: actions.leaveVersion,
   });
   const { taskId, doc, full } = state;
   const focusOnShow = useTabPanel(state, actions);
   useCloseChosenVariants(state, actions);
   const unreadComments = useUnreadCommentsByPath(taskId ?? "");
-  const variants = useStepVariants(taskId ?? "");
   const links = useReaderLinks({
     taskId: taskId ?? "",
-    documents: files.documents ?? NO_DOCUMENTS,
+    documents: files.listed,
   });
 
   const { task } = files;
@@ -141,9 +149,8 @@ export function Panel() {
               <TabBar
                 tabs={state.tabs}
                 doc={doc}
-                kinds={kindsByPath(files.documents ?? NO_DOCUMENTS)}
+                kinds={kindsOfFiles(files.documents ?? NO_VERSIONED)}
                 unreadComments={unreadComments}
-                variants={variants}
                 onClose={actions.close}
                 onMove={actions.move}
                 onOpenFullPage={actions.showFullPage}
@@ -167,6 +174,7 @@ export function Panel() {
           key={taskId}
           state={{ ...state, taskId }}
           source={TASK_SOURCE}
+          documents={files.documents ?? NO_VERSIONED}
           deletion={deleting.deletion}
           focusOnShow={focusOnShow}
           links={links}

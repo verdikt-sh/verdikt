@@ -56,6 +56,18 @@ export class FileContentService {
     return file === null ? null : this.contentOf(file);
   }
 
+  public async fingerprintAt(
+    taskId: string,
+    path: string,
+  ): Promise<string | null> {
+    const file = await this.worktrees.readFile(taskId, {
+      path,
+      maxBytes: MAX_BYTES,
+      sniffBytes: 0,
+    });
+    return file?.complete === true ? this.fingerprintOf(file.bytes) : null;
+  }
+
   public async kindsOf(
     taskId: string,
     paths: readonly string[],

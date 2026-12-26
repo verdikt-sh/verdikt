@@ -2,15 +2,13 @@ import type { ComponentProps } from "react";
 
 import type { MemberTask } from "~/api/member-task.queries";
 import { DocumentList } from "~/features/task-view/components/document-list";
-import { openCommentsOf, toDocuments } from "~/lib/member-document";
-
-const NO_COMMENTS: ReadonlyMap<string, number> = new Map();
+import { memberDocumentsOf } from "~/lib/member-document";
 
 const NOTHING_HELD_BACK: ReadonlyMap<string, string> = new Map();
 
 type MemberDocumentListProps = Omit<
   ComponentProps<typeof DocumentList>,
-  "documents" | "failed" | "openComments" | "notShared"
+  "documents" | "failed" | "notShared"
 > & { memberTask: MemberTask | null; failed: boolean };
 
 export function MemberDocumentList({
@@ -21,12 +19,11 @@ export function MemberDocumentList({
   return (
     <DocumentList
       {...list}
-      documents={memberTask === null ? null : toDocuments(memberTask.documents)}
+      documents={
+        memberTask === null ? null : memberDocumentsOf(memberTask.documents)
+      }
       failed={failed}
       notShared={NOTHING_HELD_BACK}
-      openComments={
-        memberTask === null ? NO_COMMENTS : openCommentsOf(memberTask.documents)
-      }
     />
   );
 }

@@ -2,7 +2,10 @@ import { DeleteDocumentCommand } from "@repo/core/modules/document/commands/dele
 import { CheckPathsQuery } from "@repo/core/modules/document/queries/check-paths/check-paths.query";
 import type { CheckPathsResponseDto } from "@repo/core/modules/document/queries/check-paths/check-paths.response.dto";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
-import type { ListDocumentsResponseDto } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
+import type {
+  DocumentResponseDto,
+  ListDocumentsResponseDto,
+} from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
 import { ListWorktreeFilesQuery } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.query";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
 import { ReadDocumentBytesQuery } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.query";
@@ -15,6 +18,8 @@ import type { DocumentSharingResponseDto } from "@repo/core/modules/shareable-do
 import type {
   CheckedPaths,
   CheckPathsInput,
+  DeleteDocumentInput,
+  Document,
   DocumentBytes,
   DocumentDone,
   DocumentList,
@@ -35,24 +40,33 @@ export function toListDocumentsQuery(
   return new ListDocumentsQuery({ taskId: input.taskId });
 }
 
+function toDocument(document: DocumentResponseDto): Document {
+  return {
+    name: document.name,
+    path: document.path,
+    kind: document.kind,
+    title: document.title,
+    excerpt: document.excerpt,
+    modifiedAt: document.modifiedAt,
+    initialPrompt: document.initialPrompt,
+    fingerprint: document.fingerprint,
+  };
+}
+
 export function toDocumentList(list: ListDocumentsResponseDto): DocumentList {
   return {
-    documents: list.documents.map((document) => ({
-      name: document.name,
-      path: document.path,
-      kind: document.kind,
-      title: document.title,
-      excerpt: document.excerpt,
-      modifiedAt: document.modifiedAt,
-      initialPrompt: document.initialPrompt,
-    })),
+    documents: list.documents.map(toDocument),
+    variantDocuments: list.variantDocuments.map(toDocument),
   };
 }
 
 export function toDeleteDocumentCommand(
-  input: DocumentPathInput,
+  input: DeleteDocumentInput,
 ): DeleteDocumentCommand {
-  return new DeleteDocumentCommand({ taskId: input.taskId, path: input.path });
+  return new DeleteDocumentCommand({
+    taskId: input.taskId,
+    paths: input.paths,
+  });
 }
 
 export function toDocumentDone(_done: void): DocumentDone {

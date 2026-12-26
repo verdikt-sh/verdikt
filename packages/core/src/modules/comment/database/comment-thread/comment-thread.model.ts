@@ -1,5 +1,6 @@
 import type {
   CommentWriter,
+  DocumentMove,
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
 import type { CommentDb } from "@repo/core/modules/comment/database/comment.tables";
@@ -111,6 +112,7 @@ export function bumpResolution(
 
 export function updateThread(
   conflict: OnConflictBuilder<CommentTables, "comment_thread">,
+  { moves }: { moves: boolean },
 ): Bumped<"comment_thread"> {
   return conflict.column("id").doUpdateSet((update) => ({
     visibility: update.ref("excluded.visibility"),
@@ -119,6 +121,7 @@ export function updateThread(
     anchor_json: update.ref("excluded.anchor_json"),
     resolved_at: update.ref("excluded.resolved_at"),
     resolved_by: update.ref("excluded.resolved_by"),
+    ...(moves ? { path: update.ref("excluded.path") } : {}),
   }));
 }
 
@@ -302,4 +305,89 @@ export async function commentsIn(
     ...mine,
     ...theirs.map((row) => mapper.fromMemberComment(row)),
   ].toSorted((left, right) => left.id.localeCompare(right.id));
+}
+
+export function onDocument({
+  taskId,
+  from,
+}: Pick<DocumentMove, "taskId" | "from">): (
+  eb: ExpressionBuilder<CommentTables, "comment_thread">,
+) => Expression<SqlBool> {
+  return (eb) =>
+    eb.and([
+      eb("comment_thread.task_id", "=", taskId),
+      eb("comment_thread.path", "=", from),
+      eb("comment_thread.deleted_at", "is", null),
+    ]);
+}
+
+export function movedEntries(
+  trx: CommentDb,
+  move: Pick<DocumentMove, "taskId" | "from">,
+): SelectQueryBuilder<
+  CommentTables,
+  "comment_thread",
+  { org_id: string; kind: "thread"; row_id: string; revision: number }
+> {
+  return trx
+    .selectFrom("comment_thread")
+    .select([
+      "org_id",
+      sql<"thread">`'thread'`.as("kind"),
+      "id as row_id",
+      sql.lit(1).as("revision"),
+    ])
+    .where(onDocument(move))
+    .where("org_id", "in", (eb) =>
+      eb.selectFrom("comment_outbox_target").select("org_id"),
+    );
+}
+
+export function outboxEntryOf<Kind extends "thread" | "comment">({
+  kind,
+  row,
+}: {
+  kind: Kind;
+  row: { id: string; org_id: string };
+}): { org_id: string; kind: Kind; row_id: string; revision: number } {
+  return { org_id: row.org_id, kind, row_id: row.id, revision: 1 };
+}
+
+export function resolutionEntryOf(
+  row: Pick<
+    Selectable<CommentThreadTable>,
+    "id" | "org_id" | "resolved_at" | "updated_at"
+  >,
+): {
+  org_id: string;
+  thread_id: string;
+  resolved_at: Date | null;
+  updated_at: Date;
+  revision: number;
+} {
+  return {
+    org_id: row.org_id,
+    thread_id: row.id,
+    resolved_at: row.resolved_at,
+    updated_at: row.updated_at,
+    revision: 1,
+  };
+}
+
+export function entriesOf<Kind extends "thread" | "comment">(
+  kind: Kind,
+  rows: readonly { id: string }[],
+): { kind: Kind; row_id: string }[] {
+  return rows.map(({ id }) => ({ kind, row_id: id }));
+}
+
+export function changedAmong(
+  stored: readonly {
+    changed: ReadonlySet<unknown>;
+    thread: { id: string };
+  }[],
+): string[] {
+  return stored
+    .filter(({ changed }) => changed.size > 0)
+    .map(({ thread }) => thread.id);
 }

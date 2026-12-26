@@ -3,6 +3,7 @@ import {
   FILE_READS_AT_ONCE,
   inBatches,
 } from "@repo/core/libs/async/in-batches";
+import { CommentService } from "@repo/core/modules/comment/comment.service";
 import {
   VARIANT_DISK_PORT,
   type VariantCopyInput,
@@ -13,6 +14,7 @@ import {
   VariantPlaceDomainService,
   type VariantStepPlace,
 } from "@repo/core/modules/variant/domain/services/variant-place/variant-place.domain-service";
+import { EarlierVersionService } from "@repo/core/modules/variant/services/earlier-version/earlier-version.service";
 
 export interface KeptDocumentsInput {
   taskFolder: string;
@@ -25,6 +27,14 @@ export interface WrittenArtifact {
   path: string;
 }
 
+interface DocumentCopy extends VariantCopyInput {
+  step: VariantStepPlace;
+}
+
+interface TakenPlace extends DocumentCopy {
+  aside: string | null;
+}
+
 const FIRST_NUMBER = 2;
 
 @Injectable()
@@ -32,6 +42,8 @@ export class VariantDocumentsService {
   public constructor(
     private readonly places: VariantPlaceDomainService,
     private readonly names: DocumentNameDomainService,
+    private readonly earlier: EarlierVersionService,
+    private readonly comments: CommentService,
     @Inject(VARIANT_DISK_PORT) private readonly disk: VariantDiskPort,
   ) {}
 
@@ -71,18 +83,16 @@ export class VariantDocumentsService {
     for (const name of await this.disk.files(winner)) {
       const from = `${winner}/${name}`;
       const to = `${taskFolder}/${name}`;
-      if (
-        (await this.same(from, `${start}/${name}`)) ||
-        (await this.same(from, to))
-      ) {
+      if (await this.same(from, `${start}/${name}`)) {
         continue;
       }
       const changedSince =
         (await this.disk.exists(to)) &&
-        !(await this.same(to, `${start}/${name}`));
+        !(await this.same(to, `${start}/${name}`)) &&
+        !(await this.same(from, to));
       const written = changedSince
-        ? await this.takenOver({ from, to })
-        : await this.disk.copyFile({ from, to });
+        ? await this.takenOver({ step, from, to, aside: null })
+        : await this.copied({ step, from, to });
       if (!written) {
         return false;
       }
@@ -98,15 +108,19 @@ export class VariantDocumentsService {
     const winner = this.places.documentsOf(this.places.folderOf(step, slug));
     for (const { name, path: from } of artifacts) {
       const to = `${taskFolder}/${name}`;
-      if (await this.same(from, to)) {
-        continue;
-      }
       const winnersOwn =
         (await this.disk.exists(`${winner}/${name}`)) &&
         !(await this.same(`${winner}/${name}`, `${start}/${name}`));
       const adopted = winnersOwn
-        ? await this.added({ from, to })
-        : await this.takenOver({ from, to });
+        ? await this.added({ step, from, to })
+        : await this.takenOver({
+            step,
+            from,
+            to,
+            aside: (await this.same(to, `${start}/${name}`))
+              ? await this.asideOf({ taskFolder, step }, name)
+              : null,
+          });
       if (!adopted) {
         return false;
       }
@@ -114,33 +128,63 @@ export class VariantDocumentsService {
     return true;
   }
 
-  public async added(input: VariantCopyInput): Promise<boolean> {
-    if (await this.same(input.from, input.to)) {
-      return true;
+  public async added({ step, from, to }: DocumentCopy): Promise<boolean> {
+    return (await this.disk.exists(to)) && !(await this.same(from, to))
+      ? this.copiedBeside({ step, from, to })
+      : this.copied({ step, from, to });
+  }
+
+  private async takenOver({
+    step,
+    from,
+    to,
+    aside,
+  }: TakenPlace): Promise<boolean> {
+    if (await this.same(from, to)) {
+      return this.copied({ step, from, to });
     }
-    return (await this.disk.exists(input.to))
-      ? this.copiedBeside(input)
-      : this.disk.copyFile(input);
+    const setAside =
+      !(await this.disk.exists(to)) ||
+      (aside === null
+        ? await this.copiedBeside({ step, from: to, to })
+        : await this.added({ step, from: to, to: aside }));
+    return setAside && this.copied({ step, from, to });
   }
 
-  private async takenOver({ from, to }: VariantCopyInput): Promise<boolean> {
-    return (
-      (!(await this.disk.exists(to)) ||
-        (await this.copiedBeside({ from: to, to }))) &&
-      this.disk.copyFile({ from, to })
-    );
-  }
-
-  private async copiedBeside({ from, to }: VariantCopyInput): Promise<boolean> {
+  private async copiedBeside({
+    step,
+    from,
+    to,
+  }: DocumentCopy): Promise<boolean> {
     for (let next = FIRST_NUMBER; ; next += 1) {
       const path = this.names.numbered(to, next);
-      if (await this.same(from, path)) {
-        return true;
-      }
-      if (!(await this.disk.exists(path))) {
-        return this.disk.copyFile({ from, to: path });
+      if (!(await this.disk.exists(path)) || (await this.same(from, path))) {
+        return this.copied({ step, from, to: path });
       }
     }
+  }
+
+  private async copied({ step, from, to }: DocumentCopy): Promise<boolean> {
+    if (
+      !(await this.same(from, to)) &&
+      !(await this.disk.copyFile({ from, to }))
+    ) {
+      return false;
+    }
+    await this.comments.moveDocument({
+      taskId: step.taskId,
+      from: this.places.pathIn(step.worktree, from),
+      to: this.places.pathIn(step.worktree, to),
+    });
+    return true;
+  }
+
+  private async asideOf(
+    { taskFolder, step }: Pick<KeptDocumentsInput, "taskFolder" | "step">,
+    name: string,
+  ): Promise<string | null> {
+    const folder = await this.earlier.folderOf(step, name);
+    return folder === null ? null : `${taskFolder}/${folder}/${name}`;
   }
 
   private startOf(step: VariantStepPlace): string {

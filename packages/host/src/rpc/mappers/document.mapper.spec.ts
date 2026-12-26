@@ -92,6 +92,19 @@ it("passes the documents with their paths through", () => {
         excerpt: "",
         modifiedAt: "2026-11-10T08:00:00.000Z",
         initialPrompt: false,
+        fingerprint: null,
+      },
+    ],
+    variantDocuments: [
+      {
+        name: "plan.md",
+        path: ".verdikt/runs/r1/try/terse/plan.md",
+        kind: "markdown",
+        title: "Terse plan",
+        excerpt: "",
+        modifiedAt: "2026-11-10T08:00:00.000Z",
+        initialPrompt: false,
+        fingerprint: "f1",
       },
     ],
   };
@@ -102,13 +115,13 @@ it("passes the documents with their paths through", () => {
 it("asks to delete a document of the task folder, and answers nothing", () => {
   const command = toDeleteDocumentCommand({
     taskId: TASK_ID,
-    path: ".verdikt/tasks/fix-the-login/plan.md",
+    paths: [".verdikt/tasks/fix-the-login/plan.md"],
   });
 
   expect(command).toBeInstanceOf(DeleteDocumentCommand);
   expect(command.props).toEqual({
     taskId: TASK_ID,
-    path: ".verdikt/tasks/fix-the-login/plan.md",
+    paths: [".verdikt/tasks/fix-the-login/plan.md"],
   });
   expect(toDocumentDone(undefined)).toBeNull();
 });

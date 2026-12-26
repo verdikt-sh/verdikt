@@ -345,10 +345,9 @@ for (const { chooser, by } of CHOOSERS) {
       await shot(page, `answered-${chooser}-narrow`);
       await resizeWindow(app, LARGE_WINDOW);
 
-      const plans = taskDocumentRow(page, "plan.md");
-      await expect(plans).toHaveCount(2);
-      await expect(plans.filter({ hasText: "variants/first" })).toHaveCount(1);
-      await plans.filter({ hasNotText: "variants/" }).click();
+      const plan = taskDocumentRow(page, "plan.md");
+      await expect(plan).toHaveText(/^plan\.mdRun 1 · second2/u);
+      await plan.click();
       await expect(reader(page, "plan.md")).toContainText("Plan of second");
     });
   });

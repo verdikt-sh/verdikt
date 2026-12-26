@@ -5,10 +5,7 @@ import {
 } from "@nestjs/common";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
-import type {
-  DocumentResponseDto,
-  ListDocumentsResponseDto,
-} from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
+import type { ListDocumentsResponseDto } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
 import { DocumentListService } from "@repo/core/modules/document/services/document-list/document-list.service";
 import {
   type TaskFolderSignalHandler,
@@ -31,8 +28,7 @@ export interface WatchDocumentsOptions {
   signal?: AbortSignal | undefined;
 }
 
-export interface DocumentListChangeResponseDto {
-  documents: DocumentResponseDto[];
+export interface DocumentListChangeResponseDto extends ListDocumentsResponseDto {
   next: number;
 }
 
@@ -90,6 +86,7 @@ export class DocumentWatchService
       for await (const change of watched.list.changes({ after, signal })) {
         yield {
           documents: change.value.documents,
+          variantDocuments: change.value.variantDocuments,
           next: change.next,
         };
       }

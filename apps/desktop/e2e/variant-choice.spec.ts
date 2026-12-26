@@ -330,21 +330,24 @@ test("one Changes tab goes from a variant to the other, never to one that wrote 
     await expect(
       taskPanel(page).getByRole("button", { name: /compare/iu }),
     ).toHaveCount(0);
-    await taskPanel(page).getByRole("combobox", { name: "Variant" }).click();
-    await expect(page.getByRole("option")).toHaveText(["careful", "terse"]);
+    await taskPanel(page).getByRole("combobox", { name: "Version" }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      /^Run 1 · careful/u,
+      /^Run 1 · terse/u,
+    ]);
     await shot(page, "variants-menu");
-    await page.getByRole("option", { name: "careful" }).click();
+    await page.getByRole("option", { name: /careful/u }).click();
     await expect(reader(page, "summary.md")).toContainText("Careful summary");
     await box(page, "careful")
       .getByRole("button", { name: "bench.html of careful" })
       .click();
     await expect(openFiles(page).getByRole("tab")).toHaveText([
       "Changes",
-      "summary.md · careful",
-      "bench.html · careful",
+      "summary.md",
+      "bench.html",
     ]);
     await expect(
-      taskPanel(page).getByRole("combobox", { name: "Variant" }),
+      taskPanel(page).getByRole("combobox", { name: "Version" }),
     ).toHaveCount(0);
 
     await radio(page, "terse").check();
@@ -478,7 +481,7 @@ test("the header of a variant's document gives up its age, then its path, and no
     const age = header.getByTitle("Last written");
     const path = header.getByRole("button", { name: /^Copy path/u });
     await expect(
-      header.getByRole("combobox", { name: "Variant" }),
+      header.getByRole("combobox", { name: "Version" }),
     ).toBeVisible();
     const shown: string[] = [];
     for (const width of [780, 700, 660, 620, 580, 540, 500, 460, 420, 380]) {
