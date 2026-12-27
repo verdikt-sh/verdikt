@@ -46,10 +46,10 @@ export const AGENT_ACCOUNT_MESSAGES = {
   },
   "ACCOUNT.SESSION_CHOICE": {
     text: "Which account for this session?",
-    detail: "Switching restarts it and resumes its conversation.",
+    detail: "Switching restarts it.",
   },
   "ACCOUNT.SESSION_CHOICE_REPLYING": {
     text: "Which account for this session?",
-    detail: "Switching interrupts its reply and resumes its conversation.",
+    detail: "Switching interrupts its reply.",
   },
 } as const satisfies Record<AgentAccountCode, Message>;

@@ -412,8 +412,6 @@ it("warns that switching interrupts the reply under way", async () => {
   await openSession(asking(), { status: "working" });
 
   expect(
-    await screen.findByText(
-      "Switching interrupts its reply and resumes its conversation.",
-    ),
+    await screen.findByText("Switching interrupts its reply."),
   ).toBeInTheDocument();
 });
