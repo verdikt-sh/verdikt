@@ -6,6 +6,7 @@ import { exportContract } from "./export.contract.js";
 import { flowSecretContract } from "./flow-secret.contract.js";
 import { flowContract } from "./flow.contract.js";
 import { insightsContract } from "./insights.contract.js";
+import { labelContract } from "./label.contract.js";
 import { mcpServerContract } from "./mcp-server.contract.js";
 import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
@@ -47,6 +48,7 @@ export const hostContract = {
   comment: commentContract,
   export: exportContract,
   insights: insightsContract,
+  label: labelContract,
   team: teamContract,
   notification: notificationContract,
   taskPanel: taskPanelContract,
@@ -432,6 +434,7 @@ export type * from "./flow-local.js";
 export type * from "./flow-step.js";
 export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
+export type * from "./label.contract.js";
 export type * from "./mcp-server.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";

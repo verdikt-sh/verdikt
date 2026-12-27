@@ -258,6 +258,14 @@ const EXCEPTION_MESSAGES = {
   "TASK.FOLDER_MISSING": {
     text: "This task's folder is missing, and its documents may only be on the server. Restore the folder, then move it.",
   },
+  "LABEL.NOT_YOURS": {
+    text: "You can't change the labels of this task",
+    detail: "Ask its owner, or an owner or admin of the organisation.",
+  },
+  "LABEL.REFUSED": {
+    text: "This label can't be written",
+    detail: "Write key or key=value, on one line.",
+  },
   "PROCESS.CWD_INVALID": {
     text: "This could not start: its folder is missing.",
   },
