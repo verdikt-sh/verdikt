@@ -53,3 +53,18 @@ export const AGENT_ACCOUNT_MESSAGES = {
     detail: "Switching interrupts its reply.",
   },
 } as const satisfies Record<AgentAccountCode, Message>;
+
+export const AGENT_ACCOUNT_EXCEPTION_MESSAGES = {
+  "AGENT_ACCOUNT.NOT_FOUND": {
+    text: "This account is no longer in the list.",
+  },
+  "AGENT_ACCOUNT.OWN": {
+    text: "Your terminal uses this account, so it can't be removed from here.",
+  },
+  "AGENT_ACCOUNT.SIGN_IN_NOT_RUNNING": {
+    text: "This sign-in is over. Start it again.",
+  },
+  "AGENT_ACCOUNT.SIGN_OUT_FAILED": {
+    text: "The account could not be signed out, so it was not removed.",
+  },
+} as const satisfies Record<string, Message>;

@@ -2,6 +2,7 @@ import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
 
 import {
+  AGENT_ACCOUNT_EXCEPTION_MESSAGES,
   AGENT_ACCOUNT_MESSAGES,
   type AgentAccountCode,
 } from "~/lib/agent-account-messages";
@@ -142,6 +143,7 @@ type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
   ...SESSION_EXCEPTION_MESSAGES,
+  ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
