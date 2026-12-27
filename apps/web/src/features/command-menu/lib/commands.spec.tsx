@@ -176,11 +176,16 @@ function rowsFor(query: string, context = TASKS_ONLY): [string, string[]][] {
   ]);
 }
 
-it("offers Archived, Settings and Flows under Go to and New task under Create while nothing is typed and nothing was visited", () => {
+it("offers Archived, Settings, Flows and Automations under Go to and New task under Create while nothing is typed and nothing was visited", () => {
   expect(rowsFor(" ")).toEqual([
     [
       "Go to",
-      ["Archived → /archived", "Settings → /settings", "Flows → /flows"],
+      [
+        "Archived → /archived",
+        "Settings → /settings",
+        "Flows → /flows",
+        "Automations → /automations",
+      ],
     ],
     ["Create", ["New task → /new-task"]],
   ]);
@@ -244,7 +249,12 @@ it("lists the places visited last under Recent, without the one on screen nor th
     ],
     [
       "Go to",
-      ["Archived → /archived", "Settings → /settings", "Flows → /flows"],
+      [
+        "Archived → /archived",
+        "Settings → /settings",
+        "Flows → /flows",
+        "Automations → /automations",
+      ],
     ],
     [
       "Create",
@@ -328,6 +338,7 @@ it("ends a row with its shortcut, its repository, its status or Off", () => {
   expect(ends("")).toEqual([
     null,
     { kind: "shortcut", shortcut: "settings" },
+    null,
     null,
     { kind: "shortcut", shortcut: "new-task" },
   ]);

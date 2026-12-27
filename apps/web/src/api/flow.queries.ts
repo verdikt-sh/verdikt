@@ -116,9 +116,16 @@ export function useLaunchScript(at: FindLaunchScriptInput | null): {
 export function useFlowGroups(): {
   groups: FlowGroup[] | null;
   failed: boolean;
+  reread: () => void;
 } {
   const query = useQuery(flowGroupsQuery());
-  return { groups: query.data?.groups ?? null, failed: query.isError };
+  return {
+    groups: query.data?.groups ?? null,
+    failed: query.isError,
+    reread: () => {
+      void query.refetch();
+    },
+  };
 }
 
 export function useFlow(

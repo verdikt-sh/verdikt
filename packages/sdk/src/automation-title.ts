@@ -1,5 +1,7 @@
 import { taskTitleOf } from "./task-title.js";
 
+export const AUTOMATION_NAME_LENGTH = 100;
+
 const SEPARATOR = " · ";
 
 function padded(value: number, length = 2): string {

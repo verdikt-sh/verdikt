@@ -27,6 +27,7 @@ async function renderNav(
   {
     showBoard = false,
     insights = null,
+    automationsToLookAt = 0,
     path = "/",
   }: Partial<ComponentProps<typeof SidebarNav>> & { path?: string } = {},
 ) {
@@ -37,6 +38,7 @@ async function renderNav(
           newTaskDisabledReason={newTaskDisabledReason}
           showBoard={showBoard}
           insights={insights}
+          automationsToLookAt={automationsToLookAt}
         />
       </TooltipProvider>
     ),
@@ -53,6 +55,7 @@ async function renderNav(
       createRoute({ getParentRoute: () => rootRoute, path: "/archived" }),
       createRoute({ getParentRoute: () => rootRoute, path: "/flows" }),
       createRoute({ getParentRoute: () => rootRoute, path: "/insights" }),
+      createRoute({ getParentRoute: () => rootRoute, path: "/automations" }),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/flows/$flowId",
@@ -135,7 +138,7 @@ it("shows Board between New task and Archived when asked to", async () => {
   await renderNav(null, { showBoard: true });
 
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskBoardArchivedFlows$/u,
+    /^New taskBoardArchivedFlowsAutomations$/u,
   );
 });
 
@@ -167,7 +170,7 @@ it("leaves Board out of the page when not asked to", async () => {
   expect(screen.queryByRole("link", { name: "Board" })).not.toBeInTheDocument();
   expect(screen.queryByText("Board")).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskArchivedFlows$/u,
+    /^New taskArchivedFlowsAutomations$/u,
   );
 });
 
@@ -202,7 +205,7 @@ it("leads to Insights, last, still marked as the current page with a filter", as
   });
 
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskBoardArchivedFlowsInsights$/u,
+    /^New taskBoardArchivedFlowsAutomationsInsights$/u,
   );
   const insights = screen.getByRole("link", { name: "Insights" });
   expect(insights).toHaveAttribute("aria-current", "page");
@@ -237,4 +240,18 @@ it("warns on Insights when the organisation runs out of storage, and says why in
   expect(await screen.findByRole("tooltip")).toHaveTextContent(
     /^Running out of storage$/u,
   );
+});
+
+it("counts the automations to look at beside Automations", async () => {
+  await renderNav(null, { automationsToLookAt: 2 });
+
+  expect(
+    screen.getByRole("link", { name: "Automations 2 to look at" }),
+  ).toBeVisible();
+});
+
+it("leaves the count out when no automation asks for the user", async () => {
+  await renderNav(null);
+
+  expect(screen.getByRole("link", { name: "Automations" })).toBeVisible();
 });

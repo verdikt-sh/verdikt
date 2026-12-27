@@ -59,8 +59,6 @@ export interface AutomationDraft {
   cron: string;
 }
 
-export const AUTOMATION_NAME_LENGTH = 100;
-
 export interface AutomationErrors {
   name: "blank" | "too-long" | null;
   repo: "missing" | null;

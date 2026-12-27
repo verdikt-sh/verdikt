@@ -10,7 +10,6 @@ import {
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import {
-  AUTOMATION_NAME_LENGTH,
   type AutomationDraft,
   type AutomationErrors,
   type AutomationFlow,
@@ -34,6 +33,7 @@ import {
   RepoService,
   type RepoView,
 } from "@repo/core/modules/repo/repo.service";
+import { AUTOMATION_NAME_LENGTH } from "@repo/sdk/automation-title";
 import { PROMPT_MAX_LENGTH } from "@repo/sdk/task-title";
 
 type Values = Readonly<Record<string, string>>;

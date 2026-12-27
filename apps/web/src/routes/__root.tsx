@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 
 import { useAgentAccountsFeed } from "~/api/agent-account.queries";
+import { useAutomationFeed } from "~/api/automation.queries";
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
@@ -55,6 +56,7 @@ function OpenAppFeeds() {
   useFlowRunFeed();
   useFlowCatalogFeed();
   useAgentAccountsFeed(useResumeSignIns());
+  useAutomationFeed();
 
   return (
     <>
