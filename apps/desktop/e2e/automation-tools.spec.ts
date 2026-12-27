@@ -117,7 +117,9 @@ test("an automation waits for the user when a tool of its flow changed, and the 
     await page.getByRole("button", { name: "Run now" }).click();
     await expect(runs.getByRole("listitem")).toHaveCount(2);
     await expect(runs.getByRole("listitem").first()).toContainText("Done");
-    await runs.getByRole("listitem").first().getByRole("link").click();
+    const latest = runs.getByRole("listitem").first().getByRole("link");
+    await expect(latest).toHaveAttribute("href", /\/archived\/tasks\//u);
+    await latest.click();
     await page
       .getByRole("list", { name: "Steps" })
       .getByRole("link", { name: /count/u })
