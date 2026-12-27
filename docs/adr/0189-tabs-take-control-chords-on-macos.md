@@ -12,4 +12,4 @@ So the registry holds ⌃ chords on macOS for the tabs, and for nothing else: ev
 
 We accept that a program in the terminal no longer receives ⌃Tab, ⌃⇧Tab and ⌃1 to ⌃9: no agent binds them, and where ⌃2 to ⌃8 type a control character, another chord types the same one. We also accept that macOS keeps ⌃1 to ⌃9 to itself when Mission Control's "Switch to Desktop" shortcuts are on: Verdikt cannot know it, so Settings › Shortcuts says so in words.
 
-[ADR-0287](0287-back-and-forward-take-control-chords-that-stay-with-the-terminal.md) gives Back and Forward a ⌃ chord each, which the terminal keeps while it has the focus.
+[ADR-0305](0305-back-and-forward-take-control-chords-that-stay-with-the-terminal.md) gives Back and Forward a ⌃ chord each, which the terminal keeps while it has the focus.

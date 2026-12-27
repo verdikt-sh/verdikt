@@ -12,4 +12,4 @@ We accept that a German keyboard has no chord for Forward.
 
 Rejected: comparing the character typed for ⌘], which breaks it on AZERTY, where `]` needs Option; leaving ⌘+ to Forward, which takes a standard zoom away from German users.
 
-[ADR-0287](0287-back-and-forward-take-control-chords-that-stay-with-the-terminal.md) gives Forward a second chord on macOS, ⌃⇧-, which a German keyboard has.
+[ADR-0305](0305-back-and-forward-take-control-chords-that-stay-with-the-terminal.md) gives Forward a second chord on macOS, ⌃⇧-, which a German keyboard has.

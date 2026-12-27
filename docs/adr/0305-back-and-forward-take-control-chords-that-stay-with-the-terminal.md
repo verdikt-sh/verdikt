@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0287 — Back and Forward take ⌃ chords that stay with the terminal that has the focus
+# 0305 — Back and Forward take ⌃ chords that stay with the terminal that has the focus
 
 Amends [ADR-0132](0132-every-command-shortcut-works-while-the-terminal-has-focus.md) and [ADR-0189](0189-tabs-take-control-chords-on-macos.md), which give the main process every chord wherever the focus is, and ⌃ chords to the tabs alone.
 
