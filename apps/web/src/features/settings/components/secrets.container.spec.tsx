@@ -51,6 +51,7 @@ const KEPT: SecretOverview = {
       name: "SLACK_BOT_TOKEN",
       preview: "xoxb••••",
       flows: null,
+      tools: [],
       setAt: daysAgo(10),
       replacedAt: daysAgo(3),
       usedAt: daysAgo(0),
@@ -60,6 +61,7 @@ const KEPT: SecretOverview = {
       name: "NPM_TOKEN",
       preview: "••••",
       flows: ["ship-compare"],
+      tools: [],
       setAt: daysAgo(2),
       replacedAt: null,
       usedAt: null,
@@ -212,6 +214,7 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
     name: "SENTRY_TOKEN",
     value: "sntrys-planted-0001",
     flows: null,
+    tools: [],
   });
   await vi.waitFor(() => {
     expect(queryClient.getMutationCache().getAll()).toEqual([]);
@@ -319,6 +322,7 @@ it("replaces a secret under its name, and keeps it to the flows it was limited t
       name: "NPM_TOKEN",
       value: "npm_planted_rotated_02",
       flows: ["ship-compare"],
+      tools: [],
     });
   });
 });

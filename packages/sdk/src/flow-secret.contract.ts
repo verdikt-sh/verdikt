@@ -4,6 +4,7 @@ import { z } from "zod";
 export const secretFoundSchema = z.enum([
   "device",
   "shell",
+  "env-file",
   "limited",
   "missing",
   "unreadable",
@@ -21,6 +22,7 @@ export const keptSecretSchema = z.strictObject({
   name: z.string(),
   preview: z.string(),
   flows: z.array(z.string()).nullable(),
+  tools: z.array(z.string()),
   setAt: z.string(),
   replacedAt: z.string().nullable(),
   usedAt: z.string().nullable(),
@@ -47,6 +49,7 @@ export const setSecretInputSchema = z.strictObject({
   name: z.string().min(1).max(128),
   value: z.string().max(65_536),
   flows: z.array(z.string().min(1)).nullable(),
+  tools: z.array(z.string().min(1)),
 });
 
 export const secretRefusalSchema = z.enum(["name", "short", "flows"]);

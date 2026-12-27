@@ -27,6 +27,7 @@ export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
       name: secret.name,
       preview: secret.preview,
       flows: secret.flows === null ? null : [...secret.flows],
+      tools: [...secret.tools],
       setAt: secret.setAt.toISOString(),
       replacedAt: secret.replacedAt?.toISOString() ?? null,
       usedAt: secret.usedAt?.toISOString() ?? null,
@@ -46,6 +47,7 @@ export function toSetSecretCommand(input: SetSecretInput): SetSecretCommand {
     name: input.name,
     value: input.value,
     flows: input.flows === null ? null : [...input.flows],
+    tools: [...input.tools],
   });
 }
 

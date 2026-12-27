@@ -10,6 +10,7 @@ const SHELF: SecretShelf = {
       name: "SLACK_BOT_TOKEN",
       value: 'xoxb-1234 "quoted"\nline',
       flows: ["ship-compare"],
+      tools: ["videos/search"],
       setAt: AT,
       replacedAt: null,
       usedAt: AT,
@@ -18,6 +19,10 @@ const SHELF: SecretShelf = {
   retired: ["xoxb-old-value"],
   startedAgainAt: new Date("2026-09-30T08:00:00.000Z"),
 };
+
+function firstVersionOf(secret: object): string {
+  return JSON.stringify({ v: 1, value: { secrets: [secret], retired: [] } });
+}
 
 describe("SecretShelfTextService", () => {
   it("keeps the secrets through the keychain entry", () => {
@@ -39,6 +44,7 @@ describe("SecretShelfTextService", () => {
           name: "LINEAR_TOKEN",
           value: "lin_12345678",
           flows: null,
+          tools: [],
           setAt: AT,
           replacedAt: null,
           usedAt: null,
@@ -53,12 +59,32 @@ describe("SecretShelfTextService", () => {
     expect(mapper.fromKeychain("xoxb-not-json")).toBeNull();
   });
 
-  it("reads a shelf kept before shelves could start again", () => {
-    const { value } = JSON.parse(mapper.toKeychain(SHELF));
-    const { startedAgainAt: _, ...before } = value;
+  it("reads a shelf kept before a secret could be limited to tools, or a shelf start again", () => {
+    const secret = {
+      name: "SLACK_BOT_TOKEN",
+      flows: ["ship-compare"],
+      setAt: AT.toISOString(),
+      replacedAt: null,
+      usedAt: AT.toISOString(),
+    };
+    const upgraded = {
+      secrets: [
+        { ...secret, value: "xoxb-12345678", tools: [], setAt: AT, usedAt: AT },
+      ],
+      retired: [],
+      startedAgainAt: null,
+    };
 
     expect(
-      mapper.fromKeychain(JSON.stringify({ v: 1, value: before })),
-    ).toEqual({ ...SHELF, startedAgainAt: null });
+      mapper.fromKeychain(
+        firstVersionOf({ ...secret, value: "xoxb-12345678" }),
+      ),
+    ).toEqual(upgraded);
+    expect(
+      mapper.fromFile(
+        `# verdikt ${firstVersionOf(secret)}\nSLACK_BOT_TOKEN="xoxb-12345678"\n`,
+        AT,
+      ),
+    ).toEqual(upgraded);
   });
 });

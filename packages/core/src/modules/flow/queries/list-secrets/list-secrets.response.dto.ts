@@ -4,6 +4,7 @@ export interface KeptSecretResponseDto {
   name: string;
   preview: string;
   flows: string[] | null;
+  tools: string[];
   setAt: Date;
   replacedAt: Date | null;
   usedAt: Date | null;

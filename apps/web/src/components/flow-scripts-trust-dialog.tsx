@@ -39,6 +39,7 @@ type FlowScriptsTrustDialogProps = {
 const SECRET_CHIPS = {
   device: { label: THIS_DEVICE.device, variant: "yours", add: false },
   shell: { label: "shell", variant: "tag", add: false },
+  "env-file": { label: ".env", variant: "tag", add: false },
   limited: { label: "other flows only", variant: "caution", add: true },
   missing: { label: "missing", variant: "destructive", add: true },
   unreadable: { label: "unreadable", variant: "destructive", add: true },

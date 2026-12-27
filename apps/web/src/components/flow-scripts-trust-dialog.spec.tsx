@@ -342,6 +342,7 @@ it("asks for a missing secret in place, hidden and focused, then saves it and st
     name: "PLAYGROUND_TOKEN",
     value: "long enough",
     flows: null,
+    tools: [],
   });
   expect(
     screen.getByRole("button", { name: /^Save and start/u }),

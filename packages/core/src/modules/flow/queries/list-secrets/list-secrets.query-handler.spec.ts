@@ -53,6 +53,7 @@ describe("ListSecretsQuery", () => {
         name: "SLACK_BOT_TOKEN",
         value: SLACK_TOKEN,
         flows: null,
+        tools: [],
       }),
     ).resolves.toEqual({ state: "set" });
 
@@ -67,6 +68,7 @@ describe("ListSecretsQuery", () => {
           name: "SLACK_BOT_TOKEN",
           preview: "xoxb••••",
           flows: null,
+          tools: [],
           usedBy: ["ship", "ship-compare"],
         },
       ],
@@ -82,6 +84,7 @@ describe("ListSecretsQuery", () => {
       name: "SLACK_BOT_TOKEN",
       value: SLACK_TOKEN,
       flows: ["ship"],
+      tools: [],
     });
 
     await expect(

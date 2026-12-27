@@ -16,6 +16,7 @@ export function secretMaskOf(
       name,
       value,
       flows: null,
+      tools: [],
       setAt: new Date(0),
       replacedAt: null,
       usedAt: null,

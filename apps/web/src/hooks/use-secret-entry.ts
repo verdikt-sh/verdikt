@@ -35,7 +35,12 @@ export function useSecretEntry(asked: readonly StartSecret[]): SecretEntry {
   const setOne = async (name: string): Promise<SecretNotSet | null> => {
     try {
       return notSetOf(
-        await set.mutateAsync({ name, value: valueOf(name), flows: null }),
+        await set.mutateAsync({
+          name,
+          value: valueOf(name),
+          flows: null,
+          tools: [],
+        }),
       );
     } catch {
       return UNWRITABLE;

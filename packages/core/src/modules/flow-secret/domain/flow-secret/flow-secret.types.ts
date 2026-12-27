@@ -12,9 +12,15 @@ export interface FlowSecret {
   name: string;
   value: string;
   flows: string[] | null;
+  tools: string[];
   setAt: Date;
   replacedAt: Date | null;
   usedAt: Date | null;
+}
+
+export interface SecretReader {
+  kind: "flow" | "tool";
+  name: string;
 }
 
 export interface SecretShelf {

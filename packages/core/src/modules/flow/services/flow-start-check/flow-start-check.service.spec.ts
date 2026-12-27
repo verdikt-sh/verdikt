@@ -676,6 +676,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       });
 
       const { secrets } = await prepared("/secreted");
@@ -692,6 +693,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["deploy"],
+        tools: [],
       });
 
       const { secrets } = await prepared("/secreted");
@@ -707,6 +709,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       });
 
       const refused = await createFlowTask(bed, {
@@ -731,6 +734,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["secreted"],
+        tools: [],
       });
 
       const created = await createFlowTask(bed, {
