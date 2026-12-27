@@ -5,13 +5,18 @@ import {
 } from "@repo/core/modules/automation/automation.service";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
 import type { OccurrenceResponseDto } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.response.dto";
+import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
+import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
+import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
+import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
 import {
   bootFlows,
   FLOW_BED_ROOT,
   type FlowBed,
   type FlowBedOptions,
 } from "@repo/core/test-utils/flow-testing";
+import { SILENT_DELEGATES } from "@repo/core/test-utils/notification-testing";
 import { vi } from "vitest";
 
 export const REPORT = `
@@ -30,6 +35,7 @@ const FETCH = "#!/bin/sh\necho fetch\n";
 export interface AutomationBed extends FlowBed {
   automations: AutomationService;
   flows: FlowService;
+  notifier: FakeNotifierAdapter;
   putFlow: (name: string, text: string) => void;
   putScript: (text: string) => void;
 }
@@ -39,7 +45,14 @@ export async function bootAutomations(
 ): Promise<AutomationBed> {
   const bed = await bootFlows({
     ...options,
-    imports: [CoreAutomationModule, ...(options.imports ?? [])],
+    imports: [
+      CoreNotificationModule.forRoot({
+        notifier: SILENT_DELEGATES,
+        sayStorageAlert: () => ({ title: "", deadline: null, consequence: "" }),
+      }),
+      CoreAutomationModule,
+      ...(options.imports ?? []),
+    ],
   });
   const files = new Map<string, string>();
   const putFlow = (name: string, text: string) => {
@@ -58,6 +71,7 @@ export async function bootAutomations(
     ...bed,
     automations: bed.module.get(AutomationService),
     flows: bed.module.get(FlowService),
+    notifier: bed.module.get<symbol, FakeNotifierAdapter>(NOTIFIER_PORT),
     putFlow,
     putScript,
   };
@@ -105,23 +119,28 @@ export async function trustScripts({
   await flows.trust({ ...ask, questions });
 }
 
-export function runOnceLaunched(
-  { automations }: AutomationBed,
+export async function runOnceLaunched(
+  { automations, module }: AutomationBed,
   id: string,
 ): Promise<OccurrenceResponseDto> {
-  return vi.waitFor(async () => {
+  const launched = await vi.waitFor(async () => {
     const occurrence = await automations.getOccurrence(id);
     if (occurrence === null || occurrence.status === "starting") {
       throw new Error("the run is still starting");
     }
     return occurrence;
   });
+  await module
+    .get(AutomationTurnService)
+    .changeOccurrence(launched, () => false);
+  return launched;
 }
 
 export async function runAutomation(
   bed: AutomationBed,
   automationId: string,
 ): Promise<OccurrenceResponseDto> {
+  bed.clock.advance(1000);
   const occurrence = await bed.automations.runNow(automationId);
   if (occurrence === null) {
     throw new Error("no run was written");

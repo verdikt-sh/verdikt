@@ -4,13 +4,13 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useUpdateAutomation } from "~/api/automation.mutations";
 import { useAutomation } from "~/api/automation.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import {
   type AutomationFields,
   AutomationForm,
 } from "~/features/automations/components/automation-form";
-import { AutomationsBreadcrumb } from "~/features/automations/components/automations-breadcrumb";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { useAutomationForm } from "~/features/automations/hooks/use-automation-form";
 import { useLeft } from "~/features/automations/hooks/use-left";

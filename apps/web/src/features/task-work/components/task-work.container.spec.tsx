@@ -38,6 +38,8 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    automation: { list: () => new Promise(() => undefined) },
+    server: { get: () => new Promise(() => undefined) },
     team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: () => host.list(),

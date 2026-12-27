@@ -29,6 +29,9 @@ export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggre
     automationId: string,
     input: ScheduledRangeInput,
   ): Promise<OccurrenceAggregate | null>;
+  findLastTried(
+    before: OccurrenceAggregate,
+  ): Promise<OccurrenceAggregate | null>;
   findLastOfEach(): Promise<OccurrenceAggregate[]>;
   findPage(
     automationId: string,

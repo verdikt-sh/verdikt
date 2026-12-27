@@ -12,6 +12,7 @@ import type { AutomationAggregate } from "@repo/core/modules/automation/domain/a
 import { AutomationNotFoundException } from "@repo/core/modules/automation/domain/automation/automation.exceptions";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 
 type AutomationTurn = (
   automation: AutomationAggregate,
@@ -32,6 +33,7 @@ export class AutomationTurnService {
     @Inject(OCCURRENCE_REPOSITORY)
     private readonly occurrences: OccurrenceRepositoryPort,
     private readonly notice: AutomationNoticeService,
+    private readonly problems: AutomationProblemService,
   ) {}
 
   public async live(id: string): Promise<AutomationAggregate> {
@@ -50,9 +52,11 @@ export class AutomationTurnService {
   ): Promise<AutomationAggregate> {
     return this.#turns.run(id, async () => {
       const automation = await this.live(id);
+      const before = automation.enabled ? automation.pause : null;
       if (await change(automation)) {
         await this.automations.save(automation);
         this.notice.changed(id);
+        await this.problems.automationChanged(automation, before);
       }
       return automation;
     });
@@ -68,10 +72,16 @@ export class AutomationTurnService {
         this.occurrences.findHeldOf(automationId),
       ]);
       const others = held.filter((one) => one.id !== id);
+      const heldBefore = new Map(held.map((one) => [one.id, one.hold]));
       if (occurrence !== null) {
         if (await change(occurrence, others)) {
-          await this.occurrences.save([occurrence, ...others]);
+          const occurrences = [occurrence, ...others];
+          await this.occurrences.save(occurrences);
           this.notice.changed(automationId);
+          await this.problems.occurrencesChanged({
+            occurrences,
+            heldBefore,
+          });
         }
       }
       return occurrence;

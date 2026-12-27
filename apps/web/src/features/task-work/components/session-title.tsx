@@ -1,6 +1,5 @@
 import type { Session } from "@repo/sdk";
 
-import { HeaderTitle } from "~/components/app-shell/page";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -8,7 +7,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { WorkTitle } from "~/components/work-title";
+import { WorkHere, WorkTitle } from "~/components/work-title";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
 import { MESSAGES } from "~/lib/messages";
 
@@ -39,7 +38,7 @@ export function SessionTitle({
       >
         /
       </span>
-      <HeaderTitle>{session.title}</HeaderTitle>
+      <WorkHere taskId={taskId}>{session.title}</WorkHere>
       <StatusGlyph status={status} />
       {hooksOff && session.state === "on" && (
         <Tooltip>

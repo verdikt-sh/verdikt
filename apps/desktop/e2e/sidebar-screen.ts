@@ -19,3 +19,10 @@ export function sidebarTaskRow(page: Page, title: string): Locator {
     .getByRole("tree", { name: "Tasks" })
     .getByRole("treeitem", { level: 1, name: onOrOff(title) });
 }
+
+export function taskRows(page: Page): Locator {
+  return page
+    .getByRole("tree", { name: "Tasks" })
+    .getByRole("treeitem", { level: 1 })
+    .and(page.locator("[aria-posinset]"));
+}

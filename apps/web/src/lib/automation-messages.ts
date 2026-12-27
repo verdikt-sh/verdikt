@@ -39,6 +39,27 @@ export type AutomationCode =
   | "RUN.SKIPPED_STILL_WORKING"
   | "RUN.SKIPPED_REPLACED"
   | "RUN.SKIPPED_PAUSED"
+  | "MARK.PAUSED"
+  | "MARK.PAUSED_ONE"
+  | "MARK.ASKS"
+  | "MARK.FAILED"
+  | "MARK.WORKING"
+  | "HELD.CHANGED"
+  | "HELD.NEW"
+  | "HELD.SCRIPTS"
+  | "HELD.CHANGED_AGAIN"
+  | "HELD.NOTHING_LEFT"
+  | "HELD.COMMAND"
+  | "HELD.SECRET"
+  | "HELD.SECRET_INPUT"
+  | "HELD.SIGN_IN"
+  | "HELD.MODEL"
+  | "HELD.ERROR"
+  | "HELD.STARTING"
+  | "HELD.NOT_LOADED"
+  | "HELD.GONE"
+  | "HELD.NOT_APPROVED"
+  | "HELD.NOT_SKIPPED"
   | "AUTOMATION.ASKS_INPUT"
   | "AUTOMATION.ASKS_INPUTS"
   | "AUTOMATION.ASKS_TEXT"
@@ -126,6 +147,73 @@ export const AUTOMATION_MESSAGES = {
   },
   "RUN.SKIPPED_REPLACED": { text: "Skipped: a newer run took its place" },
   "RUN.SKIPPED_PAUSED": { text: "Skipped: this automation was paused" },
+  "MARK.PAUSED": { text: "Paused: {need}" },
+  "MARK.PAUSED_ONE": { text: "An automation is paused" },
+  "MARK.ASKS": { text: "A run waits for you" },
+  "MARK.FAILED": { text: "A run failed" },
+  "MARK.WORKING": { text: "A run is working" },
+  "HELD.CHANGED": {
+    text: "A script changed since you approved it.",
+    detail: "This run starts once you approve it.",
+    action: "Approve and run",
+  },
+  "HELD.NEW": {
+    text: "You have not approved this script yet.",
+    detail: "This run starts once you approve it.",
+    action: "Approve and run",
+  },
+  "HELD.SCRIPTS": {
+    text: "{scripts} are new or changed.",
+    detail: "This run starts once you approve them.",
+    action: "Approve and run",
+  },
+  "HELD.CHANGED_AGAIN": {
+    text: "It changed again after you read it.",
+    detail: "This run starts once you approve what is here now.",
+    action: "Approve and run",
+  },
+  "HELD.NOTHING_LEFT": {
+    text: "Nothing is left to approve.",
+    detail: "This run can start.",
+    action: "Try again",
+  },
+  "HELD.COMMAND": {
+    text: "{command} is not installed on {device}.",
+    detail: "Install it, then try again.",
+    action: "Try again",
+  },
+  "HELD.SECRET": {
+    text: "{secret} is missing.",
+    detail: "Add it in Settings, then try again.",
+    action: "Try again",
+  },
+  "HELD.SECRET_INPUT": {
+    text: "{secret} cannot be read from {keyring}.",
+    detail: "Unlock it, or enter the value again, then try again.",
+    action: "Try again",
+  },
+  "HELD.SIGN_IN": {
+    text: "You are signed out of {server}.",
+    detail: "Start {flow} once from New task to sign in, then try again.",
+    action: "Try again",
+  },
+  "HELD.MODEL": {
+    text: "The model you use is no longer offered.",
+    detail: "Choose another one in New task, then try again.",
+    action: "Try again",
+  },
+  "HELD.ERROR": {
+    text: "This run could not start.",
+    action: "Try again",
+  },
+  "HELD.STARTING": { text: "Starting this run" },
+  "HELD.NOT_LOADED": {
+    text: "This run could not be loaded.",
+    action: "Try again",
+  },
+  "HELD.GONE": { text: "This run is no longer here" },
+  "HELD.NOT_APPROVED": { text: "The run could not start" },
+  "HELD.NOT_SKIPPED": { text: "The run could not be skipped" },
   "AUTOMATION.ASKS_INPUT": {
     text: "{flow} now asks for {inputs}. Runs are paused until you fill it in.",
     action: "Fill in {inputs}",

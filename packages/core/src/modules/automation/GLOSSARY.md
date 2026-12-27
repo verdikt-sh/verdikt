@@ -1,6 +1,6 @@
 # Automation
 
-The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** starts one by itself while Verdikt is open, and **Run now** at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start.
+The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** starts one by itself while Verdikt is open, and **Run now** at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; it also tells that module which tasks are **Quiet tasks**.
 
 ## Language
 
@@ -59,6 +59,10 @@ _Avoid_: lost, overdue
 **Paused**:
 An automation that cannot start as it is, because its flow, one of its inputs, its launch text or its repo is missing or does not fit.
 _Avoid_: suspended, broken automation
+
+**Automation problem**:
+What keeps an automation or one occurrence from starting until the user acts: a **Paused** automation, or a **Held** occurrence. It stays the same problem while its reason is the same and it names nothing new, and it is told once.
+_Avoid_: automation alert, incident, blocker
 
 **Off**:
 An automation the user turned off: its schedule starts nothing, and what already runs goes on.

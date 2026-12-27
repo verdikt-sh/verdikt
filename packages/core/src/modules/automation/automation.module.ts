@@ -14,6 +14,7 @@ import { AutomationRepository } from "@repo/core/modules/automation/database/aut
 import { AUTOMATION_REPOSITORY } from "@repo/core/modules/automation/database/automation/automation.repository.port";
 import { OccurrenceRepository } from "@repo/core/modules/automation/database/occurrence/occurrence.repository";
 import { OCCURRENCE_REPOSITORY } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { AutomationProblemDomainService } from "@repo/core/modules/automation/domain/services/automation-problem/automation-problem.domain-service";
 import { GetAutomationQueryHandler } from "@repo/core/modules/automation/queries/get-automation/get-automation.query-handler";
 import { GetFlowAsksQueryHandler } from "@repo/core/modules/automation/queries/get-flow-asks/get-flow-asks.query-handler";
 import { GetOccurrenceQueryHandler } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.query-handler";
@@ -24,6 +25,7 @@ import { PreviewScheduleQueryHandler } from "@repo/core/modules/automation/queri
 import { AutomationChangeService } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { AutomationViewService } from "@repo/core/modules/automation/services/automation-view/automation-view.service";
@@ -62,6 +64,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     AutomationChangeService,
     AutomationCheckService,
     AutomationNoticeService,
+    AutomationProblemDomainService,
+    AutomationProblemService,
     AutomationRecheckService,
     AutomationTurnService,
     AutomationViewService,

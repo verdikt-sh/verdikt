@@ -26,6 +26,7 @@ import {
   nextClaudeStart,
   worktreeOf,
 } from "./session-screen.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const TITLE = "Fix the login";
 const SLUG = "fix-the-login";
@@ -147,11 +148,7 @@ async function expectRestored(page: Page, archived: Archived): Promise<void> {
       "u",
     ),
   );
-  await expect(
-    page.getByRole("tree", { name: "Tasks" }).getByRole("treeitem", {
-      level: 1,
-    }),
-  ).toHaveText([TITLE]);
+  await expect(taskRows(page)).toHaveText([TITLE]);
   await expect(toast(page, "Task restored")).toContainText(
     `Worktree back at ${SHOWN_WORKTREE}`,
     { timeout: 60_000 },

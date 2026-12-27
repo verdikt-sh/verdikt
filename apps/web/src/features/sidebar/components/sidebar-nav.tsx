@@ -26,6 +26,7 @@ type SidebarNavProps = {
   showBoard: boolean;
   insights: InsightsEntry | null;
   automationsToLookAt: number;
+  automationShown?: boolean;
 };
 
 type NavRowProps = {
@@ -112,6 +113,7 @@ export function SidebarNav({
   showBoard,
   insights,
   automationsToLookAt,
+  automationShown = false,
 }: SidebarNavProps) {
   return (
     <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1">
@@ -149,7 +151,7 @@ export function SidebarNav({
         label="Automations"
         disabledReason={null}
         to="/automations"
-        exact={false}
+        exact={automationShown}
         count={automationsToLookAt}
       />
       {insights !== null && (

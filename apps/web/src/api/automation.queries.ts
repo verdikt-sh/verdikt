@@ -3,6 +3,8 @@ import type {
   AutomationDetail,
   FlowAsksInput,
   Occurrence,
+  OccurrenceDetail,
+  RunsOfTasks,
   SchedulePreview,
 } from "@repo/sdk";
 import {
@@ -18,12 +20,16 @@ import { rereadRuns } from "~/lib/automation-cache";
 import {
   automationListQuery,
   automationQuery,
+  automationRunQuery,
   automationRunsQuery,
   flowAsksQuery,
+  runsOfTasksQuery,
   schedulePreviewQuery,
 } from "~/lib/automation-queries";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
+
+type RunOfTask = RunsOfTasks["runs"][number];
 
 const NO_RUNS: readonly Occurrence[] = [];
 
@@ -92,6 +98,28 @@ export function useAutomationRuns(automationId: string): {
   };
 }
 
+export function useAutomationRun(id: string): {
+  run: OccurrenceDetail | null;
+  failed: boolean;
+  reread: () => void;
+} {
+  const query = useQuery(automationRunQuery(id));
+  return {
+    run: query.data ?? null,
+    failed: query.isError,
+    reread: () => {
+      void query.refetch();
+    },
+  };
+}
+
+export function useRunsOfTasks(
+  taskIds: readonly string[],
+): ReadonlyMap<string, RunOfTask | null> {
+  const { data, isError } = useQuery(runsOfTasksQuery(taskIds));
+  return data ?? new Map(isError ? taskIds.map((id) => [id, null]) : []);
+}
+
 export function useSchedulePreview(cron: string): SchedulePreview | null {
   return useQuery(schedulePreviewQuery(cron)).data ?? null;
 }
@@ -113,6 +141,12 @@ async function follow(
     });
     void queryClient.invalidateQueries({
       queryKey: automationQuery(automationId).queryKey,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.automation.occurrence.key(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: orpc.automation.runsOfTasks.key(),
     });
     void rereadRuns(queryClient, automationId);
   }

@@ -50,6 +50,7 @@ import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useTaskAutomation } from "~/hooks/use-task-automation";
 import { useTaskMoves } from "~/hooks/use-task-moves";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
@@ -122,6 +123,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   useShortcut("next-flow-step", () => {
     flowEntries.run("next-step");
   });
+  const startedBy = useTaskAutomation(taskId);
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
@@ -164,7 +166,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   return (
     <>
       <HeaderPortal slot="title">
-        <TaskBreadcrumb repoName={task.repoName} title={task.title} />
+        <TaskBreadcrumb
+          repoName={task.repoName}
+          title={task.title}
+          startedBy={startedBy}
+        />
       </HeaderPortal>
       <HeaderPortal slot="actions">
         <TaskOpenIn taskId={taskId} />
@@ -204,7 +210,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             renaming={renaming}
             onRenamingChange={setRenaming}
           />
-          <TaskMeta repoName={task.repoName} branch={task.branch}>
+          <TaskMeta
+            repoName={task.repoName}
+            branch={task.branch}
+            startedBy={startedBy}
+          >
             <ReadyState
               task={task}
               presence={presence}

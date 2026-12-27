@@ -59,6 +59,7 @@ import {
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
 import { resize, shots } from "./shots.js";
+import { taskRows } from "./sidebar-screen.js";
 import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
@@ -283,10 +284,7 @@ async function expectSent(server: RealServer): Promise<void> {
 }
 
 async function archive(page: Page, worktree: string): Promise<void> {
-  const row = page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 });
-  await row.click({ button: "right" });
+  await taskRows(page).click({ button: "right" });
   await page
     .getByRole("menu")
     .getByRole("menuitem", { name: "Archive" })
@@ -295,7 +293,7 @@ async function archive(page: Page, worktree: string): Promise<void> {
     .getByRole("dialog")
     .getByRole("button", { name: /^Archive/u })
     .click();
-  await expect(row).toHaveCount(0);
+  await expect(taskRows(page)).toHaveCount(0);
   await expect
     .poll(() => existsSync(worktree), { timeout: 60_000 })
     .toBe(false);

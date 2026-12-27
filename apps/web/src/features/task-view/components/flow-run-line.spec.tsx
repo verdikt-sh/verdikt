@@ -1,4 +1,5 @@
 import type {
+  AutomationList,
   CommentAuthor,
   FlowRun,
   FlowRunStepRead,
@@ -24,6 +25,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -38,6 +40,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
 const NOW = new Date("2026-12-18T11:00:00.000Z");
 
 const host = vi.hoisted(() => ({
+  automations: vi.fn<() => Promise<AutomationList>>(),
   stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRunRead>>(),
   runs: vi.fn<(input: { runId: string }) => Promise<StepScriptRuns>>(),
   author: vi.fn<() => Promise<CommentAuthor>>(),
@@ -65,6 +68,8 @@ vi.mock("~/lib/host", async () => {
         runAgainView: host.runAgainView,
       },
       script: { runs: host.runs },
+      automation: { list: () => host.automations() },
+      server: { get: () => Promise.resolve({ connections: [], shown: null }) },
       comment: { author: host.author },
     },
     {
@@ -227,6 +232,8 @@ beforeEach(() => {
   resetStores();
   host.shortcuts.clear();
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
+  host.automations.mockReset();
+  host.automations.mockResolvedValue({ automations: [] });
   host.stepsOfRun.mockReset();
   host.stepsOfRun.mockResolvedValue(STEPS);
   host.runs.mockReset();
@@ -277,7 +284,7 @@ function renderLine(run: TaskRun = RUN, graphAsk: GraphAskProps = NO_ASK) {
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
         <RouterProvider router={router} />
@@ -285,6 +292,7 @@ function renderLine(run: TaskRun = RUN, graphAsk: GraphAskProps = NO_ASK) {
     </QueryClientProvider>,
   );
   return {
+    unmount,
     showRun: (next: TaskRun): void => {
       act(() => showNext?.(next));
     },
@@ -1640,4 +1648,44 @@ it("draws a flow: step as a single node while its child has not started", async 
     within(graph).queryByRole("group", { name: /· \// }),
   ).not.toBeInTheDocument();
   expect(node(graph, /\/final/)).toHaveAttribute("data-step", "ship");
+});
+
+it("arrives open on the only run of an automation, and stays as the user folds it", async () => {
+  host.automations.mockResolvedValue({
+    automations: [
+      automation({
+        runs: [occurrence({ task: { id: TASK_ID, place: "live" } })],
+      }),
+    ],
+  });
+  const { unmount } = renderLine({ ...RUN, numbered: false });
+
+  await vi.waitFor(async () => {
+    expect(await line()).toHaveAttribute("aria-expanded", "true");
+  });
+  fireEvent.click(await line());
+  expect(await line()).toHaveAttribute("aria-expanded", "false");
+  unmount();
+
+  renderLine({ ...RUN, numbered: false });
+  await vi.waitFor(() => {
+    expect(host.automations).toHaveBeenCalledTimes(2);
+  });
+  expect(await line()).toHaveAttribute("aria-expanded", "false");
+});
+
+it("arrives folded on a run of an automation once its task has several", async () => {
+  host.automations.mockResolvedValue({
+    automations: [
+      automation({
+        runs: [occurrence({ task: { id: TASK_ID, place: "live" } })],
+      }),
+    ],
+  });
+  renderLine({ ...RUN, numbered: true });
+  await vi.waitFor(() => {
+    expect(host.automations).toHaveBeenCalled();
+  });
+
+  expect(await line()).toHaveAttribute("aria-expanded", "false");
 });

@@ -124,6 +124,30 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
     return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
+  public async findLastTried({
+    id,
+    automationId,
+    namedAt,
+  }: OccurrenceAggregate): Promise<OccurrenceAggregate | null> {
+    const row = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("automation_id", "=", automationId)
+      .where("id", "!=", id)
+      .where("named_at", "<=", namedAt)
+      .where((where) =>
+        where.or([
+          where("state", "=", "started"),
+          where("hold", "is not", null),
+        ]),
+      )
+      .orderBy("named_at", "desc")
+      .orderBy("id")
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? null : this.#mapper.toDomain(row);
+  }
+
   public async findLastOfEach(): Promise<OccurrenceAggregate[]> {
     const rows = await this.db
       .selectFrom("automation")
