@@ -58,6 +58,7 @@ const TRUSTED: TrustedRepos = {
       repoId: PLATFORM,
       name: "platform",
       scripts: [LAUNCH, TEARDOWN],
+      flows: [],
       flowScripts: [],
       tools: [],
       mcpServers: [],
@@ -66,11 +67,13 @@ const TRUSTED: TrustedRepos = {
       repoId: WIDGET,
       name: "widget",
       scripts: [LAUNCH],
+      flows: [],
       flowScripts: [],
       tools: [],
       mcpServers: [],
     },
   ],
+  personalFlows: [],
   personalTools: [],
   personalMcpServers: [],
   portRangeSize: 20,
@@ -201,6 +204,7 @@ it("counts the flow scripts, tools and MCP servers a repo is trusted for, and gi
     repos: [
       {
         ...TRUSTED.repos[1],
+        flows: [],
         flowScripts: [".verdikt/scripts/context.sh", "scripts/check.sh"],
         tools: ["clients/add"],
         mcpServers: [".verdikt/mcp.yaml#issues"],
@@ -208,6 +212,7 @@ it("counts the flow scripts, tools and MCP servers a repo is trusted for, and gi
       {
         ...TRUSTED.repos[0],
         scripts: [],
+        flows: [],
         flowScripts: ["scripts/check.sh"],
       },
     ],
@@ -234,11 +239,40 @@ it("counts the flow scripts, tools and MCP servers a repo is trusted for, and gi
   ).toBeInTheDocument();
 });
 
+it("lists the flows trusted with their tools, those of a repo and the user's own", async () => {
+  host.trusted.mockResolvedValue({
+    ...TRUSTED,
+    repos: [
+      {
+        ...TRUSTED.repos[1],
+        flows: ["fetch-videos", "publish"],
+        tools: ["clients/add"],
+      },
+    ],
+    personalFlows: ["tidy-notes"],
+  });
+  openScripts();
+  await screen.findByText("widget");
+
+  expect(rowOf("widget")).toHaveTextContent(
+    /^widgetlaunch\.sh, 2 flows with their tools, 1 tool\/fetch-videos/u,
+  );
+  expect(
+    within(rowOf("widget")).getByRole("group", {
+      name: "Flows with their tools",
+    }),
+  ).toHaveTextContent(/^\/fetch-videos\/publish$/u);
+  expect(screen.getAllByRole("listitem").at(-1)).toHaveTextContent(
+    /^Personal1 flow with its tools\/tidy-notesRevoke$/u,
+  );
+});
+
 it("lists the MCP servers only the user declares under the repos, and puts them back when the host refuses to revoke them", async () => {
   const answer = Promise.withResolvers<null>();
   host.revoke.mockReturnValue(answer.promise);
   host.trusted.mockResolvedValue({
     ...TRUSTED,
+    personalFlows: [],
     personalTools: [],
     personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
   });
@@ -482,6 +516,7 @@ it("lists the user's own MCP servers when they trust no repository, and explains
   host.trusted.mockResolvedValue({
     ...TRUSTED,
     repos: [],
+    personalFlows: [],
     personalTools: [],
     personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
   });
@@ -495,6 +530,7 @@ it("lists the user's own MCP servers when they trust no repository, and explains
 it("says when no repository is trusted yet, and explains the scripts at once", async () => {
   host.trusted.mockResolvedValue({
     repos: [],
+    personalFlows: [],
     personalTools: [],
     personalMcpServers: [],
     portRangeSize: 10,

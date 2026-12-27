@@ -1,11 +1,13 @@
 import type {
   StartCheck as StartCheckDto,
+  StartFlowTrust as StartFlowTrustDto,
   StartQuestion as StartQuestionDto,
 } from "@repo/core/modules/flow/flow.service";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
 import type {
   StartCheck,
+  StartFlowTrust,
   StartQuestion,
   StartSecret,
   StartTool,
@@ -52,6 +54,23 @@ function toStartTools(tools: CheckedTools): StartTools {
   };
 }
 
+export function toStartFlowTrust(question: StartFlowTrustDto): StartFlowTrust {
+  return {
+    flow: question.flow,
+    level: question.level,
+    path: question.path,
+    reason: question.reason,
+    branch: question.branch,
+    base: question.base,
+    content: question.content,
+    diff: question.diff === null ? null : toScriptDiff(question.diff),
+    changedBy: question.changedBy,
+    changedAt: question.changedAt?.toISOString() ?? null,
+    tools: [...question.tools],
+    fingerprint: question.fingerprint,
+  };
+}
+
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
     flow: check.flow,
@@ -65,6 +84,7 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
     })),
     questions: check.questions.map(toStartQuestion),
     tools: check.tools === null ? null : toStartTools(check.tools),
+    flowTrusts: check.flowTrusts.map(toStartFlowTrust),
   };
 }
 

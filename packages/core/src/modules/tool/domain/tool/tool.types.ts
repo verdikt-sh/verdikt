@@ -58,7 +58,9 @@ export interface ToolOutput {
   required: boolean;
 }
 
-export type ToolConfirm = "none" | "once" | "always";
+export const TOOL_CONFIRMS = ["none", "once", "always"] as const;
+
+export type ToolConfirm = (typeof TOOL_CONFIRMS)[number];
 
 export const TOOL_KEYS = [
   "inputs",
@@ -115,6 +117,11 @@ export interface ReadTool {
   problem: { reason: string; line: number | null } | null;
   helpers: ToolHelper[];
   fingerprint: string;
+}
+
+export interface ToolsCommittedAt {
+  root: string;
+  commit: string;
 }
 
 export interface ToolsReadAt {

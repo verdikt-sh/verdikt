@@ -145,6 +145,29 @@ describe("GetFlowChangesQuery", () => {
     ]);
   });
 
+  it.each([
+    { base: "", now: "trust-tools: true\n", change: "added" },
+    { base: "trust-tools: true\n", now: "", change: "removed" },
+    { base: "trust-tools: false\n", now: "", change: null },
+  ])(
+    "says that a flow whose steps did not change $change the trust of its tools",
+    async ({ base, now, change }) => {
+      bed.git.commitBase({
+        root: FLOW_BED_ROOT,
+        commit: BASE_COMMIT,
+        tree: { ".verdikt/flows/ship.yaml": base + AT_BASE },
+      });
+      working(now + AT_BASE);
+
+      const changes = await changesOf(ID);
+
+      expect(changes?.base).toMatchObject({
+        trustTools: change,
+        count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
+      });
+    },
+  );
+
   it("compares with an empty flow when the base ref has no such file", async () => {
     bed.git.commitBase({ root: FLOW_BED_ROOT, commit: BASE_COMMIT, tree: {} });
     working(AT_BASE);

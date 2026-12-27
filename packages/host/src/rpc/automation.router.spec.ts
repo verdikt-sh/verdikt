@@ -195,6 +195,7 @@ describe("the automation routes", () => {
         fingerprint,
       })),
       shownTools: [],
+      shownFlowTrusts: [],
     });
 
     expect(approved).toMatchObject({ status: "starting", hold: null });

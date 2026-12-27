@@ -16,7 +16,10 @@ export interface ChangedStepResponseDto extends Omit<
   diff: ScriptDiff;
 }
 
+export type ToolTrustChange = "added" | "removed";
+
 export interface FlowComparisonResponseDto {
+  trustTools: ToolTrustChange | null;
   steps: ChangedStepResponseDto[];
   count: ChangeCount;
 }

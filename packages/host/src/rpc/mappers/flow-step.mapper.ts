@@ -76,6 +76,7 @@ function toFlowComparison(
   comparison: FlowComparisonResponseDto,
 ): FlowComparison {
   return {
+    trustTools: comparison.trustTools,
     steps: comparison.steps.map((step) => ({
       ...toFlowStep({ ...step, next: [] }),
       change: step.change,

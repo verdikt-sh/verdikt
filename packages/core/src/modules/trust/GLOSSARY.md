@@ -2,7 +2,7 @@
 
 Which scripts of which repos the user has said Verdikt may run. `TrustService` answers, for the exact bytes of a script read in a task's worktree, or at the commit it starts from (ADR-0272), either a trusted workspace or the question to ask the user, and it is the only code that can make a trusted workspace. `launch.sh` and `teardown.sh` have one trust each, whether a task or a flow runs them (ADR-0272). `TrustService.frozenVerdict` gives the one verdict the script and flow modules share on the bytes of a frozen script: open, changed when they no longer match its fingerprint, or untrusted with the question, a personal flow's script counting as approved at launch. Each approved version is one row of a table only the host has (ADR-0025).
 
-`TrustService.statesOf` tells at once, for many scripts of a root, which are trusted, new or changed, without reading what was approved; the tool module keeps a tool under `tool:<name>` (ADR-0287).
+`TrustService.statesOf` tells at once, for many scripts of a root, which are trusted, new or changed, without reading what was approved; the tool module keeps a tool under `tool:<name>` (ADR-0287), and the flow module a flow trusted with its tools under `flow:<level>/<name>`, followed by `/tool:<name>` for a tool of its branch (ADR-0306).
 
 ## Language
 

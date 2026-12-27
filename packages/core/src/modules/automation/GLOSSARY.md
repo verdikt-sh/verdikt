@@ -47,7 +47,7 @@ The task id an occurrence is written with before anything starts, so that a laun
 _Avoid_: task slot, idempotency key
 
 **Held**:
-An occurrence that did not start and waits for the user, on a script or a tool nobody approved, a command, a secret, a sign-in or a model it lacks, or an error. An automation has one at most: a newer one takes its place.
+An occurrence that did not start and waits for the user, on a script, a tool or a `trust-tools` line nobody approved, a command, a secret, a sign-in or a model it lacks, or an error. An automation has one at most: a newer one takes its place.
 _Avoid_: blocked, pending, awaiting approval
 
 **Skipped**:

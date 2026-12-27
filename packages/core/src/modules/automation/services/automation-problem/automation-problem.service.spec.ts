@@ -145,6 +145,7 @@ describe("AutomationProblemService", () => {
         id: run,
         shown: held?.questions ?? [],
         shownTools: [],
+        shownFlowTrusts: [],
       });
 
       await vi.waitFor(() => {
@@ -175,7 +176,12 @@ describe("AutomationProblemService", () => {
       bed.putFlow("report", `requires: [pandoc]\n${REPORT}`);
       await trustScripts(bed);
       const run = await heldRun(id);
-      await bed.automations.approve({ id: run, shown: [], shownTools: [] });
+      await bed.automations.approve({
+        id: run,
+        shown: [],
+        shownTools: [],
+        shownFlowTrusts: [],
+      });
       expect(await runOnceLaunched(bed, run)).toMatchObject({ status: "held" });
 
       expect(told()).toEqual(["Install pandoc, then try again."]);

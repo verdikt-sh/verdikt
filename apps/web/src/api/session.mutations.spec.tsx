@@ -452,6 +452,7 @@ describe("useCreateSession", () => {
     prompt: "\n  Add a test for the expiry\nthen more",
     from: "base" as const,
     withoutTools: [],
+    askToolsOf: [],
     model: "opus",
     effort: "high" as const,
     permissionMode: "own" as const,

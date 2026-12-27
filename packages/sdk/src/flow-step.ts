@@ -59,6 +59,7 @@ export const changedStepSchema = flowStepSchema.extend({
 });
 
 export const flowComparisonSchema = z.strictObject({
+  trustTools: z.enum(["added", "removed"]).nullable(),
   steps: z.array(changedStepSchema),
   count: z.strictObject({
     added: z.number().int().nonnegative(),

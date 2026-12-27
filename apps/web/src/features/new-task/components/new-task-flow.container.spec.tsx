@@ -167,7 +167,7 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   localChanges: null,
   steps: [
@@ -237,6 +237,7 @@ beforeEach(() => {
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   Element.prototype.scrollIntoView = vi.fn();
@@ -758,6 +759,7 @@ it("starts nothing once the form was left with Esc while the launch was being ch
       secrets: [],
       tools: null,
       signIns: [],
+      flowTrusts: [],
       questions: [],
     });
     await prepared.promise;
@@ -1493,6 +1495,7 @@ it("starts one task when Launch is clicked twice", async () => {
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
 
@@ -1530,6 +1533,7 @@ it("gives the focus back to the field once the start question is closed", async 
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   await openShip();
@@ -1567,6 +1571,7 @@ it("launches again once the start question was canceled, and never behind it", a
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   await openShip();

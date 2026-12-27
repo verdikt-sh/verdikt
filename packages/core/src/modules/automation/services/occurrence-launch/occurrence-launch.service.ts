@@ -32,6 +32,7 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   FlowService,
+  type ShownFlowTrust,
   type ShownTool,
 } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -52,6 +53,7 @@ export interface ShownScript {
 export interface ShownToApprove {
   scripts: readonly ShownScript[];
   tools: readonly ShownTool[];
+  flowTrusts: readonly ShownFlowTrust[];
 }
 
 interface StartInput {
@@ -151,7 +153,10 @@ export class OccurrenceLaunchService {
     if (automation === null) {
       return held;
     }
-    if (shown.scripts.length + shown.tools.length > 0) {
+    if (
+      shown.scripts.length + shown.tools.length + shown.flowTrusts.length >
+      0
+    ) {
       await this.trust(automation, shown);
     }
     const occurrence = await this.turns.changeOccurrence(held, (now) =>
@@ -197,8 +202,14 @@ export class OccurrenceLaunchService {
           name === tool.name && fingerprint === tool.fingerprint,
       ),
     );
-    if (questions.length + tools.length > 0) {
-      await this.flows.trust({ ...check.ask, questions, tools });
+    const flowTrusts = check.flowTrusts.filter((trust) =>
+      shown.flowTrusts.some(
+        ({ flow, fingerprint }) =>
+          flow === trust.flow && fingerprint === trust.fingerprint,
+      ),
+    );
+    if (questions.length + tools.length + flowTrusts.length > 0) {
+      await this.flows.trust({ ...check.ask, questions, tools, flowTrusts });
     }
   }
 
@@ -264,6 +275,7 @@ export class OccurrenceLaunchService {
         orgId: this.tasks.spaceOf(automation.orgId, attached),
         from: "base",
         withoutTools: [],
+        askToolsOf: [],
         session: {
           id: randomUUID(),
           model: choice.model,

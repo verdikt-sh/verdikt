@@ -12,6 +12,7 @@ import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/f
 import { FlowRunCodeService } from "@repo/core/modules/flow/services/flow-run-code/flow-run-code.service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
+import { FlowToolCheckService } from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
 import { playedRunKeyOf } from "@repo/sdk/variant-path";
 
 export interface PlayedRunInput {
@@ -32,6 +33,7 @@ export interface RestartCodeView extends RestartOutlook {
 export interface CodeReturn {
   play: number;
   playedAs: number;
+  isKept: boolean;
 }
 
 interface PlayedRunPlace {
@@ -57,6 +59,7 @@ export class FlowRunReturnService {
     private readonly code: FlowRunCodeService,
     private readonly notice: FlowRunNoticeService,
     private readonly queue: FlowRunQueueService,
+    private readonly toolChecks: FlowToolCheckService,
   ) {}
 
   public returnOf(
@@ -71,6 +74,7 @@ export class FlowRunReturnService {
       : {
           play: play.seq,
           playedAs: (run.steps.at(-1)?.seq ?? play.seq) + 1,
+          isKept: play.isKept(),
         };
   }
 
@@ -185,7 +189,7 @@ export class FlowRunReturnService {
 
   private async goesBack(
     run: FlowRunAggregate,
-    { play, playedAs }: CodeReturn,
+    { play, playedAs, isKept }: CodeReturn,
   ): Promise<void> {
     const place = await this.placeOf(run, play);
     if (place === null) {
@@ -209,6 +213,9 @@ export class FlowRunReturnService {
       playedAs,
       runs: this.code.keysOf(runs),
     });
+    if (isKept) {
+      await this.toolChecks.codeCame(run);
+    }
   }
 
   private async placeOf(

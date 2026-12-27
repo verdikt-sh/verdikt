@@ -26,6 +26,11 @@ export const CHANGE_TONES = {
   removed: "destructive",
 } as const satisfies Record<ChangedStep["change"], string>;
 
+const TRUST_CHANGES = {
+  added: "now trusts its tools",
+  removed: "no longer trusts its tools",
+} as const satisfies Record<NonNullable<FlowComparison["trustTools"]>, string>;
+
 export type ChangeTone = (typeof CHANGE_TONES)[ChangedStep["change"]];
 
 export type FlowShown = { line: string; comparison: FlowComparison };
@@ -34,7 +39,7 @@ export function baseRefLabel(flow: FlowDetail): string {
   return flow.source?.kind === "base" ? flow.source.ref : "the base ref";
 }
 
-export function countLineOf({ count }: FlowComparison): string {
+export function countLineOf({ count, trustTools }: FlowComparison): string {
   const steps = (
     [
       [count.added, "added"],
@@ -50,20 +55,23 @@ export function countLineOf({ count }: FlowComparison): string {
     );
   const links =
     count.linksChanged > 0 ? [formatCounted(count.linksChanged, LINK)] : [];
-  const parts = [...steps, ...links];
-  return parts.length === 0 ? "No change" : parts.join(" · ");
+  const trust = trustTools === null ? [] : [TRUST_CHANGES[trustTools]];
+  const parts = [...steps, ...links, ...trust];
+  const line = parts.length === 0 ? "no change" : parts.join(" · ");
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}`;
 }
 
 export function isDimmed(step: ChangedStep): boolean {
   return step.change === "same" && !step.linkChanged;
 }
 
-export function hasChange({ steps }: FlowComparison): boolean {
-  return steps.some((step) => !isDimmed(step));
+export function hasChange({ steps, trustTools }: FlowComparison): boolean {
+  return trustTools !== null || steps.some((step) => !isDimmed(step));
 }
 
 function unchanged(steps: readonly FlowStep[]): FlowComparison {
   return {
+    trustTools: null,
     steps: steps.map((step) => ({
       ...step,
       change: "same",

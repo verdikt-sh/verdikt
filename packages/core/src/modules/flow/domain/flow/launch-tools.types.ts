@@ -5,4 +5,5 @@ export interface LaunchTools {
   branch: string | null;
   tools: OfferedTool[];
   needed: string[];
+  unreadable: string[];
 }

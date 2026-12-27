@@ -171,6 +171,7 @@ describe("FlowRunAgainService", () => {
       bed.module.get(CommandBus).execute(
         new RunFlowAgainCommand({
           withoutTools: [],
+          askToolsOf: [],
           runId,
           from: "base",
           ab: null,
@@ -193,6 +194,7 @@ describe("FlowRunAgainService", () => {
     const started = await bed.module.get(CommandBus).execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId,
         from: "base",
         ab: null,
@@ -229,6 +231,7 @@ describe("FlowRunAgainService", () => {
     await bed.module.get(CommandBus).execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId,
         from: "base",
         ab: null,
@@ -254,6 +257,7 @@ describe("FlowRunAgainService", () => {
       bed.module.get(CommandBus).execute(
         new RunFlowAgainCommand({
           withoutTools: [],
+          askToolsOf: [],
           runId,
           from: "base",
           ab: null,
@@ -284,13 +288,14 @@ describe("FlowRunAgainService", () => {
     ]);
     await expect(
       bed.commands.execute(
-        new RunFlowAgainCommand({ ...again, withoutTools: [] }),
+        new RunFlowAgainCommand({ ...again, withoutTools: [], askToolsOf: [] }),
       ),
     ).rejects.toBeInstanceOf(FlowScriptsNotTrustedException);
 
     await expect(
       bed.commands.execute(
         new TrustFlowScriptsCommand({
+          flowTrusts: [],
           tools: [],
           start: again,
           questions: check.questions,
@@ -299,7 +304,7 @@ describe("FlowRunAgainService", () => {
     ).resolves.toBe(1);
     await expect(
       bed.commands.execute(
-        new RunFlowAgainCommand({ ...again, withoutTools: [] }),
+        new RunFlowAgainCommand({ ...again, withoutTools: [], askToolsOf: [] }),
       ),
     ).resolves.not.toBeNull();
     await vi.waitFor(() => {
@@ -330,6 +335,7 @@ describe("FlowRunAgainService", () => {
     await bed.commands.execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId,
         from: "base",
         ab: null,
@@ -367,6 +373,7 @@ describe("FlowRunAgainService", () => {
     await bed.commands.execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId,
         from: "base",
         ab: null,
@@ -429,6 +436,7 @@ describe("FlowRunAgainService", () => {
     await bed.commands.execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId,
         from: "base",
         ab: null,
@@ -457,7 +465,12 @@ describe("FlowRunAgainService", () => {
     });
 
     await expect(
-      again.started(run, { withoutTools: [], launch, ab: null }),
+      again.started(run, {
+        withoutTools: [],
+        askToolsOf: [],
+        launch,
+        ab: null,
+      }),
     ).rejects.toThrow("./scripts/ship.sh changed in this task meanwhile");
 
     await expect(inWorktree("scripts/ship.sh")).resolves.toBe(SHIP);
@@ -509,7 +522,12 @@ describe("FlowRunAgainService", () => {
     await expect(inWorktree("scripts/tag.sh")).resolves.toBeNull();
 
     await bed.commands.execute(
-      new RunFlowAgainCommand({ withoutTools: [], ...again, ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        ...again,
+        ab: null,
+      }),
     );
 
     await vi.waitFor(() => {
@@ -561,7 +579,12 @@ describe("FlowRunAgainService", () => {
     );
     await expect(
       bed.commands.execute(
-        new RunFlowAgainCommand({ withoutTools: [], ...again, ab: null }),
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
+          ...again,
+          ab: null,
+        }),
       ),
     ).rejects.toBeInstanceOf(FlowScriptUnreadableException);
   });
@@ -583,6 +606,7 @@ describe("FlowRunAgainService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
         steps: [
           skillStep("draft", { agent: "codex", model: "default" }),
           skillStep("build", { agent: null, model: "sonnet" }),

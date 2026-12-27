@@ -11,6 +11,7 @@ import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/servic
 import type { ToolFlowCaller } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type {
   OfferedTool,
+  ToolsCommittedAt,
   ToolsReadAt,
 } from "@repo/core/modules/tool/domain/tool/tool.types";
 import type { ToolCallChangeResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
@@ -60,6 +61,10 @@ import {
   type TaskTeller,
   ToolTaskService,
 } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
+import {
+  type OfferedToolsIn,
+  ToolTrustService,
+} from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 
 export {
   type ToolCallRules,
@@ -75,6 +80,8 @@ export interface ToolSecretUse {
 
 export type { ToolCallDetailResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
 export type { OpenFlowQuestion } from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
+export { TOOL_CONFIRMS } from "@repo/core/modules/tool/domain/tool/tool.types";
+export { AUTHORS_WAIT_MS } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 export type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 export type {
   ShownTool,
@@ -98,10 +105,15 @@ export class ToolService {
     private readonly outside: ToolLeftOutService,
     private readonly holds: ToolHoldService,
     private readonly tasks: ToolTaskService,
+    private readonly trusted: ToolTrustService,
   ) {}
 
   public projectAt(input: ToolsReadAt): Promise<OfferedTool[]> {
     return this.offers.projectAt(input);
+  }
+
+  public committedAt(input: ToolsCommittedAt): Promise<OfferedTool[] | null> {
+    return this.offers.committedAt(input);
   }
 
   public personal(): Promise<OfferedTool[]> {
@@ -128,6 +140,10 @@ export class ToolService {
     shown: readonly ShownTool[],
   ): Promise<number> {
     return this.starts.approve(input, shown);
+  }
+
+  public untrustedIn(input: OfferedToolsIn): Promise<OfferedTool[]> {
+    return this.trusted.untrustedIn(input);
   }
 
   public startSecrets(input: StartToolsInput): Promise<FoundSecret[]> {

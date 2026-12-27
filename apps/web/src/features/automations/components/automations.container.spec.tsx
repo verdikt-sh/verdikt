@@ -270,6 +270,7 @@ const NOTHING_TO_ASK: StartCheck = {
   signIns: [],
   questions: [],
   tools: null,
+  flowTrusts: [],
 };
 
 const NO_ERRORS: AutomationErrors = {

@@ -891,6 +891,7 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [question],
   });
   host.trustStep.mockResolvedValue({ trusted: 1 });

@@ -1,9 +1,22 @@
 import type {
+  CreateTaskInput,
   StartCheck,
+  StartQuestion,
   StartSecret,
   StartSignIn,
   StartTool,
+  TrustFlowInput,
 } from "@repo/sdk";
+
+export type StartAnswers = Pick<CreateTaskInput, "withoutTools" | "askToolsOf">;
+
+type Trusted = Pick<TrustFlowInput, "questions" | "tools" | "flowTrusts">;
+
+export const NO_ANSWERS: StartAnswers = { withoutTools: [], askToolsOf: [] };
+
+export function preparesWorktree({ role }: StartQuestion): boolean {
+  return role === "launch";
+}
 
 export function lackingSecretsOf({ secrets }: StartCheck): StartSecret[] {
   return secrets.filter(({ ready }) => !ready);
@@ -17,18 +30,70 @@ export function toolsAskedOf({ tools }: StartCheck): StartTool[] {
   return tools?.questions ?? [];
 }
 
-export function withoutTheTools(
+export function askedAfter(
   check: StartCheck,
-  leftOut: readonly string[],
+  { withoutTools, askToolsOf }: StartAnswers,
 ): StartCheck {
-  const { tools } = check;
-  if (tools === null || leftOut.length === 0) return check;
+  const { tools, flowTrusts } = check;
   return {
     ...check,
-    tools: {
+    flowTrusts: flowTrusts.filter(({ flow }) => !askToolsOf.includes(flow)),
+    tools: tools && {
       ...tools,
-      questions: tools.questions.filter(({ name }) => !leftOut.includes(name)),
+      questions: tools.questions.filter(
+        ({ name }) => !withoutTools.includes(name),
+      ),
     },
+  };
+}
+
+export function toolsByThemselvesOf(check: StartCheck): StartTool[] {
+  const covered = new Set(check.flowTrusts.flatMap(({ tools }) => tools));
+  return toolsAskedOf(check).filter(({ name }) => !covered.has(name));
+}
+
+export function trustedBy(check: StartCheck): Trusted {
+  return {
+    questions: check.questions,
+    tools: toolsByThemselvesOf(check).map(({ name, fingerprint }) => ({
+      name,
+      fingerprint,
+    })),
+    flowTrusts: check.flowTrusts.map(({ flow, fingerprint }) => ({
+      flow,
+      fingerprint,
+    })),
+  };
+}
+
+export function trustedCountOf({
+  questions,
+  tools,
+  flowTrusts,
+}: Trusted): number {
+  return questions.length + tools.length + flowTrusts.length;
+}
+
+export function withoutToolsNow(
+  { withoutTools, askToolsOf }: StartAnswers,
+  check: StartCheck,
+): StartAnswers {
+  return {
+    askToolsOf,
+    withoutTools: [
+      ...withoutTools,
+      ...toolsAskedOf(check).map(({ name }) => name),
+    ],
+  };
+}
+
+export function askToolsNow(
+  { withoutTools, askToolsOf }: StartAnswers,
+  check: StartCheck,
+): StartAnswers {
+  return {
+    withoutTools,
+    askToolsOf: [...askToolsOf, ...check.flowTrusts.map(({ flow }) => flow)],
   };
 }
 
@@ -39,6 +104,7 @@ export function startsWithQuestion(check: StartCheck): boolean {
     lackingSecretsOf(check).length > 0 ||
     unsignedServersOf(check).length > 0 ||
     check.questions.length > 0 ||
-    toolsAskedOf(check).length > 0
+    toolsAskedOf(check).length > 0 ||
+    check.flowTrusts.length > 0
   );
 }

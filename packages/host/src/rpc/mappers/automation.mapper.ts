@@ -28,6 +28,7 @@ import { ListRunsOfTasksQuery } from "@repo/core/modules/automation/queries/list
 import type { RunOfTaskResponseDto } from "@repo/core/modules/automation/queries/list-runs-of-tasks/list-runs-of-tasks.response.dto";
 import { PreviewScheduleQuery } from "@repo/core/modules/automation/queries/preview-schedule/preview-schedule.query";
 import {
+  toStartFlowTrust,
   toStartQuestion,
   toStartTool,
 } from "@repo/host/rpc/mappers/start-check.mapper";
@@ -156,6 +157,7 @@ export function toApproveOccurrenceCommand(
       fingerprint,
     })),
     shownTools: input.shownTools,
+    shownFlowTrusts: input.shownFlowTrusts,
   });
 }
 
@@ -257,6 +259,7 @@ export function toOccurrenceDetail(
     occurrence: detail === null ? null : toOccurrence(detail),
     questions: (detail?.questions ?? []).map(toStartQuestion),
     tools: (detail?.tools ?? []).map(toStartTool),
+    flowTrusts: (detail?.flowTrusts ?? []).map(toStartFlowTrust),
   };
 }
 

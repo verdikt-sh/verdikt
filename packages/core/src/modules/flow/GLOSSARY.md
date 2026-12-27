@@ -107,8 +107,12 @@ What the `with:` of a tool step hands its tool: a value for each tool input by i
 _Avoid_: tool args, payload
 
 **Launch tools**:
-The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0308).
+The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0304). While the question about a **Tool trust** is open, those of the branch that differ from the base ref too (ADR-0306).
 _Avoid_: branch tools, required tools, new tools
+
+**Tool trust**:
+What a flow whose file says `trust-tools: true` gives its new and changed project tools: they run without the question about trust. It counts by itself when the file at the base ref has the line, else after a yes to that version of the file, and covers the versions seen at launch and those the run writes, until that yes is revoked (ADR-0306).
+_Avoid_: auto-approve, skip permissions, trusted flow
 
 **Named tools**:
 The tools and folders of tools a skill step lists in its `tools:`, which the start question covers.

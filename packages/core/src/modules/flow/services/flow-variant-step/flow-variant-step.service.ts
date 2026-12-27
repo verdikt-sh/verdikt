@@ -21,6 +21,7 @@ import type {
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+import { FlowToolCheckService } from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -52,6 +53,7 @@ export class FlowVariantStepService {
     private readonly references: FlowReferenceDomainService,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
+    private readonly toolChecks: FlowToolCheckService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -83,6 +85,7 @@ export class FlowVariantStepService {
 
   public async kept(input: VariantOutcomeInput<VariantKept>): Promise<void> {
     if (!this.isCut(input)) {
+      await this.earlierWorkCame(input);
       await this.answered(input, (run, answer) => run.variantKept(answer));
     }
   }
@@ -116,11 +119,21 @@ export class FlowVariantStepService {
   }
 
   public async merged(input: VariantOutcomeInput<MergeReport>): Promise<void> {
+    await this.earlierWorkCame(input);
     await this.answered(input, (run, answer) => {
       const end = run.lanesMerged(answer);
       this.notice.versionAwaited(run);
       return end;
     });
+  }
+
+  private async earlierWorkCame({
+    runId,
+  }: Pick<VariantBudgetInput, "runId">): Promise<void> {
+    const run = await this.runs.getById(runId);
+    if (run?.bringsEarlierWork() === true) {
+      await this.toolChecks.codeCame(run);
+    }
   }
 
   private isCut({

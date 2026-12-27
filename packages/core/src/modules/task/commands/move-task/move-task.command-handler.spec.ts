@@ -49,6 +49,7 @@ describe("MoveTaskCommandHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",

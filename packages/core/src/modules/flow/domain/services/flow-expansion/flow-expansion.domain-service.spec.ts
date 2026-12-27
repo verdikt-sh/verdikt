@@ -41,6 +41,7 @@ const SHIP: FlowDefinition = {
   permissions: null,
   keep: null,
   onCheckout: false,
+  trustTools: null,
   requires: [],
   places: { steps: null, ids: [], references: [] },
   steps: [
@@ -217,6 +218,7 @@ function promptOf(args: string | null, argument: string): string {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   }).prompt;
 }
 
@@ -863,6 +865,7 @@ describe("FlowExpansionDomainService", () => {
           skills: null,
           brought: [],
           skillVersions: [],
+          toolTrust: null,
         },
         {
           variants: {},
@@ -1080,6 +1083,7 @@ describe("FlowExpansionDomainService", () => {
         skills: ["implement"],
         brought: [],
         skillVersions: [],
+        toolTrust: null,
         argument: "add a button\nto the toolbar",
         argumentSecret: false,
         inputs: [],
@@ -1256,6 +1260,7 @@ describe("FlowExpansionDomainService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       }),
     ).toEqual({
       seq: 0,
@@ -1318,6 +1323,7 @@ describe("FlowExpansionDomainService", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     });
 
     expect(start.instruction).toBe(
@@ -1535,6 +1541,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
     steps: [
       {
         kind: "ask",
@@ -1738,6 +1745,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
     steps: [
       {
         kind: "flow",
@@ -1748,6 +1756,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
           source: null,
           inputs: [],
           skillVersions: [],
+          toolTrust: null,
           requires: [],
           steps: [
             {
@@ -1820,6 +1829,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
       steps: [
         {
           kind: "skill",

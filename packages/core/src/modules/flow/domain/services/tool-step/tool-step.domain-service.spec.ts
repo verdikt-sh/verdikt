@@ -271,6 +271,7 @@ describe("ToolStepDomainService", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     };
     const at = {
       round: 1,

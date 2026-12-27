@@ -1,7 +1,10 @@
 import type { ShownScript } from "@repo/core/modules/automation/automation.service";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
-import type { ShownTool } from "@repo/core/modules/flow/flow.service";
+import type {
+  ShownFlowTrust,
+  ShownTool,
+} from "@repo/core/modules/flow/flow.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   type AutomationBed,
@@ -83,12 +86,15 @@ describe("AutomationService", () => {
 
   async function approvedRun(
     id: string,
-    shown: readonly ShownScript[] | { tools: readonly ShownTool[] },
+    shown:
+      | readonly ShownScript[]
+      | { tools: readonly ShownTool[]; flowTrusts?: readonly ShownFlowTrust[] },
   ) {
     await bed.automations.approve({
       id,
       shown: "tools" in shown ? [] : shown,
       shownTools: "tools" in shown ? shown.tools : [],
+      shownFlowTrusts: "tools" in shown ? (shown.flowTrusts ?? []) : [],
     });
     return runOnceLaunched(bed, id);
   }
@@ -424,6 +430,27 @@ describe("AutomationService", () => {
         }),
       ).toMatchObject({ status: "held" });
       await approvedRun(held.id, { tools: held.tools });
+      expect(await bed.module.get(TaskService).liveIds()).toHaveLength(1);
+    });
+
+    it("waits for the trust-tools line of its flow, then starts once it is approved", async () => {
+      bed.putFlow("report", `trust-tools: true${REPORT_WITH_A_TOOL}`);
+      bed.toolDisk.put(`${PROJECT_TOOLS}/collect.sh`, "echo collect\n");
+      const { id } = await createAutomation(bed);
+      const held = await heldRun(id);
+
+      expect(held).toMatchObject({
+        status: "held",
+        hold: { reason: "scripts", scripts: [{ reason: "new" }] },
+        questions: [],
+        tools: [],
+        flowTrusts: [{ flow: "report", tools: ["collect"] }],
+      });
+
+      expect(await approvedRun(held.id, { tools: [] })).toMatchObject({
+        status: "held",
+      });
+      await approvedRun(held.id, held);
       expect(await bed.module.get(TaskService).liveIds()).toHaveLength(1);
     });
 

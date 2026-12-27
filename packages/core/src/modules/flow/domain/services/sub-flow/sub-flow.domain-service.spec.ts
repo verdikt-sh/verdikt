@@ -106,6 +106,7 @@ function flowOf(
     permissions: null,
     keep: null,
     onCheckout: false,
+    trustTools: null,
     inputs: [],
     requires: [],
     places: { steps: null, ids: [], references: [] },

@@ -43,6 +43,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",
@@ -97,6 +98,7 @@ describe("ListTasksQueryHandler", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -137,6 +139,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",
@@ -172,6 +175,7 @@ describe("ListTasksQueryHandler", () => {
         await bed.commands.execute(
           new CreateTaskCommand({
             withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",

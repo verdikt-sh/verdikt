@@ -10,16 +10,20 @@ import { scriptFileName } from "~/lib/script-file";
 
 type TrustedRow = Omit<TrustedRepo, "repoId"> & { repoId: string | null };
 
+const FLOW = { one: "flow with its tools", other: "flows with their tools" };
 const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
 const TOOL = { one: "tool", other: "tools" };
 const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
 
 function rowsOf({
   repos,
+  personalFlows,
   personalTools,
   personalMcpServers,
 }: Trusted): TrustedRow[] {
-  return personalTools.length === 0 && personalMcpServers.length === 0
+  return personalFlows.length === 0 &&
+    personalTools.length === 0 &&
+    personalMcpServers.length === 0
     ? repos
     : [
         ...repos,
@@ -27,6 +31,7 @@ function rowsOf({
           repoId: null,
           name: "Personal",
           scripts: [],
+          flows: personalFlows,
           flowScripts: [],
           tools: personalTools,
           mcpServers: personalMcpServers,
@@ -34,8 +39,14 @@ function rowsOf({
       ];
 }
 
-function countsOf({ flowScripts, tools, mcpServers }: TrustedRow): string[] {
+function countsOf({
+  flows,
+  flowScripts,
+  tools,
+  mcpServers,
+}: TrustedRow): string[] {
   return [
+    ...(flows.length === 0 ? [] : [formatCounted(flows.length, FLOW)]),
     ...(flowScripts.length === 0
       ? []
       : [formatCounted(flowScripts.length, FLOW_SCRIPT)]),
@@ -75,6 +86,10 @@ function TrustedDetail({ row }: { row: TrustedRow }) {
         {counts}
       </div>
       <div className="flex flex-col gap-1.5">
+        <TrustedNames
+          names={row.flows.map((flow) => `/${flow}`)}
+          label="Flows with their tools"
+        />
         <TrustedNames names={row.flowScripts} label="Flow scripts" />
         <TrustedNames names={row.tools} label="Tools" />
         <TrustedNames names={row.mcpServers} label="MCP servers" />

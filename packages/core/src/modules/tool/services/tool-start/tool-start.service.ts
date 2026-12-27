@@ -22,6 +22,7 @@ import {
 export interface StartToolsInput {
   root: string;
   tools: readonly OfferedTool[];
+  unreadable?: readonly string[];
 }
 
 export interface ToolStartQuestion {
@@ -46,7 +47,7 @@ export type ShownTool = Pick<ToolVersion, "name" | "fingerprint">;
 type LastChange = NonNullable<Awaited<ReturnType<RepoService["lastChangeOf"]>>>;
 
 const AUTHORS_AT_ONCE = 8;
-const AUTHORS_WAIT_MS = 500;
+export const AUTHORS_WAIT_MS = 500;
 
 @Injectable()
 export class ToolStartService {
@@ -61,9 +62,11 @@ export class ToolStartService {
   public async questionsOf({
     root,
     tools,
+    unreadable = [],
   }: StartToolsInput): Promise<ToolStartQuestion[]> {
     const asked = tools.filter(
-      ({ level, problem }) => level === "project" && problem === null,
+      ({ level, name, problem }) =>
+        level === "project" && (problem === null || unreadable.includes(name)),
     );
     const states = await this.trust.statesOf({
       root,

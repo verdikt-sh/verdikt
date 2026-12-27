@@ -203,6 +203,7 @@ describe.each([
           permissions: "auto",
           inputs: [],
           onCheckout: false,
+          trustTools: null,
           requires: [],
           places: {
             steps: expect.objectContaining({ line: 5 }) as unknown,
@@ -950,6 +951,7 @@ describe.each([
           permissions: null,
           inputs: [],
           onCheckout: false,
+          trustTools: null,
           requires: [],
           places: { steps: null, ids: [], references: [] },
           keep: null,
@@ -957,6 +959,19 @@ describe.each([
         },
       },
     ]);
+  });
+
+  it("keeps the very text of a flow that trusts its tools, and nothing for one that does not", () => {
+    const read = (line: string) =>
+      disk.port.parsed({ file: "ship.yaml", text: `${line}${SHIP_FEATURE}` })
+        ?.definition?.trustTools;
+
+    expect(read("trust-tools: true\n")).toEqual({
+      text: `trust-tools: true\n${SHIP_FEATURE}`,
+    });
+    expect(read("trust-tools: false\n")).toBeNull();
+    expect(read("")).toBeNull();
+    expect(read('trust-tools: "true"\n')).toBeUndefined();
   });
 
   it("reads a flow from a text it is given, like the same file on disk, and refuses a name that is not a flow file", async () => {

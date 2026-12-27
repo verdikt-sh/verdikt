@@ -123,7 +123,12 @@ describe("the flows a run again reads in its task's worktree, in a real repo", (
       new PrepareFlowQuery(start),
     );
     await bed.commands.execute(
-      new TrustFlowScriptsCommand({ tools: [], start, questions }),
+      new TrustFlowScriptsCommand({
+        flowTrusts: [],
+        tools: [],
+        start,
+        questions,
+      }),
     );
   }
 
@@ -192,7 +197,7 @@ describe("the flows a run again reads in its task's worktree, in a real repo", (
     const start = { runId, from: "worktree", ab: null } as const;
     await trusted(start);
     await bed.commands.execute(
-      new RunFlowAgainCommand({ ...start, withoutTools: [] }),
+      new RunFlowAgainCommand({ ...start, withoutTools: [], askToolsOf: [] }),
     );
     return ended(2);
   }
@@ -328,7 +333,7 @@ describe("the flows a run again reads in its task's worktree, in a real repo", (
     const start = { runId: first, from: "base", ab: null } as const;
     await trusted(start);
     await bed.commands.execute(
-      new RunFlowAgainCommand({ ...start, withoutTools: [] }),
+      new RunFlowAgainCommand({ ...start, withoutTools: [], askToolsOf: [] }),
     );
     const runId = await ended(2);
 

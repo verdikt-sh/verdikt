@@ -66,6 +66,7 @@ describe("CreateTaskCommandHandler", () => {
     return bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -145,6 +146,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -175,6 +177,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -229,6 +232,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -296,6 +300,7 @@ describe("CreateTaskCommandHandler", () => {
           startRef: "refs/heads/main",
           inputs: null,
           withoutTools: [],
+          askToolsOf: [],
           from: "base",
           orgId: null,
           id: OTHER_ID,
@@ -391,6 +396,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -423,6 +429,7 @@ describe("CreateTaskCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -497,6 +504,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -535,6 +543,7 @@ describe("CreateTaskCommandHandler", () => {
       bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",

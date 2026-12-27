@@ -4,6 +4,7 @@ import type { RunAgainInput } from "@repo/core/modules/flow/services/flow-run-ag
 
 export interface RunFlowAgainProps extends RunAgainInput {
   withoutTools: readonly string[];
+  askToolsOf: readonly string[];
 }
 
 export class RunFlowAgainCommand extends Command<StepTarget | null> {

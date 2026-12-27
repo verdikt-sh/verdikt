@@ -76,6 +76,7 @@ describe("createTaskInputSchema", () => {
       ...task,
       inputs: null,
       withoutTools: [],
+      askToolsOf: [],
       from: "base",
       startRef: null,
     });

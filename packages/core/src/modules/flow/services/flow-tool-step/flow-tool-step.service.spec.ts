@@ -98,14 +98,29 @@ describe("a flow with a tool step", () => {
     );
   }
 
-  async function launch(text: string, called: Record<string, string> = {}) {
-    putFlows({ ship: text, ...called });
+  async function launch(
+    text: string,
+    others: Readonly<Record<string, string>> = {},
+  ) {
+    putFlows({ ship: text, ...others });
     const tools = bed.module.get(ToolService);
     const offered = await tools.projectAt({
       root: FLOW_BED_ROOT,
       commit: null,
     });
     await tools.trustShown({ root: FLOW_BED_ROOT, tools: offered }, offered);
+    const flows = bed.module.get(FlowService);
+    const asked = {
+      repoId: bed.repoId,
+      prompt: "/ship go",
+      inputs: null,
+      from: "base" as const,
+      startRef: null,
+      taskId: null,
+      choices: firstSessionOf(TASK_ID),
+    };
+    const { flowTrusts } = await flows.prepare(asked);
+    await flows.trust({ ...asked, questions: [], flowTrusts });
     await createFlowTask(bed, {
       startRef: null,
       inputs: null,
@@ -536,5 +551,39 @@ describe("a flow with a tool step", () => {
       await flows.scriptStepEnded({ runId, seq: 1, attempt: 1, ...ENDED });
       expect((await storedRun(runId)).stepAt(1)?.status).toBe("success");
     });
+  });
+
+  it("gives the tool of a step the trust of its own flow alone, a sub-flow's included", async () => {
+    const runId = await launch(
+      flowText("- skill: implement", ...FIND_ADA, "- flow: kid"),
+      { kid: `trust-tools: true\n${flowText(...FIND_ADA)}` },
+    );
+    await vi.waitFor(() => {
+      expect(started).toHaveLength(1);
+    });
+    await bed.module.get(FlowService).scriptStepEnded({
+      ...ENDED,
+      runId,
+      seq: 1,
+      attempt: 0,
+      failure: null,
+      stopped: false,
+    });
+
+    await vi.waitFor(() => {
+      expect(started).toHaveLength(2);
+    });
+    const trusts = await Promise.all(
+      started.map(async (step) => {
+        const rules = await bed.module
+          .get(FlowService)
+          .stepToolRulesOf(step.runId, step.tool.name);
+        return [step.flow, rules.flowTrusts];
+      }),
+    );
+    expect(trusts).toEqual([
+      ["ship", false],
+      ["kid", true],
+    ]);
   });
 });

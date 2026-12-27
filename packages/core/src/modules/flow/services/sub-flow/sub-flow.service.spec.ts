@@ -635,6 +635,7 @@ steps:
       bed.module.get(CommandBus).execute(
         new RunFlowAgainCommand({
           withoutTools: [],
+          askToolsOf: [],
           runId: childId,
           from: "base",
           ab: null,
@@ -1462,6 +1463,7 @@ steps:
       await bed.module.get(CommandBus).execute(
         new RunFlowAgainCommand({
           withoutTools: [],
+          askToolsOf: [],
           runId: parentId,
           from: "base",
           ab: {

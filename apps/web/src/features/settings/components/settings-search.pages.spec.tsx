@@ -38,6 +38,7 @@ vi.mock("~/lib/host", async () => {
       trusted: () =>
         Promise.resolve({
           repos: [],
+          personalFlows: [],
           personalTools: [],
           personalMcpServers: [],
           portRangeSize: 10,

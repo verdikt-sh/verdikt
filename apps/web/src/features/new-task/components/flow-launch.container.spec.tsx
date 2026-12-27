@@ -158,7 +158,7 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   notReadyIn: [],
   localChanges: null,
@@ -209,6 +209,7 @@ const ASKS_NOTHING = {
   secrets: [],
   tools: null,
   signIns: [],
+  flowTrusts: [],
   questions: [],
 };
 const ASKS_LAUNCH = {

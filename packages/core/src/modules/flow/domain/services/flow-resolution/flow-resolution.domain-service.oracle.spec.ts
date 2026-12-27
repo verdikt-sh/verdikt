@@ -197,6 +197,7 @@ function fileOf({ place, name, extension, content }: Action): FlowFile[] {
             inputs: [],
             keep: null,
             onCheckout: false,
+            trustTools: null,
             places: { steps: null, ids: [], references: [] },
             requires: [],
             model: null,

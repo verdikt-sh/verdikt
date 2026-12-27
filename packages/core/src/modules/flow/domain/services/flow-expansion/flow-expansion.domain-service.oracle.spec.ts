@@ -292,6 +292,7 @@ function model({ cases }: History): Observation[] {
       skills: SKILLS,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     };
     return [
       {
@@ -368,6 +369,7 @@ function flowsOf(tried: Case): Flow[] {
       inputs: [],
       keep: null,
       onCheckout: false,
+      trustTools: null,
       places: { steps: null, ids: [], references: [] },
       requires: [],
       model: hasFlow ? MODELS.flow : null,

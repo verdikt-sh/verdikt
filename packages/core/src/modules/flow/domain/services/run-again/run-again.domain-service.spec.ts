@@ -112,6 +112,7 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 
@@ -170,6 +171,7 @@ function subFlow(
       source: { kind: "base", ref: "origin/main", commit },
       inputs: [],
       skillVersions: [],
+      toolTrust: null,
       requires: [],
       steps: [script("tag", { content })],
     },

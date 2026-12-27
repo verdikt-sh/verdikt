@@ -13,6 +13,7 @@ import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalo
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { FlowToolTrustService } from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
 import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
 import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
@@ -34,6 +35,7 @@ export class FlowLaunchService {
     private readonly scripts: FlowScriptReadService,
     private readonly launchScripts: LaunchScriptService,
     private readonly launchTools: LaunchToolsService,
+    private readonly toolTrusts: FlowToolTrustService,
   ) {}
 
   public addition(): StepAddition {
@@ -106,6 +108,14 @@ export class FlowLaunchService {
         tools,
       }),
     ]);
+    const trusts = await this.toolTrusts.launched({
+      flow: played.flow,
+      listed,
+      launch,
+      used: used.tools,
+      repoId,
+      taskId,
+    });
     return {
       ...launch,
       flow: {
@@ -130,6 +140,7 @@ export class FlowLaunchService {
       suggestScripts: await this.scripts.suggesting({ flow, origin }),
       unread: [...unread, ...servers.unread, ...used.unread],
       tools: used.tools,
+      trusts,
     };
   }
 

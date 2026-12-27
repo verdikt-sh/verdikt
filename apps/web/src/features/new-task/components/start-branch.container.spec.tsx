@@ -62,6 +62,7 @@ vi.mock("~/lib/host", async () => {
       trusted: () =>
         Promise.resolve({
           repos: [],
+          personalFlows: [],
           personalTools: [],
           personalMcpServers: [],
           portRangeSize: 10,
@@ -143,7 +144,12 @@ function detail(name: string): FlowDetail {
     source: null,
     label: "platform",
     path: `.verdikt/flows/${name}.yaml`,
-    defaults: { model: null, effort: null, permissions: null },
+    defaults: {
+      model: null,
+      effort: null,
+      permissions: null,
+      trustTools: false,
+    },
     problemDetail: null,
     localChanges: null,
     steps: [],
@@ -189,6 +195,7 @@ beforeEach(() => {
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   host.findLaunchScript

@@ -30,6 +30,7 @@ export interface RecreateWorktreeInput {
   taskId: string;
   repoRoot: string;
   branch: "kept" | "new-from-base";
+  codeComes?: () => Promise<(folder: string) => Promise<void>>;
 }
 
 export interface WorktreeBranchInput {
@@ -258,6 +259,7 @@ export class WorktreeRecreationService {
     if (held !== null && !(await this.git.unlockWorktree(held))) {
       return UNKNOWN;
     }
+    const came = await this.codeComing(addition);
     let failure: GitFailure | null = "unknown";
     try {
       failure = await this.git.addWorktree({
@@ -277,6 +279,7 @@ export class WorktreeRecreationService {
     if (failure !== null) {
       return recreationOf(failure);
     }
+    await came(path);
     const entry = await this.locked({ repoRoot, path, reason });
     if (entry !== null) {
       await this.heads.back({ worktree, repoRoot, entry });
@@ -285,6 +288,17 @@ export class WorktreeRecreationService {
       kind: "recreated",
       from: commit === null ? (place ?? "base") : "commit",
     };
+  }
+
+  private async codeComing({
+    commit,
+    place,
+    codeComes,
+  }: Addition): Promise<(folder: string) => Promise<void>> {
+    const isOwnCode = commit !== null || place === "local";
+    return isOwnCode || codeComes === undefined
+      ? () => Promise.resolve()
+      : codeComes();
   }
 
   private async relocked(entry: {

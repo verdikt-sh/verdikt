@@ -79,7 +79,7 @@ export interface FlowDetailResponseDto extends FlowSummaryResponseDto {
   notReadyIn: NotReadyInResponseDto[];
   label: string;
   path: string;
-  defaults: FlowDefaults;
+  defaults: FlowDefaults & { trustTools: boolean };
   steps: FlowStepResponseDto[];
   problemDetail: FlowProblemDetailResponseDto | null;
 }

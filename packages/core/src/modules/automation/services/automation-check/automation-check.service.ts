@@ -26,6 +26,7 @@ import {
   FlowService,
   type NamedFlow,
   type StartCheck,
+  type StartFlowTrust,
   type StartQuestion,
   type StartTools,
 } from "@repo/core/modules/flow/flow.service";
@@ -56,6 +57,7 @@ export type AutomationCheck =
       hold: OccurrenceHold;
       questions: readonly StartQuestion[];
       tools: StartTools["questions"];
+      flowTrusts: readonly StartFlowTrust[];
       ask: LaunchAsk | null;
     }
   | { kind: "ready"; launch: AutomationLaunch };
@@ -177,6 +179,7 @@ export class AutomationCheckService {
         hold: { ...NOTHING_HELD, reason: "secret", secrets: look.secrets },
         questions: [],
         tools: [],
+        flowTrusts: [],
         ask: null,
       };
     }
@@ -301,19 +304,36 @@ export class AutomationCheckService {
   }
 
   private judged(
-    { refused, questions, missing, secrets, signIns, tools }: StartCheck,
+    {
+      refused,
+      questions,
+      missing,
+      secrets,
+      signIns,
+      tools,
+      flowTrusts,
+    }: StartCheck,
     launch: AutomationLaunch,
   ): AutomationCheck {
     if (refused !== null) {
       return pausedFor("flow-broken", { problem: refused });
     }
-    const toolQuestions = tools?.questions ?? [];
+    const covered = new Set(flowTrusts.flatMap((trust) => trust.tools));
+    const toolQuestions = (tools?.questions ?? []).filter(
+      ({ name }) => !covered.has(name),
+    );
     const hold = {
       ...NOTHING_HELD,
-      scripts: [...questions, ...toolQuestions].map(({ script, reason }) => ({
-        script,
-        reason,
-      })),
+      scripts: [
+        ...[...questions, ...toolQuestions].map(({ script, reason }) => ({
+          script,
+          reason,
+        })),
+        ...flowTrusts.map(({ path, diff }) => ({
+          script: path,
+          reason: diff === null ? ("new" as const) : ("changed" as const),
+        })),
+      ],
       commands: missing,
       secrets: [
         ...new Set(
@@ -341,6 +361,7 @@ export class AutomationCheckService {
           hold: { ...hold, reason },
           questions,
           tools: toolQuestions,
+          flowTrusts,
           ask: launch.ask,
         };
   }

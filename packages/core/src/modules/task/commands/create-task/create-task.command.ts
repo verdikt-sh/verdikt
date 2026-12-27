@@ -24,6 +24,7 @@ export interface CreateTaskProps {
   session: CreateTaskSession;
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
+  askToolsOf: readonly string[];
 }
 
 export class CreateTaskCommand extends Command<CreateTaskResponseDto> {

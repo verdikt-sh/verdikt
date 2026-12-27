@@ -303,6 +303,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         skills: run.snapshot.skills,
         brought: [],
         skillVersions: step.flow.skillVersions,
+        toolTrust: step.flow.toolTrust,
       },
     };
   }

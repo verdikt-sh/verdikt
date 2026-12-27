@@ -70,6 +70,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -93,6 +94,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -114,6 +116,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -166,6 +169,7 @@ describe("TaskService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -195,6 +199,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -222,6 +227,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -299,6 +305,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -431,6 +438,7 @@ describe("TaskService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -571,6 +579,7 @@ describe("TaskService", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         orgId: null,
         id: id(2),
         prompt: "Add dark mode",

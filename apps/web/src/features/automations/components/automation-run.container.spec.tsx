@@ -17,7 +17,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import { startTool } from "~/__tests__/tools";
+import { flowTrust, startTool } from "~/__tests__/tools";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -101,6 +101,7 @@ function held(
     occurrence: { ...RUN, hold: { ...NO_HOLD, ...hold } },
     questions: [...questions],
     tools: [],
+    flowTrusts: [],
   };
 }
 
@@ -200,6 +201,7 @@ it("shows the script that changed, and approves only what it shows", async () =>
         },
       ],
       shownTools: [],
+      shownFlowTrusts: [],
     });
   });
 });
@@ -225,6 +227,30 @@ it("shows the tool nobody approved, and approves it by its name", async () => {
       id: RUN.id,
       shown: [],
       shownTools: [{ name: "collect", fingerprint: "collect-one" }],
+      shownFlowTrusts: [],
+    });
+  });
+});
+
+it("shows the flow whose trust-tools line nobody approved, and approves it", async () => {
+  const trust = flowTrust({ flow: "report" });
+  host.occurrence.mockResolvedValue({ ...scripts(), flowTrusts: [trust] });
+  host.approve.mockReturnValue(new Promise(() => undefined));
+  openRun();
+
+  expect(
+    await screen.findByText("The tools of /report are not approved yet."),
+  ).toBeVisible();
+  expect(screen.getByText(trust.path)).toBeVisible();
+
+  press("Approve and run");
+
+  await vi.waitFor(() => {
+    expect(host.approve).toHaveBeenCalledWith({
+      id: RUN.id,
+      shown: [],
+      shownTools: [],
+      shownFlowTrusts: [{ flow: "report", fingerprint: trust.fingerprint }],
     });
   });
 });
@@ -340,6 +366,7 @@ it.each([
         id: RUN.id,
         shown: [],
         shownTools: [],
+        shownFlowTrusts: [],
       });
     });
   },
@@ -350,6 +377,7 @@ it("says a run that is gone is no longer here", async () => {
     occurrence: null,
     questions: [],
     tools: [],
+    flowTrusts: [],
   });
   openRun();
 
@@ -363,6 +391,7 @@ it("leads from a run a newer one replaced to the one that waits now", async () =
     occurrence: { ...RUN, status: "skipped", skipReason: "replaced" },
     questions: [],
     tools: [],
+    flowTrusts: [],
   });
   const { pathname } = openRun();
 

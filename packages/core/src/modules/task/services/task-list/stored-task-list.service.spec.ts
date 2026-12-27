@@ -76,6 +76,7 @@ describe("StoredTaskListService", () => {
       await bed.commands.execute(
         new CreateTaskCommand({
           withoutTools: [],
+          askToolsOf: [],
           orgId: null,
           id,
           prompt: `Task ${id}`,
@@ -210,6 +211,7 @@ describe("StoredTaskListService", () => {
     const created = bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         orgId: null,
         id: MADE,
         prompt: "Add dark mode",

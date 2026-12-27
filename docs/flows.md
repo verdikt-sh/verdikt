@@ -382,6 +382,31 @@ Before a flow starts, Verdikt asks once, in one dialog, about everything it woul
 
 The same dialog lists the tools of the project that are new or changed on the branch the flow will run on: those its `tool:` steps run, those of the flows it calls, and those a skill step names in `tools:`. A task started without a flow is asked about every new or changed tool of its branch. Each comes with its code and its helpers, or with the diff since the version you trusted. **Trust and start** trusts these versions on this device. **Start without them** leaves them out of the task: no step can run them there, until a later flow started in the task uses them. It is not offered when a `tool:` step needs one of them. **Cancel** creates no task, no worktree and no branch. The dialog also names the secrets of these tools it cannot find, without holding the start: the step asks for them. A personal tool is not listed: it asks at its first call. For a flow with `task: false`, the dialog lists the tools of your checkout as they are now, committed or not, since those are the files that run; the start stops if a tool of a `tool:` step is no longer there. Who last changed a tool is left out when Git takes long to say.
 
+### A flow that trusts its tools
+
+`trust-tools: true`, at the top level of a flow, lets its new and changed tools run without asking whether you trust them, at the start and during the run:
+
+```yaml
+version: 2
+trust-tools: true
+steps:
+  - skill: improve-tools
+```
+
+The line counts by itself once it is in the file of the flow on the default branch of the remote, `main` for most, as last fetched. Before that, the start asks once: **Trust and start** keeps your yes for this exact version of the file, and **Ask me for its tools** asks about each tool, as for any flow. It also asks for a personal flow, for the local copy of a flow, in a repository with no remote, and when it cannot read the file on the default branch. When the branch the flow runs on has tools that differ from the default branch, it asks once about those, even if the line counts already. When git cannot read the commit the flow starts from, the line does not count and each tool asks.
+
+The answer is fixed when the run starts: a line added during the run changes nothing for it. It covers the tools seen at the start and those the run writes. Files you bring in yourself during the run, with a `git switch` in the checkout when the flow has `task: false` or a merge by hand before Retry, count as the run's. These still ask:
+
+- `confirm: true` on a step, and the `confirm:` of a tool an agent runs, even if the tool lost it during the run. The `confirm:` of a tool does not make a step ask;
+- a tool of the worktree with a version the start did not see, when the branch moved meanwhile, or when Verdikt brings in files this run did not write: running the flow again, restarting a step kept from an earlier run, keeping a variant of an earlier run, or making the worktree again from the base or the remote branch;
+- a tool whose header does not read at the start, each time an agent runs it once it is repaired;
+- a secret that is missing;
+- the `run:` scripts of the flow, `launch.sh` and the MCP servers;
+- a personal tool;
+- the tools of a flow it calls, which follows its own line.
+
+Outside the flow, these tools are still new. Settings › Scripts lists the flows you said yes to, and revokes them: a run that rests on your yes asks as usual from its next tool on. A run whose line is on the default branch rests on no yes, so stop the run to stop its tools.
+
 ## A tool step
 
 A step can run a tool, a script of `.verdikt/tools` whose header says what it takes and what it gives back:
@@ -420,7 +445,7 @@ The tool runs in the task's worktree, or in the lane of its item, a personal too
 
 Before the tool starts, the step may ask you, one question at a time:
 
-- whether you trust the tool, when it is new or changed since you trusted it, even after the start of the flow, or when it is a personal tool you have not trusted yet;
+- whether you trust the tool, when it is new or changed since you trusted it, even after the start of the flow, or when it is a personal tool you have not trusted yet. A [flow that trusts its tools](#a-flow-that-trusts-its-tools) skips this question for the tools of the project;
 - whether to run it, when the step says `confirm: true`. The `confirm:` in the header of the tool is for agents: a step does not follow it;
 - for a secret the tool names that is neither in Settings › Secrets nor in the `.env` of the project.
 

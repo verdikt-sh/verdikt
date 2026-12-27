@@ -540,6 +540,7 @@ describe("the flow routes", () => {
       missing: [],
       secrets: [],
       signIns: [],
+      flowTrusts: [],
       tools: null,
       questions: [],
     });
@@ -918,7 +919,12 @@ describe("the flow routes", () => {
       expect.objectContaining({
         id: "personal::solo",
         path: "~/.verdikt/flows/solo.yaml",
-        defaults: { model: null, effort: null, permissions: null },
+        defaults: {
+          model: null,
+          effort: null,
+          permissions: null,
+          trustTools: false,
+        },
         inputs: [],
         steps: [
           {

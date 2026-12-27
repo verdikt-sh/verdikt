@@ -7,6 +7,7 @@ import {
   launchFromSchema,
   newFlowLevelSchema,
   withoutToolsSchema,
+  askToolsOfSchema,
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
 import { startRefSchema } from "./repo.contract.js";
@@ -138,6 +139,7 @@ export const createTaskInputSchema = z.object({
   repoId: z.uuid(),
   startRef: startRefSchema,
   withoutTools: withoutToolsSchema,
+  askToolsOf: askToolsOfSchema,
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });
 

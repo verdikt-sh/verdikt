@@ -192,7 +192,12 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: "high", permissions: "default" },
+  defaults: {
+    model: null,
+    effort: "high",
+    permissions: "default",
+    trustTools: false,
+  },
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -592,6 +597,7 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
   expect(screen.getByText("High · Default permissions")).toBeVisible();
+  expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
     "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
@@ -917,6 +923,18 @@ it("shows a flow the base ref lacks like any other, with no local changes to com
   ).not.toBeInTheDocument();
 });
 
+it("says on the page of a flow that it trusts its tools", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    defaults: { ...SHIP.defaults, trustTools: true },
+  });
+  renderAt(detailOf(SHIP_ID));
+  expect(
+    await screen.findByText("New and changed ones run without asking you"),
+  ).toBeVisible();
+  expect(screen.getByText(/^Trusts its tools/u)).toBeVisible();
+});
+
 it("shows no local changes for a flow its working tree does not change", async () => {
   renderAt(detailOf(SHIP_ID));
 
@@ -934,7 +952,12 @@ it("shows the flow problem of a file the format refuses, with its file, line and
     onCheckout: false,
     launchable: false,
     problem: "Line 3: unknown key stpes. Did you mean steps?",
-    defaults: { model: null, effort: null, permissions: null },
+    defaults: {
+      model: null,
+      effort: null,
+      permissions: null,
+      trustTools: false,
+    },
     stepCount: 0,
     steps: [],
     problemDetail: {

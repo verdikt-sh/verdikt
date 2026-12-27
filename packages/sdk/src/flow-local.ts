@@ -134,6 +134,27 @@ export const toolNameSchema = z.string().min(1).max(1024);
 
 export const withoutToolsSchema = z.array(toolNameSchema).default([]);
 
+export const askToolsOfSchema = z.array(z.string().min(1)).default([]);
+
+export const startFlowTrustSchema = z.strictObject({
+  flow: z.string(),
+  level: flowLevelSchema,
+  path: z.string(),
+  reason: z.enum(["branch", "local", "personal", "tools"]),
+  branch: z.string().nullable(),
+  base: z.string().nullable(),
+  content: z.string(),
+  diff: scriptDiffSchema.nullable(),
+  changedBy: z.string().nullable(),
+  changedAt: z.string().nullable(),
+  tools: z.array(z.string()),
+  fingerprint: z.string(),
+});
+
+export const shownFlowTrustsSchema = z
+  .array(z.object({ flow: z.string().min(1), fingerprint: z.string().min(1) }))
+  .default([]);
+
 export const filledInputsSchema = z
   .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
   .nullable()
@@ -265,6 +286,7 @@ export type DiscardFlowFilesInput = z.infer<typeof discardFlowFilesInputSchema>;
 export type ListedLocalFile = z.infer<typeof listedLocalFileSchema>;
 export type RunAgainFrom = z.infer<typeof runAgainFromSchema>;
 export type LaunchFrom = z.infer<typeof launchFromSchema>;
+export type StartFlowTrust = z.infer<typeof startFlowTrustSchema>;
 export type LocalChanges = z.infer<typeof localChangesSchema>;
 export type LocalCopy = z.infer<typeof localCopySchema>;
 export type FlowDeletionRead = z.infer<typeof flowDeletionReadSchema>;

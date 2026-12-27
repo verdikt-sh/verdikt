@@ -31,6 +31,7 @@ describe("RetryWorktreeCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -94,6 +95,7 @@ describe("RetryWorktreeCommandHandler", () => {
       new CreateTaskCommand({
         inputs: null,
         withoutTools: [],
+        askToolsOf: [],
         from: "base",
         orgId: null,
         id: taskId,
@@ -126,6 +128,7 @@ describe("RetryWorktreeCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         inputs: null,
         from: "base",
         orgId: null,
@@ -155,6 +158,7 @@ describe("RetryWorktreeCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         inputs: null,
         from: "base",
         orgId: null,

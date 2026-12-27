@@ -9,4 +9,5 @@ export type ExpandedLaunch = Omit<
   | "skills"
   | "unread"
   | "tools"
+  | "trusts"
 >;

@@ -143,6 +143,7 @@ describe("FlowStartCheckService, through FlowService", () => {
         secrets: [],
         signIns: [],
         tools: null,
+        flowTrusts: [],
       });
     },
   );
@@ -169,6 +170,7 @@ describe("FlowStartCheckService, through FlowService", () => {
       secrets: [],
       signIns: [],
       tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -299,6 +301,7 @@ steps:
       secrets: [],
       signIns: [],
       tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -349,6 +352,7 @@ steps:
       secrets: [],
       signIns: [],
       tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -495,6 +499,7 @@ steps:
       secrets: [],
       signIns: [],
       tools: null,
+      flowTrusts: [],
     });
     await expect(prepared("/asking NW-482")).resolves.toMatchObject({
       refused: null,
@@ -795,7 +800,7 @@ steps:
         taskId: TASK_ID,
         prompt: "/checked",
       },
-      { launch, withoutTools: [] },
+      { launch, withoutTools: [], askToolsOf: [] },
     );
   }
 

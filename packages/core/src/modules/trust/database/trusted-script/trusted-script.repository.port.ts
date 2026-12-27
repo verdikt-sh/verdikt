@@ -6,6 +6,9 @@ export const TRUSTED_SCRIPT_REPOSITORY = Symbol("TRUSTED_SCRIPT_REPOSITORY");
 export interface TrustedScriptRepositoryPort extends RepositoryPort<TrustedScriptAggregate> {
   findByRoot(root: string): Promise<TrustedScriptAggregate[]>;
   findLatestOfEachScript(): Promise<TrustedScriptAggregate[]>;
-  approve(version: TrustedScriptAggregate, kept: number): Promise<void>;
+  approve(
+    versions: readonly TrustedScriptAggregate[],
+    kept: number,
+  ): Promise<void>;
   deleteScripts(root: string, scripts: readonly string[]): Promise<void>;
 }

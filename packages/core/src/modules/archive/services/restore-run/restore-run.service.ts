@@ -324,6 +324,7 @@ export class RestoreRunService
       taskId,
       repoRoot,
       branch,
+      codeComes: () => this.flows.codeComes(taskId),
     });
     const kept = (await this.worktrees.forTasks([taskId])).get(taskId);
     const failure = failureOf(recreation, kept?.branch ?? "");

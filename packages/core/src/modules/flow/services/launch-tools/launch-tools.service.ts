@@ -90,6 +90,7 @@ export class LaunchToolsService {
             : await this.repos.startNameOf({ root: repo.root, ref: startRef }),
         tools: placed.tools,
         needed: used.needed,
+        unreadable: [],
       },
       brought: placed.brought,
       unread: placed.unread,
@@ -116,6 +117,7 @@ export class LaunchToolsService {
           branch: await this.repos.startNameOf({ root, ref: startRef }),
           tools,
           needed: [],
+          unreadable: [],
         };
   }
 

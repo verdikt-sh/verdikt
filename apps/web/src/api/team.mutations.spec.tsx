@@ -53,6 +53,7 @@ const SESSION = {
   prompt: "Review the plan",
   from: "base",
   withoutTools: [] as string[],
+  askToolsOf: [] as string[],
   model: "opus",
   effort: "high",
   permissionMode: "own",

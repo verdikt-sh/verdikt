@@ -47,6 +47,8 @@ export type AutomationCode =
   | "MARK.WORKING"
   | "HELD.CHANGED"
   | "HELD.NEW"
+  | "HELD.TRUST"
+  | "HELD.TRUST_AND_SCRIPTS"
   | "HELD.SCRIPTS"
   | "HELD.CHANGED_AGAIN"
   | "HELD.NOTHING_LEFT"
@@ -172,6 +174,16 @@ export const AUTOMATION_MESSAGES = {
   },
   "HELD.SCRIPTS": {
     text: "{scripts} are new or changed.",
+    detail: "This run starts once you approve them.",
+    action: "Approve and run",
+  },
+  "HELD.TRUST": {
+    text: "The tools of {trusting} are not approved yet.",
+    detail: "This run starts once you approve them.",
+    action: "Approve and run",
+  },
+  "HELD.TRUST_AND_SCRIPTS": {
+    text: "The tools of {trusting} and {scripts} are not approved yet.",
     detail: "This run starts once you approve them.",
     action: "Approve and run",
   },
