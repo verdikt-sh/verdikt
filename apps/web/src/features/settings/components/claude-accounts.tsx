@@ -1,0 +1,189 @@
+import type {
+  AgentAccount,
+  AgentAccountOverview,
+} from "@repo/sdk/agent-account";
+import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { useRemoveAccount } from "~/api/agent-account.mutations";
+import { useAgentAccounts } from "~/api/agent-account.queries";
+import { AccountSignInRow } from "~/components/account-sign-in-row";
+import type { ConfirmFocus } from "~/components/confirm-dialog";
+import { LoadingIndicator } from "~/components/loading-indicator";
+import { Button } from "~/components/ui/button";
+import { AccountRow } from "~/features/settings/components/account-row";
+import { RemoveAccountDialog } from "~/features/settings/components/remove-account-dialog";
+import {
+  SettingGroup,
+  SettingNote,
+} from "~/features/settings/components/setting-group";
+import { useNeighbourFocus } from "~/features/settings/hooks/use-neighbour-focus";
+import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
+import { NEW_ACCOUNT } from "~/hooks/use-account-sign-ins";
+import { useNamedSpaces } from "~/hooks/use-named-spaces";
+import { useSignInAccount } from "~/hooks/use-sign-in-account";
+import {
+  accountName,
+  accountOfSpace,
+  listedAccounts,
+  runningOn,
+} from "~/lib/agent-accounts";
+import { MESSAGES } from "~/lib/messages";
+import { notifySaveRefused } from "~/lib/notify";
+
+type AccountLineProps = {
+  account: AgentAccount;
+  actionsRef: (button: HTMLButtonElement | null) => void;
+  onRemove: () => void;
+};
+
+type Removing = { account: AgentAccount; focus: ConfirmFocus };
+
+type RemovalProps = {
+  overview: AgentAccountOverview;
+  removing: Removing;
+  onClose: () => void;
+};
+
+const NO_ACCOUNTS: AgentAccount[] = [];
+
+function notifyNotRemoved(error: unknown): void {
+  notifySaveRefused(error);
+}
+
+export function ClaudeAccounts() {
+  const { overview, failed } = useAgentAccounts();
+  const { signIn: adding, ...addition } = useSignInAccount(NEW_ACCOUNT);
+  const [removing, setRemoving] = useState<Removing | null>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  const accounts = overview === null ? NO_ACCOUNTS : listedAccounts(overview);
+  const focus = useNeighbourFocus(accounts);
+  const locked = overview === null || adding !== null;
+  return (
+    <SettingGroup
+      setting={AGENT_SETTINGS["claude-accounts"]}
+      note="kept on this device"
+      action={
+        <Button
+          ref={add}
+          variant="outline"
+          size="sm"
+          aria-disabled={locked}
+          onClick={() => {
+            if (!locked) {
+              addition.onBegin();
+            }
+          }}
+        >
+          <Plus aria-hidden="true" />
+          Add account
+        </Button>
+      }
+    >
+      {overview === null && !failed && <LoadingIndicator />}
+      {failed && (
+        <SettingNote>{MESSAGES["ACCOUNT.NOT_LOADED"].text}</SettingNote>
+      )}
+      {overview !== null && (
+        <ul aria-label="Claude accounts" className="divide-y divide-border/60">
+          {accounts.map((account) => (
+            <li key={account.id}>
+              <AccountLine
+                account={account}
+                actionsRef={focus.keep(account)}
+                onRemove={() => {
+                  setRemoving({
+                    account,
+                    focus: {
+                      opener: focus.buttonOf(account),
+                      moveOn: () => {
+                        focus.moveOn(account, add.current);
+                      },
+                    },
+                  });
+                }}
+              />
+            </li>
+          ))}
+          {adding !== null && (
+            <li key={NEW_ACCOUNT}>
+              <AccountSignInRow
+                title="New account"
+                signIn={adding}
+                {...addition}
+                onCancel={() => {
+                  addition.onCancel();
+                  add.current?.focus();
+                }}
+              />
+            </li>
+          )}
+        </ul>
+      )}
+      {removing !== null && overview !== null && (
+        <Removal
+          overview={overview}
+          removing={removing}
+          onClose={() => {
+            setRemoving(null);
+          }}
+        />
+      )}
+    </SettingGroup>
+  );
+}
+
+function AccountLine({ account, actionsRef, onRemove }: AccountLineProps) {
+  const { signIn, ...actions } = useSignInAccount(account.id);
+  if (signIn !== null) {
+    return (
+      <AccountSignInRow
+        title={accountName(account)}
+        signIn={signIn}
+        {...actions}
+      />
+    );
+  }
+  return (
+    <AccountRow
+      account={account}
+      actionsRef={actionsRef}
+      onSignIn={actions.onBegin}
+      onRemove={onRemove}
+    />
+  );
+}
+
+function Removal({
+  overview,
+  removing: { account, focus },
+  onClose,
+}: RemovalProps) {
+  const spaces = useNamedSpaces();
+  const { mutate: remove } = useRemoveAccount(notifyNotRemoved);
+  const [left, another] = listedAccounts(overview).filter(
+    ({ id }) => id !== account.id,
+  );
+  return (
+    <RemoveAccountDialog
+      name={accountName(account)}
+      facts={{
+        spaces: spaces
+          .filter(
+            ({ space }) => accountOfSpace(overview, space)?.id === account.id,
+          )
+          .map(({ name }) => name),
+        onlyLeft:
+          left === undefined || another !== undefined
+            ? null
+            : accountName(left),
+        running: runningOn(overview, account.id),
+      }}
+      focus={focus}
+      onClose={onClose}
+      onConfirm={() => {
+        remove({ accountId: account.id });
+      }}
+    />
+  );
+}

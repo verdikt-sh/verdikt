@@ -6,6 +6,7 @@ import {
   useMatches,
 } from "@tanstack/react-router";
 
+import { useAgentAccountsFeed } from "~/api/agent-account.queries";
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
@@ -28,7 +29,9 @@ import { StorageStatusContainer } from "~/features/storage-alert/storage-status.
 import { SyncStatusContainer } from "~/features/sync/sync-status.container";
 import { TerminalAttachContainer } from "~/features/terminal/terminal-attach.container";
 import { useAppLink } from "~/hooks/use-app-link";
+import { useResumeSignIns } from "~/hooks/use-sign-in-account";
 import { useUpdateCheckMenu } from "~/hooks/use-update-check-menu";
+import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 import {
   claudeCodeQuery,
   serverQuery,
@@ -51,6 +54,7 @@ function OpenAppFeeds() {
   useLiveScriptsFeed();
   useFlowRunFeed();
   useFlowCatalogFeed();
+  useAgentAccountsFeed(useResumeSignIns());
 
   return (
     <>
@@ -97,6 +101,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     void context.queryClient.query(syncStatusQuery()).catch(() => null);
     void context.queryClient.query(serverQuery()).catch(() => null);
     void context.queryClient.query(claudeCodeQuery()).catch(() => null);
+    void context.queryClient.query(agentAccountsQuery()).catch(() => null);
   },
   component: RootLayout,
 });

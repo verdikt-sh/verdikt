@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
+import { PersonalTile } from "~/components/personal-tile";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +15,6 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { UnreadDot } from "~/components/unread-dot";
 import type { OrganisationMenuProps } from "~/features/sidebar/components/organisation-menu";
-import { PersonalTile } from "~/features/sidebar/components/personal-tile";
 
 const PERSONAL = "personal";
 
@@ -27,6 +27,7 @@ type OrganisationDropdownProps = Omit<OrganisationMenuProps, "children"> & {
 type SpaceItemProps = {
   value: string;
   name: string;
+  account: string | null | undefined;
   tile: ReactNode;
   unread: boolean;
   leaving?: boolean;
@@ -36,6 +37,7 @@ export function OrganisationDropdown({
   organisations,
   current,
   personalUnread,
+  personalAccount,
   onSwitch,
   trigger,
   startsOpen,
@@ -68,14 +70,16 @@ export function OrganisationDropdown({
           <SpaceItem
             value={PERSONAL}
             name="Personal"
+            account={personalAccount}
             tile={<PersonalTile />}
             unread={personalUnread}
           />
-          {organisations.map(({ orgId, name, unread, leaving }) => (
+          {organisations.map(({ orgId, name, account, unread, leaving }) => (
             <SpaceItem
               key={orgId}
               value={orgId}
               name={name}
+              account={account}
               tile={<OrganisationTile name={name} />}
               unread={unread}
               leaving={leaving}
@@ -99,6 +103,7 @@ export function OrganisationDropdown({
 function SpaceItem({
   value,
   name,
+  account,
   tile,
   unread,
   leaving = false,
@@ -106,8 +111,15 @@ function SpaceItem({
   return (
     <DropdownMenuRadioItem variant="space" value={value} disabled={leaving}>
       {tile}
-      <span title={name} className="min-w-0 flex-1 truncate">
-        {name}
+      <span className="min-w-0 flex-1">
+        <span title={name} className="block truncate">
+          {name}
+        </span>
+        {account && (
+          <span title={account} className="block truncate text-note-muted">
+            {account}
+          </span>
+        )}
       </span>
       {leaving && (
         <span className="shrink-0 text-muted-foreground">Leaving…</span>

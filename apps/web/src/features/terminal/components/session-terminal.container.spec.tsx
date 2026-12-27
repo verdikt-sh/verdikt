@@ -9,7 +9,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { taskListQuery } from "~/lib/host-queries";
@@ -526,6 +533,31 @@ it("opens again a session whose claude had ended by itself, once it is resumed",
   await act(async () => {
     queryClient.setQueryData(taskListQuery().queryKey, listWith("on"));
     await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledTimes(2);
+});
+
+it("opens the claude the host started again by itself, though the session was never seen off", async () => {
+  const first = fakeHandle("t1");
+  host.open.mockResolvedValueOnce(first);
+  host.open.mockResolvedValueOnce(fakeHandle("t2"));
+  await openSessionRoute("on");
+  await screen.findByText("terminal");
+  act(() => {
+    first.exit({ code: 0, signal: null });
+  });
+  await vi.waitFor(() => {
+    expect(screen.queryByText("terminal")).not.toBeInTheDocument();
+  });
+  expect(host.open).toHaveBeenCalledOnce();
+
+  const { useTerminalActions } =
+    await import("~/features/terminal/stores/terminal");
+  const { result } = renderHook(() => useTerminalActions());
+  act(() => {
+    result.current.forgetEnding(SESSION_ID);
   });
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();

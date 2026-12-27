@@ -2,6 +2,7 @@ import type { ServerConnection } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
+import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useCheckServer } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
 import {
@@ -9,6 +10,7 @@ import {
   useMoveTaskToPersonal,
 } from "~/api/task.mutations";
 import { useMembersCommented } from "~/api/task.queries";
+import { accountPointOf } from "~/features/move-task/lib/account-point";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import {
@@ -17,6 +19,7 @@ import {
   useMoveRequestActions,
 } from "~/hooks/use-move-request";
 import { noticeSessionEnded } from "~/hooks/use-server-check";
+import { PERSONAL_NAME } from "~/lib/agent-accounts";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
 import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
@@ -56,10 +59,16 @@ export function MoveConfirmContainer() {
   const membersCommented = useMembersCommented(
     request?.target.orgId === null ? request.taskId : null,
   );
+  const { overview } = useAgentAccounts();
   if (request === null) {
     return null;
   }
   const { taskId, target, opener } = request;
+  const accountPoint = accountPointOf(overview, {
+    from: target.orgId === null ? target.from.orgId : null,
+    to: target.orgId,
+    name: target.orgId === null ? PERSONAL_NAME : target.name,
+  });
   if (target.orgId === null) {
     return (
       <MoveToPersonalDialog
@@ -67,6 +76,7 @@ export function MoveConfirmContainer() {
         organisation={target.from.name}
         connection={connection}
         membersCommented={membersCommented}
+        accountPoint={accountPoint}
         opener={opener}
         onClose={close}
         onConfirm={() => {
@@ -80,6 +90,7 @@ export function MoveConfirmContainer() {
       key={`${taskId} ${target.orgId}`}
       organisation={target.name}
       copiesConversations={connection?.copiesConversations ?? null}
+      accountPoint={accountPoint}
       opener={opener}
       onClose={close}
       onConfirm={() => {
