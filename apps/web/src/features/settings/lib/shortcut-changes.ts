@@ -55,7 +55,7 @@ const REFUSAL_WORDS: Readonly<
   Record<KeymapPlatform, Readonly<Record<ChordRefusal, string>>>
 > = {
   darwin: {
-    modifier: "Add ⌘",
+    modifier: "Add ⌘ or ⌃",
     key: "This key cannot be used",
     system: "macOS keeps this one",
     menu: "Verdikt’s menu keeps this one",

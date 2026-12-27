@@ -737,12 +737,17 @@ const CHARACTERS: readonly { name: string; characters: Characters }[] = [
   { name: "Russian", characters: RUSSIAN_CHARACTERS },
 ];
 
-function everyPress(characters: Characters, main: Modifier): Press[] {
+function everyPress(
+  characters: Characters,
+  mains: readonly Modifier[],
+): Press[] {
   return Object.entries(characters).flatMap(([code, [plain, shifted]]) => [
-    { key: plain, code, with: [main] },
-    { key: shifted, code, with: [main, "shift"] },
-    { key: "Dead", code, with: [main, "alt"] },
-    { key: "Dead", code, with: [main, "alt", "shift"] },
+    ...mains.flatMap((main): Press[] => [
+      { key: plain, code, with: [main] },
+      { key: shifted, code, with: [main, "shift"] },
+      { key: "Dead", code, with: [main, "alt"] },
+      { key: "Dead", code, with: [main, "alt", "shift"] },
+    ]),
     { key: plain, code, with: ["meta", "control"] },
     { key: shifted, code, with: ["meta", "control", "shift"] },
   ]);
@@ -765,10 +770,12 @@ describe.each(PLATFORM_CASES)(
   "a chord the user records on $platform",
   (platformCase) => {
     const { platform, mainBinding } = platformCase;
-    const main: Modifier = mainBinding.meta ? "meta" : "control";
+    const mains: readonly Modifier[] = mainBinding.meta
+      ? ["meta", "control"]
+      : ["control"];
     const defaults = keymapOf(platform, {});
     const everyLayout = [
-      ...CHARACTERS.flatMap(({ characters }) => everyPress(characters, main)),
+      ...CHARACTERS.flatMap(({ characters }) => everyPress(characters, mains)),
       ...allPresses(platformCase),
     ].filter(
       (press, index, all) =>
@@ -782,7 +789,7 @@ describe.each(PLATFORM_CASES)(
     );
 
     function recordable(characters: Characters): Press[] {
-      return everyPress(characters, main).filter(
+      return everyPress(characters, mains).filter(
         (press) =>
           chordRefusal(pressOf(toInput(press)), platform) === null &&
           shortcutsMatching(press, defaults).length === 0 &&
@@ -796,7 +803,7 @@ describe.each(PLATFORM_CASES)(
     it.each(CHARACTERS)(
       "is refused, used by a command, or fires the command it was given, on the $name layout",
       ({ characters }) => {
-        const lost = everyPress(characters, main).filter((press) => {
+        const lost = everyPress(characters, mains).filter((press) => {
           const pressed = pressOf(toInput(press));
           const [owner] = shortcutsMatching(press, defaults);
           const own = SHORTCUTS.some((shortcut) =>
