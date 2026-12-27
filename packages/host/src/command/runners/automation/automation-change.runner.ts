@@ -11,6 +11,10 @@ import {
 } from "@repo/host/command/command-plan";
 import { mistyped } from "@repo/host/command/command-refusal";
 import { shellWord } from "@repo/host/command/command-text";
+import {
+  inputChangesSaid,
+  secretInputsOf,
+} from "@repo/host/command/flow-inputs";
 import { FlowNames } from "@repo/host/command/flow-names";
 import { namedValues } from "@repo/host/command/named-values";
 import { RepoHere } from "@repo/host/command/repo-here";
@@ -106,6 +110,7 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
       launchText,
       inputs,
     });
+    const secrets = await secretInputsOf(at, { repo, flowName: flow.name });
     const input = {
       id: automation.id,
       name: options.name ?? automation.name,
@@ -125,9 +130,7 @@ export class AutomationChangeRunner implements CommandRunner<"automation change"
             id: automation.id,
             detail: [
               changesSaid(detail, { wanted: input, repoName: repo.name }),
-              ...(options.input.length === 0
-                ? []
-                : [`Inputs: ${Object.keys(given).join(", ")}`]),
+              ...inputChangesSaid({ from: detail.inputs, to: inputs }, secrets),
             ]
               .filter((line) => line !== "")
               .join("\n"),

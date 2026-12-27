@@ -4,6 +4,10 @@ import { mistyped, notFound } from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { nearestOf } from "@repo/host/command/command-tree";
 import {
+  type SecretInputs,
+  secretInputsIn,
+} from "@repo/host/command/flow-inputs";
+import {
   brokenFlow,
   FlowNames,
   neededInputs,
@@ -41,6 +45,7 @@ export interface CheckedLaunch {
 export interface StartGranted {
   readonly grants: readonly PermissionMode[];
   readonly answers: StartToolAnswers;
+  readonly secrets: SecretInputs;
 }
 
 type CalledFlow = Pick<
@@ -181,6 +186,7 @@ export class LaunchCheck {
           check: await this.at.host.flow.prepare(input),
           name: null,
         }),
+        secrets: null,
       };
     }
     const token = `/${name}`;
@@ -195,6 +201,7 @@ export class LaunchCheck {
       return {
         grants: [],
         answers: this.trusted(launch, { check, name: null }),
+        secrets: null,
       };
     }
     const needs = check.refused === null ? null : neededBy(flow, input);
@@ -205,6 +212,7 @@ export class LaunchCheck {
     return {
       grants: check.permissionMode === null ? [] : [check.permissionMode],
       answers: this.trusted(launch, { check, name }),
+      secrets: secretInputsIn(flow === null ? [] : [flow], flow?.name ?? ""),
     };
   }
 

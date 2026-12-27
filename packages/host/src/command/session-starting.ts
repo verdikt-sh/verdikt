@@ -10,9 +10,14 @@ import type { CommandEntry } from "@repo/host/command/command-tree";
 const START = "session.start";
 const SHOWN_WHOLE = 60;
 
-export function startDetail(prompt: string, where: string): string {
+export function startDetail(
+  prompt: string,
+  { where, inputs }: { where: string; inputs: readonly string[] },
+): string {
   const isWhole = prompt.length <= SHOWN_WHOLE && !prompt.includes("\n");
-  return isWhole ? where : `${where}\nPrompt: ${prompt}`;
+  return [where, ...inputs, ...(isWhole ? [] : [`Prompt: ${prompt}`])].join(
+    "\n",
+  );
 }
 
 export function isStart({ path }: PlannedCall): boolean {

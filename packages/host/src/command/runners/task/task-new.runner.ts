@@ -8,6 +8,7 @@ import {
   type RunnerPlace,
 } from "@repo/host/command/command-plan";
 import { quoted } from "@repo/host/command/command-text";
+import { inputsSaid } from "@repo/host/command/flow-inputs";
 import { LaunchCheck } from "@repo/host/command/launch-check";
 import { namedValues } from "@repo/host/command/named-values";
 import { shortIdOf } from "@repo/host/command/object-names";
@@ -71,7 +72,11 @@ export class TaskNewRunner implements CommandRunner<"task new"> {
       from: options.local ? ("local" as const) : ("base" as const),
       startRef: startRefOf(repo, startRef),
     };
-    const { grants, answers: tools } = await new LaunchCheck(at).start({
+    const {
+      grants,
+      secrets,
+      answers: tools,
+    } = await new LaunchCheck(at).start({
       options,
       command: "task new",
       input: { ...launch, ...choices, taskId: null },
@@ -96,7 +101,10 @@ export class TaskNewRunner implements CommandRunner<"task new"> {
           },
           about: {
             title: prompt,
-            detail: startDetail(prompt, `Repo: ${repo.name}`),
+            detail: startDetail(prompt, {
+              where: `Repo: ${repo.name}`,
+              inputs: inputsSaid(launch.inputs, secrets),
+            }),
             grants,
           },
         }),

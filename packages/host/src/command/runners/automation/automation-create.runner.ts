@@ -8,6 +8,7 @@ import {
   planned,
   type RunnerInput,
 } from "@repo/host/command/command-plan";
+import { inputsSaid, secretInputsOf } from "@repo/host/command/flow-inputs";
 import { FlowNames } from "@repo/host/command/flow-names";
 import { namedValues } from "@repo/host/command/named-values";
 import { shortIdOf } from "@repo/host/command/object-names";
@@ -31,6 +32,7 @@ export class AutomationCreateRunner implements CommandRunner<"automation create"
     const { level, name: flowName } = flow.entry;
     const start = { flowName, repo, launchText: options.text, inputs };
     const grants = await new AutomationLaunch(at).trusted(start);
+    const secrets = await secretInputsOf(at, { repo, flowName });
     return {
       kind: "do",
       lookAgain: "verdikt automation list",
@@ -52,9 +54,7 @@ export class AutomationCreateRunner implements CommandRunner<"automation create"
               `Repo: ${repo.name}`,
               `Schedule: ${cron}`,
               ...(options.text === null ? [] : [`Text: ${options.text}`]),
-              ...(options.input.length === 0
-                ? []
-                : [`Inputs: ${Object.keys(inputs).join(", ")}`]),
+              ...inputsSaid(inputs, secrets),
             ].join("\n"),
             grants,
           },

@@ -345,11 +345,57 @@ describe("the automation commands", () => {
     const [question] = bed.questions.open();
     const details = question?.details.join("\n") ?? "";
     expect(details).toContain("Permission: full-access");
-    expect(details).toContain("Inputs: token, client");
+    expect(details).toContain("Input client: acme");
+    expect(details).toContain("Input token: value not shown");
     expect(details).not.toContain(SECRET);
     await expect(bed.app.get(AutomationService).list(null)).resolves.toEqual(
       [],
     );
+  });
+
+  it("says the old and the new value of each input a change gives", async () => {
+    await create("--input", `token=${SECRET}`);
+    await bed.run(["preference", "set", "permissionMode", "full-access"]);
+    const long = `${"a".repeat(200)}\nsecond line`;
+
+    await bed.run(
+      [
+        "automation",
+        "change",
+        "Client report",
+        "--input",
+        `client=${long}`,
+        "--input",
+        "token=another-planted-secret",
+      ],
+      { actor: AGENT },
+    );
+    const details = bed.questions.open()[0]?.details.join("\n") ?? "";
+    expect(details).toContain(
+      `Input client: from acme to ${"a".repeat(200)}\n  second line`,
+    );
+    expect(details).toContain("Input token: value not shown");
+    expect(details).not.toContain("planted");
+  });
+
+  it("says the inputs of a task a script starts from a flow", async () => {
+    const { exit } = await bed.run(
+      [
+        "task",
+        "new",
+        "/report",
+        "--input",
+        "client=acme",
+        "--input",
+        `token=${SECRET}`,
+      ],
+      { actor: { kind: "step", taskId: TASK, runId: "r", seq: 2 } },
+    );
+    expect(exit).toBe(3);
+    const details = bed.questions.open()[0]?.details.join("\n") ?? "";
+    expect(details).toContain("Input client: acme");
+    expect(details).toContain("Input token: value not shown");
+    expect(details).not.toContain(SECRET);
   });
 
   it("says when a schedule runs, or what is wrong with it", async () => {
