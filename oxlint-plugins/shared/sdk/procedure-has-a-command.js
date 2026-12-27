@@ -24,9 +24,9 @@ export const procedureHasACommand = {
     schema: [],
     messages: {
       noTable:
-        "`{{table}}` does not exist, so none of the procedures of `{{contract}}` can be done from the command line, by a person or by an agent. Everything the app does has a command: write the file, with one card per procedure, and add it to `commands.ts` (ADR-0310).",
+        "`{{table}}` does not exist, so none of the procedures of `{{contract}}` can be done from the command line, by a person or by an agent. Everything the app does has a command: write the file, with one card per procedure, and add it to `commands.ts` (ADR-0318).",
       noCard:
-        '`{{key}}` has no card in `{{table}}`, so it cannot be done from the command line. Add `{{key}}: { command: "<noun> <verb>", help: "…", effect: "read" | "act" | "ask", example: "verdikt …" }`, or `{ partOf: "<command>", effect: … }` when another command calls it, or `{ none: "window" | "plumbing", because: "…" }` when only the page needs it (ADR-0310).',
+        '`{{key}}` has no card in `{{table}}`, so it cannot be done from the command line. Add `{{key}}: { command: "<noun> <verb>", help: "…", effect: "read" | "act" | "ask", example: "verdikt …" }`, or `{ partOf: "<command>", effect: … }` when another command calls it, or `{ none: "window" | "plumbing", because: "…" }` when only the page needs it (ADR-0318).',
       emptyReason:
         "This card gives no reason. A procedure without a command is an exception a reader must be able to judge: say in `because` what makes it useless outside the window.",
       asksNothing:
