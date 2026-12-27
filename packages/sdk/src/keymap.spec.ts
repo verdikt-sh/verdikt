@@ -208,7 +208,7 @@ describe("chordOf", () => {
 describe("chordRefusal", () => {
   it("asks for the main modifier", () => {
     expect(chordRefusal(press("a", "KeyA"), "darwin")).toBe("modifier");
-    expect(chordRefusal(press("a", "KeyA", "ctrl"), "darwin")).toBe("modifier");
+    expect(chordRefusal(press("å", "KeyA", "alt"), "darwin")).toBe("modifier");
     expect(chordRefusal(press("å", "KeyA", "alt"), "linux")).toBe("modifier");
     expect(chordRefusal(press("Tab", "Tab", "ctrl"), "darwin")).toBeNull();
   });
@@ -231,6 +231,37 @@ describe("chordRefusal", () => {
     expect(chordRefusal(press("k", "KeyK", "meta", "ctrl"), "linux")).toBe(
       "system",
     );
+  });
+
+  it("lets ⌃ make a chord on macOS, but for the control characters of the terminal and the keys of the system", () => {
+    for (const typed of [
+      press("-", "Minus", "ctrl"),
+      press("_", "Minus", "ctrl", "shift"),
+      press("0", "Digit0", "ctrl"),
+      press("C", "KeyC", "ctrl", "shift"),
+      press("ç", "KeyC", "ctrl", "alt"),
+    ]) {
+      expect(chordRefusal(typed, "darwin")).toBeNull();
+      expect(
+        firedBy(typed, "darwin", {
+          darwin: { back: [chordOf(typed, null)] },
+        }),
+      ).toBe("back");
+    }
+    for (const typed of [
+      press("c", "KeyC", "ctrl"),
+      press("с", "KeyC", "ctrl"),
+      press("[", "BracketLeft", "ctrl"),
+      press(" ", "Space", "ctrl"),
+    ]) {
+      expect(chordRefusal(typed, "darwin")).toBe("terminal");
+    }
+    for (const typed of [
+      press("ArrowLeft", "ArrowLeft", "ctrl"),
+      press("F2", "F2", "ctrl"),
+    ]) {
+      expect(chordRefusal(typed, "darwin")).toBe("system");
+    }
   });
 
   it("refuses a key no chord can hold", () => {
