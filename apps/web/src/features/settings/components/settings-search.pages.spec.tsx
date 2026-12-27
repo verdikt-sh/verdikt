@@ -52,6 +52,8 @@ vi.mock("~/lib/host", async () => {
             { kind: "flow-step", parts: [] },
             { kind: "flow-change", parts: [] },
             { kind: "flow-new", parts: [] },
+            { kind: "tool-change", parts: [] },
+            { kind: "tool-new", parts: [] },
           ],
         }),
     },

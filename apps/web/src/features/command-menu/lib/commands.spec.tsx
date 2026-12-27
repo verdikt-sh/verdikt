@@ -55,6 +55,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function session(

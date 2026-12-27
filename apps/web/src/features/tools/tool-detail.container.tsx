@@ -9,8 +9,9 @@ import { PageHeader, PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { LongText } from "~/components/long-text";
-import { Button } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { LastRuns } from "~/features/tools/components/last-runs";
+import { NoSuchTool } from "~/features/tools/components/no-such-tool";
 import { ToolBadges } from "~/features/tools/components/tool-badges";
 import { ToolForm } from "~/features/tools/components/tool-form";
 import { ToolMenu } from "~/features/tools/components/tool-menu";
@@ -23,12 +24,20 @@ import { type ToolRun, useToolRun } from "~/features/tools/hooks/use-tool-run";
 import { useClose } from "~/hooks/use-close";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
 import { MESSAGES } from "~/lib/messages";
-import { type ListedTool, toolKeyOf } from "~/lib/tool-ref";
+import { type ListedTool, toolKeyOf, toolSearchOf } from "~/lib/tool-ref";
 
 function ToolActions({ listed }: { listed: ListedTool }) {
   const file = useToolFile(listed);
   return (
     <HeaderPortal slot="actions">
+      <Link
+        to="/flows/tools/edit/$"
+        params={{ _splat: listed.tool.name }}
+        search={toolSearchOf(listed)}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Edit with Claude
+      </Link>
       {file.editor !== null && (
         <Button
           variant="ghost-muted"
@@ -144,7 +153,7 @@ function ShownTool({
     repoId: listed.repoId,
     name: listed.tool.name,
   });
-  const run = useToolRun(sound ?? listed, detail);
+  const run = useToolRun(sound ?? listed, { detail, conversationId: null });
   const [held, setHeld] = useState(false);
   const holds = gone && (held || run.running);
   if (held !== holds) setHeld(holds);
@@ -189,23 +198,6 @@ function ToolAtAddress({
         </ToolAtAddress>
       )}
     </ShownTool>
-  );
-}
-
-function NoSuchTool({ failed }: { failed: boolean }) {
-  return (
-    <div className="flex flex-col items-start gap-2 px-4 py-3">
-      <ErrorLine
-        id="tool-error"
-        text={MESSAGES[failed ? "TOOLS.NOT_LOADED" : "TOOL.NOT_FOUND"].text}
-      />
-      <Link
-        to="/flows/tools"
-        className="text-note-muted underline underline-offset-4 hover:text-foreground"
-      >
-        Back to the tools
-      </Link>
-    </div>
   );
 }
 

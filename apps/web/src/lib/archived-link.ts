@@ -1,6 +1,8 @@
 import type { StepTarget } from "@repo/sdk";
 import { linkOptions } from "@tanstack/react-router";
 
+import type { ArchivedConversation } from "~/lib/archived-conversation";
+
 export function archivedTaskLink(archivedTaskId: string) {
   return linkOptions({
     to: "/archived/tasks/$archivedTaskId",
@@ -49,9 +51,22 @@ export function archivedSessionLink(archivedSessionId: string) {
   });
 }
 
-export function archivedFlowConversationLink(archivedTaskId: string) {
+function archivedToolConversationLink(archivedTaskId: string) {
+  return linkOptions({
+    to: "/archived/tool-conversations/$archivedTaskId",
+    params: { archivedTaskId },
+  });
+}
+
+function archivedFlowConversationLink(archivedTaskId: string) {
   return linkOptions({
     to: "/archived/flow-conversations/$archivedTaskId",
     params: { archivedTaskId },
   });
+}
+
+export function archivedConversationLink(conversation: ArchivedConversation) {
+  return "flowId" in conversation
+    ? archivedFlowConversationLink(conversation.id)
+    : archivedToolConversationLink(conversation.id);
 }

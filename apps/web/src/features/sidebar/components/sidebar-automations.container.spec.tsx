@@ -26,7 +26,13 @@ const HELD = "00000000-0000-4000-8000-0000000000a2";
 const RUN_TITLE = "Client report · 2026-12-25 08h00m";
 
 const host = vi.hoisted(() => ({
-  tasks: vi.fn<() => Promise<{ tasks: Task[]; flowConversations: [] }>>(),
+  tasks: vi.fn<
+    () => Promise<{
+      tasks: Task[];
+      flowConversations: [];
+      toolConversations: [];
+    }>
+  >(),
   automations: vi.fn<() => Promise<{ automations: Automation[] }>>(),
   runsOfTasks: vi.fn<() => Promise<RunsOfTasks>>(),
 }));
@@ -82,7 +88,11 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
   host.tasks.mockReset();
-  host.tasks.mockResolvedValue({ tasks: TASKS, flowConversations: [] });
+  host.tasks.mockResolvedValue({
+    tasks: TASKS,
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.automations.mockReset();
   host.automations.mockResolvedValue({
     automations: [automation({ runs: [ran()] })],
@@ -340,6 +350,7 @@ it("keeps a session that waits in sight when its run is folded away", async () =
   host.tasks.mockResolvedValue({
     tasks: [{ ...task(RUN_TASK, RUN_TITLE), sessions: [waiting] }],
     flowConversations: [],
+    toolConversations: [],
   });
   await renderSidebar();
 

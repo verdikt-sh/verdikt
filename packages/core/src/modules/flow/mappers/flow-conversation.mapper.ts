@@ -11,6 +11,8 @@ export class FlowConversationMapper implements PersistenceMapper<
     row: Selectable<FlowConversationTable>,
   ): FlowConversationAggregate {
     return FlowConversationAggregate.of({
+      kind: row.kind,
+      repoId: row.repo_id,
       taskId: row.task_id,
       sessionId: row.session_id,
       flowId: row.flow_id,
@@ -40,6 +42,8 @@ export class FlowConversationMapper implements PersistenceMapper<
       before: conversation.before,
       written_at: conversation.writtenAt,
       created_at: conversation.createdAt,
+      kind: conversation.kind,
+      repo_id: conversation.repoId,
     };
   }
 }

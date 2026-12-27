@@ -88,6 +88,7 @@ function list(
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 
@@ -294,6 +295,7 @@ it("puts back only its session and its task's state when the host refuses, and k
             ),
           })),
           flowConversations: [],
+          toolConversations: [],
         },
   );
   await act(async () => {

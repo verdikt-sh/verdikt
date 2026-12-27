@@ -476,6 +476,7 @@ describe("host router over a message port", () => {
       expect(await client.task.list()).toEqual({
         tasks,
         flowConversations: [],
+        toolConversations: [],
       });
     });
 

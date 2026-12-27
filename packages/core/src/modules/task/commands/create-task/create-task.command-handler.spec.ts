@@ -519,6 +519,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(bed.queries.execute(new ListTasksQuery())).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 

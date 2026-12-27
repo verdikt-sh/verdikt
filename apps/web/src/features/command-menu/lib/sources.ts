@@ -8,7 +8,6 @@ import type {
   Task,
 } from "@repo/sdk";
 import type { Keymap, ShortcutId } from "@repo/sdk/electron-bridge";
-import type { ArchivedFlowConversation } from "@repo/sdk/task";
 import type { NavigateOptions, RegisteredRouter } from "@tanstack/react-router";
 import {
   Folder,
@@ -25,6 +24,11 @@ import {
   type ListedSession,
   openSessionAgain,
 } from "~/hooks/use-session-statuses";
+import {
+  type ArchivedConversation,
+  archivedConversationsOf,
+  writtenNameOf,
+} from "~/lib/archived-conversation";
 import type { Candidate, Hit, Searchable, Span } from "~/lib/match";
 import { type Place, samePlace } from "~/lib/recent-places";
 import type { RowContext } from "~/lib/row-actions";
@@ -108,7 +112,7 @@ type PlaceRow = TaskRow | SessionRow;
 
 type ArchivedRow =
   | { kind: "task"; task: ArchivedTask }
-  | { kind: "conversation"; conversation: ArchivedFlowConversation }
+  | { kind: "conversation"; conversation: ArchivedConversation }
   | { kind: "session"; session: ArchivedSession };
 
 type RowsOfTask = {
@@ -395,7 +399,7 @@ function archivedRowsOf(archived: ArchivedList): readonly ArchivedRow[] {
   }
   const rows: readonly ArchivedRow[] = [
     ...archived.tasks.map((task) => ({ kind: "task" as const, task })),
-    ...archived.flowConversations.map((conversation) => ({
+    ...archivedConversationsOf(archived).map((conversation) => ({
       kind: "conversation" as const,
       conversation,
     })),
@@ -415,7 +419,7 @@ function archivedCandidate(row: ArchivedRow): Candidate {
     case "conversation":
       return {
         name: row.conversation.request,
-        context: `/${row.conversation.flowName}`,
+        context: writtenNameOf(row.conversation),
       };
     case "session":
       return { name: row.session.title, context: row.session.taskTitle };

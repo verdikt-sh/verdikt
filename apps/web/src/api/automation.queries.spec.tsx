@@ -82,6 +82,7 @@ it("takes the tasks that archived themselves out of the list, and reads the arch
   queries.client.setQueryData(taskListQuery().queryKey, {
     tasks: [listed(GONE), listed(KEPT)],
     flowConversations: [],
+    toolConversations: [],
   });
   const archived = archivedAutomationsQuery("").queryKey;
   queries.client.setQueryData(archived, {

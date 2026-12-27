@@ -25,6 +25,7 @@ export type ToolAskResponseDto =
       changedInTask: boolean;
       changedBy: string | null;
       inRepoAtStart: boolean | null;
+      newInCheckout: boolean;
       mayKeep: boolean;
     }
   | {

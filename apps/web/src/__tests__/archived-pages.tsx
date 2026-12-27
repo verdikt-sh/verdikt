@@ -51,6 +51,7 @@ export const ARCHIVED_TASK: ArchivedTaskView = {
     },
   ],
   flowConversation: null,
+  toolConversation: null,
 };
 
 export function openArchivedPage({

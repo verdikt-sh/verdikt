@@ -86,6 +86,7 @@ import * as createToolCall from "@repo/db/sqlite/migrations/0084-create-tool-cal
 import * as nameToolCaller from "@repo/db/sqlite/migrations/0085-name-tool-caller";
 import * as createLeftOutTool from "@repo/db/sqlite/migrations/0086-create-left-out-tool";
 import * as placeToolCall from "@repo/db/sqlite/migrations/0087-place-tool-call";
+import * as addFlowConversationKind from "@repo/db/sqlite/migrations/0088-add-flow-conversation-kind";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -180,4 +181,5 @@ export const sqliteMigrations: Migrations = {
   "0085-name-tool-caller": nameToolCaller,
   "0086-create-left-out-tool": createLeftOutTool,
   "0087-place-tool-call": placeToolCall,
+  "0088-add-flow-conversation-kind": addFlowConversationKind,
 };

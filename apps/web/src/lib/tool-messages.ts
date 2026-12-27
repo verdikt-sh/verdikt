@@ -1,3 +1,5 @@
+import type { ExceptionCode } from "@repo/sdk/exception-codes";
+
 import type { Message } from "~/lib/page-messages";
 
 export type ToolCode =
@@ -18,10 +20,18 @@ export type ToolCode =
   | "TOOL.QUESTION_CHANGED"
   | "TOOL.QUESTION_GONE"
   | "TOOL.SECRET_NOT_KEPT"
-  | "TOOL.NOT_ANSWERED";
+  | "TOOL.NOT_ANSWERED"
+  | "TOOL.NAME_REFUSED"
+  | "TOOL.NAME_TAKEN"
+  | "TOOL.NOT_CREATED"
+  | "TOOL.FOLDER_OUTSIDE"
+  | "TOOL.FILE_NOT_OPENED"
+  | "TOOL.NOT_WRITTEN_YET"
+  | "TOOL.GUIDE_NOT_READ"
+  | "TOOL_CONVERSATION.ARCHIVED"
+  | "TOOL_CONVERSATION.NOT_ARCHIVED";
 
-export const TOOL_MESSAGES = {
-  "TOOLS.NOT_LOADED": { text: "Your tools could not be loaded." },
+export const TOOL_EXCEPTION_MESSAGES = {
   "TOOL.NOT_FOUND": { text: "This tool does not exist" },
   "TOOL.IN_LINKED_FOLDER": {
     text: "This tool is in a linked folder",
@@ -32,6 +42,33 @@ export const TOOL_MESSAGES = {
     text: "This tool could not be deleted",
     detail: "Its file is still there. Try again in a moment.",
   },
+  "TOOL.NAME_REFUSED": {
+    text: "A tool cannot have this name",
+    detail:
+      "Write a folder, a slash, then a name: small letters, digits and dashes.",
+  },
+  "TOOL.NAME_TAKEN": {
+    text: "A tool already has this name",
+    detail: "Pick another name, or edit that tool.",
+  },
+  "TOOL.NOT_CREATED": {
+    text: "This tool could not be created",
+    detail: "Its file could not be written in the tools folder.",
+  },
+  "TOOL.FOLDER_OUTSIDE": {
+    text: "This folder is a link to another place",
+    detail: "Pick another folder, or create the tool where the link leads.",
+  },
+  "TOOL.FILE_NOT_OPENED": {
+    text: "The file is created, but {name} did not open",
+    detail: "Open it from the page of the tool.",
+  },
+  "TOOL.CALL_NOT_FOUND": { text: "This run of the tool is no longer kept." },
+} as const satisfies Partial<Record<ExceptionCode, Message>>;
+
+export const TOOL_MESSAGES = {
+  ...TOOL_EXCEPTION_MESSAGES,
+  "TOOLS.NOT_LOADED": { text: "Your tools could not be loaded." },
   "TOOL.NAME_COPIED": { text: "Name copied", detail: "{copied}" },
   "TOOL.COMMAND_COPIED": {
     text: "Command copied",
@@ -67,4 +104,21 @@ export const TOOL_MESSAGES = {
     text: "Your answer was not taken",
     detail: "{tool} is still waiting for it. Try again in a moment.",
   },
-} as const satisfies Record<ToolCode, Message>;
+  "TOOL.NOT_WRITTEN_YET": {
+    text: "The tool shows here once Claude wrote it.",
+  },
+  "TOOL.GUIDE_NOT_READ": { text: "This text could not be read." },
+  "TOOL_CONVERSATION.ARCHIVED": {
+    text: "Conversation archived",
+    detail: "{tool} · {request}",
+    action: "Undo",
+  },
+  "TOOL_CONVERSATION.NOT_ARCHIVED": {
+    text: "Couldn't archive the conversation",
+    detail: "{tool} · try again in a moment.",
+    action: "Try again",
+  },
+} as const satisfies Record<
+  ToolCode | keyof typeof TOOL_EXCEPTION_MESSAGES,
+  Message
+>;

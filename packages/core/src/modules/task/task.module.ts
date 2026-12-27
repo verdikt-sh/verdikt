@@ -20,6 +20,7 @@ import { RenameTaskCommandHandler } from "@repo/core/modules/task/commands/renam
 import { RetryWorktreeCommandHandler } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command-handler";
 import { TurnTaskCommandHandler } from "@repo/core/modules/task/commands/turn-task/turn-task.command-handler";
 import { UnpinTaskCommandHandler } from "@repo/core/modules/task/commands/unpin-task/unpin-task.command-handler";
+import { WriteToolCommandHandler } from "@repo/core/modules/task/commands/write-tool/write-tool.command-handler";
 import { PickedUpTaskRepository } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository";
 import {
   PICKED_UP_TASK_REPOSITORY,
@@ -36,7 +37,9 @@ import { TaskTitleDomainService } from "@repo/core/modules/task/domain/services/
 import { GetSessionAdditionsQueryHandler } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query-handler";
 import { ListArchivedQueryHandler } from "@repo/core/modules/task/queries/list-archived/list-archived.query-handler";
 import { ListTasksQueryHandler } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query-handler";
+import { ConversationListService } from "@repo/core/modules/task/services/conversation-list/conversation-list.service";
 import { TaskBranchService } from "@repo/core/modules/task/services/task-branch/task-branch.service";
+import { TaskConversationService } from "@repo/core/modules/task/services/task-conversation/task-conversation.service";
 import { TaskCreationService } from "@repo/core/modules/task/services/task-creation/task-creation.service";
 import { TaskCutLaunchService } from "@repo/core/modules/task/services/task-cut-launch/task-cut-launch.service";
 import { TaskFlowTurnService } from "@repo/core/modules/task/services/task-flow-turn/task-flow-turn.service";
@@ -85,6 +88,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         pickUps: TaskPickUpService,
         preferences: PreferenceService,
         flows: FlowService,
+        conversationList: ConversationListService,
       ): TaskListPort =>
         new StoredTaskListService(
           tasks,
@@ -97,6 +101,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
           pickUps,
           preferences,
           flows,
+          conversationList,
         ),
       inject: [
         TASK_REPOSITORY,
@@ -109,11 +114,14 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
         TaskPickUpService,
         PreferenceService,
         FlowService,
+        ConversationListService,
       ],
     },
+    ConversationListService,
     TaskOrderDomainService,
     TaskTitleDomainService,
     TaskOutboxService,
+    TaskConversationService,
     TaskCreationService,
     TaskStartChoiceService,
     TaskOriginService,
@@ -133,6 +141,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TurnTaskCommandHandler,
     PinTaskCommandHandler,
     UnpinTaskCommandHandler,
+    WriteToolCommandHandler,
     TaskSessionTurnService,
     TaskBranchService,
     TaskFlowTurnService,

@@ -11,6 +11,7 @@ import {
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
+  NewFlowLevel,
   FlowRef,
   FrozenScript,
   StepTarget,
@@ -43,9 +44,10 @@ import {
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import {
+  type ConversationsView,
   type FlowConversationStart,
-  type FlowConversationView,
   FlowConversationsService,
+  type ToolConversationStart,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 import {
   FlowKeptRunService,
@@ -207,12 +209,16 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type {
+  ConversationsView,
+  FlowConversationView,
+  ToolConversationView,
+} from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type {
   NamedFlow,
   NamedFlowAsk,
   NamedFlowPlace,
 } from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 export type { InputFault } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
-export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
 export type {
   VersionChoice,
@@ -375,7 +381,9 @@ export class FlowService implements OnApplicationBootstrap {
     return this.newFlows.targetOf(input);
   }
 
-  public conversationFolderReady(target: FlowTarget): Promise<void> {
+  public conversationFolderReady(
+    target: Pick<FlowTarget, "dir">,
+  ): Promise<void> {
     return this.flowConversations.folderReady(target);
   }
 
@@ -383,16 +391,32 @@ export class FlowService implements OnApplicationBootstrap {
     return this.flowConversations.started(start);
   }
 
+  public toolConversationStarted(start: ToolConversationStart): Promise<void> {
+    return this.flowConversations.toolStarted(start);
+  }
+
   public personalFolder(): string {
     return this.flowConversations.personalFolder();
   }
 
-  public conversations(): Promise<FlowConversationView[]> {
-    return this.flowConversations.all();
+  public conversations(): Promise<ConversationsView> {
+    return this.flowConversations.everyKind();
   }
 
-  public conversationOf(taskId: string): Promise<FlowConversationView | null> {
+  public toolOfConversation(
+    taskId: string,
+  ): ReturnType<FlowConversationsService["toolOf"]> {
+    return this.flowConversations.toolOf(taskId);
+  }
+
+  public conversationOf(
+    taskId: string,
+  ): ReturnType<FlowConversationsService["of"]> {
     return this.flowConversations.of(taskId);
+  }
+
+  public conversationLevelOf(taskId: string): Promise<NewFlowLevel | null> {
+    return this.flowConversations.levelOf(taskId);
   }
 
   public withoutStepMarker(message: string): string {

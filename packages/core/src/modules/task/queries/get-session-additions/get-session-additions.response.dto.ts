@@ -1,4 +1,9 @@
-export type SessionAdditionKind = "flow-step" | "flow-change" | "flow-new";
+export type SessionAdditionKind =
+  | "flow-step"
+  | "flow-change"
+  | "flow-new"
+  | "tool-change"
+  | "tool-new";
 
 export type SessionAdditionPlace = "system-prompt" | "first-message";
 

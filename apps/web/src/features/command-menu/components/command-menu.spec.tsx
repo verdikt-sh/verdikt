@@ -270,6 +270,7 @@ async function mountMenu({
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks,
       flowConversations: [],
+      toolConversations: [],
     });
   }
   queryClient.setQueryData(openInQuery().queryKey, OPEN_IN);
@@ -743,7 +744,11 @@ it("searches only the tasks of the space shown", async () => {
 });
 
 it("reads the task list once when the cache is empty, and searches it", async () => {
-  host.list.mockResolvedValue({ tasks: TASKS, flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: TASKS,
+    flowConversations: [],
+    toolConversations: [],
+  });
   const { field } = await renderMenu({ tasks: null });
 
   type(field, "middleware");

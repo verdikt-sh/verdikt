@@ -12,7 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ARCHIVED_TASK,
@@ -25,6 +25,7 @@ import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { ArchivedFlowConversationContainer } from "~/features/archived/archived-flow-conversation.container";
 import { ArchivedSessionContainer } from "~/features/archived/archived-session.container";
 import { ArchivedTaskSessionContainer } from "~/features/archived/archived-task-session.container";
+import { ArchivedToolConversationContainer } from "~/features/archived/archived-tool-conversation.container";
 
 const host = vi.hoisted(() => ({
   conversation: vi.fn<(input: unknown) => Promise<ConversationRead>>(),
@@ -55,6 +56,7 @@ vi.mock("~/lib/host", async () => {
         Promise.resolve({
           tasks: [],
           flowConversations: [],
+          toolConversations: [],
           sessions: [
             {
               id: WRITE_SESSION_ID,
@@ -205,6 +207,43 @@ it("opens an archived flow conversation", async () => {
   expect(
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Archived//release");
+});
+
+describe("an archived tool conversation", () => {
+  const PAGE = {
+    at: "/archived/tool-conversations/$archivedTaskId",
+    path: `/archived/tool-conversations/${ARCHIVED_TASK_ID}`,
+    screen: <ArchivedToolConversationContainer />,
+  };
+
+  it("opens", async () => {
+    host.task.mockResolvedValue({
+      ...ARCHIVED_TASK,
+      toolConversation: {
+        sessionId: WRITE_SESSION_ID,
+        repoId: null,
+        toolName: "clients/add",
+        request: "Add a client",
+      },
+    });
+    openArchivedPage(PAGE);
+
+    expect(
+      await screen.findByRole("log", { name: "Conversation" }),
+    ).toHaveTextContent("Rename the button");
+    expect(
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
+    ).toHaveTextContent("Archived/clients/add");
+  });
+
+  it("goes to the tools when it was restored since", async () => {
+    host.task.mockResolvedValue(null);
+    const router = openArchivedPage(PAGE);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/flows/tools");
+    });
+  });
 });
 
 it("keeps the session on the page while it is being restored", async () => {

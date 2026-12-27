@@ -9,6 +9,8 @@ export type ListedTool = {
 
 export type ToolSearch = { repo?: string };
 
+export type ToolEditSearch = ToolSearch & { conversation?: string };
+
 type ToolAddress = { name: string; repo: string | undefined };
 
 const PERSONAL = "personal";
@@ -54,6 +56,17 @@ export function toolSearchOf({ tool, repoId }: ListedTool): ToolSearch {
   return tool.hiddenIn.length === 0 ? {} : { repo: PERSONAL };
 }
 
+export function toolSearchIn(repoId: string | null): ToolSearch {
+  return { repo: repoId ?? PERSONAL };
+}
+
+export function isInToolSearch(
+  repoId: string | null,
+  repo: string | undefined,
+): boolean {
+  return repo === undefined || repo === (repoId ?? PERSONAL);
+}
+
 export function toolAt(
   groups: ToolGroups,
   { name, repo }: ToolAddress,
@@ -68,4 +81,16 @@ export function validateToolSearch({
   repo,
 }: Record<string, unknown>): ToolSearch {
   return typeof repo === "string" && repo !== "" ? { repo } : {};
+}
+
+export function validateToolEditSearch(
+  search: Record<string, unknown>,
+): ToolEditSearch {
+  const { conversation } = search;
+  return {
+    ...validateToolSearch(search),
+    ...(typeof conversation === "string" && conversation !== ""
+      ? { conversation }
+      : {}),
+  };
 }

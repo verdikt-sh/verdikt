@@ -55,7 +55,14 @@ export function whyTrustAsked(
 ): string {
   const by = callerName(caller);
   const isNew = ask.trust === "new";
-  if (ask.inRepoAtStart === null && ask.changedBy === null) {
+  if (isNew && ask.newInCheckout) {
+    return "It is new in your checkout, and you have not trusted it yet.";
+  }
+  if (
+    !ask.changedInTask &&
+    ask.inRepoAtStart === null &&
+    ask.changedBy === null
+  ) {
     return isNew
       ? "You have not trusted it yet."
       : withGain("It changed since you last trusted it", ask);
@@ -67,7 +74,8 @@ export function whyTrustAsked(
     return gain === null ? why : `${why} It ${gain}`;
   }
   if (!isNew) return withGain(`${by} changed it in this task`, ask);
-  return ask.inRepoAtStart === true
+  if (ask.inRepoAtStart === null) return `${by} wrote it in this task.`;
+  return ask.inRepoAtStart
     ? `It was there at launch, and ${by} changed it in this task.`
     : `${by} wrote it in this task, so it was not there at launch.`;
 }

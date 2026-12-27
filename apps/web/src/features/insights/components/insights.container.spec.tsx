@@ -291,6 +291,7 @@ const NO_LOAD = {
   byVersion: [],
   byCommit: [],
   flowConversations: [],
+  toolConversations: [],
 };
 
 const LOAD: InsightsLoad = {
@@ -792,6 +793,7 @@ it("says one conversation per task in the singular, and nothing without a task",
     ...CONVERSATIONS,
     tasks: 0,
     flowConversations: [],
+    toolConversations: [],
   });
   await choose(/^Period/, "Last year");
 

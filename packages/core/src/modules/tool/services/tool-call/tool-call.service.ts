@@ -47,6 +47,7 @@ import {
   type PlacedTool,
   ToolCatalogService,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import { ToolConversationService } from "@repo/core/modules/tool/services/tool-conversation/tool-conversation.service";
 import {
   type OpeningCall,
   type OpenToolInput,
@@ -134,6 +135,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     private readonly processes: ToolProcessService,
     private readonly secrets: FlowSecretService,
     private readonly openings: ToolOpeningService,
+    private readonly conversations: ToolConversationService,
     private readonly endings: ToolEndingDomainService,
     private readonly results: ToolResultDomainService,
     private readonly clock: ClockService,
@@ -199,6 +201,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     }
     if (input.trusts) {
       await this.trust.approve(placed);
+      await this.conversations.hold(input, placed);
     }
     await this.openings.secretsOf(placed);
     const at = this.clock.now();

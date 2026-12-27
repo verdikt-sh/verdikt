@@ -38,6 +38,11 @@ const ENV_ARGUMENT = /^-|=/u;
 
 @Injectable()
 export class ToolLanguageDomainService {
+  public commentMarkOf(extension: ScriptExtension): "#" | "//" {
+    const { runsWith } = RUNNERS[extension];
+    return runsWith === "node" ? "//" : "#";
+  }
+
   public languageOf({
     extension,
     content,

@@ -23,7 +23,7 @@ import {
   documentTaskId,
   failDocumentsFollowing,
 } from "@repo/core/test-utils/document-testing";
-import { recordFlowConversation } from "@repo/core/test-utils/flow-testing";
+import { recordConversation } from "@repo/core/test-utils/flow-testing";
 import {
   bootSyncDelivery,
   CONTOSO_ID,
@@ -926,20 +926,26 @@ describe("MoveTaskToPersonalCommandHandler", () => {
     await expect(records()).resolves.toEqual([]);
   });
 
-  it("refuses an archived task, a flow conversation and a task that is not mine", async () => {
-    const tasks = bed.core.module.get(TaskService);
-    await bed.createTask(2, "A conversation");
-    await recordFlowConversation(bed.core.module, documentTaskId(2));
-    await tasks.archive(TASK, { documents: null });
-
-    for (const taskId of [TASK, documentTaskId(2), documentTaskId(9)]) {
-      await expect(toPersonal(taskId)).rejects.toMatchObject({
-        code: "GENERIC.ARGUMENT_INVALID",
+  it.each(["flow", "tool"] as const)(
+    "refuses an archived task, a %s conversation and a task that is not mine",
+    async (kind) => {
+      const tasks = bed.core.module.get(TaskService);
+      await bed.createTask(2, "A conversation");
+      await recordConversation(bed.core.module, {
+        taskId: documentTaskId(2),
+        kind,
       });
-    }
+      await tasks.archive(TASK, { documents: null });
 
-    await expect(records()).resolves.toEqual([]);
-  });
+      for (const taskId of [TASK, documentTaskId(2), documentTaskId(9)]) {
+        await expect(toPersonal(taskId)).rejects.toMatchObject({
+          code: "GENERIC.ARGUMENT_INVALID",
+        });
+      }
+
+      await expect(records()).resolves.toEqual([]);
+    },
+  );
 
   it("refuses a task whose organisation is signed out", async () => {
     await bed.endSession();

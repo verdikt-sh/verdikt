@@ -141,7 +141,12 @@ describe("ListArchivedQueryHandler", () => {
 
       await expect(
         bed.queries.execute(new ListArchivedQuery()),
-      ).resolves.toEqual({ tasks: [], flowConversations: [], sessions: [] });
+      ).resolves.toEqual({
+        tasks: [],
+        flowConversations: [],
+        toolConversations: [],
+        sessions: [],
+      });
     });
   });
 });

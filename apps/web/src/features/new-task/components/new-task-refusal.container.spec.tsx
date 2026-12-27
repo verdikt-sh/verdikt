@@ -123,6 +123,7 @@ async function openNewTask(models: ClaudeModels): Promise<void> {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

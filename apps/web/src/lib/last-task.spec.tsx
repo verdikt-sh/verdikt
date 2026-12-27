@@ -131,6 +131,7 @@ it("opens the task view of the task looked at last", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST), task(SECOND)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: SECOND, sessionId: null }, null);
 
@@ -141,6 +142,7 @@ it("opens the session looked at last, in its task", async () => {
   host.list.mockResolvedValue({
     tasks: [task(FIRST), taskWithSession(SECOND, SESSION)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: SECOND, sessionId: SESSION }, null);
 
@@ -163,6 +165,7 @@ it("opens the task view when the task view was looked at after a session", async
   host.list.mockResolvedValue({
     tasks: [task(FIRST), taskWithSession(SECOND, SESSION)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: SECOND, sessionId: SESSION }, null);
   rememberLastPlace({ taskId: SECOND, sessionId: null }, null);
@@ -174,6 +177,7 @@ it("opens the task view when the session looked at last is no longer in the task
   host.list.mockResolvedValue({
     tasks: [task(FIRST), taskWithSession(SECOND, SESSION)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: SECOND, sessionId: SESSION_GONE }, null);
 
@@ -184,6 +188,7 @@ it("opens the first task of the sidebar, pinned ones first, when none was looked
   host.list.mockResolvedValue({
     tasks: [task(FIRST), task(PINNED, true)],
     flowConversations: [],
+    toolConversations: [],
   });
 
   await expect(openApp()).resolves.toBe(`/tasks/${PINNED}`);
@@ -193,6 +198,7 @@ it("opens the first task of the sidebar when the task looked at last no longer e
   host.list.mockResolvedValue({
     tasks: [task(FIRST), task(SECOND)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: GONE, sessionId: null }, null);
 
@@ -200,7 +206,11 @@ it("opens the first task of the sidebar when the task looked at last no longer e
 });
 
 it("opens New task when there is no task", async () => {
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   rememberLastPlace({ taskId: GONE, sessionId: null }, null);
 
   await expect(openApp()).resolves.toBe("/new-task");
@@ -226,6 +236,7 @@ it("opens as if no task was looked at when the storage refuses to be read or wri
   host.list.mockResolvedValue({
     tasks: [task(FIRST), task(SECOND)],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(() => {
@@ -240,6 +251,7 @@ it("lands from the task list already read, without waiting for the host to answe
   host.list.mockResolvedValueOnce({
     tasks: [task(FIRST), task(SECOND)],
     flowConversations: [],
+    toolConversations: [],
   });
   await queryClient.query(taskListQuery());
   host.list.mockReturnValue(new Promise(() => undefined));
@@ -254,10 +266,15 @@ it("waits for the host when the task list already read is out of date, so it nev
   host.list.mockResolvedValueOnce({
     tasks: [task(FIRST), task(SECOND)],
     flowConversations: [],
+    toolConversations: [],
   });
   await queryClient.query(taskListQuery());
   await queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey });
-  host.list.mockResolvedValue({ tasks: [task(FIRST)], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task(FIRST)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   rememberLastPlace({ taskId: SECOND, sessionId: null }, null);
 
   await expect(openApp(queryClient)).resolves.toBe(`/tasks/${FIRST}`);
@@ -267,6 +284,7 @@ it("remembers the task looked at last in each space, and lands on the one of the
   host.list.mockResolvedValue({
     tasks: [task(FIRST), task(SECOND), { ...task(PINNED), orgId: NORTHWIND }],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: SECOND, sessionId: null }, null);
   rememberLastPlace({ taskId: PINNED, sessionId: null }, NORTHWIND);
@@ -283,6 +301,7 @@ it("lands only on a task of the space shown", async () => {
   host.list.mockResolvedValue({
     tasks: [task(PINNED, true), task(FIRST)],
     flowConversations: [],
+    toolConversations: [],
   });
   rememberLastPlace({ taskId: FIRST, sessionId: null }, null);
 

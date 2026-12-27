@@ -11,6 +11,7 @@ export interface RunToolProps {
   given: ToolGiven;
   shown: ShownTool;
   trusts: boolean;
+  conversationId: string | null;
 }
 
 export class RunToolCommand extends Command<RunToolResponseDto> {

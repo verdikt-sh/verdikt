@@ -14,6 +14,7 @@ import {
   type ToolDiskPort,
 } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
 import { AnswerToolQuestionCommandHandler } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.command-handler";
+import { CreateToolFileCommandHandler } from "@repo/core/modules/tool/commands/create-tool-file/create-tool-file.command-handler";
 import { RemoveToolCommandHandler } from "@repo/core/modules/tool/commands/remove-tool/remove-tool.command-handler";
 import { RunToolCommandHandler } from "@repo/core/modules/tool/commands/run-tool/run-tool.command-handler";
 import { ShowToolFileCommandHandler } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.command-handler";
@@ -35,6 +36,7 @@ import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/servi
 import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
 import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
+import { GetToolGuideQueryHandler } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query-handler";
 import { GetToolQueryHandler } from "@repo/core/modules/tool/queries/get-tool/get-tool.query-handler";
 import { ListLastToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.query-handler";
 import { ListTaskToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-task-tool-calls/list-task-tool-calls.query-handler";
@@ -47,10 +49,12 @@ import { ToolCallWatchService } from "@repo/core/modules/tool/services/tool-call
 import { ToolCallService } from "@repo/core/modules/tool/services/tool-call/tool-call.service";
 import { ToolCatalogService } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
 import { ToolCommandService } from "@repo/core/modules/tool/services/tool-command/tool-command.service";
+import { ToolConversationService } from "@repo/core/modules/tool/services/tool-conversation/tool-conversation.service";
 import { ToolDetailService } from "@repo/core/modules/tool/services/tool-detail/tool-detail.service";
 import { ToolFolderReadService } from "@repo/core/modules/tool/services/tool-folder-read/tool-folder-read.service";
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
 import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
+import { ToolNewService } from "@repo/core/modules/tool/services/tool-new/tool-new.service";
 import { ToolOfferService } from "@repo/core/modules/tool/services/tool-offer/tool-offer.service";
 import { ToolOpeningService } from "@repo/core/modules/tool/services/tool-opening/tool-opening.service";
 import { ToolProcessService } from "@repo/core/modules/tool/services/tool-process/tool-process.service";
@@ -111,9 +115,11 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolProcessService,
     ToolCallWatchService,
     ToolHoldService,
+    ToolConversationService,
     ToolLeftOutService,
     ToolQuestionViewService,
     ToolQuestionDeskService,
+    ToolNewService,
     ToolOpeningService,
     ToolCallService,
     ToolCallTurnService,
@@ -124,6 +130,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolService,
     ListToolGroupsQueryHandler,
     GetToolQueryHandler,
+    GetToolGuideQueryHandler,
+    CreateToolFileCommandHandler,
     ShowToolFileCommandHandler,
     RemoveToolCommandHandler,
     RunToolCommandHandler,

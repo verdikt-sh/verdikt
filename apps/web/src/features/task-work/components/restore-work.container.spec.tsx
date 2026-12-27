@@ -227,7 +227,11 @@ it("shows the steps of a restore under way, and follows them from the host", asy
   host.restoreRun.mockResolvedValue({ run: restoreRun({}), next: 1 });
   host.watchRestore.mockResolvedValue(snapshots.iterable);
 
-  openWork({ tasks: [{ ...TASK, state: "off" }], flowConversations: [] });
+  openWork({
+    tasks: [{ ...TASK, state: "off" }],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByRole("status", { name: "Restoring" }),
@@ -254,7 +258,7 @@ it("shows the log of launch under its step while launch runs", async () => {
   });
   host.get.mockResolvedValue(scriptRun({ status: "running" }));
 
-  openWork({ tasks: [TASK], flowConversations: [] });
+  openWork({ tasks: [TASK], flowConversations: [], toolConversations: [] });
 
   const status = await screen.findByRole("status", { name: "Restoring" });
   expect(await within(status).findByRole("log")).toBeInTheDocument();
@@ -268,7 +272,7 @@ it("names the port launch runs with when the restore does not know it yet", asyn
   });
   host.get.mockResolvedValue(scriptRun({ status: "running" }));
 
-  openWork({ tasks: [TASK], flowConversations: [] });
+  openWork({ tasks: [TASK], flowConversations: [], toolConversations: [] });
 
   const status = await screen.findByRole("status", { name: "Restoring" });
   expect(
@@ -282,7 +286,7 @@ it("keeps the steps on screen, with no log, once launch has passed and the conve
     next: 3,
   });
 
-  openWork({ tasks: [TASK], flowConversations: [] });
+  openWork({ tasks: [TASK], flowConversations: [], toolConversations: [] });
 
   const status = await screen.findByRole("status", { name: "Restoring" });
   await vi.waitFor(() => {
@@ -312,7 +316,7 @@ it("hands the screen to launch while it waits for the user to trust it", async (
     }),
   );
 
-  openWork({ tasks: [TASK], flowConversations: [] });
+  openWork({ tasks: [TASK], flowConversations: [], toolConversations: [] });
   await vi.waitFor(() => {
     expect(host.restoreRun).toHaveBeenCalled();
   });
@@ -333,9 +337,13 @@ it("shows the task's shell once the restore is over", async () => {
     next: 4,
   });
   host.watchRestore.mockResolvedValue(snapshots.iterable);
-  host.list.mockResolvedValue({ tasks: [TASK], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [TASK],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
-  openWork({ tasks: [TASK], flowConversations: [] });
+  openWork({ tasks: [TASK], flowConversations: [], toolConversations: [] });
   await screen.findByRole("status", { name: "Restoring" });
 
   snapshots.send({ run: null, next: 5 });
@@ -356,7 +364,11 @@ it("says why a restore stopped, and restores again on Try again", async () => {
   });
   host.restore.mockReturnValue(new Promise(() => undefined));
 
-  openWork({ tasks: [{ ...TASK, state: "off" }], flowConversations: [] });
+  openWork({
+    tasks: [{ ...TASK, state: "off" }],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByText("Its branch no longer exists in the repository."),

@@ -285,9 +285,16 @@ export async function askFlowCheckFrom(
   });
 }
 
-export async function recordFlowConversation(
+export function recordFlowConversation(
   module: INestApplicationContext,
   taskId: string,
+): Promise<void> {
+  return recordConversation(module, { taskId, kind: "flow" });
+}
+
+export async function recordConversation(
+  module: INestApplicationContext,
+  { taskId, kind }: { taskId: string; kind: "flow" | "tool" },
 ): Promise<void> {
   await module
     .get<symbol, FlowConversationRepositoryPort>(FLOW_CONVERSATION_REPOSITORY, {
@@ -295,6 +302,8 @@ export async function recordFlowConversation(
     })
     .save(
       FlowConversationAggregate.of({
+        kind,
+        repoId: null,
         taskId,
         sessionId: taskId,
         flowId: `project:${FLOW_BED_ROOT}:ship`,

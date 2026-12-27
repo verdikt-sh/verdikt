@@ -31,6 +31,7 @@ import { Route as AppFlowsFlowIdRouteImport } from './routes/_app/flows/$flowId'
 import { Route as AppArchivedFlowConversationsArchivedTaskIdRouteImport } from './routes/_app/archived/flow-conversations/$archivedTaskId'
 import { Route as AppArchivedSessionsArchivedSessionIdRouteImport } from './routes/_app/archived/sessions/$archivedSessionId'
 import { Route as AppArchivedTasksArchivedTaskIdRouteImport } from './routes/_app/archived/tasks/$archivedTaskId'
+import { Route as AppArchivedToolConversationsArchivedTaskIdRouteImport } from './routes/_app/archived/tool-conversations/$archivedTaskId'
 import { Route as AppAutomationsAutomationIdEditRouteImport } from './routes/_app/automations/$automationId_.edit'
 import { Route as AppBoardTasksTaskIdRouteImport } from './routes/_app/board/tasks/$taskId'
 import { Route as AppFlowsFlowIdEditRouteImport } from './routes/_app/flows/$flowId_.edit'
@@ -42,6 +43,8 @@ import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/task
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
 import { Route as AppArchivedTasksArchivedTaskIdIndexRouteImport } from './routes/_app/archived/tasks/$archivedTaskId/index'
 import { Route as AppAutomationsAutomationIdRunsOccurrenceIdRouteImport } from './routes/_app/automations/$automationId_.runs.$occurrenceId'
+import { Route as AppFlowsToolsEditSplatRouteImport } from './routes/_app/flows/tools/edit.$'
+import { Route as AppFlowsToolsNewIndexRouteImport } from './routes/_app/flows/tools/new/index'
 import { Route as AppTasksTaskIdSessionsSessionIdRouteImport } from './routes/_app/tasks/$taskId/sessions/$sessionId'
 import { Route as AppArchivedTasksArchivedTaskIdDocumentsSplatRouteImport } from './routes/_app/archived/tasks/$archivedTaskId/documents/$'
 import { Route as AppArchivedTasksArchivedTaskIdSessionsArchivedSessionIdRouteImport } from './routes/_app/archived/tasks/$archivedTaskId/sessions/$archivedSessionId'
@@ -267,6 +270,16 @@ const AppArchivedTasksArchivedTaskIdRoute =
     path: '/archived/tasks/$archivedTaskId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppArchivedToolConversationsArchivedTaskIdRoute =
+  AppArchivedToolConversationsArchivedTaskIdRouteImport.update({
+    id: '/archived/tool-conversations/$archivedTaskId',
+    path: '/archived/tool-conversations/$archivedTaskId',
+    getParentRoute: () => AppRoute,
+  } as any).lazy(() =>
+    import('./routes/_app/archived/tool-conversations/$archivedTaskId.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const AppAutomationsAutomationIdEditRoute =
   AppAutomationsAutomationIdEditRouteImport.update({
     id: '/automations/$automationId_/edit',
@@ -354,6 +367,20 @@ const AppAutomationsAutomationIdRunsOccurrenceIdRoute =
       (d) => d.Route,
     ),
   )
+const AppFlowsToolsEditSplatRoute = AppFlowsToolsEditSplatRouteImport.update({
+  id: '/flows/tools/edit/$',
+  path: '/flows/tools/edit/$',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/edit.$.lazy').then((d) => d.Route),
+)
+const AppFlowsToolsNewIndexRoute = AppFlowsToolsNewIndexRouteImport.update({
+  id: '/flows/tools/new/',
+  path: '/flows/tools/new/',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/new/index.lazy').then((d) => d.Route),
+)
 const AppTasksTaskIdSessionsSessionIdRoute =
   AppTasksTaskIdSessionsSessionIdRouteImport.update({
     id: '/tasks/$taskId/sessions/$sessionId',
@@ -435,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
   '/archived/tasks/$archivedTaskId': typeof AppArchivedTasksArchivedTaskIdRouteWithChildren
+  '/archived/tool-conversations/$archivedTaskId': typeof AppArchivedToolConversationsArchivedTaskIdRoute
   '/automations/$automationId/edit': typeof AppAutomationsAutomationIdEditRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
@@ -445,8 +473,10 @@ export interface FileRoutesByFullPath {
   '/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
+  '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
   '/archived/tasks/$archivedTaskId/': typeof AppArchivedTasksArchivedTaskIdIndexRoute
+  '/flows/tools/new/': typeof AppFlowsToolsNewIndexRoute
   '/archived/tasks/$archivedTaskId/documents/$': typeof AppArchivedTasksArchivedTaskIdDocumentsSplatRoute
   '/archived/tasks/$archivedTaskId/sessions/$archivedSessionId': typeof AppArchivedTasksArchivedTaskIdSessionsArchivedSessionIdRoute
   '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
@@ -480,6 +510,7 @@ export interface FileRoutesByTo {
   '/flows': typeof AppFlowsIndexRoute
   '/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
+  '/archived/tool-conversations/$archivedTaskId': typeof AppArchivedToolConversationsArchivedTaskIdRoute
   '/automations/$automationId/edit': typeof AppAutomationsAutomationIdEditRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
@@ -490,8 +521,10 @@ export interface FileRoutesByTo {
   '/flows/tools': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
+  '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
   '/archived/tasks/$archivedTaskId': typeof AppArchivedTasksArchivedTaskIdIndexRoute
+  '/flows/tools/new': typeof AppFlowsToolsNewIndexRoute
   '/archived/tasks/$archivedTaskId/documents/$': typeof AppArchivedTasksArchivedTaskIdDocumentsSplatRoute
   '/archived/tasks/$archivedTaskId/sessions/$archivedSessionId': typeof AppArchivedTasksArchivedTaskIdSessionsArchivedSessionIdRoute
   '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
@@ -529,6 +562,7 @@ export interface FileRoutesById {
   '/_app/archived/flow-conversations/$archivedTaskId': typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   '/_app/archived/sessions/$archivedSessionId': typeof AppArchivedSessionsArchivedSessionIdRoute
   '/_app/archived/tasks/$archivedTaskId': typeof AppArchivedTasksArchivedTaskIdRouteWithChildren
+  '/_app/archived/tool-conversations/$archivedTaskId': typeof AppArchivedToolConversationsArchivedTaskIdRoute
   '/_app/automations/$automationId_/edit': typeof AppAutomationsAutomationIdEditRoute
   '/_app/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/_app/flows/$flowId_/edit': typeof AppFlowsFlowIdEditRoute
@@ -539,8 +573,10 @@ export interface FileRoutesById {
   '/_app/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/_app/automations/$automationId_/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
+  '/_app/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
   '/_app/archived/tasks/$archivedTaskId/': typeof AppArchivedTasksArchivedTaskIdIndexRoute
+  '/_app/flows/tools/new/': typeof AppFlowsToolsNewIndexRoute
   '/_app/archived/tasks/$archivedTaskId/documents/$': typeof AppArchivedTasksArchivedTaskIdDocumentsSplatRoute
   '/_app/archived/tasks/$archivedTaskId/sessions/$archivedSessionId': typeof AppArchivedTasksArchivedTaskIdSessionsArchivedSessionIdRoute
   '/_app/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
@@ -578,6 +614,7 @@ export interface FileRouteTypes {
     | '/archived/flow-conversations/$archivedTaskId'
     | '/archived/sessions/$archivedSessionId'
     | '/archived/tasks/$archivedTaskId'
+    | '/archived/tool-conversations/$archivedTaskId'
     | '/automations/$automationId/edit'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
@@ -588,8 +625,10 @@ export interface FileRouteTypes {
     | '/flows/tools/'
     | '/tasks/$taskId/'
     | '/automations/$automationId/runs/$occurrenceId'
+    | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
     | '/archived/tasks/$archivedTaskId/'
+    | '/flows/tools/new/'
     | '/archived/tasks/$archivedTaskId/documents/$'
     | '/archived/tasks/$archivedTaskId/sessions/$archivedSessionId'
     | '/tasks/$taskId/runs/$runId/steps/$seq'
@@ -623,6 +662,7 @@ export interface FileRouteTypes {
     | '/flows'
     | '/archived/flow-conversations/$archivedTaskId'
     | '/archived/sessions/$archivedSessionId'
+    | '/archived/tool-conversations/$archivedTaskId'
     | '/automations/$automationId/edit'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
@@ -633,8 +673,10 @@ export interface FileRouteTypes {
     | '/flows/tools'
     | '/tasks/$taskId'
     | '/automations/$automationId/runs/$occurrenceId'
+    | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
     | '/archived/tasks/$archivedTaskId'
+    | '/flows/tools/new'
     | '/archived/tasks/$archivedTaskId/documents/$'
     | '/archived/tasks/$archivedTaskId/sessions/$archivedSessionId'
     | '/tasks/$taskId/runs/$runId/steps/$seq'
@@ -671,6 +713,7 @@ export interface FileRouteTypes {
     | '/_app/archived/flow-conversations/$archivedTaskId'
     | '/_app/archived/sessions/$archivedSessionId'
     | '/_app/archived/tasks/$archivedTaskId'
+    | '/_app/archived/tool-conversations/$archivedTaskId'
     | '/_app/automations/$automationId_/edit'
     | '/_app/board/tasks/$taskId'
     | '/_app/flows/$flowId_/edit'
@@ -681,8 +724,10 @@ export interface FileRouteTypes {
     | '/_app/flows/tools/'
     | '/_app/tasks/$taskId/'
     | '/_app/automations/$automationId_/runs/$occurrenceId'
+    | '/_app/flows/tools/edit/$'
     | '/_app/tasks/$taskId/sessions/$sessionId'
     | '/_app/archived/tasks/$archivedTaskId/'
+    | '/_app/flows/tools/new/'
     | '/_app/archived/tasks/$archivedTaskId/documents/$'
     | '/_app/archived/tasks/$archivedTaskId/sessions/$archivedSessionId'
     | '/_app/tasks/$taskId/runs/$runId/steps/$seq'
@@ -908,6 +953,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppArchivedTasksArchivedTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/archived/tool-conversations/$archivedTaskId': {
+      id: '/_app/archived/tool-conversations/$archivedTaskId'
+      path: '/archived/tool-conversations/$archivedTaskId'
+      fullPath: '/archived/tool-conversations/$archivedTaskId'
+      preLoaderRoute: typeof AppArchivedToolConversationsArchivedTaskIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/automations/$automationId_/edit': {
       id: '/_app/automations/$automationId_/edit'
       path: '/automations/$automationId/edit'
@@ -983,6 +1035,20 @@ declare module '@tanstack/react-router' {
       path: '/automations/$automationId/runs/$occurrenceId'
       fullPath: '/automations/$automationId/runs/$occurrenceId'
       preLoaderRoute: typeof AppAutomationsAutomationIdRunsOccurrenceIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/tools/edit/$': {
+      id: '/_app/flows/tools/edit/$'
+      path: '/flows/tools/edit/$'
+      fullPath: '/flows/tools/edit/$'
+      preLoaderRoute: typeof AppFlowsToolsEditSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/tools/new/': {
+      id: '/_app/flows/tools/new/'
+      path: '/flows/tools/new'
+      fullPath: '/flows/tools/new/'
+      preLoaderRoute: typeof AppFlowsToolsNewIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/tasks/$taskId/sessions/$sessionId': {
@@ -1062,6 +1128,7 @@ interface AppRouteChildren {
   AppArchivedFlowConversationsArchivedTaskIdRoute: typeof AppArchivedFlowConversationsArchivedTaskIdRoute
   AppArchivedSessionsArchivedSessionIdRoute: typeof AppArchivedSessionsArchivedSessionIdRoute
   AppArchivedTasksArchivedTaskIdRoute: typeof AppArchivedTasksArchivedTaskIdRouteWithChildren
+  AppArchivedToolConversationsArchivedTaskIdRoute: typeof AppArchivedToolConversationsArchivedTaskIdRoute
   AppAutomationsAutomationIdEditRoute: typeof AppAutomationsAutomationIdEditRoute
   AppBoardTasksTaskIdRoute: typeof AppBoardTasksTaskIdRoute
   AppFlowsFlowIdEditRoute: typeof AppFlowsFlowIdEditRoute
@@ -1072,7 +1139,9 @@ interface AppRouteChildren {
   AppFlowsToolsIndexRoute: typeof AppFlowsToolsIndexRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
   AppAutomationsAutomationIdRunsOccurrenceIdRoute: typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
+  AppFlowsToolsEditSplatRoute: typeof AppFlowsToolsEditSplatRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
+  AppFlowsToolsNewIndexRoute: typeof AppFlowsToolsNewIndexRoute
   AppTasksTaskIdRunsRunIdStepsSeqRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 
@@ -1094,6 +1163,8 @@ const AppRouteChildren: AppRouteChildren = {
     AppArchivedSessionsArchivedSessionIdRoute,
   AppArchivedTasksArchivedTaskIdRoute:
     AppArchivedTasksArchivedTaskIdRouteWithChildren,
+  AppArchivedToolConversationsArchivedTaskIdRoute:
+    AppArchivedToolConversationsArchivedTaskIdRoute,
   AppAutomationsAutomationIdEditRoute: AppAutomationsAutomationIdEditRoute,
   AppBoardTasksTaskIdRoute: AppBoardTasksTaskIdRoute,
   AppFlowsFlowIdEditRoute: AppFlowsFlowIdEditRoute,
@@ -1105,7 +1176,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
   AppAutomationsAutomationIdRunsOccurrenceIdRoute:
     AppAutomationsAutomationIdRunsOccurrenceIdRoute,
+  AppFlowsToolsEditSplatRoute: AppFlowsToolsEditSplatRoute,
   AppTasksTaskIdSessionsSessionIdRoute: AppTasksTaskIdSessionsSessionIdRoute,
+  AppFlowsToolsNewIndexRoute: AppFlowsToolsNewIndexRoute,
   AppTasksTaskIdRunsRunIdStepsSeqRoute: AppTasksTaskIdRunsRunIdStepsSeqRoute,
 }
 

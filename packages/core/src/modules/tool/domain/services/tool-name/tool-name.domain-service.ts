@@ -12,6 +12,8 @@ const HELPER_START = "_";
 const HIDDEN_START = ".";
 const GENERATED: ReadonlySet<string> = new Set(["__pycache__", ".DS_Store"]);
 const PACKAGES = "node_modules";
+const NEW_NAME = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)+$/u;
+const NEW_NAME_MAX_LENGTH = 64;
 const MODULE =
   /\.(?:cjs|mts|cts|jsx|tsx|bash|zsh|ksh|fish|pl|pm|php|lua|pyc|pyw|pyd|so|node|wasm|bundle)$/iu;
 const PAGE_NAMES: ReadonlySet<string> = new Set(["new", "edit"]);
@@ -68,6 +70,14 @@ export class ToolNameDomainService {
       this.nameOf(path),
     );
     return new Map([...byName].filter(([, files]) => files.length > 1));
+  }
+
+  public canBeNew(name: string): boolean {
+    return (
+      name.length <= NEW_NAME_MAX_LENGTH &&
+      NEW_NAME.test(name) &&
+      !this.isReserved(name)
+    );
   }
 
   public isReserved(name: string): boolean {

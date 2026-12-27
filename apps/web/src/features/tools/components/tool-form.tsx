@@ -1,6 +1,6 @@
 import type { StartSecret, ToolDetail, ToolInput } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -12,6 +12,7 @@ import {
 } from "~/features/tools/components/tool-field";
 import { ToolSecretField } from "~/features/tools/components/tool-secret-field";
 import type { ToolRun } from "~/features/tools/hooks/use-tool-run";
+import { secretPlaceOf } from "~/features/tools/lib/tool-text";
 import {
   ARGUMENTS,
   valueOf,
@@ -28,17 +29,13 @@ type ToolFormProps = {
   detail: ToolDetail | null;
   run: ToolRun;
   canRun: boolean;
+  shortcut?: boolean;
+  children?: ReactNode;
 };
 
 const SAME_PRESS_MS = 500;
 
 const HOME = "~";
-
-const PLACES: Partial<Record<StartSecret["found"], string>> = {
-  device: "Settings › Secrets",
-  shell: "your shell",
-  "env-file": ".env",
-};
 
 const NO_SECRETS: readonly StartSecret[] = [];
 
@@ -63,15 +60,36 @@ function RunsIn({
   return (
     <>
       <p>Runs in {runsIn === HOME ? "your home folder" : runsIn}</p>
-      {secrets.map(({ name, found }) => {
-        const place = PLACES[found] ?? null;
+      {secrets.map((secret) => {
+        const place = secretPlaceOf(secret);
         return place === null ? null : (
-          <p key={name}>
-            {name} comes from {place}
+          <p key={secret.name}>
+            {secret.name} comes from {place}
           </p>
         );
       })}
     </>
+  );
+}
+
+function FormNote({
+  saves,
+  detail,
+}: {
+  saves: boolean;
+  detail: ToolDetail | null;
+}) {
+  if (saves) {
+    return (
+      <p>
+        Kept {THIS_DEVICE.keptIn},
+        <br />
+        never given to the agent
+      </p>
+    );
+  }
+  return detail === null ? null : (
+    <RunsIn runsIn={detail.runsIn} secrets={detail.foundSecrets} />
   );
 }
 
@@ -107,7 +125,14 @@ function useSamePress(): { again: () => boolean; forget: () => void } {
   };
 }
 
-export function ToolForm({ listed, detail, run, canRun }: ToolFormProps) {
+export function ToolForm({
+  listed,
+  detail,
+  run,
+  canRun,
+  shortcut = true,
+  children,
+}: ToolFormProps) {
   const { tool, repoId } = listed;
   const id = useId();
   const fieldId = (name: string): string => `${id}-${name}`;
@@ -156,9 +181,12 @@ export function ToolForm({ listed, detail, run, canRun }: ToolFormProps) {
     setTried(false);
     run.start();
   };
-  useConfirm(() => {
-    void go();
-  }, !run.running && ready);
+  useConfirm(
+    () => {
+      void go();
+    },
+    shortcut && !run.running && ready,
+  );
 
   return (
     <form
@@ -223,19 +251,13 @@ export function ToolForm({ listed, detail, run, canRun }: ToolFormProps) {
           text={MESSAGES["TOOL.CHANGED_MEANWHILE"].text}
         />
       )}
+      {children}
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0 text-note-muted">
-          {missing.length > 0 ? (
-            <p>
-              Kept {THIS_DEVICE.keptIn},
-              <br />
-              never given to the agent
-            </p>
-          ) : (
-            detail !== null && (
-              <RunsIn runsIn={detail.runsIn} secrets={secrets} />
-            )
-          )}
+          <FormNote
+            saves={missing.length > 0}
+            detail={children === undefined ? detail : null}
+          />
         </div>
         {run.running ? (
           <Button
@@ -256,7 +278,9 @@ export function ToolForm({ listed, detail, run, canRun }: ToolFormProps) {
               missing: missing.length > 0,
               trusted: (detail ?? tool).trust === "trusted",
             })}
-            <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+            {shortcut && (
+              <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
+            )}
           </Button>
         )}
       </div>

@@ -73,7 +73,7 @@ export interface CommentCountInput {
 export interface CommentTaskPlaces {
   shared: ReadonlySet<string>;
   away: ReadonlySet<string>;
-  flowConversations: ReadonlySet<string>;
+  conversations: ReadonlySet<string>;
   mine: ReadonlySet<string>;
   mineAnywhere: ReadonlySet<string>;
   returned: ReadonlySet<string>;
@@ -185,7 +185,7 @@ export class CommentService {
     const away: string[] = [];
     const arrivals: CommentArrival[] = [];
     for (const thread of found) {
-      if (places.flowConversations.has(thread.taskId)) {
+      if (places.conversations.has(thread.taskId)) {
         this.logger.info(
           "a pulled comment thread's task is a flow conversation, it is skipped",
           { threadId: thread.id, taskId: thread.taskId },

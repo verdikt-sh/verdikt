@@ -167,6 +167,7 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         archivedAt: at,
       },
     ],
+    toolConversations: [],
     flowConversations: [
       {
         id: "0190a3c2-7b1e-7c00-8000-000000000003",
@@ -202,6 +203,7 @@ it("gives the archives back as the contract names them, with their dates in ISO"
         archivedAt: "2026-11-14T10:00:00.000Z",
       },
     ],
+    toolConversations: [],
     flowConversations: [
       {
         id: "0190a3c2-7b1e-7c00-8000-000000000003",

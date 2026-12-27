@@ -1,0 +1,178 @@
+import type { Repo, ToolLevel } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/exception-codes";
+import { useNavigate } from "@tanstack/react-router";
+import { SquareArrowOutUpRight } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { useCreateToolFile } from "~/api/tool.mutations";
+import { useToolGroups } from "~/api/tool.queries";
+import { AskClaudeButton } from "~/components/ask-claude-button";
+import { Button } from "~/components/ui/button";
+import { Card, CardTitle } from "~/components/ui/card";
+import { Textarea } from "~/components/ui/textarea";
+import { ToolNameField } from "~/features/tools/components/new-tool-fields";
+import { ToldDialog } from "~/features/tools/components/told-dialog";
+import { useStartToolConversation } from "~/features/tools/hooks/use-start-tool-conversation";
+import { newToolNameProblem } from "~/features/tools/lib/new-tool-name";
+import { useClose } from "~/hooks/use-close";
+import { useConfirm } from "~/hooks/use-confirm";
+import type { useInFlight } from "~/hooks/use-in-flight";
+import { useDefaultEditorName } from "~/hooks/use-open-path";
+import { notifyFailure } from "~/lib/notify";
+import { listedToolsOf, toolSearchIn } from "~/lib/tool-ref";
+
+export type NewToolDraft = { typed: string; request: string };
+
+export const EMPTY_TOOL_DRAFT: NewToolDraft = { typed: "", request: "" };
+
+function whereWritten(level: ToolLevel, repo: Repo | null): string {
+  return level === "personal" || repo === null
+    ? "Claude writes the script in ~/.verdikt/tools/, so you have it in all your repositories. Then Verdikt checks it. Nothing is pushed."
+    : `Claude writes the script in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks it. Nothing is pushed.`;
+}
+
+function WriteItYourself({
+  repoId,
+  name,
+  lock: { inFlight, begin, end },
+}: {
+  repoId: string | null;
+  name: string | null;
+  lock: ReturnType<typeof useInFlight>;
+}) {
+  const navigate = useNavigate();
+  const editor = useDefaultEditorName();
+  const createFile = useCreateToolFile();
+  if (editor === undefined) {
+    return null;
+  }
+  const openEmpty = (): void => {
+    if (name === null || !begin()) {
+      return;
+    }
+    const showTool = (): void => {
+      void navigate({
+        to: "/flows/tools/$",
+        params: { _splat: name },
+        search: toolSearchIn(repoId),
+      });
+    };
+    createFile.mutate(
+      { repoId, name },
+      {
+        onSuccess: showTool,
+        onError: (error) => {
+          if (exceptionCodeOf(error) === "TOOL.FILE_NOT_OPENED") {
+            showTool();
+          }
+          notifyFailure(error, {
+            code: "UNEXPECTED",
+            values: { name: editor },
+          });
+        },
+        onSettled: end,
+      },
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-note-muted">Or write it yourself:</span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={name === null || inFlight}
+        onClick={openEmpty}
+      >
+        <SquareArrowOutUpRight aria-hidden="true" data-icon="inline-start" />
+        Open an empty file in {editor}
+      </Button>
+    </div>
+  );
+}
+
+export function NewToolForm({
+  level,
+  repo,
+  draft: { typed, request },
+  onDraft,
+  children,
+}: {
+  level: ToolLevel;
+  repo: Repo | null;
+  draft: NewToolDraft;
+  onDraft: (change: Partial<NewToolDraft>) => void;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const { groups } = useToolGroups();
+  const conversation = useStartToolConversation();
+  const repoId = repo?.id ?? null;
+  const here =
+    groups === null
+      ? []
+      : listedToolsOf(groups)
+          .filter((listed) => listed.repoId === repoId)
+          .map(({ tool }) => tool);
+  const problem = newToolNameProblem(typed, here);
+  const name = typed.trim() === "" || problem !== null ? null : typed.trim();
+  const ready = conversation.ready && name !== null && request.trim() !== "";
+
+  const askClaude = (): void => {
+    if (ready) {
+      conversation.start({
+        repoId,
+        name,
+        purpose: "new",
+        request: request.trim(),
+      });
+    }
+  };
+  useConfirm(askClaude, true);
+  useClose(() => {
+    if (typed === "" && request === "") {
+      void navigate({ to: "/flows/tools" });
+    }
+  });
+
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        {children}
+        <ToolNameField
+          name={typed}
+          problem={problem}
+          onName={(next) => {
+            onDraft({ typed: next });
+          }}
+        />
+      </div>
+      <Card edge="border" size="sm">
+        <form
+          aria-label="Describe this tool"
+          className="flex flex-col gap-3 px-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            askClaude();
+          }}
+        >
+          <CardTitle>Describe this tool</CardTitle>
+          <Textarea
+            aria-label="What the tool should do"
+            text="body"
+            placeholder="e.g. add a client to our project through our API. The key is MY_API_KEY, in .env. It writes data, so ask me before each run."
+            value={request}
+            onChange={(event) => {
+              onDraft({ request: event.target.value });
+            }}
+          />
+          <p className="text-note-muted">{whereWritten(level, repo)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <AskClaudeButton ready={ready} blocked={conversation.blocked} />
+            <ToldDialog />
+          </div>
+        </form>
+      </Card>
+      <WriteItYourself repoId={repoId} name={name} lock={conversation.lock} />
+    </>
+  );
+}

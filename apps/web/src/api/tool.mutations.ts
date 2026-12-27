@@ -1,4 +1,5 @@
 import type {
+  CreateToolFileInput,
   RunToolInput,
   ShowToolFileInput,
   ToolDone,
@@ -36,6 +37,18 @@ export function useShowToolFile() {
   return useMutation({
     mutationKey: orpc.tool.showFile.mutationKey(),
     mutationFn: (input: ShowToolFileInput) => orpc.tool.showFile.call(input),
+  });
+}
+
+export function useCreateToolFile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.tool.createFile.mutationKey(),
+    mutationFn: (input: CreateToolFileInput) =>
+      orpc.tool.createFile.call(input),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: orpc.tool.groups.key() });
+    },
   });
 }
 

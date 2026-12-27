@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
 
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
@@ -148,6 +148,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
     bed.tools.tellTasksWith({
       isOn: () => Promise.resolve(true),
       isArchived,
+      startedAt: () => Promise.resolve(null),
     });
   }
 
@@ -164,12 +165,16 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
     });
   }
 
-  async function trusted(name: string): Promise<void> {
+  async function trusted(
+    name: string,
+    conversationId: string | null = null,
+  ): Promise<void> {
     const answer = await bed.tools.run({
       repoId: bed.repoId,
       name,
       worktree: null,
       caller: { kind: "person" },
+      conversationId,
       rules: USUAL_RULES,
       shown: null,
       trusts: true,
@@ -178,6 +183,11 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
     if (answer.kind === "started") {
       await ended(answer.callId);
     }
+  }
+
+  async function trustOnScreen() {
+    const ref = { repoId: bed.repoId, name: "go", conversationId: TASK };
+    return (await bed.tools.get(ref))?.trust;
   }
 
   function hasStarted(): boolean {
@@ -497,6 +507,52 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       await project("go.sh", "# Go.", "# confirm: once", "echo two");
       expect((await questionOf(await start("go"), "trust")).ask).toMatchObject({
         trust: "changed",
+      });
+    });
+
+    describe("beside the conversation that writes the tool", () => {
+      beforeEach(async () => {
+        bed.tools.tellConversationsWith(() =>
+          Promise.resolve({ repoId: bed.repoId, name: "go" }),
+        );
+        await project("go.sh", "echo one");
+      });
+
+      it("is not given to the agent by the click of the user: a next version asks", async () => {
+        await trusted("go", TASK);
+        await project("go.sh", "echo two");
+
+        expect(
+          (await questionOf(await start("go"), "trust")).ask,
+        ).toMatchObject({ trust: "changed", mayKeep: true });
+        expect(await trustOnScreen()).toBe("trusted");
+      });
+
+      it("counts for the runs of the user there once given to the agent", async () => {
+        await held("echo one");
+        await project("go.sh", "echo two");
+
+        expect(await trustOnScreen()).toBe("trusted");
+      });
+
+      it("ends for the user too when they stop keeping it for the agent", async () => {
+        await trusted("go", TASK);
+        await project("go.sh", "echo two");
+        const callId = await start("go");
+        await reply(await questionOf(callId, "trust"));
+        await ended(callId);
+        await project("go.sh", "echo three");
+
+        expect(await trustOnScreen()).toBe("changed");
+      });
+
+      it("ends for the user when the conversation is turned off", async () => {
+        await trusted("go", TASK);
+        await project("go.sh", "echo two");
+
+        bed.events.publish(new TaskStateChangedEvent(TASK, "off"));
+
+        expect(await trustOnScreen()).toBe("changed");
       });
     });
 
@@ -820,6 +876,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
       bed.tools.tellTasksWith({
         isOn: (taskId) => Promise.resolve(taskId !== TASK),
         isArchived: () => Promise.resolve(false),
+        startedAt: () => Promise.resolve(null),
       });
 
       expect(await ended(await start("go"))).toMatchObject({
@@ -897,6 +954,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
         bed.tools.tellTasksWith({
           isOn: () => Promise.resolve(false),
           isArchived: () => Promise.resolve(true),
+          startedAt: () => Promise.resolve(null),
         });
 
         expect(await ended(await start("go", { caller: STEP }))).toMatchObject({
@@ -910,6 +968,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
           what: "a step whose task is only turned off",
           caller: STEP,
           isArchived: () => Promise.resolve(false),
+          startedAt: () => Promise.resolve(null),
         },
         {
           what: "a step whose task cannot be read",
@@ -920,6 +979,7 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
           what: "an agent, which has no Retry",
           caller: CLAUDE,
           isArchived: () => Promise.resolve(true),
+          startedAt: () => Promise.resolve(null),
         },
       ])("does not say so for $what", async ({ caller, isArchived }) => {
         await project("go.sh", "touch started");
@@ -1164,5 +1224,90 @@ describe("the questions of a tool", { timeout: SLOW_MS }, () => {
         ).toMatchObject({ inRepoAtStart: null });
       },
     );
+  });
+
+  describe("says of a tool in the user's checkout only what is known", () => {
+    const BEFORE = new Date("2026-03-01T10:00:00Z");
+    const STARTED = new Date("2026-03-01T11:00:00Z");
+    const AFTER = new Date("2026-03-01T12:00:00Z");
+    const SCRIPT = ".verdikt/tools/go.sh";
+
+    async function told({
+      written,
+      committed,
+      started = STARTED,
+      worktree = join(top, "a repo"),
+    }: {
+      written: Date;
+      committed: readonly string[] | null;
+      started?: Date | null;
+      worktree?: string | null;
+    }): Promise<unknown> {
+      const file = await project("go.sh", "echo mine");
+      await utimes(file, written, written);
+      bed.tools.tellTasksWith({
+        isOn: () => Promise.resolve(true),
+        isArchived: () => Promise.resolve(false),
+        startedAt: () => Promise.resolve(started),
+      });
+      const repos = bed.module.get(RepoService, { strict: false });
+      vi.spyOn(repos, "startOf").mockResolvedValue("c".repeat(40));
+      vi.spyOn(repos, "changedFiles").mockResolvedValue(new Set([SCRIPT]));
+      vi.spyOn(repos, "committedFiles").mockResolvedValue(
+        committed === null ? null : new Set(committed),
+      );
+      return (await questionOf(await start("go", { worktree }), "trust")).ask;
+    }
+
+    it.each([
+      {
+        what: "new there before the task",
+        written: BEFORE,
+        committed: [],
+        ask: { changedInTask: false, newInCheckout: true },
+      },
+      {
+        what: "new there, and written since the task began",
+        written: AFTER,
+        committed: [],
+        ask: { changedInTask: true, newInCheckout: false },
+      },
+      {
+        what: "committed, and edited before the task",
+        written: BEFORE,
+        committed: ["go.sh"],
+        ask: { changedInTask: false, newInCheckout: false },
+      },
+      {
+        what: "committed, and edited since the task began",
+        written: AFTER,
+        committed: ["go.sh"],
+        ask: { changedInTask: true, newInCheckout: false },
+      },
+      {
+        what: "in a repo whose commits cannot be read",
+        written: BEFORE,
+        committed: null,
+        ask: { changedInTask: false, newInCheckout: false },
+      },
+    ])("when it is $what", async ({ written, committed, ask }) => {
+      expect(await told({ written, committed })).toMatchObject({
+        ...ask,
+        changedBy: null,
+        inRepoAtStart: null,
+      });
+    });
+
+    it("names nobody when the start of the task is unknown", async () => {
+      expect(
+        await told({ written: AFTER, committed: [], started: null }),
+      ).toMatchObject({ changedInTask: false, newInCheckout: true });
+    });
+
+    it("does so for a step that has no worktree", async () => {
+      expect(
+        await told({ written: BEFORE, committed: [], worktree: null }),
+      ).toMatchObject({ changedInTask: false, newInCheckout: true });
+    });
   });
 });

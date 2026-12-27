@@ -105,6 +105,7 @@ beforeEach(() => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [MY_TASK, PICKED_TASK],
     flowConversations: [],
+    toolConversations: [],
   });
 });
 

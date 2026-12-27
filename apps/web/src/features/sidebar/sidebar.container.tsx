@@ -14,7 +14,7 @@ import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
 import { useNewerRelease } from "~/api/release.queries";
 import { useRenameSession } from "~/api/session-title.mutations";
 import { useRenameTask } from "~/api/task.mutations";
-import { useTaskList } from "~/api/task.queries";
+import { useTaskList, useKnownConversationSession } from "~/api/task.queries";
 import { useMissingWorktrees } from "~/api/worktree-presence.queries";
 import { useMoveTask } from "~/features/sidebar/api/task.mutations";
 import { ClaudeCodeMissingNotice } from "~/features/sidebar/components/claude-code-missing-notice";
@@ -23,6 +23,7 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
+import { ToolConversations } from "~/features/sidebar/components/tool-conversations";
 import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { useOpenAutomationId } from "~/features/sidebar/hooks/use-open-automation-id";
@@ -65,7 +66,7 @@ import {
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useRunRowAction } from "~/hooks/use-row-actions";
 import { openSessionAgain } from "~/hooks/use-session-statuses";
-import { useShownFlowConversation } from "~/hooks/use-shown-flow-conversation";
+import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { inSpace } from "~/lib/in-space";
 import { MESSAGES } from "~/lib/messages";
@@ -83,12 +84,11 @@ function useSelectedSessionKeptAwake(
   selected: TreeRow | undefined,
   openSessionId: string | null,
 ): void {
-  const conversation = useShownFlowConversation();
+  const talking = useKnownConversationSession(useShownConversationId());
   const sessionId =
     selected?.kind === "session"
       ? selected.session.id
-      : (conversation?.sessionId ??
-        (selected?.kind === "occurrence" ? openSessionId : null));
+      : (talking ?? (selected?.kind === "occurrence" ? openSessionId : null));
   useEffect(() => {
     keepWakeOf(sessionId);
   }, [sessionId]);
@@ -433,6 +433,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         {newerRelease !== null && <NewerReleaseNotice release={newerRelease} />}
         {agentLaunchBlock !== null && <ClaudeCodeMissingNotice />}
         <FlowConversations />
+        <ToolConversations />
         {footer}
       </div>
     </>

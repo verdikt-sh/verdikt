@@ -112,6 +112,7 @@ function task(id: string, pinned: boolean): Task {
 const TASKS = {
   tasks: [task(FIRST, false), task(PINNED, true), task(SECOND, false)],
   flowConversations: [],
+  toolConversations: [],
 };
 
 async function mount(path: string, { cached = true } = {}) {

@@ -1,6 +1,7 @@
 import type { Session, Task, TaskList } from "@repo/sdk";
 import { expect, it } from "vitest";
 
+import { toolConversation } from "~/__tests__/tools";
 import {
   withoutSession,
   withoutTask,
@@ -55,6 +56,7 @@ function idsOf(list: TaskList): string[] {
 const BEFORE: TaskList = {
   tasks: [task("t1"), task("t2"), task("t3")],
   flowConversations: [],
+  toolConversations: [],
 };
 
 it("takes an archived task out of the list, and leaves the list alone for an unknown one", () => {
@@ -66,6 +68,7 @@ it("puts a refused archive's task back where it was, keeping what changed since"
   const since: TaskList = {
     tasks: [task("t0"), task("t1"), task("t3")],
     flowConversations: [],
+    toolConversations: [],
   };
 
   expect(idsOf(withTaskBack(since, { taskId: "t2", before: BEFORE }))).toEqual([
@@ -101,6 +104,7 @@ const WITH_SESSIONS: TaskList = {
     { ...task("t2"), sessions: [session("s4")] },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 it("takes an archived session out of its task, and keeps the task and its other sessions", () => {
@@ -128,6 +132,7 @@ it("puts a refused archive's session back where it was, keeping what changed sin
       { ...task("t2"), sessions: [session("s4")] },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 
   expect(
@@ -165,6 +170,7 @@ it("puts a restored session back under its task, newest id first, and leaves the
       { ...task("t2"), sessions: [session("s4")] },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
   const restored = { ...session("s2"), state: "off" as const };
 
@@ -189,4 +195,17 @@ it("replaces a session already listed under its task instead of adding it twice"
 
   expect(sessionIdsOf(back).t1).toHaveLength(3);
   expect(back.tasks[0]?.sessions).toContain(restored);
+});
+
+it("takes an archived tool conversation out of its list, and puts it back when that is refused", () => {
+  const talk = toolConversation();
+  const { id } = talk.task;
+  const before: TaskList = { ...BEFORE, toolConversations: [talk] };
+
+  const without = withoutTask(before, id);
+  expect(without.toolConversations).toEqual([]);
+  expect(without.tasks).toEqual(BEFORE.tasks);
+  expect(
+    withTaskBack(without, { taskId: id, before }).toolConversations,
+  ).toEqual([talk]);
 });

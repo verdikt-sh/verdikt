@@ -132,6 +132,7 @@ describe("restoring a session over the host router", () => {
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
       sessions: [],
     });
   });
@@ -149,6 +150,7 @@ describe("restoring a session over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 

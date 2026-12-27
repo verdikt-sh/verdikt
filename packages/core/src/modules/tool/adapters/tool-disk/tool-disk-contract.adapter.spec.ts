@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
+  readdir,
   realpath,
   rm,
   symlink,
@@ -26,6 +27,7 @@ interface Disk {
   home: string;
   write: (path: string, content: string) => Promise<void>;
   linkOutside: (path: string) => Promise<void>;
+  linkFolderOutside: (path: string) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -52,6 +54,10 @@ async function realDisk(): Promise<Disk> {
     linkOutside: async (path) => {
       await symlink(outside, await placed(path));
     },
+    linkFolderOutside: async (path) => {
+      await mkdir(join(top, "elsewhere"));
+      await symlink(join(top, "elsewhere"), await placed(path));
+    },
     close: () => rm(top, { recursive: true, force: true }),
   };
 }
@@ -69,6 +75,10 @@ function memoryDisk(): Promise<Disk> {
     },
     linkOutside: (path) => {
       port.linkOutside(join(folder, path));
+      return Promise.resolve();
+    },
+    linkFolderOutside: (path) => {
+      port.outsideFolders.add(join(folder, path));
       return Promise.resolve();
     },
     close: () => Promise.resolve(),
@@ -220,6 +230,32 @@ describe.each([
     });
   });
 
+  it("creates a file with its folders, and leaves one already there alone", async () => {
+    const file = { folder: disk.folder, path: "c/d.py", content: "# New.\n" };
+
+    await expect(disk.port.create(file)).resolves.toBe("created");
+    await expect(
+      disk.port.create({ ...file, content: "# Other.\n" }),
+    ).resolves.toBe("taken");
+
+    const read = await disk.port.read({
+      folder: disk.folder,
+      files: [{ path: "c/d.py", as: "script" }],
+    });
+    expect(read.get("c/d.py")).toEqual({ kind: "text", content: "# New.\n" });
+  });
+
+  it.each(["shared/a.py", "shared/deep/er/a.py"])(
+    "creates nothing through a folder that leads outside: %s",
+    async (path) => {
+      await disk.linkFolderOutside("shared");
+
+      await expect(
+        disk.port.create({ folder: disk.folder, path, content: "# New.\n" }),
+      ).resolves.toBe("outside");
+    },
+  );
+
   it("deletes a file, and says when it could not", async () => {
     await disk.write("b/a.py", "");
     const file = { folder: disk.folder, path: "b/a.py" };
@@ -239,6 +275,45 @@ describe("NodeToolDiskAdapter, with links that stay inside", () => {
 
   afterEach(async () => {
     await disk.close();
+  });
+
+  it("leaves the place a linked folder leads to as it was when it creates nothing there", async () => {
+    await disk.linkFolderOutside("shared");
+
+    await disk.port.create({
+      folder: disk.folder,
+      path: "shared/deep/a.py",
+      content: "# New.\n",
+    });
+
+    await expect(
+      readdir(join(dirname(disk.folder), "elsewhere")),
+    ).resolves.toEqual([]);
+  });
+
+  it("creates a file through a folder linked to another of the tools", async () => {
+    await disk.write("videos/search.py", "print(1)\n");
+    await symlink(join(disk.folder, "videos"), join(disk.folder, "clips"));
+
+    await expect(
+      disk.port.create({
+        folder: disk.folder,
+        path: "clips/new/a.py",
+        content: "# New.\n",
+      }),
+    ).resolves.toBe("created");
+  });
+
+  it("tells a file it cannot write from a name taken", async () => {
+    await disk.write("run", "#!/bin/sh\n");
+
+    await expect(
+      disk.port.create({
+        folder: disk.folder,
+        path: "run/b.py",
+        content: "# New.\n",
+      }),
+    ).resolves.toBe("failed");
   });
 
   it("follows them, and stops where a folder links to one above", async () => {

@@ -121,6 +121,7 @@ it("reads the tasks once, and sets no timer while no worktree is being made", as
   host.list.mockResolvedValue({
     tasks: [task("a", READY), task("b", FAILED)],
     flowConversations: [],
+    toolConversations: [],
   });
   const { result } = renderHook(() => useTaskList(), { wrapper });
 
@@ -134,13 +135,25 @@ it("reads the tasks once, and sets no timer while no worktree is being made", as
 
 it("reads the tasks again every second while a worktree a reload left behind is being made, and stops once it is not", async () => {
   const answers: TaskList[] = [
-    { tasks: [task("a", CREATING)], flowConversations: [] },
-    { tasks: [task("a", CREATING)], flowConversations: [] },
-    { tasks: [task("a", READY)], flowConversations: [] },
+    {
+      tasks: [task("a", CREATING)],
+      flowConversations: [],
+      toolConversations: [],
+    },
+    {
+      tasks: [task("a", CREATING)],
+      flowConversations: [],
+      toolConversations: [],
+    },
+    { tasks: [task("a", READY)], flowConversations: [], toolConversations: [] },
   ];
   host.list.mockImplementation(() =>
     Promise.resolve(
-      answers.shift() ?? { tasks: [task("a", READY)], flowConversations: [] },
+      answers.shift() ?? {
+        tasks: [task("a", READY)],
+        flowConversations: [],
+        toolConversations: [],
+      },
     ),
   );
   renderHook(() => useTaskList(), { wrapper });
@@ -161,7 +174,11 @@ it("shows the worktree of a task that is ready while another still waits for its
     path: "/worktrees/fix",
     failure: null,
   };
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.create
     .mockReturnValueOnce(new Promise(() => undefined))
     .mockResolvedValueOnce({ id: quick, branch: "ada/fix", worktree });
@@ -202,7 +219,11 @@ it("shows the worktree of a task that is ready while another still waits for its
 });
 
 it("does not read the tasks again while the page itself is creating one", async () => {
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.create.mockReturnValue(new Promise(() => undefined));
   const { result } = renderHook(
     () => ({ list: useTaskList(), create: useCreateTask() }),
@@ -212,6 +233,7 @@ it("does not read the tasks again while the page itself is creating one", async 
     expect(result.current.list.data).toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -231,7 +253,11 @@ it("does not read the tasks again while the page itself is creating one", async 
 });
 
 it("reads the tasks again every second while asked to, and stops once no longer asked", async () => {
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -250,7 +276,11 @@ it("reads the tasks again every second while asked to, and stops once no longer 
     },
   );
   await vi.waitFor(() => {
-    expect(result.current.data).toEqual({ tasks: [], flowConversations: [] });
+    expect(result.current.data).toEqual({
+      tasks: [],
+      flowConversations: [],
+      toolConversations: [],
+    });
   });
   expect(host.list).toHaveBeenCalledOnce();
 
@@ -270,6 +300,7 @@ it("lets a screen that opens read the tasks already read, without asking the hos
   host.list.mockResolvedValue({
     tasks: [task("a", READY)],
     flowConversations: [],
+    toolConversations: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -297,6 +328,7 @@ it("still reads the tasks again when they are marked out of date", async () => {
   host.list.mockResolvedValue({
     tasks: [task("a", READY)],
     flowConversations: [],
+    toolConversations: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -320,6 +352,7 @@ it("reads the tasks on the way into the app only while they are not read yet or 
   host.list.mockResolvedValue({
     tasks: [task("a", READY)],
     flowConversations: [],
+    toolConversations: [],
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },

@@ -1,4 +1,6 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { FakeFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fake-flow-disk.adapter";
+import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FakeGitHistoryAdapter } from "@repo/core/modules/git/adapters/git-history/fake-git-history.adapter";
 import { GIT_HISTORY_PORT } from "@repo/core/modules/git/adapters/git-history/git-history.port";
 import {
@@ -31,18 +33,21 @@ export const PERSONAL_TOOLS = `${IN_MEMORY_TOOLS_HOME}/.verdikt/tools`;
 export interface ToolBed extends TaskCreationBed, FakeOpenIn {
   tools: ToolService;
   toolDisk: InMemoryToolDiskAdapter;
+  flowDisk: FakeFlowDiskAdapter;
   history: FakeGitHistoryAdapter;
   repoId: string;
 }
 
 export async function bootTools(): Promise<ToolBed> {
   const toolDisk = new InMemoryToolDiskAdapter();
+  const flowDisk = new FakeFlowDiskAdapter();
   const history = new FakeGitHistoryAdapter();
   const bed = await bootTaskCreation({
     imports: [CoreToolModule],
     overrides: [
       { provide: TOOL_DISK_PORT, useValue: toolDisk },
       { provide: GIT_HISTORY_PORT, useValue: history },
+      { provide: FLOW_DISK_PORT, useValue: flowDisk },
     ],
   });
   const { id } = await bed.addRepo({ root: TOOL_BED_ROOT, userName: "Ada" });
@@ -51,6 +56,7 @@ export async function bootTools(): Promise<ToolBed> {
     ...fakeOpenInOf(bed.module),
     tools: bed.module.get(ToolService),
     toolDisk,
+    flowDisk,
     history,
     repoId: id,
   };

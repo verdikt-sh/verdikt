@@ -157,6 +157,7 @@ describe("archiving a session over the host router", () => {
     await expect(client.task.archived()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
       sessions: [],
     });
   });

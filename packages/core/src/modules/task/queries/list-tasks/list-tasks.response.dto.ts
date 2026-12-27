@@ -1,4 +1,7 @@
-import type { FlowConversationView } from "@repo/core/modules/flow/flow.service";
+import type {
+  FlowConversationView,
+  ToolConversationView,
+} from "@repo/core/modules/flow/flow.service";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 
 export type {
@@ -14,7 +17,15 @@ export interface FlowConversationResponseDto extends Omit<
   task: TaskResponseDto;
 }
 
+export interface ToolConversationResponseDto extends Omit<
+  ToolConversationView,
+  "taskId"
+> {
+  task: TaskResponseDto;
+}
+
 export interface ListTasksResponseDto {
   tasks: TaskResponseDto[];
   flowConversations: FlowConversationResponseDto[];
+  toolConversations: ToolConversationResponseDto[];
 }

@@ -28,6 +28,13 @@ export const archivedConversationSchema = z.strictObject({
   request: z.string(),
 });
 
+export const archivedTaskToolConversationSchema = z.strictObject({
+  sessionId: z.uuid(),
+  repoId: z.uuid().nullable(),
+  toolName: z.string(),
+  request: z.string(),
+});
+
 export const archivedTaskViewSchema = z.strictObject({
   id: z.uuid(),
   title: z.string(),
@@ -38,6 +45,7 @@ export const archivedTaskViewSchema = z.strictObject({
   archivedAt: z.iso.datetime(),
   sessions: z.array(archivedTaskSessionSchema),
   flowConversation: archivedConversationSchema.nullable(),
+  toolConversation: archivedTaskToolConversationSchema.nullable(),
 });
 
 export const archivedTaskReadSchema = archivedTaskViewSchema.nullable();
@@ -119,7 +127,7 @@ export const conversationDownloadSchema = z.strictObject({
 
 export const conversationsHereSchema = z.strictObject({
   sessions: z.array(z.uuid()),
-  flowConversations: z.array(z.uuid()),
+  conversationTasks: z.array(z.uuid()),
 });
 
 export const archiveContract = {
@@ -149,6 +157,9 @@ export type ReadArchivedTaskInput = z.infer<typeof readArchivedTaskInputSchema>;
 export type ReadConversationInput = z.infer<typeof readConversationInputSchema>;
 export type ArchivedTaskSession = z.infer<typeof archivedTaskSessionSchema>;
 export type ArchivedConversation = z.infer<typeof archivedConversationSchema>;
+export type ArchivedTaskToolConversation = z.infer<
+  typeof archivedTaskToolConversationSchema
+>;
 export type ArchivedTaskView = z.infer<typeof archivedTaskViewSchema>;
 export type ArchivedTaskRead = z.infer<typeof archivedTaskReadSchema>;
 export type ArchivedFile = z.infer<typeof archivedFileSchema>;

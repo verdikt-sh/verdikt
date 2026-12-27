@@ -455,7 +455,7 @@ A flow asked for in Verdikt, written by Claude in a flow conversation or opened 
 _Avoid_: draft, created flow, fresh flow
 
 **Flow conversation**:
-A conversation with Claude that writes or changes one flow, with its request, its session and the flow file as it stood just before. A flow has as many as were opened, none replaces another, and each can be archived and restored (ADR-0259).
+A conversation with Claude that writes or changes one flow, with its request, its session and the flow file as it stood just before. A flow has as many as were opened, none replaces another, and each can be archived and restored (ADR-0259); a [Tool conversation](../tool/GLOSSARY.md) is kept in the same table, under a kind of its own.
 _Avoid_: edit session, revision, change request
 
 **Flow check**:

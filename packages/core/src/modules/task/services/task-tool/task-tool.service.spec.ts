@@ -1,3 +1,4 @@
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { TaskToolService } from "@repo/core/modules/task/services/task-tool/task-tool.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
@@ -56,4 +57,51 @@ describe("TaskToolService", () => {
       expect(await now()).toEqual([false, isArchived]);
     },
   );
+
+  it("tells the tools when a task began, and nothing for one it does not know", async () => {
+    const told = vi.spyOn(
+      bed.module.get(ToolService, { strict: false }),
+      "tellTasksWith",
+    );
+    bed.module.get(TaskToolService).onModuleInit();
+    const tasks = told.mock.calls[0]?.[0];
+    const [task] = await bed.module.get(TaskService).summaries();
+
+    expect(task?.createdAt).toBeInstanceOf(Date);
+    expect(await tasks?.startedAt(TASK)).toEqual(task?.createdAt);
+    expect(
+      await tasks?.startedAt("0190a3c2-7b1e-7c00-8000-0000000000ff"),
+    ).toBeNull();
+  });
+
+  it("tells the tools which tool a conversation is about, and none for a task", async () => {
+    const told = vi.spyOn(
+      bed.module.get(ToolService, { strict: false }),
+      "tellConversationsWith",
+    );
+    bed.module.get(TaskToolService).onModuleInit();
+    const toolOf = told.mock.calls[0]?.[0];
+    const before = await toolOf?.(TASK);
+
+    await bed.module
+      .get(FlowService, { strict: false })
+      .toolConversationStarted({
+        tool: {
+          repoId: null,
+          name: "clients/search",
+          level: "personal",
+          purpose: "change",
+          shown: "~/.verdikt/tools/clients/search.py",
+        },
+        request: "Search by email too",
+        taskId: TASK,
+        sessionId: TASK,
+      });
+
+    expect(before).toBeNull();
+    await expect(toolOf?.(TASK)).resolves.toEqual({
+      repoId: null,
+      name: "clients/search",
+    });
+  });
 });

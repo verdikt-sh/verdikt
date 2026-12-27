@@ -58,6 +58,7 @@ function renderBanner(orgId: string | null, name: string) {
   client.setQueryData<TaskList>(queries.taskListQuery().queryKey, {
     tasks: [task],
     flowConversations: [],
+    toolConversations: [],
   });
   render(
     <QueryClientProvider client={client}>

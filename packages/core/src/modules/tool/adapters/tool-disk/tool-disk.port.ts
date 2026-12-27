@@ -32,11 +32,18 @@ export interface ToolFileInput {
   path: string;
 }
 
+export interface NewToolFile extends ToolFileInput {
+  content: string;
+}
+
+export type ToolCreation = "created" | "taken" | "outside" | "failed";
+
 export type ToolRemoval = "removed" | "linked" | "failed";
 
 export interface ToolDiskPort {
   home(): string;
   scan(input: ToolFolderInput): Promise<ToolFileEntry[]>;
   read(input: ToolFilesInput): Promise<Map<string, ToolFileContent>>;
+  create(input: NewToolFile): Promise<ToolCreation>;
   remove(input: ToolFileInput): Promise<ToolRemoval>;
 }

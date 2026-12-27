@@ -5,8 +5,12 @@ import type {
   ArchivedSession,
   ArchivedTask,
 } from "@repo/sdk";
-import type { ArchivedFlowConversation } from "@repo/sdk/task";
 
+import {
+  type ArchivedConversation,
+  archivedConversationsOf,
+  writtenNameOf,
+} from "~/lib/archived-conversation";
 import { type ArchivedFolds, openAutomations } from "~/lib/archived-folds";
 import type { ArchivedFilter, ArchivedKind } from "~/lib/archived-search";
 import {
@@ -36,7 +40,7 @@ export type ArchivedRow =
     }
   | ({
       kind: "conversation";
-      conversation: ArchivedFlowConversation;
+      conversation: ArchivedConversation;
     } & Marks)
   | ({ kind: "session"; session: ArchivedSession } & Marks);
 
@@ -45,7 +49,7 @@ type FoundAutomation = { automation: ArchivedAutomation } & Marks;
 type ArchivedSources = {
   tasks: Filterable<ArchivedTask>;
   runs: Filterable<ArchivedTask>;
-  conversations: Filterable<ArchivedFlowConversation>;
+  conversations: Filterable<ArchivedConversation>;
   sessions: Filterable<ArchivedSession>;
 };
 
@@ -79,6 +83,7 @@ export function archivedCount(
     automations.reduce((count, { runs }) => count + runs, 0) +
     archived.tasks.length +
     archived.flowConversations.length +
+    archived.toolConversations.length +
     archived.sessions.length
   );
 }
@@ -142,10 +147,8 @@ function automationRows(
   });
 }
 
-function conversationCandidate(
-  conversation: ArchivedFlowConversation,
-): Candidate {
-  return { name: conversation.request, context: `/${conversation.flowName}` };
+function conversationCandidate(conversation: ArchivedConversation): Candidate {
+  return { name: conversation.request, context: writtenNameOf(conversation) };
 }
 
 function sessionCandidate(session: ArchivedSession): Candidate {
@@ -167,7 +170,7 @@ function sourcesOf(archived: ArchivedList): ArchivedSources {
       candidate: taskCandidate,
     },
     conversations: {
-      rows: archived.flowConversations,
+      rows: archivedConversationsOf(archived),
       candidate: conversationCandidate,
     },
     sessions: { rows: archived.sessions, candidate: sessionCandidate },

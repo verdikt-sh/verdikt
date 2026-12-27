@@ -4,10 +4,8 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { titleOf } from "@repo/core/libs/text/title";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
-  FLOW_FORMAT,
   type FlowLaunch,
   FlowService,
-  type FlowTarget,
   type StepTarget,
 } from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -21,11 +19,8 @@ import {
   SessionService,
   type SessionView,
 } from "@repo/core/modules/session/session.service";
-import type { ChangeFlowProps } from "@repo/core/modules/task/commands/change-flow/change-flow.command";
-import type { FlowConversationTaskResponseDto } from "@repo/core/modules/task/commands/change-flow/change-flow.response.dto";
 import type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
-import type { NewFlowProps } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
 import {
   PICKED_UP_TASK_REPOSITORY,
   type PickedUpTaskRepositoryPort,
@@ -36,11 +31,7 @@ import {
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskTitleDomainService } from "@repo/core/modules/task/domain/services/task-title/task-title.domain-service";
-import {
-  flowConversationPrompt,
-  flowConversationTitle,
-  PERSONAL_PLACE,
-} from "@repo/core/modules/task/domain/task/flow-conversation.catalog";
+import { PERSONAL_PLACE } from "@repo/core/modules/task/domain/task/flow-conversation.catalog";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
@@ -90,7 +81,13 @@ interface TaskFinish {
   flowStep: StepTarget | null;
 }
 
-type FlowConversationAsk = Pick<ChangeFlowProps, "id" | "request" | "session">;
+export interface ConversationOpening {
+  repoId: string | null;
+  dir: string;
+  title: string;
+  promptOn: (branch: string | null) => string;
+  begin: (place: { taskId: string; sessionId: string }) => Promise<void>;
+}
 
 const TITLING = "titling";
 
@@ -240,81 +237,46 @@ export class TaskCreationService {
     return this.finished(started, { repo, worktree, session, flowStep });
   }
 
-  public async changeFlow({
-    flowId,
-    ...props
-  }: ChangeFlowProps): Promise<FlowConversationTaskResponseDto> {
-    return this.flowConversation(
-      await this.flows.changeTargetOf(flowId),
-      props,
-    );
-  }
-
-  public async newFlow({
-    repoId,
-    level,
-    name,
-    from,
-    ...props
-  }: NewFlowProps): Promise<FlowConversationTaskResponseDto> {
-    return this.flowConversation(
-      await this.flows.newTargetOf({ repoId, level, name, from }),
-      props,
-    );
-  }
-
-  private async flowConversation(
-    target: FlowTarget,
-    props: FlowConversationAsk,
-  ): Promise<FlowConversationTaskResponseDto> {
-    const repo =
-      target.repoId === null ? null : await this.repos.get(target.repoId);
+  public async startConversation(
+    props: Pick<CreateTaskProps, "id" | "session">,
+    { repoId, dir, title, promptOn, begin }: ConversationOpening,
+  ): Promise<CreateTaskResponseDto> {
+    const repo = repoId === null ? null : await this.repos.get(repoId);
     const branch = repo === null ? null : await this.repos.currentBranch(repo);
     if (repo === null) {
-      await this.flows.conversationFolderReady(target);
+      await this.flows.conversationFolderReady({ dir });
     }
     const started = await this.started({
       id: props.id,
       orgId: null,
       repo,
-      title: flowConversationTitle(target, props.request),
+      title,
       numbered: false,
     });
     const { task } = started;
     const session = await this.sessions.create({
       ...props.session,
       taskId: task.id,
-      prompt: flowConversationPrompt({
-        target,
-        request: props.request,
-        branch,
-        format: FLOW_FORMAT,
-      }),
+      prompt: promptOn(branch),
     });
     const worktree = await this.worktrees.onCheckout(
       {
         taskId: task.id,
         repoId: repo?.id ?? null,
-        folder: target.dir,
+        folder: dir,
         branch,
       },
       async () => {
-        await this.flows.conversationStarted({
-          target,
-          request: props.request,
-          taskId: task.id,
-          sessionId: session.id,
-        });
+        await begin({ taskId: task.id, sessionId: session.id });
         await this.tasks.save(task);
       },
     );
-    const created = await this.finished(started, {
+    return this.finished(started, {
       repo,
       worktree,
       session,
       flowStep: null,
     });
-    return { ...created, flowId: target.id };
   }
 
   public async retryWorktree(taskId: string): Promise<void> {
@@ -341,11 +303,11 @@ export class TaskCreationService {
     if (task === null || task.isArchived()) {
       throw new ArgumentInvalidException("no live task has this id");
     }
-    const conversation = await this.flows.conversationOf(taskId);
-    if (neverMade && conversation === null) {
+    const conversationLevel = await this.flows.conversationLevelOf(taskId);
+    if (neverMade && conversationLevel === null) {
       throw new ArgumentInvalidException("no worktree of this task failed");
     }
-    if (conversation?.level === "personal") {
+    if (conversationLevel === "personal") {
       const folder = this.flows.personalFolder();
       return {
         kind: "checkout",

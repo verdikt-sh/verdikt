@@ -47,6 +47,7 @@ export function everyTask(list: TaskList): Task[] {
   return [
     ...list.tasks,
     ...list.flowConversations.map((conversation) => conversation.task),
+    ...list.toolConversations.map((conversation) => conversation.task),
   ];
 }
 
@@ -56,12 +57,20 @@ export function withEveryTask(
 ): TaskList {
   return keptUnlessChanged(list, {
     tasks: mapped(list.tasks, change),
-    flowConversations: mapped(list.flowConversations, (conversation) => {
-      const task = change(conversation.task);
-      return task === conversation.task
-        ? conversation
-        : { ...conversation, task };
-    }),
+    flowConversations: withTheirTask(list.flowConversations, change),
+    toolConversations: withTheirTask(list.toolConversations, change),
+  });
+}
+
+function withTheirTask<Conversation extends { task: Task }>(
+  conversations: Conversation[],
+  change: (task: Task) => Task,
+): Conversation[] {
+  return mapped(conversations, (conversation) => {
+    const task = change(conversation.task);
+    return task === conversation.task
+      ? conversation
+      : { ...conversation, task };
   });
 }
 
@@ -72,7 +81,8 @@ function mapped<T>(items: T[], change: (item: T) => T): T[] {
 
 function keptUnlessChanged(list: TaskList, next: TaskList): TaskList {
   return next.tasks === list.tasks &&
-    next.flowConversations === list.flowConversations
+    next.flowConversations === list.flowConversations &&
+    next.toolConversations === list.toolConversations
     ? list
     : next;
 }
@@ -167,6 +177,9 @@ export function withoutTask(list: TaskList, taskId: string): TaskList {
     flowConversations: list.flowConversations.filter(
       ({ task }) => task.id !== taskId,
     ),
+    toolConversations: list.toolConversations.filter(
+      ({ task }) => task.id !== taskId,
+    ),
   };
 }
 
@@ -198,6 +211,7 @@ export function withoutArchivedTask(
     ...list,
     tasks: list.tasks.filter(({ id }) => id !== taskId),
     flowConversations: list.flowConversations.filter(({ id }) => id !== taskId),
+    toolConversations: list.toolConversations.filter(({ id }) => id !== taskId),
   };
 }
 
@@ -237,6 +251,11 @@ export function withTaskBack(
     flowConversations: withBack(list.flowConversations, {
       id: taskId,
       before: before.flowConversations,
+      idOf: ({ task }) => task.id,
+    }),
+    toolConversations: withBack(list.toolConversations, {
+      id: taskId,
+      before: before.toolConversations,
       idOf: ({ task }) => task.id,
     }),
   });

@@ -124,6 +124,8 @@ export const newFlowLevelSchema = z.enum(["project", "personal"]);
 
 export const flowNameSchema = z.string().trim().min(1).max(64);
 
+export const newToolNameSchema = z.string().trim().min(1).max(64);
+
 export const createFlowFileInputSchema = z.object({
   repoId: z.uuid().nullable(),
   level: newFlowLevelSchema,

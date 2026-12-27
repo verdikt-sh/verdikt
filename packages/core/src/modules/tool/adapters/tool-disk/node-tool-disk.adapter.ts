@@ -1,11 +1,13 @@
 import { type BigIntStats, constants, type Dirent } from "node:fs";
 import {
   type FileHandle,
+  mkdir,
   open,
   readdir,
   realpath,
   stat,
   unlink,
+  writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
@@ -14,7 +16,7 @@ import {
   FILE_READS_AT_ONCE,
   inBatches,
 } from "@repo/core/libs/async/in-batches";
-import { isNotThere } from "@repo/core/libs/fs/fs-errors";
+import { isNotThere, isTaken } from "@repo/core/libs/fs/fs-errors";
 import {
   fileDigestAt,
   SCRIPT_MAX_BYTES,
@@ -24,6 +26,8 @@ import { hasShebang } from "@repo/core/libs/text/shebang";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import {
   CLOSED_FOLDER_VERSION,
+  type NewToolFile,
+  type ToolCreation,
   type ToolDiskPort,
   type ToolFileAsk,
   type ToolFileEntry,
@@ -97,6 +101,26 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
     );
   }
 
+  public async create({
+    folder,
+    path,
+    content,
+  }: NewToolFile): Promise<ToolCreation> {
+    const file = join(folder, path);
+    try {
+      await mkdir(folder, { recursive: true });
+      const root = await realpath(folder);
+      if (!isWithin(root, await this.nearestFolderOf(dirname(file)))) {
+        return "outside";
+      }
+      await mkdir(dirname(file), { recursive: true });
+      return await this.written(file, content);
+    } catch (error) {
+      this.logger.warn("a tool could not be created", { path, err: error });
+      return "failed";
+    }
+  }
+
   public async remove({ folder, path }: ToolFileInput): Promise<ToolRemoval> {
     const file = join(folder, path);
     try {
@@ -112,6 +136,24 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
     } catch (error) {
       this.logger.warn("a tool could not be deleted", { path, err: error });
       return "failed";
+    }
+  }
+
+  private async nearestFolderOf(path: string): Promise<string> {
+    return (
+      (await this.realOf(path)) ?? (await this.nearestFolderOf(dirname(path)))
+    );
+  }
+
+  private async written(file: string, content: string): Promise<ToolCreation> {
+    try {
+      await writeFile(file, content, { flag: "wx", mode: 0o755 });
+      return "created";
+    } catch (error) {
+      if (isTaken(error)) {
+        return "taken";
+      }
+      throw error;
     }
   }
 

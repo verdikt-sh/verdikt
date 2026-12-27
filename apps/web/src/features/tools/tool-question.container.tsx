@@ -13,6 +13,7 @@ import {
   useToolAnswersUnderWay,
 } from "~/features/tools/api/tool-question.mutations";
 import type { ToolAnswer } from "~/features/tools/components/tool-question-dialog";
+import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notify, notifyFailure } from "~/lib/notify";
@@ -49,7 +50,8 @@ function useShownQuestion(changed: Changed | null): {
   question: ToolQuestion | null;
   answering: boolean;
 } {
-  const taskId = useOwnTaskId();
+  const conversationId = useShownConversationId();
+  const taskId = useOwnTaskId() ?? conversationId;
   const underWay = useToolAnswersUnderWay();
   const answerTo = ({ id }: ToolQuestion) =>
     underWay.find(({ questionId }) => questionId === id);

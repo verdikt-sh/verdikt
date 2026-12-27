@@ -217,7 +217,7 @@ export function sharedTasks(
     Promise.resolve({
       shared: new Set(taskIds),
       away: new Set(),
-      flowConversations: new Set(),
+      conversations: new Set(),
       mine: new Set(taskIds),
       mineAnywhere: new Set(taskIds),
       returned: new Set(),

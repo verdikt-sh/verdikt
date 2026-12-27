@@ -156,7 +156,7 @@ describe("the archived conversations over the host router", () => {
   it("answers which conversations are on this computer", async () => {
     await expect(client.archive.conversationsHere()).resolves.toEqual({
       sessions: [],
-      flowConversations: [],
+      conversationTasks: [],
     });
   });
 });

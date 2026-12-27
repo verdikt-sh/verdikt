@@ -73,7 +73,11 @@ function Restorer() {
 
 beforeEach(() => {
   host.list.mockReset();
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.restore.mockResolvedValue(RESTORED);
 });
 

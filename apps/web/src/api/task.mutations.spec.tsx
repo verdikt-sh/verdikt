@@ -8,7 +8,7 @@ import {
   useMoveTaskToOrganisation,
   useMoveTaskToPersonal,
   usePinTask,
-  useRestoreFlowConversationTask,
+  useRestoreConversationTask,
   useTurnTask,
 } from "~/api/task.mutations";
 import { openCommentCountsQuery, taskListQuery } from "~/lib/host-queries";
@@ -75,6 +75,7 @@ function task(id: string, pinned: boolean): Task {
 const LIST: TaskList = {
   tasks: [task(FIRST_ID, true), task(SECOND_ID, false), task(THIRD_ID, false)],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -303,11 +304,12 @@ describe("useMoveTaskToPersonal", () => {
   });
 });
 
-describe("useRestoreFlowConversationTask", () => {
+describe("useRestoreConversationTask", () => {
   it("reads the lists again rather than putting the conversation among the tasks", async () => {
     const back = task(THIRD_ID, false);
     const list: TaskList = {
       tasks: [task(FIRST_ID, true)],
+      toolConversations: [],
       flowConversations: [
         {
           task: back,
@@ -325,7 +327,7 @@ describe("useRestoreFlowConversationTask", () => {
     };
     host.restore.mockResolvedValue({ task: back, sessionId: null });
     host.list.mockResolvedValue(list);
-    const { result } = renderHook(() => useRestoreFlowConversationTask(), {
+    const { result } = renderHook(() => useRestoreConversationTask(), {
       wrapper,
     });
 

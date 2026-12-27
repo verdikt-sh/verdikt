@@ -1,20 +1,26 @@
 import { Injectable } from "@nestjs/common";
 import { ToolHoldDomainService } from "@repo/core/modules/tool/domain/services/tool-hold/tool-hold.domain-service";
 import type { HeldVersion } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
-import type { PlacedTool } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import type { ToolHeader } from "@repo/core/modules/tool/domain/tool/tool.types";
+
+export interface HeldTool {
+  root: string;
+  tool: { name: string; header: Pick<ToolHeader, "secrets" | "confirm"> };
+}
 
 interface KeptAnswers {
   taskId: string;
   root: string;
   held: HeldVersion | null;
+  heldForPerson: HeldVersion | null;
   isAllowed: boolean;
 }
 
-function keyOf(taskId: string, { root, tool }: PlacedTool): string {
+function keyOf(taskId: string, { root, tool }: HeldTool): string {
   return JSON.stringify([taskId, root, tool.name]);
 }
 
-function versionOf({ tool: { header } }: PlacedTool): HeldVersion {
+function versionOf({ tool: { header } }: HeldTool): HeldVersion {
   return { secrets: header.secrets, confirm: header.confirm };
 }
 
@@ -24,28 +30,39 @@ export class ToolHoldService {
 
   public constructor(private readonly rule: ToolHoldDomainService) {}
 
-  public hold(taskId: string, placed: PlacedTool): void {
+  public hold(taskId: string, placed: HeldTool): void {
     this.keep(taskId, { placed, answer: { held: versionOf(placed) } });
   }
 
-  public letGo(taskId: string, placed: PlacedTool): void {
-    this.keep(taskId, { placed, answer: { held: null } });
+  public holdForPerson(taskId: string, placed: HeldTool): void {
+    this.keep(taskId, { placed, answer: { heldForPerson: versionOf(placed) } });
   }
 
-  public heldOf(taskId: string, placed: PlacedTool): HeldVersion | null {
+  public letGo(taskId: string, placed: HeldTool): void {
+    this.keep(taskId, { placed, answer: { held: null, heldForPerson: null } });
+  }
+
+  public heldOf(taskId: string, placed: HeldTool): HeldVersion | null {
     return this.answers.get(keyOf(taskId, placed))?.held ?? null;
   }
 
-  public covers(taskId: string, placed: PlacedTool): boolean {
-    const held = this.heldOf(taskId, placed);
-    return held !== null && this.rule.covers(held, versionOf(placed));
+  public covers(taskId: string, placed: HeldTool): boolean {
+    return this.isCovered(this.heldOf(taskId, placed), placed);
   }
 
-  public allowInTask(taskId: string, placed: PlacedTool): void {
+  public coversPerson(taskId: string, placed: HeldTool): boolean {
+    const answers = this.answers.get(keyOf(taskId, placed));
+    return (
+      this.isCovered(answers?.heldForPerson ?? null, placed) ||
+      this.isCovered(answers?.held ?? null, placed)
+    );
+  }
+
+  public allowInTask(taskId: string, placed: HeldTool): void {
     this.keep(taskId, { placed, answer: { isAllowed: true } });
   }
 
-  public isAllowedInTask(taskId: string, placed: PlacedTool): boolean {
+  public isAllowedInTask(taskId: string, placed: HeldTool): boolean {
     return this.answers.get(keyOf(taskId, placed))?.isAllowed === true;
   }
 
@@ -57,18 +74,28 @@ export class ToolHoldService {
     this.forget((answers) => answers.root === root);
   }
 
+  private isCovered(held: HeldVersion | null, placed: HeldTool): boolean {
+    return held !== null && this.rule.covers(held, versionOf(placed));
+  }
+
   private keep(
     taskId: string,
     {
       placed,
       answer,
     }: {
-      placed: PlacedTool;
-      answer: Partial<Pick<KeptAnswers, "held" | "isAllowed">>;
+      placed: HeldTool;
+      answer: Partial<
+        Pick<KeptAnswers, "held" | "heldForPerson" | "isAllowed">
+      >;
     },
   ): void {
     const key = keyOf(taskId, placed);
-    const known = this.answers.get(key) ?? { held: null, isAllowed: false };
+    const known = this.answers.get(key) ?? {
+      held: null,
+      heldForPerson: null,
+      isAllowed: false,
+    };
     this.answers.set(key, { ...known, ...answer, taskId, root: placed.root });
   }
 

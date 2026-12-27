@@ -50,6 +50,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a load sample was dropped, its tick came too late",
   "a machine annotation could not be read",
   "a member document copy could not be read",
+  "a tool could not be created",
   "a tool could not be deleted",
   "a tool could not be run",
   "the question of a tool could not be told",

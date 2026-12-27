@@ -11,7 +11,11 @@ import type {
   TaskList,
   TurnTaskInput,
 } from "@repo/sdk";
-import type { ChangeFlowInput, NewFlowInput } from "@repo/sdk/task";
+import type {
+  ChangeFlowInput,
+  NewFlowInput,
+  WriteToolInput,
+} from "@repo/sdk/task";
 import {
   type QueryClient,
   useMutation,
@@ -259,7 +263,7 @@ export function useRestoreTask() {
   );
 }
 
-export function useRestoreFlowConversationTask() {
+export function useRestoreConversationTask() {
   const queryClient = useQueryClient();
   return useMutation(
     restoreOptions(queryClient, async () => {
@@ -365,6 +369,19 @@ export function useAskNewFlow() {
         queryClient.invalidateQueries({ queryKey: taskListQuery().queryKey }),
         queryClient.invalidateQueries({ queryKey: orpc.flow.key() }),
       ]);
+    },
+  });
+}
+
+export function useWriteTool() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.task.writeTool.mutationKey(),
+    mutationFn: (input: WriteToolInput) => orpc.task.writeTool.call(input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: taskListQuery().queryKey,
+      });
     },
   });
 }

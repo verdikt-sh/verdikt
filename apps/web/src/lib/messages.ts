@@ -39,7 +39,11 @@ import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
 } from "~/lib/step-test-messages";
-import { TOOL_MESSAGES, type ToolCode } from "~/lib/tool-messages";
+import {
+  TOOL_EXCEPTION_MESSAGES,
+  TOOL_MESSAGES,
+  type ToolCode,
+} from "~/lib/tool-messages";
 
 export type { Message };
 
@@ -307,7 +311,6 @@ const EXCEPTION_MESSAGES = {
     text: "Only its author can change this comment.",
   },
   "COMMENT.ID_TAKEN": { text: "This comment could not be saved." },
-  "TOOL.CALL_NOT_FOUND": { text: "This run of the tool is no longer kept." },
   "EXPORT.FAILED": { text: "Couldn't export a copy of your work" },
   "EXPORT.NOT_FOUND": { text: "That export is no longer in Downloads" },
   "TEAM.DOCUMENT_UNAVAILABLE": {
@@ -435,9 +438,7 @@ const EXCEPTION_MESSAGES = {
     text: "The GitHub CLI is not signed in",
     detail: "Run gh auth login in a terminal, or finish in the browser.",
   },
-  "TOOL.NOT_FOUND": TOOL_MESSAGES["TOOL.NOT_FOUND"],
-  "TOOL.IN_LINKED_FOLDER": TOOL_MESSAGES["TOOL.IN_LINKED_FOLDER"],
-  "TOOL.NOT_DELETED": TOOL_MESSAGES["TOOL.NOT_DELETED"],
+  ...TOOL_EXCEPTION_MESSAGES,
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
