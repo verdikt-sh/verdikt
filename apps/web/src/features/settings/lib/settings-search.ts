@@ -1,6 +1,7 @@
 import {
   ADDITION_SETTINGS,
   AGENT_SETTINGS,
+  SPACE_ACCOUNT_SETTINGS,
 } from "~/features/settings/lib/agent-settings";
 import { APPEARANCE_SETTINGS } from "~/features/settings/lib/appearance-settings";
 import { GENERAL_SETTINGS } from "~/features/settings/lib/general-settings";
@@ -22,6 +23,7 @@ export type SearchScope = {
   platform: string | null;
   organization: string;
   inOrganisation: boolean;
+  severalAccounts: boolean;
 };
 
 function pageId(section: Setting["section"]): string {
@@ -48,6 +50,7 @@ export function searchableSettings({
   platform,
   organization,
   inOrganisation,
+  severalAccounts,
 }: SearchScope): readonly Setting[] {
   return [
     ...Object.values(GENERAL_SETTINGS),
@@ -58,6 +61,7 @@ export function searchableSettings({
       : []),
     ...shortcutSettings(platform),
     ...Object.values(AGENT_SETTINGS),
+    ...(severalAccounts ? Object.values(SPACE_ACCOUNT_SETTINGS) : []),
     ...Object.values(ADDITION_SETTINGS),
     ...Object.values(SCRIPT_SETTINGS),
     ...pages(organization),
