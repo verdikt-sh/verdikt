@@ -66,6 +66,10 @@ class GatedStore implements ConversationStorePort {
     return this.memory.putBack(sessionId, place);
   }
 
+  public carry(): Promise<void> {
+    return Promise.resolve();
+  }
+
   public realPath(path: string): Promise<string | null> {
     return this.memory.realPath(path);
   }

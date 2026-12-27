@@ -43,7 +43,7 @@ A value an ask step asks the user for beside its answer, free text or one of its
 _Avoid_: form field, question field
 
 **Approval**:
-The user's go for a skill or script step that asks for it, given after seeing what the step will send and before it runs (ADR-0215). A tool step asks through a [Tool question](../tool/GLOSSARY.md) instead (ADR-0298).
+The user's go for a skill or script step that asks for it, given after seeing what the step will send and before it runs (ADR-0215). A tool step asks through a [Tool question](../tool/GLOSSARY.md) instead (ADR-0308).
 _Avoid_: confirmation, sign-off
 
 **Choose step**:
@@ -99,7 +99,7 @@ A step that runs a script of the folder its flow comes from instead of calling a
 _Avoid_: command step, shell step, script task
 
 **Tool step**:
-A step that runs a [Tool](../tool/GLOSSARY.md) of the repo or of the user, with no session of its own, and whose step outputs are those the tool's header declares, or all it prints when it declares none. It runs the file the worktree holds when it starts, not a frozen copy (ADR-0298).
+A step that runs a [Tool](../tool/GLOSSARY.md) of the repo or of the user, with no session of its own, and whose step outputs are those the tool's header declares, or all it prints when it declares none. It runs the file the worktree holds when it starts, not a frozen copy (ADR-0308).
 _Avoid_: action step, plugin step
 
 **Given values**:
@@ -107,7 +107,7 @@ What the `with:` of a tool step hands its tool: a value for each tool input by i
 _Avoid_: tool args, payload
 
 **Launch tools**:
-The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0298). While the question about a **Tool trust** is open, those of the branch that differ from the base ref too (ADR-0306).
+The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0308). While the question about a **Tool trust** is open, those of the branch that differ from the base ref too (ADR-0306).
 _Avoid_: branch tools, required tools, new tools
 
 **Tool trust**:
@@ -295,11 +295,11 @@ Where a flow run, or one of its step runs, stands in its life: at work, waiting 
 _Avoid_: run state, run phase, progress
 
 **Suspended**:
-The run status of a flow run, and of its step run, stopped on an ask step, on a step awaiting its approval (ADR-0215), or on a choose step waiting for a person to keep a variant (ADR-0217). A tool step reads so while its [Tool question](../tool/GLOSSARY.md) is open, without being stored so (ADR-0298).
+The run status of a flow run, and of its step run, stopped on an ask step, on a step awaiting its approval (ADR-0215), or on a choose step waiting for a person to keep a variant (ADR-0217). A tool step reads so while its [Tool question](../tool/GLOSSARY.md) is open, without being stored so (ADR-0308).
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off or archived (ADR-0247, ADR-0271, ADR-0284); such a run is not over, and waits until the user continues, reruns or skips the step, while a step that never began in a run that kept a variant starts at the next launch instead (ADR-0271, ADR-0298). The page words it "was stopped".
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off or archived (ADR-0247, ADR-0271, ADR-0284); such a run is not over, and waits until the user continues, reruns or skips the step, while a step that never began in a run that kept a variant starts at the next launch instead (ADR-0271, ADR-0308). The page words it "was stopped".
 _Avoid_: crashed, stale, orphaned
 
 **Put away**:
@@ -447,7 +447,7 @@ A project flow of the base ref whose file is gone from the repo's working tree, 
 _Avoid_: removed flow, missing flow
 
 **Brought script**:
-A project script a launch writes into the task's worktree, which lacks it or holds an older version the task did not change (ADR-0251). The files of a project tool are brought the same way, with their text, for a flow started from its local copy (ADR-0298).
+A project script a launch writes into the task's worktree, which lacks it or holds an older version the task did not change (ADR-0251). The files of a project tool are brought the same way, with their text, for a flow started from its local copy (ADR-0308).
 _Avoid_: copied script, injected script
 
 **New flow**:

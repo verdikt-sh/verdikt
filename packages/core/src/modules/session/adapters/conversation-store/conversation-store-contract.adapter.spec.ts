@@ -2,6 +2,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -38,11 +39,18 @@ interface Store {
   remove: (path: string) => Promise<void>;
   read: (path: string) => Promise<string | null>;
   modifiedAt: (path: string) => Promise<number | null>;
+  namesIn: (folder: string) => Promise<string[]>;
   forget: (sessionId: string) => Promise<void>;
   close: () => Promise<void>;
 }
 
 type OpenStore = (limits?: Partial<ConversationStoreLimits>) => Promise<Store>;
+
+function pause(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+}
 
 async function realStore(
   limits: Partial<ConversationStoreLimits> = {},
@@ -83,6 +91,7 @@ async function realStore(
         return null;
       }
     },
+    namesIn: (path) => readdir(path),
     forget: (sessionId) => rm(join(root, sessionId), { recursive: true }),
     close: () => rm(folder, { recursive: true, force: true }),
   };
@@ -112,6 +121,7 @@ function memoryStore(
     },
     read: (path) => Promise.resolve(port.read(path)),
     modifiedAt: (path) => Promise.resolve(port.modifiedAt(path)),
+    namesIn: (path) => Promise.resolve(port.namesIn(path)),
     forget: (sessionId) => {
       port.forget(sessionId);
       return Promise.resolve();
@@ -138,6 +148,18 @@ describe.each<[string, OpenStore]>([
       file: join(folder, `${CONVERSATION}.jsonl`),
     };
     toolResult = join(folder, CONVERSATION, "tool-results", "call-1.txt");
+  }
+
+  function elsewhere(): ConversationPlace {
+    return {
+      conversationId: CONVERSATION,
+      file: join(
+        dirname(store.projects),
+        "other-account",
+        "-work-repo",
+        `${CONVERSATION}.jsonl`,
+      ),
+    };
   }
 
   async function seed(conversation = '{"type":"user"}\n'): Promise<void> {
@@ -308,5 +330,87 @@ describe.each<[string, OpenStore]>([
     await lose();
 
     await expect(store.port.putBack(SESSION, place)).resolves.toBe("no-copy");
+  });
+
+  describe("carried to another account", () => {
+    const SHORTER = '{"type":"user"}\n';
+    const LONGER = '{"type":"user"}\n{"type":"assistant"}\n';
+
+    it("copies the conversation and what is beside it, and leaves the source as it was", async () => {
+      await openWith();
+      await seed();
+      const to = elsewhere();
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBe('{"type":"user"}\n');
+      await expect(
+        store.read(
+          join(dirname(to.file), CONVERSATION, "tool-results", "call-1.txt"),
+        ),
+      ).resolves.toBe("a tool result");
+      await expect(store.read(place.file)).resolves.toBe('{"type":"user"}\n');
+    });
+
+    it("goes on from the fuller copy when one holds all of the other", async () => {
+      await openWith();
+      const to = elsewhere();
+      await seed(LONGER);
+      await store.write(to.file, SHORTER);
+
+      await store.port.carry(place, to);
+      await expect(store.read(to.file)).resolves.toBe(LONGER);
+
+      await store.write(place.file, SHORTER);
+      await store.port.carry(place, to);
+      await expect(store.read(to.file)).resolves.toBe(LONGER);
+      await expect(store.namesIn(dirname(to.file))).resolves.toHaveLength(2);
+    });
+
+    it("goes on from the last continued when both went on, and sets the other one aside", async () => {
+      await openWith();
+      const to = elsewhere();
+      const there = `${SHORTER}{"type":"assistant","text":"a long reply there"}\n`;
+      const here = `${SHORTER}{"type":"assistant"}\n`;
+      await store.write(to.file, there);
+      await pause();
+      await seed(here);
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBe(here);
+      await expect(store.read(place.file)).resolves.toBe(here);
+      const names = await store.namesIn(dirname(to.file));
+      const aside = names.filter((name) => name.includes(".aside-"));
+      expect(aside).toHaveLength(1);
+      expect(aside[0]).not.toMatch(/\.jsonl$/u);
+      await expect(
+        store.read(join(dirname(to.file), aside[0] ?? "")),
+      ).resolves.toBe(there);
+    });
+
+    it("keeps the copy there when it was the last continued, and leaves both", async () => {
+      await openWith();
+      const to = elsewhere();
+      const there = `${SHORTER}{"type":"assistant"}\n`;
+      const here = `${SHORTER}{"type":"assistant","text":"a long reply here"}\n`;
+      await seed(here);
+      await pause();
+      await store.write(to.file, there);
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBe(there);
+      await expect(store.read(place.file)).resolves.toBe(here);
+    });
+
+    it("carries nothing when the conversation is not there", async () => {
+      await openWith();
+      const to = elsewhere();
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBeNull();
+    });
   });
 });

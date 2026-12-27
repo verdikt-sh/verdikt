@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
+import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -109,7 +110,7 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreClaudeCodeModule, CoreCodexModule],
+  imports: [CoreAgentAccountModule, CoreClaudeCodeModule, CoreCodexModule],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },

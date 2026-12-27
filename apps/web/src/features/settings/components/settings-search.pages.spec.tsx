@@ -27,7 +27,11 @@ import type { SettingsSection } from "~/lib/settings-section";
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
+  const { overviewOf } = await import("~/__tests__/agent-accounts");
   return fakeHost({
+    agentAccount: {
+      overview: () => Promise.resolve({ overview: overviewOf(), next: 1 }),
+    },
     preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
     script: {
@@ -69,6 +73,7 @@ const EVERYTHING = searchableSettings({
   platform: "darwin",
   organization: "Northwind",
   inOrganisation: true,
+  severalAccounts: true,
 });
 
 const ROWS = EVERYTHING.filter(({ id }) => !id.startsWith("page-"));

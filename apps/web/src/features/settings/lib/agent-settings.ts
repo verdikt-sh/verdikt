@@ -1,6 +1,7 @@
 import type { SessionAdditionKind } from "@repo/sdk/session";
 
 import { type Setting, settingsOf } from "~/features/settings/lib/setting";
+import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
 export const AGENT_SETTINGS = settingsOf("agents", {
   "default-effort": {
@@ -8,9 +9,20 @@ export const AGENT_SETTINGS = settingsOf("agents", {
     words: "thinking model claude low medium high max",
   },
   "claude-code": { title: "Claude Code", words: "version path cli install" },
+  "claude-accounts": {
+    title: "Claude accounts",
+    words: "sign in log in email plan terminal add remove",
+  },
   "every-session": {
     title: "Every session",
     words: "instructions system prompt text",
+  },
+});
+
+export const SPACE_ACCOUNT_SETTINGS = settingsOf("agents", {
+  [SPACE_ACCOUNTS_ID]: {
+    title: "Account of each space",
+    words: "claude personal organization sign in",
   },
 });
 

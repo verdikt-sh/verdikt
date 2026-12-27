@@ -757,7 +757,7 @@ describe.each([
     const pushed = clone.push({ ".verdikt/flows/ship.yaml": "steps: []\n" });
 
     await expect(
-      world.port.fetch({ git: world.git, root: clone.root }),
+      world.port.fetch({ git: world.git, root: clone.root, remote: "origin" }),
     ).resolves.toBe(true);
 
     const base = await world.port.baseRef({ git: world.git, root: clone.root });
@@ -772,6 +772,15 @@ describe.each([
         maxBytes: 1024,
       }),
     ).resolves.toMatchObject([{ path: "ship.yaml", text: "steps: []\n" }]);
+  });
+
+  it("fetches nothing from a remote the repository does not have", async () => {
+    world = await create();
+    const { root } = await world.cloned();
+
+    await expect(
+      world.port.fetch({ git: world.git, root, remote: "upstream" }),
+    ).resolves.toBe(false);
   });
 
   it("lists the local branches", async () => {

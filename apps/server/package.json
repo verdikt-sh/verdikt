@@ -38,6 +38,7 @@
     "@repo/db": "workspace:*",
     "@repo/logging": "workspace:*",
     "@repo/server-contract": "workspace:*",
+    "aws4fetch": "^1.0.20",
     "better-auth": "catalog:",
     "express": "^5.1.0",
     "google-auth-library": "^11.3.4",

@@ -15,6 +15,7 @@ import { implement } from "@orpc/server";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ExceptionBase } from "@repo/core/libs/exceptions/exception.base";
 import { EXCEPTION_CODES as CORE_EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -107,6 +108,7 @@ function contextOf(app: INestApplicationContext): HostContext {
     flows: app.get(FlowService),
     tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
+    agentAccounts: app.get(AgentAccountService),
   };
 }
 
