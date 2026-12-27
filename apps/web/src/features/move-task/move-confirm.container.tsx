@@ -1,5 +1,7 @@
 import type { ServerConnection } from "@repo/sdk";
+import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 import { useNavigate } from "@tanstack/react-router";
+import { CircleUser } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
 import { useAgentAccounts } from "~/api/agent-account.queries";
@@ -10,7 +12,7 @@ import {
   useMoveTaskToPersonal,
 } from "~/api/task.mutations";
 import { useMembersCommented } from "~/api/task.queries";
-import { accountPointOf } from "~/features/move-task/lib/account-point";
+import type { DialogPoint } from "~/components/dialog-points";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import {
@@ -19,7 +21,13 @@ import {
   useMoveRequestActions,
 } from "~/hooks/use-move-request";
 import { noticeSessionEnded } from "~/hooks/use-server-check";
-import { PERSONAL_NAME } from "~/lib/agent-accounts";
+import {
+  accountName,
+  accountOfSpace,
+  hasSeveralAccounts,
+  PERSONAL_NAME,
+} from "~/lib/agent-accounts";
+import type { Space } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
 import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
@@ -98,6 +106,28 @@ export function MoveConfirmContainer() {
       }}
     />
   );
+}
+
+function accountPointOf(
+  overview: AgentAccountOverview | null,
+  { from, to, name }: { from: Space; to: Space; name: string },
+): DialogPoint | null {
+  if (!hasSeveralAccounts(overview)) {
+    return null;
+  }
+  const next = accountOfSpace(overview, to);
+  if (next === null) {
+    return {
+      icon: CircleUser,
+      text: `At the next start, Verdikt asks which account ${name} uses. The conversations come along.`,
+    };
+  }
+  return next.id === accountOfSpace(overview, from)?.id
+    ? null
+    : {
+        icon: CircleUser,
+        text: `From their next start, its sessions use ${accountName(next)}, the account of ${name}. Their conversations come along.`,
+      };
 }
 
 function useAskedConnection(
