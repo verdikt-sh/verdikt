@@ -84,6 +84,7 @@ vi.mock("~/lib/host", async () => {
     openIn: { list: never, openTask: never },
     claudeCode: { find: never },
     repo: { list: never },
+    tool: { groups: () => new Promise(() => undefined) },
     flow: {
       list: never,
       taskRuns: never,

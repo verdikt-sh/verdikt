@@ -1,4 +1,12 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -7,7 +15,10 @@ import type {
   FileWatch,
   FileWatchSignal,
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/file-watcher.port";
-import { ParcelFileWatcherAdapter } from "@repo/core/modules/file-watcher/adapters/file-watcher/parcel-file-watcher.adapter";
+import {
+  FOLDER_CHECK_MS,
+  ParcelFileWatcherAdapter,
+} from "@repo/core/modules/file-watcher/adapters/file-watcher/parcel-file-watcher.adapter";
 import {
   type ParcelCallback,
   type ParcelSubscription,
@@ -255,5 +266,106 @@ describe("ParcelFileWatcherAdapter", () => {
     await watch.stop();
 
     expect(client.unsubscribedAt).toBeGreaterThanOrEqual(started + 950);
+  });
+});
+
+describe("ParcelFileWatcherAdapter, with a link on the way to the folder", () => {
+  const SIGNAL_TIMEOUT = { timeout: FOLDER_CHECK_MS + 4000, interval: 20 };
+  let home: string;
+  let signals: FileWatchSignal[];
+  let names: string[];
+  let watch: FileWatch | null;
+
+  beforeEach(async () => {
+    home = await realpath(await mkdtemp(join(tmpdir(), "verdikt-parcel-")));
+    signals = [];
+    names = [];
+    watch = null;
+  });
+
+  afterEach(async () => {
+    await watch?.stop();
+    await rm(home, { recursive: true, force: true });
+  });
+
+  async function watchTools(): Promise<void> {
+    const adapter = new ParcelFileWatcherAdapter(new FakeLoggerAdapter());
+    watch = await adapter.watch({
+      folder: join(home, ".verdikt", "tools"),
+      depth: Number.POSITIVE_INFINITY,
+      keep: (name) => {
+        names.push(name);
+        return name.endsWith(".sh");
+      },
+      onSignal: (signal) => {
+        signals.push(signal);
+      },
+    });
+    expect(watch).not.toBeNull();
+  }
+
+  it("signals a change under a linked parent folder, by the same name as without the link", async () => {
+    const real = join(home, "dotfiles", "verdikt", "tools");
+    await mkdir(join(real, "videos"), { recursive: true });
+    await symlink(join(home, "dotfiles", "verdikt"), join(home, ".verdikt"));
+    await watchTools();
+
+    await writeFile(join(real, "videos", "cut.sh"), "echo\n");
+
+    await vi.waitFor(() => {
+      expect(signals).toContain("changed");
+    }, SIGNAL_TIMEOUT);
+    expect(names).toContain("videos/cut.sh");
+    expect(signals).not.toContain("lost");
+  });
+
+  it("signals a change in a folder that is a link, written through the link", async () => {
+    await mkdir(join(home, "shared"));
+    await mkdir(join(home, ".verdikt"));
+    await symlink(join(home, "shared"), join(home, ".verdikt", "tools"));
+    await watchTools();
+
+    await writeFile(join(home, ".verdikt", "tools", "cut.sh"), "echo\n");
+
+    await vi.waitFor(() => {
+      expect(signals).toContain("changed");
+    }, SIGNAL_TIMEOUT);
+    expect(names).toContain("cut.sh");
+  });
+
+  it("signals the folder lost once its link leads somewhere else, so that it is watched anew", async () => {
+    await mkdir(join(home, "one", "tools"), { recursive: true });
+    await mkdir(join(home, "two", "tools"), { recursive: true });
+    await symlink(join(home, "one"), join(home, ".verdikt"));
+    await watchTools();
+
+    await symlink(join(home, "two"), join(home, "next"));
+    await rename(join(home, "next"), join(home, ".verdikt"));
+
+    await vi.waitFor(() => {
+      expect(signals).toContain("lost");
+    }, SIGNAL_TIMEOUT);
+  });
+
+  it("signals the folder lost once it moved and a link took the place of its parent", async () => {
+    await mkdir(join(home, ".verdikt", "tools"), { recursive: true });
+    await watchTools();
+
+    await rename(join(home, ".verdikt"), join(home, "dotfiles"));
+    await symlink(join(home, "dotfiles"), join(home, ".verdikt"));
+
+    await vi.waitFor(() => {
+      expect(signals).toContain("lost");
+    }, SIGNAL_TIMEOUT);
+  });
+
+  it("signals nothing while the folder stays where it is", async () => {
+    await mkdir(join(home, "one", "tools"), { recursive: true });
+    await symlink(join(home, "one"), join(home, ".verdikt"));
+    await watchTools();
+
+    await delay(FOLDER_CHECK_MS * 2 + 200);
+
+    expect(signals).toEqual([]);
   });
 });

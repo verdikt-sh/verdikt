@@ -40,7 +40,7 @@ export function useDefaultEditorName(): string | undefined {
     : describeMenu(items).defaultEditorName;
 }
 
-function fileManagerName(): string {
+export function fileManagerName(): string {
   return hostPlatform === "darwin" ? "Finder" : "Files";
 }
 

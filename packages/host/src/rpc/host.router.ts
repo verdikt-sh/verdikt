@@ -9,6 +9,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import type { ToolService } from "@repo/core/modules/tool/tool.service";
 import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
@@ -135,6 +136,7 @@ import { taskMoveRouter } from "@repo/host/rpc/task-move.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
+import { toolRouter } from "@repo/host/rpc/tool.router";
 import { variantRouter } from "@repo/host/rpc/variant.router";
 import { hostContract } from "@repo/sdk";
 
@@ -149,6 +151,7 @@ export type HostContext = {
   insights: InsightsService;
   team: TeamService;
   flows: FlowService;
+  tools: ToolService;
   problemReports: ProblemReportService;
 };
 
@@ -380,6 +383,7 @@ export const hostRouter = os.router({
   script: scriptRouter,
   document: documentRouter,
   skill: skillRouter,
+  tool: toolRouter,
   comment: {
     author: os.comment.author.handler(async ({ context }) =>
       toCommentAuthor(

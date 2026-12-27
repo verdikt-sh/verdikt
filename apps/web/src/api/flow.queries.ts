@@ -23,7 +23,6 @@ import { exceptionCodeOf } from "@repo/sdk/exception-codes";
 import {
   keepPreviousData,
   type QueryClient,
-  type QueryKey,
   useQueries,
   useQuery,
   useQueryClient,
@@ -50,6 +49,7 @@ import {
   taskRunsQuery,
   workflowPhasesQuery,
 } from "~/lib/host-queries";
+import { rereadEvenIfPreloading } from "~/lib/reread";
 import {
   AT_DEFAULT,
   type FlowReadOptions,
@@ -409,14 +409,6 @@ export function useFlowRunFeed(): void {
       stop.abort();
     };
   }, [connection, queryClient]);
-}
-
-async function rereadEvenIfPreloading(
-  queryClient: QueryClient,
-  queryKey: QueryKey,
-): Promise<void> {
-  await queryClient.cancelQueries({ queryKey, type: "inactive" });
-  await queryClient.invalidateQueries({ queryKey });
 }
 
 function rereadCatalog(queryClient: QueryClient): void {

@@ -2,6 +2,7 @@ import {
   GitMissingException,
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
+import { FakeGitHistoryAdapter } from "@repo/core/modules/git/adapters/git-history/fake-git-history.adapter";
 import { FakeGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/fake-git-switch.adapter";
 import {
   FAKE_GIT,
@@ -38,6 +39,7 @@ describe("GitService", () => {
       port,
       shellWith("/fake/empty:/fake/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
     const add = vi.spyOn(port, "addWorktree");
 
@@ -69,6 +71,7 @@ describe("GitService", () => {
       port,
       shellWith("/fake/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
     const path = "/fake/worktrees/fix";
     await service.addWorktree({
@@ -122,6 +125,7 @@ describe("GitService", () => {
       port,
       shellWith("/fake/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
     const versions = vi.spyOn(port, "version");
 
@@ -136,6 +140,7 @@ describe("GitService", () => {
       port,
       shellWith("/nowhere"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
@@ -152,6 +157,7 @@ describe("GitService", () => {
       port,
       shellWith("/usr/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
@@ -164,6 +170,7 @@ describe("GitService", () => {
       port,
       shellWith("/usr/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
 
     await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
@@ -175,6 +182,7 @@ describe("GitService", () => {
       port,
       shellWith("/fake/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
 
     await expect(service.branches(ROOT)).resolves.toEqual(["main"]);
@@ -186,6 +194,7 @@ describe("GitService", () => {
       port,
       shellWith("/fake/bin"),
       new FakeGitSwitchAdapter(port),
+      new FakeGitHistoryAdapter(),
     );
 
     await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
@@ -199,6 +208,7 @@ describe("GitService", () => {
         port,
         shellWith("/fake/bin"),
         new FakeGitSwitchAdapter(port),
+        new FakeGitHistoryAdapter(),
       );
 
       await expect(service.branches(ROOT)).rejects.toThrow(GitMissingException);
@@ -213,6 +223,7 @@ describe("GitService", () => {
         port,
         shellWith("/fake/bin"),
         new FakeGitSwitchAdapter(port),
+        new FakeGitHistoryAdapter(),
       );
 
       await expect(service.branches(ROOT)).rejects.toThrow(GitTooOldException);
@@ -227,6 +238,7 @@ describe("GitService", () => {
         port,
         shellWith("/fake/bin"),
         new FakeGitSwitchAdapter(port),
+        new FakeGitHistoryAdapter(),
       );
 
       await expect(service.branches(ROOT)).resolves.toEqual(["main"]);

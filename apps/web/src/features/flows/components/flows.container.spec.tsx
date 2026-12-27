@@ -400,7 +400,16 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
     /^\/soloStep 1 calls \/deploy, a skill this repo does not have\.deploy$/u,
   );
   expect(screen.getByRole("banner")).toHaveTextContent(
-    "Flows2Add repositoryNew flow",
+    "FlowsAdd repositoryNew flow",
+  );
+  const tabs = screen.getByRole("tablist", { name: "Flows and tools" });
+  expect(within(tabs).getByRole("tab", { name: "Flows 2" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(within(tabs).getByRole("tab", { name: "Tools" })).toHaveAttribute(
+    "href",
+    "/flows/tools",
   );
 });
 

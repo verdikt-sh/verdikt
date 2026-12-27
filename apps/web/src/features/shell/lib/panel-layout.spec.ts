@@ -214,6 +214,9 @@ it("reads the right panel's mode from the task, its tabs and the screen", () => 
   expect(rightPanelMode({ taskId: "one", tabs: 0, list: false })).toBe("none");
   expect(rightPanelMode({ taskId: null, tabs: 2, list: false })).toBe("none");
   expect(rightPanelMode({ taskId: null, tabs: 2, list: true })).toBe("list");
+  expect(
+    rightPanelMode({ taskId: null, tabs: 0, list: false, script: true }),
+  ).toBe("script");
 });
 
 it("turns pixel widths into the group's percentages and back", () => {

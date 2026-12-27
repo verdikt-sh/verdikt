@@ -1,3 +1,4 @@
+import { DURATION_WORDS } from "@repo/core/libs/text/written-duration";
 import {
   foreachPicked,
   foreachSchema,
@@ -28,7 +29,7 @@ import {
 import { z } from "zod";
 
 export const RUN_KEY = "run";
-const TIMEOUT_PROBLEM = "a timeout is 90s, 10m or 2h, from 1s to 24h";
+const TIMEOUT_PROBLEM = `a timeout is ${DURATION_WORDS}`;
 const runStepSchema = z.strictObject({
   id: stepIdSchema.nullable().default(null),
   run: z

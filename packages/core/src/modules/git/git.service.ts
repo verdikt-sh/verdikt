@@ -4,6 +4,12 @@ import {
   GitTooOldException,
 } from "@repo/core/libs/exceptions/exception";
 import {
+  GIT_HISTORY_PORT,
+  type GitFileCommit,
+  type GitFileHistoryInput,
+  type GitHistoryPort,
+} from "@repo/core/modules/git/adapters/git-history/git-history.port";
+import {
   GIT_SWITCH_PORT,
   type GitCheckoutInput,
   type GitCheckpoint,
@@ -59,6 +65,7 @@ import {
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export type {
+  GitFileCommit,
   GitBaseRef,
   GitBranchPlace,
   GitBranchRef,
@@ -78,6 +85,7 @@ export type {
   GitWorktreeEntry,
   UncommittedFile,
 };
+export type GitCommittedFileInput = Omit<GitFileHistoryInput, "git">;
 export type GitCommitFilesInput = Omit<GitTreeFilesInput, "git">;
 export type GitCommitFileInput = Omit<GitTreeFileInput, "git">;
 export type GitFilePathsInput = Omit<GitPathsInput, "git">;
@@ -136,6 +144,7 @@ export class GitService {
     @Inject(GIT_PORT) private readonly port: GitPort,
     private readonly shellEnvironment: ShellEnvironmentService,
     @Inject(GIT_SWITCH_PORT) private readonly switches: GitSwitchPort,
+    @Inject(GIT_HISTORY_PORT) private readonly history: GitHistoryPort,
   ) {}
 
   public async findRepository(folder: string): Promise<GitRepository | null> {
@@ -308,6 +317,12 @@ export class GitService {
     input: GitFilesChangedInput,
   ): Promise<Set<string> | null> {
     return this.port.changedFiles({ ...input, git: await this.probe() });
+  }
+
+  public async lastCommitOf(
+    input: GitCommittedFileInput,
+  ): Promise<GitFileCommit | null> {
+    return this.history.lastCommitOf({ ...input, git: await this.probe() });
   }
 
   public async treeFile(

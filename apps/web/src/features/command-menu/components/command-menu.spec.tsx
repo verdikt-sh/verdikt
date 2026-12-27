@@ -105,6 +105,7 @@ vi.mock("~/lib/host", async () => {
       pickUp: () => new Promise(() => undefined),
       putDown: () => new Promise(() => undefined),
     },
+    tool: { groups: () => new Promise(() => undefined) },
     flow: {
       list: () => new Promise(() => undefined),
       taskRuns: () => host.taskRuns(),
@@ -451,7 +452,13 @@ it("offers Archived, Flows and Settings under Go to before anything is typed, th
     "Go to a task, a session, a document, or run a command…",
   );
   expect(screen.getByRole("group", { name: "Go to" })).toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
+  expect(rows()).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Tools",
+    "New task",
+  ]);
   expect(selected()).toBe("Archived");
   expect(screen.getByText("Navigate")).toBeInTheDocument();
   expect(screen.getByText("Close")).toBeInTheDocument();
@@ -549,7 +556,12 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Rate limit optionsRate limiting on the public API",
     "Rate limiting on the public APIplatform",
   ]);
-  expect(groupRows("Go to")).toEqual(["Archived", "Settings", "Flows"]);
+  expect(groupRows("Go to")).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Tools",
+  ]);
 });
 
 it("leaves Recent out before any visit", async () => {
@@ -558,7 +570,13 @@ it("leaves Recent out before any visit", async () => {
   expect(
     screen.queryByRole("group", { name: "Recent" }),
   ).not.toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
+  expect(rows()).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Tools",
+    "New task",
+  ]);
 });
 
 it("searches tasks then sessions, five and four at most, the found letters in bold", async () => {

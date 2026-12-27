@@ -24,6 +24,7 @@ import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
 export type { ActivityFlow, TaskActivity } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
+import { toolContract } from "./tool.contract.js";
 import { variantContract } from "./variant.contract.js";
 
 export const hostContract = {
@@ -53,6 +54,7 @@ export const hostContract = {
   problemReport: problemReportContract,
   variant: variantContract,
   checkpoint: checkpointContract,
+  tool: toolContract,
 };
 
 export type HostContract = typeof hostContract;
@@ -435,6 +437,7 @@ export type * from "./insights.contract.js";
 export type * from "./mcp-server.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
+export type * from "./tool.contract.js";
 
 export {
   activityFlowSchema,

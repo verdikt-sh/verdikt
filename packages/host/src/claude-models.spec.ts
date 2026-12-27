@@ -21,6 +21,7 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -159,6 +160,7 @@ async function startHost(): Promise<Host> {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
   });
   channel.port1.start();

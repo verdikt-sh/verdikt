@@ -37,6 +37,7 @@ type ShellContainerProps = {
   title?: string | undefined;
   rightPanel: React.ReactNode;
   list: boolean;
+  script?: boolean;
 };
 
 const HIT_TARGET = { coarse: 20, fine: 8 };
@@ -52,6 +53,7 @@ export function ShellContainer({
   title,
   rightPanel,
   list,
+  script = false,
 }: ShellContainerProps) {
   const actions = usePanelsActions();
   const fullScreen = useFullScreen();
@@ -71,13 +73,13 @@ export function ShellContainer({
       fullPage: isFullPage({ taskId, search }),
     }),
   });
-  const mode = rightPanelMode({ taskId, tabs: panel.tabs, list });
+  const mode = rightPanelMode({ taskId, tabs: panel.tabs, list, script });
   const layout = usePanelLayout({
     mode,
     width: panel.width,
     fullPage: panel.fullPage,
   });
-  const reading = mode === "reading";
+  const reading = mode === "reading" || mode === "script";
   const rightHidden = mode !== "none" && layout.folded.right;
   const { fullPage } = panel;
 

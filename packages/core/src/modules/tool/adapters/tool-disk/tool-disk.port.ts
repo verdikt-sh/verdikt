@@ -1,0 +1,39 @@
+import type { ToolFileContent } from "@repo/core/modules/tool/domain/tool/tool.types";
+
+export const TOOL_DISK_PORT = Symbol("TOOL_DISK_PORT");
+
+export interface ToolFolderInput {
+  folder: string;
+  keep: (path: string) => boolean;
+}
+
+export interface ToolFileEntry {
+  path: string;
+  version: string;
+  modifiedAt: Date;
+  isOutside: boolean;
+}
+
+export interface ToolFileAsk {
+  path: string;
+  as: "script" | "maybe-script" | "helper";
+}
+
+export interface ToolFilesInput {
+  folder: string;
+  files: readonly ToolFileAsk[];
+}
+
+export interface ToolFileInput {
+  folder: string;
+  path: string;
+}
+
+export type ToolRemoval = "removed" | "linked" | "failed";
+
+export interface ToolDiskPort {
+  home(): string;
+  scan(input: ToolFolderInput): Promise<ToolFileEntry[]>;
+  read(input: ToolFilesInput): Promise<Map<string, ToolFileContent>>;
+  remove(input: ToolFileInput): Promise<ToolRemoval>;
+}

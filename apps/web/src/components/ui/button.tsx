@@ -100,6 +100,8 @@ const buttonVariants = cva(
           "h-9 w-full justify-start gap-2.5 px-2 text-left font-normal",
         "file-band":
           "h-7 w-full justify-start gap-2 rounded-none px-4 text-left font-normal transition-colors duration-75",
+        "folder-row":
+          "size-full justify-start gap-2 rounded-none border-0 px-4 text-left font-normal",
         "edge-handle": "h-16 w-3 text-sm",
         grip: "h-7 w-5 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
         inline: "h-auto rounded-sm p-0 font-normal",
@@ -129,6 +131,7 @@ const TEXT_ROLES: Partial<Record<ButtonSize, string>> = {
   "prompt-choice": "text-row",
   "file-row": "text-item",
   "file-band": "text-item",
+  "folder-row": "text-item",
   chip: "text-tag",
   note: "text-label",
 };

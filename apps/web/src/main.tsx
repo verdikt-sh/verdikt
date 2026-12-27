@@ -66,6 +66,7 @@ declare module "@tanstack/react-router" {
     title?: string;
     rightPanel?: boolean;
     memberTask?: boolean;
+    toolScript?: boolean;
   }
 }
 

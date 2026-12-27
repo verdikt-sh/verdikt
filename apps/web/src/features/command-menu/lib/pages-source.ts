@@ -1,5 +1,11 @@
 import type { ShortcutId } from "@repo/sdk/electron-bridge";
-import { Archive, type LucideIcon, Settings, Workflow } from "lucide-react";
+import {
+  Archive,
+  FileTerminal,
+  type LucideIcon,
+  Settings,
+  Workflow,
+} from "lucide-react";
 
 import {
   fixedSource,
@@ -19,7 +25,12 @@ type PageRow = {
   title: string;
   context: string | null;
   icon: LucideIcon;
-  to: "/archived" | "/flows" | "/settings" | `/settings/${SettingsSection}`;
+  to:
+    | "/archived"
+    | "/flows"
+    | "/flows/tools"
+    | "/settings"
+    | `/settings/${SettingsSection}`;
   shortcut: ShortcutId | null;
 };
 
@@ -41,6 +52,15 @@ const FLOWS_PAGE: PageRow = {
   shortcut: null,
 };
 
+const TOOLS_PAGE: PageRow = {
+  id: "page:tools",
+  title: "Tools",
+  context: null,
+  icon: FileTerminal,
+  to: "/flows/tools",
+  shortcut: null,
+};
+
 const SETTINGS_PAGE: PageRow = {
   id: "page:settings",
   title: "Settings",
@@ -54,6 +74,7 @@ const RESTING_PAGES: readonly PageRow[] = [
   ARCHIVED_PAGE,
   SETTINGS_PAGE,
   FLOWS_PAGE,
+  TOOLS_PAGE,
 ];
 
 const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({

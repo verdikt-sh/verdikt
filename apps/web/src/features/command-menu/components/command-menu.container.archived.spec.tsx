@@ -74,6 +74,7 @@ vi.mock("~/lib/host", async (importOriginal) => {
         pickUp: () => new Promise(() => undefined),
         putDown: () => new Promise(() => undefined),
       },
+      tool: { groups: () => new Promise(() => undefined) },
       flow: {
         list: () => new Promise(() => undefined),
         taskRuns: () => new Promise(() => undefined),
