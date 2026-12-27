@@ -124,6 +124,7 @@
         "VERDIKT_WEB_URL",
         "VERDIKT_USER_DATA_DIR",
         "VERDIKT_TEST_REAL_AGENT",
+        "VERDIKT_MACHINE_QUEUE",
         "E2E_PORT"
       ]
     },
@@ -135,6 +136,7 @@
         "VERDIKT_WEB_URL",
         "VERDIKT_USER_DATA_DIR",
         "VERDIKT_TEST_REAL_AGENT",
+        "VERDIKT_MACHINE_QUEUE",
         "E2E_PORT"
       ]
     },
@@ -146,6 +148,7 @@
         "VERDIKT_WEB_URL",
         "VERDIKT_USER_DATA_DIR",
         "VERDIKT_TEST_REAL_AGENT",
+        "VERDIKT_MACHINE_QUEUE",
         "VERDIKT_E2E_POSTGRES_URL",
         "E2E_PORT",
         "DOCKER_HOST",
@@ -160,6 +163,7 @@
         "VERDIKT_WEB_URL",
         "VERDIKT_USER_DATA_DIR",
         "VERDIKT_TEST_REAL_AGENT",
+        "VERDIKT_MACHINE_QUEUE",
         "VERDIKT_E2E_POSTGRES_URL",
         "E2E_PORT",
         "DOCKER_HOST",
