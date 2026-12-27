@@ -91,6 +91,7 @@ describe("server", () => {
         "task-activity",
         "conversation-deletion",
         "labels",
+        "costs",
         "conversations",
       ],
     });
@@ -176,6 +177,7 @@ describe("server", () => {
           "task-activity",
           "conversation-deletion",
           "labels",
+          "costs",
           "conversations",
         ],
       });
