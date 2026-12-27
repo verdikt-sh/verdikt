@@ -23,9 +23,14 @@ const SESSION_SCREEN_MAX_CHARS = 256 * 1024;
 
 const CONVERSATION_END_BYTES = 1024 * 1024;
 
+export interface DownloadedConversations {
+  fileOf(sessionId: string): Promise<string | null>;
+}
+
 @Injectable()
 export class SessionScreenService {
   private readonly logger: LoggerPort;
+  private downloads: DownloadedConversations | null = null;
 
   public constructor(
     @Inject(SESSION_SCREEN_REPOSITORY)
@@ -39,6 +44,10 @@ export class SessionScreenService {
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-screen" });
+  }
+
+  public showDownloadsOf(downloads: DownloadedConversations): void {
+    this.downloads = downloads;
   }
 
   public async kept(sessionId: string, screen: string): Promise<void> {
@@ -97,13 +106,12 @@ export class SessionScreenService {
       return null;
     }
     try {
-      const lines = await this.transcript.lastLines({
-        file,
-        maxBytes: CONVERSATION_END_BYTES,
-      });
-      return this.conversations.of(
-        lines.flatMap((line) => messageSaidIn(line) ?? []),
-      );
+      const said = await this.endOf(file);
+      if (said !== null) {
+        return said;
+      }
+      const downloaded = (await this.downloads?.fileOf(sessionId)) ?? null;
+      return downloaded === null ? null : await this.endOf(downloaded);
     } catch (error) {
       this.logger.warn("the conversation of a session could not be shown", {
         sessionId,
@@ -111,5 +119,15 @@ export class SessionScreenService {
       });
       return null;
     }
+  }
+
+  private async endOf(file: string): Promise<string | null> {
+    const lines = await this.transcript.lastLines({
+      file,
+      maxBytes: CONVERSATION_END_BYTES,
+    });
+    return this.conversations.of(
+      lines.flatMap((line) => messageSaidIn(line) ?? []),
+    );
   }
 }

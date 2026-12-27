@@ -67,7 +67,10 @@ import {
   SessionRecordService,
   type SessionRecordView,
 } from "@repo/core/modules/session/services/session-record/session-record.service";
-import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
+import {
+  type DownloadedConversations,
+  SessionScreenService,
+} from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
   type SessionStatusChanges,
@@ -92,6 +95,7 @@ import {
 } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export type {
+  DownloadedConversations,
   SessionExit,
   SessionPlace,
   SessionRecordView,
@@ -266,6 +270,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public conversationsOf(taskId: string): Promise<SessionConversation[]> {
     return this.conversations.conversationsOf(taskId);
+  }
+
+  public showDownloadsOf(downloads: DownloadedConversations): void {
+    this.screens.showDownloadsOf(downloads);
   }
 
   public firstPromptOf(taskId: string): Promise<string | null> {

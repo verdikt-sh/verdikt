@@ -46,6 +46,7 @@ import { ListDevicesQueryHandler } from "@repo/core/modules/server/queries/list-
 import { ListMembersQueryHandler } from "@repo/core/modules/server/queries/list-members/list-members.query-handler";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { AccessLinkService } from "@repo/core/modules/server/services/access-link/access-link.service";
+import { ConversationCopiesService } from "@repo/core/modules/server/services/conversation-copies/conversation-copies.service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import { MemberService } from "@repo/core/modules/server/services/member/member.service";
 import { ServerCallsService } from "@repo/core/modules/server/services/server-calls/server-calls.service";
@@ -124,6 +125,7 @@ export class CoreServerModule {
         ServerFeaturesService,
         ServerConnectionsService,
         ServerCallsService,
+        ConversationCopiesService,
         SessionSecretService,
         SessionAdoptionService,
         GetServerQueryHandler,

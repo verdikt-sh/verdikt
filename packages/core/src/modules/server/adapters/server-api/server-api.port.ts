@@ -1,7 +1,9 @@
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
+  ConversationChunkContent,
   ConversationCopiesDeletion,
+  ConversationCopiesPage,
   DeleteConversationCopiesRefusal,
   DocumentContent,
   DocumentKind,
@@ -11,9 +13,11 @@ import type {
   PutConversationChunkRefusal,
   PutFrictionsRefusal,
   PutDocumentRefusal,
+  ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
   SentFrictions,
+  ServerConversationCopy,
   SetStoragePolicyRefusal,
   SignInRefusal,
   SignOutDeviceRefusal,
@@ -60,7 +64,9 @@ export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
 export type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
+  ConversationChunkContent,
   ConversationCopiesDeletion,
+  ConversationCopiesPage,
   DeleteConversationCopiesRefusal,
   DocumentContent,
   DocumentKind,
@@ -83,9 +89,11 @@ export type {
   PutConversationChunkRefusal,
   PutFrictionsRefusal,
   PutDocumentRefusal,
+  ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   SentConversationChunk,
   SentFrictions,
+  ServerConversationCopy,
   SignInRefusal,
   SignOutDeviceRefusal,
   SetStoragePolicyRefusal,
@@ -241,6 +249,11 @@ export type ConversationChunkUpload = {
   gzip: Uint8Array;
 };
 
+export type ConversationCopiesWindow = {
+  sessionIds: readonly string[];
+  cursor: string | null;
+};
+
 export type LoadHourMachine = z.infer<typeof loadMachineSchema>;
 
 export type LoadHourUpload = {
@@ -319,6 +332,19 @@ export interface ServerSkillUsesPort {
   ): Promise<SkillUsesAnswer>;
 }
 
+export interface ServerConversationCopiesPort {
+  list(
+    session: SessionKey,
+    window: ConversationCopiesWindow,
+  ): Promise<ServerAnswer<ConversationCopiesPage>>;
+  readChunk(
+    session: SessionKey,
+    chunk: { copyId: string; seq: number },
+  ): Promise<
+    ServerAnswer<ConversationChunkContent, ReadConversationChunkRefusal>
+  >;
+}
+
 export interface ServerInsightsPort {
   filters(
     session: SessionKey,
@@ -366,6 +392,7 @@ export interface ServerApiPort {
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;
+  readonly conversationCopies: ServerConversationCopiesPort;
   compatibility(origin: string): Promise<ServerAnswer<ServerCompatibility>>;
   signIn(
     origin: string,

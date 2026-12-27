@@ -9,6 +9,7 @@ import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { validateHostEnvironment } from "@repo/core/modules/config/config.config";
 import { CoreConfigModule } from "@repo/core/modules/config/config.module";
+import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { CoreConversationUploadModule } from "@repo/core/modules/conversation-upload/conversation-upload.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
@@ -149,6 +150,7 @@ export class HostModule {
         CoreSecretStoreModule.forRoot({ cipher }),
         CoreServerModule.forRoot({ scriptFile: testServerFile }),
         CoreSyncModule.forRoot({ scriptFile: testSyncFile ?? null }),
+        CoreConversationDownloadModule,
         CoreConversationUploadModule,
         CorePreferenceModule,
         CoreOpenInModule,

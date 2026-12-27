@@ -35,6 +35,29 @@ export type ConversationCopiesDeletion =
   | "not-asked"
   | DeleteConversationCopiesRefusal;
 
+export type ServerConversationCopy = {
+  id: string;
+  conversationId: string;
+  sessionId: string;
+  chunks: number;
+  bytes: number;
+  complete: boolean;
+  updatedAt: string;
+};
+
+export type ConversationCopiesPage = {
+  copies: readonly ServerConversationCopy[];
+  nextCursor: string | null;
+};
+
+export type ConversationChunkContent = { hash: string; gzip: Uint8Array };
+
+export type ReadConversationChunkRefusal = "copy-gone" | "chunk-gone";
+
+export type ReadConversationChunk =
+  | ConversationChunkContent
+  | ReadConversationChunkRefusal;
+
 export type AppendedSkillUses = { stored: number; unfit: readonly string[] };
 
 export type AppendSkillUsesRefusal = "invalid";

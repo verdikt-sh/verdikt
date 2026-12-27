@@ -1,0 +1,301 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
+import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
+import type { SessionKey } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import {
+  bootUploads,
+  bytesOf,
+  MIB,
+  UPLOAD_FILE,
+  UPLOAD_TASK,
+  type UploadBed,
+  writeUploadScript,
+} from "@repo/core/test-utils/conversation-upload-testing";
+import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
+import { firstSessionIdOf } from "@repo/core/test-utils/task-creation-testing";
+import {
+  CONVERSATION_READING_FEATURE,
+  CONVERSATIONS_FEATURE,
+} from "@repo/server-contract/protocol";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const SESSION = firstSessionIdOf(UPLOAD_TASK);
+const OF = { taskId: UPLOAD_TASK, sessionId: SESSION };
+const BOTH = {
+  features: [CONVERSATIONS_FEATURE, CONVERSATION_READING_FEATURE],
+};
+const SAID = `${JSON.stringify({
+  type: "assistant",
+  message: { content: "Done." },
+})}\n`;
+
+type ReadChunk = UploadBed["api"]["conversationCopies"]["readChunk"];
+type Answer = Awaited<ReturnType<ReadChunk>>;
+
+describe("ConversationDownloadService", () => {
+  let directory: string;
+  let bed: UploadBed;
+  let asked: number[];
+  let changed: Map<number, (answer: Answer) => Answer | Promise<Answer>>;
+
+  async function boot(previous: UploadBed | null = null): Promise<void> {
+    const started = await bootUploads({
+      directory,
+      ...(previous === null
+        ? {}
+        : { api: previous.api, files: previous.files }),
+      imports: [CoreConversationDownloadModule],
+    });
+    bed = started;
+  }
+
+  function watchReads(): void {
+    const copies = bed.api.conversationCopies;
+    const read = copies.readChunk.bind(copies);
+    copies.readChunk = async (session: SessionKey, chunk) => {
+      asked.push(chunk.seq);
+      const answer = await read(session, chunk);
+      return (await changed.get(chunk.seq)?.(answer)) ?? answer;
+    };
+  }
+
+  beforeEach(async () => {
+    asked = [];
+    changed = new Map();
+    directory = await mkdtemp(join(tmpdir(), "verdikt-download-"));
+    await writeUploadScript(directory, BOTH);
+    await boot();
+    watchReads();
+    await bed.connect();
+  });
+
+  afterEach(async () => {
+    await bed.module.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  function service(): ConversationDownloadService {
+    return bed.module.get(ConversationDownloadService);
+  }
+
+  async function sent(bytes: Uint8Array): Promise<void> {
+    const conversationId = await bed.converse({
+      taskId: UPLOAD_TASK,
+      file: UPLOAD_FILE,
+    });
+    bed.files.write(UPLOAD_FILE, bytes);
+    await bed.uploads.handle(
+      new ConversationKeptEvent(
+        UPLOAD_TASK,
+        SESSION,
+        conversationId,
+        UPLOAD_FILE,
+      ),
+    );
+  }
+
+  async function serverSide() {
+    return (await service().availabilityOf(UPLOAD_TASK)).get(SESSION);
+  }
+
+  async function content(): Promise<Uint8Array | null> {
+    const file = await service().fileOf(SESSION);
+    return file === null ? null : new Uint8Array(await readFile(file));
+  }
+
+  async function prune(chunks: number): Promise<void> {
+    const [upload] = await bed.rows();
+    if (upload === undefined) throw new Error("nothing was uploaded");
+    bed.api.conversations.prune(upload.copyId, chunks);
+  }
+
+  it("says the server has a conversation, then brings back every byte of it", async () => {
+    const bytes = bytesOf(5 * MIB + 17);
+    await sent(bytes);
+
+    await expect(service().availabilityOf(UPLOAD_TASK)).resolves.toEqual(
+      new Map([
+        [
+          SESSION,
+          {
+            kind: "available",
+            bytes: bytes.length,
+            updatedAt: expect.any(Date),
+          },
+        ],
+      ]),
+    );
+    await expect(service().downloadedAmong([SESSION])).resolves.toEqual(
+      new Set(),
+    );
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+
+    expect(Buffer.compare((await content()) ?? new Uint8Array(), bytes)).toBe(
+      0,
+    );
+    await expect(service().downloadedAmong([SESSION])).resolves.toEqual(
+      new Set([SESSION]),
+    );
+  });
+
+  it("shows a downloaded conversation as the last screen of a session whose file is gone", async () => {
+    await sent(new Uint8Array(Buffer.from(SAID)));
+    const sessions = bed.module.get(SessionService);
+
+    await expect(sessions.lastScreen(SESSION)).resolves.toBeNull();
+    await service().download(OF);
+
+    await expect(sessions.lastScreen(SESSION)).resolves.toContain("⏺ Done.");
+  });
+
+  it("does not ask again for a conversation it has, and asks for it anew once it has grown", async () => {
+    await sent(bytesOf(2 * MIB));
+    await service().download(OF);
+    asked = [];
+
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+    expect(asked).toEqual([]);
+
+    await sent(bytesOf(2 * MIB + 5));
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+    expect((await content())?.length).toBe(2 * MIB + 5);
+  });
+
+  it("goes on after a cut from the chunks it has, also after the app started again", async () => {
+    const bytes = bytesOf(6 * MIB);
+    await sent(bytes);
+    changed.set(5, () => ({ ok: false, failure: "unreachable" }));
+
+    await expect(service().download(OF)).resolves.toBe("server-away");
+    await expect(content()).resolves.toBeNull();
+
+    asked = [];
+    changed.clear();
+    await bed.module.close();
+    await boot(bed);
+    await bed.server.check(CONNECTED_ORGANISATION_ID);
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+
+    expect(asked).toEqual([5]);
+    expect(Buffer.compare((await content()) ?? new Uint8Array(), bytes)).toBe(
+      0,
+    );
+  });
+
+  it("uses nothing of a conversation with a corrupted chunk, and asks for that chunk again", async () => {
+    await sent(bytesOf(3 * MIB));
+    changed.set(1, (answer) =>
+      answer.ok
+        ? {
+            ok: true,
+            value: { ...answer.value, gzip: answer.value.gzip.slice(0, 40) },
+          }
+        : answer,
+    );
+
+    await expect(service().download(OF)).resolves.toBe("corrupted");
+    await expect(content()).resolves.toBeNull();
+
+    asked = [];
+    changed.clear();
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+    expect(asked).toEqual([1]);
+  });
+
+  it("fetches again a chunk the disk damaged before the conversation was whole", async () => {
+    const bytes = bytesOf(3 * MIB);
+    await sent(bytes);
+    changed.set(2, () => ({ ok: false, failure: "unreachable" }));
+    await service().download(OF);
+    changed.clear();
+    const folder = join(directory, "downloaded-conversations", SESSION);
+    for (const chunks of await readdir(folder)) {
+      for (const name of await readdir(join(folder, chunks))) {
+        if (name.startsWith("0_")) {
+          await writeFile(join(folder, chunks, name), "damaged");
+        }
+      }
+    }
+    asked = [];
+
+    await expect(service().download(OF)).resolves.toBe("downloaded");
+
+    expect(asked).toEqual([2, 0]);
+    expect(Buffer.compare((await content()) ?? new Uint8Array(), bytes)).toBe(
+      0,
+    );
+  });
+
+  it("downloads once for two calls at the same time", async () => {
+    await sent(bytesOf(2 * MIB));
+
+    await expect(
+      Promise.all([service().download(OF), service().download(OF)]),
+    ).resolves.toEqual(["downloaded", "downloaded"]);
+
+    expect(asked.toSorted((one, other) => one - other)).toEqual([0, 1]);
+  });
+
+  it("stops between chunks when the app quits, and says so", async () => {
+    await sent(bytesOf(6 * MIB));
+    changed.set(0, (answer) => {
+      service().beforeApplicationShutdown();
+      return answer;
+    });
+
+    await expect(service().download(OF)).resolves.toBe("interrupted");
+    expect(asked).not.toContain(4);
+  });
+
+  it("says a pruned conversation cannot be had, before and in the middle of a download", async () => {
+    await sent(bytesOf(2 * MIB));
+    changed.set(0, () => ({
+      ok: false,
+      failure: "refused",
+      reason: "chunk-gone",
+    }));
+    await expect(service().download(OF)).resolves.toBe("pruned");
+
+    await prune(1);
+
+    await expect(serverSide()).resolves.toEqual({ kind: "pruned" });
+    await expect(service().download(OF)).resolves.toBe("pruned");
+  });
+
+  it("says the server does not keep a conversation it never received, nor one of a session the task does not have", async () => {
+    await bed.converse({ taskId: UPLOAD_TASK, file: UPLOAD_FILE });
+
+    await expect(serverSide()).resolves.toEqual({ kind: "not-kept" });
+    await expect(service().download(OF)).resolves.toBe("not-kept");
+    await expect(
+      service().download({ ...OF, sessionId: firstSessionIdOf(SESSION) }),
+    ).resolves.toBe("not-kept");
+  });
+
+  it("asks nothing of a server for a Personal task", async () => {
+    await sent(bytesOf(10));
+    await bed.withdraw(UPLOAD_TASK);
+
+    await expect(serverSide()).resolves.toEqual({ kind: "not-shared" });
+    await expect(service().download(OF)).resolves.toBe("not-shared");
+  });
+
+  it("tells an older server from one out of reach, a downloaded conversation staying readable", async () => {
+    await sent(bytesOf(10));
+    await service().download(OF);
+
+    await bed.script({ features: [CONVERSATIONS_FEATURE] });
+    await bed.server.check(CONNECTED_ORGANISATION_ID);
+    await expect(serverSide()).resolves.toEqual({ kind: "server-outdated" });
+
+    await bed.script({ ...BOTH, answers: "unreachable" });
+    await bed.server.check(CONNECTED_ORGANISATION_ID);
+    await expect(serverSide()).resolves.toEqual({ kind: "server-away" });
+    await expect(content()).resolves.toEqual(bytesOf(10));
+  });
+});

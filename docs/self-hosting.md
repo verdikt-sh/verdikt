@@ -259,7 +259,7 @@ The server keeps the content of the documents members share in its [blob store](
 
 ### Conversations
 
-The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). No member can read them, but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up the blob store with the database.
+The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). A member can read back their own from the app, and nobody else can, an owner or an admin included; but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up the blob store with the database.
 
 Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, to make room for the new ones; it refuses a chunk only when its disk is full.
 
