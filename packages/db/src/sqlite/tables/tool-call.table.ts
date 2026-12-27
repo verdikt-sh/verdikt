@@ -10,6 +10,9 @@ export interface ToolCallTable {
   session_id: string | null;
   run_id: string | null;
   step_seq: number | null;
+  step_attempt: number | null;
+  caller_name: string | null;
+  runs_in: string | null;
   arguments: string;
   status: "waiting" | "running" | "passed" | "failed" | "refused";
   ending:
@@ -40,6 +43,9 @@ export const TOOL_CALL_COLUMNS = {
   session_id: { kind: "text", nullable: true, optional: true },
   run_id: { kind: "text", nullable: true, optional: true },
   step_seq: { kind: "number", nullable: true, optional: true },
+  step_attempt: { kind: "number", nullable: true, optional: true },
+  caller_name: { kind: "text", nullable: true, optional: true },
+  runs_in: { kind: "text", nullable: true, optional: true },
   arguments: { kind: "text", nullable: false, optional: false },
   status: { kind: "text", nullable: false, optional: false },
   ending: { kind: "text", nullable: true, optional: true },

@@ -12,6 +12,7 @@ import { useId, useState } from "react";
 
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
+import { useKeptToolSteps } from "~/api/tool-question.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
@@ -172,11 +173,15 @@ function SubSteps({
   conversations: TaskConversations;
 }) {
   const scripts = useScriptRuns(sub.runId);
-  if (scripts.loading) return <LoadingIndicator />;
-  if (scripts.failed) return <NotLoaded />;
+  const tools = useKeptToolSteps({ taskId, runId: sub.runId });
+  if (scripts.loading || tools.loading) return <LoadingIndicator />;
+  if (scripts.failed || tools.failed) return <NotLoaded />;
   const rows = subStepRows(
     sub,
-    keptOfRun(conversations.places.of, scripts.runs),
+    keptOfRun(conversations.places.of, {
+      scripts: scripts.runs,
+      toolSteps: tools.seqs,
+    }),
   );
   return (
     <>
@@ -199,9 +204,13 @@ function Steps({
   conversations,
 }: Omit<RunOfArchivedTaskProps, "openAtFirst"> & { steps: StepsOfRun }) {
   const scripts = useScriptRuns(run.runId);
-  if (scripts.loading) return <LoadingIndicator />;
-  if (scripts.failed) return <NotLoaded />;
-  const kept = keptOfRun(conversations.places.of, scripts.runs);
+  const tools = useKeptToolSteps({ taskId, runId: run.runId });
+  if (scripts.loading || tools.loading) return <LoadingIndicator />;
+  if (scripts.failed || tools.failed) return <NotLoaded />;
+  const kept = keptOfRun(conversations.places.of, {
+    scripts: scripts.runs,
+    toolSteps: tools.seqs,
+  });
   const lines = stepLines({
     run: steps,
     scripts: scripts.runs,

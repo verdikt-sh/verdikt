@@ -104,6 +104,7 @@ import {
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
@@ -215,6 +216,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionPromptService,
     SessionViewService,
     SessionStatusReportService,
+    SessionToolQuestionService,
     SessionReplyFinishService,
     SessionLastReplyService,
     SessionUsageService,

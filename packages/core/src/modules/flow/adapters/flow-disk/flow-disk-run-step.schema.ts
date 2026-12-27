@@ -17,6 +17,10 @@ import {
   stepIdSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step-parts.schema";
 import {
+  TOOLS_KEY,
+  WITH_KEY,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-tool-step.schema";
+import {
   MCP_KEY,
   outputsSchema,
   secretsSchema,
@@ -63,6 +67,11 @@ const SCRIPT_STEP_REFUSED_KEYS = [
   },
   { key: MCP_KEY, problem: "a run: step has no agent and takes no mcp:" },
   { key: "agent", problem: "a run: step has no agent and takes no agent:" },
+  { key: TOOLS_KEY, problem: "a run: step has no agent and takes no tools:" },
+  {
+    key: WITH_KEY,
+    problem: "a run: script reads its inputs on stdin and takes no with:",
+  },
 ] as const;
 
 const scriptPaths = new ScriptPathDomainService();

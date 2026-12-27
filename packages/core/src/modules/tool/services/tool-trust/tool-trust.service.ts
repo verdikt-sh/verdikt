@@ -23,7 +23,10 @@ export class ToolTrustService {
     return states.get(script) === "trusted";
   }
 
-  public async approve({ tool, root }: PlacedTool): Promise<void> {
+  public async approve({
+    tool,
+    root,
+  }: Pick<PlacedTool, "tool" | "root">): Promise<void> {
     await this.trust.approve({
       root,
       script: this.approvals.scriptOf(tool.name),

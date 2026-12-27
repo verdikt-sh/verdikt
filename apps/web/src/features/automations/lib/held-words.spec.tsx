@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { startTool } from "~/__tests__/tools";
 import {
   type HeldAbout,
   heldWords,
@@ -30,6 +31,7 @@ function about(changes: Partial<HeldAbout>): HeldAbout {
       problem: null,
     },
     questions: [],
+    tools: [],
     flow: "/report",
     secretInputs: [],
     approvedBefore: false,
@@ -47,6 +49,17 @@ it.each([
   const questions = changes.map((change) => ({ ...QUESTION, ...change }));
 
   expect(heldWords(about({ questions, approvedBefore })).text).toBe(text);
+});
+
+it("counts the tools with the scripts", () => {
+  const tool = startTool({ name: "collect", reason: "changed" });
+
+  expect(heldWords(about({ tools: [tool] })).text).toBe(
+    "A script changed since you approved it.",
+  );
+  expect(heldWords(about({ questions: [QUESTION], tools: [tool] })).text).toBe(
+    "2 scripts are new or changed.",
+  );
 });
 
 it("sends a missing secret to Settings, and one the automation keeps to its form", () => {

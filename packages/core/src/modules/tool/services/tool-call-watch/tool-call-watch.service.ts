@@ -37,6 +37,8 @@ export interface LiveToolCall {
   readonly stop: AbortController;
   readonly done: PromiseWithResolvers<void>;
   hasTurn: boolean;
+  mayHaveStarted: boolean;
+  refusal: string | null;
   isOver: boolean;
   version: number;
   wake: PromiseWithResolvers<void>;
@@ -47,6 +49,7 @@ export class ToolCallWatchService {
   private readonly live = new Map<string, LiveToolCall>();
   private readonly logs = new OutputLog();
   private readonly changes = new VersionedStream<null>({ same: () => false });
+  private readonly taskVersions = new Map<string, number>();
 
   public constructor(
     @Inject(TOOL_CALL_REPOSITORY)
@@ -65,12 +68,14 @@ export class ToolCallWatchService {
       stop: new AbortController(),
       done: Promise.withResolvers<void>(),
       hasTurn: false,
+      mayHaveStarted: false,
+      refusal: null,
       isOver: false,
       version: 0,
       wake: Promise.withResolvers<void>(),
     };
     this.live.set(call.id, live);
-    this.changes.publish(null);
+    this.told(call);
     return live;
   }
 
@@ -95,7 +100,7 @@ export class ToolCallWatchService {
   public changed(live: LiveToolCall): void {
     live.version += 1;
     this.woken(live);
-    this.changes.publish(null);
+    this.told(live.call);
   }
 
   public ended(live: LiveToolCall, { isSaved }: { isSaved: boolean }): void {
@@ -116,6 +121,20 @@ export class ToolCallWatchService {
     });
     while ((await changes.next()).done !== true) {
       yield {};
+    }
+  }
+
+  public async *watchTaskCalls(
+    taskId: string,
+    options: WatchToolsOptions,
+  ): AsyncGenerator<Record<string, never>> {
+    let shown = this.taskVersions.get(taskId) ?? 0;
+    for await (const change of this.watchCalls(options)) {
+      const version = this.taskVersions.get(taskId) ?? 0;
+      if (version !== shown) {
+        shown = version;
+        yield change;
+      }
     }
   }
 
@@ -153,6 +172,14 @@ export class ToolCallWatchService {
         return;
       }
     }
+  }
+
+  private told({ caller }: ToolCallAggregate): void {
+    if (caller.kind !== "person") {
+      const { taskId } = caller;
+      this.taskVersions.set(taskId, (this.taskVersions.get(taskId) ?? 0) + 1);
+    }
+    this.changes.publish(null);
   }
 
   private woken(live: LiveToolCall): void {
@@ -193,6 +220,8 @@ export class ToolCallWatchService {
       createdAt: call.createdAt.toISOString(),
       startedAt: call.startedAt?.toISOString() ?? null,
       endedAt: call.endedAt?.toISOString() ?? null,
+      runsIn:
+        call.runsIn === null ? null : this.catalog.shownFolder(call.runsIn),
       failure: call.failure,
       outputs: call.outputs,
     };

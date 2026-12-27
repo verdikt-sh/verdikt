@@ -37,6 +37,7 @@ describe("the activity of a task", () => {
     expect(
       rule.of({
         runs: [run({ flowName: "hotfix", status: "failed" }), run()],
+        stepAsks: false,
         sessions: [
           session("working"),
           session("working"),
@@ -66,11 +67,25 @@ describe("the activity of a task", () => {
     });
   });
 
+  it.each([
+    { last: run(), shown: "suspended" },
+    { last: run({ status: "waiting", failedStop: true }), shown: "failed" },
+    { last: run({ status: "success" }), shown: "success" },
+  ])(
+    "says $shown while a tool asks the user from a step of the task",
+    ({ last, shown }) => {
+      expect(
+        rule.of({ runs: [last], sessions: [], stepAsks: true }).flow,
+      ).toMatchObject({ status: shown, step: "review" });
+    },
+  );
+
   it("says a run that waits on its failed step failed, and any other run that waits is waiting", () => {
     const shown = [true, false].map(
       (failedStop) =>
         rule.of({
           runs: [run({ status: "waiting", failedStop })],
+          stepAsks: false,
           sessions: [],
         }).flow?.status,
     );
@@ -108,7 +123,7 @@ describe("the activity of a task", () => {
       ];
 
       expect(
-        rule.of({ runs: [run({ steps })], sessions: [] }).flow,
+        rule.of({ runs: [run({ steps })], sessions: [], stepAsks: false }).flow,
       ).toMatchObject({ step: "child", ...shown });
     },
   );
@@ -116,6 +131,7 @@ describe("the activity of a task", () => {
   it("says its flow is paused on this device, and shares it as before with the others", () => {
     const activity = rule.of({
       runs: [run({ status: "waiting", paused: true })],
+      stepAsks: false,
       sessions: [],
     });
 
@@ -127,7 +143,7 @@ describe("the activity of a task", () => {
   });
 
   it("has no flow when the task never ran one, and no step when its run has none current, a finished run counting every step done", () => {
-    expect(rule.of({ runs: [], sessions: [] })).toEqual({
+    expect(rule.of({ runs: [], sessions: [], stepAsks: false })).toEqual({
       flow: null,
       sessions: 0,
       working: 0,
@@ -138,6 +154,7 @@ describe("the activity of a task", () => {
     expect(
       rule.of({
         runs: [run({ status: "success", currentSeq: null, stepIndex: 0 })],
+        stepAsks: false,
         sessions: [],
       }).flow,
     ).toMatchObject({ step: null, round: 0, index: 8, status: "success" });
@@ -147,6 +164,7 @@ describe("the activity of a task", () => {
     const activity = rule.of({
       runs: [run({ personal: true })],
       sessions: [session("unread"), session("working")],
+      stepAsks: false,
     });
 
     expect(activity.flow).toMatchObject({

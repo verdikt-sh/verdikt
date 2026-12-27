@@ -13,7 +13,13 @@ import { z } from "zod";
 
 type CallerColumns = Pick<
   Selectable<ToolCallTable>,
-  "caller" | "task_id" | "session_id" | "run_id" | "step_seq"
+  | "caller"
+  | "task_id"
+  | "session_id"
+  | "run_id"
+  | "step_seq"
+  | "step_attempt"
+  | "caller_name"
 >;
 
 export const TOOL_GIVEN_JSON = versionedJson<KeptGiven>(
@@ -52,17 +58,32 @@ const LOG_JSON = versionedJson<ToolCallLog>(
 
 export function toolCallerOf(row: CallerColumns): ToolCaller {
   const taskId = row.task_id ?? "";
+  const name = row.caller_name ?? "";
   if (row.caller === "person") {
     return { kind: "person" };
   }
   return row.caller === "agent"
-    ? { kind: "agent", taskId, sessionId: row.session_id ?? "" }
+    ? {
+        kind: "agent",
+        taskId,
+        sessionId: row.session_id ?? "",
+        agent: name,
+      }
     : {
         kind: "flow",
         taskId,
         runId: row.run_id ?? "",
         stepSeq: row.step_seq ?? 0,
+        attempt: row.step_attempt ?? 0,
+        flow: name,
       };
+}
+
+function callerNameOf(caller: ToolCaller): string | null {
+  if (caller.kind === "person") {
+    return null;
+  }
+  return caller.kind === "agent" ? caller.agent : caller.flow;
 }
 
 function callerColumnsOf(caller: ToolCaller): CallerColumns {
@@ -72,6 +93,8 @@ function callerColumnsOf(caller: ToolCaller): CallerColumns {
     session_id: caller.kind === "agent" ? caller.sessionId : null,
     run_id: caller.kind === "flow" ? caller.runId : null,
     step_seq: caller.kind === "flow" ? caller.stepSeq : null,
+    step_attempt: caller.kind === "flow" ? caller.attempt : null,
+    caller_name: callerNameOf(caller),
   };
 }
 
@@ -87,6 +110,7 @@ export class ToolCallMapper implements PersistenceMapper<
         tool: row.tool,
         fingerprint: row.fingerprint,
         caller: toolCallerOf(row),
+        runsIn: row.runs_in,
         given: TOOL_GIVEN_JSON.parse(row.arguments),
         status: row.status,
         ending: row.ending,
@@ -109,6 +133,7 @@ export class ToolCallMapper implements PersistenceMapper<
       tool: call.tool,
       fingerprint: call.fingerprint,
       ...callerColumnsOf(call.caller),
+      runs_in: call.runsIn,
       arguments: TOOL_GIVEN_JSON.stringify(call.given),
       status: call.status,
       ending: call.ending,

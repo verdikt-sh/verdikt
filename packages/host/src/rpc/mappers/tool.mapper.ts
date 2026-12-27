@@ -1,3 +1,7 @@
+import { ListToolUsesQuery } from "@repo/core/modules/flow/queries/list-tool-uses/list-tool-uses.query";
+import type { ToolUsesResponseDto } from "@repo/core/modules/flow/queries/list-tool-uses/list-tool-uses.response.dto";
+import { AnswerToolQuestionCommand } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.command";
+import type { AnswerToolQuestionResponseDto } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.response.dto";
 import { RemoveToolCommand } from "@repo/core/modules/tool/commands/remove-tool/remove-tool.command";
 import { RunToolCommand } from "@repo/core/modules/tool/commands/run-tool/run-tool.command";
 import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-tool/run-tool.response.dto";
@@ -11,6 +15,7 @@ import type {
 } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
 import { ListLastToolCallsQuery } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.query";
 import type { ListLastToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.response.dto";
+import { ListTaskToolCallsQuery } from "@repo/core/modules/tool/queries/list-task-tool-calls/list-task-tool-calls.query";
 import { ListToolCallsQuery } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.query";
 import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
 import { ListToolFilesQuery } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.query";
@@ -22,13 +27,16 @@ import type {
   ToolProblemResponseDto,
   ToolResponseDto,
 } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
+import { toSecretSet } from "@repo/host/rpc/mappers/flow-secret.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
+  AnswerToolQuestionInput,
   GetToolInput,
   LastToolCalls,
   ListToolFilesInput,
   RunToolInput,
   ShowToolFileInput,
+  TaskToolCallsInput,
   ToolCall,
   ToolCallInput,
   ToolCalls,
@@ -47,7 +55,9 @@ import type {
   ToolGroups,
   ToolOutput,
   ToolProblem,
+  ToolQuestionAnswered,
   ToolSummary,
+  ToolUses,
 } from "@repo/sdk";
 
 export function toToolDiff(diff: ToolDiffDto): ToolDiff {
@@ -65,6 +75,10 @@ export function toListToolGroupsQuery(): ListToolGroupsQuery {
 
 export function toGetToolQuery(input: GetToolInput): GetToolQuery {
   return new GetToolQuery({ repoId: input.repoId, name: input.name });
+}
+
+export function toListToolUsesQuery(): ListToolUsesQuery {
+  return new ListToolUsesQuery();
 }
 
 export function toShowToolFileCommand(
@@ -195,6 +209,17 @@ export function toToolDetailRead(
   };
 }
 
+export function toToolUses({ uses }: ToolUsesResponseDto): ToolUses {
+  return {
+    uses: uses.map(({ repoId, name, usedBy, allowedIn }) => ({
+      repoId,
+      name,
+      usedBy,
+      allowedIn,
+    })),
+  };
+}
+
 export function toToolFileShown(
   opened: ShowToolFileResponseDto,
 ): ToolFileShown {
@@ -292,5 +317,32 @@ export function toLastToolCalls(
       repoId,
       call: toToolCall(call),
     })),
+  };
+}
+
+export function toListTaskToolCallsQuery(
+  input: TaskToolCallsInput,
+): ListTaskToolCallsQuery {
+  return new ListTaskToolCallsQuery({ taskId: input.taskId });
+}
+
+export function toAnswerToolQuestionCommand(
+  input: AnswerToolQuestionInput,
+): AnswerToolQuestionCommand {
+  return new AnswerToolQuestionCommand({
+    questionId: input.questionId,
+    answer: input.answer,
+    keepWhileEditing: input.keepWhileEditing,
+    secret: input.secret,
+  });
+}
+
+export function toToolQuestionAnswered(
+  answered: AnswerToolQuestionResponseDto,
+): ToolQuestionAnswered {
+  return {
+    outcome: answered.outcome,
+    notSaved:
+      answered.outcome === "not-saved" ? toSecretSet(answered.notSaved) : null,
   };
 }

@@ -22,6 +22,7 @@ import type {
   StepOutputView,
   SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 import { variantDirOf, variantDocumentsOf } from "@repo/sdk/variant-path";
@@ -34,6 +35,7 @@ export class FlowRunRowService {
     private readonly overrides: ItemOverrideDomainService,
     private readonly merges: FlowRunMergeViewService,
     private readonly agents: StepAgentDomainService,
+    private readonly toolAsks: FlowToolAskViewService,
   ) {}
 
   public agentOf(
@@ -78,7 +80,9 @@ export class FlowRunRowService {
       looped: run.steps.some(
         (other) => other.stepId === step.stepId && other.round !== step.round,
       ),
-      status: run.shownStatusOf(step.seq) ?? step.status,
+      status: this.toolAsks.isAskedAt(run, step)
+        ? "suspended"
+        : (run.shownStatusOf(step.seq) ?? step.status),
       target,
       earlierSessionIds: step.earlier.flatMap(({ sessionId }) =>
         sessionId === null || sessionId === step.sessionId ? [] : [sessionId],

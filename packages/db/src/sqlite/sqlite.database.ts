@@ -81,6 +81,10 @@ import {
   type LaneWorktreeTable,
 } from "@repo/db/sqlite/tables/lane-worktree.table";
 import {
+  LEFT_OUT_TOOL_COLUMNS,
+  type LeftOutToolTable,
+} from "@repo/db/sqlite/tables/left-out-tool.table";
+import {
   LOAD_ANNOTATION_COLUMNS,
   type LoadAnnotationTable,
 } from "@repo/db/sqlite/tables/load-annotation.table";
@@ -310,6 +314,7 @@ export interface HostTables {
   flow_conversation: FlowConversationTable;
   step_script_run: StepScriptRunTable;
   tool_call: ToolCallTable;
+  left_out_tool: LeftOutToolTable;
   task_activity_outbox: TaskActivityOutboxTable;
   task_activity_outbox_target: TaskActivityOutboxTargetTable;
   member_task_activity: MemberTaskActivityTable;
@@ -378,6 +383,7 @@ export const SQLITE_COLUMNS = {
   flow_conversation: FLOW_CONVERSATION_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,
   tool_call: TOOL_CALL_COLUMNS,
+  left_out_tool: LEFT_OUT_TOOL_COLUMNS,
   task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
   task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
   member_task_activity: MEMBER_TASK_ACTIVITY_COLUMNS,

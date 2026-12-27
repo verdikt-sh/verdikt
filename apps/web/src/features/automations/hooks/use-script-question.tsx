@@ -16,6 +16,7 @@ import { startChoiceOf } from "~/lib/choices";
 import { launchPromptOf } from "~/lib/launch-ask";
 import { notifyFailure } from "~/lib/notify";
 import { startRefOf } from "~/lib/start-ask";
+import { toolsAskedOf } from "~/lib/start-check";
 
 type Asked = {
   check: StartCheck;
@@ -75,7 +76,10 @@ export function useScriptQuestion(): {
         if (left.current) {
           return;
         }
-        if (check === null || check.questions.length === 0) {
+        if (
+          check === null ||
+          check.questions.length + toolsAskedOf(check).length === 0
+        ) {
           proceed();
           return;
         }
@@ -88,6 +92,8 @@ export function useScriptQuestion(): {
             missing: [],
             secrets: [],
             signIns: [],
+            tools:
+              check.tools === null ? null : { ...check.tools, secrets: [] },
           },
         });
       });
@@ -103,7 +109,14 @@ export function useScriptQuestion(): {
         onTrust={() => {
           setAsked(null);
           trust.mutate(
-            { ...asked.start, questions: asked.check.questions },
+            {
+              ...asked.start,
+              questions: asked.check.questions,
+              tools: toolsAskedOf(asked.check).map(({ name, fingerprint }) => ({
+                name,
+                fingerprint,
+              })),
+            },
             {
               onSuccess: asked.proceed,
               onError: (error) => {

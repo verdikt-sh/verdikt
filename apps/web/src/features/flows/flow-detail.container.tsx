@@ -43,6 +43,7 @@ function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
           <Fragment key={`${String(index)}-${step.skill}`}>
             <li>
               <StepCard
+                flowId={flow.id}
                 test={
                   readOnly
                     ? null

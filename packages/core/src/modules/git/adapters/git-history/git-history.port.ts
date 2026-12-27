@@ -4,6 +4,7 @@ export const GIT_HISTORY_PORT = Symbol("GIT_HISTORY_PORT");
 
 export interface GitFileHistoryInput extends GitRepositoryInput {
   path: string;
+  commit: string;
 }
 
 export interface GitFileCommit {

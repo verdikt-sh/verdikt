@@ -4,6 +4,7 @@ import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.se
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
 import { ToolHeaderDomainService } from "@repo/core/modules/tool/domain/services/tool-header/tool-header.domain-service";
+import type { OfferedTool } from "@repo/core/modules/tool/tool.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootTools,
@@ -17,6 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SEARCH = "# Search videos.\n# secrets: [VIDEO_KEY]\nimport json\n";
 const WAIT = { timeout: 1000, interval: 5 };
+
+function sameAnywhere(tool: OfferedTool) {
+  const { content, helpers } = tool.read;
+  return { ...tool, at: null, read: { content, helpers } };
+}
 
 describe("ToolService", () => {
   let bed: ToolBed;
@@ -763,6 +769,110 @@ describe("ToolService", () => {
       expect(composed).toHaveBeenCalledTimes(1);
       const { approval } = await opened("group-1/tool-1");
       expect(approval.fingerprint).toBe(print(approval.content));
+    });
+  });
+
+  describe("the tools a flow may run", () => {
+    const COMMIT = "a".repeat(40);
+    const FILES = {
+      "clients/find.py": "# Find a client.\n# outputs: [id]\nprint(1)\n",
+      "clients/_api.py": "KEY = 1\n",
+      "clients/notes": "not a script\n",
+      deploy: "#!/bin/sh\necho 1\n",
+    };
+
+    function commit(files: Readonly<Record<string, string>>): void {
+      bed.git.commitBase({
+        root: TOOL_BED_ROOT,
+        commit: COMMIT,
+        tree: Object.fromEntries(
+          Object.entries(files).map(([path, content]) => [
+            `.verdikt/tools/${path}`,
+            content,
+          ]),
+        ),
+      });
+    }
+
+    it("are the same at a commit as in the folder", async () => {
+      commit(FILES);
+      for (const [path, content] of Object.entries(FILES)) {
+        project(path, content);
+      }
+
+      const committed = await bed.tools.projectAt({
+        root: TOOL_BED_ROOT,
+        commit: COMMIT,
+      });
+
+      const inFolder = await bed.tools.projectAt({
+        root: TOOL_BED_ROOT,
+        commit: null,
+      });
+      expect(committed.map(sameAnywhere)).toEqual(inFolder.map(sameAnywhere));
+      expect(committed).toMatchObject([
+        {
+          name: "clients/find",
+          level: "project",
+          files: [
+            ".verdikt/tools/clients/find.py",
+            ".verdikt/tools/clients/_api.py",
+          ],
+          outputs: [{ name: "id" }],
+          problem: null,
+        },
+        { name: "deploy", files: [".verdikt/tools/deploy"] },
+      ]);
+    });
+
+    it("are read once at a commit, whatever the folder holds since", async () => {
+      commit(FILES);
+      const read = vi.spyOn(bed.git, "treeFiles");
+      const at = { root: TOOL_BED_ROOT, commit: COMMIT };
+
+      const [first] = await Promise.all([
+        bed.tools.projectAt(at),
+        bed.tools.projectAt(at),
+      ]);
+      project("clients/find.py", "# Changed.\n");
+
+      await expect(bed.tools.projectAt(at)).resolves.toEqual(first);
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it("differ between two reads by the tools added, changed and gone", async () => {
+      project("clients/find.py", FILES["clients/find.py"]);
+      project("clients/_api.py", "KEY = 1\n");
+      project("stats.py");
+      project("gone.py");
+      const at = { root: TOOL_BED_ROOT, commit: null };
+      const before = await bed.tools.projectAt(at);
+
+      project("clients/_api.py", "KEY = 2\n");
+      project("new.py");
+      bed.toolDisk.delete(`${PROJECT_TOOLS}/gone.py`);
+      const changed = bed.tools.changedBetween(
+        before,
+        await bed.tools.projectAt(at),
+      );
+
+      expect([...changed].toSorted()).toEqual(["clients/find", "gone", "new"]);
+    });
+
+    it("take the project's before a personal one of the same name", async () => {
+      project("stats.py");
+      personal("stats.py");
+      personal("mine.py");
+
+      const offered = bed.tools.merged([
+        await bed.tools.personal(),
+        await bed.tools.projectAt({ root: TOOL_BED_ROOT, commit: null }),
+      ]);
+
+      expect(offered.map(({ name, level }) => [name, level])).toEqual([
+        ["mine", "personal"],
+        ["stats", "project"],
+      ]);
     });
   });
 });

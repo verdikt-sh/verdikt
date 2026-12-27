@@ -65,6 +65,7 @@ describe("CreateTaskCommandHandler", () => {
   function create(id = TASK_ID, prompt = PROMPT) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -143,6 +144,7 @@ describe("CreateTaskCommandHandler", () => {
     });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -172,6 +174,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -225,6 +228,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -291,6 +295,7 @@ describe("CreateTaskCommandHandler", () => {
         new CreateTaskCommand({
           startRef: "refs/heads/main",
           inputs: null,
+          withoutTools: [],
           from: "base",
           orgId: null,
           id: OTHER_ID,
@@ -385,6 +390,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -416,6 +422,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -489,6 +496,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -526,6 +534,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",

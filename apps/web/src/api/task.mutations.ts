@@ -61,6 +61,7 @@ export function useCreateTask() {
         from,
         startRef,
         repoId,
+        withoutTools,
         orgId,
         session,
       }: NewTask) =>
@@ -71,6 +72,7 @@ export function useCreateTask() {
           from,
           startRef,
           repoId,
+          withoutTools,
           orgId,
           session,
         }),

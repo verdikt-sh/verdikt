@@ -6,13 +6,18 @@ export type ToolCode =
   | "TOOL.IN_LINKED_FOLDER"
   | "TOOL.NOT_DELETED"
   | "TOOL.NAME_COPIED"
+  | "TOOL.STEP_COPIED"
   | "TOOL.NOT_COPIED"
   | "TOOL.NOT_RUN"
   | "TOOL.NOT_STOPPED"
   | "TOOL.CHANGED_MEANWHILE"
   | "TOOL.RUN_NOT_READ"
   | "TOOL.FILES_NOT_READ"
-  | "TOOL.DELETED";
+  | "TOOL.DELETED"
+  | "TOOL.QUESTION_CHANGED"
+  | "TOOL.QUESTION_GONE"
+  | "TOOL.SECRET_NOT_KEPT"
+  | "TOOL.NOT_ANSWERED";
 
 export const TOOL_MESSAGES = {
   "TOOLS.NOT_LOADED": { text: "Your tools could not be loaded." },
@@ -27,6 +32,10 @@ export const TOOL_MESSAGES = {
     detail: "Its file is still there. Try again in a moment.",
   },
   "TOOL.NAME_COPIED": { text: "Name copied", detail: "{copied}" },
+  "TOOL.STEP_COPIED": {
+    text: "Step copied",
+    detail: "Paste it under steps: in a flow.",
+  },
   "TOOL.NOT_COPIED": { text: "Could not copy it" },
   "TOOL.NOT_RUN": { text: "The tool could not be run" },
   "TOOL.NOT_STOPPED": { text: "The tool could not be stopped" },
@@ -38,4 +47,19 @@ export const TOOL_MESSAGES = {
     text: "The files of the repository could not be read.",
   },
   "TOOL.DELETED": { text: "Tool deleted", detail: "{path}" },
+  "TOOL.QUESTION_CHANGED": {
+    text: "Its file changed, so nothing ran. This is the new version.",
+  },
+  "TOOL.QUESTION_GONE": {
+    text: "{tool} did not run",
+    detail: "It was no longer waiting for your answer.",
+  },
+  "TOOL.SECRET_NOT_KEPT": {
+    text: "The value you typed was not kept",
+    detail: "{tool} was no longer waiting for it.",
+  },
+  "TOOL.NOT_ANSWERED": {
+    text: "Your answer was not taken",
+    detail: "{tool} is still waiting for it. Try again in a moment.",
+  },
 } as const satisfies Record<ToolCode, Message>;

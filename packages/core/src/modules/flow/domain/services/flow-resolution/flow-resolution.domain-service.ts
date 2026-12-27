@@ -38,19 +38,18 @@ import {
   SkillStepDomainService,
 } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import {
+  ASK_STEP_ID,
+  CHOOSE_STEP_ID,
+  MERGE_STEP_ID,
   StepIdDomainService,
   workflowNameOf,
 } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 const SPACES = /\s+/gu;
-
-const ASK_LABEL = "ask";
-
-const CHOOSE_LABEL = "choose";
-
-const MERGE_STEP_LABEL = "merge";
 
 function rankOf({ file }: FlowFile): number {
   const extension = new FlowFileNameVO({ file }).extension();
@@ -66,6 +65,7 @@ export interface FlowFolderAt {
   skills: readonly string[];
   scripts: ScriptPresences;
   servers: McpDeclarations;
+  tools: readonly OfferedTool[];
 }
 
 export interface FolderSources extends FlowFolderAt {
@@ -78,28 +78,7 @@ interface KnownSources {
   scripts: ScriptPresences;
   level: FlowLevel;
   servers: McpDeclarations;
-}
-
-export function stepLabelOf(step: Step): string {
-  if (step.kind === "skill") {
-    return step.skill;
-  }
-  if (step.kind === "ask") {
-    return ASK_LABEL;
-  }
-  if (step.kind === "choose") {
-    return CHOOSE_LABEL;
-  }
-  if (step.kind === "merge") {
-    return MERGE_STEP_LABEL;
-  }
-  if (step.kind === "flow") {
-    return `/${step.flow}`;
-  }
-  if (step.kind === "workflow") {
-    return step.workflow;
-  }
-  return step.kind === "script" ? `./${step.path}` : step.type;
+  tools: readonly OfferedTool[];
 }
 
 export interface BaseSources {
@@ -116,7 +95,10 @@ export interface FlowsAtBase {
   locals: Map<string, LocalFlow>;
 }
 
-export type StepCheck = Omit<SkillStepCheck, "step"> & { step: Step };
+export type StepCheck = Omit<SkillStepCheck, "step"> & {
+  step: Step;
+  tools: readonly OfferedTool[];
+};
 
 @Injectable()
 export class FlowResolutionDomainService {
@@ -129,11 +111,13 @@ export class FlowResolutionDomainService {
     private readonly joins: FlowJoinDomainService,
     private readonly forks: ForkNestingDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly toolSteps: ToolStepDomainService,
   ) {}
 
   public doesOf(step: SnapshotStep): string {
     if (
       step.kind === "script" ||
+      step.kind === "tool" ||
       step.kind === "ask" ||
       step.kind === "choose"
     ) {
@@ -166,10 +150,10 @@ export class FlowResolutionDomainService {
       return step.skill;
     }
     if (step.kind === "choose") {
-      return CHOOSE_LABEL;
+      return CHOOSE_STEP_ID;
     }
     if (step.kind === "merge") {
-      return MERGE_STEP_LABEL;
+      return MERGE_STEP_ID;
     }
     if (step.kind === "flow") {
       return `/${step.flow.ref.name}`;
@@ -177,7 +161,10 @@ export class FlowResolutionDomainService {
     if (step.kind === "workflow") {
       return step.workflow;
     }
-    return step.kind === "script" ? `./${step.script.path}` : ASK_LABEL;
+    if (step.kind === "tool") {
+      return step.tool.name;
+    }
+    return step.kind === "script" ? `./${step.script.path}` : ASK_STEP_ID;
   }
 
   public offered(byPlace: readonly (readonly Flow[])[]): Flow[] {
@@ -197,6 +184,7 @@ export class FlowResolutionDomainService {
     skills,
     scripts,
     servers,
+    tools,
   }: FolderSources): Flow[] {
     const known = new Set(skills);
     return this.oneFileEach(files)
@@ -212,6 +200,7 @@ export class FlowResolutionDomainService {
             scripts,
             level,
             servers,
+            tools,
           }),
         draft: false,
       }))
@@ -225,11 +214,13 @@ export class FlowResolutionDomainService {
     changedSkills,
     ...place
   }: BaseSources): FlowsAtBase {
+    const tools = [...base.tools, ...workingTree.tools];
     const drafts = this.copies.changedNamesOf({
       base: base.files,
       workingTree: workingTree.files,
       changedScripts,
       changedSkills,
+      tools,
       level: place.level,
     });
     const shared = new Set(base.files.map((file) => file.name));
@@ -239,6 +230,7 @@ export class FlowResolutionDomainService {
       skills: base.skills,
       scripts: base.scripts,
       servers: base.servers,
+      tools: base.tools,
     });
     const offered = [...base.skills, ...workingTree.skills];
     const here = new Set(workingTree.skills);
@@ -256,6 +248,7 @@ export class FlowResolutionDomainService {
             : offered,
           scripts: workingTree.scripts,
           servers: workingTree.servers,
+          tools: workingTree.tools,
         }),
       )
       .map((flow) => ({ ...flow, draft: true }));
@@ -276,6 +269,7 @@ export class FlowResolutionDomainService {
               ),
               changedScripts,
               changedSkills,
+              tools,
               level: place.level,
             }),
           },
@@ -298,8 +292,12 @@ export class FlowResolutionDomainService {
     if (step.kind === "workflow") {
       return this.workflowSteps.problemOf({ index, step });
     }
+    if (step.kind === "tool") {
+      return this.toolSteps.problemOf({ ...check, step });
+    }
     return step.kind === "skill"
-      ? this.skillSteps.problemOf({ ...check, step })
+      ? (this.skillSteps.problemOf({ ...check, step }) ??
+          this.toolSteps.namesProblem({ ...check, step }))
       : null;
   }
 
@@ -347,12 +345,16 @@ export class FlowResolutionDomainService {
   }
 
   private firstProblemOf(
-    definition: FlowDefinition | null,
-    { known, scripts, level, servers }: KnownSources,
+    read: FlowDefinition | null,
+    { known, scripts, level, servers, tools }: KnownSources,
   ): FlowProblem | null {
-    if (definition === null) {
+    if (read === null) {
       return FlowProblemVO.ofReason(NOT_READ);
     }
+    const definition = {
+      ...read,
+      steps: this.toolSteps.completed(read.steps, tools),
+    };
     if (definition.steps.length === 0) {
       return {
         ...FlowProblemVO.ofReason(NO_STEP),
@@ -374,6 +376,7 @@ export class FlowResolutionDomainService {
               inputs: definition.inputs,
               skills: known,
               servers,
+              tools,
             }));
       if (problem !== null) {
         return typeof problem === "string"
@@ -399,7 +402,9 @@ export class FlowResolutionDomainService {
         outputs: declaredOf(step),
         answers: answersOf(step, { steps: definition.steps, ids }),
         chooses: step.kind === "choose" ? step.variants : null,
-        anyOutput: step.kind === "flow",
+        anyOutput:
+          step.kind === "flow" ||
+          (step.kind === "tool" && step.outputs === null),
       })),
     });
     if (wrong !== null) {

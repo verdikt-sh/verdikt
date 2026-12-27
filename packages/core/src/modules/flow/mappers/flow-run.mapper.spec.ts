@@ -14,10 +14,12 @@ import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowRunMapper } from "@repo/core/modules/flow/mappers/flow-run.mapper";
 import { flowRunCopiedFromChain } from "@repo/core/test-utils/flow-run-migration-testing";
+import { frozenToolStep } from "@repo/core/test-utils/tool-step-testing";
 import {
   FLOW_RUN_LEVELS,
   FLOW_RUN_STATUSES as STORED_RUN_STATUSES,
@@ -137,24 +139,32 @@ const BUILD: Extract<SnapshotStep, { kind: "skill" }> = {
   confirm: false,
   notify: null,
   mcp: [],
+  tools: [],
   variantStep: null,
   agent: null,
 };
 
-const SAVED = JSON.stringify({
-  v: 3,
-  value: {
-    name: "ship",
-    argument: "add a button",
-    argumentSecret: false,
-    inputs: [],
-    launch: null,
-    skills: null,
-    brought: [],
-    skillVersions: [],
-    steps: [BUILD],
-  },
-});
+function savedWith(
+  steps: readonly unknown[],
+  brought: readonly unknown[] = [],
+): string {
+  return JSON.stringify({
+    v: 3,
+    value: {
+      name: "ship",
+      argument: "add a button",
+      argumentSecret: false,
+      inputs: [],
+      launch: null,
+      skills: null,
+      brought,
+      skillVersions: [],
+      steps,
+    },
+  });
+}
+
+const SAVED = savedWith([BUILD]);
 
 describe("FlowRunMapper", () => {
   const mapper = new FlowRunMapper(
@@ -193,6 +203,10 @@ describe("FlowRunMapper", () => {
             new StepAgentDomainService(),
             new FrozenStepDomainService(),
           ),
+          new ToolStepDomainService(
+            new FlowReferenceDomainService(),
+            new FrozenStepDomainService(),
+          ),
         ),
         new ItemOverrideDomainService(
           new FlowReferenceDomainService(),
@@ -202,6 +216,10 @@ describe("FlowRunMapper", () => {
         new StepAgentDomainService(),
         new WorkflowStepDomainService(
           new StepAgentDomainService(),
+          new FrozenStepDomainService(),
+        ),
+        new ToolStepDomainService(
+          new FlowReferenceDomainService(),
           new FrozenStepDomainService(),
         ),
       ).promptOf(run.snapshot, {
@@ -248,6 +266,50 @@ describe("FlowRunMapper", () => {
       ],
     });
   });
+  it("reads a skill step saved before tools: as one that names none", () => {
+    const { tools: _tools, ...before } = BUILD;
+
+    expect(
+      mapper.toDomain(storedWith(savedWith([before]))).snapshot.steps,
+    ).toEqual([BUILD]);
+  });
+
+  it("reads the scripts a run brought before tools were, and keeps the text of a brought tool through a save and a read", () => {
+    const script = { path: "scripts/check.sh", fingerprint: "a" };
+    const tool = {
+      path: ".verdikt/tools/find.sh",
+      fingerprint: "b",
+      content: "echo 1\n",
+    };
+    const run = mapper.toDomain(storedWith(savedWith([BUILD], [script, tool])));
+
+    expect(run.snapshot.brought).toEqual([script, tool]);
+    expect(
+      mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
+        .snapshot.brought,
+    ).toEqual([script, tool]);
+  });
+
+  it("keeps a tool step, its tool's version and its values through a save and a read", () => {
+    const steps = [
+      frozenToolStep("find", {
+        given: { kind: "named", values: { client: "Ada", tags: ["new"] } },
+        confirm: true,
+      }),
+      frozenToolStep("stats", {
+        given: { kind: "arguments", values: ["--limit", "10"] },
+      }),
+    ];
+
+    const run = mapper.toDomain(storedWith(savedWith(steps)));
+
+    expect(run.snapshot.steps).toEqual(steps);
+    expect(
+      mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
+        .snapshot.steps,
+    ).toEqual(steps);
+  });
+
   it("keeps the snapshot, the source and the steps through a save and a read", () => {
     const run = FlowRunAggregate.start({
       id: RUN_ID,

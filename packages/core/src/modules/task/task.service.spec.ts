@@ -69,6 +69,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -91,6 +92,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -111,6 +113,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -162,6 +165,7 @@ describe("TaskService", () => {
     for (const index of [1, 2, 3]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -190,6 +194,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -216,6 +221,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -292,6 +298,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -423,6 +430,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -562,6 +570,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/other" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         orgId: null,
         id: id(2),
         prompt: "Add dark mode",

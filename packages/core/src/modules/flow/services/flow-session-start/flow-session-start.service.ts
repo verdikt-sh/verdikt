@@ -16,7 +16,11 @@ import { FlowRunNoticeService } from "@repo/core/modules/flow/services/flow-run-
 import { FlowRunQueueService } from "@repo/core/modules/flow/services/flow-run-queue/flow-run-queue.service";
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
-import type { FlowStart } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import type {
+  FlowStart,
+  StartedLaunch,
+} from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -42,6 +46,7 @@ export class FlowSessionStartService {
     private readonly newFlows: FlowNewService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly launchTools: LaunchToolsService,
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
     private readonly code: FlowRunCodeService,
@@ -52,9 +57,9 @@ export class FlowSessionStartService {
 
   public async created(
     session: NewSessionInput,
-    launch: FlowLaunch,
+    { launch, withoutTools }: StartedLaunch,
   ): Promise<FlowStart> {
-    await this.startCheck.check(launch);
+    await this.startCheck.check({ launch, withoutTools });
     if ((await this.runs.bySessionId(session.id)) !== null) {
       throw new ArgumentInvalidException(
         "a flow run already has this session",
@@ -67,6 +72,10 @@ export class FlowSessionStartService {
     return this.queue.startsIn(session.taskId, async () => {
       const run = await this.prepared(session, launch);
       return this.queue.queued(run.id, async () => {
+        await this.launchTools.leaveOut(session.taskId, {
+          tools: launch.tools,
+          withoutTools,
+        });
         await this.runs.save(run);
         return this.headStarted(run, { session, launch });
       });

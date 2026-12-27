@@ -3,6 +3,7 @@
 A flow plays its steps in one task, one after another unless a step says [where it goes](#where-a-step-goes). Most steps call a skill, which Claude or [another agent](#the-agent-of-a-step) runs in a session of its own. The others are:
 
 - [`run:`](#a-script-step), which runs a script of the repo;
+- [`tool:`](#a-tool-step), which runs a tool of `.verdikt/tools`;
 - [`ask:`](#ask-or-wait-for-your-approval), which asks you a question;
 - [`choose:`](#choose-a-variant), which keeps one of several variants of a step, and `merge:`, which brings all their work together;
 - [`flow:`](#run-another-flow-flow), which runs another flow;
@@ -36,7 +37,7 @@ Each request opens a conversation of its own, listed under **Flow conversations*
 Verdikt reads the flows and skills of a repository on the main branch of its remote, as of the last `git fetch`: the branch `origin/HEAD` names, or else `origin/main`, then `origin/master`. When the remote has branches but none of these, Verdikt says that the main branch was not found and shows the flows of your checkout instead: run `git remote set-head origin <branch>` in the repository to name it. **Start from**, in **New task**, picks another branch of that repository, on the remote or on your computer: its committed flows, scripts and skills are then the ones offered, and the worktree of the task starts from it. Verdikt remembers the choice for each repository. It also reads the flows of your checkout, and marks in the list what differs:
 
 - **New**: the flow is only on this computer. A flow the main branch dropped since your checkout left it gets no mark;
-- **local changes**: the flow, or a script or a skill it runs, was changed or deleted on this computer; **Run from** picks the version to launch, in a new task, in a session added to a task or in another A/B;
+- **local changes**: the flow, or a script, a tool or a skill it runs, was changed or deleted on this computer; **Run from** picks the version to launch, in a new task, in a session added to a task or in another A/B;
 - **Deleted locally**: you deleted the flow, and it still runs from the main branch until you push. A checkout that is only behind the main branch does not get this mark.
 
 A local flow launches without a commit: Verdikt puts the scripts it runs into the task's worktree, and keeps the skills it calls for the run. The header of a step names the version of the skill it runs by the first characters of its digest.
@@ -271,7 +272,7 @@ An input with `suggest: ./<path>` names a script that offers values: a click in 
 
 ## Step ids
 
-Each step has an id, which names it within its flow and in the record of each run. Write it with `id:`, for instance `id: build`; an id holds at least one character, no space, and does not start with `__`. A step without `id:` takes its skill as its id, or, when another step already has that id, the skill followed by `-2`, `-3` and on until the id is free, the ids written in the file being taken first: two `implement` steps without `id:` are `implement` and `implement-2`. Two steps with the same `id:` keep the flow listed with the problem `Step 3 has the id "build" of step 1.`, and it cannot start. The ids are fixed when the flow starts, with the rest of its settings.
+Each step has an id, which names it within its flow and in the record of each run. Write it with `id:`, for instance `id: build`; an id holds at least one character, no space, and does not start with `__`. A step without `id:` takes its skill as its id, or, when another step already has that id, the skill followed by `-2`, `-3` and on until the id is free, the ids written in the file being taken first: two `implement` steps without `id:` are `implement` and `implement-2`. Two steps with the same `id:` keep the flow listed with the problem `Step 3 has the id "build" of step 1.`, and it cannot start. A `tool:` step takes the last part of the name of its tool: `clients/find` gives `find`. The ids are fixed when the flow starts, with the rest of its settings.
 
 A file that is not valid YAML, or holds a key the format does not have (a misspelt `stpes`, say), stays listed with its problem and cannot start. Its page in the Flows tab shows the file, the line and the lines around it, with the faulty part underlined; fix the file and the flow comes back on its own.
 
@@ -315,7 +316,7 @@ Settings › Secrets sets, replaces and deletes them; it lists their names, neve
 
 Verdikt looks a secret up on this device, then in the environment of your login shell, which agents see too. A missing secret is named before the flow starts, and the flow does not start; a step that reaches a secret deleted since, ends without running and its log says where to add it. A replaced secret reaches the next script that starts.
 
-What a script prints, the step outputs it records, the arguments and items of a run's steps and the conversations Verdikt sends to the server show a secret, or a secret input of 8 characters or more, as `•••• NAME`, with its JSON, URL and base64 forms and the values it had before it was replaced, the longest first. Masking is a best effort: a script that prints a secret cut in pieces, or transformed otherwise, still shows it.
+What a script prints, the step outputs it records, the arguments and items of a run's steps and the conversations Verdikt sends to the server show a secret, or a secret input of 8 characters or more, as `•••• NAME`, with its JSON, URL and base64 forms and the values it had before it was replaced, the longest first. Masking is a best effort: a script that prints a secret cut in pieces, or transformed otherwise, still shows it. A value shorter than 8 characters is not masked there, since it could match any text: a script or a tool that prints one shows it. Only a secret input, the `.env` of the project or your login shell can hold one, and the values Verdikt stores with a run or a tool call hide a secret input of any length.
 
 ### Step outputs
 
@@ -379,9 +380,69 @@ The script gets one JSON object on stdin, `{"value": "<the output's value>"}`, r
 
 Before a flow starts, Verdikt asks once, in one dialog, about everything it would refuse later: the repository's `.verdikt/launch.sh`, which prepares the worktree, when the flow starts a new task; each project script you have not trusted yet, the `suggest:` scripts of its inputs included, with its content, or with its diff when a version you trusted changed, and each command of the flow's `requires:` it cannot find on the `PATH` of your login shell, and each secret its script steps name that it cannot find. For a local MCP server, it asks once about its command and the content of each file of the repo its command or args name, such as `./tools/issues.mjs`, and asks again, with the diff, once one of them changes; a file it cannot show, such as a symbolic link or a bundle over 256 KiB, is listed under `not shown:` with its SHA-256, so its changes are asked about too, and one it cannot read refuses the start. A server of your own `~/.verdikt/mcp.yaml` is asked about the same way, since it may run a file of the repo, and its question also shows the code it names outside the repo: by an absolute path or one under `~/`, or by its name in a folder the args give, as in `uv --directory /path/to/folder run server.py`. An environment file (`--env-file`, `.env*`, `*.env`) is named, never shown, and its changes are not asked about. The files those import are not followed, nor is a data file given as `--option=path`: write `--storage=./memory.json`, not `--storage ./memory.json`, for a file the server writes itself, or each step asks about it again. When a step starts, its servers are checked again in the task's worktree: if one runs something you have not approved, the session does not start and offers **Review and start**, which shows it and starts the step once you trust it. A step the run has gone on from opens again without that server. **Trust and start** trusts the listed versions and starts the flow; **Cancel** keeps your prompt and starts nothing. A missing secret is typed in the dialog, masked: **Save and start**, or **Save, trust and start** when there are scripts to trust too, keeps it on this device for every flow and starts the flow. While a command is missing, the dialog offers only Cancel: install the command, then start the flow again. It is the same when Verdikt cannot read the secrets it keeps: the dialog sends you to Settings › Secrets, to set that right before you start the flow again. **Run again** and the test of a step ask the same way, then go on by themselves. A personal script is never asked about, a personal MCP server always is.
 
+The same dialog lists the tools of the project that are new or changed on the branch the flow will run on: those its `tool:` steps run, those of the flows it calls, and those a skill step names in `tools:`. A task started without a flow is asked about every new or changed tool of its branch. Each comes with its code and its helpers, or with the diff since the version you trusted. **Trust and start** trusts these versions on this device. **Start without them** leaves them out of the task: no step can run them there, until a later flow started in the task uses them. It is not offered when a `tool:` step needs one of them. **Cancel** creates no task, no worktree and no branch. The dialog also names the secrets of these tools it cannot find, without holding the start: the step asks for them. A personal tool is not listed: it asks at its first call. For a flow with `task: false`, the dialog lists the tools of your checkout as they are now, committed or not, since those are the files that run; the start stops if a tool of a `tool:` step is no longer there. Who last changed a tool is left out when Git takes long to say.
+
+## A tool step
+
+A step can run a tool, a script of `.verdikt/tools` whose header says what it takes and what it gives back:
+
+```yaml
+version: 2
+inputs:
+  client: { type: text, required: true }
+
+steps:
+  - tool: clients/find # .verdikt/tools/clients/find.py
+    id: find # without it, the step is named after the tool: find
+    with:
+      client: ${{ inputs.client }}
+      limit: 10
+
+  - tool: clients/add
+    confirm: true # shows the values, and runs only once you say yes
+    with: { name: "${{ inputs.client }}" }
+
+  - skill: implement
+    args: The client is ${{ steps.find.outputs.id }}
+```
+
+A tool of the repo wins over one of yours, in `~/.verdikt/tools`, with the same name. The tools are read where the flow is: at the base commit for a project flow, in your checkout for its local copy, and for a flow with `task: false` when it starts.
+
+`with:` gives each input of the tool its value, by name: text, a number, `true` or `false`, or a list for an input that takes several. For a tool whose header declares no input, `with:` is a list of arguments instead: `with: [--limit, 10]`. References work in the values, never in the name of the tool, so that the start knows every tool the run may use.
+
+Verdikt checks the step when it reads the flow, and keeps the flow listed with its problem when the tool does not exist, `Step 2 runs clients/ad, which is not a tool.`, when a required input has no value, when the tool has no input of that name, or when a value has not the type the input asks for. A number is a plain decimal, such as `10`, `-3` or `0.5`: `1e-7`, `0x10` and `+5` are refused, when the flow is read as when the tool is called. A value that holds a reference has its type checked only once the reference is filled.
+
+The header of the tool says its outputs, its secrets and its time limit, so the step takes no `outputs:`, `secrets:` nor `timeout:`. A later step reads an output of the header as `${{ steps.find.outputs.id }}`; when the header declares no output, Verdikt keeps every output the tool prints and does not check the names: a name it did not print reads as empty, and an output longer than 64 KiB is left out. The other keys are `foreach:`, `max_parallel:`, `next:`, `max:` and `notify:`, as on a `run:` step. Like one, a tool step always goes on by itself. Verdikt never runs a tool a second time by itself after an interruption: only a tool that never began [may start by itself](#when-a-tool-step-asks).
+
+The tool runs in the task's worktree, or in the lane of its item, a personal tool included, and the file that runs is the one there when the step starts. With `task: false` it runs in your checkout. A tool played as a variant gets [`VERDIKT_ARTIFACTS_DIR`](#each-variant-from-the-same-start), as a script does. A flow started from its local copy brings its tools into the worktree with their helpers, except one the task already changed. A helper that is not UTF-8 text cannot be brought.
+
+### When a tool step asks
+
+Before the tool starts, the step may ask you, one question at a time:
+
+- whether you trust the tool, when it is new or changed since you trusted it, even after the start of the flow, or when it is a personal tool you have not trusted yet;
+- whether to run it, when the step says `confirm: true`. The `confirm:` in the header of the tool is for agents: a step does not follow it;
+- for a secret the tool names that is neither in Settings › Secrets nor in the `.env` of the project.
+
+While it asks, the step reads as suspended and the task counts among those that need you. Your answer goes on with the same attempt. A no fails the step, which then offers **Retry** and **Skip**. A `notify:` script is told of the `confirm: true` question only. Wrong values fail the step before any question.
+
+An exit code other than 0 fails the step, and `next:` may route on it as for a `run:` step. An output the header declares that is longer than 64 KiB fails it too. A stop, a task turned off or a budget reached stops every process of the tool. When Verdikt quits while the tool runs or asks, the step reads `was stopped`, and **Retry** reads the tool again and takes the same values. In a run that kept a variant, however long before the quit, a step whose tool never began, because it was still asking for instance, starts by itself the next time Verdikt opens, if its task was on, and asks again.
+
+### Tools for a skill step
+
+`tools:` names tools for a skill step, one by one or by folder:
+
+```yaml
+steps:
+  - skill: follow-up
+    tools: [clients, stats] # every tool of clients/, and the tool stats
+```
+
+A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed. Verdikt does not tell the agent about them yet: say in the skill or in `args:` which scripts to use.
+
 ## One step for each item
 
-A skill step or a `run:` step with `foreach:` plays once for each item of a list, one item after the other:
+A skill step, a `run:` step or a `tool:` step with `foreach:` plays once for each item of a list, one item after the other:
 
 ```yaml
 steps:
@@ -398,7 +459,7 @@ The list is read when the step starts, from a reference, from a YAML list writte
 
 Each item is an item run of its own, under the step in the task's sidebar, labelled with its item, with its own session for a skill step and its own log for a script. Every item of a skill step starts from the session of the step before the `foreach:` step, as its `session:` says. Once the last item ends, the step's outputs are, for each key, a JSON list of what each item recorded, in their order (`null` for an item that recorded nothing), so the steps after it read `${{ steps.upgrade.outputs.<key> }}` as one list; an empty list plays no item and gives `[]`. An item that fails fails the step, and its `next:` answers `failed`, with the outputs of the items before it.
 
-An item object of a skill step may change how its own session starts: its `skill`, `agent`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, an agent that is unknown or cannot do what the step asks, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` step reads only `budget`.
+An item object of a skill step may change how its own session starts: its `skill`, `agent`, `model`, `effort`, `args` and `budget` fields replace the step's for that item alone, and a field it leaves out keeps the step's. An item that calls a skill the repository does not have, an agent that is unknown or cannot do what the step asks, or an effort that is none of Verdikt's, fails without a session and fails the step; if it is the step's first item at launch, the run does not start. A `run:` or `tool:` step reads only `budget`.
 
 ```yaml
 - skill: implement
@@ -560,9 +621,9 @@ When the run reaches the step, it is suspended: the task shows the question and 
 
 The answer is recorded with the step run: a later step reads a field as `${{ steps.review.answer.reviewer }}` and the button picked as `${{ steps.review.answer.outcome }}`; a field left empty is not recorded. A step right after an `ask:` step has no conversation to go on from, so it cannot say `session: reuse` or `fork`.
 
-`confirm: true` on a skill or `run:` step suspends the run before the step starts: a card, `Run this step?`, shows the command the session will get, or the script it will run, with the values it reads: the flow's inputs, for a script, and the outputs of the earlier steps, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
+`confirm: true` on a skill or `run:` step suspends the run before the step starts: a card, `Run this step?`, shows the command the session will get or the script it will run, with the values it reads: the flow's inputs, for a script, and the outputs of the earlier steps, and **Approve** starts it while **Reject** ends the run. A step with `confirm: true` has no `foreach:`.
 
-A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device.
+A suspended run stays suspended when you quit Verdikt and open it again, with no time limit; you answer from the task on this device. On a `tool:` step, the question comes [with the others its tool may ask](#when-a-tool-step-asks), and closes when you quit Verdikt: the step then waits for **Retry**, or [asks again by itself](#when-a-tool-step-asks) in a run that kept a variant.
 
 ## Choose a variant
 
@@ -608,7 +669,7 @@ A `foreach:` step that a `choose:` step reads plays every variant from the same 
 - Before the first variant, Verdikt snapshots the worktree, tracked files and new ones alike, minus what git ignores, into a ref of its own, `refs/verdikt/runs/<task>/<run>/<step>/start`. Your branch, `HEAD` and the index do not move.
 - After each variant, however it ended, its changes are set aside on a ref beside the start, and the worktree, the task folder and the `state:` paths go back to the start, so the next variant sees none of them. The task's own documents, such as `task.md`, are not counted in a variant's changed files.
 - A variant that fails leaves the choice and the others go on; the step fails only when no variant succeeded. A sub-flow played as a variant fails as soon as one of its steps does. **Skip** on a variant passes that variant alone.
-- **Keep** merges the kept variant into the worktree as it is, against the start, and brings back its task documents and `state:` paths. A document written in the task folder after the variants ended, such as the report of a judge, stays; when it and the kept variant changed the same document, the variant's takes the name and the other is kept beside it, as `plan-2.md`. If the merge conflicts, the choose step fails and nothing is written; **Retry** tries the Keep again. You can quit right after: the next time Verdikt opens, it finishes the Keep, leaves the task on and starts the next step, again if you quit less than 5 seconds after the variant was kept and cut it. A paused run stays paused.
+- **Keep** merges the kept variant into the worktree as it is, against the start, and brings back its task documents and `state:` paths. A document written in the task folder after the variants ended, such as the report of a judge, stays; when it and the kept variant changed the same document, the variant's takes the name and the other is kept beside it, as `plan-2.md`. If the merge conflicts, the choose step fails and nothing is written; **Retry** tries the Keep again. You can quit right after: the next time Verdikt opens, it finishes the Keep, leaves the task on and starts the next step, again if you quit less than 5 seconds after the variant was kept and cut it. A `tool:` step starts there only if its tool had not: one that may have run waits for **Retry**. A paused run stays paused.
 
 Each step a flow plays gets `VERDIKT_RUN` (the run, `r1` for the task's first flow run, `r2` for the next, whatever the flow), `VERDIKT_STEP` (the step id) and `VERDIKT_VARIANT` (the variant's label, empty outside a variant). A variant also gets `VERDIKT_ARTIFACTS_DIR`, the absolute path of its own folder, `.verdikt/runs/<run>/<step>/<slug>` in the worktree, where it writes what a judge should read: a summary, a benchmark, a screenshot. Git ignores `.verdikt/runs/`. The `<slug>` is the label folded to lowercase letters, digits, `.`, `_` and `-`, so `Très rapide` writes to `tres-rapide`, and a slug over 64 characters is cut short and ends with a fingerprint of the whole; two labels with the same slug, or a label with no letter or digit, fail the step before its first variant. A skill session keeps these values for every later launch, a resume included.
 
@@ -640,7 +701,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex, whose tokens Verdikt does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
 
 ```yaml
 - id: try

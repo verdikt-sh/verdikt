@@ -1,6 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
-import type { ToolCallRepositoryPort } from "@repo/core/modules/tool/database/tool-call/tool-call.repository.port";
+import type {
+  ToolCallRepositoryPort,
+  ToolCallStep,
+} from "@repo/core/modules/tool/database/tool-call/tool-call.repository.port";
 import {
   TOOL_DB,
   type ToolDb,
@@ -29,6 +32,21 @@ export class ToolCallRepository implements ToolCallRepositoryPort {
       .selectFrom("tool_call")
       .selectAll()
       .where("ended_at", "is", null)
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findOfStep({
+    runId,
+    seq,
+    attempt,
+  }: ToolCallStep): Promise<ToolCallAggregate[]> {
+    const rows = await this.db
+      .selectFrom("tool_call")
+      .selectAll()
+      .where("run_id", "=", runId)
+      .where("step_seq", "=", seq)
+      .where("step_attempt", "=", attempt)
       .execute();
     return rows.map((row) => this.#mapper.toDomain(row));
   }

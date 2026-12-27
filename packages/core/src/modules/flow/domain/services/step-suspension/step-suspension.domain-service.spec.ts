@@ -3,6 +3,7 @@ import type {
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
+import { frozenToolStep } from "@repo/core/test-utils/tool-step-testing";
 import { describe, expect, it } from "vitest";
 
 const suspension = new StepSuspensionDomainService();
@@ -49,6 +50,12 @@ describe("StepSuspensionDomainService", () => {
     expect(suspension.suspends(ASK)).toBe(true);
     expect(suspension.suspends(script(true))).toBe(true);
     expect(suspension.suspends(script(false))).toBe(false);
+  });
+
+  it("lets a tool step start: its confirm: is asked by the call of the tool, after the trust in it", () => {
+    expect(suspension.suspends(frozenToolStep("add", { confirm: true }))).toBe(
+      false,
+    );
   });
 
   it("offers a single ok button to a question with no next: table", () => {

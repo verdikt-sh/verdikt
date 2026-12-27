@@ -41,6 +41,8 @@ import type {
   TaskRunStepView,
   TaskRunView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
+import { FlowToolStepService } from "@repo/core/modules/flow/services/flow-tool-step/flow-tool-step.service";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { TASK_AGENT } from "@repo/core/modules/session/session.service";
 
@@ -55,6 +57,8 @@ export class FlowRunViewService {
     private readonly rows: FlowRunRowService,
     private readonly subFlows: SubFlowViewService,
     private readonly held: FlowHeldStepViewService,
+    private readonly toolSteps: FlowToolStepService,
+    private readonly toolAsks: FlowToolAskViewService,
   ) {}
 
   public node(
@@ -71,7 +75,7 @@ export class FlowRunViewService {
       keptFrom: run.keptFromNumberIn(runs),
       numbered: run.isOneOfManyIn(runs),
       level: run.ref.level,
-      status: run.status,
+      status: this.toolAsks.statusOf(run),
       stop: run.path().stop(),
       paused: run.isPaused(),
       currentSeq: current?.seq ?? null,
@@ -94,7 +98,7 @@ export class FlowRunViewService {
   }
 
   public steps(run: FlowRunAggregate, lanes = new RunLanes()): StepsOfRunView {
-    const statuses = run.path().statuses();
+    const statuses = this.toolAsks.statusesOf(run);
     return {
       startedAt: run.startedAt.toISOString(),
       source: shownSourceOf(run.source),
@@ -144,12 +148,12 @@ export class FlowRunViewService {
 
   public of(run: FlowRunAggregate, { seq, parent }: OfInput): FlowRunView {
     const recorded = run.runs().outputsById();
-    const statuses = run.path().statuses();
+    const statuses = this.toolAsks.statusesOf(run);
     const after = run.path().routeAfter(seq);
     const viewed = run.stepAt(seq);
     return {
       runId: run.id,
-      status: run.status,
+      status: this.toolAsks.statusOf(run),
       flowName: run.snapshot.name,
       source: shownSourceOf(run.source),
       steps: run.snapshot.steps.map((step, index): FlowRunStepView => {
@@ -162,12 +166,13 @@ export class FlowRunViewService {
         if (step.kind === "choose" || step.kind === "merge") {
           return this.merges.joinViewOf(step, { status, round });
         }
+        const returned = { ...recorded[step.id]?.outputs };
+        const shown = { status, round, outputs: returned };
+        if (step.kind === "tool") {
+          return this.toolSteps.viewOf(run, { step, played, shown });
+        }
         if (step.kind === "script" || step.kind === "flow") {
-          return this.goesOnStepOf(step, {
-            status,
-            round,
-            outputs: { ...recorded[step.id]?.outputs },
-          });
+          return this.goesOnStepOf(step, shown);
         }
         if (step.kind === "ask") {
           return {

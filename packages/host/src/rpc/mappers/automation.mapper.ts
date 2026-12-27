@@ -27,7 +27,10 @@ import type {
 import { ListRunsOfTasksQuery } from "@repo/core/modules/automation/queries/list-runs-of-tasks/list-runs-of-tasks.query";
 import type { RunOfTaskResponseDto } from "@repo/core/modules/automation/queries/list-runs-of-tasks/list-runs-of-tasks.response.dto";
 import { PreviewScheduleQuery } from "@repo/core/modules/automation/queries/preview-schedule/preview-schedule.query";
-import { toStartQuestion } from "@repo/host/rpc/mappers/start-check.mapper";
+import {
+  toStartQuestion,
+  toStartTool,
+} from "@repo/host/rpc/mappers/start-check.mapper";
 import type {
   ApproveOccurrenceInput,
   ArchivedAutomations,
@@ -152,6 +155,7 @@ export function toApproveOccurrenceCommand(
       script,
       fingerprint,
     })),
+    shownTools: input.shownTools,
   });
 }
 
@@ -252,6 +256,7 @@ export function toOccurrenceDetail(
   return {
     occurrence: detail === null ? null : toOccurrence(detail),
     questions: (detail?.questions ?? []).map(toStartQuestion),
+    tools: (detail?.tools ?? []).map(toStartTool),
   };
 }
 

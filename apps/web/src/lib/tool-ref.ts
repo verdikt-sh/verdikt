@@ -32,6 +32,23 @@ export function listedToolsOf(groups: ToolGroups): readonly ListedTool[] {
   return listed;
 }
 
+export function toolsSeenFrom(
+  groups: ToolGroups,
+  repoId: string | null,
+): readonly ListedTool[] {
+  const listed = listedToolsOf(groups);
+  const personal = listed.filter((one) => one.repoId === null);
+  const inOrder =
+    repoId === null
+      ? [...personal, ...listed]
+      : [...listed.filter((one) => one.repoId === repoId), ...personal];
+  const byName = new Map<string, ListedTool>();
+  for (const one of inOrder) {
+    if (!byName.has(one.tool.name)) byName.set(one.tool.name, one);
+  }
+  return [...byName.values()];
+}
+
 export function toolSearchOf({ tool, repoId }: ListedTool): ToolSearch {
   if (repoId !== null) return { repo: repoId };
   return tool.hiddenIn.length === 0 ? {} : { repo: PERSONAL };

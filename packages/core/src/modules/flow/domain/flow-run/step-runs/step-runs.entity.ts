@@ -289,6 +289,7 @@ export class StepRunsEntity extends Entity<StepRunsProps> {
     );
     const kind: VariantKind =
       played?.kind === "script" ||
+      played?.kind === "tool" ||
       played?.kind === "flow" ||
       played?.kind === "workflow"
         ? played.kind

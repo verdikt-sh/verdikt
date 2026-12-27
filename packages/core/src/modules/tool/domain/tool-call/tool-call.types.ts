@@ -1,5 +1,8 @@
 import type { LogLine } from "@repo/core/libs/process/output-log";
-import type { ToolLevel } from "@repo/core/modules/tool/domain/tool/tool.types";
+import type {
+  ToolConfirm,
+  ToolLevel,
+} from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export type ToolCallStatus =
   | "waiting"
@@ -17,10 +20,37 @@ export type ToolCallEnding =
   | "not-started"
   | "refused";
 
-export type ToolCaller =
-  | { kind: "person" }
-  | { kind: "agent"; taskId: string; sessionId: string }
-  | { kind: "flow"; taskId: string; runId: string; stepSeq: number };
+export interface ToolAgentCaller {
+  kind: "agent";
+  taskId: string;
+  sessionId: string;
+  agent: string;
+}
+
+export interface ToolFlowCaller {
+  kind: "flow";
+  taskId: string;
+  runId: string;
+  stepSeq: number;
+  attempt: number;
+  flow: string;
+}
+
+export type ToolAsker = ToolAgentCaller | ToolFlowCaller;
+
+export type ToolCaller = { kind: "person" } | ToolAsker;
+
+export interface ToolCallRules {
+  flowTrusts: boolean;
+  confirmAtStart: ToolConfirm;
+  stepConfirms: boolean;
+}
+
+export const USUAL_RULES: ToolCallRules = {
+  flowTrusts: false,
+  confirmAtStart: "none",
+  stepConfirms: false,
+};
 
 export interface ToolGiven {
   values: Record<string, string[]>;
@@ -56,8 +86,17 @@ export interface ToolCallEnd {
 
 export type ToolQuestion =
   | { kind: "trust"; fingerprint: string }
-  | { kind: "confirm" }
-  | { kind: "secrets"; names: string[] };
+  | {
+      kind: "confirm";
+      fingerprint: string;
+      confirm: Exclude<ToolConfirm, "none">;
+    }
+  | { kind: "secret"; fingerprint: string; secret: string };
+
+export interface HeldVersion {
+  secrets: string[];
+  confirm: ToolConfirm;
+}
 
 export type ToolGateVerdict =
   | { kind: "run" }

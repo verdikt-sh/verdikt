@@ -5,6 +5,7 @@ import type {
   RepoList,
   ToolDetail,
   ToolGroups,
+  ToolUses,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -53,6 +54,7 @@ const host = vi.hoisted(() => ({
   get: vi.fn<(input: unknown) => Promise<ToolDetail | null>>(),
   showFile: vi.fn<(input: unknown) => Promise<never>>(),
   remove: vi.fn<(input: ToolFile) => Promise<null>>(),
+  uses: vi.fn<() => Promise<ToolUses>>(),
   flows: vi.fn<() => Promise<FlowGroups>>(),
   copy: vi.fn<(text: string) => Promise<void>>(),
   notify: vi.fn<(code: string, values?: Record<string, string>) => void>(),
@@ -82,6 +84,7 @@ vi.mock("~/lib/host", async () => {
       get: (input) => host.get(input),
       showFile: (input) => host.showFile(input),
       remove: (input) => host.remove(input),
+      uses: () => host.uses(),
     },
     flow: { groups: () => host.flows() },
     repo: { list: () => Promise.resolve(REPOS) },
@@ -156,6 +159,7 @@ beforeEach(() => {
   host.groups.mockResolvedValue(GROUPS);
   host.lastCalls.mockResolvedValue({ calls: [] });
   host.flows.mockResolvedValue({ groups: [] });
+  host.uses.mockResolvedValue({ uses: [] });
   host.get.mockResolvedValue(toolDetail(ADD));
   host.showFile.mockReturnValue(new Promise(() => undefined));
   host.remove.mockResolvedValue(null);
@@ -437,7 +441,7 @@ it("says what is wrong with a tool and where, in place of its form", async () =>
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 
-it("copies the name of a tool from More actions", async () => {
+it("copies what a tool is called and its step from More actions", async () => {
   const { user } = renderAt("/flows/tools/clients/add");
   const more = await screen.findByRole("button", { name: "More actions" });
   const choose = async (label: string): Promise<void> => {
@@ -446,11 +450,15 @@ it("copies the name of a tool from More actions", async () => {
   };
 
   await choose("Copy name");
+  await choose("Copy for a flow");
 
-  expect(host.copy.mock.calls.flat()).toEqual(["clients/add"]);
+  expect(host.copy.mock.calls.flat()).toEqual([
+    "clients/add",
+    "- tool: clients/add\n  with:\n    name: ${{ inputs.name }}\n",
+  ]);
   await waitFor(() => {
     expect(host.notify).toHaveBeenLastCalledWith(
-      "TOOL.NAME_COPIED",
+      "TOOL.STEP_COPIED",
       expect.anything(),
     );
   });
@@ -499,6 +507,30 @@ it("asks before it deletes a tool, then goes back to the list without it", async
     repoId: PLATFORM,
     name: "clients/add",
     file: ".verdikt/tools/clients/add.sh",
+  });
+});
+
+it("says which flows use a tool before it is deleted", async () => {
+  host.uses.mockResolvedValue({
+    uses: [
+      {
+        repoId: PLATFORM,
+        name: "clients/add",
+        usedBy: ["client-report"],
+        allowedIn: ["ship"],
+      },
+    ],
+  });
+  const { user } = renderAt("/flows/tools/clients/add");
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Delete this tool…" }),
+  );
+
+  await waitFor(() => {
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "/client-report runs it and will fail. The agents of /ship can no longer use it. .verdikt/tools/clients/add.sh is deleted. This can't be undone.",
+    );
   });
 });
 

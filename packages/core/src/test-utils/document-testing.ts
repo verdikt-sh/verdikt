@@ -86,6 +86,7 @@ export async function bootDocuments({
     createTask: async ({ index, title, orgId }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
           startRef: null,
           inputs: null,
           from: "base",

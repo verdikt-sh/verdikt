@@ -225,7 +225,7 @@ describe("OccurrenceLaunchService", () => {
       new Error("the app stopped here"),
     );
     stopWritingAfterTheReservation();
-    await bed.automations.approve({ id: held.id, shown: [] });
+    await bed.automations.approve({ id: held.id, shown: [], shownTools: [] });
     await vi.waitFor(() => {
       expect(bed.logger.entries).toContainEqual(
         expect.objectContaining({
@@ -252,7 +252,7 @@ describe("OccurrenceLaunchService", () => {
     vi.spyOn(repos, "freshStart").mockReturnValueOnce(release.promise);
     bed.clock.advance(1000);
     const newer = await bed.automations.runNow(id);
-    await bed.automations.approve({ id: older.id, shown: [] });
+    await bed.automations.approve({ id: older.id, shown: [], shownTools: [] });
     release.resolve(undefined);
 
     await vi.waitFor(async () => {

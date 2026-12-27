@@ -26,6 +26,10 @@ export interface FlowStepResponseDto {
   effort: SessionEffort | null;
   problem: string | null;
   place: ProblemPlace | null;
+  with: Record<string, string> | null;
+  arguments: string[] | null;
+  tools: string[];
+  confirm: boolean;
 }
 
 export interface FlowProblemDetailResponseDto {

@@ -13,6 +13,7 @@ import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/r
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
+import { frozenToolStep } from "@repo/core/test-utils/tool-step-testing";
 import { describe, expect, it } from "vitest";
 
 const LAUNCHED = new Date("2026-12-01T10:00:00.000Z");
@@ -74,6 +75,7 @@ function skill(
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
   };
 }
@@ -140,10 +142,11 @@ function ranThrough(
       nextSessionId: null,
       at: ENDED,
     };
-    if (
-      snapshot.steps.find(({ id }) => id === current.stepId)?.kind === "flow"
-    ) {
+    const kind = snapshot.steps.find(({ id }) => id === current.stepId)?.kind;
+    if (kind === "flow") {
       run.childEnded(ended);
+    } else if (kind === "skill") {
+      run.advance({ fromSeq: current.seq, nextSessionId: null, at: ENDED });
     } else {
       run.scriptEnded(ended);
     }
@@ -183,6 +186,27 @@ function listOf(snapshot: FlowSnapshot): string | undefined {
   return snapshot.inputs.find(({ name }) => name === "variants")?.value;
 }
 
+const find = (fingerprint: string) =>
+  frozenToolStep("find", {
+    tool: { name: "clients/find", level: "project", fingerprint },
+  });
+const review = (fingerprint: string): SnapshotStep => ({
+  ...(skill("review", "new") as SnapshotSkillStep),
+  tools: [
+    {
+      name: "clients",
+      versions: [{ name: "clients/find", level: "project", fingerprint }],
+    },
+  ],
+});
+const keptWith = (before: SnapshotStep, after: SnapshotStep) =>
+  service
+    .modified(
+      ranThrough(snapshotOf([before, script("ship")])),
+      snapshotOf([after, script("ship", { content: "echo shipped\n" })]),
+    )
+    .rows.map(({ kept }) => kept);
+
 describe("RunAgainDomainService, a run again with a modified flow", () => {
   const FIRST = snapshotOf([
     script("research"),
@@ -221,6 +245,18 @@ describe("RunAgainDomainService, a run again with a modified flow", () => {
 
     expect(plan.rows.map(({ kept }) => kept)).toEqual([true, true, false]);
     expect(plan.start?.index).toBe(2);
+  });
+
+  it("runs a tool step again once its tool or its values changed, and a skill step once a tool it names did", () => {
+    expect(keptWith(find("f1"), find("f1"))).toEqual([true, false]);
+    expect(keptWith(find("f1"), find("f2"))).toEqual([false, false]);
+    expect(
+      keptWith(find("f1"), {
+        ...find("f1"),
+        given: { kind: "named", values: { client: "Ada" } },
+      }),
+    ).toEqual([false, false]);
+    expect(keptWith(review("f1"), review("f2"))).toEqual([false, false]);
   });
 
   it("compares a step by its definition, whatever the order its keys were stored in", () => {

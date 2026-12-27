@@ -28,6 +28,7 @@ export interface RunToolProcessInput {
   timeoutMs: number;
   signal: AbortSignal;
   standing: () => Promise<ToolStanding>;
+  onStarting: () => void;
   onStarted: () => Promise<void>;
   onOutput: (piece: LogPiece) => void;
 }
@@ -87,6 +88,7 @@ export class ToolProcessService {
     timeoutMs,
     signal,
     standing,
+    onStarting,
     onStarted,
     onOutput,
   }: RunToolProcessInput): Promise<ToolProcessOutcome> {
@@ -122,6 +124,7 @@ export class ToolProcessService {
           if (last.standing === "changed") {
             throw new Error("the tool changed as it started");
           }
+          onStarting();
         },
         onOutput,
       });
@@ -170,7 +173,11 @@ export class ToolProcessService {
     };
   }
 
-  public async stop(callId: string): Promise<void> {
-    await this.processes.reapOwner({ kind: OWNER_KIND, id: callId });
+  public async stop(callId: string): Promise<boolean> {
+    const reaped = await this.processes.reapOwner({
+      kind: OWNER_KIND,
+      id: callId,
+    });
+    return !reaped.includes("unconfirmed");
   }
 }

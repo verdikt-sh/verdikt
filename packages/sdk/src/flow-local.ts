@@ -130,6 +130,10 @@ export const createFlowFileInputSchema = z.object({
   name: flowNameSchema,
 });
 
+export const toolNameSchema = z.string().min(1).max(1024);
+
+export const withoutToolsSchema = z.array(toolNameSchema).default([]);
+
 export const filledInputsSchema = z
   .record(z.string().min(1), z.string().max(PROMPT_MAX_LENGTH))
   .nullable()

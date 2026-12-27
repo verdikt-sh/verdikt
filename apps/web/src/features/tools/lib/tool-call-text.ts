@@ -2,14 +2,18 @@ import type { ToolCall, ToolCallDetail, ToolCaller } from "@repo/sdk";
 
 export type CallState = "running" | "passed" | "failed" | "stopped" | "refused";
 
-const CALLERS = {
-  person: "You",
-  agent: "An agent",
-  flow: "A flow",
-} as const satisfies Record<ToolCaller["kind"], string>;
-
-export function callerName({ kind }: ToolCaller): string {
-  return CALLERS[kind];
+export function callerName(caller: ToolCaller): string {
+  switch (caller.kind) {
+    case "person": {
+      return "You";
+    }
+    case "agent": {
+      return caller.agent === "" ? "An agent" : caller.agent;
+    }
+    case "flow": {
+      return caller.flow === "" ? "A flow" : `/${caller.flow}`;
+    }
+  }
 }
 
 export function callStateOf({

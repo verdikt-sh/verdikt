@@ -17,12 +17,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { startTool } from "~/__tests__/tools";
 import {
   HeaderSlot,
   HeaderSlotProvider,
 } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { AutomationRunContainer } from "~/features/automations/automation-run.container";
+import { LOADS_OUTSIDE } from "~/lib/tool-approval";
 
 type Question = OccurrenceDetail["questions"][number];
 
@@ -98,6 +100,7 @@ function held(
   return {
     occurrence: { ...RUN, hold: { ...NO_HOLD, ...hold } },
     questions: [...questions],
+    tools: [],
   };
 }
 
@@ -196,6 +199,32 @@ it("shows the script that changed, and approves only what it shows", async () =>
           fingerprint: "one",
         },
       ],
+      shownTools: [],
+    });
+  });
+});
+
+it("shows the tool nobody approved, and approves it by its name", async () => {
+  host.occurrence.mockResolvedValue({
+    ...scripts(),
+    tools: [startTool({ name: "collect", loadsOutside: true })],
+  });
+  host.approve.mockReturnValue(new Promise(() => undefined));
+  openRun();
+
+  expect(
+    await screen.findByText("You have not approved this script yet."),
+  ).toBeVisible();
+  expect(screen.getByText("echo collect")).toBeVisible();
+  expect(screen.getByText(LOADS_OUTSIDE)).toBeVisible();
+
+  press("Approve and run");
+
+  await vi.waitFor(() => {
+    expect(host.approve).toHaveBeenCalledWith({
+      id: RUN.id,
+      shown: [],
+      shownTools: [{ name: "collect", fingerprint: "collect-one" }],
     });
   });
 });
@@ -307,13 +336,21 @@ it.each([
     press("Try again");
 
     await vi.waitFor(() => {
-      expect(host.approve).toHaveBeenCalledWith({ id: RUN.id, shown: [] });
+      expect(host.approve).toHaveBeenCalledWith({
+        id: RUN.id,
+        shown: [],
+        shownTools: [],
+      });
     });
   },
 );
 
 it("says a run that is gone is no longer here", async () => {
-  host.occurrence.mockResolvedValue({ occurrence: null, questions: [] });
+  host.occurrence.mockResolvedValue({
+    occurrence: null,
+    questions: [],
+    tools: [],
+  });
   openRun();
 
   expect(await screen.findByText("This run is no longer here")).toBeVisible();
@@ -325,6 +362,7 @@ it("leads from a run a newer one replaced to the one that waits now", async () =
   host.occurrence.mockResolvedValue({
     occurrence: { ...RUN, status: "skipped", skipReason: "replaced" },
     questions: [],
+    tools: [],
   });
   const { pathname } = openRun();
 

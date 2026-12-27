@@ -78,6 +78,7 @@ const TALK: SnapshotSkillStep = {
   confirm: false,
   notify: null,
   mcp: [],
+  tools: [],
   agent: null,
 };
 const VARIANTS = { foreach: TRY.foreach, variantStep: TRY.variantStep };

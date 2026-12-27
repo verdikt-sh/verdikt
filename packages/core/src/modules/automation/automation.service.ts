@@ -56,6 +56,7 @@ import { ScheduleFollowService } from "@repo/core/modules/automation/services/sc
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { ShownTool } from "@repo/core/modules/flow/flow.service";
 
 export { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
 
@@ -79,6 +80,7 @@ export interface ListOccurrencesInput {
 export interface ApproveOccurrenceInput {
   id: string;
   shown: readonly ShownScript[];
+  shownTools: readonly ShownTool[];
 }
 
 export interface TurnAutomationInput {
@@ -235,8 +237,14 @@ export class AutomationService {
   public async approve({
     id,
     shown,
+    shownTools,
   }: ApproveOccurrenceInput): Promise<OccurrenceResponseDto | null> {
-    return this.viewOf(await this.launches.approve(id, shown));
+    return this.viewOf(
+      await this.launches.approve(id, {
+        scripts: shown,
+        tools: shownTools,
+      }),
+    );
   }
 
   public async skip(id: string): Promise<OccurrenceResponseDto | null> {
@@ -272,7 +280,7 @@ export class AutomationService {
     if (view === null) {
       return null;
     }
-    return { ...view, questions: await this.questionsOf(view) };
+    return { ...view, ...(await this.questionsOf(view)) };
   }
 
   public runsOfTasks(
@@ -302,16 +310,20 @@ export class AutomationService {
   private async questionsOf({
     status,
     automationId,
-  }: OccurrenceResponseDto): Promise<OccurrenceDetailResponseDto["questions"]> {
+  }: OccurrenceResponseDto): Promise<
+    Pick<OccurrenceDetailResponseDto, "questions" | "tools">
+  > {
     if (status !== "held") {
-      return [];
+      return { questions: [], tools: [] };
     }
     const automation = await this.turns.live(automationId);
     const check = await this.checks.of(
       automation,
       await this.checks.repoOf(automation.repo.id),
     );
-    return check.kind === "held" ? check.questions : [];
+    return check.kind === "held"
+      ? { questions: check.questions, tools: check.tools }
+      : { questions: [], tools: [] };
   }
 
   private async viewOf(

@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useContinueStep, useSkipStep } from "~/api/flow.mutations";
 import { Banner } from "~/components/ui/banner";
 import { useStepMayHaveRun } from "~/features/task-work/api/script.queries";
+import { useToolStepMayHaveRun } from "~/features/task-work/api/tool-step.queries";
 import { useRerunAction } from "~/features/task-work/hooks/use-rerun-action";
 import { useGoOnTo } from "~/hooks/use-go-on-to";
 import { useLeaveOut } from "~/hooks/use-leave-out";
@@ -111,10 +112,16 @@ export function StoppedStepBanner({
   const skip = useSkipStep();
   const goTo = useGoOnTo(taskId);
   const { leaving, leaveOut } = useLeaveOut();
-  const mayHaveActed = useStepMayHaveRun(run, {
-    isScript: run.steps[run.stepIndex]?.kind === "script",
+  const { runId, seq, conflict } = run;
+  const kind = run.steps[run.stepIndex]?.kind;
+  const scriptMayHaveRun = useStepMayHaveRun(run, {
+    isScript: kind === "script",
   });
-  const { runId, conflict } = run;
+  const toolMayHaveRun = useToolStepMayHaveRun(
+    { taskId, runId, seq },
+    { isTool: kind === "tool" },
+  );
+  const mayHaveActed = scriptMayHaveRun || toolMayHaveRun;
   const step = formatCount(run.stepIndex + 1);
   const targets = run.skipTo ?? [];
   const skipTo = (to: string | null) => {

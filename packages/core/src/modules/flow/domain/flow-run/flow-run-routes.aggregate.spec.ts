@@ -44,6 +44,7 @@ function skill(id: string, route: StepRoute | null = null): SnapshotStep {
   return {
     kind: "skill",
     mcp: [],
+    tools: [],
     agent: null,
     notify: null,
     confirm: false,

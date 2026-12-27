@@ -4,6 +4,7 @@ import { z } from "zod";
 import { offeredFlowLevelSchema } from "./flow-local.js";
 import { startQuestionSchema } from "./flow.contract.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
+import { shownToolSchema, startToolSchema } from "./tool.contract.js";
 
 export const schedulePartSchema = z.enum([
   "minute",
@@ -97,6 +98,7 @@ export const occurrenceSchema = z.strictObject({
 export const occurrenceDetailSchema = z.strictObject({
   occurrence: occurrenceSchema.nullable(),
   questions: z.array(startQuestionSchema),
+  tools: z.array(startToolSchema),
 });
 
 export const automationSchema = z.strictObject({
@@ -221,6 +223,7 @@ export const approveOccurrenceInputSchema = z.strictObject({
       fingerprint: z.string(),
     }),
   ),
+  shownTools: z.array(shownToolSchema),
 });
 
 export const runsOfTasksInputSchema = z.strictObject({

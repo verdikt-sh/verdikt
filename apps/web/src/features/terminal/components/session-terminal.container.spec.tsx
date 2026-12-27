@@ -889,6 +889,7 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions: [question],
   });

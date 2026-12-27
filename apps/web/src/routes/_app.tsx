@@ -16,6 +16,8 @@ import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import { TerminalPreloadContainer } from "~/features/terminal/terminal-preload.container";
+import { ToolQuestionContainer } from "~/features/tools/tool-question.container";
+import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { automationListQuery } from "~/lib/automation-queries";
@@ -61,6 +63,7 @@ function AppLayout() {
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
       <MoveConfirmContainer />
+      <ToolQuestionContainer />
       <TerminalPreloadContainer />
       <ShellContainer
         sidebar={<SidebarContainer footer={<SidebarFooterContainer />} />}
@@ -69,7 +72,10 @@ function AppLayout() {
           script ? (
             <ToolScriptContainer />
           ) : (
-            <ReaderPanelContainer comments={<DocumentCommentsContainer />} />
+            <ReaderPanelContainer
+              comments={<DocumentCommentsContainer />}
+              tools={<ToolsUsedContainer />}
+            />
           )
         }
         script={script}

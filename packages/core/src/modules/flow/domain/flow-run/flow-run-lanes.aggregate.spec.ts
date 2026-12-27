@@ -92,6 +92,7 @@ function skill(id: string): SnapshotSkillStep {
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
   };
 }

@@ -910,6 +910,7 @@ function snapshotStep(
     skill: "implement",
     args: read,
     mcp: [],
+    tools: [],
     agent: null,
     confirm: kind === "confirmed",
     foreach: kind === "items" ? ITEMS.join("\n") : null,

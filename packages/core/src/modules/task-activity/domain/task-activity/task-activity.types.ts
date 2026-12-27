@@ -62,4 +62,5 @@ export interface ActivitySession {
 export interface ActivitySource {
   runs: readonly ActivityRun[];
   sessions: readonly ActivitySession[];
+  stepAsks: boolean;
 }

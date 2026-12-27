@@ -10,6 +10,7 @@ export const STEP_KINDS = {
   merge: "Merge",
   flow: "Sub-flow",
   workflow: "Workflow",
+  tool: "Tool",
   unknown: "Unknown",
 } as const satisfies Record<FlowStep["kind"], string>;
 
@@ -45,7 +46,7 @@ export function workflowStepName(workflow: string): string {
 }
 
 function isNamedById({ kind }: Pick<FlowStep, "kind">): boolean {
-  return kind === "script" || kind === "workflow";
+  return kind === "script" || kind === "workflow" || kind === "tool";
 }
 
 export function stepNameOf(step: NamedStep): string {

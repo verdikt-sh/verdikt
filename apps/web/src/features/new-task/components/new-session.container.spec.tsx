@@ -244,6 +244,7 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions: [],
   });
@@ -480,6 +481,7 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
   const { id } = input as { id: string };
   expect(input).toEqual({
     id: expect.stringMatching(UUID_V7),
+    withoutTools: [],
     taskId: TASK_ID,
     prompt: "Add a test\nfor the expiry",
     from: "base",
@@ -812,6 +814,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions: [],
   });
@@ -866,6 +869,7 @@ it.each([
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
       signIns: [],
       questions: [CHECK_QUESTION],
     });
@@ -1118,6 +1122,7 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions: [
       { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },

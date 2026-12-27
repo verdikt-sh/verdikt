@@ -29,6 +29,10 @@ export function toFlowStep(
     effort: step.effort,
     problem: step.problem,
     place: step.place === null ? null : toProblemPlace(step.place),
+    with: step.with === null ? null : { ...step.with },
+    arguments: step.arguments === null ? null : [...step.arguments],
+    tools: [...step.tools],
+    confirm: step.confirm,
   };
 }
 

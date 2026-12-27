@@ -175,7 +175,9 @@ function CurrentStepNotes({ run }: { run: FlowRun }) {
           <SkillVersion version={current.version} />
         )}
       </ShownWithRoom>
-      {current?.kind === "script" ? <LogBadge /> : null}
+      {current?.kind === "script" || current?.kind === "tool" ? (
+        <LogBadge />
+      ) : null}
     </>
   );
 }

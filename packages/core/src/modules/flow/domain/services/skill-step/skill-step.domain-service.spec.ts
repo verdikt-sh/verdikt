@@ -21,6 +21,7 @@ const reuse: SkillStep = {
   notify: null,
   confirm: false,
   mcp: [],
+  tools: [],
   agent: null,
   foreach: null,
   keep: null,

@@ -34,6 +34,7 @@ import { ScriptProgressService } from "@repo/core/modules/script/services/script
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
+import { ToolStepService } from "@repo/core/modules/script/services/tool-step/tool-step.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -110,6 +111,7 @@ export class StepScriptService
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
     private readonly contracts: StepContractService,
+    private readonly toolSteps: ToolStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -120,6 +122,7 @@ export class StepScriptService
       const gone = await Promise.all([
         this.stop(this.keysOf(taskId).filter((key) => key.startsWith(runId))),
         this.lanes.close({ runId, taskId, seqs }),
+        this.toolSteps.stopRun(runId),
       ]);
       return gone.every(Boolean);
     });
@@ -479,6 +482,7 @@ export class StepScriptService
       .scriptStepEnded({
         runId,
         seq,
+        attempt: run.attempt,
         status: failure === null ? run.result() : "error",
         outputs,
         ...(run.wasCutShort() ? { stopped: true } : {}),

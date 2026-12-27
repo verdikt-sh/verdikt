@@ -35,7 +35,7 @@ describe("spentMs", () => {
   });
 });
 
-const NOTHING_KEPT = keptOfRun(new Map(), []);
+const NOTHING_KEPT = keptOfRun(new Map(), { scripts: [], toolSteps: [] });
 
 type StepRun = StepWithRuns["stepRuns"][number];
 
@@ -116,6 +116,23 @@ describe("archivedStepRows", () => {
     expect(row).toMatchObject({ lost: "not-here", opens: null });
   });
 
+  it("opens a tool step whose run is kept, and calls lost one whose run is gone", () => {
+    const tool = {
+      kind: "tool",
+      session: null,
+      stepRuns: [
+        stepRun({ seq: 3, target: { kind: "step", runId: "run", seq: 3 } }),
+      ],
+    } satisfies Partial<StepWithRuns>;
+    const kept = keptOfRun(new Map(), { scripts: [], toolSteps: [3] });
+
+    expect(rowsOf(tool, kept)[0]).toMatchObject({
+      lost: null,
+      opens: { target: { kind: "step", seq: 3 } },
+    });
+    expect(rowsOf(tool)[0]).toMatchObject({ lost: "not-here", opens: null });
+  });
+
   it.each([
     { place: "here", opens: true, lost: null },
     { place: "on-server", opens: true, lost: null },
@@ -128,7 +145,7 @@ describe("archivedStepRows", () => {
 
       const [row] = rowsOf(
         { stepRuns: [stepRun({ target })] },
-        keptOfRun(new Map([["one", place]]), []),
+        keptOfRun(new Map([["one", place]]), { scripts: [], toolSteps: [] }),
       );
 
       expect(row).toMatchObject({

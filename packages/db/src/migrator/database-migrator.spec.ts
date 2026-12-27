@@ -376,10 +376,10 @@ describe("DatabaseMigrator", () => {
 
       const { rows } = await sql<{
         strict: number;
-      }>`select strict from pragma_table_list where name = 'tool_call'`.execute(
+      }>`select strict from pragma_table_list where name in ('tool_call', 'left_out_tool')`.execute(
         db,
       );
-      expect(rows).toEqual([{ strict: 1 }]);
+      expect(rows).toEqual([{ strict: 1 }, { strict: 1 }]);
     });
 
     it("creates the tasks taken back from an organisation as a STRICT table", async () => {

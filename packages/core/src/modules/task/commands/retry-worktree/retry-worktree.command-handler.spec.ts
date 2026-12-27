@@ -30,6 +30,7 @@ describe("RetryWorktreeCommandHandler", () => {
     vi.spyOn(bed.git, "addWorktree").mockResolvedValueOnce("timed-out");
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -92,6 +93,7 @@ describe("RetryWorktreeCommandHandler", () => {
     await bed.commands.execute(
       new CreateTaskCommand({
         inputs: null,
+        withoutTools: [],
         from: "base",
         orgId: null,
         id: taskId,
@@ -123,6 +125,7 @@ describe("RetryWorktreeCommandHandler", () => {
     add.mockResolvedValueOnce("timed-out");
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         inputs: null,
         from: "base",
         orgId: null,
@@ -151,6 +154,7 @@ describe("RetryWorktreeCommandHandler", () => {
     add.mockResolvedValueOnce("timed-out");
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
         inputs: null,
         from: "base",
         orgId: null,

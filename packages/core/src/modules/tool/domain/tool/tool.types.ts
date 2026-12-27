@@ -102,3 +102,37 @@ export interface ToolHelper {
   path: string;
   read: ToolFileContent;
 }
+
+export interface ReadTool {
+  name: string;
+  path: string;
+  real: string;
+  files: string[];
+  content: string;
+  modifiedAt: Date;
+  runner: ToolRunner;
+  header: ToolHeader;
+  problem: { reason: string; line: number | null } | null;
+  helpers: ToolHelper[];
+  fingerprint: string;
+}
+
+export interface ToolsReadAt {
+  root: string;
+  commit: string | null;
+}
+
+export interface ToolVersion {
+  name: string;
+  level: ToolLevel;
+  fingerprint: string;
+}
+
+export interface OfferedTool extends ToolVersion {
+  files: string[];
+  inputs: ToolInput[];
+  outputs: ToolOutput[];
+  problem: string | null;
+  read: ReadTool;
+  at: ToolsReadAt;
+}

@@ -32,6 +32,8 @@ const LISTED = [
   "session_id",
   "run_id",
   "step_seq",
+  "step_attempt",
+  "caller_name",
   "arguments",
   "status",
   "ending",
@@ -63,6 +65,17 @@ export class ToolCallListService {
       .orderBy("created_at", "desc")
       .orderBy("id", "desc")
       .limit(limit)
+      .execute();
+    return { calls: rows.map((row) => this.listed(row)) };
+  }
+
+  public async taskCalls(taskId: string): Promise<ListToolCallsResponseDto> {
+    const rows = await this.db
+      .selectFrom("tool_call")
+      .select(LISTED)
+      .where("task_id", "=", taskId)
+      .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
       .execute();
     return { calls: rows.map((row) => this.listed(row)) };
   }

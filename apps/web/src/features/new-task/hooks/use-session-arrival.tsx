@@ -13,6 +13,7 @@ import {
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import type { SessionArrival } from "~/features/new-task/lib/session-arrival";
 import {
+  type Departure,
   type StartQuestion,
   useIsLaunchUnderWay,
   useLaunchUnderWayActions,
@@ -22,7 +23,12 @@ import { useAccountQuestion } from "~/hooks/use-account-question";
 import { followInto } from "~/lib/followed-step";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
-import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
+import {
+  startsWithQuestion,
+  toolsAskedOf,
+  unsignedServersOf,
+  withoutTheTools,
+} from "~/lib/start-check";
 import { stepLink } from "~/lib/step-link";
 import { readStepPage } from "~/lib/step-page";
 
@@ -75,26 +81,31 @@ export function useSessionArrival(): Arrive {
   };
 
   const asksAgain = async (
-    arrival: SessionArrival,
+    { arrival, leftOut }: Departure,
     isHere: () => boolean,
   ): Promise<boolean> => {
     if (arrival.asks === null || !isHere()) {
       return false;
     }
-    const check = await prepare.mutateAsync(arrival.asks).catch(() => null);
-    if (!isHere() || check === null || !startsWithQuestion(check)) {
+    const read = await prepare.mutateAsync(arrival.asks).catch(() => null);
+    if (!isHere() || read === null) {
       return false;
     }
-    setAsked({ check, arrival });
+    const check = withoutTheTools(read, leftOut);
+    if (!startsWithQuestion(check)) {
+      return false;
+    }
+    setAsked({ check, arrival, leftOut, changedMeanwhile: true });
     return true;
   };
 
-  const sendThenOpen = async (arrival: SessionArrival): Promise<void> => {
+  const sendThenOpen = async (departure: Departure): Promise<void> => {
+    const { arrival, leftOut } = departure;
     const { at, send, refused } = arrival;
-    const sent = await send().catch(async (error: unknown) => {
+    const sent = await send(leftOut).catch(async (error: unknown) => {
       if (
         exceptionCodeOf(error) === "FLOW_START.NOT_TRUSTED" &&
-        (await asksAgain(arrival, () => !left.current))
+        (await asksAgain(departure, () => !left.current))
       ) {
         return null;
       }
@@ -108,7 +119,7 @@ export function useSessionArrival(): Arrive {
   };
 
   const comeBack = async (
-    arrival: SessionArrival,
+    { arrival, leftOut }: Departure,
     error: unknown,
   ): Promise<void> => {
     const { refused } = arrival;
@@ -123,7 +134,10 @@ export function useSessionArrival(): Arrive {
     const again = { ...arrival };
     const { href } = router.latestLocation;
     const isHere = (): boolean => router.latestLocation.href === href;
-    if (!hold(again) || !(await asksAgain(again, isHere))) {
+    if (
+      !hold(again) ||
+      !(await asksAgain({ arrival: again, leftOut }, isHere))
+    ) {
       refused.restore();
       notifyFailure(error, refused.code);
     }
@@ -131,9 +145,10 @@ export function useSessionArrival(): Arrive {
   };
 
   const openThenSend = async (
-    arrival: SessionArrival,
+    departure: Departure,
     waitsOn: "session-page" | "task-page",
   ): Promise<void> => {
+    const { arrival, leftOut } = departure;
     const { at, send, refused } = arrival;
     const page =
       waitsOn === "session-page"
@@ -165,11 +180,11 @@ export function useSessionArrival(): Arrive {
         await navigate({ ...landing, replace: true });
       }
     };
-    send().then(
+    send(leftOut).then(
       ({ flowStep }) => goOn(flowStep),
       async (error: unknown) => {
         if (onAPageOfTheTask()) {
-          await comeBack(arrival, error);
+          await comeBack(departure, error);
           return;
         }
         refused.restore();
@@ -179,44 +194,47 @@ export function useSessionArrival(): Arrive {
     await navigate(page);
   };
 
-  const begin = (
-    arrival: SessionArrival,
-    { flow }: StartCheck,
-  ): Promise<void> => {
+  const begin = (departure: Departure, { flow }: StartCheck): Promise<void> => {
     if (flow === null) {
-      return openThenSend(arrival, "session-page");
+      return openThenSend(departure, "session-page");
     }
-    return arrival.flowWaitsOn === "task-page"
-      ? openThenSend(arrival, "task-page")
-      : sendThenOpen(arrival);
+    return departure.arrival.flowWaitsOn === "task-page"
+      ? openThenSend(departure, "task-page")
+      : sendThenOpen(departure);
   };
 
   const askedFirst = async (
-    arrival: SessionArrival,
-    asks: PrepareFlowInput,
+    { arrival, leftOut }: Departure,
+    {
+      asks,
+      changedMeanwhile,
+    }: { asks: PrepareFlowInput; changedMeanwhile: boolean },
   ): Promise<void> => {
-    const check = await prepare.mutateAsync(asks);
+    const check = withoutTheTools(await prepare.mutateAsync(asks), leftOut);
     if (left.current) {
       arrival.refused.restore();
       return;
     }
     if (startsWithQuestion(check)) {
-      setAsked({ check, arrival });
+      setAsked({ check, arrival, leftOut, changedMeanwhile });
       return;
     }
-    await begin(arrival, check);
+    await begin({ arrival, leftOut }, check);
   };
 
   const launch = (arrival: SessionArrival): void => {
     if (arrival.asks === null) {
-      void openThenSend(arrival, "session-page");
+      void openThenSend({ arrival, leftOut: [] }, "session-page");
       return;
     }
     if (!hold(arrival)) {
       arrival.refused.restore();
       return;
     }
-    askedFirst(arrival, arrival.asks)
+    askedFirst(
+      { arrival, leftOut: [] },
+      { asks: arrival.asks, changedMeanwhile: false },
+    )
       .catch((error: unknown) => {
         failed(arrival, error);
       })
@@ -249,28 +267,44 @@ export function useSessionArrival(): Arrive {
     });
   };
 
-  const trusted = async ({ check, arrival }: StartQuestion): Promise<void> => {
+  const trusted = async ({
+    check,
+    arrival,
+    leftOut,
+  }: StartQuestion): Promise<void> => {
     if (arrival.asks === null) {
       return;
     }
     const { questions } = check;
+    const tools = toolsAskedOf(check);
+    const sent = questions.length + tools.length;
     const { trusted: approved } =
-      questions.length === 0
+      sent === 0
         ? { trusted: 0 }
-        : await trust.mutateAsync({ ...arrival.asks, questions });
+        : await trust.mutateAsync({
+            ...arrival.asks,
+            questions,
+            tools: tools.map(({ name, fingerprint }) => ({
+              name,
+              fingerprint,
+            })),
+          });
     if (left.current) {
       arrival.refused.restore();
       return;
     }
-    const toAskAgain =
-      approved < questions.length || unsignedServersOf(check).length > 0;
+    const changedMeanwhile = approved < sent;
+    const toAskAgain = changedMeanwhile || unsignedServersOf(check).length > 0;
     await (toAskAgain
-      ? askedFirst(arrival, arrival.asks)
-      : begin(arrival, check));
+      ? askedFirst(
+          { arrival, leftOut },
+          { asks: arrival.asks, changedMeanwhile },
+        )
+      : begin({ arrival, leftOut }, check));
   };
 
   const signedIn = async (
-    { arrival }: StartQuestion,
+    { arrival, leftOut }: StartQuestion,
     server: string,
   ): Promise<void> => {
     if (arrival.asks === null) {
@@ -289,16 +323,30 @@ export function useSessionArrival(): Arrive {
       openOutside(start.url);
       await settle.mutateAsync(at);
     }
-    const check = await prepare.mutateAsync(arrival.asks);
+    const check = withoutTheTools(
+      await prepare.mutateAsync(arrival.asks),
+      leftOut,
+    );
     if (shownQuestion()?.arrival !== arrival) {
       return;
     }
     if (startsWithQuestion(check)) {
-      setAsked({ check, arrival });
+      setAsked({ check, arrival, leftOut, changedMeanwhile: false });
       return;
     }
     setAsked(null);
-    await begin(arrival, check);
+    await begin({ arrival, leftOut }, check);
+  };
+
+  const answered = (question: StartQuestion): void => {
+    setAsked(null);
+    trusted(question)
+      .catch((error: unknown) => {
+        failed(question.arrival, error);
+      })
+      .finally(() => {
+        release(question.arrival);
+      });
   };
 
   const dropped = ({ arrival }: StartQuestion): void => {
@@ -316,15 +364,20 @@ export function useSessionArrival(): Arrive {
       ) : (
         <FlowScriptsTrustDialog
           check={asked.check}
+          changedMeanwhile={asked.changedMeanwhile}
           onTrust={() => {
-            setAsked(null);
-            trusted(asked)
-              .catch((error: unknown) => {
-                failed(asked.arrival, error);
-              })
-              .finally(() => {
-                release(asked.arrival);
-              });
+            answered(asked);
+          }}
+          onStartWithoutTools={() => {
+            const leftOut = [
+              ...asked.leftOut,
+              ...toolsAskedOf(asked.check).map(({ name }) => name),
+            ];
+            answered({
+              ...asked,
+              check: withoutTheTools(asked.check, leftOut),
+              leftOut,
+            });
           }}
           onCancel={() => {
             dropped(asked);

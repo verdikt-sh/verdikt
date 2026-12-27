@@ -176,6 +176,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
     {
       id: "build",
@@ -190,6 +194,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
   ],
 };
@@ -199,6 +207,7 @@ const ASKS_NOTHING = {
   refused: null,
   missing: [],
   secrets: [],
+  tools: null,
   signIns: [],
   questions: [],
 };

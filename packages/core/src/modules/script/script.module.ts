@@ -31,6 +31,7 @@ import { ScriptInterpreterDomainService } from "@repo/core/modules/script/domain
 import { ScriptLogDomainService } from "@repo/core/modules/script/domain/services/script-log/script-log.domain-service";
 import { StepInputDomainService } from "@repo/core/modules/script/domain/services/step-input/step-input.domain-service";
 import { SuggestionListDomainService } from "@repo/core/modules/script/domain/services/suggestion-list/suggestion-list.domain-service";
+import { ToolStepEndDomainService } from "@repo/core/modules/script/domain/services/tool-step-end/tool-step-end.domain-service";
 import { WorktreeEnvironmentDomainService } from "@repo/core/modules/script/domain/services/worktree-environment/worktree-environment.domain-service";
 import { GetScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-script-run/get-script-run.query-handler";
 import { GetStepScriptRunQueryHandler } from "@repo/core/modules/script/queries/get-step-script-run/get-step-script-run.query-handler";
@@ -66,6 +67,7 @@ import {
   TEARDOWN_TIMINGS,
 } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.config";
 import { TeardownWaitService } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
+import { ToolStepService } from "@repo/core/modules/script/services/tool-step/tool-step.service";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
@@ -129,6 +131,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepContractService,
     StepPlaceService,
     StepScriptService,
+    ToolStepEndDomainService,
+    ToolStepService,
     LanePlaceService,
     LaneScriptService,
     ShellPlaceService,

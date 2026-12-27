@@ -9,6 +9,7 @@ import type {
   RunAgainInput,
   RunAgainPreview,
   RunAgainView,
+  StartRunAgainInput,
   TrustRunAgainInput,
 } from "@repo/sdk";
 
@@ -66,7 +67,7 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
 }
 
 export function toRunFlowAgainCommand(
-  input: RunAgainInput,
+  input: StartRunAgainInput,
 ): RunFlowAgainCommand {
   return new RunFlowAgainCommand({
     runId: input.runId,
@@ -82,6 +83,7 @@ export function toRunFlowAgainCommand(
               checked: variant.checked,
             })),
           },
+    withoutTools: input.withoutTools,
   });
 }
 
@@ -99,5 +101,6 @@ export function toTrustRunAgainCommand(
   return new TrustFlowScriptsCommand({
     start: { runId: input.runId, from: input.from, ab: input.ab },
     questions: input.questions,
+    tools: input.tools,
   });
 }

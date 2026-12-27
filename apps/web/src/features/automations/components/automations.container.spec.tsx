@@ -269,6 +269,7 @@ const NOTHING_TO_ASK: StartCheck = {
   secrets: [],
   signIns: [],
   questions: [],
+  tools: null,
 };
 
 const NO_ERRORS: AutomationErrors = {

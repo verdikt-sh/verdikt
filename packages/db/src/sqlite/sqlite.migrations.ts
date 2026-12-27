@@ -83,6 +83,9 @@ import * as addAutomationOccurrenceArchivedAt from "@repo/db/sqlite/migrations/0
 import * as createAutomationOutbox from "@repo/db/sqlite/migrations/0082-create-automation-outbox";
 import * as queueAutomations from "@repo/db/sqlite/migrations/0083-queue-automations";
 import * as createToolCall from "@repo/db/sqlite/migrations/0084-create-tool-call";
+import * as nameToolCaller from "@repo/db/sqlite/migrations/0085-name-tool-caller";
+import * as createLeftOutTool from "@repo/db/sqlite/migrations/0086-create-left-out-tool";
+import * as placeToolCall from "@repo/db/sqlite/migrations/0087-place-tool-call";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -174,4 +177,7 @@ export const sqliteMigrations: Migrations = {
   "0082-create-automation-outbox": createAutomationOutbox,
   "0083-queue-automations": queueAutomations,
   "0084-create-tool-call": createToolCall,
+  "0085-name-tool-caller": nameToolCaller,
+  "0086-create-left-out-tool": createLeftOutTool,
+  "0087-place-tool-call": placeToolCall,
 };

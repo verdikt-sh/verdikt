@@ -27,6 +27,7 @@ import {
   type NamedFlow,
   type StartCheck,
   type StartQuestion,
+  type StartTools,
 } from "@repo/core/modules/flow/flow.service";
 import {
   RepoService,
@@ -54,6 +55,7 @@ export type AutomationCheck =
       kind: "held";
       hold: OccurrenceHold;
       questions: readonly StartQuestion[];
+      tools: StartTools["questions"];
       ask: LaunchAsk | null;
     }
   | { kind: "ready"; launch: AutomationLaunch };
@@ -174,6 +176,7 @@ export class AutomationCheckService {
         kind: "held",
         hold: { ...NOTHING_HELD, reason: "secret", secrets: look.secrets },
         questions: [],
+        tools: [],
         ask: null,
       };
     }
@@ -298,17 +301,27 @@ export class AutomationCheckService {
   }
 
   private judged(
-    { refused, questions, missing, secrets, signIns }: StartCheck,
+    { refused, questions, missing, secrets, signIns, tools }: StartCheck,
     launch: AutomationLaunch,
   ): AutomationCheck {
     if (refused !== null) {
       return pausedFor("flow-broken", { problem: refused });
     }
+    const toolQuestions = tools?.questions ?? [];
     const hold = {
       ...NOTHING_HELD,
-      scripts: questions.map(({ script, reason }) => ({ script, reason })),
+      scripts: [...questions, ...toolQuestions].map(({ script, reason }) => ({
+        script,
+        reason,
+      })),
       commands: missing,
-      secrets: secrets.filter(({ ready }) => !ready).map(({ name }) => name),
+      secrets: [
+        ...new Set(
+          [...secrets, ...(tools?.secrets ?? [])]
+            .filter(({ ready }) => !ready)
+            .map(({ name }) => name),
+        ),
+      ],
       servers: signIns
         .filter(({ signedIn }) => !signedIn)
         .map(({ server }) => server),
@@ -323,6 +336,12 @@ export class AutomationCheckService {
     const reason = waits.find(([, holds]) => holds)?.[0] ?? null;
     return reason === null
       ? { kind: "ready", launch }
-      : { kind: "held", hold: { ...hold, reason }, questions, ask: launch.ask };
+      : {
+          kind: "held",
+          hold: { ...hold, reason },
+          questions,
+          tools: toolQuestions,
+          ask: launch.ask,
+        };
   }
 }

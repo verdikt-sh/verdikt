@@ -47,11 +47,16 @@ export class ScriptTrustService {
 
   public async revoke(repoId: string | null): Promise<void> {
     if (repoId === null) {
-      await this.trust.revoke(this.servers.personalRoot(), this.isPersonal);
+      const home = this.servers.personalRoot();
+      await this.trust.revoke(home, this.isPersonal);
+      this.tools.forgetAnswersIn(home);
       return;
     }
     const { root } = await this.repos.get(repoId);
     await this.trust.revoke(root, this.isOfRepo(root));
+    if (root !== this.servers.personalRoot()) {
+      this.tools.forgetAnswersIn(root);
+    }
   }
 
   private readonly isPersonal = (script: string): boolean =>

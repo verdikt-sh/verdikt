@@ -4,6 +4,10 @@ import {
   DURATION_WORDS,
   writtenDurationMs,
 } from "@repo/core/libs/text/written-duration";
+import {
+  ToolInputValueVO,
+  type ToolValueMismatch,
+} from "@repo/core/libs/value-objects/tool-input-value.vo";
 import { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 import {
   DEFAULT_TOOL_TIMEOUT_MS,
@@ -54,6 +58,12 @@ const INPUT_KEYS = [
 const OUTPUT_KEYS = ["type", "required"];
 const INPUT_TYPE_WORDS = "text, number, choice, file or switch";
 const OUTPUT_TYPE_WORDS = "url, text, file or summary";
+const MISMATCHES: Readonly<Record<ToolValueMismatch, string>> = {
+  "not-an-option": "not one of its options",
+  "not-a-switch": "true or false",
+  "not-a-number": "not a number",
+  "out-of-range": "outside its min and max",
+};
 const NOT_YAML = "The header is not valid YAML";
 
 function isFields(value: unknown): value is Fields {
@@ -326,26 +336,11 @@ export class ToolValuesDomainService {
       : this.defaultMismatch(input, input.default);
   }
 
-  private defaultMismatch(
-    { name, type, options, min, max }: ToolInput,
-    written: string,
-  ): string | null {
-    if (type === "choice" && !options.includes(written)) {
-      return `The default of \`${name}\` is not one of its options.`;
-    }
-    if (type === "switch" && written !== "true" && written !== "false") {
-      return `The default of \`${name}\` is true or false.`;
-    }
-    if (type !== "number") {
-      return null;
-    }
-    const number = written.trim() === "" ? Number.NaN : Number(written);
-    if (!Number.isFinite(number)) {
-      return `The default of \`${name}\` is not a number.`;
-    }
-    return (min !== null && number < min) || (max !== null && number > max)
-      ? `The default of \`${name}\` is outside its min and max.`
-      : null;
+  private defaultMismatch(input: ToolInput, written: string): string | null {
+    const mismatch = new ToolInputValueVO({ input, written }).mismatch();
+    return mismatch === null
+      ? null
+      : `The default of \`${input.name}\` is ${MISMATCHES[mismatch]}.`;
   }
 
   private flag(

@@ -15,8 +15,12 @@ import {
 } from "~/features/automations/lib/held-words";
 import { MESSAGES } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
+import { LOADS_OUTSIDE, shownApproval } from "~/lib/tool-approval";
 
-type Question = OccurrenceDetail["questions"][number];
+type ToApprove = Pick<
+  OccurrenceDetail["questions"][number],
+  "script" | "diff" | "content"
+>;
 
 type HeldRunProps = {
   id: string;
@@ -26,7 +30,7 @@ type HeldRunProps = {
   onSkip: () => void;
 };
 
-function ScriptToApprove({ question }: { question: Question }) {
+function ScriptToApprove({ question }: { question: ToApprove }) {
   const { script: path, diff, content } = question;
   return (
     <div className="mt-4">
@@ -82,7 +86,7 @@ export function HeldRun({
   const skip = useSkipRun(id);
   const [approvedBefore, setApprovedBefore] = useState(false);
   const about = { ...known, approvedBefore };
-  const { questions } = known;
+  const { questions, tools } = known;
   const { text, detail, action } = heldWords(about);
 
   const go = (): void => {
@@ -97,10 +101,14 @@ export function HeldRun({
           script,
           fingerprint,
         })),
+        shownTools: tools.map(({ name, fingerprint }) => ({
+          name,
+          fingerprint,
+        })),
       },
       {
         onSuccess: () => {
-          setApprovedBefore(questions.length > 0);
+          setApprovedBefore(questions.length + tools.length > 0);
         },
         onError: (error) => {
           notifyFailure(error, "HELD.NOT_APPROVED");
@@ -144,6 +152,16 @@ export function HeldRun({
           key={`${question.root}:${question.script}`}
           question={question}
         />
+      ))}
+      {tools.map((tool) => (
+        <div key={tool.script}>
+          <ScriptToApprove
+            question={{ ...tool, content: shownApproval(tool.content) }}
+          />
+          {tool.loadsOutside && (
+            <p className="mt-2 text-note-muted">{LOADS_OUTSIDE}</p>
+          )}
+        </div>
       ))}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {!starting && <Remedy about={about} automationId={automationId} />}

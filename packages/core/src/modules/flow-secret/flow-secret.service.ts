@@ -1,4 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import {
@@ -7,6 +8,7 @@ import {
   type SecretPlace,
   type SecretShelf,
 } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import { SecretKeptEvent } from "@repo/core/modules/flow-secret/domain/flow-secret/secret-kept.event";
 import { MASK } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
 import {
   type SecretRefusal,
@@ -22,8 +24,8 @@ import {
   KeptInputsService,
 } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
 import {
+  type FoundSecret,
   type ResolvedSecret,
-  type SecretLookup,
   SecretLookupService,
   type SecretRequest,
   type ToolSecretRequest,
@@ -36,21 +38,13 @@ import {
 
 export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
+export type { FoundSecret } from "@repo/core/modules/flow-secret/services/secret-lookup/secret-lookup.service";
 export type { SecretPlace } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export type { RunSecrets } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 export type { KeptInputs } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
-
-const FOUND_FOR_A_RUN: Record<SecretLookup, boolean> = {
-  device: true,
-  shell: true,
-  "env-file": true,
-  limited: false,
-  missing: false,
-  unreadable: false,
-};
 
 export interface ByteMask {
   reach: number;
@@ -91,12 +85,6 @@ export type SecretSetResult =
   | { state: "unreadable" }
   | { state: "unwritable" };
 
-export interface FoundSecret {
-  name: string;
-  found: SecretLookup;
-  ready: boolean;
-}
-
 export interface SecretEnvironment {
   env: Record<string, string>;
   missing: string[];
@@ -109,12 +97,18 @@ export interface ToolSecretLookup {
 }
 
 export interface ToolSecretEnvironment extends SecretEnvironment {
+  limited: string[];
   envFileUnreadable: boolean;
 }
 
-type Decide = (
-  shelved: Shelved,
-) => Promise<{ result: SecretSetResult; next: SecretShelf | null }>;
+export type SecretAddResult = SecretSetResult | { state: "exists" };
+
+interface Decided {
+  result: SecretSetResult;
+  next: SecretShelf | null;
+}
+
+type Decide = (shelved: Shelved) => Promise<Decided>;
 
 interface Settable {
   shelved: Shelved;
@@ -150,6 +144,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly runInputs: FlowRunInputsService,
     private readonly lookups: SecretLookupService,
     private readonly kept: KeptInputsService,
+    private readonly events: EventBus,
   ) {}
 
   public onApplicationBootstrap(): void {
@@ -234,26 +229,48 @@ export class FlowSecretService implements OnApplicationBootstrap {
     };
   }
 
-  public set(input: SecretInput): Promise<SecretSetResult> {
-    return this.changeFrom(
+  public async set(input: SecretInput): Promise<SecretSetResult> {
+    const result = await this.changeFrom(
       () => this.settable(),
-      async (shelved) => {
-        if (shelved.state !== "kept") {
-          return { result: notKept(shelved), next: null };
-        }
-        const changed = this.shelves.set(shelved.shelf, {
-          ...input,
-          at: this.clock.now(),
-        });
-        if (changed.refused !== null) {
-          return {
-            result: { state: "refused", reason: changed.refused },
-            next: null,
-          };
-        }
-        return { result: { state: "set" }, next: changed.shelf };
-      },
+      async (shelved) => this.withSecret(shelved, input),
     );
+    this.toldOf(input.name, result);
+    return result;
+  }
+
+  public async add(input: SecretInput): Promise<SecretAddResult> {
+    const seen = { exists: false };
+    const result = await this.change(async (shelved) => {
+      const shelf = this.keeper.shelfOf(shelved);
+      seen.exists = this.shelves.find(shelf, input.name) !== null;
+      return seen.exists
+        ? { result: { state: "set" }, next: null }
+        : this.withSecret(shelved, input);
+    });
+    if (seen.exists) {
+      return { state: "exists" };
+    }
+    this.toldOf(input.name, result);
+    return result;
+  }
+
+  private withSecret(shelved: Shelved, input: SecretInput): Decided {
+    if (shelved.state !== "kept") {
+      return { result: notKept(shelved), next: null };
+    }
+    const changed = this.shelves.set(shelved.shelf, {
+      ...input,
+      at: this.clock.now(),
+    });
+    return changed.refused === null
+      ? { result: { state: "set" }, next: changed.shelf }
+      : { result: { state: "refused", reason: changed.refused }, next: null };
+  }
+
+  private toldOf(name: string, { state }: SecretSetResult): void {
+    if (state === "set") {
+      this.events.publish(new SecretKeptEvent(name));
+    }
   }
 
   public async forget(name: string): Promise<boolean> {
@@ -308,7 +325,9 @@ export class FlowSecretService implements OnApplicationBootstrap {
   }
 
   public async lookup(request: SecretRequest): Promise<FoundSecret[]> {
-    return this.foundIn(this.lookups.forFlow(await this.read(), request));
+    return this.lookups.foundIn(
+      this.lookups.forFlow(await this.read(), request),
+    );
   }
 
   public async fromShell(names: readonly string[]): Promise<string[]> {
@@ -339,7 +358,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
       await this.read(),
       request,
     );
-    return { secrets: this.foundIn(resolved), envFileUnreadable };
+    return { secrets: this.lookups.foundIn(resolved), envFileUnreadable };
   }
 
   public async environmentForTool(
@@ -350,15 +369,13 @@ export class FlowSecretService implements OnApplicationBootstrap {
       shelved,
       request,
     );
-    return { ...this.handedOver(shelved, resolved), envFileUnreadable };
-  }
-
-  private foundIn(resolved: readonly ResolvedSecret[]): FoundSecret[] {
-    return resolved.map(({ name, found }) => ({
-      name,
-      found,
-      ready: FOUND_FOR_A_RUN[found],
-    }));
+    return {
+      ...this.handedOver(shelved, resolved),
+      limited: resolved
+        .filter(({ found }) => found === "limited")
+        .map(({ name }) => name),
+      envFileUnreadable,
+    };
   }
 
   private handedOver(

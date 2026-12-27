@@ -27,6 +27,7 @@ import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
@@ -57,6 +58,7 @@ function definition(...skills: string[]): FlowDefinition {
       notify: null,
       confirm: false,
       mcp: [],
+      tools: [],
       agent: null,
       foreach: null,
       keep: null,
@@ -137,6 +139,10 @@ const resolution = new FlowResolutionDomainService(
     new StepAgentDomainService(),
     new FrozenStepDomainService(),
   ),
+  new ToolStepDomainService(
+    new FlowReferenceDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 const NO_SCRIPTS: ReadonlyMap<string, ScriptPresence> = new Map();
@@ -161,6 +167,7 @@ function projectWith({
     skills,
     scripts,
     servers: NO_MCP_SERVERS,
+    tools: [],
   });
 }
 
@@ -215,6 +222,7 @@ function personal(files: FlowFile[], skills: string[]) {
     skills,
     scripts: NO_SCRIPTS,
     servers: NO_MCP_SERVERS,
+    tools: [],
   });
 }
 
@@ -236,11 +244,12 @@ function atBase({
   const { flows, locals } = resolution.atBase({
     level: "project",
     repoPath: REPO,
-    base: { ...base, scripts: NO_SCRIPTS, servers: NO_MCP_SERVERS },
+    base: { ...base, scripts: NO_SCRIPTS, servers: NO_MCP_SERVERS, tools: [] },
     workingTree: {
       ...workingTree,
       scripts: NO_SCRIPTS,
       servers: NO_MCP_SERVERS,
+      tools: [],
     },
     changedScripts,
     changedSkills,
@@ -325,6 +334,7 @@ function routed(
         notify: null,
         confirm: false,
         mcp: [],
+        tools: [],
         agent: null,
         foreach: null,
         keep: null,
@@ -391,6 +401,7 @@ function skillAt(
     notify: null,
     confirm: false,
     mcp: [],
+    tools: [],
     agent: null,
     foreach: null,
     keep: null,
@@ -472,6 +483,7 @@ function serverProblemAt({
     skills: steps.map((_, index) => `s${String(index)}`),
     scripts: NO_SCRIPTS,
     servers,
+    tools: [],
   });
   return flow?.problem ?? null;
 }
@@ -524,6 +536,7 @@ function problemWith(
       skills: ["s0", "s1", "s2"],
       scripts: NO_SCRIPTS,
       servers: { servers, problem: null },
+      tools: [],
     })[0]?.problem ?? null
   );
 }

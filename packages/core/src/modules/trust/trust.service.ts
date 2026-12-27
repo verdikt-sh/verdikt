@@ -34,6 +34,11 @@ export interface TrustInput {
   content: string;
 }
 
+export interface TrustAllInput {
+  root: string;
+  scripts: readonly Omit<TrustInput, "root">[];
+}
+
 export interface ApproveTrustInput extends TrustInput {
   fingerprint: string;
 }
@@ -94,38 +99,35 @@ export class TrustService {
     return this.diffs.between(before, after);
   }
 
-  public async check({
+  public async check({ root, ...asked }: TrustInput): Promise<TrustAnswer> {
+    return this.answerFor(await this.versions.findByRoot(root), {
+      root,
+      ...asked,
+    });
+  }
+
+  public async checkAll({
     root,
-    content,
-    ...asked
-  }: TrustInput): Promise<TrustAnswer> {
-    const script = trustedNameOf(asked.script);
-    const fingerprint = this.fingerprints.of(content);
+    scripts,
+  }: TrustAllInput): Promise<TrustAnswer[]> {
+    if (scripts.length === 0) {
+      return [];
+    }
     const known = await this.versions.findByRoot(root);
-    const same = known
-      .filter((version) => trustedNameOf(version.script) === script)
+    return scripts.map((asked) => this.answerFor(known, { root, ...asked }));
+  }
+
+  public async latestOf({
+    root,
+    script,
+  }: Omit<TrustInput, "content">): Promise<string | null> {
+    const name = trustedNameOf(script);
+    const [latest] = (await this.versions.findByRoot(root))
+      .filter((version) => trustedNameOf(version.script) === name)
       .toSorted(
         (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
       );
-    if (same.some((version) => version.fingerprint === fingerprint)) {
-      return {
-        trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
-        question: null,
-      };
-    }
-    const [latest] = same;
-    return {
-      trusted: null,
-      question: {
-        kind: this.kindOf({ known: known.length, same: same.length }),
-        fingerprint,
-        content,
-        diff:
-          latest === undefined
-            ? null
-            : this.diffs.between(latest.content, content),
-      },
-    };
+    return latest?.content ?? null;
   }
 
   public async statesOf({
@@ -211,6 +213,38 @@ export class TrustService {
       .map(({ script }) => script)
       .filter((script) => concerns(trustedNameOf(script)));
     await this.versions.deleteScripts(root, [...new Set(scripts)]);
+  }
+
+  private answerFor(
+    known: readonly TrustedScriptAggregate[],
+    { root, content, ...asked }: TrustInput,
+  ): TrustAnswer {
+    const script = trustedNameOf(asked.script);
+    const fingerprint = this.fingerprints.of(content);
+    const same = known
+      .filter((version) => trustedNameOf(version.script) === script)
+      .toSorted(
+        (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
+      );
+    if (same.some((version) => version.fingerprint === fingerprint)) {
+      return {
+        trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
+        question: null,
+      };
+    }
+    const [latest] = same;
+    return {
+      trusted: null,
+      question: {
+        kind: this.kindOf({ known: known.length, same: same.length }),
+        fingerprint,
+        content,
+        diff:
+          latest === undefined
+            ? null
+            : this.diffs.between(latest.content, content),
+      },
+    };
   }
 
   private kindOf({

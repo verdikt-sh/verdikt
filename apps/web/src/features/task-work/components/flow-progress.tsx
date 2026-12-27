@@ -33,7 +33,12 @@ function WithPrompt({
   step: FlowRunStep;
   children: ReactNode;
 }) {
-  if (step.kind === "script" || step.kind === "merge" || step.kind === "flow") {
+  if (
+    step.kind === "script" ||
+    step.kind === "tool" ||
+    step.kind === "merge" ||
+    step.kind === "flow"
+  ) {
     return children;
   }
   return (

@@ -1,6 +1,6 @@
+import type { ExpandedLaunch } from "@repo/core/modules/flow/domain/flow/expanded-launch.types";
 import { STEP_DONE_INSTRUCTION } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
-  ExpandedLaunch,
   Flow,
   FlowChoices,
   FlowPermission,
@@ -19,6 +19,7 @@ import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
@@ -230,6 +231,7 @@ function snapshotStep(
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
     ...input,
   };
@@ -338,6 +340,7 @@ function stepOf(input: Partial<SkillStep>): SkillStep {
     notify: null,
     confirm: false,
     mcp: [],
+    tools: [],
     agent: null,
     foreach: null,
     keep: null,
@@ -414,10 +417,18 @@ const service = new FlowExpansionDomainService(
     new SubFlowDomainService(references),
     frozen,
     workflows,
+    new ToolStepDomainService(
+      new FlowReferenceDomainService(),
+      new FrozenStepDomainService(),
+    ),
   ),
   new ItemOverrideDomainService(references, variants, agents),
   agents,
   workflows,
+  new ToolStepDomainService(
+    new FlowReferenceDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 function expandedWith(tried: Case, flows: Flow[]): ExpandedLaunch | null {
@@ -427,6 +438,7 @@ function expandedWith(tried: Case, flows: Flow[]): ExpandedLaunch | null {
     choices: TOOLBAR,
     scripts: new Map(),
     servers: new Map(),
+    tools: [],
     subFlows: new Map(),
     filled: null,
     skills: SKILLS,

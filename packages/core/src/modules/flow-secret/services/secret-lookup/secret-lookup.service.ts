@@ -43,8 +43,31 @@ export interface ToolSecrets {
   envFileUnreadable: boolean;
 }
 
+export interface FoundSecret {
+  name: string;
+  found: SecretLookup;
+  ready: boolean;
+}
+
+const FOUND_FOR_A_RUN: Record<SecretLookup, boolean> = {
+  device: true,
+  shell: true,
+  "env-file": true,
+  limited: false,
+  missing: false,
+  unreadable: false,
+};
+
 @Injectable()
 export class SecretLookupService {
+  public foundIn(resolved: readonly ResolvedSecret[]): FoundSecret[] {
+    return resolved.map(({ name, found }) => ({
+      name,
+      found,
+      ready: FOUND_FOR_A_RUN[found],
+    }));
+  }
+
   public constructor(
     private readonly keeper: SecretShelfKeepService,
     private readonly shelves: SecretShelfDomainService,

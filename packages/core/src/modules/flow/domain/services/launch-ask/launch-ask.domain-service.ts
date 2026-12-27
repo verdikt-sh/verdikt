@@ -31,6 +31,7 @@ export class LaunchAskDomainService {
   private asks(step: Step): boolean {
     return (
       this.suspensions.suspends(step) ||
+      (step.kind === "tool" && step.confirm) ||
       (step.kind === "skill" && step.transition === "waits")
     );
   }
@@ -44,6 +45,7 @@ export class LaunchAskDomainService {
       case "flow":
         return step.argument === null;
       case "script":
+      case "tool":
       case "ask":
       case "choose":
       case "merge":

@@ -45,7 +45,11 @@ import {
 } from "vitest";
 
 @Module({
-  imports: [CqrsModule, CoreShellEnvironmentModule, CoreFlowSecretModule],
+  imports: [
+    CqrsModule.forRoot(),
+    CoreShellEnvironmentModule,
+    CoreFlowSecretModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
     StepIdDomainService,
@@ -68,6 +72,7 @@ function step(id: string, skill: string) {
     kind: "skill" as const,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
     confirm: false,
     foreach: null,

@@ -105,6 +105,7 @@ function newTask(id: string): NewTask {
     orgId: null,
     from: "base",
     startRef: null,
+    withoutTools: [],
     session: {
       id: id.replace("-8000-", "-9000-"),
       model: "opus",

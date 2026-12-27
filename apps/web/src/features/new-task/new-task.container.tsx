@@ -96,8 +96,11 @@ function useLaunch(): Launch {
           permissionMode: start.session.permissionMode,
           fastMode: start.session.fastMode,
         },
-        send: async () => {
-          const created = await createTask.mutateAsync(start);
+        send: async (withoutTools) => {
+          const created = await createTask.mutateAsync({
+            ...start,
+            withoutTools,
+          });
           onSent();
           return created;
         },

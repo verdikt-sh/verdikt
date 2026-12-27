@@ -328,6 +328,7 @@ describe("StepScriptService", () => {
     expect(ended).toHaveBeenCalledWith({
       runId: RUN_ID,
       seq: 1,
+      attempt: 0,
       status: "success",
       outputs: {},
     });
@@ -431,6 +432,7 @@ describe("StepScriptService", () => {
       expect.objectContaining({
         runId: RUN_ID,
         seq: 1,
+        attempt: 0,
         status: "error",
         failure: LANE_GONE,
       }),
@@ -651,6 +653,7 @@ describe("StepScriptService", () => {
       expect(ended).toHaveBeenCalledWith({
         runId: RUN_ID,
         seq: 1,
+        attempt: 0,
         status: "success",
         outputs: {
           pr_url: "https://github.com/acme/platform/pull/7",
@@ -986,6 +989,7 @@ describe("StepScriptService", () => {
     expect(ended).toHaveBeenCalledWith({
       runId: RUN_ID,
       seq: 1,
+      attempt: 0,
       status: "failed",
       outputs: {},
     });
@@ -1007,6 +1011,7 @@ describe("StepScriptService", () => {
       expect(ended).toHaveBeenCalledWith({
         runId: RUN_ID,
         seq: 1,
+        attempt: 0,
         status: "error",
         outputs: {},
         failure: "The script of this step could not run.",
@@ -1108,6 +1113,7 @@ describe("StepScriptService", () => {
     expect(ended).toHaveBeenCalledWith({
       runId: RUN_ID,
       seq: 1,
+      attempt: 0,
       status: "error",
       outputs: {},
     });
@@ -1427,6 +1433,7 @@ describe("StepScriptService", () => {
       expect(ended).toHaveBeenCalledWith({
         runId: RUN_ID,
         seq: 1,
+        attempt: 0,
         status: "error",
         outputs: {},
         failure:

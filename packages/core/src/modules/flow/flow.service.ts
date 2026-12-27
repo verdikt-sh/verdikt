@@ -111,6 +111,7 @@ import {
   FlowStartCheckService,
   type McpSignInStart,
   type StartCheck,
+  type TaskStartInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
   ExpandInput,
@@ -119,6 +120,7 @@ import type {
   ReplyEndedInput,
   SignInFlowInput,
   TrustFlowInput,
+  StartedLaunch,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
   FlowStepAnswerService,
@@ -157,6 +159,7 @@ import {
   type LaunchScriptPlace,
   LaunchScriptService,
 } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type {
   LaunchableFlows,
   LaunchableInput,
@@ -177,6 +180,7 @@ import {
 import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
 
 export { FLOW_FORMAT } from "@repo/core/modules/flow/domain/flow/flow-format.catalog";
+export type { GivenValues } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
@@ -255,10 +259,12 @@ export type {
   StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+export type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export type {
   McpSignInStart,
   StartCheck,
   StartQuestion,
+  StartTools,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 export type {
   ExpandInput,
@@ -278,6 +284,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly sessions: SessionService,
     private readonly launches: FlowLaunchService,
     private readonly launchScripts: LaunchScriptService,
+    private readonly launchTools: LaunchToolsService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
@@ -403,7 +410,7 @@ export class FlowService implements OnApplicationBootstrap {
   public async prepare(input: ExpandInput): Promise<StartCheck> {
     const launch = await this.expand(input);
     return launch === null
-      ? this.startCheck.prepareTask(await this.launchScripts.of(input))
+      ? this.startCheck.prepareTask(await this.byHand(input))
       : this.startCheck.prepare(launch);
   }
 
@@ -426,15 +433,27 @@ export class FlowService implements OnApplicationBootstrap {
     return this.startCheck.signInSettled({ launch, server });
   }
 
-  public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
+  public async trust({
+    questions,
+    tools = [],
+    ...input
+  }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
-    if (launch !== null) {
-      return this.startCheck.trust({ launch, questions });
-    }
-    const script = await this.launchScripts.of(input);
-    return script === null
-      ? 0
-      : this.startCheck.trustScript({ script, questions });
+    return launch === null
+      ? this.startCheck.trustTask({
+          ...(await this.byHand(input)),
+          questions,
+          shown: tools,
+        })
+      : this.startCheck.trust({ launch, questions, tools });
+  }
+
+  private async byHand(input: ExpandInput): Promise<TaskStartInput> {
+    const [launchScript, tools] = await Promise.all([
+      this.launchScripts.of(input),
+      this.launchTools.byHand(input),
+    ]);
+    return { launchScript, tools };
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
@@ -461,9 +480,9 @@ export class FlowService implements OnApplicationBootstrap {
 
   public createSession(
     session: NewSessionInput,
-    launch: FlowLaunch,
+    started: StartedLaunch,
   ): Promise<FlowStart> {
-    return this.sessionStarts.created(session, launch);
+    return this.sessionStarts.created(session, started);
   }
 
   public run(sessionId: string): Promise<FlowRunView | null> {

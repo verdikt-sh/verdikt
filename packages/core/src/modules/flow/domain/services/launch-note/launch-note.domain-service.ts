@@ -19,6 +19,7 @@ export interface LaunchNoteInput {
 const STEP_KINDS: Readonly<Record<SnapshotStep["kind"], string>> = {
   skill: "skill",
   script: "script",
+  tool: "tool",
   ask: "question",
   choose: "choice",
   merge: "merge",
@@ -99,6 +100,9 @@ export class LaunchNoteDomainService {
   private subjectOf(step: SnapshotStep): string | null {
     if (step.kind === "script") {
       return step.script.path;
+    }
+    if (step.kind === "tool") {
+      return step.tool.name;
     }
     if (step.kind === "skill") {
       return `/${step.skill}`;

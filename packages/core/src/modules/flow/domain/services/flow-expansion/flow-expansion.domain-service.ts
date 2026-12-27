@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { titleOf } from "@repo/core/libs/text/title";
+import type { ExpandedLaunch } from "@repo/core/modules/flow/domain/flow/expanded-launch.types";
 import {
   FLOW_TOKEN,
   STEP_DONE_INSTRUCTION,
@@ -9,7 +10,6 @@ import type {
   Flow,
   FlowChoices,
   FlowDefinition,
-  ExpandedLaunch,
   FlowSnapshot,
   ItemValue,
   SnapshotSkillStep,
@@ -33,6 +33,7 @@ import {
 } from "@repo/core/modules/flow/domain/services/snapshot-steps/snapshot-steps.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { workflowNameOf } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { StepTextVO } from "@repo/core/modules/flow/domain/step-text/step-text.vo";
 import type {
@@ -89,6 +90,7 @@ export class FlowExpansionDomainService {
     private readonly overrides: ItemOverrideDomainService,
     private readonly agents: StepAgentDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly toolSteps: ToolStepDomainService,
   ) {}
 
   public chosen({ prompt, flows }: FlowChoiceInput): Flow | null {
@@ -103,6 +105,7 @@ export class FlowExpansionDomainService {
     choices,
     scripts,
     servers,
+    tools,
     subFlows,
     filled,
     skills,
@@ -131,6 +134,7 @@ export class FlowExpansionDomainService {
         choices,
         scripts,
         servers,
+        tools,
         subFlows,
         level: flow.ref.level,
       }),
@@ -308,6 +312,10 @@ export class FlowExpansionDomainService {
   }
 
   public payloadOf(snapshot: FlowSnapshot, at: StepAt): string {
+    const step = snapshot.steps[at.index];
+    if (step?.kind === "tool") {
+      return this.toolSteps.payloadOf(step, { snapshot, at });
+    }
     const { line, inputs, data, secret } = this.confirmedOf(snapshot, at);
     const values = [
       ...inputs.map(({ name, value }) => `${name}: ${value}`),
@@ -484,11 +492,9 @@ export class FlowExpansionDomainService {
     definition: FlowDefinition,
     choices: FlowChoices,
   ): SessionPermissionMode {
-    if (definition.permissions === null) {
-      return choices.permissionMode;
-    }
-    return definition.permissions === "default"
+    const { permissions } = definition;
+    return permissions === "default"
       ? "own"
-      : definition.permissions;
+      : (permissions ?? choices.permissionMode);
   }
 }

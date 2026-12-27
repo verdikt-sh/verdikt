@@ -150,7 +150,11 @@ export class RunAgainDomainService {
       steps.some(
         (step) =>
           (step.kind === "skill" &&
-            step.mcp.some(({ origin }) => origin === "project")) ||
+            (step.mcp.some(({ origin }) => origin === "project") ||
+              step.tools.some(({ versions }) =>
+                versions.some(({ level }) => level === "project"),
+              ))) ||
+          (step.kind === "tool" && step.tool.level === "project") ||
           (step.kind === "flow" && step.flow.ref.level === "project"),
       )
     );

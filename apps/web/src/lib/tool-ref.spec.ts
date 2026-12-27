@@ -5,6 +5,7 @@ import {
   listedToolsOf,
   toolAt,
   toolSearchOf,
+  toolsSeenFrom,
   validateToolSearch,
 } from "~/lib/tool-ref";
 
@@ -51,4 +52,24 @@ it("reads the repo of a link, and nothing else", () => {
   });
   expect(validateToolSearch({ repo: 3 })).toEqual({});
   expect(validateToolSearch({ repo: "" })).toEqual({});
+});
+
+function seen(repoId: string | null) {
+  return toolsSeenFrom(GROUPS, repoId).map(({ tool, repoId: at }) => [
+    tool.name,
+    at,
+  ]);
+}
+
+it("gives a flow the tools of its repo before the personal ones, each name once", () => {
+  expect(seen(WEBSITE)).toEqual([
+    ["notes", WEBSITE],
+    ["deploy", WEBSITE],
+    ["mine", null],
+  ]);
+  expect(seen(null)).toEqual([
+    ["notes", null],
+    ["mine", null],
+    ["deploy", WEBSITE],
+  ]);
 });

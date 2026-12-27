@@ -26,6 +26,7 @@ export class CliGitHistoryAdapter implements GitHistoryPort {
     git,
     root,
     path,
+    commit,
   }: GitFileHistoryInput): Promise<GitFileCommit | null> {
     const ran = await this.executable.launched(
       this.executable.internal(
@@ -36,6 +37,7 @@ export class CliGitHistoryAdapter implements GitHistoryPort {
             "-1",
             "--no-show-signature",
             "--format=%aI %aN",
+            commit,
             "--",
             literalPath(path),
           ],

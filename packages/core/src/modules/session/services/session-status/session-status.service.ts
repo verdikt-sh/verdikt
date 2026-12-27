@@ -48,6 +48,7 @@ function freshLive(stored: MarkedStatus): LiveStatus {
 export class SessionStatusService {
   private readonly lives = new Map<string, LiveStatus>();
   private readonly latest = new Map<string, LatestStatus>();
+  private readonly toolQuestions = new Map<string, ReadonlySet<string>>();
   private changes = 0;
   private wake = Promise.withResolvers<void>();
   private viewedId: string | null = null;
@@ -67,7 +68,10 @@ export class SessionStatusService {
 
   public markedStatusOf(sessionId: string, stored: MarkedStatus): MarkedStatus {
     const { status, markedUnread } = this.lives.get(sessionId) ?? stored;
-    return { status, markedUnread };
+    return {
+      status: this.toolQuestions.has(sessionId) ? "needs-input" : status,
+      markedUnread,
+    };
   }
 
   public async current(queued: QueuedSession): Promise<SessionStatus> {
@@ -75,6 +79,29 @@ export class SessionStatusService {
     return (
       this.lives.get(sessionId)?.status ??
       (await this.writer.found(sessionId)).status
+    );
+  }
+
+  public isAskedByTool(sessionId: string, questionId: string): boolean {
+    return this.toolQuestions.get(sessionId)?.has(questionId) === true;
+  }
+
+  public async toolAsks(
+    sessionId: string,
+    { questionId, isOpen }: { questionId: string; isOpen: boolean },
+  ): Promise<void> {
+    const others = [...(this.toolQuestions.get(sessionId) ?? [])].filter(
+      (id) => id !== questionId,
+    );
+    const open = new Set(isOpen ? [...others, questionId] : others);
+    if (open.size === 0) {
+      this.toolQuestions.delete(sessionId);
+    } else {
+      this.toolQuestions.set(sessionId, open);
+    }
+    this.changed(
+      sessionId,
+      this.lives.get(sessionId) ?? (await this.writer.found(sessionId)),
     );
   }
 
@@ -228,14 +255,10 @@ export class SessionStatusService {
     return next.status;
   }
 
-  private changed(
-    sessionId: string,
-    { status, markedUnread }: MarkedStatus,
-  ): void {
+  private changed(sessionId: string, live: MarkedStatus): void {
     this.changes += 1;
     this.latest.set(sessionId, {
-      status,
-      markedUnread,
+      ...this.markedStatusOf(sessionId, live),
       change: this.changes,
     });
     const woken = this.wake;

@@ -1,6 +1,27 @@
+import type { ToolInput } from "@repo/sdk";
 import { expect, it } from "vitest";
 
-import { folderOf, ownNameOf, rangeText } from "~/features/tools/lib/tool-text";
+import {
+  flowStepOf,
+  folderOf,
+  ownNameOf,
+  rangeText,
+} from "~/features/tools/lib/tool-text";
+
+function input(name: string, more: Partial<ToolInput> = {}): ToolInput {
+  return {
+    name,
+    type: "text",
+    required: true,
+    default: null,
+    options: [],
+    min: null,
+    max: null,
+    many: false,
+    description: null,
+    ...more,
+  };
+}
 
 it("splits the name of a tool into its folder and its own name, and tells a tool in no folder", () => {
   expect(folderOf("videos/search")).toBe("videos");
@@ -8,6 +29,18 @@ it("splits the name of a tool into its folder and its own name, and tells a tool
   expect(folderOf("search")).toBeNull();
   expect(ownNameOf("videos/public/search")).toBe("search");
   expect(ownNameOf("search")).toBe("search");
+});
+
+it("writes the step of a flow that runs a tool, with a value for each input it needs", () => {
+  expect(
+    flowStepOf({
+      name: "clients/find",
+      inputs: [input("name"), input("email", { required: false })],
+    }),
+  ).toBe("- tool: clients/find\n  with:\n    name: ${{ inputs.name }}\n");
+  expect(flowStepOf({ name: "videos/fetch", inputs: [] })).toBe(
+    "- tool: videos/fetch\n",
+  );
 });
 
 it("says the limits of a number, whichever are there", () => {

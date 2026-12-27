@@ -11,6 +11,7 @@ import {
   toFlowRunFlowStep,
   toFlowRunScriptStep,
   toFlowRunSkillStep,
+  toFlowRunToolStep,
   toFlowRunWorkflowStep,
   toRecordedAnswer,
 } from "@repo/host/rpc/mappers/flow-run-step.mapper";
@@ -39,17 +40,19 @@ export function toFlowRun(run: FlowRunResponseDto): FlowRun {
     steps: run.steps.map((step) =>
       step.kind === "script"
         ? toFlowRunScriptStep(step)
-        : step.kind === "ask"
-          ? toFlowRunAskStep(step)
-          : step.kind === "choose"
-            ? toFlowRunChooseStep(step)
-            : step.kind === "merge"
-              ? toFlowRunMergeStep(step)
-              : step.kind === "flow"
-                ? toFlowRunFlowStep(step)
-                : step.kind === "workflow"
-                  ? toFlowRunWorkflowStep(step)
-                  : toFlowRunSkillStep(step),
+        : step.kind === "tool"
+          ? toFlowRunToolStep(step)
+          : step.kind === "ask"
+            ? toFlowRunAskStep(step)
+            : step.kind === "choose"
+              ? toFlowRunChooseStep(step)
+              : step.kind === "merge"
+                ? toFlowRunMergeStep(step)
+                : step.kind === "flow"
+                  ? toFlowRunFlowStep(step)
+                  : step.kind === "workflow"
+                    ? toFlowRunWorkflowStep(step)
+                    : toFlowRunSkillStep(step),
     ),
     seq: run.seq,
     stepIndex: run.stepIndex,

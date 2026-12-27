@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 
+import { useToolUse } from "~/api/tool-uses.queries";
 import { useRemoveTool } from "~/api/tool.mutations";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
@@ -20,6 +21,7 @@ import {
 import { TOOL_COPIES, useCopyTool } from "~/features/tools/hooks/use-copy-tool";
 import { useToolFile } from "~/features/tools/hooks/use-tool-file";
 import { notify, notifyFailure } from "~/lib/notify";
+import { toolDeletionText } from "~/lib/tool-deletion";
 import type { ListedTool } from "~/lib/tool-ref";
 
 export function ToolMenu({ listed }: { listed: ListedTool }) {
@@ -30,6 +32,11 @@ export function ToolMenu({ listed }: { listed: ListedTool }) {
   const remove = useRemoveTool();
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const [asked, setAsked] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const use = useToolUse(
+    { repoId, name: tool.name },
+    { enabled: opened || asked },
+  );
   const removeTool = async (): Promise<void> => {
     await navigate({ to: "/flows/tools" });
     try {
@@ -41,7 +48,7 @@ export function ToolMenu({ listed }: { listed: ListedTool }) {
   };
   return (
     <>
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} onOpenChange={setOpened}>
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
@@ -84,7 +91,7 @@ export function ToolMenu({ listed }: { listed: ListedTool }) {
       {asked && (
         <ConfirmDialog
           title={`Delete ${tool.name}?`}
-          description={`${tool.file} is deleted. This can't be undone.`}
+          description={toolDeletionText(tool.file, use)}
           confirmLabel="Delete"
           focus={{ opener: trigger, moveOn: () => undefined }}
           onClose={() => {

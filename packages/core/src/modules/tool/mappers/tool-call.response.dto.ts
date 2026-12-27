@@ -23,6 +23,7 @@ export interface ToolCallResponseDto {
 }
 
 export interface ToolCallDetailResponseDto extends ToolCallResponseDto {
+  runsIn: string | null;
   failure: string | null;
   outputs: ToolCallOutput[] | null;
 }

@@ -164,3 +164,29 @@ export function stepScriptEnding(
     details: [...reasonLines(step, reason), ...notFoundLines(step)],
   };
 }
+
+export function stepScriptWord(step: StepScriptRun): string {
+  switch (step.ending) {
+    case "code":
+      return step.exitCode === null
+        ? "did not start"
+        : `exit ${String(step.exitCode)}`;
+    case "signal":
+      return step.signal ?? "signal";
+    case "timeout":
+      return "timed out";
+    case "changed":
+      return "changed";
+    case "untrusted":
+      return "not trusted";
+    case "worktree-failed":
+      return "no worktree";
+    case "interrupted":
+      return "interrupted";
+    case "budget":
+      return messageText("FLOW_STEP.BUDGET_REACHED");
+    case "stopped":
+    case null:
+      return "stopped";
+  }
+}
