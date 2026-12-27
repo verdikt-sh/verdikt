@@ -244,3 +244,28 @@ it("keeps the focus the trigger had when its menu loads", async () => {
 
   expect(screen.getByRole("button", { name: /Northwind/ })).toHaveFocus();
 });
+
+it("shows the Claude account of each space under its name", async () => {
+  await showTrigger(OrganisationMenu, {
+    organisations: [
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        account: "robin@acme.example.com",
+        unread: false,
+        leaving: false,
+      },
+    ],
+    personalAccount: "No account yet",
+  });
+  fireEvent.pointerDown(screen.getByRole("button", { name: /Northwind/u }), {
+    button: 0,
+    ctrlKey: false,
+  });
+
+  expect(
+    (await screen.findAllByRole("menuitemradio")).map(
+      (item) => item.textContent,
+    ),
+  ).toEqual(["PersonalNo account yet", "NNorthwindrobin@acme.example.com"]);
+});

@@ -1,0 +1,96 @@
+import type {
+  AgentAccount,
+  AgentAccountOverview,
+} from "@repo/sdk/agent-account";
+import { Link } from "@tanstack/react-router";
+
+import { useAgentAccounts } from "~/api/agent-account.queries";
+import { ClaudeIcon } from "~/components/claude-icon";
+import { Button } from "~/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
+import { useSpaceName } from "~/hooks/use-named-spaces";
+import {
+  accountById,
+  accountName,
+  accountOfSession,
+  accountOfSpace,
+  hasSeveralAccounts,
+  NO_ACCOUNT_YET,
+} from "~/lib/agent-accounts";
+import type { Space } from "~/lib/in-space";
+import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
+
+type AccountLabelProps = { space: Space; sessionId?: string };
+
+type Shown = { account: AgentAccount | null; next: AgentAccount | null };
+
+type LabelProps = AccountLabelProps & { overview: AgentAccountOverview };
+
+function shownIn(
+  overview: AgentAccountOverview,
+  { space, sessionId }: AccountLabelProps,
+): Shown {
+  const next = accountOfSpace(overview, space);
+  const session =
+    sessionId === undefined ? null : accountOfSession(overview, sessionId);
+  return {
+    account: accountById(overview, session?.accountId ?? null) ?? next,
+    next,
+  };
+}
+
+function hintOf({ account, next }: Shown, space: string): string {
+  if (account === null) {
+    return `Verdikt asks at the first launch in ${space}.`;
+  }
+  if (account.id === next?.id) {
+    return `${space} uses this account. Change it in Settings.`;
+  }
+  return `Started with this account. Next start: ${next === null ? "Verdikt asks which one" : accountName(next)}.`;
+}
+
+export function AccountLabel(props: AccountLabelProps) {
+  const { overview } = useAgentAccounts();
+  return hasSeveralAccounts(overview) ? (
+    <Label {...props} overview={overview} />
+  ) : null;
+}
+
+function Label({ overview, ...place }: LabelProps) {
+  const space = useSpaceName(place.space);
+  const shown = shownIn(overview, place);
+  const { account } = shown;
+  const name = account === null ? NO_ACCOUNT_YET : accountName(account);
+  const signedOut = account?.state === "signed-out";
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="ghost-muted" size="prompt-choice">
+          <Link
+            to="/settings/agents"
+            hash={SPACE_ACCOUNTS_ID}
+            aria-label={`Claude account: ${name}${signedOut ? ", signed out" : ""}`}
+          >
+            <ClaudeIcon className="size-3" />
+            <span className="hidden max-w-72 truncate @md/header:inline">
+              {name}
+            </span>
+            {signedOut && (
+              <>
+                <span className="hidden shrink-0 text-warning @md/header:inline">
+                  · signed out
+                </span>
+                <span className="size-1.5 shrink-0 rounded-full bg-warning @md/header:hidden" />
+              </>
+            )}
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{hintOf(shown, space)}</TooltipContent>
+    </Tooltip>
+  );
+}
