@@ -36,6 +36,7 @@ const IDLE: SessionWork = { isBusy: false, playsStep: false };
 export class RunningSessionsService {
   private programs: SessionPrograms = NO_PROGRAMS;
   private readonly running = new Map<string, RunningSession>();
+  private readonly settled = new Set<string>();
 
   public constructor(
     private readonly changes: AccountChangesService,
@@ -54,15 +55,26 @@ export class RunningSessionsService {
     return this.running.get(sessionId) ?? null;
   }
 
+  public allSettled(): RunningSession[] {
+    return this.all().filter(({ sessionId }) => this.settled.has(sessionId));
+  }
+
+  public settledOf(sessionId: string): RunningSession | null {
+    return this.settled.has(sessionId) ? this.of(sessionId) : null;
+  }
+
   public took(session: RunningSession): void {
-    const before = this.running.get(session.sessionId)?.accountId;
-    this.running.set(session.sessionId, session);
-    if (before !== session.accountId) {
-      this.changes.changed();
-    }
+    this.settled.delete(session.sessionId);
+    this.hold(session);
+  }
+
+  public settles(session: RunningSession): void {
+    this.settled.add(session.sessionId);
+    this.hold(session);
   }
 
   public ended(sessionId: string): void {
+    this.settled.delete(sessionId);
     if (this.running.delete(sessionId)) {
       this.changes.changed();
     }
@@ -96,9 +108,17 @@ export class RunningSessionsService {
 
   public async turnOffOn(accountId: string): Promise<void> {
     await Promise.all(
-      this.all()
+      this.allSettled()
         .filter((session) => session.accountId === accountId)
         .map(({ sessionId }) => this.programs.turnOff(sessionId)),
     );
+  }
+
+  private hold(session: RunningSession): void {
+    const before = this.running.get(session.sessionId)?.accountId;
+    this.running.set(session.sessionId, session);
+    if (before !== session.accountId) {
+      this.changes.changed();
+    }
   }
 }

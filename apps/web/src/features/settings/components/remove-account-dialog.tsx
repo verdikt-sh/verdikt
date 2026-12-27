@@ -1,13 +1,15 @@
-import { CircleUser, Power } from "lucide-react";
+import { CircleUser, Power, Workflow } from "lucide-react";
 
 import { ConfirmDialog, type ConfirmFocus } from "~/components/confirm-dialog";
 import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
+import { MESSAGES } from "~/lib/messages";
 import { formatCount } from "~/lib/number-format";
 
 type RemovalFacts = {
   spaces: readonly string[];
   onlyLeft: string | null;
   running: number;
+  stepRuns: boolean;
 };
 
 type RemoveAccountDialogProps = {
@@ -20,7 +22,16 @@ type RemoveAccountDialogProps = {
 
 const AND = new Intl.ListFormat("en", { type: "conjunction" });
 
-function pointsOf({ spaces, onlyLeft, running }: RemovalFacts): DialogPoint[] {
+function pointsOf({
+  spaces,
+  onlyLeft,
+  running,
+  stepRuns,
+}: RemovalFacts): DialogPoint[] {
+  if (stepRuns) {
+    const { text } = MESSAGES["AGENT_ACCOUNT.PLAYS_FLOW_STEP"];
+    return [{ icon: Workflow, text }];
+  }
   const points: DialogPoint[] = [];
   if (spaces.length > 0) {
     const uses = spaces.length === 1 ? "uses" : "use";
@@ -58,6 +69,7 @@ export function RemoveAccountDialog({
       title={`Remove ${name}?`}
       description="Its sign-in is deleted from this device. The account itself, your settings and your conversations stay."
       confirmLabel="Remove"
+      ready={!facts.stepRuns}
       focus={focus}
       onClose={onClose}
       onConfirm={onConfirm}

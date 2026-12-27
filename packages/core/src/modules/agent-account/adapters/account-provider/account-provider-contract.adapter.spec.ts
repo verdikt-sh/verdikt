@@ -1,4 +1,4 @@
-import { lstat, readlink } from "node:fs/promises";
+import { lstat, readlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type {
@@ -8,6 +8,7 @@ import type {
 } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
 import { ClaudeAccountProviderAdapter } from "@repo/core/modules/agent-account/adapters/account-provider/claude-account-provider.adapter";
 import { FakeAccountProviderAdapter } from "@repo/core/modules/agent-account/adapters/account-provider/fake-account-provider.adapter";
+import { OUTSIDE_SIGN_INS } from "@repo/core/modules/claude-code/claude-code.service";
 import { claudeAccountOnDisk } from "@repo/core/test-utils/claude-account-testing";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -133,6 +134,19 @@ describe.each([
 });
 
 describe("ClaudeAccountProviderAdapter", () => {
+  it("never takes an added account for signed in when Claude Code signs in another way there", async () => {
+    const disk = await onDisk();
+    opened.push(disk);
+    await signedIn(disk.port, ACCOUNT);
+    const env = await disk.port.environmentOf(ACCOUNT);
+    await writeFile(join(env?.CLAUDE_CONFIG_DIR ?? "", "managed"), "");
+
+    await expect(disk.port.read(ACCOUNT)).resolves.toMatchObject({
+      kind: "read",
+      signedIn: false,
+    });
+  });
+
   it("points Claude Code at the account's folder, whose projects are kept apart from it", async () => {
     const disk = await onDisk();
     opened.push(disk);
@@ -144,9 +158,7 @@ describe("ClaudeAccountProviderAdapter", () => {
 
     expect(env).toStrictEqual({
       CLAUDE_CONFIG_DIR: account,
-      ANTHROPIC_API_KEY: "",
-      ANTHROPIC_AUTH_TOKEN: "",
-      CLAUDE_CODE_OAUTH_TOKEN: "",
+      ...OUTSIDE_SIGN_INS,
     });
     expect(seenAs).toBe(join(account, "projects"));
     await expect(readlink(seenAs)).resolves.toBe(folder);

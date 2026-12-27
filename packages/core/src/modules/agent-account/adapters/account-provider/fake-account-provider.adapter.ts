@@ -35,6 +35,7 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
   public readonly removed: string[] = [];
   public readonly signedOut: string[] = [];
   private refusesSignOut = false;
+  private readonly unreadable = new Map<string, number>();
   private readonly signIns = new Map<string, SignInRead>();
   private readonly folders = new Set<string>();
   private next: FakeSignIn = { email: "alex@example.com", code: "code" };
@@ -50,6 +51,14 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
 
   public refuseSignOut(): void {
     this.refusesSignOut = true;
+  }
+
+  public allowSignOut(): void {
+    this.refusesSignOut = false;
+  }
+
+  public cannotRead(accountId: string, times: number): void {
+    this.unreadable.set(accountId, times);
   }
 
   public answer(accountId: string, read: SignInRead): void {
@@ -72,6 +81,11 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
 
   public read({ id }: ProviderAccount): Promise<SignInRead> {
     this.reads.push(id);
+    const left = this.unreadable.get(id) ?? 0;
+    if (left > 0) {
+      this.unreadable.set(id, left - 1);
+      return Promise.resolve({ kind: "unreadable" });
+    }
     return Promise.resolve(this.signIns.get(id) ?? SIGNED_OUT);
   }
 

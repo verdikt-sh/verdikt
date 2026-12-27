@@ -310,6 +310,10 @@ export class SessionService implements OnApplicationBootstrap {
     return { taskId: session.taskId, gone: false };
   }
 
+  public stop(id: string): Promise<{ stillOn: boolean }> {
+    return this.programs.stop(id);
+  }
+
   public async startStep(
     fromSessionId: string,
     { sessionId, step, laneId = null }: StepSessionInput,

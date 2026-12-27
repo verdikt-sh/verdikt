@@ -130,6 +130,24 @@ export class StartAccountService implements OnModuleDestroy {
     }
   }
 
+  public async settles(
+    session: SessionPlace,
+    accountId: string,
+  ): Promise<boolean> {
+    let seen: number;
+    let now: string | null;
+    do {
+      seen = this.changes.count;
+      now = await this.accountNow(session);
+    } while (seen !== this.changes.count);
+    if (now !== accountId || this.list.isLeaving(accountId)) {
+      this.running.ended(session.sessionId);
+      return false;
+    }
+    this.running.settles({ ...session, accountId });
+    return true;
+  }
+
   public giveUp(sessionId: string): void {
     const wait = this.waits.get(sessionId) ?? null;
     if (wait !== null) {

@@ -26,7 +26,11 @@ import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
 type AccountLabelProps = { space: Space; sessionId?: string };
 
-type Shown = { account: AgentAccount | null; next: AgentAccount | null };
+type Shown = {
+  account: AgentAccount | null;
+  next: AgentAccount | null;
+  kept: boolean;
+};
 
 type LabelProps = AccountLabelProps & { overview: AgentAccountOverview };
 
@@ -34,21 +38,26 @@ function shownIn(
   overview: AgentAccountOverview,
   { space, sessionId }: AccountLabelProps,
 ): Shown {
-  const next = accountOfSpace(overview, space);
+  const ofSpace = accountOfSpace(overview, space);
   const session =
     sessionId === undefined ? null : accountOfSession(overview, sessionId);
+  const next =
+    session === null ? ofSpace : accountById(overview, session.nextAccountId);
   return {
     account: accountById(overview, session?.accountId ?? null) ?? next,
     next,
+    kept: next !== null && next.id !== ofSpace?.id,
   };
 }
 
-function hintOf({ account, next }: Shown, space: string): string {
+function hintOf({ account, next, kept }: Shown, space: string): string {
   if (account === null) {
     return `Verdikt asks at the first launch in ${space}.`;
   }
   if (account.id === next?.id) {
-    return `${space} uses this account. Change it in Settings.`;
+    return kept
+      ? "This session keeps this account."
+      : `${space} uses this account. Change it in Settings.`;
   }
   return `Started with this account. Next start: ${next === null ? "Verdikt asks which one" : accountName(next)}.`;
 }

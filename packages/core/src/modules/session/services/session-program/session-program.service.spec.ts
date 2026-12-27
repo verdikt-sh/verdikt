@@ -1,5 +1,6 @@
 import type { SessionStart } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { StepStart } from "@repo/core/modules/session/domain/session/session.types";
+import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -76,7 +77,7 @@ describe("SessionProgramService", () => {
 
   async function waits(reason: string): Promise<void> {
     await vi.waitFor(async () => {
-      const { overview } = await bed.accounts.overview();
+      const { overview } = await bed.accounts.overview({ readsSignIns: false });
       expect(overview.sessions).toContainEqual(
         expect.objectContaining({ sessionId: SESSION, waiting: reason }),
       );
@@ -118,17 +119,37 @@ describe("SessionProgramService", () => {
     expect(started[0]?.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
   });
 
+  it("starts once, on the new account, when its space changes just before its program", async () => {
+    const work = await bed.addAccount("alex@example.com");
+    const agents = bed.module.get(SessionAgentService);
+    const startOf = agents.startOf.bind(agents);
+    vi.spyOn(agents, "startOf").mockImplementationOnce(async (...given) => {
+      const prepared = await startOf(...given);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "restart",
+      });
+      return prepared;
+    });
+
+    await expect(start()).resolves.toBe("started");
+
+    expect(started).toHaveLength(1);
+    expect(started[0]?.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+  });
+
   it("waits while its account is signed out, never on another one, and starts by itself once signed in", async () => {
     const work = await bed.addAccount("alex@example.com");
     await bed.personalUses(work);
     bed.provider.signedOutNow(work);
-    await bed.accounts.overview();
+    await bed.accounts.overview({ readsSignIns: false });
 
     const starting = start();
     await waits("signed-out");
     expect(started).toEqual([]);
     bed.provider.signedInAs(work, "alex@example.com");
-    await bed.accounts.overview();
+    await bed.accounts.overview({ readsSignIns: false });
 
     await expect(starting).resolves.toBe("started");
     expect(started[0]?.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
@@ -138,7 +159,7 @@ describe("SessionProgramService", () => {
     const work = await bed.addAccount("alex@example.com");
     await bed.personalUses(work);
     bed.provider.signedOutNow(work);
-    await bed.accounts.overview();
+    await bed.accounts.overview({ readsSignIns: false });
     const givenUp = new Error("given up");
     const page = new AbortController();
     const abandoned = start(SESSION, page.signal).catch(
@@ -192,7 +213,7 @@ describe("SessionProgramService", () => {
     expect(bed.store.read(file)).toBe(LINE);
   });
 
-  it("resumes the longest a conversation went, when another session took it further on another account", async () => {
+  it("resumes from the fullest copy, when another session took the conversation further on another account", async () => {
     const work = await bed.addAccount("alex@example.com");
     await start();
     const before = await said("/own/projects");
@@ -226,7 +247,7 @@ describe("SessionProgramService", () => {
     const work = await bed.addAccount("alex@example.com");
     await bed.personalUses(work);
     bed.provider.signedOutNow(work);
-    await bed.accounts.overview();
+    await bed.accounts.overview({ readsSignIns: false });
     await create(NEXT, CODEX_STEP);
     const take = vi.spyOn(bed.accounts, "take");
 

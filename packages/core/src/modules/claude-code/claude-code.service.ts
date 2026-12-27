@@ -25,6 +25,10 @@ import { ModelReadingService } from "@repo/core/modules/claude-code/services/mod
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
+export {
+  OUTSIDE_SIGN_INS,
+  signInSettingsOf,
+} from "@repo/core/modules/claude-code/domain/outside-sign-in/outside-sign-in.catalog";
 export type {
   AcceptedOptions,
   ClaudeChoice,

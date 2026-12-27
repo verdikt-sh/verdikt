@@ -61,6 +61,9 @@ export const AGENT_ACCOUNT_EXCEPTION_MESSAGES = {
   "AGENT_ACCOUNT.OWN": {
     text: "Your terminal uses this account, so it can't be removed from here.",
   },
+  "AGENT_ACCOUNT.PLAYS_FLOW_STEP": {
+    text: "A flow step is running on this account. Remove it once the step ends.",
+  },
   "AGENT_ACCOUNT.SIGN_IN_NOT_RUNNING": {
     text: "This sign-in is over. Start it again.",
   },

@@ -10,6 +10,7 @@ import {
 } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   AgentAccountOverview,
+  AgentAccountOverviewInput,
   AgentAccountOverviewSnapshot,
   SessionAccountView,
   SessionPlace,
@@ -58,9 +59,13 @@ export class AccountOverviewService implements OnModuleInit {
     });
   }
 
-  public async readAgain(): Promise<AgentAccountOverviewSnapshot> {
+  public async shown({
+    readsSignIns,
+  }: AgentAccountOverviewInput): Promise<AgentAccountOverviewSnapshot> {
     const accounts = await this.list.listed();
-    await Promise.all(accounts.map((account) => this.states.read(account)));
+    if (readsSignIns || accounts.length > 1) {
+      await Promise.all(accounts.map((account) => this.states.read(account)));
+    }
     await this.rounds.run();
     const latest = this.stream.latest;
     return latest === null

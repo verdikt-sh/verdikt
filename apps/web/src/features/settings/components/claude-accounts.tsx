@@ -2,6 +2,7 @@ import type {
   AgentAccount,
   AgentAccountOverview,
 } from "@repo/sdk/agent-account";
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -37,24 +38,36 @@ type AccountLineProps = {
   onRemove: () => void;
 };
 
-type Removing = { account: AgentAccount; focus: ConfirmFocus };
+type Removing = {
+  account: AgentAccount;
+  focus: ConfirmFocus;
+  stepRuns: boolean;
+};
 
 type RemovalProps = {
   overview: AgentAccountOverview;
   removing: Removing;
   onClose: () => void;
+  onConfirm: () => void;
 };
 
 const NO_ACCOUNTS: AgentAccount[] = [];
 
+function isStepRunning(error: unknown): boolean {
+  return exceptionCodeOf(error) === "AGENT_ACCOUNT.PLAYS_FLOW_STEP";
+}
+
 function notifyNotRemoved(error: unknown): void {
-  notifySaveRefused(error);
+  if (!isStepRunning(error)) {
+    notifySaveRefused(error);
+  }
 }
 
 export function ClaudeAccounts() {
   const { overview, failed } = useAgentAccounts();
   const { signIn: adding, ...addition } = useSignInAccount(NEW_ACCOUNT);
   const [removing, setRemoving] = useState<Removing | null>(null);
+  const { mutate: remove } = useRemoveAccount(notifyNotRemoved);
   const add = useRef<HTMLButtonElement>(null);
   const accounts = overview === null ? NO_ACCOUNTS : listedAccounts(overview);
   const focus = useNeighbourFocus(accounts);
@@ -94,6 +107,7 @@ export function ClaudeAccounts() {
                 onRemove={() => {
                   setRemoving({
                     account,
+                    stepRuns: false,
                     focus: {
                       opener: focus.buttonOf(account),
                       moveOn: () => {
@@ -127,6 +141,18 @@ export function ClaudeAccounts() {
           onClose={() => {
             setRemoving(null);
           }}
+          onConfirm={() => {
+            remove(
+              { accountId: removing.account.id },
+              {
+                onError: (error) => {
+                  if (isStepRunning(error)) {
+                    setRemoving({ ...removing, stepRuns: true });
+                  }
+                },
+              },
+            );
+          }}
         />
       )}
     </SettingGroup>
@@ -156,11 +182,11 @@ function AccountLine({ account, actionsRef, onRemove }: AccountLineProps) {
 
 function Removal({
   overview,
-  removing: { account, focus },
+  removing: { account, focus, stepRuns },
   onClose,
+  onConfirm,
 }: RemovalProps) {
   const spaces = useNamedSpaces();
-  const { mutate: remove } = useRemoveAccount(notifyNotRemoved);
   const [left, another] = listedAccounts(overview).filter(
     ({ id }) => id !== account.id,
   );
@@ -178,12 +204,11 @@ function Removal({
             ? null
             : accountName(left),
         running: runningOn(overview, account.id),
+        stepRuns,
       }}
       focus={focus}
       onClose={onClose}
-      onConfirm={() => {
-        remove({ accountId: account.id });
-      }}
+      onConfirm={onConfirm}
     />
   );
 }

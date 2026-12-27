@@ -9,9 +9,9 @@ import type { GetAgentAccountOverviewResponseDto } from "@repo/core/modules/agen
 export class GetAgentAccountOverviewQueryHandler implements IQueryHandler<GetAgentAccountOverviewQuery> {
   public constructor(private readonly accounts: AgentAccountService) {}
 
-  public execute(
-    _query: GetAgentAccountOverviewQuery,
-  ): Promise<GetAgentAccountOverviewResponseDto> {
-    return this.accounts.overview();
+  public execute({
+    input,
+  }: GetAgentAccountOverviewQuery): Promise<GetAgentAccountOverviewResponseDto> {
+    return this.accounts.overview(input);
   }
 }

@@ -86,7 +86,9 @@ describe("SessionRestartService", () => {
   }
 
   async function accountRunning(): Promise<string | null> {
-    const { overview } = await bed.accounts.overview();
+    const { overview } = await bed.accounts.overview({
+      readsSignIns: false,
+    });
     return (
       overview.sessions.find(({ sessionId }) => sessionId === SESSION_ID)
         ?.accountId ?? null
@@ -115,6 +117,84 @@ describe("SessionRestartService", () => {
     expect(bed.ptys.spawned).toHaveLength(2);
     await expect(stateOf()).resolves.toBe("on");
     await expect(accountRunning()).resolves.toBe(work);
+  });
+
+  it("moves a session whose program is only starting", async () => {
+    await createTask("add a button");
+    const spawn = bed.runtime.spawn.bind(bed.runtime);
+    const reached = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    vi.spyOn(bed.runtime, "spawn").mockImplementationOnce(async (...given) => {
+      reached.resolve();
+      await gate.promise;
+      return spawn(...given);
+    });
+    const opened = open();
+    await reached.promise;
+
+    await changeTo("restart");
+    gate.resolve();
+    await opened;
+
+    const after = await bed.claudeAt(1);
+    expect(after.input.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+    await vi.waitFor(async () => {
+      await expect(accountRunning()).resolves.toBe(work);
+    });
+    await expect(stateOf()).resolves.toBe("on");
+  });
+
+  it("moves a session whose space changes between its last check and its program", async () => {
+    await createTask("add a button");
+    const settles = bed.accounts.settles.bind(bed.accounts);
+    vi.spyOn(bed.accounts, "settles").mockImplementationOnce(
+      async (...given) => {
+        const settled = await settles(...given);
+        await changeTo("restart");
+        return settled;
+      },
+    );
+
+    await open();
+
+    const after = await bed.claudeAt(1);
+    expect(after.input.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+    await vi.waitFor(async () => {
+      await expect(accountRunning()).resolves.toBe(work);
+    });
+    await expect(stateOf()).resolves.toBe("on");
+  });
+
+  it("leaves the session on whenever its restart is cut short", async () => {
+    await createTask("add a button");
+    await open();
+    await bed.claudeAt(0);
+    vi.spyOn(bed.terminals, "close").mockRejectedValueOnce(new Error("cut"));
+
+    await expect(
+      bed.module
+        .get(SessionRestartService)
+        .restart({ sessionId: SESSION_ID, taskId: TASK_ID }),
+    ).rejects.toThrow("cut");
+
+    expect(bed.ptys.spawned).toHaveLength(1);
+    await expect(stateOf()).resolves.toBe("on");
+  });
+
+  it("refuses to remove the account a flow step runs on, and the step goes on", async () => {
+    await bed.personalUses(work);
+    await createTask("/pair add a button");
+    const step = await bed.claudeAt(0);
+    await vi.waitFor(async () => {
+      await expect(accountRunning()).resolves.toBe(work);
+    });
+
+    await expect(
+      bed.accounts.remove({ accountId: work }),
+    ).rejects.toMatchObject({ code: "AGENT_ACCOUNT.PLAYS_FLOW_STEP" });
+
+    expect(step.disposed).toBe(false);
+    await expect(bed.failureOf(SESSION_ID, 0)).resolves.toBeNull();
   });
 
   it("restarts one session alone, once its new account is chosen", async () => {

@@ -18,14 +18,22 @@ import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.se
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
-export type { AccountConversations, AuthStatus, SignInListener, SignInRun };
+export type { AccountConversations, SignInListener, SignInRun };
 
 export interface ClaudeAccount {
   id: string;
   own: boolean;
 }
 
-const UNREADABLE: AuthStatus = { kind: "unreadable" };
+export type AccountStatus = Exclude<AuthStatus, { kind: "overridden" }>;
+
+const SIGNED_OUT: AccountStatus = {
+  kind: "read",
+  loggedIn: false,
+  email: null,
+  plan: null,
+};
+const UNREADABLE: AccountStatus = { kind: "unreadable" };
 const PROJECTS = "projects";
 
 @Injectable()
@@ -38,18 +46,29 @@ export class ClaudeAccountService {
     private readonly logger: LoggingService,
   ) {}
 
-  public async statusOf(account: ClaudeAccount): Promise<AuthStatus> {
+  public async statusOf(account: ClaudeAccount): Promise<AccountStatus> {
     const executable = (await this.claudeCode.find())?.path ?? null;
     if (executable === null) {
       return UNREADABLE;
     }
     const folder = await this.usableFolder(account);
     if (folder === "missing") {
-      return { kind: "read", loggedIn: false, email: null, plan: null };
+      return SIGNED_OUT;
     }
-    return folder === "unreadable"
-      ? UNREADABLE
-      : this.auth.status(this.inputOf(account, { executable, ...folder }));
+    if (folder === "unreadable") {
+      return UNREADABLE;
+    }
+    const status = await this.auth.status(
+      this.inputOf(account, { executable, ...folder }),
+    );
+    if (status.kind !== "overridden") {
+      return status;
+    }
+    this.logger.warn(
+      "a Claude account is not used, as Claude Code signs in another way there",
+      { accountId: account.id, by: status.by },
+    );
+    return SIGNED_OUT;
   }
 
   public async signIn(

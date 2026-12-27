@@ -59,6 +59,10 @@ export interface AgentAccountOverview {
   sessions: SessionAccountView[];
 }
 
+export interface AgentAccountOverviewInput {
+  readsSignIns: boolean;
+}
+
 export interface AgentAccountOverviewSnapshot {
   overview: AgentAccountOverview;
   next: number;

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import {
+  asideSuffix,
   besideOf,
   CONVERSATION_STORE_LIMITS,
   type ConversationStoreLimits,
@@ -74,6 +75,17 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     return this.files.get(path)?.mtimeMs ?? null;
   }
 
+  public namesIn(folder: string): string[] {
+    const inside = [...this.files.keys()].filter((path) =>
+      path.startsWith(`${folder}/`),
+    );
+    return [
+      ...new Set(
+        inside.map((path) => path.slice(folder.length + 1).split("/")[0] ?? ""),
+      ),
+    ];
+  }
+
   public forget(sessionId: string): void {
     this.copies.delete(sessionId);
   }
@@ -108,12 +120,20 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
   }
 
   public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
-    const source = this.read(from.file);
-    const target = this.read(to.file);
-    if (
-      source === null ||
-      (target !== null && sizeOf(target) >= sizeOf(source))
-    ) {
+    const source = this.files.get(from.file) ?? null;
+    const target = this.files.get(to.file) ?? null;
+    if (source === null) {
+      return Promise.resolve();
+    }
+    if (target !== null && !source.content.startsWith(target.content)) {
+      if (
+        target.content.startsWith(source.content) ||
+        target.mtimeMs >= source.mtimeMs
+      ) {
+        return Promise.resolve();
+      }
+      this.setAside(to);
+    } else if (target?.content === source.content) {
       return Promise.resolve();
     }
     const beside = `${besideOf(from)}/`;
@@ -122,12 +142,29 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
         this.write(join(besideOf(to), path.slice(beside.length)), content);
       }
     }
-    this.write(to.file, source);
+    this.write(to.file, source.content);
     return Promise.resolve();
   }
 
   public realPath(path: string): Promise<string | null> {
     return Promise.resolve(path);
+  }
+
+  private setAside(place: ConversationPlace): void {
+    const suffix = asideSuffix();
+    const beside = `${besideOf(place)}/`;
+    for (const [path, file] of Array.from(this.files)) {
+      if (path === place.file) {
+        this.files.set(`${path}${suffix}`, file);
+        this.files.delete(path);
+      } else if (path.startsWith(beside)) {
+        this.files.set(
+          `${besideOf(place)}${suffix}/${path.slice(beside.length)}`,
+          file,
+        );
+        this.files.delete(path);
+      }
+    }
   }
 
   private keepNow(

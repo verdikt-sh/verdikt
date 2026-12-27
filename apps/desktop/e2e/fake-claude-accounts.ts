@@ -134,6 +134,7 @@ export function fakeClaudeAccounts(): AccountClaude {
     claude,
     [
       "#!/bin/sh",
+      'if [ "$1" = "--settings" ]; then shift 2; fi',
       'case "$1" in',
       `  auth) exec ${account} ;;`,
       "  --version|-p) ;;",

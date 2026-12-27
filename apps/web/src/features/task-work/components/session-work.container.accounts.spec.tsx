@@ -268,6 +268,34 @@ it("names the account the session runs on, not the one its space took since", as
   expect(screen.getByText("The session terminal")).toBeVisible();
 });
 
+it.each([WORK_ACCOUNT.id, null])(
+  "says a session that keeps its account does, whatever its space uses (running on %s)",
+  async (accountId) => {
+    await openSession(
+      overviewOf({
+        spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: HOME_ACCOUNT.id },
+        sessions: [
+          sessionAccount({
+            sessionId: SESSION_ID,
+            accountId,
+            nextAccountId: WORK_ACCOUNT.id,
+          }),
+        ],
+      }),
+    );
+
+    const label = await screen.findByRole("link", {
+      name: "Claude account: robin@acme.example.com",
+    });
+    act(() => {
+      label.focus();
+    });
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "This session keeps this account.",
+    );
+  },
+);
+
 it("keeps a session of a signed-out account waiting, and starts it once signed in", async () => {
   const { say } = await openSession(waitingOn("signed-out"));
 

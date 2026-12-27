@@ -14,6 +14,7 @@ export type AuthStatus =
       email: string | null;
       plan: string | null;
     }
+  | { kind: "overridden"; by: string }
   | { kind: "unreadable" };
 
 export interface SignInLink {

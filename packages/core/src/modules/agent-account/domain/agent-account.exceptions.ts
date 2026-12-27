@@ -9,6 +9,10 @@ export class AgentAccountOwnException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_OWN;
 }
 
+export class AgentAccountPlaysFlowStepException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_PLAYS_FLOW_STEP;
+}
+
 export class AgentAccountSignInNotRunningException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AGENT_ACCOUNT_SIGN_IN_NOT_RUNNING;
 }
