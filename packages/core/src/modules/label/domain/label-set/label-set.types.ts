@@ -18,6 +18,10 @@ export interface LabelWriter {
   owner: string;
 }
 
+export interface LabelledTask extends LabelWriter {
+  mine: boolean;
+}
+
 export interface UsedLabel {
   label: Label;
   tasks: number;

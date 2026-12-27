@@ -1,13 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import type { LabelWriter } from "@repo/core/modules/label/domain/label-set/label-set.types";
+import type { LabelledTask } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 
 export interface LabelRights {
   me: string;
   attached: ReadonlySet<string>;
-  edits: (task: LabelWriter) => boolean;
+  edits: (task: LabelledTask) => boolean;
 }
 
 @Injectable()
@@ -25,11 +25,12 @@ export class LabelAccessService {
       this.clock.now(),
       shared,
     );
-    const everyTask = shared === null || (await this.manages(shared));
+    const everyTask = shared !== null && (await this.manages(shared));
     return {
       me,
       attached,
-      edits: ({ owner }) => everyTask || owner === me,
+      edits: ({ owner, mine }) =>
+        everyTask || (shared === null ? mine : owner === me),
     };
   }
 

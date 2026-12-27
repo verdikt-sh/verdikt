@@ -62,6 +62,7 @@ export interface RemoteMemberRows {
 export interface MemberRowsApplied {
   touched: ReadonlySet<string>;
   dropped: ReadonlySet<string>;
+  withdrawn: ReadonlySet<string>;
   replay: boolean;
 }
 
@@ -90,6 +91,7 @@ interface Strays {
 const NOTHING_APPLIED: MemberRowsApplied = {
   touched: new Set(),
   dropped: new Set(),
+  withdrawn: new Set(),
   replay: false,
 };
 
@@ -181,6 +183,7 @@ export class TeamService {
     return {
       touched,
       dropped: left,
+      withdrawn: new Set(placed.gone),
       replay: [...placed.kept.keys()].some((id) => wasOutside.has(id)),
     };
   }

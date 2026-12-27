@@ -10,12 +10,17 @@ import { LabelSetAggregate } from "@repo/core/modules/label/domain/label-set/lab
 import { LabelNotYoursException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
 import type {
   LabelChange,
-  LabelWriter,
+  LabelledTask,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
 import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+
+export interface MemberTasksForgotten {
+  orgId: string;
+  taskIds: ReadonlySet<string>;
+}
 
 export interface SetLabelsInput extends LabelChange {
   taskId: string;
@@ -91,13 +96,32 @@ export class LabelEditService {
     });
   }
 
-  private async taskOf(taskId: string): Promise<LabelWriter> {
-    const task =
-      (await this.tasks.factsOf([taskId])).get(taskId) ??
-      (await this.team.factsOf([taskId])).get(taskId);
-    if (task === undefined) {
+  public async forgetMemberTasks({
+    orgId,
+    taskIds,
+  }: MemberTasksForgotten): Promise<void> {
+    if (taskIds.size === 0) {
+      return;
+    }
+    const asked = [...taskIds];
+    await this.turns.runAll(asked, async () => {
+      const facts = await this.tasks.factsOf(asked);
+      const theirs = asked.filter((taskId) => facts.get(taskId)?.mine !== true);
+      if (await this.sets.deleteOfTasks(orgId, theirs)) {
+        this.watch.changed();
+      }
+    });
+  }
+
+  private async taskOf(taskId: string): Promise<LabelledTask> {
+    const known = (await this.tasks.factsOf([taskId])).get(taskId);
+    if (known !== undefined) {
+      return known;
+    }
+    const theirs = (await this.team.factsOf([taskId])).get(taskId);
+    if (theirs === undefined) {
       throw new ArgumentInvalidException("no task has this id");
     }
-    return task;
+    return { ...theirs, mine: false };
   }
 }

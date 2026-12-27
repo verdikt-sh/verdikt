@@ -55,4 +55,20 @@ describe("TeamService, telling of a member's task", () => {
     );
     await expect(bed.team.factsIn("another")).resolves.toEqual(new Map());
   });
+
+  it("tells a task its member took back from one that only left the sync window", async () => {
+    await pullTheirs(bed, { tasks: [theirTask(1), theirTask(2)] });
+
+    const applied = await bed.team.applyRemote({
+      orgId: TEAM_ORG,
+      tasks: [
+        theirTask(1, { deletedAt: "2026-11-04T09:00:00.000Z" }),
+        theirTask(2, { archivedAt: "2020-01-01T09:00:00.000Z" }),
+      ],
+      documents: [],
+    });
+
+    expect(applied.dropped).toEqual(new Set([theirTaskId(1), theirTaskId(2)]));
+    expect(applied.withdrawn).toEqual(new Set([theirTaskId(1)]));
+  });
 });

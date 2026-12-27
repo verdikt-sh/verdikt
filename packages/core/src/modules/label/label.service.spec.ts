@@ -7,12 +7,14 @@ import { LabelService } from "@repo/core/modules/label/label.service";
 import { ListTaskLabelsQuery } from "@repo/core/modules/label/queries/list-task-labels/list-task-labels.query";
 import { ListUsedLabelsQuery } from "@repo/core/modules/label/queries/list-used-labels/list-used-labels.query";
 import type { LabelledTaskView } from "@repo/core/modules/label/services/label-read/label-read.service";
+import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
   becomeAdmin,
   holdPickedUpTask,
   labelOf,
   leaveTheOrganisation,
+  pullFromAColleague,
   shareTask,
   takeTaskBack,
 } from "@repo/core/test-utils/label-testing";
@@ -27,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = documentTaskId(1);
 const OTHER_TASK = documentTaskId(2);
+const MY_SHARED_TASK = documentTaskId(3);
 const THEIR_TASK = theirTaskId(1);
 
 describe("the labels of the tasks", () => {
@@ -179,6 +182,28 @@ describe("the labels of the tasks", () => {
       });
     });
 
+    it("stays read only once my session of the organisation ended", async () => {
+      await bed.createTask(3, "Ship the export");
+      await holdPickedUpTask(bed, OTHER_TASK);
+
+      await bed.endSession();
+
+      for (const taskId of [THEIR_TASK, OTHER_TASK]) {
+        await expect(set(taskId, "client=Acme")).rejects.toMatchObject({
+          code: "LABEL.NOT_YOURS",
+        });
+      }
+      await expect(taskIn(null, OTHER_TASK)).resolves.toMatchObject({
+        editable: false,
+        labels: [],
+      });
+      await set(MY_SHARED_TASK, "client=Nova");
+      await expect(taskIn(null, MY_SHARED_TASK)).resolves.toMatchObject({
+        editable: true,
+        labels: [labelOf("client=Nova")],
+      });
+    });
+
     it("takes the labels of an admin", async () => {
       becomeAdmin(bed);
 
@@ -202,6 +227,64 @@ describe("the labels of the tasks", () => {
       await expect(used(null)).resolves.toEqual(["client=Nova 1"]);
       await expect(used(bed.orgId)).resolves.toEqual([]);
     });
+  });
+
+  describe("a colleague's task an admin labelled", () => {
+    beforeEach(async () => {
+      becomeAdmin(bed);
+      await pullFromAColleague(bed, { id: THEIR_TASK });
+      await pullFromAColleague(bed, { id: OTHER_TASK });
+      await set(THEIR_TASK, "client=Globex");
+      await set(OTHER_TASK, "client=Acme");
+    });
+
+    it("loses its labels here once its member takes it back, and tells who watches", async () => {
+      const changed = vi.spyOn(
+        bed.core.module.get(LabelWatchService),
+        "changed",
+      );
+
+      await pullFromAColleague(bed, {
+        id: THEIR_TASK,
+        deletedAt: bed.core.clock.now().toISOString(),
+      });
+
+      await expect(used(bed.orgId)).resolves.toEqual(["client=Acme 1"]);
+      await expect(taskIn(bed.orgId, THEIR_TASK)).resolves.toBeNull();
+      expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it("keeps its labels when it only leaves the sync window, until its member takes it back", async () => {
+      await pullFromAColleague(bed, {
+        id: THEIR_TASK,
+        archivedAt: "2020-01-01T00:00:00.000Z",
+      });
+
+      await expect(taskIn(bed.orgId, THEIR_TASK)).resolves.toBeNull();
+      await expect(used(bed.orgId)).resolves.toEqual([
+        "client=Acme 1",
+        "client=Globex 1",
+      ]);
+
+      await pullFromAColleague(bed, {
+        id: THEIR_TASK,
+        deletedAt: bed.core.clock.now().toISOString(),
+      });
+
+      await expect(used(bed.orgId)).resolves.toEqual(["client=Acme 1"]);
+    });
+  });
+
+  it("keeps the labels of my own task when another member's row with its id is deleted", async () => {
+    await shareTask(bed, TASK);
+    await set(TASK, "client=Acme");
+
+    await bed.core.module.get(LabelService).forgetMemberTasks({
+      orgId: bed.orgId,
+      taskIds: new Set([TASK]),
+    });
+
+    await expect(used(bed.orgId)).resolves.toEqual(["client=Acme 1"]);
   });
 
   it("names the member who set a label, unless it is me", async () => {

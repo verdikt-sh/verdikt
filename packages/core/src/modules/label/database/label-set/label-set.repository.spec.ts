@@ -178,6 +178,27 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(sets.findAll()).resolves.toHaveLength(1);
     });
 
+    it("deletes the labels of the tasks an organisation forgets, and not those another one took in", async () => {
+      const taskIds = Array.from({ length: 1201 }, (_, at) => String(at));
+      await sets.save([
+        ...taskIds.map((taskId) => labelsOf({ taskId }, ["client=Acme"])),
+        labelsOf({}, ["client=Acme"]),
+        labelsOf({ taskId: OTHER_TASK, orgId: "south" }, ["client=Nova"]),
+      ]);
+
+      await expect(
+        sets.deleteOfTasks("north", [...taskIds, OTHER_TASK]),
+      ).resolves.toBe(true);
+      await expect(sets.deleteOfTasks("north", [OTHER_TASK])).resolves.toBe(
+        false,
+      );
+
+      expect(textsOf(await sets.findAll())).toEqual({
+        [`north ${TASK}`]: ["client=Acme"],
+        [`south ${OTHER_TASK}`]: ["client=Nova"],
+      });
+    });
+
     it("reads an origin a newer version wrote as a label set by hand", async () => {
       await sets.save(labelsOf({}, ["client=Acme"]));
       await module

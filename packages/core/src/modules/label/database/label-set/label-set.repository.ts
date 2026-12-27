@@ -131,6 +131,24 @@ export class LabelSetRepository implements LabelSetRepositoryPort {
     return result.numDeletedRows > 0n;
   }
 
+  public async deleteOfTasks(
+    orgId: string,
+    taskIds: readonly AggregateID[],
+  ): Promise<boolean> {
+    let deleted = 0n;
+    await this.db.transaction().execute(async (trx) => {
+      for (const batch of batches(taskIds)) {
+        const result = await trx
+          .deleteFrom("task_label")
+          .where("org_id", "=", orgId)
+          .where("task_id", "in", batch)
+          .executeTakeFirst();
+        deleted += result.numDeletedRows;
+      }
+    });
+    return deleted > 0n;
+  }
+
   public async leaveOrganisation(
     orgId: string,
     kept: readonly LabelSetAggregate[],

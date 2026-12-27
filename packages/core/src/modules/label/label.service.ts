@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
+import {
+  LabelEditService,
+  type MemberTasksForgotten,
+} from "@repo/core/modules/label/services/label-edit/label-edit.service";
 import {
   LabelWatchService,
   type WatchLabelsOptions,
@@ -14,6 +17,10 @@ export class LabelService {
 
   public leaveOrganisation(orgId: string): Promise<void> {
     return this.edits.leaveOrganisation(orgId);
+  }
+
+  public forgetMemberTasks(input: MemberTasksForgotten): Promise<void> {
+    return this.edits.forgetMemberTasks(input);
   }
 
   public watchChanges(

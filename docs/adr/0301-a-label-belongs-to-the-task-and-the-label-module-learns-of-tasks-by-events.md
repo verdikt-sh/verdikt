@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0287 — A label belongs to the task, and the label module learns of tasks by events
+# 0301 — A label belongs to the task, and the label module learns of tasks by events
 
 People want to say what their work was for, so they can later read what a client, a project or a budget took. A **Label** says it: `client=Acme`, or a key alone.
 
@@ -16,6 +16,8 @@ People want to say what their work was for, so they can later read what a client
 
 **Each label row carries the organisation of its task**, so the labels an organisation uses are counted in one query. That is a copy, and it can lag: an app stopped between the move of the task and the handling of its event leaves it behind. So the module compares the two at each start, in one read of the labels and one of their tasks, and corrects what differs. The labels of a task are read by its id, so they show right even meanwhile; only the count of used labels waits. A Leave announces no event for each task, so the sync calls the label module, as it calls the other modules that hold rows of an organisation.
 
-**The owner of a task changes its labels, and so does an owner or an admin of its organisation.** Another member reads them, even on a task they picked up.
+**A task its member took back loses its labels on the other devices.** Its organisation forgets it (ADR-0286), so the sync pull hands the label module the tasks of other members whose deletion it brought, and their labels are deleted. A task that only left the sync window, archived for more than 30 days (ADR-0104), is still a task of the organisation: it keeps its labels, and they still count among those used.
+
+**The owner of a task changes its labels, and so does an owner or an admin of its organisation.** Another member reads them, even on a task they picked up. Once the session of the organisation ends, its tasks are shown with Personal, and only the ones that are mine can be labelled: a role is known only while the organisation is attached, and a task of another member does not become mine because it is not.
 
 Set aside: labels as a column of the task, for the reasons above; a list of labels to manage before using one, which asks for work before the first label; `task` calling `label` when a task moves, which would make the two import each other.

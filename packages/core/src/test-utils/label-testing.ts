@@ -71,6 +71,32 @@ export function holdPickedUpTask(
     );
 }
 
+export async function pullFromAColleague(
+  bed: SyncDeliveryBed,
+  task: { id: string; archivedAt?: string; deletedAt?: string },
+): Promise<void> {
+  const at = bed.core.clock.now().toISOString();
+  bed.writeAsAColleague([
+    {
+      name: "task.save",
+      args: {
+        visibility: "organization",
+        createdAt: at,
+        updatedAt: at,
+        deletedAt: null,
+        title: "Their task",
+        state: "on",
+        repoName: "platform",
+        repoRemote: null,
+        branch: null,
+        archivedAt: null,
+        ...task,
+      },
+    },
+  ]);
+  await bed.settle();
+}
+
 export function becomeAdmin({ server }: SyncDeliveryBed): void {
   const connection = server.connection.bind(server);
   vi.spyOn(server, "connection").mockImplementation(async (orgId) => {

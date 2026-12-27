@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
@@ -56,6 +57,7 @@ export class SyncPullService {
     private readonly organisations: SyncOrganisationRepositoryPort,
     private readonly tasks: TaskService,
     private readonly comments: CommentService,
+    private readonly labels: LabelService,
     private readonly team: TeamService,
     private readonly activities: TaskActivityService,
     private readonly server: ServerService,
@@ -178,6 +180,10 @@ export class SyncPullService {
       documents: rowsOf(theirs, "document"),
     });
     await this.comments.forgetMemberTasks(applied.dropped);
+    await this.labels.forgetMemberTasks({
+      orgId: identity.orgId,
+      taskIds: applied.withdrawn,
+    });
     const active = await this.activities.applyRemote({
       orgId: identity.orgId,
       rows: rowsOf(theirs, "task_activity"),

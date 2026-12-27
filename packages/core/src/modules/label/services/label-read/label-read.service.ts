@@ -8,7 +8,7 @@ import {
   type LabelDb,
 } from "@repo/core/modules/label/database/label.tables";
 import type {
-  LabelWriter,
+  LabelledTask,
   UsedLabel,
   WrittenLabel,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
@@ -98,13 +98,15 @@ export class LabelReadService {
   private async ownersIn(
     orgId: string | null,
     attached: ReadonlySet<string>,
-  ): Promise<Map<string, LabelWriter>> {
+  ): Promise<Map<string, LabelledTask>> {
     const [mine, theirs] = await Promise.all([
       this.tasks.factsOf(null),
       orgId === null ? null : this.team.factsIn(orgId),
     ]);
     return new Map([
-      ...(theirs ?? []),
+      ...[...(theirs ?? [])].map(
+        ([taskId, task]) => [taskId, { ...task, mine: false }] as const,
+      ),
       ...[...mine].filter(([, task]) =>
         orgId === null ? !attached.has(task.orgId) : task.orgId === orgId,
       ),

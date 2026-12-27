@@ -89,8 +89,19 @@ export interface TaskOwner {
   owner: string;
 }
 
+export interface TaskFacts extends TaskOwner {
+  mine: boolean;
+}
+
 export interface TaskSharing extends TaskOwner {
   visibility: string;
+}
+
+function factsEntry(
+  { taskId, orgId, owner }: OwnedTask,
+  mine: boolean,
+): [string, TaskFacts] {
+  return [taskId, { orgId, owner, mine }];
 }
 
 function sharingOf(task: TaskAggregate): TaskSharing {
@@ -316,7 +327,7 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async factsOf(
     taskIds: readonly string[] | null,
-  ): Promise<Map<string, TaskOwner>> {
+  ): Promise<Map<string, TaskFacts>> {
     const [pickedUp, own] = await Promise.all([
       this.pickUps.factsOf(taskIds),
       taskIds === null
@@ -329,12 +340,10 @@ export class TaskService implements OnApplicationBootstrap {
             })),
           ),
     ]);
-    return new Map(
-      [...pickedUp, ...own].map(({ taskId, orgId, owner }) => [
-        taskId,
-        { orgId, owner },
-      ]),
-    );
+    return new Map([
+      ...pickedUp.map((task) => factsEntry(task, false)),
+      ...own.map((task) => factsEntry(task, true)),
+    ]);
   }
 
   public async titleOf(taskId: string): Promise<string | null> {
