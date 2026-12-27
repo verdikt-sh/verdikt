@@ -2,7 +2,7 @@
 
 Capability: runs what a person, an agent or a script types as `verdikt`.
 
-What a person, an agent or a script types as `verdikt`, from the words to what the host did. The commands are described by the cards of `packages/sdk`, read here, planned, judged, then run on the procedures the app itself uses (ADR-0318).
+What a person, an agent or a script types as `verdikt`, from the words to what the host did. The commands are described by the cards of `packages/sdk`, read here, planned, judged, then run on the procedures the app itself uses (ADR-0321).
 
 ## Language
 

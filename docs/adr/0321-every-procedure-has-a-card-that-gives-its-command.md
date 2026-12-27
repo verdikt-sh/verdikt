@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0318 — Every procedure has a card that gives its command
+# 0321 — Every procedure has a card that gives its command
 
 Everything a person does in the app is to be possible from a shell, for them and for the agents that work for them. A command line written beside the app falls behind it: each new procedure is one more thing to remember, and nobody notices the one that was forgotten.
 

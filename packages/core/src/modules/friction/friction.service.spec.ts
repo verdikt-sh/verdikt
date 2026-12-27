@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FRICTION_LOG_PORT } from "@repo/core/modules/friction/adapters/friction-log/friction-log.port";
 import type { InMemoryFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/in-memory-friction-log.adapter";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
@@ -13,6 +14,7 @@ import {
   type ReportedFriction,
 } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { envFileOf } from "@repo/core/test-utils/env-file-testing";
 import {
   bootFrictionUploads,
   frictionOf,
@@ -24,6 +26,7 @@ import {
   createTaskInRepo,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { FRICTION_SENTENCE_LONGEST } from "@repo/server-contract/frictions.contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK_ID = "0190a3c2-7b1e-7c00-8000-000000000001";
@@ -135,6 +138,42 @@ describe("FrictionService", () => {
         repo: { name: "other", remote: REMOTE },
       }),
     ]);
+  });
+
+  async function keptOf(sentence: string): Promise<string | undefined> {
+    await frictions.handle(
+      new FrictionReportedEvent({ ...REPORTED, sentence }),
+    );
+    return log.frictions()[0]?.sentence;
+  }
+
+  describe("a secret in the sentence", () => {
+    const KEY = "nw-key-042";
+
+    beforeEach(async () => {
+      await created();
+      envFileOf(bed.module).put("/code/platform", { NORTHWIND_KEY: KEY });
+      await bed.module
+        .get(FlowSecretService, { strict: false })
+        .environmentForTool({
+          tool: "clients/find",
+          repoRoot: "/code/platform",
+          names: ["NORTHWIND_KEY"],
+        });
+    });
+
+    it("is masked in the file, so a restart does not show it", async () => {
+      expect(await keptOf(`clients/find refuses ${KEY} with no reason`)).toBe(
+        "clients/find refuses •••• NORTHWIND_KEY with no reason",
+      );
+    });
+
+    it("leaves a sentence the server still takes once masked", async () => {
+      const kept = await keptOf(`${KEY} `.repeat(90).trim());
+
+      expect(kept).not.toContain(KEY);
+      expect(kept).toHaveLength(FRICTION_SENTENCE_LONGEST);
+    });
   });
 
   it("keeps nothing for a task it does not know, and logs it", async () => {
