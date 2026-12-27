@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
+  copyFile,
+  cp,
   link,
   lstat,
   mkdir,
@@ -18,6 +20,7 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 
 import {
+  besideOf,
   CONVERSATION_STORE_LIMITS,
   type ConversationStoreLimits,
   isUnchanged,
@@ -42,6 +45,7 @@ const MANIFEST = "manifest.json";
 const CONVERSATION_COPY = "conversation.jsonl.gz";
 const COMPRESSED = ".gz";
 const FILE_MODE = 0o600;
+const FOLDER_MODE = 0o700;
 
 export interface FileConversationStoreOptions {
   root: string;
@@ -172,6 +176,34 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
       } else {
         this.puttingBack.set(sessionId, left);
       }
+    }
+  }
+
+  public async carry(
+    from: ConversationPlace,
+    to: ConversationPlace,
+  ): Promise<void> {
+    const [source, target] = await Promise.all([
+      regularFile(from.file),
+      regularFile(to.file),
+    ]);
+    if (source === null || (target !== null && target.size >= source.size)) {
+      return;
+    }
+    await mkdir(dirname(to.file), { recursive: true, mode: FOLDER_MODE });
+    if (await exists(besideOf(from))) {
+      await cp(besideOf(from), besideOf(to), {
+        recursive: true,
+        force: true,
+        verbatimSymlinks: true,
+      });
+    }
+    const temporary = `${to.file}.${randomUUID()}.tmp`;
+    try {
+      await copyFile(from.file, temporary);
+      await rename(temporary, to.file);
+    } finally {
+      await rm(temporary, { force: true });
     }
   }
 

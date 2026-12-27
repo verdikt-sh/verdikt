@@ -27,8 +27,12 @@ export interface ConversationSource {
   mtimeMs: number;
 }
 
+export function besideOf(place: ConversationPlace): string {
+  return join(dirname(place.file), place.conversationId);
+}
+
 export function toolResultsOf(place: ConversationPlace): string {
-  return join(dirname(place.file), place.conversationId, TOOL_RESULTS_FOLDER);
+  return join(besideOf(place), TOOL_RESULTS_FOLDER);
 }
 
 export function toolResultsFit(

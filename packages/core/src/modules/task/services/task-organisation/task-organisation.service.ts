@@ -1,11 +1,19 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import {
+  AgentAccountService,
+  type TaskSpaces,
+} from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
+import {
+  PICKED_UP_TASK_REPOSITORY,
+  type PickedUpTaskRepositoryPort,
+} from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
@@ -13,9 +21,9 @@ import {
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/task/task-moved-to-organisation.event";
 import { TaskReturnedToPersonalEvent } from "@repo/core/modules/task/domain/task/task-returned-to-personal.event";
-import type {
+import {
   TaskAggregate,
-  TaskOwnership,
+  type TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
 import { OrganisationNotConnectedException } from "@repo/core/modules/task/domain/task/task.exceptions";
 
@@ -31,8 +39,9 @@ export interface OwnedTask extends TaskOwnership {
 }
 
 @Injectable()
-export class TaskOrganisationService {
+export class TaskOrganisationService implements OnModuleInit, TaskSpaces {
   private readonly turns = new KeyedQueue();
+  private readonly creating = new Map<string, string>();
 
   public constructor(
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
@@ -41,7 +50,33 @@ export class TaskOrganisationService {
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly flows: FlowService,
+    @Inject(PICKED_UP_TASK_REPOSITORY)
+    private readonly pickedUp: PickedUpTaskRepositoryPort,
+    private readonly accounts: AgentAccountService,
   ) {}
+
+  public onModuleInit(): void {
+    this.accounts.spacesWith(this);
+  }
+
+  public created(taskId: string, { orgId }: TaskOwnership): void {
+    this.creating.set(taskId, orgId);
+  }
+
+  public async spaceOf(taskId: string): Promise<string | null> {
+    const creating = this.creating.get(taskId) ?? null;
+    const [task, pickedUp, attached] = await Promise.all([
+      this.tasks.getById(taskId),
+      this.pickedUp.getById(taskId),
+      this.preferences.attachedOrganisations(),
+    ]);
+    const kept = task ?? pickedUp;
+    if (kept !== null) {
+      this.creating.delete(taskId);
+    }
+    const orgId = kept?.orgId ?? creating;
+    return orgId === null ? null : TaskAggregate.spaceOf(orgId, attached);
+  }
 
   public saveNew(task: TaskAggregate, orgId: string | null): Promise<void> {
     return this.turns.run(OWNERS, async () => {
@@ -91,6 +126,7 @@ export class TaskOrganisationService {
         (taskId) => new TaskReturnedToPersonalEvent(taskId, input.orgId),
       ),
     );
+    this.accounts.moved();
   }
 
   private async move({
@@ -124,6 +160,7 @@ export class TaskOrganisationService {
     });
     await this.tasks.moveToOrganisation(task);
     this.events.publish(new TaskMovedToOrganisationEvent(task.id, from, to));
+    this.accounts.moved();
   }
 
   public async sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {

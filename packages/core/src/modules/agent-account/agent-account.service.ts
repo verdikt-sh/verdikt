@@ -138,6 +138,10 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     return this.starts.take(session, options);
   }
 
+  public runs(session: SessionPlace, accountId: string): void {
+    this.running.took({ ...session, accountId });
+  }
+
   public giveUp(sessionId: string): void {
     this.starts.giveUp(sessionId);
   }

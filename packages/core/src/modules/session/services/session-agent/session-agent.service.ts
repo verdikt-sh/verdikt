@@ -34,8 +34,16 @@ export interface AgentLaunch {
   env: Record<string, string>;
 }
 
+interface AgentStartInput {
+  lock: TaskLock;
+  accountEnv: Readonly<Record<string, string>>;
+}
+
 interface AgentLauncher {
-  startOf(session: SessionAggregate, lock: TaskLock): Promise<AgentLaunch>;
+  startOf(
+    session: SessionAggregate,
+    input: AgentStartInput,
+  ): Promise<AgentLaunch>;
   ended(session: SessionAggregate, exit: SessionExit | null): Promise<void>;
   unstarted(sessionId: string): Promise<void>;
 }
@@ -64,7 +72,7 @@ export class SessionAgentService {
   ) {
     this.launchers = {
       claude: {
-        startOf: (session, lock) => this.claudeStartOf(session, lock),
+        startOf: (session, input) => this.claudeStartOf(session, input),
         ended: (session, exit) => {
           this.endTold(session, exit);
           return Promise.resolve();
@@ -72,7 +80,7 @@ export class SessionAgentService {
         unstarted: () => Promise.resolve(),
       },
       codex: {
-        startOf: (session, lock) => this.codexStartOf(session, lock),
+        startOf: (session, { lock }) => this.codexStartOf(session, lock),
         ended: (session, exit) => this.codexEnded(session, exit),
         unstarted: (sessionId) => this.codex.discard(sessionId),
       },
@@ -89,9 +97,9 @@ export class SessionAgentService {
 
   public startOf(
     session: SessionAggregate,
-    lock: TaskLock,
+    input: AgentStartInput,
   ): Promise<AgentLaunch> {
-    return this.launchers[session.agent].startOf(session, lock);
+    return this.launchers[session.agent].startOf(session, input);
   }
 
   public ended(
@@ -115,7 +123,7 @@ export class SessionAgentService {
 
   private async claudeStartOf(
     session: SessionAggregate,
-    lock: TaskLock,
+    { lock, accountEnv }: AgentStartInput,
   ): Promise<AgentLaunch> {
     const accepted = await this.claudeCode.accepted({
       model: session.model,
@@ -124,7 +132,11 @@ export class SessionAgentService {
     });
     return {
       command: accepted.command,
-      ...(await this.launches.launchOf(session, { accepted, lock })),
+      ...(await this.launches.launchOf(session, {
+        accepted,
+        accountEnv,
+        lock,
+      })),
     };
   }
 

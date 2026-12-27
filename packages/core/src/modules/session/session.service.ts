@@ -239,6 +239,13 @@ export class SessionService implements OnApplicationBootstrap {
     return sessions.find(({ status }) => isBusy(status)) ?? null;
   }
 
+  public async isBusy({ sessionId, taskId }: SessionPlace): Promise<boolean> {
+    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
+    return sessions.some(
+      ({ id, status }) => id === sessionId && isBusy(status),
+    );
+  }
+
   public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {
     return this.views.countsFor(taskIds);
   }

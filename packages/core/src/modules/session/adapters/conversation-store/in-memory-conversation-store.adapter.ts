@@ -1,4 +1,7 @@
+import { join } from "node:path";
+
 import {
+  besideOf,
   CONVERSATION_STORE_LIMITS,
   type ConversationStoreLimits,
   isUnchanged,
@@ -102,6 +105,25 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     this.write(place.file, copy.conversation);
     this.putToolResultsBack(copy, place);
     return Promise.resolve("put-back");
+  }
+
+  public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
+    const source = this.read(from.file);
+    const target = this.read(to.file);
+    if (
+      source === null ||
+      (target !== null && sizeOf(target) >= sizeOf(source))
+    ) {
+      return Promise.resolve();
+    }
+    const beside = `${besideOf(from)}/`;
+    for (const [path, { content }] of Array.from(this.files)) {
+      if (path.startsWith(beside)) {
+        this.write(join(besideOf(to), path.slice(beside.length)), content);
+      }
+    }
+    this.write(to.file, source);
+    return Promise.resolve();
   }
 
   public realPath(path: string): Promise<string | null> {

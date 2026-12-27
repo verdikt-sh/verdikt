@@ -47,8 +47,11 @@ export class RunningSessionsService {
   }
 
   public took(session: RunningSession): void {
+    const before = this.running.get(session.sessionId)?.accountId;
     this.running.set(session.sessionId, session);
-    this.changes.changed();
+    if (before !== session.accountId) {
+      this.changes.changed();
+    }
   }
 
   public ended(sessionId: string): void {

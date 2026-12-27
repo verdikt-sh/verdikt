@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleDestroy } from "@nestjs/common";
 import {
   ACCOUNT_PROVIDER_PORT,
   type AccountConversations,
@@ -56,7 +56,7 @@ async function wokenWithin(woken: Promise<void>, ms: number): Promise<void> {
 }
 
 @Injectable()
-export class StartAccountService {
+export class StartAccountService implements OnModuleDestroy {
   private readonly waits = new Map<string, Wait>();
 
   public constructor(
@@ -70,6 +70,12 @@ export class StartAccountService {
     private readonly running: RunningSessionsService,
     private readonly changes: AccountChangesService,
   ) {}
+
+  public onModuleDestroy(): void {
+    for (const sessionId of this.waits.keys()) {
+      this.giveUp(sessionId);
+    }
+  }
 
   public waiting(): WaitingSession[] {
     return [...this.waits.values()].flatMap(({ session }) =>

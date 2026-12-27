@@ -29,6 +29,22 @@ export interface AgentAccountBed {
   addAccount(email: string): Promise<string>;
 }
 
+export async function addSignedInAccount(
+  { accounts, provider }: Pick<AgentAccountBed, "accounts" | "provider">,
+  email: string,
+): Promise<string> {
+  provider.signsInAs({ email, code: "code" });
+  const { accountId } = await accounts.add({ provider: "claude" });
+  const changes = accounts.watchSignIn({ accountId }, {});
+  await accounts.enterCode({ accountId, code: "code" });
+  for await (const change of changes) {
+    if (change.kind === "failed") {
+      throw new Error(change.reason);
+    }
+  }
+  return accountId;
+}
+
 export async function bootAgentAccounts(
   dialect = new InMemoryDatabaseDialectAdapter(),
 ): Promise<AgentAccountBed> {
@@ -84,17 +100,6 @@ export async function bootAgentAccounts(
         owner: "0197a6f0-0000-7000-8000-0000000000aa",
       }),
     leave: (orgId) => preferences.detachOrganisation(orgId),
-    addAccount: async (email) => {
-      provider.signsInAs({ email, code: "code" });
-      const { accountId } = await accounts.add({ provider: "claude" });
-      const changes = accounts.watchSignIn({ accountId }, {});
-      await accounts.enterCode({ accountId, code: "code" });
-      for await (const change of changes) {
-        if (change.kind === "failed") {
-          throw new Error(change.reason);
-        }
-      }
-      return accountId;
-    },
+    addAccount: (email) => addSignedInAccount({ accounts, provider }, email),
   };
 }

@@ -140,6 +140,18 @@ describe.each<[string, OpenStore]>([
     toolResult = join(folder, CONVERSATION, "tool-results", "call-1.txt");
   }
 
+  function elsewhere(): ConversationPlace {
+    return {
+      conversationId: CONVERSATION,
+      file: join(
+        dirname(store.projects),
+        "other-account",
+        "-work-repo",
+        `${CONVERSATION}.jsonl`,
+      ),
+    };
+  }
+
   async function seed(conversation = '{"type":"user"}\n'): Promise<void> {
     await store.write(place.file, conversation);
     await store.write(toolResult, "a tool result");
@@ -308,5 +320,48 @@ describe.each<[string, OpenStore]>([
     await lose();
 
     await expect(store.port.putBack(SESSION, place)).resolves.toBe("no-copy");
+  });
+
+  describe("carried to another account", () => {
+    const LONGER = '{"type":"user"}\n{"type":"assistant"}\n';
+
+    it("copies the conversation and what is beside it, and leaves the source as it was", async () => {
+      await openWith();
+      await seed();
+      const to = elsewhere();
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBe('{"type":"user"}\n');
+      await expect(
+        store.read(
+          join(dirname(to.file), CONVERSATION, "tool-results", "call-1.txt"),
+        ),
+      ).resolves.toBe("a tool result");
+      await expect(store.read(place.file)).resolves.toBe('{"type":"user"}\n');
+    });
+
+    it("replaces a shorter copy left there, and never a longer one", async () => {
+      await openWith();
+      const to = elsewhere();
+      await seed(LONGER);
+      await store.write(to.file, "{}\n");
+
+      await store.port.carry(place, to);
+      await expect(store.read(to.file)).resolves.toBe(LONGER);
+
+      await store.write(place.file, "{}\n");
+      await store.port.carry(place, to);
+      await expect(store.read(to.file)).resolves.toBe(LONGER);
+    });
+
+    it("carries nothing when the conversation is not there", async () => {
+      await openWith();
+      const to = elsewhere();
+
+      await store.port.carry(place, to);
+
+      await expect(store.read(to.file)).resolves.toBeNull();
+    });
   });
 });

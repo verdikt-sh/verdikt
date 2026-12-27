@@ -9,6 +9,7 @@ import { SessionPluginsService } from "@repo/core/modules/session/services/sessi
 
 export interface SessionLaunchInput {
   accepted: AcceptedOptions;
+  accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
 }
 
@@ -38,7 +39,7 @@ export class SessionLaunchService {
 
   public async launchOf(
     session: SessionAggregate,
-    { accepted, lock }: SessionLaunchInput,
+    { accepted, accountEnv, lock }: SessionLaunchInput,
   ): Promise<SessionLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
@@ -80,6 +81,7 @@ export class SessionLaunchService {
         skills: tools?.skills ?? null,
       }),
       env: this.environments.give(sessionId, {
+        ...accountEnv,
         ...plugins.env,
         ...hooks?.env,
         ...tools?.env,

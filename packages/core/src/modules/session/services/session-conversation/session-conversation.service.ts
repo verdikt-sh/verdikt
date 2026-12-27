@@ -1,9 +1,9 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import type { AccountConversations } from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -37,8 +37,8 @@ import {
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const COPY_EVERY_MS = 5 * 60 * 1000;
-const CLAUDE_FOLDER = ".claude";
 const PROJECTS_FOLDER = "projects";
+const SEPARATOR = "/";
 
 interface Followed {
   taskId: string;
@@ -63,6 +63,7 @@ export class SessionConversationService {
   private readonly copiedAt = new Map<string, number>();
   private readonly copying = new Map<string, Copying>();
   private readonly missing = new Set<string>();
+  private readonly homes = new Map<string, AccountConversations>();
   private quitting = false;
 
   public constructor(
@@ -84,9 +85,11 @@ export class SessionConversationService {
 
   public async located(
     queued: QueuedSession,
-    { taskId, place }: Followed,
+    { taskId, place: told }: Followed,
   ): Promise<void> {
     const { sessionId } = queued;
+    const home = this.homeOf(sessionId);
+    const place = { ...told, file: this.fileIn(home, told.file) };
     const known = this.places.get(sessionId)?.place ?? null;
     if (
       known?.file === place.file &&
@@ -95,7 +98,7 @@ export class SessionConversationService {
       return;
     }
     try {
-      if (!(await this.isAccepted(place))) {
+      if (!(await this.isAccepted(place, home))) {
         this.logger.warn(
           "a conversation file outside Claude Code's projects was ignored",
           {
@@ -152,6 +155,35 @@ export class SessionConversationService {
     }
     this.places.delete(sessionId);
     this.copy(sessionId, followed);
+  }
+
+  public async followAccount(
+    queued: QueuedSession,
+    home: AccountConversations,
+  ): Promise<void> {
+    const { sessionId } = queued;
+    this.homes.set(sessionId, home);
+    const session = await this.writer.found(sessionId);
+    const holder = await this.holderOf(session);
+    const file = holder?.conversationFile ?? null;
+    if (holder === null || file === null || (await this.isIn(home, file))) {
+      return;
+    }
+    if (!(await this.ready(holder))) {
+      return;
+    }
+    const { conversationId } = holder;
+    const carried = join(home.folder, basename(dirname(file)), basename(file));
+    await this.store.carry(
+      { conversationId, file },
+      { conversationId, file: carried },
+    );
+    this.logger.info("a conversation followed its session to another account", {
+      sessionId,
+    });
+    if (holder.id === sessionId) {
+      await this.writer.write(queued, (found, at) => found.locate(carried, at));
+    }
   }
 
   public async requireKept(sessionId: string): Promise<void> {
@@ -348,21 +380,68 @@ export class SessionConversationService {
     }
   }
 
-  private async isAccepted(place: ConversationPlace): Promise<boolean> {
-    const projects = join(this.configFolder(), PROJECTS_FOLDER);
-    const real = await this.store.realPath(projects);
+  private async holderOf(
+    session: SessionAggregate,
+  ): Promise<SessionAggregate | null> {
+    if (session.started) {
+      return session;
+    }
+    const resumed = session.resumedConversationId;
+    if (resumed === null) {
+      return null;
+    }
+    const sharing = await this.sessions.findEveryByTasks([session.taskId]);
+    return (
+      sharing
+        .filter(
+          (other) =>
+            other.conversationId === resumed && other.conversationFile !== null,
+        )
+        .toSorted(
+          (one, other) =>
+            other.lastActiveAt.getTime() - one.lastActiveAt.getTime(),
+        )[0] ?? null
+    );
+  }
+
+  private async isIn(
+    home: AccountConversations,
+    file: string,
+  ): Promise<boolean> {
+    const real = await this.store.realPath(home.folder);
+    return [home.folder, home.seenAs, real].some(
+      (folder) => folder !== null && file.startsWith(join(folder, SEPARATOR)),
+    );
+  }
+
+  private fileIn(home: AccountConversations, file: string): string {
+    const seen = join(home.seenAs, SEPARATOR);
+    return file.startsWith(seen)
+      ? join(home.folder, file.slice(seen.length))
+      : file;
+  }
+
+  private async isAccepted(
+    place: ConversationPlace,
+    { folder }: AccountConversations,
+  ): Promise<boolean> {
+    const real = await this.store.realPath(folder);
     return this.files.accepts(place.file, {
       conversationId: place.conversationId,
       projectsFolders:
-        real === null || real === projects ? [projects] : [projects, real],
+        real === null || real === folder ? [folder] : [folder, real],
     });
   }
 
-  private configFolder(): string {
-    const env = this.shellEnvironment.agentEnvironment({});
-    const configured = env.CLAUDE_CONFIG_DIR ?? "";
-    return configured === ""
-      ? join(env.HOME ?? homedir(), CLAUDE_FOLDER)
-      : configured;
+  private homeOf(sessionId: string): AccountConversations {
+    const home = this.homes.get(sessionId);
+    if (home !== undefined) {
+      return home;
+    }
+    const folder = join(
+      this.shellEnvironment.claudeCodeFolder().folder,
+      PROJECTS_FOLDER,
+    );
+    return { folder, seenAs: folder };
   }
 }

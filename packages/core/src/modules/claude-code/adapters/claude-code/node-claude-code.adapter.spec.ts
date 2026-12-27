@@ -208,6 +208,7 @@ const REQUEST = {
   timeoutMs: 10_000,
   queue: "title",
   maxBytes: 4096,
+  env: {},
   isolated: false,
   signal: null,
 };
