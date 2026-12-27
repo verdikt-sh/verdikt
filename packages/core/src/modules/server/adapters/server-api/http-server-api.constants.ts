@@ -9,6 +9,7 @@ import type {
   MemberRefusal,
   PutConversationChunkRefusal,
   PutDocumentRefusal,
+  ReadConversationChunkRefusal,
   ReadDocumentRefusal,
   RevokeAccessLinkRefusal,
   SetStoragePolicyRefusal,
@@ -118,6 +119,12 @@ export const PUT_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<PutConversati
 
 export const DELETE_CONVERSATION_COPIES_REFUSALS: readonly RefusalRule<DeleteConversationCopiesRefusal>[] =
   [{ when: SERVER_ERROR_STATUS, reason: "unfinished" }];
+
+export const READ_CONVERSATION_CHUNK_REFUSALS: readonly RefusalRule<ReadConversationChunkRefusal>[] =
+  [
+    { when: "CONVERSATIONS.NOT_FOUND", reason: "copy-gone" },
+    { when: "CONVERSATIONS.CHUNK_GONE", reason: "chunk-gone" },
+  ];
 
 export const APPEND_SKILL_USES_REFUSALS: readonly RefusalRule<AppendSkillUsesRefusal>[] =
   [{ when: 400, reason: "invalid" }];

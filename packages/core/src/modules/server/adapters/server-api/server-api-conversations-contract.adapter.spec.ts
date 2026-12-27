@@ -237,6 +237,73 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
       });
     });
 
+    it("lists a member's copies of the sessions asked, page after page, and gives each chunk as it was sent", async () => {
+      const first = chunkOf(FIRST, { seq: 0, start: 0 });
+      const second = chunkOf(SECOND, { seq: 1, start: FIRST.length });
+      await api.putConversationChunk(session, first);
+      await api.putConversationChunk(session, second);
+      for (const copyId of [OTHER_COPY_ID, THIRD_COPY_ID]) {
+        await api.putConversationChunk(session, { ...first, copyId });
+      }
+
+      const window = { sessionIds: [SESSION_ID], cursor: null };
+      const page = await api.conversationCopies.list(session, window);
+      if (!page.ok) throw new Error("the list was refused");
+      const { copies, nextCursor } = page.value;
+      expect(copies.map(({ id }) => id)).toEqual([
+        THIRD_COPY_ID,
+        OTHER_COPY_ID,
+      ]);
+      expect(
+        await api.conversationCopies.list(session, {
+          ...window,
+          cursor: nextCursor,
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          nextCursor: null,
+          copies: [
+            {
+              id: COPY_ID,
+              conversationId: CONVERSATION_ID,
+              sessionId: SESSION_ID,
+              chunks: 2,
+              bytes: FIRST.length + SECOND.length,
+              complete: true,
+              updatedAt: expect.any(String),
+            },
+          ],
+        },
+      });
+      expect(
+        await api.conversationCopies.readChunk(session, {
+          copyId: COPY_ID,
+          seq: 1,
+        }),
+      ).toEqual({ ok: true, value: { hash: second.hash, gzip: second.gzip } });
+    });
+
+    it("answers another member as for a copy that does not exist", async () => {
+      await api.putConversationChunk(
+        session,
+        chunkOf(FIRST, { seq: 0, start: 0 }),
+      );
+      const other = await signIn(OTHER_SIGN_IN);
+
+      expect(
+        await api.conversationCopies.list(other, {
+          sessionIds: [SESSION_ID],
+          cursor: null,
+        }),
+      ).toEqual({ ok: true, value: { copies: [], nextCursor: null } });
+      for (const copyId of [COPY_ID, OTHER_COPY_ID]) {
+        expect(
+          await api.conversationCopies.readChunk(other, { copyId, seq: 0 }),
+        ).toEqual(refusedFor("copy-gone"));
+      }
+    });
+
     it("refuses a session it does not know", async () => {
       expect(
         await api.putConversationChunk(

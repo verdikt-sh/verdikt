@@ -11,6 +11,8 @@ import { ConversationCopyRepository } from "~/conversations/database/conversatio
 import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
 import { CONVERSATIONS_DB } from "~/conversations/database/conversations.tables";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
+import { ListOwnConversationCopiesQueryHandler } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.query-handler";
+import { ReadOwnConversationChunkQueryHandler } from "~/conversations/queries/read-own-conversation-chunk/read-own-conversation-chunk.query-handler";
 import { StoredConversationsService } from "~/conversations/stored-conversations.service";
 import { StorageModule } from "~/storage/storage.module";
 
@@ -26,6 +28,8 @@ import { StorageModule } from "~/storage/storage.module";
     ChunkDomainService,
     AppendConversationChunkCommandHandler,
     DeleteConversationCopiesCommandHandler,
+    ListOwnConversationCopiesQueryHandler,
+    ReadOwnConversationChunkQueryHandler,
   ],
   exports: [ConversationsService],
 })

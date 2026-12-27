@@ -8,6 +8,8 @@ const MODULES = "packages/core/src/modules";
 
 export const SERVER_CALLS: ServerCalls = {
   modules: {
+    "conversation-download":
+      "brings back a conversation of the member that this machine no longer holds, when asked for it",
     "conversation-upload": "sends the conversations, in the background",
     friction: "sends the frictions, in the background",
     insights:
