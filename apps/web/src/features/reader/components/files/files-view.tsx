@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { GroupTitle } from "~/components/group-title";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { VirtualList } from "~/components/virtual-list";
 import {
@@ -9,7 +10,6 @@ import {
 } from "~/features/reader/api/file.queries";
 import {
   FileGroups,
-  GroupTitle,
   NoDocumentsYet,
 } from "~/features/reader/components/files/file-groups";
 import { FileRow } from "~/features/reader/components/files/file-row";
