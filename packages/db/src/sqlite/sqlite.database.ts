@@ -193,6 +193,10 @@ import {
   type TaskActivityOutboxTable,
 } from "@repo/db/sqlite/tables/task-activity-outbox.table";
 import {
+  TASK_LABEL_COLUMNS,
+  type TaskLabelTable,
+} from "@repo/db/sqlite/tables/task-label.table";
+import {
   TASK_OUTBOX_TARGET_COLUMNS,
   type TaskOutboxTargetTable,
 } from "@repo/db/sqlite/tables/task-outbox-target.table";
@@ -256,6 +260,7 @@ export interface HostTables {
   session_screen: SessionScreenTable;
   notified_comment: NotifiedCommentTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
+  task_label: TaskLabelTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
   flow_run_step: FlowRunStepTable;
@@ -316,6 +321,7 @@ export const SQLITE_COLUMNS = {
   session_screen: SESSION_SCREEN_COLUMNS,
   notified_comment: NOTIFIED_COMMENT_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
+  task_label: TASK_LABEL_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
   flow_run_step: FLOW_RUN_STEP_COLUMNS,

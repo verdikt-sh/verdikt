@@ -382,6 +382,23 @@ describe("DatabaseMigrator", () => {
       expect(rows).toEqual([{ strict: 1 }]);
     });
 
+    it("creates the labels of the tasks as a STRICT table, with one value for each key of a task", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+      const label = (value: string) =>
+        sql`insert into task_label (task_id, key, org_id, value, origin_kind, set_by, set_at) values ('task-1', 'client', 'org-1', ${value}, 'hand', 'me', 'a')`.execute(
+          db,
+        );
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'task_label'`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }]);
+      await label("acme");
+      await expect(label("nova")).rejects.toThrow(/unique/iu);
+    });
+
     it("creates the rows of other members apart, as STRICT tables", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 
