@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import { parseJsonObject, stringField } from "../lib/json.mts";
+import { enterQueue, needsNoTurn } from "./machine-queue.mts";
 
 const NEEDS = "--needs";
 const NEEDS_BROWSER = "--needs-browser";
@@ -22,11 +23,13 @@ const NOT_SOURCES = new Set([
   ".turbo",
 ]);
 const LIST = "--list";
+const HELP = "--help";
 const PACKAGED_EXECUTABLE = "VERDIKT_E2E_EXECUTABLE";
 const RUN_BY_TURBO = "TURBO_HASH";
 const RESULTS = "test-results";
 const RUN_FOLDER = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/u;
 const EARLIER_RUNS_KEPT = 5;
+const SLOT_PORTS = [47_614, 47_615];
 
 export type Invocation = {
   needs: string[];
@@ -158,6 +161,13 @@ export function browserExecutable(
   return typeof path === "string" ? path : "";
 }
 
+export function needsSlot(
+  { args }: Invocation,
+  env: NodeJS.ProcessEnv,
+): boolean {
+  return !needsNoTurn(env) && !args.includes(LIST) && !args.includes(HELP);
+}
+
 export function removeOldRuns(
   appDir: string,
   { args }: Invocation,
@@ -175,19 +185,34 @@ export function removeOldRuns(
   }
 }
 
+function refuse(problem: string | null): void {
+  if (problem === null) return;
+  console.error(problem);
+  process.exit(1);
+}
+
 if (process.argv[1] === import.meta.filename) {
   const invocation = parseInvocation(process.argv.slice(2));
   const require = createRequire(join(process.cwd(), "package.json"));
-  const problem =
+  const buildProblem = (): string | null =>
     missingBuild(process.cwd(), invocation, process.env) ??
-    staleBuild(process.cwd(), invocation, process.env) ??
-    missingBrowsers(process.cwd(), invocation, (browser) => {
-      const playwright: unknown = require("@playwright/test");
-      return browserExecutable(playwright, browser);
-    });
-  if (problem !== null) {
-    console.error(problem);
-    process.exit(1);
+    staleBuild(process.cwd(), invocation, process.env);
+  refuse(
+    buildProblem() ??
+      missingBrowsers(process.cwd(), invocation, (browser) => {
+        const playwright: unknown = require("@playwright/test");
+        return browserExecutable(playwright, browser);
+      }),
+  );
+  if (needsSlot(invocation, process.env)) {
+    await enterQueue(
+      {
+        folder: process.cwd(),
+        command: ["playwright test", ...invocation.args].join(" "),
+      },
+      { ports: SLOT_PORTS },
+    );
+    refuse(buildProblem());
   }
   removeOldRuns(process.cwd(), invocation);
   const cli = require.resolve("@playwright/test/cli");

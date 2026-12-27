@@ -48,21 +48,56 @@ test("a change whose reach cannot be told runs every unit test", () => {
   }
 });
 
-test("a deleted or moved file runs every unit test, since nothing imports it any more", () => {
-  assert.deepEqual(testPlan([{ status: "D", path: SERVICE }]), {
-    run: "all",
-    because: `${SERVICE} was deleted`,
-  });
+test("a deleted or moved code file leaves the tests related to the other changes", () => {
+  for (const path of [
+    SERVICE,
+    "packages/core/src/modules/task/task.service.spec.ts",
+    "packages/host/test/terminal.spec.ts",
+  ]) {
+    assert.deepEqual(
+      testPlan([
+        { status: "D", path },
+        { status: "A", path: "packages/core/src/modules/task/moved.ts" },
+      ]),
+      { run: "related" },
+      path,
+    );
+  }
+});
+
+test("a deleted file whose reach cannot be told runs every unit test", () => {
+  for (const path of [
+    "pnpm-lock.yaml",
+    "packages/core/package.json",
+    "packages/core/vitest.config.ts",
+    "packages/db/drizzle/0001_first.sql",
+    "packages/host/test/vitest.global-setup.ts",
+    "a-file-nobody-has-thought-of",
+  ]) {
+    assert.deepEqual(
+      testPlan([...changed(SERVICE), { status: "D", path }]),
+      { run: "all", because: `${path} was deleted` },
+      path,
+    );
+  }
+});
+
+test("deletions of code alone run none, since no test can be related to them", () => {
+  assert.deepEqual(
+    testPlan([{ status: "D", path: SERVICE }, ...changed("docs/roadmap.md")]),
+    { run: "none", because: "the code changes are only deletions" },
+  );
 });
 
 test("a change no unit test reads runs none", () => {
-  assert.deepEqual(testPlan([]), { run: "none" });
+  const none = { run: "none", because: "nothing a unit test reads changed" };
+  assert.deepEqual(testPlan([]), none);
   assert.deepEqual(
     testPlan([
       ...changed("docs/roadmap.md", "oxlint-plugins/back/layout/index.js"),
       { status: "D", path: "docs/old.md" },
     ]),
-    { run: "none" },
+    none,
   );
 });
 

@@ -19,9 +19,11 @@ import {
 } from "node:test";
 
 import {
+  type Invocation,
   browserExecutable,
   missingBrowsers,
   missingBuild,
+  needsSlot,
   newestFile,
   parseInvocation,
   removeOldRuns,
@@ -77,6 +79,24 @@ describe("parseInvocation", () => {
         args: ["e2e/a.spec.ts"],
       },
     );
+  });
+});
+
+function runOf(...args: string[]): Invocation {
+  return parseInvocation(["--", ...args]);
+}
+
+describe("needsSlot", () => {
+  test("is true for a run of its own, with or without a spec named", () => {
+    assert.equal(needsSlot(runOf("e2e/a.spec.ts"), {}), true);
+    assert.equal(needsSlot(runOf(), {}), true);
+  });
+
+  test("is false in the CI, inside a suite that holds the queue, and when nothing runs", () => {
+    assert.equal(needsSlot(runOf(), { CI: "true" }), false);
+    assert.equal(needsSlot(runOf(), { VERDIKT_MACHINE_QUEUE: "held" }), false);
+    assert.equal(needsSlot(runOf("--list"), {}), false);
+    assert.equal(needsSlot(runOf("--help"), {}), false);
   });
 });
 
