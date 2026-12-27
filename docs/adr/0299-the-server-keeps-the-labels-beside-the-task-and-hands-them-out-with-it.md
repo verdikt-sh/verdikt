@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0287 — The server keeps the labels beside the task, and hands them out with it
+# 0299 — The server keeps the labels beside the task, and hands them out with it
 
 A **Label** belongs to a task, and any app of the organisation must show the same ones. An owner or an admin also renames, merges or hides a label for everyone. The server therefore receives labels, keeps them and hands them out, while apps that do not know them keep working ([ADR-0007](0007-the-app-and-the-server-stay-compatible-until-a-floor-says-otherwise.md)). This record says in what shape, and who may write them.
 
