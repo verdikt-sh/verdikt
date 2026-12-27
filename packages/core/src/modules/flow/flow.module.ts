@@ -158,6 +158,7 @@ import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-va
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
 import { LaunchableFlowsService } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
+import { NamedFlowService } from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
 import { SkillFreezeService } from "@repo/core/modules/flow/services/skill-freeze/skill-freeze.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
@@ -289,6 +290,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowPlaceService,
     FlowReadinessService,
     LaunchableFlowsService,
+    NamedFlowService,
     FlowCatalogService,
     FlowLocalChangesService,
     FlowLocalFilesService,

@@ -108,6 +108,25 @@ export class FlowRunReadService {
     );
   }
 
+  public async openQuestionsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const runs = await this.runs.ofTasks(taskIds);
+    const children = await this.runs.childrenOf(runs.map(({ id }) => id));
+    const questions = new Map<string, string>();
+    for (const run of [...runs, ...children]) {
+      for (const { seq } of run.steps) {
+        const suspension = questions.has(run.taskId)
+          ? null
+          : this.views.suspensionOf(run, seq);
+        if (suspension !== null) {
+          questions.set(run.taskId, suspensionQuestionOf(suspension));
+        }
+      }
+    }
+    return questions;
+  }
+
   public async stepsOfRun(runId: string): Promise<StepsOfRunView | null> {
     const run = await this.runs.getById(runId);
     return run === null

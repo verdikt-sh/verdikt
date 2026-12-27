@@ -26,6 +26,7 @@ import {
   repoWithoutLaunch,
   type ScriptRepo,
 } from "./script-tasks.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const SHIP = `description: Plan, then build
 steps:
@@ -262,11 +263,7 @@ test("the runs of a task are listed, the code of each is read, and two are compa
     userData,
     async (app) => {
       const page = await app.firstWindow();
-      await expect(
-        page
-          .getByRole("tree", { name: "Tasks" })
-          .getByRole("treeitem", { level: 1 }),
-      ).toHaveCount(1);
+      await expect(taskRows(page)).toHaveCount(1);
       await openTaskView(page, reopened.taskId);
       await expectTwoRuns(page, reopened);
 

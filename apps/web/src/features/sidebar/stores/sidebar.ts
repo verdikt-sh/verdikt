@@ -1,6 +1,11 @@
 import { create } from "zustand";
 
-import type { TreeMove } from "~/features/sidebar/lib/tree-rows";
+import {
+  isGroupKey,
+  readGroupsFolded,
+  writeGroupsFolded,
+} from "~/features/sidebar/lib/groups-folded";
+import type { TreeMove } from "~/features/sidebar/lib/tree-moves";
 
 type SidebarActions = {
   navigate: (move: TreeMove) => void;
@@ -21,9 +26,9 @@ type SidebarState = {
   actions: SidebarActions;
 };
 
-const useSidebarStore = create<SidebarState>()((set) => ({
+const useSidebarStore = create<SidebarState>()((set, get) => ({
   expanded: new Set(),
-  folded: new Set(),
+  folded: new Set(readGroupsFolded()),
   selected: null,
   renaming: null,
   menu: null,
@@ -42,6 +47,9 @@ const useSidebarStore = create<SidebarState>()((set) => ({
         }
         return { selected, expanded, folded };
       });
+      if (isGroupKey(expand) || isGroupKey(collapse)) {
+        writeGroupsFolded(get().folded);
+      }
     },
     startRenaming: (key) => {
       set({ renaming: key });

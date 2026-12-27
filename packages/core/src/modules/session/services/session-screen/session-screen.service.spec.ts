@@ -161,6 +161,40 @@ describe("SessionService keeping the last screen of a session", () => {
     await expect(sessions.lastScreen(FIRST)).resolves.toContain("⏺ Done.");
   });
 
+  it("shows the downloaded conversation only when the file of Claude Code is gone", async () => {
+    await boot();
+    await sessions.create(newSession());
+    await converse();
+    const asked: string[] = [];
+    const transcript = bed.module.get<InMemoryTranscriptAdapter>(
+      TRANSCRIPT_PORT,
+      { strict: false },
+    );
+    transcript.append(
+      "/downloads/copy.jsonl",
+      `${JSON.stringify({ type: "assistant", message: { content: "From the server." } })}\n`,
+    );
+    sessions.showDownloadsOf({
+      fileOf: (sessionId) => {
+        asked.push(sessionId);
+        return Promise.resolve("/downloads/copy.jsonl");
+      },
+      bringBack: () => Promise.resolve("gone"),
+    });
+
+    await expect(sessions.lastScreen(FIRST)).resolves.toContain("⏺ Done.");
+    expect(asked).toEqual([]);
+
+    const stored = bed.module.get<SessionRepositoryPort>(SESSION_REPOSITORY);
+    const session = await stored.getById(FIRST);
+    session?.locate("/gone.jsonl", bed.clock.now());
+    if (session !== null) await stored.save(session);
+
+    await expect(sessions.lastScreen(FIRST)).resolves.toContain(
+      "⏺ From the server.",
+    );
+  });
+
   it("shows nothing for a session whose conversation cannot be read, and logs why", async () => {
     await boot([
       {

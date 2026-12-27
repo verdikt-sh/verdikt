@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { FlowFill } from "~/features/new-task/lib/flow-form";
+import type { FlowFill } from "~/lib/flow-form";
 
 type FlowFillActions = {
   read: (flowId: string) => FlowFill;

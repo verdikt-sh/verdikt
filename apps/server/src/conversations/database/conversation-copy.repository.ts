@@ -36,6 +36,31 @@ export interface ConversationFigures {
   storedBytes: number;
 }
 
+export interface OwnCopiesPage {
+  organizationId: string;
+  owner: string;
+  sessionIds: readonly string[];
+  before: string | null;
+  limit: number;
+}
+
+export interface OwnCopy {
+  id: string;
+  conversationId: string;
+  sessionId: string;
+  chunks: number;
+  rawBytes: number;
+  isComplete: boolean;
+  updatedAt: Date;
+}
+
+export interface OwnChunk {
+  organizationId: string;
+  owner: string;
+  copyId: string;
+  seq: number;
+}
+
 export interface LockedCopy {
   head(): Promise<CopyHead | null>;
   held(seq: number): Promise<HeldChunk | null>;
@@ -179,6 +204,66 @@ export class ConversationCopyRepository {
     return this.db
       .transaction()
       .execute((trx) => work(new TransactionCopy(trx, copyId)));
+  }
+
+  public async listOwn({
+    organizationId,
+    owner,
+    sessionIds,
+    before,
+    limit,
+  }: OwnCopiesPage): Promise<OwnCopy[]> {
+    const rows = await this.db
+      .selectFrom("conversation_copy")
+      .select([
+        "id",
+        "conversation_id",
+        "session_id",
+        "chunks",
+        "pruned_chunks",
+        "raw_bytes",
+        "updated_at",
+      ])
+      .where("org_id", "=", organizationId)
+      .where("owner", "=", owner)
+      .where("session_id", "in", sessionIds)
+      .where("deletion_asked_at", "is", null)
+      .$if(before !== null, (query) => query.where("id", "<", before))
+      .orderBy("id", "desc")
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({
+      id: row.id,
+      conversationId: row.conversation_id,
+      sessionId: row.session_id,
+      chunks: row.chunks,
+      rawBytes: row.raw_bytes,
+      isComplete: row.chunks > 0 && row.pruned_chunks === 0,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  public async ownChunk({
+    organizationId,
+    owner,
+    copyId,
+    seq,
+  }: OwnChunk): Promise<{ hash: string | null } | null> {
+    const row = await this.db
+      .selectFrom("conversation_copy as copy")
+      .leftJoin("conversation_chunk as chunk", (join) =>
+        join.onRef("chunk.copy_id", "=", "copy.id").on("chunk.seq", "=", seq),
+      )
+      .select(["copy.chunks", "chunk.hash"])
+      .where("copy.id", "=", copyId)
+      .where("copy.org_id", "=", organizationId)
+      .where("copy.owner", "=", owner)
+      .where("copy.deletion_asked_at", "is", null)
+      .executeTakeFirst();
+    if (row === undefined || seq >= row.chunks) {
+      return null;
+    }
+    return { hash: row.hash };
   }
 
   public async figures({

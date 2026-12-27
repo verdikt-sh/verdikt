@@ -11,9 +11,9 @@ import type { ReactNode } from "react";
 import { useFlowRunStep, useSubFlowOf, useTaskRuns } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { NotFound } from "~/components/app-shell/not-found";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
+import { WorkHere } from "~/components/work-title";
 import { AnsweredStage } from "~/features/task-work/components/answered-stage";
 import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
@@ -176,7 +176,7 @@ function RunStepWork({
     return (
       <>
         <StepHeader taskId={task.id} taskTitle={task.title}>
-          <HeaderTitle>{step.id}</HeaderTitle>
+          <WorkHere taskId={task.id}>{step.id}</WorkHere>
           <StatusGlyph status={statusLook(step.status).glyph} />
         </StepHeader>
         <FlowStrip

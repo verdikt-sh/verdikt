@@ -26,13 +26,11 @@ import { TooLongNote } from "~/features/new-task/components/session-note";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import {
-  isTooLong,
   placeholderOf,
   PREFERENCES_LOAD,
   retryOf,
   typedIn,
 } from "~/features/new-task/lib/composer";
-import { mayStartAFlow } from "~/features/new-task/lib/skill-tokens";
 import {
   useSessionDraft,
   useSessionDraftActions,
@@ -44,6 +42,8 @@ import { pathOfFile } from "~/lib/dropped-file";
 import type { Space } from "~/lib/in-space";
 import { newSessionLabel } from "~/lib/new-session-label";
 import { notify, notifySaveRefused } from "~/lib/notify";
+import { isTooLong } from "~/lib/prompt-limit";
+import { mayStartAFlow } from "~/lib/skill-tokens";
 
 type SessionComposerProps = {
   taskId: string;

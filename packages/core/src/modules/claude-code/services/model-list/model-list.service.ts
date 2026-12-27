@@ -7,18 +7,15 @@ import type {
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 import {
   CLAUDE_EFFORT_SINCE,
-  CLAUDE_EFFORTS,
   CLAUDE_MODELS,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
 import type { KeptModelList } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/claude-model-list-store.port";
-
-const ONE_MILLION_CONTEXT = "[1m]";
-
-function withoutLongContext(value: string): string {
-  return value.endsWith(ONE_MILLION_CONTEXT)
-    ? value.slice(0, -ONE_MILLION_CONTEXT.length)
-    : value;
-}
+import {
+  effortAmong,
+  isModelOffered,
+  modelRowOf,
+  withoutLongContext,
+} from "@repo/sdk/start-choice";
 
 const MODEL_ID = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/u;
 
@@ -141,37 +138,18 @@ export class ModelListService {
   }
 
   public rowOf(model: string, merged: MergedModels): ClaudeModel | null {
-    const wanted = withoutLongContext(model);
-    return (
-      merged.models.find((row) => row.value === model) ??
-      merged.models.find((row) => row.value === wanted) ??
-      merged.models.find((row) => row.resolvedModel === wanted) ??
-      null
-    );
+    return modelRowOf(model, merged.models);
   }
 
   public isOffered(model: string, merged: MergedModels): boolean {
-    if (merged.source === "aliases") {
-      return true;
-    }
-    const row = this.rowOf(model, merged);
-    return row !== null && !row.disabled;
+    return isModelOffered(model, merged);
   }
 
   public effortUsed(
     wanted: ClaudeEffort,
     levels: readonly ClaudeEffort[],
   ): ClaudeEffort | null {
-    const ordered = CLAUDE_EFFORTS.filter((level) => levels.includes(level));
-    const atOrBelow = CLAUDE_EFFORTS.slice(
-      0,
-      CLAUDE_EFFORTS.indexOf(wanted) + 1,
-    );
-    return (
-      ordered.findLast((level) => atOrBelow.includes(level)) ??
-      ordered[0] ??
-      null
-    );
+    return effortAmong(wanted, levels);
   }
 
   public reaches(version: string, level: ClaudeEffort): boolean {

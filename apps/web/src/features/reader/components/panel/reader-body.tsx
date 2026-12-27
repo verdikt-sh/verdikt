@@ -13,7 +13,9 @@ import type {
 } from "~/features/reader/lib/reader-document";
 import { documentFrameUrl } from "~/lib/host";
 
-type Readable = FileContent & {
+type ReadFile = Omit<FileContent, "modifiedAt">;
+
+type Readable<File extends ReadFile> = File & {
   kind: ShownKind;
   content: string;
   fingerprint: string;
@@ -35,7 +37,9 @@ export function contentsOf(file: FileContent | null | undefined) {
     : { text: file.content, markdown: file.kind === "markdown" };
 }
 
-export function isReadable(file: FileContent): file is Readable {
+export function isReadable<File extends ReadFile>(
+  file: File,
+): file is Readable<File> {
   return (
     file.kind !== "other" &&
     !file.tooLarge &&

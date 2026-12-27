@@ -53,7 +53,7 @@ function DrawnBody({
       path={path}
       name={name}
       size={read.size}
-      ofMember={ofMember}
+      opens={!ofMember}
     />
   );
   if (bytes.error !== null) {
@@ -87,7 +87,7 @@ export function DrawnDocument(props: DrawnDocumentProps) {
         path={props.path}
         name={props.name}
         size={read.size}
-        ofMember={props.ofMember}
+        opens={!props.ofMember}
       />
     );
   }

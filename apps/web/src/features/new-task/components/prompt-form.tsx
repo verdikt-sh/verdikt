@@ -5,6 +5,7 @@ import { useClaudeModels } from "~/api/claude-code.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
+import { PromptField } from "~/components/flow-fields/prompt-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { PaneHeader } from "~/features/new-task/components/flow-pane-header";
@@ -17,23 +18,17 @@ import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { LaunchScriptRow } from "~/features/new-task/components/launch-script-row";
 import { NewTaskNote } from "~/features/new-task/components/new-task-note";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
-import { PromptField } from "~/features/new-task/components/prompt-field";
 import { RepositoryMenu } from "~/features/new-task/components/repository-menu";
 import { useChooseRepo } from "~/features/new-task/hooks/use-choose-repo";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useStartBranch } from "~/features/new-task/hooks/use-start-branch";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import {
-  isTooLong,
   placeholderOf,
   PREFERENCES_LOAD,
   PROMPT_PLACEHOLDER,
   retryOf,
 } from "~/features/new-task/lib/composer";
-import {
-  flowNamedIn,
-  localDraftOf,
-} from "~/features/new-task/lib/skill-tokens";
 import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
@@ -44,6 +39,8 @@ import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify, notifySaveRefused } from "~/lib/notify";
+import { isTooLong } from "~/lib/prompt-limit";
+import { flowNamedIn, localDraftOf } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 

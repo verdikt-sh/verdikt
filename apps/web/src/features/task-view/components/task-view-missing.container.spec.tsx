@@ -40,6 +40,7 @@ const never = vi.hoisted(() => () => new Promise(() => undefined));
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    automation: { list: never },
     team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: never,

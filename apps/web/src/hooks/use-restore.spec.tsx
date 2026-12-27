@@ -25,9 +25,9 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type RestoreTarget, useRestore } from "~/hooks/use-restore";
+import { invalidateArchived } from "~/lib/archived-queries";
 import {
   archivedQuery,
-  invalidateArchived,
   restoreRunQuery,
   taskListQuery,
   worktreePresenceQuery,
@@ -64,6 +64,7 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    automation: { archived: {}, archivedRuns: {} },
     task: {
       list: () => host.list(),
       archived: () => host.archived(),
@@ -77,6 +78,7 @@ vi.mock("~/lib/host", async () => {
     session: {
       restore: (input: RestoreSessionInput) => host.restoreSession(input),
     },
+    archive: {},
     script: { get: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };

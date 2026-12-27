@@ -259,11 +259,15 @@ The server keeps the content of the documents members share in its [blob store](
 
 ### Conversations
 
-The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). No member can read them, but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up the blob store with the database.
+The server keeps a copy of each member's conversations with their agents, under `conversations/` in its [blob store](#blob-store). A member can read back their own from the app, and nobody else can, an owner or an admin included; but they are stored as gzip files anyone with the volume or the bucket can open, and a conversation holds what the agent read and ran, secrets included. Protect and back up the blob store with the database.
 
 Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per chunk, under `conversations/<organization>/<copy>/`: put end to end, the chunks of a copy give the conversation file back. Once a conversation is larger than 256 MiB, nothing more of it is sent: the server keeps only the chunks sent before it grew past that size. Once the limit of the conversations is reached, the server removes the oldest chunks, files included, to make room for the new ones; it refuses a chunk only when its disk is full.
 
 A member can have the server delete its copies of their own conversations of one task, chunks, files and rows, through `POST /api/v1/conversations/delete`; no version of the app asks for it yet. The deletion does not reach your backups: they hold those conversations until they expire, and restoring one brings them back. Nor does it reach what a bucket keeps of deleted objects, with soft delete or object versioning on: set how long it does so accordingly.
+
+### Automations
+
+The server keeps a private copy of each member's automations, so that they come back on another computer: the name, the flow, the repository, the launch text, the inputs and the schedule. Only their owner receives them through the app. An input the flow declares secret goes up as a name, never as a value, and the history of the runs stays on the member's computer. A removed automation stays in the database with the date of its removal.
 
 ### What the server keeps
 

@@ -90,6 +90,8 @@ describe("server", () => {
         "flow-step-starts",
         "task-activity",
         "conversation-deletion",
+        "conversation-reading",
+        "automations",
         "conversations",
       ],
     });
@@ -174,6 +176,8 @@ describe("server", () => {
           "flow-step-starts",
           "task-activity",
           "conversation-deletion",
+          "conversation-reading",
+          "automations",
           "conversations",
         ],
       });

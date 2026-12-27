@@ -732,6 +732,29 @@ describe("TaskService", () => {
       ]);
     });
   });
+
+  it("tells the tasks still open from the archived and the unknown ones", async () => {
+    await createTaskInRepo(bed, {
+      taskId: id(1),
+      root: "/code/one",
+      originUrl: "git@github.com:northwind/one.git",
+    });
+    await createTaskInRepo(bed, {
+      taskId: id(2),
+      root: "/code/two",
+      originUrl: "git@github.com:northwind/two.git",
+    });
+    const tasks = bed.module.get(TaskService);
+    await tasks.archive(id(2), { documents: null });
+
+    expect(await tasks.liveIds()).toEqual([id(1)]);
+    expect(await tasks.placesOf([id(1), id(2), id(3)])).toEqual(
+      new Map([
+        [id(1), "live"],
+        [id(2), "archived"],
+      ]),
+    );
+  });
 });
 
 function pulled(title: string): Record<string, unknown> {
