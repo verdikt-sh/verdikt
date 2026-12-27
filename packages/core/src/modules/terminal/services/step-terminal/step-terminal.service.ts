@@ -9,7 +9,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import {
-  type StepTerminalInput,
+  type UnwatchedTerminalInput,
   TerminalService,
 } from "@repo/core/modules/terminal/terminal.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -198,7 +198,7 @@ export class StepTerminalService
     }
   }
 
-  private async opened(step: StepTerminalInput): Promise<boolean> {
+  private async opened(step: UnwatchedTerminalInput): Promise<boolean> {
     if (!(await this.awaitsStart(step.sessionId))) {
       return false;
     }
@@ -207,7 +207,7 @@ export class StepTerminalService
     }
     step.signal.throwIfAborted();
     try {
-      await this.terminals.startStep(step);
+      await this.terminals.startUnwatched(step);
       return true;
     } catch (error) {
       if (codeOf(error) === EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED) {

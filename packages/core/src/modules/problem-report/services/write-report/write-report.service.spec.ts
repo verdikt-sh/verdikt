@@ -1,3 +1,4 @@
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { DIAGNOSTIC_FILE_PORT } from "@repo/core/modules/problem-report/adapters/diagnostic-file/diagnostic-file.port";
 import { FakeDiagnosticFileAdapter } from "@repo/core/modules/problem-report/adapters/diagnostic-file/fake-diagnostic-file.adapter";
@@ -344,6 +345,25 @@ describe("WriteReportService", () => {
     bed.claudeCode.answerPrintsInTurn(...answers);
 
     await expect(write()).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it("asks Claude with the environment of the account of the space on screen, and nothing while that account cannot be used", async () => {
+    await boot(false);
+    bed.claudeCode.answerPrintsInTurn(WRITTEN);
+    const environment = vi
+      .spyOn(bed.module.get(AgentAccountService), "environmentShown")
+      .mockResolvedValue({ CLAUDE_CONFIG_DIR: "/accounts/work" });
+
+    await write();
+    const asked = bed.claudeCode.asked.length;
+    expect(asked).toBeGreaterThan(0);
+    expect(bed.claudeCode.asked[0]?.env).toEqual({
+      CLAUDE_CONFIG_DIR: "/accounts/work",
+    });
+
+    environment.mockResolvedValue(null);
+    await expect(write()).resolves.toEqual({ kind: "unavailable" });
+    expect(bed.claudeCode.asked).toHaveLength(asked);
   });
 
   it("asks Claude nothing and searches nothing when it cannot tell what to hide", async () => {

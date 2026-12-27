@@ -6,6 +6,7 @@ import { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
@@ -62,6 +63,7 @@ describe("the writing of a report over the host router", () => {
       insights: app.get(InsightsService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),
+      agentAccounts: app.get(AgentAccountService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));

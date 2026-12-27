@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import {
+  copyFile,
+  cp,
+  type FileHandle,
   link,
   lstat,
   mkdir,
+  open,
   readdir,
   readFile,
   realpath,
@@ -18,6 +22,8 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 
 import {
+  asideSuffix,
+  besideOf,
   CONVERSATION_STORE_LIMITS,
   type ConversationStoreLimits,
   isUnchanged,
@@ -41,7 +47,9 @@ import {
 const MANIFEST = "manifest.json";
 const CONVERSATION_COPY = "conversation.jsonl.gz";
 const COMPRESSED = ".gz";
+const COMPARED_BYTES = 65_536;
 const FILE_MODE = 0o600;
+const FOLDER_MODE = 0o700;
 
 export interface FileConversationStoreOptions {
   root: string;
@@ -79,6 +87,44 @@ async function exists(path: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+async function pieceOf(
+  file: FileHandle,
+  { at, size }: { at: number; size: number },
+): Promise<Buffer> {
+  const { buffer, bytesRead } = await file.read(
+    Buffer.alloc(size),
+    0,
+    size,
+    at,
+  );
+  return buffer.subarray(0, bytesRead);
+}
+
+async function startsAlike(
+  { from, to }: { from: string; to: string },
+  length: number,
+): Promise<boolean> {
+  await using one = await open(from);
+  await using other = await open(to);
+  for (let at = 0; at < length; at += COMPARED_BYTES) {
+    const size = Math.min(COMPARED_BYTES, length - at);
+    const mine = await pieceOf(one, { at, size });
+    if (!mine.equals(await pieceOf(other, { at, size }))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function setAside(place: ConversationPlace): Promise<void> {
+  const suffix = asideSuffix();
+  const beside = besideOf(place);
+  await rename(place.file, `${place.file}${suffix}`);
+  if (await exists(beside)) {
+    await rename(beside, `${beside}${suffix}`);
   }
 }
 
@@ -172,6 +218,46 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
       } else {
         this.puttingBack.set(sessionId, left);
       }
+    }
+  }
+
+  public async carry(
+    from: ConversationPlace,
+    to: ConversationPlace,
+  ): Promise<void> {
+    const [source, target] = await Promise.all([
+      regularFile(from.file),
+      regularFile(to.file),
+    ]);
+    if (source === null) {
+      return;
+    }
+    if (target !== null) {
+      const shared = Math.min(source.size, target.size);
+      if (await startsAlike({ from: from.file, to: to.file }, shared)) {
+        if (target.size >= source.size) {
+          return;
+        }
+      } else if (target.mtimeMs >= source.mtimeMs) {
+        return;
+      } else {
+        await setAside(to);
+      }
+    }
+    await mkdir(dirname(to.file), { recursive: true, mode: FOLDER_MODE });
+    if (await exists(besideOf(from))) {
+      await cp(besideOf(from), besideOf(to), {
+        recursive: true,
+        force: true,
+        verbatimSymlinks: true,
+      });
+    }
+    const temporary = `${to.file}.${randomUUID()}.tmp`;
+    try {
+      await copyFile(from.file, temporary);
+      await rename(temporary, to.file);
+    } finally {
+      await rm(temporary, { force: true });
     }
   }
 

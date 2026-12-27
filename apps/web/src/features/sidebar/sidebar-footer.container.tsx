@@ -1,5 +1,6 @@
 import type { ServerConnection, SyncStatus } from "@repo/sdk";
 
+import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useExportRunning } from "~/api/export.mutations";
 import { useServer } from "~/api/server.queries";
@@ -14,6 +15,8 @@ import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
 import { useTasksWaitingOnYou } from "~/hooks/use-session-statuses";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
+import { accountTextOf, hasSeveralAccounts } from "~/lib/agent-accounts";
+import type { Space } from "~/lib/in-space";
 import { askProblemReport } from "~/lib/problem-report-ask";
 
 type ConnectedFooterProps = {
@@ -69,6 +72,9 @@ function SoloFooter() {
 }
 
 function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
+  const { overview } = useAgentAccounts();
+  const accountIn = (of: Space): string | null =>
+    hasSeveralAccounts(overview) ? accountTextOf(overview, of) : null;
   const unread = useUnreadSpaces();
   const leaving = useLeaving();
   const status = useSyncStatus(footerStatus).data ?? null;
@@ -86,6 +92,7 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
       organisations={connections.map(({ orgId, organisation }) => ({
         orgId,
         name: organisation.name,
+        account: accountIn(orgId),
         unread: orgId !== space.current && unread.has(orgId),
         leaving: leaving.has(orgId),
       }))}
@@ -99,6 +106,7 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
               status: shownStatus,
             }
       }
+      personalAccount={accountIn(null)}
       personalUnread={space.current !== null && unread.has(null)}
       onSwitch={(next) => {
         void space.switchTo(next);

@@ -1,8 +1,9 @@
-import "reflect-metadata";
 import type { EnableCompileCacheResult } from "node:module";
 
+import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
@@ -269,6 +270,7 @@ async function main({
     team: app.get(TeamService),
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),
+    agentAccounts: app.get(AgentAccountService),
   };
   const rpc = new HostRpcServer(
     hostRouter,

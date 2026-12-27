@@ -24,6 +24,7 @@ export interface StartOptions {
   hooksUrl: string | null;
   hookEvents: readonly string[];
   theme: string | null;
+  accountSettings: Readonly<Record<string, unknown>>;
   lockedFolder: string | null;
   pluginDirs: readonly string[];
   mcpConfig: string | null;
@@ -151,6 +152,7 @@ export class SessionStartDomainService {
     hooksUrl,
     hookEvents,
     theme,
+    accountSettings,
     lockedFolder,
     workflowScript,
     skills,
@@ -159,6 +161,7 @@ export class SessionStartDomainService {
       !fastMode &&
       hooksUrl === null &&
       theme === null &&
+      Object.keys(accountSettings).length === 0 &&
       lockedFolder === null &&
       workflowScript === null &&
       skills === null
@@ -175,6 +178,7 @@ export class SessionStartDomainService {
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
+      ...accountSettings,
       ...(hooksUrl === null
         ? {}
         : { hooks: this.hooksOf(hooksUrl, hookEvents) }),

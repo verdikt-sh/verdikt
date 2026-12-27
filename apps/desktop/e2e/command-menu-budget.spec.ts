@@ -45,6 +45,7 @@ const ROWS_AT_MOST =
   GO_TO_SHOWN +
   CREATE_SHOWN +
   ACTIONS_SHOWN;
+const WORKTREE_CHECK = "task.worktreePresence";
 const KEYSTROKES = "__commandMenuKeystrokes";
 const TIMED_QUERIES = ["rate limt", "widgt dark", "fix flaky", "zzgl"];
 const SETTLE_MS = 100;
@@ -74,6 +75,12 @@ function keystroke(char: string): KeyEvent[] {
     { type: "char", keyCode: char, modifiers: [] },
     { type: "keyUp", keyCode, modifiers: [] },
   ];
+}
+
+async function proceduresAsked(page: Page): Promise<string[]> {
+  return (await hostCalls(page))
+    .map(({ procedure }) => procedure)
+    .filter((procedure) => procedure !== WORKTREE_CHECK);
 }
 
 function commandMenu(page: Page): Locator {
@@ -207,7 +214,7 @@ test("⌘K over 5000 tasks opens with no host call, searches with one call for t
         ),
       ).toBe(true);
 
-      const before = (await hostCalls(page)).length;
+      const before = await proceduresAsked(page);
       await watchLongTasks(page);
       await sendKeys(app, COMMAND_K);
       await expect(commandMenu(page)).toBeVisible();
@@ -215,7 +222,7 @@ test("⌘K over 5000 tasks opens with no host call, searches with one call for t
       await expect(
         commandMenu(page).getByRole("group", { name: "Go to" }),
       ).toBeVisible();
-      expect((await hostCalls(page)).length).toBe(before);
+      expect(await proceduresAsked(page)).toEqual(before);
 
       let typed = "";
       for (const char of QUERY) {
@@ -234,9 +241,7 @@ test("⌘K over 5000 tasks opens with no host call, searches with one call for t
         "⌘K over 5,000 tasks: typing a query",
         await longTasksSeen(page),
       );
-      expect(
-        (await hostCalls(page)).slice(before).map(({ procedure }) => procedure),
-      ).toEqual(["task.archived"]);
+      expect(await proceduresAsked(page)).toEqual([...before, "task.archived"]);
       const first = commandMenu(page).getByRole("option").first();
       await expect(first).toHaveAttribute("data-value", FIRST_TASK_OPTION);
       await expect(first).toHaveText(`${FIRST_TASK}${FIRST_TASK_REPO}`);

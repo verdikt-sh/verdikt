@@ -24,7 +24,12 @@ export function SettingGroup({
   const group = useRef<HTMLDivElement>(null);
   useFoundSetting(group, setting?.id);
   return (
-    <div ref={group} data-setting={setting?.id} className="mb-9">
+    <div
+      ref={group}
+      id={setting?.id}
+      data-setting={setting?.id}
+      className="mb-9"
+    >
       <PageSection
         {...section}
         look="ruled"

@@ -55,9 +55,11 @@ export function modelNotListed(): Error {
 export async function bootStepTerminals({
   graceMs,
   idleMs,
+  overrides = [],
 }: {
   graceMs: number;
   idleMs: number;
+  overrides?: { provide: symbol; useValue: unknown }[];
 }): Promise<StepTerminalBed> {
   const ptys = new FakePtyAdapter();
   const runtime = new FakePtyRuntimeAdapter(
@@ -75,6 +77,7 @@ export async function bootStepTerminals({
       { provide: PTY_RUNTIME_PORT, useValue: runtime },
       { provide: PTY_PROCESS_LINK, useValue: runtime },
       { provide: CONVERSATION_QUEUE_TIMINGS, useValue: { idleMs } },
+      ...overrides,
     ],
   });
   return {
