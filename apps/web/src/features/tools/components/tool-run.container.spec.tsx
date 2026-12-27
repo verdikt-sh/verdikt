@@ -240,6 +240,25 @@ it("runs a trusted tool with what is typed, and shows what it gave", async () =>
   expect(await runButton(/^Run/)).toBeVisible();
 });
 
+it("runs once for a double press, and again at once when a value changed", async () => {
+  host.watchCall.mockImplementation(() => streamOf(changeOf(CALL)));
+  vi.spyOn(performance, "now").mockReturnValue(1000);
+  const { user } = open();
+  const name = await screen.findByRole("textbox", { name: "name" });
+  await user.type(name, "Nova");
+  await user.click(await runButton(/^Run/));
+  await screen.findByRole("region", { name: /^Result/ });
+  await user.click(await runButton(/^Run/));
+  expect(host.run).toHaveBeenCalledTimes(1);
+
+  const next = { ...CALL, id: "second-call" };
+  host.run.mockResolvedValue({ answer: { kind: "started", callId: next.id } });
+  host.watchCall.mockImplementation(() => streamOf(changeOf(next)));
+  await user.type(name, "s{Enter}");
+  expect(host.run).toHaveBeenCalledTimes(2);
+  expect(await runButton(/^Run/)).toBeVisible();
+});
+
 it("says which field is wrong and runs nothing", async () => {
   const { user } = open();
   await user.click(await runButton(/^Run/));
