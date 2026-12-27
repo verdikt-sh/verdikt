@@ -1,5 +1,21 @@
 export type ArchiveCode =
   | "ARCHIVED.NOT_LOADED"
+  | "ARCHIVED.TASK_NOT_LOADED"
+  | "ARCHIVED.FILES_GONE"
+  | "ARCHIVED.FILES_HERE"
+  | "ARCHIVED.FILES_IN_CHECKOUT"
+  | "ARCHIVED.RUN_PARTLY_HERE"
+  | "ARCHIVED.RUNS_NOT_LOADED"
+  | "ARCHIVED.DOCUMENTS_NOT_LOADED"
+  | "ARCHIVED.DOCUMENTS_UNREACHABLE"
+  | "ARCHIVED.DOCUMENT_UNREACHABLE"
+  | "ARCHIVED.DOWNLOADING"
+  | "ARCHIVED.CONVERSATION_NOT_LOADED"
+  | "ARCHIVED.CONVERSATION_NOT_HERE"
+  | "ARCHIVED.CONVERSATION_EMPTY"
+  | "ARCHIVED.CONVERSATION_CUT"
+  | "ARCHIVED.CONVERSATION_READ_ONLY"
+  | "ARCHIVED.STEP_NOT_HERE"
   | "TASK.ARCHIVED"
   | "TASK.CHECKOUT_ARCHIVED"
   | "TASK.ARCHIVE_INCOMPLETE"
@@ -39,6 +55,48 @@ export type ArchiveCode =
 
 export const ARCHIVE_MESSAGES = {
   "ARCHIVED.NOT_LOADED": { text: "Archived tasks could not be loaded." },
+  "ARCHIVED.TASK_NOT_LOADED": {
+    text: "This archived task could not be loaded.",
+  },
+  "ARCHIVED.FILES_GONE": { text: "Archived, its files are off {device}" },
+  "ARCHIVED.FILES_HERE": { text: "Archived, its files are still on {device}" },
+  "ARCHIVED.FILES_IN_CHECKOUT": {
+    text: "Archived, it worked in your checkout",
+  },
+  "ARCHIVED.RUN_PARTLY_HERE": {
+    text: "Some steps of this run can't be opened on {device}.",
+  },
+  "ARCHIVED.RUNS_NOT_LOADED": {
+    text: "The runs of this task could not be loaded.",
+  },
+  "ARCHIVED.DOCUMENTS_NOT_LOADED": {
+    text: "The documents of this task could not be loaded.",
+  },
+  "ARCHIVED.DOCUMENTS_UNREACHABLE": {
+    text: "Connect to {organisation} to open its documents.",
+  },
+  "ARCHIVED.DOCUMENT_UNREACHABLE": {
+    text: "Connect to {organisation} to open it",
+  },
+  "ARCHIVED.DOWNLOADING": { text: "Downloading from {organisation}" },
+  "ARCHIVED.CONVERSATION_NOT_LOADED": {
+    text: "This conversation could not be loaded.",
+  },
+  "ARCHIVED.CONVERSATION_NOT_HERE": {
+    text: "Verdikt has no copy of this conversation on {device}.",
+  },
+  "ARCHIVED.CONVERSATION_EMPTY": {
+    text: "Nothing was said in this conversation.",
+  },
+  "ARCHIVED.CONVERSATION_CUT": {
+    text: "Only the end of this conversation is shown.",
+  },
+  "ARCHIVED.CONVERSATION_READ_ONLY": {
+    text: "Read-only. Restore it to continue the conversation.",
+  },
+  "ARCHIVED.STEP_NOT_HERE": {
+    text: "Verdikt kept nothing of this step on {device}.",
+  },
   "TASK.ARCHIVED": {
     text: "Task archived",
     detail: "{title} · the branch is kept",

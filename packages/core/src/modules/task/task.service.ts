@@ -341,6 +341,11 @@ export class TaskService implements OnApplicationBootstrap {
     ];
   }
 
+  public async summaryOf(taskId: string): Promise<TaskSummary | null> {
+    const task = await this.tasks.getById(taskId);
+    return task === null ? null : summaryOf(task);
+  }
+
   public async summaries(): Promise<TaskSummary[]> {
     const [live, archived] = await Promise.all([
       this.tasks.findAll(),

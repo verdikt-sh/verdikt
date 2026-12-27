@@ -253,6 +253,14 @@ export function useRunAgainView(
   return { view: query.data ?? null, failed: query.isError };
 }
 
+export function useRunsOfTask(taskId: string): {
+  runs: readonly TaskRun[] | null;
+  failed: boolean;
+} {
+  const query = useQuery(taskRunsQuery([taskId]));
+  return { runs: query.data?.runs ?? null, failed: query.isError };
+}
+
 export function useTaskRunsRead(
   taskIds: readonly string[],
 ): readonly TaskRun[] | null {

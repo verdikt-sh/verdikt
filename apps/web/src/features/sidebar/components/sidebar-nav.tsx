@@ -115,6 +115,7 @@ export function SidebarNav({
         label="Archived"
         disabledReason={null}
         to="/archived"
+        exact={false}
       />
       <NavRow
         icon={<Workflow aria-hidden="true" />}

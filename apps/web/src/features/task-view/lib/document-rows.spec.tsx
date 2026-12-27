@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { ofOneVersion } from "~/__tests__/versioned-documents";
 import {
   columnsFor,
+  type DocumentLayoutRow,
   toDocumentRows,
 } from "~/features/task-view/lib/document-rows";
+import type { VersionedDocument } from "~/lib/document-versions";
 
 function document(name: string): Document {
   return {
@@ -24,7 +26,11 @@ const FIVE = ofOneVersion(
   ["task.md", "a.md", "b.md", "c.md", "d.md"].map(document),
 );
 
-function shapeOf(rows: ReturnType<typeof toDocumentRows>) {
+function pathOf({ front }: VersionedDocument): string {
+  return front.path;
+}
+
+function shapeOf(rows: readonly DocumentLayoutRow<VersionedDocument>[]) {
   return rows.map((row) =>
     row.documents.map(({ document: { name }, position }) => [name, position]),
   );
@@ -53,23 +59,23 @@ describe("columnsFor", () => {
 
 describe("toDocumentRows", () => {
   it("puts as many cards in a grid row as there are columns, numbering each document from one", () => {
-    expect(shapeOf(toDocumentRows(FIVE, { view: "grid", columns: 2 }))).toEqual(
+    expect(
+      shapeOf(toDocumentRows(FIVE, { view: "grid", columns: 2, pathOf })),
+    ).toEqual([
       [
-        [
-          ["task.md", 1],
-          ["a.md", 2],
-        ],
-        [
-          ["b.md", 3],
-          ["c.md", 4],
-        ],
-        [["d.md", 5]],
+        ["task.md", 1],
+        ["a.md", 2],
       ],
-    );
+      [
+        ["b.md", 3],
+        ["c.md", 4],
+      ],
+      [["d.md", 5]],
+    ]);
   });
 
   it("puts one document per row in the list, whatever the columns", () => {
-    const rows = toDocumentRows(FIVE, { view: "list", columns: 3 });
+    const rows = toDocumentRows(FIVE, { view: "list", columns: 3, pathOf });
 
     expect(rows).toHaveLength(5);
     expect(rows.map((row) => row.documents.length)).toEqual([1, 1, 1, 1, 1]);
@@ -77,12 +83,16 @@ describe("toDocumentRows", () => {
 
   it("keys each row by its layout and its first document, and has no row without documents", () => {
     expect(
-      toDocumentRows(FIVE, { view: "grid", columns: 3 }).map((row) => row.key),
+      toDocumentRows(FIVE, { view: "grid", columns: 3, pathOf }).map(
+        (row) => row.key,
+      ),
     ).toEqual([
       "grid:.verdikt/tasks/fix-the-login/task.md",
       "grid:.verdikt/tasks/fix-the-login/c.md",
     ]);
-    expect(toDocumentRows([], { view: "list", columns: 1 })).toEqual([]);
+    expect(toDocumentRows([], { view: "list", columns: 1, pathOf })).toEqual(
+      [],
+    );
   });
 
   it("keys apart two documents of the same name in different folders", () => {
@@ -91,7 +101,7 @@ describe("toDocumentRows", () => {
         document("README.md"),
         { ...document("README.md"), path: "README.md" },
       ]),
-      { view: "list", columns: 1 },
+      { view: "list", columns: 1, pathOf },
     ).map((row) => row.key);
 
     expect(keys).toEqual([
@@ -101,6 +111,8 @@ describe("toDocumentRows", () => {
   });
 
   it("keeps one column at least", () => {
-    expect(toDocumentRows(FIVE, { view: "grid", columns: 0 })).toHaveLength(5);
+    expect(
+      toDocumentRows(FIVE, { view: "grid", columns: 0, pathOf }),
+    ).toHaveLength(5);
   });
 });

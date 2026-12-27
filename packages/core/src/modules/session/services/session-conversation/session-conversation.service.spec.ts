@@ -4,6 +4,7 @@ import { EventBus } from "@nestjs/cqrs";
 import {
   CONVERSATION_STORE_PORT,
   type ConversationCopy,
+  type ConversationEndRead,
   type ConversationPlace,
   type ConversationStorePort,
   type KeptConversation,
@@ -68,6 +69,14 @@ class GatedStore implements ConversationStorePort {
 
   public carry(): Promise<void> {
     return Promise.resolve();
+  }
+
+  public held(places: ReadonlyMap<string, ConversationPlace>) {
+    return this.memory.held(places);
+  }
+
+  public lastLines(sessionId: string, read: ConversationEndRead) {
+    return this.memory.lastLines(sessionId, read);
   }
 
   public realPath(path: string): Promise<string | null> {

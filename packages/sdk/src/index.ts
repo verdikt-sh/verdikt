@@ -1,4 +1,5 @@
 import { agentAccountContract } from "./agent-account.contract.js";
+import { archiveContract } from "./archive.contract.js";
 import { checkpointContract } from "./checkpoint.contract.js";
 import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
@@ -55,6 +56,7 @@ export const hostContract = {
   variant: variantContract,
   checkpoint: checkpointContract,
   agentAccount: agentAccountContract,
+  archive: archiveContract,
 };
 
 export type HostContract = typeof hostContract;

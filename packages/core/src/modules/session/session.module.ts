@@ -89,6 +89,7 @@ import { SessionLaunchService } from "@repo/core/modules/session/services/sessio
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
+import { SessionRecordService } from "@repo/core/modules/session/services/session-record/session-record.service";
 import {
   DEFAULT_REPLY_FINISH_TIMINGS,
   REPLY_FINISH_TIMINGS,
@@ -220,6 +221,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,
+    SessionRecordService,
     SessionProgramService,
     SessionService,
     CreateSessionCommandHandler,

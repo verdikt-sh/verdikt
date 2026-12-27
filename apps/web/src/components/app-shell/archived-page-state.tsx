@@ -1,0 +1,63 @@
+import type { ArchivedTaskView } from "@repo/sdk/archive";
+import { Navigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+
+import { useArchivedTask } from "~/api/archive.queries";
+import type { ArchivedItem } from "~/components/app-shell/archived-header";
+import { LoadingIndicator } from "~/components/loading-indicator";
+import { Stage } from "~/components/ui/stage";
+import { UploadingSpinner } from "~/components/uploading-spinner";
+import { MESSAGES } from "~/lib/messages";
+
+export function ArchivedNote({
+  text,
+  busy = false,
+}: {
+  text: string;
+  busy?: boolean;
+}) {
+  return (
+    <Stage>
+      <p
+        role="status"
+        className="flex items-center justify-center gap-2 px-8 text-center text-row-muted"
+      >
+        {busy && <UploadingSpinner className="size-3.5" />}
+        <span className="min-w-0">{text}</span>
+      </p>
+    </Stage>
+  );
+}
+
+export function taskItemOf({
+  id,
+  title,
+  files,
+}: ArchivedTaskView): ArchivedItem {
+  return {
+    kind: files === "checkout" ? "checkout" : "task",
+    task: { id, title },
+  };
+}
+
+export function WithArchivedTask({
+  taskId,
+  restored,
+  children,
+}: {
+  taskId: string;
+  restored?: ReactNode;
+  children: (task: ArchivedTaskView) => ReactNode;
+}) {
+  const read = useArchivedTask(taskId);
+  if (read.data === undefined) {
+    return read.isError ? (
+      <ArchivedNote text={MESSAGES["ARCHIVED.TASK_NOT_LOADED"].text} />
+    ) : (
+      <LoadingIndicator />
+    );
+  }
+  return read.data === null
+    ? (restored ?? <Navigate to="/tasks/$taskId" params={{ taskId }} replace />)
+    : children(read.data);
+}

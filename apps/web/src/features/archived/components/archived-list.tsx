@@ -63,9 +63,13 @@ function renderRow(row: ListRow, restore: RowRestore): React.ReactNode {
 export function ArchivedList({
   rows,
   restore,
+  openAt,
+  onScrolled,
 }: {
   rows: readonly ListRow[];
   restore: RowRestore;
+  openAt: number;
+  onScrolled: (offset: number) => void;
 }) {
   return (
     <VirtualList
@@ -75,6 +79,10 @@ export function ArchivedList({
       keepMounted={NOTHING_KEPT}
       keepVisible={null}
       renderRow={(row) => renderRow(row, restore)}
+      openAt={openAt}
+      onScroll={(event) => {
+        onScrolled(event.currentTarget.scrollTop);
+      }}
       role="list"
       aria-label="Archived"
       className="min-h-0 flex-1 overflow-y-auto pb-10"

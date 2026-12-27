@@ -189,6 +189,13 @@ export class StepDoneMarkerVO extends ValueObject<StepDoneMarkerProps> {
     return signalled;
   }
 
+  public withoutMarker(): string {
+    const message = this.props.message ?? "";
+    return this.isSignalled()
+      ? message.slice(0, message.lastIndexOf(STEP_DONE_MARKER)).trimEnd()
+      : message;
+  }
+
   protected validate(): void {
     return undefined;
   }

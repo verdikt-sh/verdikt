@@ -1,0 +1,175 @@
+import type { StepWithRuns, SubFlowRun } from "@repo/sdk";
+import { describe, expect, it } from "vitest";
+
+import {
+  archivedStepRows,
+  keptOfRun,
+  spentMs,
+  subStepRows,
+} from "~/features/task-view/lib/archived-steps";
+import { stepLines } from "~/lib/step-runs";
+
+const MINUTE = 60_000;
+
+function played(from: number, to: number | null) {
+  return {
+    startedAt: new Date(from * MINUTE).toISOString(),
+    endedAt: to === null ? null : new Date(to * MINUTE).toISOString(),
+  };
+}
+
+describe("spentMs", () => {
+  it("adds up the rounds of a step, without the time between them", () => {
+    expect(spentMs([played(0, 2), played(10, 13)])).toBe(5 * MINUTE);
+  });
+
+  it("counts once what ran at the same time", () => {
+    expect(spentMs([played(0, 4), played(1, 3), played(2, 6)])).toBe(
+      6 * MINUTE,
+    );
+  });
+
+  it("knows nothing of what never ended", () => {
+    expect(spentMs([played(0, null)])).toBeNull();
+    expect(spentMs([])).toBeNull();
+  });
+});
+
+const NOTHING_KEPT = keptOfRun([], []);
+
+type StepRun = StepWithRuns["stepRuns"][number];
+
+function stepRun(overrides: Partial<StepRun>): StepRun {
+  return {
+    seq: 0,
+    stepId: "write",
+    round: 0,
+    looped: false,
+    status: "success",
+    target: { kind: "step", runId: "run", seq: 0 },
+    earlierSessionIds: [],
+    item: null,
+    kept: false,
+    variants: null,
+    keepFailure: null,
+    lane: null,
+    workspace: "shared",
+    merge: null,
+    join: null,
+    resolving: null,
+    agent: null,
+    workflow: null,
+    outputs: [],
+    answer: null,
+    startedAt: "2026-11-12T10:00:00.000Z",
+    endedAt: "2026-11-12T10:00:41.000Z",
+    attempts: [],
+    ...overrides,
+  };
+}
+
+function rowsOf(overrides: Partial<StepWithRuns>) {
+  const step: StepWithRuns = {
+    id: "write",
+    kind: "skill",
+    does: "",
+    next: [],
+    status: "success",
+    session: "new",
+    max: null,
+    stepRuns: [],
+    agent: null,
+    ...overrides,
+  };
+  const [line] = stepLines({
+    run: {
+      startedAt: "2026-11-12T10:00:00.000Z",
+      source: null,
+      steps: [step],
+    },
+    scripts: [],
+    runSteps: [],
+  });
+  if (line === undefined) throw new Error("the step has no line");
+  return archivedStepRows({ step, line, kept: NOTHING_KEPT });
+}
+
+describe("archivedStepRows", () => {
+  it("does not call lost the rounds of an approval, which keep no log", () => {
+    const rows = rowsOf({
+      kind: "ask",
+      session: null,
+      stepRuns: [stepRun({ seq: 0 }), stepRun({ seq: 1, round: 1 })],
+    });
+
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.some(({ lost }) => lost)).toBe(false);
+  });
+
+  it("calls lost a script whose log is gone", () => {
+    const [row] = rowsOf({
+      kind: "script",
+      session: null,
+      stepRuns: [stepRun({})],
+    });
+
+    expect(row).toMatchObject({ lost: true, opens: null });
+  });
+
+  it("lists the session of a variant of an earlier round", () => {
+    const variants: StepRun["variants"] = [];
+    const rows = rowsOf({
+      stepRuns: [
+        stepRun({
+          variants,
+          target: { kind: "session", sessionId: "first" },
+        }),
+        stepRun({
+          seq: 1,
+          round: 1,
+          variants,
+          target: { kind: "session", sessionId: "last" },
+        }),
+      ],
+    });
+
+    expect(rows.map(({ key }) => key)).toEqual([
+      "write",
+      "write/session/first",
+    ]);
+  });
+});
+
+describe("subStepRows", () => {
+  it("lists the earlier sessions of a sub-step under it", () => {
+    const sub: SubFlowRun = {
+      runId: "sub",
+      flowName: "review",
+      status: "success",
+      stop: null,
+      paused: false,
+      stepIndex: 0,
+      stepCount: 1,
+      steps: [
+        (({
+          outputs: _outputs,
+          answer: _answer,
+          startedAt: _startedAt,
+          endedAt: _endedAt,
+          attempts: _attempts,
+          ...ran
+        }) => ran)(
+          stepRun({
+            target: { kind: "session", sessionId: "last" },
+            earlierSessionIds: ["first"],
+          }),
+        ),
+      ],
+    };
+
+    expect(subStepRows(sub, NOTHING_KEPT)).toMatchObject([
+      { key: "sub/0", lost: true },
+      { key: "sub/0/first", lost: true, state: "Earlier session" },
+    ]);
+  });
+});

@@ -1,29 +1,31 @@
 import { randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
 import {
-  copyFile,
-  cp,
-  type FileHandle,
-  link,
-  lstat,
-  mkdir,
-  open,
   readdir,
   readFile,
   realpath,
   rename,
   rm,
-  stat,
-  utimes,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-import { pipeline } from "node:stream/promises";
-import { createGunzip, createGzip } from "node:zlib";
+import { join } from "node:path";
 
 import {
-  asideSuffix,
-  besideOf,
+  FILE_READS_AT_ONCE,
+  inBatches,
+} from "@repo/core/libs/async/in-batches";
+import { lastFileLines } from "@repo/core/libs/fs/file-lines";
+import {
+  carryConversation,
+  exists,
+  FILE_MODE,
+  filesUnder,
+  gunzippedEnd,
+  gunzipTo,
+  gzipTo,
+  regularFile,
+  type SourceFile,
+} from "@repo/core/modules/session/adapters/conversation-store/conversation-files.client";
+import {
   CONVERSATION_STORE_LIMITS,
   type ConversationStoreLimits,
   isUnchanged,
@@ -33,6 +35,8 @@ import {
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
   ConversationCopy,
+  ConversationEnd,
+  ConversationEndRead,
   ConversationPlace,
   ConversationStorePort,
   KeptConversation,
@@ -47,134 +51,15 @@ import {
 const MANIFEST = "manifest.json";
 const CONVERSATION_COPY = "conversation.jsonl.gz";
 const COMPRESSED = ".gz";
-const COMPARED_BYTES = 65_536;
-const FILE_MODE = 0o600;
-const FOLDER_MODE = 0o700;
 
 export interface FileConversationStoreOptions {
   root: string;
   limits?: ConversationStoreLimits;
 }
 
-interface SourceFile {
-  path: string;
-  relativePath: string;
-  size: number;
-}
-
-interface Source {
-  size: number;
-  mtimeMs: number;
-}
-
 interface KeptCopy {
   sessionId: string;
   manifest: ConversationManifest;
-}
-
-async function regularFile(path: string): Promise<Source | null> {
-  try {
-    const found = await lstat(path);
-    return found.isFile() ? { size: found.size, mtimeMs: found.mtimeMs } : null;
-  } catch {
-    return null;
-  }
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function pieceOf(
-  file: FileHandle,
-  { at, size }: { at: number; size: number },
-): Promise<Buffer> {
-  const { buffer, bytesRead } = await file.read(
-    Buffer.alloc(size),
-    0,
-    size,
-    at,
-  );
-  return buffer.subarray(0, bytesRead);
-}
-
-async function startsAlike(
-  { from, to }: { from: string; to: string },
-  length: number,
-): Promise<boolean> {
-  await using one = await open(from);
-  await using other = await open(to);
-  for (let at = 0; at < length; at += COMPARED_BYTES) {
-    const size = Math.min(COMPARED_BYTES, length - at);
-    const mine = await pieceOf(one, { at, size });
-    if (!mine.equals(await pieceOf(other, { at, size }))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-async function setAside(place: ConversationPlace): Promise<void> {
-  const suffix = asideSuffix();
-  const beside = besideOf(place);
-  await rename(place.file, `${place.file}${suffix}`);
-  if (await exists(beside)) {
-    await rename(beside, `${beside}${suffix}`);
-  }
-}
-
-async function filesUnder(root: string): Promise<SourceFile[]> {
-  let entries;
-  try {
-    entries = await readdir(root, { recursive: true, withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const files: SourceFile[] = [];
-  for (const entry of entries.filter((one) => one.isFile())) {
-    const path = join(entry.parentPath, entry.name);
-    const found = await regularFile(path);
-    if (found !== null) {
-      files.push({
-        path,
-        relativePath: relative(root, path),
-        size: found.size,
-      });
-    }
-  }
-  return files;
-}
-
-async function gzipTo(from: string, to: string): Promise<number> {
-  await mkdir(dirname(to), { recursive: true });
-  await pipeline(
-    createReadStream(from),
-    createGzip(),
-    createWriteStream(to, { mode: FILE_MODE }),
-  );
-  return (await stat(to)).size;
-}
-
-async function gunzipTo(from: string, to: string): Promise<void> {
-  await mkdir(dirname(to), { recursive: true });
-  const temporary = `${to}.${randomUUID()}.tmp`;
-  try {
-    await pipeline(
-      createReadStream(from),
-      createGunzip(),
-      createWriteStream(temporary, { mode: FILE_MODE, flags: "wx" }),
-    );
-    const now = new Date();
-    await utimes(temporary, now, now);
-    await link(temporary, to);
-  } finally {
-    await rm(temporary, { force: true });
-  }
 }
 
 function jsonOf(text: string): unknown {
@@ -221,44 +106,37 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
     }
   }
 
-  public async carry(
-    from: ConversationPlace,
-    to: ConversationPlace,
-  ): Promise<void> {
-    const [source, target] = await Promise.all([
-      regularFile(from.file),
-      regularFile(to.file),
-    ]);
-    if (source === null) {
-      return;
+  public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
+    return carryConversation(from, to);
+  }
+
+  public async held(
+    places: ReadonlyMap<string, ConversationPlace>,
+  ): Promise<ReadonlySet<string>> {
+    const found = await inBatches([...places], {
+      size: FILE_READS_AT_ONCE,
+      map: async ([sessionId, place]) =>
+        (await regularFile(place.file)) !== null ||
+        (await this.copyOf(sessionId, place)) !== null
+          ? [sessionId]
+          : [],
+    });
+    return new Set(found.flat());
+  }
+
+  public async lastLines(
+    sessionId: string,
+    { place, maxBytes }: ConversationEndRead,
+  ): Promise<ConversationEnd | null> {
+    const source = await regularFile(place.file);
+    if (source !== null) {
+      return {
+        lines: await lastFileLines(place.file, { maxBytes }),
+        whole: source.size <= maxBytes,
+      };
     }
-    if (target !== null) {
-      const shared = Math.min(source.size, target.size);
-      if (await startsAlike({ from: from.file, to: to.file }, shared)) {
-        if (target.size >= source.size) {
-          return;
-        }
-      } else if (target.mtimeMs >= source.mtimeMs) {
-        return;
-      } else {
-        await setAside(to);
-      }
-    }
-    await mkdir(dirname(to.file), { recursive: true, mode: FOLDER_MODE });
-    if (await exists(besideOf(from))) {
-      await cp(besideOf(from), besideOf(to), {
-        recursive: true,
-        force: true,
-        verbatimSymlinks: true,
-      });
-    }
-    const temporary = `${to.file}.${randomUUID()}.tmp`;
-    try {
-      await copyFile(from.file, temporary);
-      await rename(temporary, to.file);
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    const copy = await this.copyOf(sessionId, place);
+    return copy === null ? null : gunzippedEnd(copy, maxBytes);
   }
 
   public async realPath(path: string): Promise<string | null> {
@@ -267,6 +145,22 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
     } catch {
       return null;
     }
+  }
+
+  private async copyOf(
+    sessionId: string,
+    { conversationId }: ConversationPlace,
+  ): Promise<string | null> {
+    const manifest = await this.manifestOf(sessionId);
+    if (manifest?.conversationId !== conversationId) {
+      return null;
+    }
+    const copy = join(
+      this.folderOf(sessionId),
+      manifest.copy,
+      CONVERSATION_COPY,
+    );
+    return (await regularFile(copy)) === null ? null : copy;
   }
 
   private async putBackNow(

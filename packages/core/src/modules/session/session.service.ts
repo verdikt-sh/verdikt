@@ -62,6 +62,11 @@ import {
 } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
+import {
+  type SessionConversationView,
+  SessionRecordService,
+  type SessionRecordView,
+} from "@repo/core/modules/session/services/session-record/session-record.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
@@ -89,6 +94,7 @@ import {
 export type {
   SessionExit,
   SessionPlace,
+  SessionRecordView,
   SessionState,
   SessionStatus,
   SessionStatusChanges,
@@ -142,6 +148,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly prompts: SessionPromptService,
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
+    private readonly records: SessionRecordService,
     private readonly views: SessionViewService,
     private readonly agents: SessionAgentService,
     private readonly environments: SessionEnvironmentService,
@@ -390,6 +397,16 @@ export class SessionService implements OnApplicationBootstrap {
 
   public lastScreen(sessionId: string): Promise<string | null> {
     return this.screens.last(sessionId);
+  }
+
+  public recordsOf(taskId: string): Promise<SessionRecordView[]> {
+    return this.records.ofTask(taskId);
+  }
+
+  public conversationOf(
+    sessionId: string,
+  ): Promise<SessionConversationView | null> {
+    return this.records.conversationOf(sessionId);
   }
 
   public forgetScreens(taskId: string): Promise<void> {

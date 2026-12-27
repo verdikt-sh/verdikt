@@ -16,13 +16,14 @@ type ArchivedFilterProps = { show: Filter; onShow: (show: Filter) => void };
 
 export function ArchivedFilter({ show, onShow }: ArchivedFilterProps) {
   return (
-    <div className="flex shrink-0 px-4 pt-3">
+    <div className="-mb-0.5 flex shrink-0 overflow-x-auto px-4 pt-3 pb-0.5">
       <SegmentedControl size="label" aria-label="Show">
         {FILTERS.map((each) => (
           <SegmentedControlItem
             key={each.show}
             type="button"
             size="label"
+            className="shrink-0 whitespace-nowrap"
             aria-current={each.show === show ? "page" : undefined}
             onClick={() => {
               onShow(each.show);

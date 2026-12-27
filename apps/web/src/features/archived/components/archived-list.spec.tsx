@@ -1,4 +1,9 @@
 import type { ArchivedList as Archived } from "@repo/sdk";
+import {
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -36,12 +41,18 @@ const ARCHIVED: Archived = {
 
 function show(restore: RowRestore) {
   render(
-    <TooltipProvider>
-      <ArchivedList
-        rows={archivedRows(ARCHIVED, { query: "", show: "all" })}
-        restore={restore}
-      />
-    </TooltipProvider>,
+    <RouterContextProvider
+      router={createRouter({ routeTree: createRootRoute() })}
+    >
+      <TooltipProvider>
+        <ArchivedList
+          rows={archivedRows(ARCHIVED, { query: "", show: "all" })}
+          restore={restore}
+          openAt={0}
+          onScrolled={() => undefined}
+        />
+      </TooltipProvider>
+    </RouterContextProvider>,
   );
 }
 
@@ -69,6 +80,26 @@ it("lists the tasks then the sessions, each under a labelled heading with its co
     "Sessions 1",
     expect.stringContaining("Benchmark against staging"),
   ]);
+});
+
+it("opens each row where it is, and keeps Restore out of the link", () => {
+  show({ blockReason: null, underWay: [], onRestore: () => undefined });
+
+  const task = screen.getByRole("link", { name: /Rate card export/ });
+  const session = screen.getByRole("link", {
+    name: /Benchmark against staging/,
+  });
+  expect(task).toHaveAttribute(
+    "href",
+    "/archived/tasks/0190a4c0-0000-7000-8000-000000000001",
+  );
+  expect(session).toHaveAttribute(
+    "href",
+    "/archived/sessions/0190a4c0-0000-7000-8000-000000000011",
+  );
+  for (const link of [task, session]) {
+    expect(within(link).queryByRole("button")).not.toBeInTheDocument();
+  }
 });
 
 it("restores the row whose Restore is clicked", () => {

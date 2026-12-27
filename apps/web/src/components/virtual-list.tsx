@@ -27,6 +27,7 @@ type VirtualListProps<Row> = React.ComponentPropsWithoutRef<"div"> & {
   measured?: boolean;
   gap?: number;
   overscan?: number;
+  openAt?: number;
 };
 
 export type VirtualWindow = {
@@ -175,6 +176,7 @@ export function VirtualList<Row>({
   measured = false,
   gap = 0,
   overscan = OVERSCAN,
+  openAt = 0,
   ...container
 }: VirtualListProps<Row>) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -212,6 +214,7 @@ export function VirtualList<Row>({
     measureElement: heightWithFraction,
     gap,
     overscan,
+    initialOffset: openAt,
     rangeExtractor: (range) => {
       const indexes = new Set(defaultRangeExtractor(range));
       if (keepMounted.length > 0) {

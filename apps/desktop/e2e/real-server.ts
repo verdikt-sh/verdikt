@@ -307,6 +307,17 @@ export class RealServer {
     };
   }
 
+  public async holdDocuments(): Promise<() => Promise<void>> {
+    const client = new Client({ connectionString: this.databaseUrl });
+    await client.connect();
+    await client.query("begin");
+    await client.query("lock table document in access exclusive mode");
+    return async () => {
+      await client.query("commit");
+      await client.end();
+    };
+  }
+
   public async keepDocuments(settings: {
     keptKinds: string[];
     maxBytes: number;
