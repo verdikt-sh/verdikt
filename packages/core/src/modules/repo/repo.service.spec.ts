@@ -140,6 +140,17 @@ describe("RepoService", () => {
     await expect(repos.matching(wanted)).resolves.not.toBeNull();
   });
 
+  it("gives the connected repos by remote, the first of two clones for theirs, and leaves out one with no remote", async () => {
+    const originUrl = "git@example.com:northwind/platform.git";
+    const first = await bed.addRepo({ root: "/code/platform", originUrl });
+    await bed.addRepo({ root: "/code/second", originUrl });
+    await bed.addRepo({ root: "/code/notes" });
+
+    expect(await bed.module.get(RepoService).idsByRemote()).toEqual(
+      new Map([["example.com/northwind/platform", first.id]]),
+    );
+  });
+
   describe("freshStart", () => {
     const ROOT = "/code/platform";
     const PUSHED = "c".repeat(40);

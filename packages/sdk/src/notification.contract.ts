@@ -36,11 +36,24 @@ export const storageNotificationTargetSchema = z.strictObject({
   orgId: z.uuid(),
 });
 
+export const automationNotificationTargetSchema = z.strictObject({
+  kind: z.literal("automation"),
+  automationId: z.uuid(),
+});
+
+export const heldRunNotificationTargetSchema = z.strictObject({
+  kind: z.literal("held-run"),
+  automationId: z.uuid(),
+  occurrenceId: z.uuid(),
+});
+
 export const notificationTargetSchema = z.discriminatedUnion("kind", [
   sessionNotificationTargetSchema,
   threadNotificationTargetSchema,
   stepNotificationTargetSchema,
   storageNotificationTargetSchema,
+  automationNotificationTargetSchema,
+  heldRunNotificationTargetSchema,
 ]);
 
 export const notificationSchema = z.strictObject({
@@ -62,6 +75,10 @@ export const notificationScopeSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("run"), runId: z.string().min(1) }),
   z.strictObject({ kind: z.literal("task"), taskId: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal("automation"),
+    automationId: z.string().min(1),
+  }),
 ]);
 
 export const notificationPermissionSchema = z.enum([
@@ -94,6 +111,12 @@ export type StepNotificationTarget = z.infer<
 >;
 export type StorageNotificationTarget = z.infer<
   typeof storageNotificationTargetSchema
+>;
+export type AutomationNotificationTarget = z.infer<
+  typeof automationNotificationTargetSchema
+>;
+export type HeldRunNotificationTarget = z.infer<
+  typeof heldRunNotificationTargetSchema
 >;
 export type NotificationTarget = z.infer<typeof notificationTargetSchema>;
 export type Notification = z.infer<typeof notificationSchema>;

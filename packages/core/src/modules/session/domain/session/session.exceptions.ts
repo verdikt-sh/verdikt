@@ -13,6 +13,14 @@ export class SessionConversationNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_CONVERSATION_NOT_FOUND;
 }
 
+export class SessionConversationOutdatedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_CONVERSATION_OUTDATED;
+}
+
+export class SessionConversationUnreachableException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_CONVERSATION_UNREACHABLE;
+}
+
 export class SessionLockNotReadyException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_LOCK_NOT_READY;
 }

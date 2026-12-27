@@ -6,9 +6,12 @@ import { refused } from "@repo/core/modules/server/adapters/server-api/fake-serv
 import { memberIdOf } from "@repo/core/modules/server/adapters/server-api/fake-server-api.schema";
 import type { Granted } from "@repo/core/modules/server/adapters/server-api/fake-server-api.types";
 import type {
+  ConversationChunkContent,
   ConversationChunkUpload,
   PutConversationChunkRefusal,
+  ReadConversationChunkRefusal,
   ServerAnswer,
+  ServerConversationCopy,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   CONVERSATION_CHUNK_LARGEST_BYTES,
@@ -21,6 +24,7 @@ interface ShelvedConversationChunk {
   start: number;
   hash: string;
   raw: Uint8Array;
+  gzip: Uint8Array;
 }
 
 interface ShelvedCopy {
@@ -32,6 +36,8 @@ interface ShelvedCopy {
   chunks: ShelvedConversationChunk[];
   rawBytes: number;
   storedBytes: number;
+  prunedChunks: number;
+  updatedAt: Date;
 }
 
 const STORED = { ok: true, value: null } as const;
@@ -79,6 +85,8 @@ export class FakeConversationShelf {
       chunks: [],
       rawBytes: 0,
       storedBytes: 0,
+      prunedChunks: 0,
+      updatedAt: new Date(),
     };
     if (
       copy.orgId !== orgId ||
@@ -113,7 +121,9 @@ export class FakeConversationShelf {
       start: chunk.start,
       hash: chunk.hash,
       raw,
+      gzip: chunk.gzip,
     });
+    copy.updatedAt = new Date();
     copy.rawBytes += raw.length;
     copy.storedBytes += chunk.gzip.length;
     this.copies.set(chunk.copyId, copy);
@@ -131,6 +141,55 @@ export class FakeConversationShelf {
         this.copies.delete(copyId);
       }
     }
+  }
+
+  public ownOf(
+    member: Granted,
+    sessionIds: readonly string[],
+  ): ServerConversationCopy[] {
+    return [...this.copies.entries()]
+      .filter(
+        ([, copy]) =>
+          this.isOf(member, copy) && sessionIds.includes(copy.sessionId),
+      )
+      .toSorted(([one], [other]) => (one < other ? 1 : -1))
+      .map(([id, copy]) => ({
+        id,
+        conversationId: copy.conversationId,
+        sessionId: copy.sessionId,
+        chunks: copy.chunks.length,
+        bytes: copy.rawBytes,
+        complete: copy.prunedChunks === 0,
+        updatedAt: copy.updatedAt.toISOString(),
+      }));
+  }
+
+  public read(
+    member: Granted,
+    { copyId, seq }: { copyId: string; seq: number },
+  ): ServerAnswer<ConversationChunkContent, ReadConversationChunkRefusal> {
+    const copy = this.copies.get(copyId) ?? null;
+    const chunk = copy?.chunks[seq] ?? null;
+    if (copy === null || chunk === null || !this.isOf(member, copy)) {
+      return refused("copy-gone");
+    }
+    return seq < copy.prunedChunks
+      ? refused("chunk-gone")
+      : { ok: true, value: { hash: chunk.hash, gzip: chunk.gzip } };
+  }
+
+  public prune(copyId: string, chunks: number): void {
+    const copy = this.copies.get(copyId);
+    if (copy !== undefined) {
+      copy.prunedChunks = chunks;
+    }
+  }
+
+  private isOf({ script, account }: Granted, copy: ShelvedCopy): boolean {
+    return (
+      copy.orgId === script.organisationId &&
+      copy.owner === memberIdOf(account.email)
+    );
   }
 
   public copiesOf(taskId: string): Uint8Array[] {

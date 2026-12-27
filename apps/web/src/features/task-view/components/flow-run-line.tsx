@@ -23,9 +23,11 @@ import {
 } from "~/components/ui/tooltip";
 import { RunSegments } from "~/features/task-view/components/run-segments";
 import { StepRunList } from "~/features/task-view/components/step-run-list";
+import { useStepsOpen } from "~/features/task-view/hooks/use-steps-open";
 import { useCloseWithin } from "~/hooks/use-close";
 import { useResumeFlow } from "~/hooks/use-resume-flow";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useTaskAutomation } from "~/hooks/use-task-automation";
 import { formatAge } from "~/lib/age";
 import { cn } from "~/lib/cn";
 import { sourceNameOf } from "~/lib/flow-launch-from";
@@ -298,7 +300,9 @@ export function FlowRunLine({
   onGraphAsked,
 }: FlowRunLineProps) {
   const run = useShownRun(listed);
-  const [expanded, setExpanded] = useState(false);
+  const startedBy = useTaskAutomation(taskId);
+  const opening = useStepsOpen(taskId, startedBy !== null && !run.numbered);
+  const expanded = opening.open;
   const [picked, setPicked] = useState<string | null>(null);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const listId = useId();
@@ -308,7 +312,7 @@ export function FlowRunLine({
   if (askSeen !== askKey) {
     setAskSeen(askKey);
     if (graphAsk !== null) {
-      setExpanded(true);
+      opening.see();
       setPicked(graphAsk.step);
       flowView.see("graph", true);
     }
@@ -331,7 +335,7 @@ export function FlowRunLine({
   };
   useShortcut("toggle-flow-graph", () => {
     const open = expanded && flowView.view === "graph";
-    setExpanded(true);
+    opening.turn(true);
     flowView.show(open ? "list" : "graph", !open);
   });
   useCloseWithin(
@@ -361,11 +365,11 @@ export function FlowRunLine({
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => {
-            setExpanded(!expanded);
+            opening.turn(!expanded);
           }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowRight") setExpanded(true);
-            if (event.key === "ArrowLeft") setExpanded(false);
+            if (event.key === "ArrowRight") opening.turn(true);
+            if (event.key === "ArrowLeft") opening.turn(false);
           }}
           className="group/run h-full min-w-0 flex-1 overflow-hidden"
         >

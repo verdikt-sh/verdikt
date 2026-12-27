@@ -78,10 +78,14 @@ import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-work
 import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-returned-task";
 import * as createAgentAccount from "@repo/db/sqlite/migrations/0079-create-agent-account";
-import * as createToolCall from "@repo/db/sqlite/migrations/0080-create-tool-call";
-import * as nameToolCaller from "@repo/db/sqlite/migrations/0081-name-tool-caller";
-import * as createLeftOutTool from "@repo/db/sqlite/migrations/0082-create-left-out-tool";
-import * as placeToolCall from "@repo/db/sqlite/migrations/0083-place-tool-call";
+import * as createAutomation from "@repo/db/sqlite/migrations/0080-create-automation";
+import * as addAutomationOccurrenceArchivedAt from "@repo/db/sqlite/migrations/0081-add-automation-occurrence-archived-at";
+import * as createAutomationOutbox from "@repo/db/sqlite/migrations/0082-create-automation-outbox";
+import * as queueAutomations from "@repo/db/sqlite/migrations/0083-queue-automations";
+import * as createToolCall from "@repo/db/sqlite/migrations/0084-create-tool-call";
+import * as nameToolCaller from "@repo/db/sqlite/migrations/0085-name-tool-caller";
+import * as createLeftOutTool from "@repo/db/sqlite/migrations/0086-create-left-out-tool";
+import * as placeToolCall from "@repo/db/sqlite/migrations/0087-place-tool-call";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -167,8 +171,13 @@ export const sqliteMigrations: Migrations = {
   "0077-create-run-code": createRunCode,
   "0078-create-returned-task": createReturnedTask,
   "0079-create-agent-account": createAgentAccount,
-  "0080-create-tool-call": createToolCall,
-  "0081-name-tool-caller": nameToolCaller,
-  "0082-create-left-out-tool": createLeftOutTool,
-  "0083-place-tool-call": placeToolCall,
+  "0080-create-automation": createAutomation,
+  "0081-add-automation-occurrence-archived-at":
+    addAutomationOccurrenceArchivedAt,
+  "0082-create-automation-outbox": createAutomationOutbox,
+  "0083-queue-automations": queueAutomations,
+  "0084-create-tool-call": createToolCall,
+  "0085-name-tool-caller": nameToolCaller,
+  "0086-create-left-out-tool": createLeftOutTool,
+  "0087-place-tool-call": placeToolCall,
 };

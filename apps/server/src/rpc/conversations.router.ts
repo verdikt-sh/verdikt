@@ -5,8 +5,12 @@ import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import {
   toAppendConversationChunkCommand,
+  toChunkContent,
   toChunkStored,
+  toConversationCopies,
   toDeleteConversationCopiesCommand,
+  toListOwnConversationCopiesQuery,
+  toReadOwnConversationChunkQuery,
 } from "~/rpc/mappers/conversations.mapper";
 import type { ServerContext } from "~/rpc/server.context";
 
@@ -33,4 +37,22 @@ export const conversationsRouter = {
       );
       return {};
     }),
+  listCopies: os.listCopies
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toConversationCopies(
+        await context.queryBus.execute(
+          toListOwnConversationCopiesQuery(input, context.viewer),
+        ),
+      ),
+    ),
+  readChunk: os.readChunk
+    .use(signedInMiddleware)
+    .handler(async ({ context, input }) =>
+      toChunkContent(
+        await context.queryBus.execute(
+          toReadOwnConversationChunkQuery(input, context.viewer),
+        ),
+      ),
+    ),
 };

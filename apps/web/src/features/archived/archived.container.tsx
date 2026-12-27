@@ -1,8 +1,12 @@
-import type { ArchivedList as Archived } from "@repo/sdk";
+import type { ArchivedAutomations, ArchivedList as Archived } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useDeferredValue, useEffect } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 
+import {
+  useArchivedAutomations,
+  useConversationsHere,
+} from "~/api/archive.queries";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
@@ -22,6 +26,17 @@ import {
 } from "~/features/archived/lib/archived-rows";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
 import { useRestoreFlowConversation } from "~/hooks/use-restore-flow-conversation";
+import {
+  type ArchivedFolds,
+  withFold,
+  withNothingClosed,
+} from "~/lib/archived-folds";
+import {
+  keptArchivedFolds,
+  keptArchivedOffset,
+  rememberArchivedFolds,
+  rememberArchivedPlace,
+} from "~/lib/archived-place";
 import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -29,15 +44,22 @@ import { formatCount } from "~/lib/number-format";
 
 function ArchivedBody({
   archived,
+  automations,
+  folds,
+  onFold,
   query,
   show,
   onShow,
 }: {
   archived: Archived;
+  automations: ArchivedAutomations;
+  folds: ArchivedFolds;
+  onFold: (automationId: string, folded: boolean) => void;
   query: string;
   show: Filter;
   onShow: (show: Filter) => void;
 }) {
+  const here = useConversationsHere();
   const restore = useRestore();
   const restoreConversation = useRestoreFlowConversation();
   const rowRestore: RowRestore = {
@@ -60,28 +82,53 @@ function ArchivedBody({
         ),
       );
     },
+    onRestoreRun: ({ id, title }) => {
+      restore({ kind: "task", taskId: id, title });
+    },
   };
-  const rows = archivedRows(archived, { query, show });
+  const rows = archivedRows(archived, { query, show, automations, folds });
+  const searched = automations.search === query.trim();
+  const [openAt] = useState(() => keptArchivedOffset({ aq: query, show }));
   return (
     <>
-      {archivedCount(archived) > 0 && (
+      {archivedCount(archived, automations) > 0 && (
         <ArchivedFilter show={show} onShow={onShow} />
       )}
       {rows.length === 0 ? (
-        <ArchivedEmpty query={query} filtered={show !== "all"} />
+        searched && <ArchivedEmpty query={query} filtered={show !== "all"} />
       ) : (
-        <ArchivedList rows={rows} restore={rowRestore} />
+        <ArchivedList
+          rows={rows}
+          here={here}
+          restore={rowRestore}
+          openAt={openAt}
+          onFold={onFold}
+          onScrolled={(offset) => {
+            rememberArchivedPlace({ search: { aq: query, show }, offset });
+          }}
+        />
       )}
     </>
   );
 }
 
 export function ArchivedContainer() {
-  const { aq: query, show } = useSearch({ from: "/_app/archived" });
+  const { aq: query, show } = useSearch({ from: "/_app/archived/" });
   const deferredQuery = useDeferredValue(query);
   const navigate = useNavigate();
   const archived = useQuery(archivedQuery());
-  const data = archived.data ?? null;
+  const { automations, failed } = useArchivedAutomations(deferredQuery.trim());
+  const data = automations === null ? null : (archived.data ?? null);
+  const [folds, setFolds] = useState(keptArchivedFolds);
+
+  useEffect(() => {
+    rememberArchivedFolds(folds);
+  }, [folds]);
+
+  useEffect(() => {
+    const search = { aq: query, show };
+    rememberArchivedPlace({ search, offset: keptArchivedOffset(search) });
+  }, [query, show]);
 
   useEffect(() => (data === null ? undefined : prepareWhenIdle(data)), [data]);
 
@@ -92,9 +139,9 @@ export function ArchivedContainer() {
     >
       <HeaderPortal slot="title">
         <HeaderTitle tone="current">Archived</HeaderTitle>
-        {data !== null && (
+        {data !== null && automations !== null && (
           <span className="text-count-muted tabular-nums">
-            {formatCount(archivedCount(data))}
+            {formatCount(archivedCount(data, automations))}
           </span>
         )}
       </HeaderPortal>
@@ -102,6 +149,7 @@ export function ArchivedContainer() {
         <ArchivedSearch
           query={query}
           onChange={(aq) => {
+            setFolds(withNothingClosed);
             void navigate({
               to: "/archived",
               search: (search) => ({ ...search, aq }),
@@ -110,12 +158,28 @@ export function ArchivedContainer() {
           }}
         />
       </HeaderPortal>
-      {data !== null ? (
+      {data !== null && automations !== null ? (
         <ArchivedBody
           archived={data}
           query={deferredQuery}
           show={show}
+          automations={automations}
+          folds={folds}
+          onFold={(automationId, folded) => {
+            setFolds((known) =>
+              withFold(known, {
+                automationId,
+                folded,
+                shown: {
+                  automations: automations.automations,
+                  search: automations.search,
+                  alone: show === "automations",
+                },
+              }),
+            );
+          }}
           onShow={(next) => {
+            setFolds(withNothingClosed);
             void navigate({
               to: "/archived",
               search: (search) => ({ ...search, show: next }),
@@ -123,7 +187,7 @@ export function ArchivedContainer() {
             });
           }}
         />
-      ) : archived.isError ? (
+      ) : archived.isError || failed ? (
         <div className="px-4 py-3">
           <ErrorLine
             id="archived-error"

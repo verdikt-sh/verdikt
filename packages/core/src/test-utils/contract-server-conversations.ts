@@ -6,7 +6,10 @@ import {
   type StubContext,
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
-import { conversationsContract } from "@repo/server-contract/conversations.contract";
+import {
+  CONVERSATION_CHUNK_CONTENT_TYPE,
+  conversationsContract,
+} from "@repo/server-contract/conversations.contract";
 
 export function conversationsRouterOf(
   api: ServerApiPort,
@@ -38,6 +41,45 @@ export function conversationsRouterOf(
     deleteCopies: os.deleteCopies.handler(async ({ context, input }) => {
       valueOf(await api.deleteConversationCopies(keyOf(context), input.taskId));
       return {};
+    }),
+    listCopies: os.listCopies.handler(async ({ context, input }) => {
+      const { copies, nextCursor } = valueOf(
+        await api.conversationCopies.list(keyOf(context), {
+          sessionIds: input.sessions,
+          cursor: input.cursor ?? null,
+        }),
+      );
+      return {
+        nextCursor,
+        copies: copies.map(({ conversationId, sessionId, ...copy }) => ({
+          ...copy,
+          conversation: conversationId,
+          session: sessionId,
+        })),
+      };
+    }),
+    readChunk: os.readChunk.handler(async ({ context, input, errors }) => {
+      const { hash, gzip } = refusedOr(
+        await api.conversationCopies.readChunk(keyOf(context), {
+          copyId: input.copy,
+          seq: input.seq,
+        }),
+        {
+          "copy-gone": errors["CONVERSATIONS.NOT_FOUND"],
+          "chunk-gone": errors["CONVERSATIONS.CHUNK_GONE"],
+        },
+      );
+      return {
+        headers: {
+          "x-content-type-options": "nosniff" as const,
+          "cache-control": "no-store" as const,
+          "content-disposition": "attachment",
+          "x-verdikt-chunk-hash": hash,
+        },
+        body: new File([Buffer.from(gzip)], "chunk.gz", {
+          type: CONVERSATION_CHUNK_CONTENT_TYPE,
+        }),
+      };
     }),
   };
 }

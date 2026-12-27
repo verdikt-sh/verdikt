@@ -1,0 +1,177 @@
+import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import type {
+  AutomationCopy,
+  AutomationDraft,
+} from "@repo/core/modules/automation/domain/automation/automation.types";
+import { describe, expect, it } from "vitest";
+
+const AT = new Date("2026-12-25T07:00:00.000Z");
+const LATER = new Date("2026-12-25T09:00:00.000Z");
+const DRAFT: AutomationDraft = {
+  name: " Client report ",
+  flow: { level: "project", name: "report" },
+  repo: { id: "repo", name: "platform", remote: null },
+  launchText: null,
+  inputs: { values: { client: "acme" }, secrets: [] },
+  cron: " 0  8 * * * ",
+};
+
+function automation(): AutomationAggregate {
+  return AutomationAggregate.create({
+    id: "automation",
+    owner: { orgId: "org", owner: "me" },
+    draft: DRAFT,
+    at: AT,
+  });
+}
+
+function copyOf(changes: Partial<AutomationCopy> = {}): AutomationCopy {
+  const { createdAt, updatedAt, name, flow, repo, launchText, inputs, cron } =
+    automation();
+  return {
+    id: "automation",
+    orgId: "org",
+    owner: "me",
+    createdAt,
+    updatedAt,
+    deletedAt: null,
+    name,
+    flow,
+    repo: { name: repo.name, remote: repo.remote },
+    launchText,
+    inputs,
+    cron,
+    enabled: true,
+    deviceId: null,
+    takeOvers: 0,
+    ...changes,
+  };
+}
+
+describe("AutomationAggregate", () => {
+  it("starts on, with a tidy name and schedule, and nothing of the past to run", () => {
+    expect(automation()).toMatchObject({
+      name: "Client report",
+      cron: "0 8 * * *",
+      enabled: true,
+      checkedUntil: AT,
+      pause: null,
+    });
+  });
+
+  it("forgets the times before a new schedule, and keeps them for any other change", () => {
+    const changed = automation();
+    changed.change({ ...DRAFT, name: "Weekly" }, LATER);
+    expect(changed.checkedUntil).toEqual(AT);
+
+    changed.change({ ...DRAFT, cron: "0 9 * * *" }, LATER);
+    expect(changed.checkedUntil).toEqual(LATER);
+  });
+
+  it("forgets the times it was off for once turned on again", () => {
+    const turned = automation();
+    expect(turned.turn(true, LATER)).toBe(false);
+    turned.turn(false, AT);
+    turned.turn(true, LATER);
+
+    expect(turned.checkedUntil).toEqual(LATER);
+  });
+
+  it("tells whether a pause changed anything, and drops it once the user changes the automation", () => {
+    const paused = automation();
+    const pause = {
+      reason: "repo-missing",
+      inputs: [],
+      problem: null,
+    } as const;
+    expect(paused.paused(pause, AT)).toBe(true);
+    expect(paused.paused({ ...pause }, AT)).toBe(false);
+    expect(paused.updatedAt).toEqual(AT);
+
+    paused.change(DRAFT, LATER);
+    expect(paused.pause).toBeNull();
+  });
+
+  it("forgets the times it was paused for, however the pause ends", () => {
+    const pause = {
+      reason: "repo-missing",
+      inputs: [],
+      problem: null,
+    } as const;
+    const rechecked = automation();
+    rechecked.paused(pause, AT);
+    expect(rechecked.checkedUntil).toEqual(AT);
+    rechecked.paused(null, LATER);
+    expect(rechecked.checkedUntil).toEqual(LATER);
+
+    const changed = automation();
+    changed.paused(pause, AT);
+    changed.change(DRAFT, LATER);
+    expect(changed.checkedUntil).toEqual(LATER);
+  });
+
+  it("keeps the name alone of an answer that is now secret", () => {
+    const hidden = automation();
+    hidden.hidden(["client"], LATER);
+
+    expect(hidden.inputs).toEqual({ values: {}, secrets: ["client"] });
+    expect(hidden.updatedAt).toEqual(LATER);
+  });
+
+  it("takes over an automation another installation runs, on and with nothing of the past to run", () => {
+    const elsewhere = AutomationAggregate.receive(
+      copyOf({ deviceId: "laptop" }),
+      { repoId: "repo", at: AT },
+    );
+    expect(elsewhere.runsHere).toBe(false);
+    expect(elsewhere.turn(false, LATER)).toBe(false);
+
+    expect(elsewhere.turn(true, LATER)).toBe(true);
+    expect(elsewhere).toMatchObject({
+      runsHere: true,
+      takeOvers: 1,
+      enabled: true,
+      checkedUntil: LATER,
+      updatedAt: LATER,
+    });
+  });
+
+  it("stops running here once a copy says another installation runs it, and forgets why it was paused", () => {
+    const mine = automation();
+    mine.paused({ reason: "repo-missing", inputs: [], problem: null }, AT);
+    const copy = copyOf({ deviceId: "desktop", updatedAt: LATER });
+    expect(mine.isSameAs(copy)).toBe(false);
+
+    mine.received(copy, { repoId: "repo", at: LATER });
+
+    expect(mine).toMatchObject({ runsHere: false, pause: null });
+    expect(mine.isSameAs(copy)).toBe(true);
+  });
+
+  it("keeps the times it already checked when a copy changes something else than its schedule", () => {
+    const mine = automation();
+    mine.received(copyOf({ name: "Weekly" }), { repoId: "repo", at: LATER });
+    expect(mine).toMatchObject({ name: "Weekly", checkedUntil: AT });
+
+    mine.received(copyOf({ cron: "0 9 * * *" }), { repoId: "repo", at: LATER });
+    expect(mine.checkedUntil).toEqual(LATER);
+  });
+
+  it("leaves its organisation as it runs here, and off when it ran elsewhere", () => {
+    const personal = { orgId: "personal", owner: "device" };
+    const mine = automation();
+    mine.leave(personal, LATER);
+    expect(mine).toMatchObject({ ...personal, enabled: true });
+
+    const elsewhere = AutomationAggregate.receive(
+      copyOf({ deviceId: "laptop" }),
+      { repoId: null, at: AT },
+    );
+    elsewhere.leave(personal, LATER);
+    expect(elsewhere).toMatchObject({
+      ...personal,
+      runsHere: true,
+      enabled: false,
+    });
+  });
+});

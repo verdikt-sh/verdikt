@@ -1,17 +1,27 @@
 import { createHash, randomUUIDv7 } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join as joinPath } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
-import { SERVER_API_PREFIX } from "@repo/server-contract/index";
-import { CONVERSATION_DELETION_FEATURE } from "@repo/server-contract/protocol";
+import {
+  CONVERSATION_DELETION_FEATURE,
+  CONVERSATION_READING_FEATURE,
+} from "@repo/server-contract/protocol";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { ConversationsTables } from "~/conversations/database/conversations.tables";
 
@@ -95,6 +105,47 @@ function chunksOf(file: Uint8Array): Chunk[] {
   return chunks;
 }
 
+async function sent(
+  client: ServerClient,
+  { file, ...names }: Partial<Copy> & { file: Uint8Array },
+): Promise<Copy> {
+  const copy = { ...newCopy(), ...names };
+  for (const chunk of chunksOf(file)) {
+    await send(client, { ...copy, ...chunk });
+  }
+  return copy;
+}
+
+async function readBack(
+  client: ServerClient,
+  { copy, chunks }: { copy: string; chunks: number },
+): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  for (let seq = 0; seq < chunks; seq += 1) {
+    const { headers, body } = await client.conversations.readChunk({
+      copy,
+      seq,
+    });
+    const raw = gunzipSync(Buffer.from(await body.arrayBuffer()));
+    expect(sha256(raw)).toBe(headers["x-verdikt-chunk-hash"]);
+    parts.push(raw);
+  }
+  return Buffer.concat(parts);
+}
+
+async function refusalOf(
+  client: ServerClient,
+  copyId: string,
+): Promise<string> {
+  const error: unknown = await client.conversations
+    .readChunk({ copy: copyId, seq: 0 })
+    .then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+  return JSON.stringify(error);
+}
+
 async function namesIn(folder: string): Promise<string[]> {
   try {
     return await readdir(folder);
@@ -125,7 +176,7 @@ async function blobsOf(copyId: string): Promise<string[]> {
     );
 }
 
-describe("a conversation copied to the server chunk by chunk, read by no one", () => {
+describe("a conversation copied to the server chunk by chunk, read by its author alone", () => {
   let container: StartedPostgreSqlContainer;
   let db: Kysely<ConversationsTables>;
   let app: NestExpressApplication;
@@ -323,27 +374,206 @@ describe("a conversation copied to the server chunk by chunk, read by no one", (
     });
   });
 
-  it("offers no way to read a conversation back", async () => {
-    const copy = newCopy();
-    await send(owner, {
-      ...copy,
-      seq: 0,
-      start: 0,
-      bytes: conversationOf(500),
+  describe("read back by the member who sent it", () => {
+    let altered: string[] = [];
+
+    afterEach(async () => {
+      for (const id of altered) {
+        await db.deleteFrom("conversation_copy").where("id", "=", id).execute();
+      }
+      altered = [];
     });
 
-    for (const path of [
-      "/conversations/chunks",
-      `/conversations/chunks?copy=${copy.copy}`,
-      "/conversations",
-      `/conversations/${copy.copy}`,
-      `/conversations/${copy.copy}/chunks/0`,
-    ]) {
-      const response = await fetch(`${baseUrl}${SERVER_API_PREFIX}${path}`, {
-        headers: { authorization: `Bearer ${ownerToken}` },
-      });
-      expect([path, response.status]).toEqual([path, 404]);
+    async function alter(
+      { copy }: Copy,
+      values: Partial<{
+        org_id: string;
+        pruned_chunks: number;
+        deletion_asked_at: Date;
+      }>,
+    ): Promise<void> {
+      altered.push(copy);
+      await db
+        .updateTable("conversation_copy")
+        .set(values)
+        .where("id", "=", copy)
+        .execute();
     }
+
+    it("says it offers the reading", async () => {
+      const { features } = await alex.client.compatibility.get();
+
+      expect(features).toContain(CONVERSATION_READING_FEATURE);
+    });
+
+    it("lists the copy with what the server holds of it, then gives the same bytes chunk by chunk", async () => {
+      const file = conversationOf(2 * MIB + 777);
+      const copy = await sent(alex.client, { file });
+
+      const { copies, nextCursor } = await alex.client.conversations.listCopies(
+        { sessions: [copy.session] },
+      );
+
+      expect(nextCursor).toBeNull();
+      expect(copies).toEqual([
+        {
+          id: copy.copy,
+          conversation: copy.conversation,
+          session: copy.session,
+          chunks: 3,
+          bytes: file.length,
+          complete: true,
+          updatedAt: expect.any(String),
+        },
+      ]);
+      const read = await readBack(alex.client, { copy: copy.copy, chunks: 3 });
+      expect(read.equals(Buffer.from(file))).toBe(true);
+    });
+
+    it("lists a copy still being written as far as it goes, and not the chunk to come", async () => {
+      const file = conversationOf(2000);
+      const copy = newCopy();
+      await send(owner, {
+        ...copy,
+        seq: 0,
+        start: 0,
+        bytes: file.subarray(0, 1200),
+      });
+      const listed = () =>
+        owner.conversations.listCopies({ sessions: [copy.session] });
+
+      await expect(listed()).resolves.toMatchObject({
+        copies: [{ chunks: 1, bytes: 1200, complete: true }],
+      });
+      await expect(
+        owner.conversations.readChunk({ copy: copy.copy, seq: 1 }),
+      ).rejects.toMatchObject({ code: "CONVERSATIONS.NOT_FOUND", status: 404 });
+
+      await send(owner, {
+        ...copy,
+        seq: 1,
+        start: 1200,
+        bytes: file.subarray(1200),
+      });
+      await expect(listed()).resolves.toMatchObject({
+        copies: [{ chunks: 2, bytes: 2000, complete: true }],
+      });
+    });
+
+    it("answers another member, an administrator included, as for a copy that does not exist", async () => {
+      const copy = await sent(alex.client, { file: conversationOf(500) });
+      const sam = await join({
+        baseUrl,
+        owner,
+        email: "sam.martin@example.com",
+      });
+
+      for (const client of [owner, sam.client]) {
+        const unknown = await refusalOf(client, randomUUIDv7());
+        expect(unknown).toContain("CONVERSATIONS.NOT_FOUND");
+        await expect(refusalOf(client, copy.copy)).resolves.toBe(unknown);
+        await expect(
+          client.conversations.listCopies({ sessions: [copy.session] }),
+        ).resolves.toEqual({ copies: [], nextCursor: null });
+      }
+    });
+
+    it("gives nothing of another organization, even to the same member id", async () => {
+      const copy = await sent(alex.client, { file: conversationOf(500) });
+      await alter(copy, { org_id: "another-organization" });
+
+      await expect(
+        alex.client.conversations.listCopies({ sessions: [copy.session] }),
+      ).resolves.toEqual({ copies: [], nextCursor: null });
+      await expect(
+        alex.client.conversations.readChunk({ copy: copy.copy, seq: 0 }),
+      ).rejects.toMatchObject({ code: "CONVERSATIONS.NOT_FOUND" });
+    });
+
+    it("refuses someone signed out", async () => {
+      const copy = await sent(owner, { file: conversationOf(100) });
+      const { conversations } = serverClient(baseUrl);
+      const refusal = { code: "AUTH.UNAUTHORIZED", status: 401 };
+
+      await expect(
+        conversations.listCopies({ sessions: [copy.session] }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        conversations.readChunk({ copy: copy.copy, seq: 0 }),
+      ).rejects.toMatchObject(refusal);
+    });
+
+    it("says a pruned copy is not complete, and which of its chunks are gone", async () => {
+      const copy = await sent(alex.client, { file: conversationOf(MIB + 500) });
+      await db
+        .deleteFrom("conversation_chunk")
+        .where("copy_id", "=", copy.copy)
+        .where("seq", "=", 0)
+        .execute();
+      await alter(copy, { pruned_chunks: 1 });
+
+      await expect(
+        alex.client.conversations.listCopies({ sessions: [copy.session] }),
+      ).resolves.toMatchObject({
+        copies: [{ chunks: 2, bytes: MIB + 500, complete: false }],
+      });
+      await expect(
+        alex.client.conversations.readChunk({ copy: copy.copy, seq: 0 }),
+      ).rejects.toMatchObject({
+        code: "CONVERSATIONS.CHUNK_GONE",
+        status: 410,
+      });
+      await expect(
+        alex.client.conversations.readChunk({ copy: copy.copy, seq: 1 }),
+      ).resolves.toBeDefined();
+    });
+
+    it("says a chunk whose blob is missing is gone", async () => {
+      const copy = await sent(alex.client, { file: conversationOf(500) });
+      const [blob] = await blobsOf(copy.copy);
+      await rm(blob ?? "");
+
+      await expect(
+        alex.client.conversations.readChunk({ copy: copy.copy, seq: 0 }),
+      ).rejects.toMatchObject({ code: "CONVERSATIONS.CHUNK_GONE" });
+    });
+
+    it("neither lists nor gives a copy being deleted", async () => {
+      const copy = await sent(alex.client, { file: conversationOf(500) });
+      await alter(copy, { deletion_asked_at: new Date() });
+
+      await expect(
+        alex.client.conversations.listCopies({ sessions: [copy.session] }),
+      ).resolves.toEqual({ copies: [], nextCursor: null });
+      await expect(
+        alex.client.conversations.readChunk({ copy: copy.copy, seq: 0 }),
+      ).rejects.toMatchObject({ code: "CONVERSATIONS.NOT_FOUND" });
+    });
+
+    it("pages the copies of the sessions asked, the newest first, none twice nor left out", async () => {
+      const session = randomUUIDv7();
+      const other = randomUUIDv7();
+      const file = conversationOf(50);
+      const mine: string[] = [];
+      for (const names of [{ session }, { session: other }, { session }]) {
+        mine.push((await sent(alex.client, { file, ...names })).copy);
+      }
+      await sent(alex.client, { file });
+      const ask = (cursor?: string) =>
+        alex.client.conversations.listCopies({
+          sessions: [session, other],
+          limit: 2,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+
+      const first = await ask();
+      await sent(alex.client, { file, session });
+      const second = await ask(first.nextCursor ?? undefined);
+
+      expect(first.copies.map(({ id }) => id)).toEqual([mine[2], mine[1]]);
+      expect(second.copies.map(({ id }) => id)).toEqual([mine[0]]);
+      expect(second.nextCursor).toBeNull();
+    });
   });
 
   it("hands no part of a conversation to a pull", async () => {

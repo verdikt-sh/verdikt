@@ -13,6 +13,7 @@ interface FakeTimer {
 export class FakeClockAdapter implements ClockPort {
   #current: number;
   #timers = new Set<FakeTimer>();
+  #timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   public constructor(start: Date = FAKE_CLOCK_START) {
     this.#current = start.getTime();
@@ -20,6 +21,14 @@ export class FakeClockAdapter implements ClockPort {
 
   public now(): Date {
     return new Date(this.#current);
+  }
+
+  public timeZone(): string {
+    return this.#timeZone;
+  }
+
+  public moveTo(timeZone: string): void {
+    this.#timeZone = timeZone;
   }
 
   public timer(at: Date, fire: () => void): ClockTimer {

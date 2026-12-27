@@ -307,6 +307,21 @@ export class RealServer {
     };
   }
 
+  public holdDocuments(): Promise<() => Promise<void>> {
+    return this.holdTable("document");
+  }
+
+  public holdConversationChunks(): Promise<() => Promise<void>> {
+    return this.holdTable("conversation_chunk");
+  }
+
+  public async pruneConversations(): Promise<void> {
+    await query(
+      this.databaseUrl,
+      "update conversation_copy set pruned_chunks = chunks",
+    );
+  }
+
   public async keepDocuments(settings: {
     keptKinds: string[];
     maxBytes: number;
@@ -512,6 +527,19 @@ export class RealServer {
       child.once("exit", () => resolve());
     });
     await this.answers(awaitReady ? "/ready" : "/health", child);
+  }
+
+  private async holdTable(
+    table: "conversation_chunk" | "document",
+  ): Promise<() => Promise<void>> {
+    const client = new Client({ connectionString: this.databaseUrl });
+    await client.connect();
+    await client.query("begin");
+    await client.query(`lock table ${table} in access exclusive mode`);
+    return async () => {
+      await client.query("commit");
+      await client.end();
+    };
   }
 
   private async answers(path: string, child: ChildProcess): Promise<void> {

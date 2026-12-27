@@ -13,7 +13,7 @@ type ArchivedSearchProps = {
 
 export function ArchivedSearch({ query, onChange }: ArchivedSearchProps) {
   return (
-    <InputGroup variant="search" className="w-[260px]">
+    <InputGroup variant="search" className="w-36 sm:w-[260px]">
       <Search
         aria-hidden="true"
         className="size-3.5 shrink-0 text-muted-foreground"

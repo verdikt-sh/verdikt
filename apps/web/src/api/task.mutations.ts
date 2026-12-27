@@ -19,11 +19,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { invalidateArchived, takeOutArchivedRun } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
   cancelRestoreReads,
-  invalidateArchived,
   invalidatePresence,
   restoreRunQuery,
   taskListQuery,
@@ -228,6 +228,7 @@ function restoreOptions(
       queryClient.setQueryData(archivedQuery().queryKey, (list) =>
         list === undefined ? list : withoutArchivedTask(list, taskId),
       );
+      await takeOutArchivedRun(queryClient, taskId);
     },
     onSuccess: async ({ task }: RestoredTask) => {
       await cancelRestoreReads(queryClient);

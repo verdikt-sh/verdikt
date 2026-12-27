@@ -1,4 +1,3 @@
-import type { VersionedDocument } from "~/lib/document-versions";
 import type { DocumentView } from "~/lib/document-view";
 
 const GRID_COLUMN_MIN = 260;
@@ -13,11 +12,15 @@ export const LIST_ROW_HEIGHT = LIST_LINE_HEIGHT + LIST_RULE;
 export const GRID_OVERSCAN = 2;
 export const LIST_OVERSCAN = 5;
 
-type PositionedDocument = { document: VersionedDocument; position: number };
-
-export type DocumentLayoutRow = {
+export type DocumentLayoutRow<Shown> = {
   key: string;
-  documents: readonly PositionedDocument[];
+  documents: readonly { document: Shown; position: number }[];
+};
+
+type DocumentLayout<Shown> = {
+  view: DocumentView;
+  columns: number;
+  pathOf: (document: Shown) => string;
 };
 
 export function columnsFor(width: number): number {
@@ -25,18 +28,21 @@ export function columnsFor(width: number): number {
   return Math.min(GRID_MAX_COLUMNS, Math.max(1, fit));
 }
 
-export function toDocumentRows(
-  documents: readonly VersionedDocument[],
-  layout: { view: DocumentView; columns: number },
-): DocumentLayoutRow[] {
+export function toDocumentRows<Shown>(
+  documents: readonly Shown[],
+  layout: DocumentLayout<Shown>,
+): DocumentLayoutRow<Shown>[] {
   const perRow = layout.view === "list" ? 1 : Math.max(1, layout.columns);
-  const rows: DocumentLayoutRow[] = [];
+  const rows: DocumentLayoutRow<Shown>[] = [];
   for (let start = 0; start < documents.length; start += perRow) {
     const inRow = documents
       .slice(start, start + perRow)
       .map((document, index) => ({ document, position: start + index + 1 }));
+    const [first] = inRow;
+    const key =
+      first === undefined ? String(start) : layout.pathOf(first.document);
     rows.push({
-      key: `${layout.view}:${inRow[0]?.document.front.path ?? String(start)}`,
+      key: `${layout.view}:${key}`,
       documents: inRow,
     });
   }

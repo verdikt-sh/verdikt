@@ -20,8 +20,12 @@ import {
   type RunSecrets,
 } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import {
+  type KeptInputs,
+  KeptInputsService,
+} from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
+import {
+  type FoundSecret,
   type ResolvedSecret,
-  type SecretLookup,
   SecretLookupService,
   type SecretRequest,
   type ToolSecretRequest,
@@ -34,20 +38,13 @@ import {
 
 export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
+export type { FoundSecret } from "@repo/core/modules/flow-secret/services/secret-lookup/secret-lookup.service";
 export type { SecretPlace } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export type { RunSecrets } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
+export type { KeptInputs } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
-
-const FOUND_FOR_A_RUN: Record<SecretLookup, boolean> = {
-  device: true,
-  shell: true,
-  "env-file": true,
-  limited: false,
-  missing: false,
-  unreadable: false,
-};
 
 export interface ByteMask {
   reach: number;
@@ -87,12 +84,6 @@ export type SecretSetResult =
   | { state: "no-place" }
   | { state: "unreadable" }
   | { state: "unwritable" };
-
-export interface FoundSecret {
-  name: string;
-  found: SecretLookup;
-  ready: boolean;
-}
 
 export interface SecretEnvironment {
   env: Record<string, string>;
@@ -152,6 +143,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly masks: SecretMaskService,
     private readonly runInputs: FlowRunInputsService,
     private readonly lookups: SecretLookupService,
+    private readonly kept: KeptInputsService,
     private readonly events: EventBus,
   ) {}
 
@@ -175,6 +167,21 @@ export class FlowSecretService implements OnApplicationBootstrap {
 
   public forgetRunInputs(runId: string): Promise<void> {
     return this.runInputs.forget(runId);
+  }
+
+  public keepInputs(
+    holderId: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<boolean> {
+    return this.kept.keep(holderId, values);
+  }
+
+  public keptInputs(holderId: string): Promise<KeptInputs> {
+    return this.kept.of(holderId);
+  }
+
+  public forgetKeptInputs(holderId: string): Promise<void> {
+    return this.kept.forget(holderId);
   }
 
   public maskText(text: string): string {
@@ -318,7 +325,9 @@ export class FlowSecretService implements OnApplicationBootstrap {
   }
 
   public async lookup(request: SecretRequest): Promise<FoundSecret[]> {
-    return this.foundIn(this.lookups.forFlow(await this.read(), request));
+    return this.lookups.foundIn(
+      this.lookups.forFlow(await this.read(), request),
+    );
   }
 
   public async fromShell(names: readonly string[]): Promise<string[]> {
@@ -349,7 +358,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
       await this.read(),
       request,
     );
-    return { secrets: this.foundIn(resolved), envFileUnreadable };
+    return { secrets: this.lookups.foundIn(resolved), envFileUnreadable };
   }
 
   public async environmentForTool(
@@ -367,14 +376,6 @@ export class FlowSecretService implements OnApplicationBootstrap {
         .map(({ name }) => name),
       envFileUnreadable,
     };
-  }
-
-  private foundIn(resolved: readonly ResolvedSecret[]): FoundSecret[] {
-    return resolved.map(({ name, found }) => ({
-      name,
-      found,
-      ready: FOUND_FOR_A_RUN[found],
-    }));
   }
 
   private handedOver(

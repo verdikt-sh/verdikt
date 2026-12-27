@@ -101,6 +101,13 @@ async function putBack(
   }
 }
 
+export async function rowsOfEveryTable(
+  app: INestApplicationContext,
+): Promise<Rows> {
+  const db = wholeDatabaseOf(app);
+  return rowsAtRest(db, await tablesOf(db));
+}
+
 export async function databaseResetOf(
   app: INestApplicationContext,
 ): Promise<Reset> {

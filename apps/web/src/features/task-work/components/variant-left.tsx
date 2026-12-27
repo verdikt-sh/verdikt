@@ -24,7 +24,7 @@ export function VariantLeft({ task, left }: { task: Task; left: LeftVariant }) {
   return (
     <>
       <HeaderPortal slot="title">
-        <WorkTitle taskId={task.id} title={task.title} />
+        <WorkTitle taskId={task.id} title={task.title} last />
       </HeaderPortal>
       <VariantLeftView
         label={label}

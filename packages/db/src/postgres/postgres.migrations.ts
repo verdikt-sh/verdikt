@@ -29,6 +29,7 @@ import * as createFlowStepStart from "@repo/db/postgres/migrations/0027-create-f
 import * as createTaskActivity from "@repo/db/postgres/migrations/0028-create-task-activity";
 import * as nameFlowStepStartAsSkillUse from "@repo/db/postgres/migrations/0029-name-flow-step-start-as-skill-use";
 import * as addConversationCopyDeletion from "@repo/db/postgres/migrations/0030-add-conversation-copy-deletion";
+import * as createAutomationCopy from "@repo/db/postgres/migrations/0031-create-automation-copy";
 
 export const postgresMigrations: Migrations = {
   "0001-create-auth-tables": createAuthTables,
@@ -61,4 +62,5 @@ export const postgresMigrations: Migrations = {
   "0028-create-task-activity": createTaskActivity,
   "0029-name-flow-step-start-as-skill-use": nameFlowStepStartAsSkillUse,
   "0030-add-conversation-copy-deletion": addConversationCopyDeletion,
+  "0031-create-automation-copy": createAutomationCopy,
 };

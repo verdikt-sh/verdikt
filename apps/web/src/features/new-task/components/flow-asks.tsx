@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ErrorLine } from "~/components/error-line";
 import { Badge } from "~/components/ui/badge";
-import { labelOf } from "~/features/new-task/lib/flow-form";
+import { labelOf } from "~/lib/flow-form";
 import { asksValue, inputNeedLabel, inputNeedOf } from "~/lib/flow-input";
 import { LAUNCH_TEXT_LABEL } from "~/lib/launch-ask";
 

@@ -24,6 +24,7 @@ import {
   scanBothThemes,
 } from "./new-task-screen.js";
 import { reopenApp } from "./server-screen.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const PROMPT = "Fix the login form\n\nIt fails on Safari.";
 const TITLE = "Fix the login form";
@@ -76,10 +77,7 @@ test("⌘N, a prompt and ⌘↵ create the task at the top of Tasks with its fir
       await expect(page.getByText("Runs in its own worktree.")).toBeVisible();
       const taskId = await launch(page, PROMPT);
 
-      await expect(tree(page).getByRole("treeitem").first()).toHaveAttribute(
-        "aria-label",
-        TITLE,
-      );
+      await expect(taskRows(page).first()).toHaveAttribute("aria-label", TITLE);
       await expect(
         tree(page).getByRole("treeitem", { level: 2, name: TITLE }),
       ).toHaveAttribute("aria-selected", "true");

@@ -2,6 +2,7 @@ import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import {
   Archive,
   FileTerminal,
+  CalendarClock,
   type LucideIcon,
   Settings,
   Workflow,
@@ -27,6 +28,7 @@ type PageRow = {
   icon: LucideIcon;
   to:
     | "/archived"
+    | "/automations"
     | "/flows"
     | "/flows/tools"
     | "/settings"
@@ -61,6 +63,15 @@ const TOOLS_PAGE: PageRow = {
   shortcut: null,
 };
 
+const AUTOMATIONS_PAGE: PageRow = {
+  id: "page:automations",
+  title: "Automations",
+  context: null,
+  icon: CalendarClock,
+  to: "/automations",
+  shortcut: null,
+};
+
 const SETTINGS_PAGE: PageRow = {
   id: "page:settings",
   title: "Settings",
@@ -75,6 +86,7 @@ const RESTING_PAGES: readonly PageRow[] = [
   SETTINGS_PAGE,
   FLOWS_PAGE,
   TOOLS_PAGE,
+  AUTOMATIONS_PAGE,
 ];
 
 const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
