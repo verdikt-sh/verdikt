@@ -31,6 +31,8 @@ import { OccurrenceCountService } from "@repo/core/modules/automation/services/o
 import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { ScheduleDueService } from "@repo/core/modules/automation/services/schedule-due/schedule-due.service";
+import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
@@ -67,6 +69,8 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     OccurrenceResultService,
     OccurrenceViewService,
     OccurrenceCountService,
+    ScheduleDueService,
+    ScheduleFollowService,
     ScheduleService,
     CreateAutomationCommandHandler,
     UpdateAutomationCommandHandler,

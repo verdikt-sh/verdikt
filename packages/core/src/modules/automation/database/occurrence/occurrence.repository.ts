@@ -8,6 +8,7 @@ import {
 import type {
   OccurrencePageInput,
   OccurrenceRepositoryPort,
+  ScheduledRangeInput,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import { OccurrenceMapper } from "@repo/core/modules/automation/mappers/occurrence.mapper";
@@ -105,6 +106,22 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
       .where("state", "in", ["starting", "held"])
       .execute();
     return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findLastScheduled(
+    automationId: string,
+    { after, until }: ScheduledRangeInput,
+  ): Promise<OccurrenceAggregate | null> {
+    const row = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("automation_id", "=", automationId)
+      .where("scheduled_for", ">", after)
+      .where("scheduled_for", "<=", until)
+      .orderBy("scheduled_for", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? null : this.#mapper.toDomain(row);
   }
 
   public async findLastOfEach(): Promise<OccurrenceAggregate[]> {

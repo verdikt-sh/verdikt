@@ -86,6 +86,7 @@ export class OccurrenceLaunchService {
       automation,
       trigger: "manual",
       scheduledFor: null,
+      lateReason: null,
       namedAt: at,
       at,
     });
@@ -95,9 +96,15 @@ export class OccurrenceLaunchService {
     return occurrence;
   }
 
-  public async recovered(): Promise<void> {
-    const left = await this.occurrences.findStarting();
-    await Promise.all(left.map((occurrence) => this.launch(occurrence)));
+  public async leftStarting(): Promise<OccurrenceAggregate[]> {
+    try {
+      return await this.occurrences.findStarting();
+    } catch (error) {
+      this.logger.error("the runs of automations could not be taken up again", {
+        err: error,
+      });
+      return [];
+    }
   }
 
   public async launch({

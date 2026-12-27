@@ -52,6 +52,7 @@ function membersOf(
     accounts as unknown as AccountRepository,
     new ClockService({
       now: () => NOW,
+      timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),
     rows as unknown as MemberRepository,

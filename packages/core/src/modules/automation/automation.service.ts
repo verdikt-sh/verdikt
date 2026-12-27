@@ -38,6 +38,7 @@ import {
 } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
 import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
@@ -93,12 +94,25 @@ export class AutomationService {
     private readonly launches: OccurrenceLaunchService,
     private readonly results: OccurrenceResultService,
     private readonly schedule: ScheduleService,
+    private readonly follow: ScheduleFollowService,
     private readonly clock: ClockService,
   ) {}
 
   public async recovered(): Promise<void> {
-    await this.results.settleUnsettled();
-    await this.launches.recovered();
+    try {
+      await this.results.settleUnsettled();
+    } finally {
+      const left = await this.launches.leftStarting();
+      const launched = Promise.all(
+        left.map((occurrence) => this.launches.launch(occurrence)),
+      );
+      await this.follow.start();
+      await launched;
+    }
+  }
+
+  public woke(): Promise<void> {
+    return this.follow.woke();
   }
 
   public watch(
@@ -118,13 +132,17 @@ export class AutomationService {
   public async create(
     input: CreateAutomationInput,
   ): Promise<SavedAutomationResponseDto> {
-    return this.savedView(await this.changes.create(input));
+    const saved = await this.changes.create(input);
+    void this.follow.look();
+    return this.savedView(saved);
   }
 
   public async update(
     input: UpdateAutomationInput,
   ): Promise<SavedAutomationResponseDto> {
-    return this.savedView(await this.changes.update(input));
+    const saved = await this.changes.update(input);
+    void this.follow.look();
+    return this.savedView(saved);
   }
 
   public async turn({
@@ -132,6 +150,7 @@ export class AutomationService {
     enabled,
   }: TurnAutomationInput): Promise<AutomationDetailResponseDto | null> {
     await this.changes.turn(id, enabled);
+    void this.follow.look();
     return this.views.get(id);
   }
 

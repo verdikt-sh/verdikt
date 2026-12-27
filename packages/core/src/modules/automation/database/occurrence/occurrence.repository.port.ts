@@ -13,6 +13,11 @@ export interface OccurrencePageInput {
   limit: number;
 }
 
+export interface ScheduledRangeInput {
+  after: Date;
+  until: Date;
+}
+
 export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggregate> {
   findStarting(): Promise<OccurrenceAggregate[]>;
   findUnsettled(): Promise<OccurrenceAggregate[]>;
@@ -20,6 +25,10 @@ export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggre
   findHeldOf(automationId: string): Promise<OccurrenceAggregate[]>;
   findUnsettledOf(automationId: string): Promise<OccurrenceAggregate[]>;
   findNotStarted(): Promise<OccurrenceAggregate[]>;
+  findLastScheduled(
+    automationId: string,
+    input: ScheduledRangeInput,
+  ): Promise<OccurrenceAggregate | null>;
   findLastOfEach(): Promise<OccurrenceAggregate[]>;
   findPage(
     automationId: string,

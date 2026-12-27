@@ -13,6 +13,10 @@ export class ClockService {
     return this.clock.now();
   }
 
+  public timeZone(): string {
+    return this.clock.timeZone();
+  }
+
   public timer(at: Date, fire: () => void): ClockTimer {
     return this.clock.timer(at, fire);
   }

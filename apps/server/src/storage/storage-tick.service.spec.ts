@@ -56,6 +56,7 @@ function tickOf({
     { getConversationsMaxBytes: () => maxBytes },
     new ClockService({
       now: () => new Date(),
+      timeZone: () => "UTC",
       timer: () => ({ cancel: () => {} }),
     }),
     {
