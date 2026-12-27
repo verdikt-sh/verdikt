@@ -344,6 +344,7 @@ it("ends a row with its shortcut, its repository, its status or Off", () => {
     { kind: "shortcut", shortcut: "settings" },
     null,
     null,
+    null,
     { kind: "shortcut", shortcut: "new-task" },
   ]);
   expect(ends("rate")).toEqual([
