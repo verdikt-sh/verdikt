@@ -10,6 +10,7 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -65,6 +66,7 @@ describe("the restores over the host router", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      labels: app.get(LabelService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),

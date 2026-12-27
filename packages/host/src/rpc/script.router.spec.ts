@@ -11,6 +11,7 @@ import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -74,6 +75,7 @@ async function start(): Promise<void> {
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    labels: app.get(LabelService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),

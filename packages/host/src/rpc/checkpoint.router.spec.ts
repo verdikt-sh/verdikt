@@ -17,6 +17,7 @@ import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-cod
 import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
 import { GetWorkFromQuery } from "@repo/core/modules/flow/queries/get-work-from/get-work-from.query";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -64,6 +65,7 @@ beforeEach(async () => {
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    labels: app.get(LabelService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
     problemReports: app.get(ProblemReportService),

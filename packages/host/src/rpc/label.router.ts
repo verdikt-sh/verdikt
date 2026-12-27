@@ -1,0 +1,30 @@
+import { implement } from "@orpc/server";
+import type { HostContext } from "@repo/host/rpc/host.router";
+import {
+  toLabelDone,
+  toLabelledTasks,
+  toListTaskLabelsQuery,
+  toListUsedLabelsQuery,
+  toSetLabelsCommand,
+  toUsedLabels,
+} from "@repo/host/rpc/mappers/label.mapper";
+import { hostContract } from "@repo/sdk";
+
+const os = implement(hostContract).$context<HostContext>();
+
+export const labelRouter = {
+  tasks: os.label.tasks.handler(async ({ context, input }) =>
+    toLabelledTasks(
+      await context.queryBus.execute(toListTaskLabelsQuery(input)),
+    ),
+  ),
+  used: os.label.used.handler(async ({ context, input }) =>
+    toUsedLabels(await context.queryBus.execute(toListUsedLabelsQuery(input))),
+  ),
+  set: os.label.set.handler(async ({ context, input }) =>
+    toLabelDone(await context.commandBus.execute(toSetLabelsCommand(input))),
+  ),
+  watchChanges: os.label.watchChanges.handler(({ context, signal }) =>
+    context.labels.watchChanges({ signal }),
+  ),
+};

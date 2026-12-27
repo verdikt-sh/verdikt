@@ -4,6 +4,7 @@ import type { ArchiveService } from "@repo/core/modules/archive/archive.service"
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
+import type { LabelService } from "@repo/core/modules/label/label.service";
 import type { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
@@ -15,6 +16,7 @@ import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
+import { labelRouter } from "@repo/host/rpc/label.router";
 import {
   toClaudeCode,
   toClaudeModels,
@@ -147,6 +149,7 @@ export type HostContext = {
   archives: ArchiveService;
   sync: SyncService;
   insights: InsightsService;
+  labels: LabelService;
   team: TeamService;
   flows: FlowService;
   problemReports: ProblemReportService;
@@ -449,6 +452,7 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   insights: insightsRouter,
+  label: labelRouter,
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,

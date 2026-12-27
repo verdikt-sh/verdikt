@@ -16,6 +16,7 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreInsightsModule } from "@repo/core/modules/insights/insights.module";
+import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
@@ -141,6 +142,7 @@ export class HostModule {
         CoreRepoModule.forRoot({ pickFolder: pickFolder ?? pickNoFolder }),
         CoreWorktreeModule,
         CoreTaskModule,
+        CoreLabelModule,
         CoreFrictionModule,
         CoreInsightsModule,
         CoreTeamModule,
