@@ -26,6 +26,7 @@ export type KeymapPlatform = keyof ShortcutChanges;
 
 type PlatformRules = {
   hasItsModifier: (press: KeyPress) => boolean;
+  leavesToTerminal: (chord: ChordKeys) => boolean;
   keepsMeta: boolean;
   kept: readonly KeptChord[];
 };
@@ -36,6 +37,11 @@ type KeptCheck = {
 };
 
 type RegisteredShortcut = (typeof SHORTCUTS)[number];
+
+export type PressedShortcut = {
+  shortcut: Shortcut & { id: ShortcutId };
+  index: number;
+};
 
 type ChordKeys = Omit<ShortcutChord, "match">;
 
@@ -104,6 +110,8 @@ const TYPED_LETTERS: readonly string[] = [
 
 const KEPT_CHARACTERS: ReadonlySet<string> = new Set(["+", "_", "@"]);
 
+const DASHES: ReadonlySet<string> = new Set(["-", "_"]);
+
 const FOREIGN_CHARACTER = /^[^ -~]$/u;
 const LATIN_CHARACTER = /^\p{Script=Latin}$/u;
 
@@ -125,6 +133,7 @@ function kept(
         alt: modifiers.includes("alt"),
         shift: modifiers.includes("shift"),
         yieldsTo: [],
+        yieldsToTerminal: false,
       },
     };
   });
@@ -163,13 +172,15 @@ const KEPT_ON_LINUX: readonly KeptChord[] = [
 
 const RULES: Readonly<Record<KeymapPlatform, PlatformRules>> = {
   darwin: {
-    hasItsModifier: ({ meta, ctrl, alt, code }) =>
-      meta || (ctrl && code === "Tab" && !alt),
+    hasItsModifier: ({ meta, ctrl, alt, code, key }) =>
+      meta || (ctrl && !alt && (code === "Tab" || DASHES.has(key))),
+    leavesToTerminal: ({ meta, code }) => !meta && code !== "Tab",
     keepsMeta: false,
     kept: KEPT_ON_MACOS,
   },
   linux: {
     hasItsModifier: ({ ctrl }) => ctrl,
+    leavesToTerminal: () => false,
     keepsMeta: true,
     kept: KEPT_ON_LINUX,
   },
@@ -286,17 +297,21 @@ function bindingFrom(
   chord: ShortcutChord,
   platform: KeymapPlatform,
 ): ShortcutBinding {
+  const own = {
+    ...chord,
+    yieldsToTerminal: RULES[platform].leavesToTerminal(chord),
+  };
   if (chord.match === "key" || chord.alt) {
-    return { ...chord, yieldsTo: [] };
+    return { ...own, yieldsTo: [] };
   }
   const keptHere = charactersKeptWith(chord, platform);
   const typesText =
     chord.code.startsWith("Key") || Object.hasOwn(PUNCTUATION, chord.code);
   if (!typesText) {
-    return { ...chord, yieldsTo: keptHere };
+    return { ...own, yieldsTo: keptHere };
   }
   const plain = chord.shift ? [] : PLACE_OF.keys();
-  return { ...chord, yieldsTo: [...TYPED_LETTERS, ...plain, ...keptHere] };
+  return { ...own, yieldsTo: [...TYPED_LETTERS, ...plain, ...keptHere] };
 }
 
 function isKeptFrom(binding: ShortcutBinding, platform: string): boolean {
@@ -389,7 +404,7 @@ export function bindingsIn(
 export function shortcutPressed(
   press: KeyPress,
   keymap: Keymap,
-): { shortcut: Shortcut & { id: ShortcutId }; index: number } | null {
+): PressedShortcut | null {
   for (const shortcut of SHORTCUTS) {
     const index = bindingsIn(keymap, shortcut.id).findIndex((binding) =>
       pressMatchesBinding(press, binding),
@@ -399,6 +414,21 @@ export function shortcutPressed(
     }
   }
   return null;
+}
+
+export function yieldsToTerminal(
+  { shortcut, index }: PressedShortcut,
+  keymap: Keymap,
+): boolean {
+  return bindingsIn(keymap, shortcut.id)[index]?.yieldsToTerminal === true;
+}
+
+export function decidedInMain(
+  pressed: PressedShortcut,
+  keymap: Keymap,
+): boolean {
+  const { route, acts } = pressed.shortcut;
+  return route === "main" && acts && !yieldsToTerminal(pressed, keymap);
 }
 
 export function isKeyPress(value: unknown): value is KeyPress {

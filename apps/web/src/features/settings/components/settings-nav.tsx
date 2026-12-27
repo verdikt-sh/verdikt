@@ -12,6 +12,7 @@ import {
   Settings2,
 } from "lucide-react";
 
+import { HistoryButtons } from "~/components/app-shell/history-buttons";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
@@ -98,7 +99,9 @@ export function SettingsNav({
       aria-label="Settings sections"
       className="flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar text-sidebar-foreground sm:h-full sm:w-56 sm:border-r sm:border-b-0"
     >
-      <div className="app-drag h-11 shrink-0" />
+      <div className="app-drag flex h-11 shrink-0 items-center pl-window-controls-3">
+        <HistoryButtons />
+      </div>
       <div className="flex px-2">
         <BackToApp back={back} />
       </div>

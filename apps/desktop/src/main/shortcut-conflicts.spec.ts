@@ -3,6 +3,7 @@ import {
   bindingsOn,
   chordOf,
   chordRefusal,
+  decidedInMain,
   type Keymap,
   keymapOf,
   pressMatchesBinding,
@@ -67,8 +68,8 @@ const US: Layout = {
     ],
     settings: [command(",", "Comma")],
     "go-to-task": digits(["1", "2", "3", "4", "5", "6", "7", "8", "9"]),
-    back: [command("[", "BracketLeft")],
-    forward: [command("]", "BracketRight")],
+    back: [command("[", "BracketLeft"), control("-", "Minus")],
+    forward: [command("]", "BracketRight"), controlShift("_", "Minus")],
     find: [command("f", "KeyF")],
     "copy-contents": [{ key: "C", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "ç", code: "KeyC", with: ["meta", "alt"] }],
@@ -100,8 +101,8 @@ const AZERTY: Layout = {
     "toggle-right-panel": [{ key: "ß", code: "KeyB", with: ["meta", "alt"] }],
     settings: [command(",", "KeyM")],
     "go-to-task": digits(["&", "é", '"', "'", "(", "§", "è", "!", "ç"]),
-    back: [command("^", "BracketLeft")],
-    forward: [command("$", "BracketRight")],
+    back: [command("^", "BracketLeft"), control("-", "Equal")],
+    forward: [command("$", "BracketRight"), controlShift("_", "Equal")],
     "close-tab": [command("w", "KeyZ")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("*", "BracketRight")],
     "previous-tab": [
@@ -131,8 +132,8 @@ const RUSSIAN: Layout = {
     "show-file-full-page": US.presses["show-file-full-page"],
     settings: [command("б", "Comma")],
     "go-to-task": US.presses["go-to-task"],
-    back: [command("х", "BracketLeft")],
-    forward: [command("ъ", "BracketRight")],
+    back: [command("х", "BracketLeft"), control("-", "Minus")],
+    forward: [command("ъ", "BracketRight"), controlShift("_", "Minus")],
     find: [command("а", "KeyF")],
     "copy-contents": [{ key: "С", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "≈", code: "KeyC", with: ["meta", "alt"] }],
@@ -167,8 +168,8 @@ const GERMAN: Layout = {
   name: "German",
   presses: {
     ...US.presses,
-    back: [command("ü", "BracketLeft")],
-    forward: [],
+    back: [command("ü", "BracketLeft"), control("-", "Slash")],
+    forward: [controlShift("_", "Slash")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("*", "BracketRight")],
     "previous-tab": [
       controlShift("Tab", "Tab"),
@@ -514,13 +515,22 @@ describe.each(PLATFORM_CASES)(
           for (const shortcut of SHORTCUTS) {
             const chords = presses[shortcut.id];
             const yielded = yields[shortcut.id] ?? [];
-            expect(chords.length + yielded.length).toBe(
-              bindingsOn(shortcut, platform).length,
+            const left = bindingsOn(shortcut, platform).flatMap(
+              (binding, index) =>
+                yielded.some((press) =>
+                  pressMatchesBinding(pressOf(toInput(press)), {
+                    ...binding,
+                    yieldsTo: [],
+                  }),
+                )
+                  ? []
+                  : [index],
             );
+            expect(chords).toHaveLength(left.length);
             chords.forEach((press, index) => {
               expect(matchShortcut(toInput(press), keymap)).toEqual({
                 shortcut,
-                index,
+                index: left[index],
               });
             });
           }
@@ -563,30 +573,26 @@ describe.each(PLATFORM_CASES)(
       }
     });
 
-    it("never take a chord the terminal needs for a shortcut of the main process", () => {
-      const decidedInMain = new Set<string>(
-        SHORTCUTS.filter((shortcut) => shortcut.route === "main").map(
-          (shortcut) => shortcut.id,
-        ),
-      );
-      for (const press of platformCase.terminalChords) {
-        const taken = shortcutsMatching(press, keymap).filter((id) =>
-          decidedInMain.has(id),
-        );
-        expect(taken).toEqual([]);
-      }
+    it("never take in the main process a chord the terminal needs", () => {
+      const taken = platformCase.terminalChords.filter((press) => {
+        const found = matchShortcut(toInput(press), keymap);
+        return found !== null && decidedInMain(found, keymap);
+      });
+
+      expect(taken).toEqual([]);
     });
 
-    it("give every shortcut the main process decides the platform's own modifier, or Ctrl alone to the shortcuts named for it, so it never takes a key the terminal needs", () => {
+    it("give every shortcut the main process decides the platform's own modifier, or Ctrl alone to the shortcuts named for it and to a chord that yields to the terminal, so it never takes a key the terminal needs", () => {
       const { mainBinding, controlShortcuts } = platformCase;
       const onControl = new Set<string>(controlShortcuts);
       for (const shortcut of SHORTCUTS.filter(
         (entry) => entry.route === "main",
       )) {
-        const allowed = onControl.has(shortcut.id)
-          ? [mainBinding, { meta: false, ctrl: true }]
-          : [mainBinding];
         for (const binding of bindingsOn(shortcut, platform)) {
+          const allowed =
+            onControl.has(shortcut.id) || binding.yieldsToTerminal
+              ? [mainBinding, { meta: false, ctrl: true }]
+              : [mainBinding];
           expect(allowed).toContainEqual({
             meta: binding.meta,
             ctrl: binding.ctrl,

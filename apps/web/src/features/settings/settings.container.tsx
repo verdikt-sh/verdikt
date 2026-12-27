@@ -9,6 +9,7 @@ import type { Setting } from "~/features/settings/lib/setting";
 import { useClose } from "~/hooks/use-close";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { useWindowControlsInset } from "~/hooks/use-window-controls-inset";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
   rememberSettingsSection,
@@ -17,6 +18,7 @@ import {
 
 export function SettingsContainer() {
   const navigate = useNavigate();
+  const windowControlsInset = useWindowControlsInset();
   const paused = useSharingPause() !== null;
   const { orgId, connection } = useCurrentConnection();
   const back = lastAppScreen(orgId);
@@ -40,7 +42,10 @@ export function SettingsContainer() {
   });
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row">
+    <div
+      className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background sm:flex-row"
+      style={{ "--window-controls-inset": windowControlsInset }}
+    >
       <SettingsNav
         back={back}
         organization={organization}

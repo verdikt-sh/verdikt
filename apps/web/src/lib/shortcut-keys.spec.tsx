@@ -66,6 +66,17 @@ it("spells each chord of a shortcut that has several, and the first as its hint"
   ]);
 });
 
+it("spells ⌃⇧- by its key, not by the character it types", () => {
+  expect(chordsOf(bindingsIn(MACOS, "back"), "darwin")).toEqual([
+    ["⌘", "["],
+    ["⌃", "-"],
+  ]);
+  expect(chordsOf(bindingsIn(MACOS, "forward"), "darwin")).toEqual([
+    ["⌘", "]"],
+    ["⌃", "⇧", "-"],
+  ]);
+});
+
 it("shows no key on a platform the registry declares no chord for", () => {
   expect(shortcutKeys("toggle-sidebar", keymapOf("win32", {}))).toEqual([]);
 });

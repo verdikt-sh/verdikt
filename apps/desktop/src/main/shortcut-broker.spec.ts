@@ -139,6 +139,23 @@ describe("ShortcutBroker", () => {
     return contents;
   }
 
+  it("leaves ⌃- and ⌃⇧- to the page, which knows whether a terminal has the focus", () => {
+    const contents = attached();
+
+    expect(press(contents, { key: "-", code: "Minus", control: true })).toBe(
+      false,
+    );
+    expect(
+      press(contents, {
+        key: "_",
+        code: "Minus",
+        control: true,
+        shift: true,
+      }),
+    ).toBe(false);
+    expect(contents.send).not.toHaveBeenCalled();
+  });
+
   it("holds back a shortcut that acts and sends it to the page once", () => {
     const contents = attached();
 

@@ -20,7 +20,7 @@ import type {
 } from "~/features/settings/hooks/use-shortcut-edit";
 import type { ListedShortcut } from "~/features/settings/lib/shortcut-changes";
 import { shortcutSettingId } from "~/features/settings/lib/shortcut-settings";
-import { chordsOf } from "~/lib/shortcut-keys";
+import { chordKeys, chordsOf } from "~/lib/shortcut-keys";
 
 type ShortcutRowProps = {
   shortcut: ListedShortcut;
@@ -37,6 +37,16 @@ const MACOS_NOTES: Partial<Record<ListedShortcut["id"], string>> = {
   "go-to-tab":
     "macOS keeps these keys while Mission Control uses them to switch desktops.",
 };
+
+function terminalNote(
+  bindings: readonly ShortcutBinding[],
+  platform: string,
+): string | null {
+  const yielding = bindings.find((binding) => binding.yieldsToTerminal);
+  return yielding === undefined
+    ? null
+    : `The terminal keeps ${chordKeys(yielding, platform).join("")} while it has the focus.`;
+}
 
 function Chords({
   bindings,
@@ -147,10 +157,11 @@ export function ShortcutRow({
   const keysId = useId();
   const recording = edit?.recording === true;
   const taken = edit?.taken ?? null;
-  const note = platform === "darwin" ? (MACOS_NOTES[id] ?? null) : null;
-  const chords = (
-    <Chords bindings={bindingsIn(keymap, id)} platform={platform} />
-  );
+  const bindings = bindingsIn(keymap, id);
+  const note =
+    (platform === "darwin" ? MACOS_NOTES[id] : undefined) ??
+    terminalNote(bindings, platform);
+  const chords = <Chords bindings={bindings} platform={platform} />;
   const backToRow = (act: () => void) => () => {
     act();
     button.current?.focus();
@@ -207,6 +218,7 @@ export function ShortcutRow({
                 bindings={taken.wanted.chords.map((chord) => ({
                   ...chord,
                   yieldsTo: [],
+                  yieldsToTerminal: false,
                 }))}
                 platform={platform}
               />

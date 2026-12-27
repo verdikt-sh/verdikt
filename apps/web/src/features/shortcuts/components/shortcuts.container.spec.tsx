@@ -9,7 +9,13 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShortcutsContainer } from "~/features/shortcuts/shortcuts.container";
@@ -67,6 +73,10 @@ vi.mock("~/lib/host", async () => {
     },
   };
   return {
+    hostPlatform: "darwin",
+    chooseShortcut: (id: ShortcutId) => {
+      for (const listener of host.listeners) listener({ id, index: 0 });
+    },
     orpc: createTanstackQueryUtils(client as never),
     onShortcut: (listener: (fired: ShortcutFired) => void) => {
       host.listeners.add(listener);
@@ -175,6 +185,14 @@ function fire(id: ShortcutId, index = 0): void {
 
 function pathname(): string {
   return router.state.location.pathname;
+}
+
+async function onSecondPlace(): Promise<void> {
+  await mount(`/tasks/${FIRST}`);
+  fire("go-to-task", 2);
+  await waitFor(() => {
+    expect(pathname()).toBe(`/tasks/${SECOND}`);
+  });
 }
 
 beforeEach(() => {
@@ -342,6 +360,53 @@ describe("ShortcutsContainer", () => {
       await waitFor(() => {
         expect(pathname()).toBe(`/tasks/${SECOND}`);
       });
+    });
+  });
+
+  describe("⌃ - and ⌃ ⇧ -", () => {
+    const BACK = { key: "-", code: "Minus", ctrlKey: true };
+    const FORWARD = { key: "_", code: "Minus", ctrlKey: true, shiftKey: true };
+
+    it("go back and forward as ⌘ [ and ⌘ ] do", async () => {
+      await onSecondPlace();
+
+      expect(fireEvent.keyDown(document.body, BACK)).toBe(false);
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${FIRST}`);
+      });
+
+      fireEvent.keyDown(document.body, FORWARD);
+      await waitFor(() => {
+        expect(pathname()).toBe(`/tasks/${SECOND}`);
+      });
+    });
+
+    it("go back once while held", async () => {
+      await onSecondPlace();
+      const back = vi.spyOn(router.history, "back");
+
+      fireEvent.keyDown(document.body, BACK);
+      fireEvent.keyDown(document.body, { ...BACK, repeat: true });
+
+      expect(back).toHaveBeenCalledOnce();
+    });
+
+    it("stay with the terminal that has the focus", async () => {
+      await onSecondPlace();
+      const back = vi.spyOn(router.history, "back");
+      const terminal = document.createElement("div");
+      terminal.dataset.terminalView = "";
+      const input = document.createElement("textarea");
+      terminal.append(input);
+      document.body.append(terminal);
+      input.focus();
+
+      expect(fireEvent.keyDown(input, BACK)).toBe(true);
+      expect(fireEvent.keyDown(input, FORWARD)).toBe(true);
+
+      expect(back).not.toHaveBeenCalled();
+      expect(pathname()).toBe(`/tasks/${SECOND}`);
+      terminal.remove();
     });
   });
 

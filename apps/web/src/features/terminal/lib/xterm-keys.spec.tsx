@@ -202,6 +202,23 @@ it.each([
   expect(handler()(press({ metaKey: true, ...chord }))).toBe(true);
 });
 
+it("sends the program ⌃⇧- as ⌃_, its undo, and keeps ⌃- from the app", () => {
+  const { input, box } = openTerminal();
+
+  fireEvent.keyDown(box, {
+    key: "_",
+    code: "Minus",
+    keyCode: 189,
+    ctrlKey: true,
+    shiftKey: true,
+  });
+
+  expect(input).toHaveBeenCalledExactlyOnceWith("\u001F");
+  expect(handler()(press({ key: "-", code: "Minus", ctrlKey: true }))).toBe(
+    true,
+  );
+});
+
 it("leaves every key to the terminal outside the desktop app", () => {
   expect(handler(null)(press({ key: "k", code: "KeyK", metaKey: true }))).toBe(
     true,

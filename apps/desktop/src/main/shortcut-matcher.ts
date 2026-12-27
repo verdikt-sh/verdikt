@@ -1,8 +1,7 @@
 import {
   type Keymap,
   type KeyPress,
-  type Shortcut,
-  type ShortcutId,
+  type PressedShortcut,
   shortcutPressed,
 } from "@repo/sdk/electron-bridge";
 
@@ -16,11 +15,6 @@ export type KeyInput = {
   control: boolean;
   isAutoRepeat: boolean;
   isComposing: boolean;
-};
-
-export type ShortcutMatch = {
-  shortcut: Shortcut & { id: ShortcutId };
-  index: number;
 };
 
 export function pressOf(input: KeyInput): KeyPress {
@@ -37,6 +31,6 @@ export function pressOf(input: KeyInput): KeyPress {
 export function matchShortcut(
   input: KeyInput,
   keymap: Keymap,
-): ShortcutMatch | null {
+): PressedShortcut | null {
   return shortcutPressed(pressOf(input), keymap);
 }

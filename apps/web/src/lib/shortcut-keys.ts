@@ -26,6 +26,7 @@ const KEY_WORDS: Record<string, string> = {
   ArrowDown: "↓",
   ArrowLeft: "←",
   ArrowRight: "→",
+  _: "-",
 };
 
 const KEY_NAMES: Record<string, string> = {

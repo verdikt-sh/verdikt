@@ -38,6 +38,7 @@ vi.mock("~/lib/host", async () => {
     },
   };
   return {
+    hostPlatform: "darwin",
     orpc: createTanstackQueryUtils(client as never),
     onShortcut: (listener: (fired: ShortcutFired) => void) => {
       host.listeners.add(listener);

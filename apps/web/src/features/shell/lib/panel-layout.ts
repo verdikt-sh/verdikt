@@ -25,8 +25,6 @@ export const MAIN_MIN_WIDTH = 440;
 
 export const COLLAPSE_BELOW_MIN = 70;
 
-export const WINDOW_CONTROLS_WIDTH = 84;
-
 export const PANEL_IDS = {
   sidebar: "sidebar",
   main: "main",
@@ -130,15 +128,6 @@ export function isFolded(width: number): boolean {
 
 export function foldedSides(widths: PanelWidths): Record<PanelSide, boolean> {
   return { sidebar: isFolded(widths.sidebar), right: isFolded(widths.right) };
-}
-
-export function headerInset(window: {
-  platform: string | null;
-  fullScreen: boolean;
-}): number {
-  return window.platform === "darwin" && !window.fullScreen
-    ? WINDOW_CONTROLS_WIDTH
-    : 0;
 }
 
 export function toGroupLayout(

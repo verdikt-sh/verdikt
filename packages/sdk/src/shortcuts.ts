@@ -7,6 +7,7 @@ export type ShortcutBinding = {
   shift: boolean;
   ctrl: boolean;
   yieldsTo: readonly string[];
+  yieldsToTerminal: boolean;
 };
 
 export const SHORTCUT_GROUPS = [
@@ -73,6 +74,7 @@ function command(
     shift: false,
     ctrl: false,
     yieldsTo: [],
+    yieldsToTerminal: false,
   };
 }
 
@@ -94,6 +96,10 @@ function controlAlt(
   match: ShortcutBinding["match"],
 ): ShortcutBinding {
   return { ...control(command(key, code, match)), alt: true };
+}
+
+function outsideTerminal(binding: ShortcutBinding): ShortcutBinding {
+  return { ...binding, yieldsToTerminal: true };
 }
 
 export const SHORTCUTS = [
@@ -127,7 +133,10 @@ export const SHORTCUTS = [
     label: "Back",
     group: "General",
     ...USUAL,
-    darwin: [command("[", "BracketLeft", "code")],
+    darwin: [
+      command("[", "BracketLeft", "code"),
+      outsideTerminal(control(command("-", "Minus", "key"))),
+    ],
     linux: [controlShift("[", "BracketLeft", "code")],
   },
   {
@@ -135,7 +144,10 @@ export const SHORTCUTS = [
     label: "Forward",
     group: "General",
     ...USUAL,
-    darwin: [{ ...command("]", "BracketRight", "code"), yieldsTo: ["+"] }],
+    darwin: [
+      { ...command("]", "BracketRight", "code"), yieldsTo: ["+"] },
+      outsideTerminal(controlShift("_", "Minus", "key")),
+    ],
     linux: [controlShift("]", "BracketRight", "code")],
   },
   {
