@@ -196,9 +196,23 @@ describe.each(ADAPTERS)("DownloadedConversationPort (%s)", (_, bedOf) => {
     await expect(port.heldChunks(started)).resolves.toEqual(new Set());
   });
 
-  it("has nothing to prune, mark as used or discard before the first download", async () => {
+  it("removes one conversation with the chunks of its next copy, and leaves the others", async () => {
+    await downloaded(OF.sessionId, { text: "a", usedAt: NOW });
+    await downloaded("other", { text: "b", usedAt: NOW });
+    const next = { ...OF, copyId: "copy-2" };
+    await port.addChunk(next, chunkOf(0, "c"));
+
+    await port.remove(OF.sessionId);
+
+    await expect(port.find(OF.sessionId)).resolves.toBeNull();
+    await expect(port.heldChunks(next)).resolves.toEqual(new Set());
+    await expect(read("other")).resolves.toBe("b");
+  });
+
+  it("has nothing to prune, mark as used, remove or discard before the first download", async () => {
     await expect(port.prune({ at: NOW, busy: NONE })).resolves.toBeUndefined();
     await expect(port.used("none", NOW)).resolves.toBeUndefined();
+    await expect(port.remove("none")).resolves.toBeUndefined();
     await expect(port.discardChunks(OF)).resolves.toBeUndefined();
   });
 });

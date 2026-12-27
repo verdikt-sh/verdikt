@@ -21,6 +21,8 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   isServerWide,
+  ServerAppTooOldException,
+  ServerSessionEndedException,
   ServerTooOldException,
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import {
@@ -28,15 +30,36 @@ import {
   ServerService,
 } from "@repo/core/modules/server/server.service";
 import {
+  type ConversationBroughtBack,
   type DownloadedConversations,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { CONVERSATION_COPY_LARGEST_BYTES } from "@repo/server-contract/conversations.contract";
+
+export type { ConversationAvailability, ConversationDownload, NoServerCopy };
 
 const CHUNKS_AT_ONCE = 4;
 
 const ASSEMBLY_TURNS = 2;
+
+const BROUGHT_NOTHING: Record<
+  ConversationDownload,
+  "gone" | "outdated" | "unreachable"
+> = {
+  "app-outdated": "outdated",
+  corrupted: "unreachable",
+  downloaded: "unreachable",
+  interrupted: "unreachable",
+  "not-kept": "gone",
+  "not-shared": "gone",
+  pruned: "gone",
+  "server-away": "unreachable",
+  "server-outdated": "outdated",
+  "signed-out": "unreachable",
+  "too-large": "gone",
+};
 
 export interface SessionOfTask {
   taskId: string;
@@ -50,13 +73,9 @@ interface OnServer {
 
 type Found = OnServer | NoServerCopy;
 
-type Fetched =
-  | "corrupted"
-  | "fetched"
-  | "not-kept"
-  | "pruned"
-  | "server-away"
-  | "server-outdated";
+type Away = "app-outdated" | "server-away" | "server-outdated" | "signed-out";
+
+type Fetched = Away | "corrupted" | "fetched" | "not-kept" | "pruned";
 
 @Injectable()
 export class ConversationDownloadService
@@ -78,6 +97,7 @@ export class ConversationDownloadService
     private readonly server: ServerService,
     private readonly sessions: SessionService,
     private readonly tasks: TaskService,
+    private readonly sync: SyncService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -136,6 +156,26 @@ export class ConversationDownloadService
     return found.file;
   }
 
+  public async bringBack(
+    session: SessionOfTask,
+    putBack: (from: string) => Promise<void>,
+  ): Promise<ConversationBroughtBack> {
+    const { sessionId } = session;
+    const ended = await this.download(session);
+    const file = await this.fileOf(sessionId);
+    if (file === null) {
+      return BROUGHT_NOTHING[ended];
+    }
+    await putBack(file);
+    await this.downloads.remove(sessionId).catch((error: unknown) => {
+      this.logger.warn("a conversation put back was left among the downloads", {
+        sessionId,
+        err: error,
+      });
+    });
+    return "put-back";
+  }
+
   private async run({
     taskId,
     sessionId,
@@ -154,7 +194,7 @@ export class ConversationDownloadService
     }
     const of = { sessionId, copyId: copy.id };
     try {
-      const downloaded = await this.bringBack(of, found);
+      const downloaded = await this.fetchWhole(of, found);
       await this.downloads.used(sessionId, this.clock.now());
       return downloaded;
     } catch (error) {
@@ -165,7 +205,7 @@ export class ConversationDownloadService
     }
   }
 
-  private async bringBack(
+  private async fetchWhole(
     of: DownloadOf,
     onServer: OnServer,
   ): Promise<ConversationDownload> {
@@ -234,10 +274,16 @@ export class ConversationDownloadService
     }
   }
 
-  private away(error: unknown): "server-away" | "server-outdated" {
+  private away(error: unknown): Away {
     this.logger.info("a conversation download waits for the server", {
       err: error,
     });
+    if (error instanceof ServerSessionEndedException) {
+      return "signed-out";
+    }
+    if (error instanceof ServerAppTooOldException) {
+      return "app-outdated";
+    }
     return error instanceof ServerTooOldException
       ? "server-outdated"
       : "server-away";
@@ -263,9 +309,11 @@ export class ConversationDownloadService
       owner === null ||
       (await this.server.membership(owner.orgId)) === null
     ) {
-      conversations.forEach(({ sessionId }) =>
-        found.set(sessionId, "not-shared"),
-      );
+      const why =
+        owner !== null && (await this.sync.isAttached(owner.orgId))
+          ? "signed-out"
+          : "not-shared";
+      conversations.forEach(({ sessionId }) => found.set(sessionId, why));
       return found;
     }
     const { orgId } = owner;
@@ -289,9 +337,7 @@ export class ConversationDownloadService
   private async listed(
     orgId: string,
     sessionIds: readonly string[],
-  ): Promise<
-    readonly ServerConversationCopy[] | "server-away" | "server-outdated"
-  > {
+  ): Promise<readonly ServerConversationCopy[] | Away> {
     try {
       const copies = await this.server.conversationCopies({
         orgId,

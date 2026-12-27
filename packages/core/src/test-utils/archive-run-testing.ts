@@ -26,6 +26,12 @@ import { CoreDocumentModule } from "@repo/core/modules/document/document.module"
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { TEARDOWN_TIMINGS } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.config";
+import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
+import type { InMemoryConversationStoreAdapter } from "@repo/core/modules/session/adapters/conversation-store/in-memory-conversation-store.adapter";
+import {
+  SESSION_REPOSITORY,
+  type SessionRepositoryPort,
+} from "@repo/core/modules/session/database/session/session.repository.port";
 import { CoreSyncModule } from "@repo/core/modules/sync/sync.module";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
@@ -107,6 +113,22 @@ export async function bootArchives({
     ...(dialect === undefined ? {} : { dialect }),
   });
   return { ...bed, ...archiveStepsOf(bed) };
+}
+
+export async function locateConversation(
+  { module, clock }: Pick<ArchiveBed, "clock" | "module">,
+  { sessionId, file }: { sessionId: string; file: string },
+): Promise<InMemoryConversationStoreAdapter> {
+  const sessions = module.get<symbol, SessionRepositoryPort>(
+    SESSION_REPOSITORY,
+  );
+  const session = await sessions.getById(sessionId);
+  if (session === null) throw new Error(`no session ${sessionId}`);
+  session.locate(file, clock.now());
+  await sessions.save(session);
+  return module.get<symbol, InMemoryConversationStoreAdapter>(
+    CONVERSATION_STORE_PORT,
+  );
 }
 
 export function bootFlowArchives(): Promise<FlowBed> {

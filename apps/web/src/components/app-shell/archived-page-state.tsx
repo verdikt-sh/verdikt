@@ -1,10 +1,12 @@
 import type { ArchivedTaskView } from "@repo/sdk/archive";
 import { Navigate } from "@tanstack/react-router";
+import { RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useArchivedTask } from "~/api/archive.queries";
 import type { ArchivedItem } from "~/components/app-shell/archived-header";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { Button } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import { MESSAGES } from "~/lib/messages";
@@ -12,9 +14,11 @@ import { MESSAGES } from "~/lib/messages";
 export function ArchivedNote({
   text,
   busy = false,
+  onRetry,
 }: {
   text: string;
   busy?: boolean;
+  onRetry?: () => void;
 }) {
   return (
     <Stage>
@@ -25,6 +29,14 @@ export function ArchivedNote({
         {busy && <UploadingSpinner className="size-3.5" />}
         <span className="min-w-0">{text}</span>
       </p>
+      {onRetry !== undefined && (
+        <div className="mt-3 flex justify-center">
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            <RotateCw aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      )}
     </Stage>
   );
 }

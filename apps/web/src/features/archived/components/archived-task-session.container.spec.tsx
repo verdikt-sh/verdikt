@@ -1,5 +1,17 @@
-import type { ArchivedTaskRead, ConversationRead } from "@repo/sdk/archive";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type {
+  ArchivedTaskRead,
+  ConversationDownload,
+  ConversationRead,
+  ServerConversations,
+  ServerConversationState,
+} from "@repo/sdk/archive";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -9,20 +21,31 @@ import {
   WRITE_SESSION_ID,
 } from "~/__tests__/archived-pages";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { ArchivedFlowConversationContainer } from "~/features/archived/archived-flow-conversation.container";
 import { ArchivedSessionContainer } from "~/features/archived/archived-session.container";
 import { ArchivedTaskSessionContainer } from "~/features/archived/archived-task-session.container";
 
 const host = vi.hoisted(() => ({
   conversation: vi.fn<(input: unknown) => Promise<ConversationRead>>(),
+  serverConversations:
+    vi.fn<(input: unknown) => Promise<ServerConversations>>(),
+  downloadConversation:
+    vi.fn<(input: unknown) => Promise<ConversationDownload["ended"]>>(),
   task: vi.fn<(input: unknown) => Promise<ArchivedTaskRead>>(),
   restoreSession: vi.fn<(input: unknown) => Promise<never>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
+  const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
+    server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
     archive: {
+      serverConversations: (input) => host.serverConversations(input),
+      downloadConversation: async (input) => ({
+        ended: await host.downloadConversation(input),
+      }),
       task: (input) => host.task(input),
       conversation: (input) => host.conversation(input),
     },
@@ -60,7 +83,23 @@ const TASK_SESSION = {
   screen: <ArchivedTaskSessionContainer />,
 };
 
+const DOWNLOADED: ConversationRead = {
+  messages: [{ from: "assistant", text: "Done, from the server." }],
+  whole: true,
+};
+
+function serverSays(state: ServerConversationState): void {
+  host.serverConversations.mockResolvedValue({
+    orgId: NORTHWIND_ID,
+    conversations: [{ sessionId: WRITE_SESSION_ID, state }],
+  });
+}
+
 beforeEach(() => {
+  host.serverConversations
+    .mockReset()
+    .mockResolvedValue({ orgId: null, conversations: [] });
+  host.downloadConversation.mockReset().mockResolvedValue("not-shared");
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   Element.prototype.scrollTo = () => undefined;
   for (const size of [
@@ -198,4 +237,145 @@ it("goes to the flows when the flow conversation was restored since", async () =
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/flows");
   });
+});
+
+it("asks the server for nothing when the conversation is on this computer", async () => {
+  openArchivedPage(TASK_SESSION);
+
+  await screen.findByRole("log", { name: "Conversation" });
+
+  expect(host.serverConversations).not.toHaveBeenCalled();
+  expect(host.downloadConversation).not.toHaveBeenCalled();
+});
+
+it("downloads a conversation only the server has, says from where, then shows it as one that cannot be continued", async () => {
+  host.conversation.mockResolvedValue(null);
+  serverSays("available");
+  const { promise, resolve } =
+    Promise.withResolvers<ConversationDownload["ended"]>();
+  host.downloadConversation.mockReturnValue(promise);
+
+  openArchivedPage(TASK_SESSION);
+
+  expect(await screen.findByText("Downloading from Northwind")).toBeVisible();
+  expect(host.downloadConversation).toHaveBeenCalledExactlyOnceWith({
+    taskId: ARCHIVED_TASK_ID,
+    sessionId: WRITE_SESSION_ID,
+  });
+
+  host.conversation.mockResolvedValue(DOWNLOADED);
+  resolve("downloaded");
+
+  expect(
+    await screen.findByRole("log", { name: "Conversation" }),
+  ).toHaveTextContent("Done, from the server.");
+  expect(
+    screen.getByText("Read-only. Restore it to continue the conversation."),
+  ).toBeVisible();
+  expect(host.downloadConversation).toHaveBeenCalledTimes(1);
+});
+
+it("keeps what arrives after the page was left, and shows it at once on the way back", async () => {
+  host.conversation.mockResolvedValue(null);
+  serverSays("available");
+  const { promise, resolve } =
+    Promise.withResolvers<ConversationDownload["ended"]>();
+  host.downloadConversation.mockReturnValue(promise);
+  const router = openArchivedPage(TASK_SESSION);
+  await screen.findByText("Downloading from Northwind");
+
+  await act(() => router.navigate({ to: "/archived" }));
+  await screen.findByText("Archived list");
+  host.conversation.mockResolvedValue(DOWNLOADED);
+  resolve("downloaded");
+  await waitFor(() => {
+    expect(host.conversation).toHaveBeenCalledTimes(2);
+  });
+  act(() => {
+    router.history.back();
+  });
+
+  expect(
+    await screen.findByRole("log", { name: "Conversation" }),
+  ).toHaveTextContent("Done, from the server.");
+  expect(host.downloadConversation).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  {
+    ended: "server-away" as const,
+    text: "Connect to Northwind to open it",
+  },
+  {
+    ended: "corrupted" as const,
+    text: "This conversation did not arrive whole from Northwind.",
+  },
+  {
+    ended: "interrupted" as const,
+    text: "This conversation could not be downloaded.",
+  },
+])("says a download ended $ended, and tries again", async ({ ended, text }) => {
+  host.conversation.mockResolvedValue(null);
+  serverSays("available");
+  host.downloadConversation.mockResolvedValue(ended);
+  openArchivedPage(TASK_SESSION);
+  expect(await screen.findByText(text)).toBeVisible();
+
+  host.conversation.mockResolvedValue(DOWNLOADED);
+  host.downloadConversation.mockResolvedValue("downloaded");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(
+    await screen.findByRole("log", { name: "Conversation" }),
+  ).toBeVisible();
+});
+
+it.each([
+  {
+    state: "signed-out" as const,
+    text: "Sign in to Northwind again to open it",
+  },
+  { state: "app-outdated" as const, text: "Update Verdikt to open it" },
+  {
+    state: "server-outdated" as const,
+    text: "The server of Northwind must be updated before you can open it",
+  },
+  {
+    state: "pruned" as const,
+    text: "Northwind no longer has this conversation.",
+  },
+  {
+    state: "not-kept" as const,
+    text: "Neither this Mac nor Northwind has a copy of this conversation.",
+  },
+  {
+    state: "too-large" as const,
+    text: "This conversation is too large to download.",
+  },
+])("says why a conversation cannot be had: $state", async ({ state, text }) => {
+  host.conversation.mockResolvedValue(null);
+  serverSays(state);
+
+  openArchivedPage(TASK_SESSION);
+
+  expect(await screen.findByText(text)).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Retry" }),
+  ).not.toBeInTheDocument();
+  expect(host.downloadConversation).not.toHaveBeenCalled();
+});
+
+it("asks a server out of reach again, then downloads", async () => {
+  host.conversation.mockResolvedValue(null);
+  serverSays("server-away");
+  openArchivedPage(TASK_SESSION);
+  expect(
+    await screen.findByText("Connect to Northwind to open it"),
+  ).toBeVisible();
+
+  serverSays("available");
+  host.downloadConversation.mockReturnValue(new Promise(() => undefined));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(await screen.findByText("Downloading from Northwind")).toBeVisible();
 });

@@ -38,6 +38,7 @@ export interface DownloadedConversationPort {
   addChunk(of: DownloadOf, chunk: DownloadedChunk): Promise<boolean>;
   assemble(of: DownloadOf, whole: WholeCopy): Promise<Assembled>;
   discardChunks(of: DownloadOf): Promise<void>;
+  remove(sessionId: string): Promise<void>;
   used(sessionId: string, at: Date): Promise<void>;
   prune(prune: DownloadsPrune): Promise<void>;
 }

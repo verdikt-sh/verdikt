@@ -264,6 +264,49 @@ describe.each<[string, OpenStore]>([
     await expect(store.read(place.file)).resolves.toBe("written since\n");
   });
 
+  it("puts back a conversation from another file, modified now, and leaves that file", async () => {
+    await openWith();
+    const from = join(store.projects, "elsewhere.jsonl");
+    await store.write(from, "from the server\n");
+    const before = Date.now() - 1000;
+
+    await store.port.putBackFrom(from, place);
+
+    await expect(store.read(place.file)).resolves.toBe("from the server\n");
+    await expect(store.read(from)).resolves.toBe("from the server\n");
+    expect(await store.modifiedAt(place.file)).toBeGreaterThan(before);
+  });
+
+  it("leaves out of it a last line that did not arrive whole, and puts back nothing without one", async () => {
+    await openWith();
+    const from = join(store.projects, "elsewhere.jsonl");
+    const whole = `${"x".repeat(70_000)}\nsecond\n`;
+    await store.write(from, `${whole}{"cut":"${"y".repeat(150_000)}`);
+
+    await store.port.putBackFrom(from, place);
+    await expect(store.read(place.file)).resolves.toBe(whole);
+
+    await lose();
+    await store.write(from, '{"cut":');
+    await expect(store.port.putBackFrom(from, place)).rejects.toThrow(
+      "no whole line",
+    );
+    await expect(store.read(place.file)).resolves.toBeNull();
+  });
+
+  it("never writes another file over a conversation that is there, and fails without that file", async () => {
+    await openWith();
+    const from = join(store.projects, "elsewhere.jsonl");
+    await expect(store.port.putBackFrom(from, place)).rejects.toThrow(from);
+    await expect(store.read(place.file)).resolves.toBeNull();
+    await store.write(from, "from the server\n");
+    await seed("said here\n");
+
+    await store.port.putBackFrom(from, place);
+
+    await expect(store.read(place.file)).resolves.toBe("said here\n");
+  });
+
   it("puts the tool results back alone when only their folder is gone", async () => {
     await openWith();
     await seed();

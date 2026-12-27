@@ -1,5 +1,4 @@
 import type { StepsOfRun, SubFlowRun, TaskRun } from "@repo/sdk";
-import type { ArchivedTaskSession } from "@repo/sdk/archive";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronRight,
@@ -17,6 +16,10 @@ import { LoadingIndicator } from "~/components/loading-indicator";
 import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+  LostConversations,
+  type TaskConversations,
+} from "~/features/task-view/components/lost-conversations";
 import { RunSegments } from "~/features/task-view/components/run-segments";
 import {
   type ArchivedStepKind,
@@ -31,19 +34,17 @@ import { agentLabel } from "~/lib/agent";
 import { archivedStepLink } from "~/lib/archived-link";
 import { cn } from "~/lib/cn";
 import { formatCount, formatDuration } from "~/lib/format";
-import { messageText } from "~/lib/message-text";
 import { MESSAGES } from "~/lib/messages";
 import { runNumberLabel } from "~/lib/run-again";
 import { runLook } from "~/lib/run-look";
 import { failureClass } from "~/lib/run-status";
 import { runSummary } from "~/lib/run-summary";
-import { THIS_DEVICE } from "~/lib/secret-place";
 import { stepLines } from "~/lib/step-runs";
 
 type RunOfArchivedTaskProps = {
   taskId: string;
   run: TaskRun;
-  sessions: readonly ArchivedTaskSession[];
+  conversations: TaskConversations;
   openAtFirst: boolean;
 };
 
@@ -141,32 +142,45 @@ function NotLoaded() {
   );
 }
 
-function PartlyHere({ rows }: { rows: readonly ArchivedStepRow[] }) {
-  return rows.some(({ lost }) => lost) ? (
-    <p className="border-t px-3 py-2 text-note-muted">
-      {messageText("ARCHIVED.RUN_PARTLY_HERE", { device: THIS_DEVICE.device })}
-    </p>
-  ) : null;
+function PartlyHere({
+  rows,
+  conversations,
+}: {
+  rows: readonly ArchivedStepRow[];
+  conversations: TaskConversations;
+}) {
+  return (
+    <LostConversations
+      of="run"
+      losses={rows.map(({ lost }) => lost)}
+      someOpen={rows.some(({ opens }) => opens?.target.kind === "session")}
+      conversations={conversations}
+      className="border-t px-3 py-2"
+    />
+  );
 }
 
 function SubSteps({
   taskId,
   stepId,
   sub,
-  sessions,
+  conversations,
 }: {
   taskId: string;
   stepId: string;
   sub: SubFlowRun;
-  sessions: readonly ArchivedTaskSession[];
+  conversations: TaskConversations;
 }) {
   const scripts = useScriptRuns(sub.runId);
   if (scripts.loading) return <LoadingIndicator />;
   if (scripts.failed) return <NotLoaded />;
-  const rows = subStepRows(sub, keptOfRun(sessions, scripts.runs));
+  const rows = subStepRows(
+    sub,
+    keptOfRun(conversations.places.of, scripts.runs),
+  );
   return (
     <>
-      <PartlyHere rows={rows} />
+      <PartlyHere rows={rows} conversations={conversations} />
       <ul aria-label={`Sub-steps of ${stepId}`}>
         {rows.map((row) => (
           <li key={row.key}>
@@ -182,12 +196,12 @@ function Steps({
   taskId,
   run,
   steps,
-  sessions,
+  conversations,
 }: Omit<RunOfArchivedTaskProps, "openAtFirst"> & { steps: StepsOfRun }) {
   const scripts = useScriptRuns(run.runId);
   if (scripts.loading) return <LoadingIndicator />;
   if (scripts.failed) return <NotLoaded />;
-  const kept = keptOfRun(sessions, scripts.runs);
+  const kept = keptOfRun(conversations.places.of, scripts.runs);
   const lines = stepLines({
     run: steps,
     scripts: scripts.runs,
@@ -200,7 +214,10 @@ function Steps({
   });
   return (
     <>
-      <PartlyHere rows={lines.flatMap(({ rows }) => rows)} />
+      <PartlyHere
+        rows={lines.flatMap(({ rows }) => rows)}
+        conversations={conversations}
+      />
       <ol aria-label="Steps">
         {lines.map(({ line, step, rows }) => (
           <li key={line.id}>
@@ -213,7 +230,7 @@ function Steps({
                 taskId={taskId}
                 stepId={line.id}
                 sub={sub}
-                sessions={sessions}
+                conversations={conversations}
               />
             ))}
           </li>
@@ -237,7 +254,7 @@ function runMs(steps: StepsOfRun | null): number | null {
 export function ArchivedRun({
   taskId,
   run,
-  sessions,
+  conversations,
   openAtFirst,
 }: RunOfArchivedTaskProps) {
   const [expanded, setExpanded] = useState(openAtFirst);
@@ -310,7 +327,12 @@ export function ArchivedRun({
         ) : failed ? (
           <NotLoaded />
         ) : steps === null ? null : (
-          <Steps taskId={taskId} run={run} steps={steps} sessions={sessions} />
+          <Steps
+            taskId={taskId}
+            run={run}
+            steps={steps}
+            conversations={conversations}
+          />
         )}
       </div>
     </section>

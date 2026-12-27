@@ -155,6 +155,10 @@ export class FileDownloadedConversationAdapter implements DownloadedConversation
     return rm(this.chunksFolderOf(of), { recursive: true, force: true });
   }
 
+  public remove(sessionId: string): Promise<void> {
+    return rm(this.folderOf(sessionId), { recursive: true, force: true });
+  }
+
   public async used(sessionId: string, at: Date): Promise<void> {
     await unlessMissing(utimes(this.folderOf(sessionId), at, at), undefined);
   }

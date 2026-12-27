@@ -31,6 +31,7 @@ export interface ConversationStorePort {
     place: ConversationPlace,
   ): Promise<PutBackConversation>;
   carry(from: ConversationPlace, to: ConversationPlace): Promise<void>;
+  putBackFrom(from: string, place: ConversationPlace): Promise<void>;
   held(
     places: ReadonlyMap<string, ConversationPlace>,
   ): Promise<ReadonlySet<string>>;

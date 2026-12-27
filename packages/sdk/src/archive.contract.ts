@@ -74,6 +74,54 @@ export const conversationReadSchema = z
   })
   .nullable();
 
+export const serverConversationStateSchema = z.enum([
+  "available",
+  "app-outdated",
+  "not-kept",
+  "not-shared",
+  "pruned",
+  "server-away",
+  "server-outdated",
+  "signed-out",
+  "too-large",
+]);
+
+export const serverConversationsSchema = z.strictObject({
+  orgId: z.uuid().nullable(),
+  conversations: z.array(
+    z.strictObject({
+      sessionId: z.uuid(),
+      state: serverConversationStateSchema,
+    }),
+  ),
+});
+
+export const downloadConversationInputSchema = z.object({
+  taskId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const conversationDownloadSchema = z.strictObject({
+  ended: z.enum([
+    "downloaded",
+    "corrupted",
+    "interrupted",
+    "app-outdated",
+    "not-kept",
+    "not-shared",
+    "pruned",
+    "server-away",
+    "server-outdated",
+    "signed-out",
+    "too-large",
+  ]),
+});
+
+export const conversationsHereSchema = z.strictObject({
+  sessions: z.array(z.uuid()),
+  flowConversations: z.array(z.uuid()),
+});
+
 export const archiveContract = {
   task: oc.input(readArchivedTaskInputSchema).output(archivedTaskReadSchema),
   documents: oc
@@ -88,6 +136,13 @@ export const archiveContract = {
   conversation: oc
     .input(readConversationInputSchema)
     .output(conversationReadSchema),
+  conversationsHere: oc.output(conversationsHereSchema),
+  serverConversations: oc
+    .input(readArchivedTaskInputSchema)
+    .output(serverConversationsSchema),
+  downloadConversation: oc
+    .input(downloadConversationInputSchema)
+    .output(conversationDownloadSchema),
 };
 
 export type ReadArchivedTaskInput = z.infer<typeof readArchivedTaskInputSchema>;
@@ -102,3 +157,12 @@ export type ArchivedDocuments = z.infer<typeof archivedDocumentsSchema>;
 export type ArchivedDocumentRead = z.infer<typeof archivedDocumentReadSchema>;
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>;
 export type ConversationRead = z.infer<typeof conversationReadSchema>;
+export type ServerConversationState = z.infer<
+  typeof serverConversationStateSchema
+>;
+export type ConversationsHere = z.infer<typeof conversationsHereSchema>;
+export type ServerConversations = z.infer<typeof serverConversationsSchema>;
+export type DownloadConversationInput = z.infer<
+  typeof downloadConversationInputSchema
+>;
+export type ConversationDownload = z.infer<typeof conversationDownloadSchema>;

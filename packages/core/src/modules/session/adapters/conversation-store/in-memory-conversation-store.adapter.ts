@@ -149,6 +149,24 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     return Promise.resolve();
   }
 
+  public putBackFrom(from: string, place: ConversationPlace): Promise<void> {
+    const source = this.read(from);
+    if (source === null) {
+      return Promise.reject(new Error(`no file at ${from}`));
+    }
+    if (this.files.has(place.file)) {
+      return Promise.resolve();
+    }
+    const whole = source.slice(0, source.lastIndexOf("\n") + 1);
+    if (whole === "") {
+      return Promise.reject(
+        new Error(`no whole line of a conversation in ${from}`),
+      );
+    }
+    this.write(place.file, whole);
+    return Promise.resolve();
+  }
+
   public held(
     places: ReadonlyMap<string, ConversationPlace>,
   ): Promise<ReadonlySet<string>> {

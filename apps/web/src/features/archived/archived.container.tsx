@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useState } from "react";
 
+import { useConversationsHere } from "~/api/archive.queries";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
@@ -42,6 +43,7 @@ function ArchivedBody({
   show: Filter;
   onShow: (show: Filter) => void;
 }) {
+  const here = useConversationsHere();
   const restore = useRestore();
   const restoreConversation = useRestoreFlowConversation();
   const rowRestore: RowRestore = {
@@ -77,6 +79,7 @@ function ArchivedBody({
       ) : (
         <ArchivedList
           rows={rows}
+          here={here}
           restore={rowRestore}
           openAt={openAt}
           onScrolled={(offset) => {

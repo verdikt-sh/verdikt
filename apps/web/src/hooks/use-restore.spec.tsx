@@ -25,9 +25,9 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type RestoreTarget, useRestore } from "~/hooks/use-restore";
+import { invalidateArchived } from "~/lib/archived-queries";
 import {
   archivedQuery,
-  invalidateArchived,
   restoreRunQuery,
   taskListQuery,
   worktreePresenceQuery,

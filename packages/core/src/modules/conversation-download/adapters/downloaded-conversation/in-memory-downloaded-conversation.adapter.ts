@@ -108,6 +108,11 @@ export class InMemoryDownloadedConversationAdapter implements DownloadedConversa
     return Promise.resolve();
   }
 
+  public remove(sessionId: string): Promise<void> {
+    this.downloads.delete(sessionId);
+    return Promise.resolve();
+  }
+
   public used(sessionId: string, at: Date): Promise<void> {
     const download = this.downloads.get(sessionId) ?? null;
     if (download !== null) {

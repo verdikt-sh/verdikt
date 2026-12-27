@@ -3,8 +3,8 @@ import type {
   ArchivedFiles,
   GetArchivedTaskResponseDto,
 } from "@repo/core/modules/archive/queries/get-archived-task/get-archived-task.response.dto";
+import { ArchivedConversationService } from "@repo/core/modules/archive/services/archived-conversation/archived-conversation.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -13,10 +13,10 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 export class ArchivedTaskService {
   public constructor(
     private readonly tasks: TaskService,
-    private readonly sessions: SessionService,
     private readonly worktrees: WorktreeService,
     private readonly flows: FlowService,
     private readonly sync: SyncService,
+    private readonly conversations: ArchivedConversationService,
   ) {}
 
   public async read(
@@ -28,7 +28,7 @@ export class ArchivedTaskService {
     }
     const [files, sessions, conversation, inOrganisation] = await Promise.all([
       this.filesOf(taskId),
-      this.sessions.recordsOf(taskId),
+      this.conversations.recordsOf(taskId),
       this.flows.conversationOf(taskId),
       this.sync.isAttached(task.orgId),
     ]);

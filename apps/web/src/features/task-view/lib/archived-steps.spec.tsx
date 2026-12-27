@@ -35,7 +35,7 @@ describe("spentMs", () => {
   });
 });
 
-const NOTHING_KEPT = keptOfRun([], []);
+const NOTHING_KEPT = keptOfRun(new Map(), []);
 
 type StepRun = StepWithRuns["stepRuns"][number];
 
@@ -68,7 +68,7 @@ function stepRun(overrides: Partial<StepRun>): StepRun {
   };
 }
 
-function rowsOf(overrides: Partial<StepWithRuns>) {
+function rowsOf(overrides: Partial<StepWithRuns>, kept = NOTHING_KEPT) {
   const step: StepWithRuns = {
     id: "write",
     kind: "skill",
@@ -91,7 +91,7 @@ function rowsOf(overrides: Partial<StepWithRuns>) {
     runSteps: [],
   });
   if (line === undefined) throw new Error("the step has no line");
-  return archivedStepRows({ step, line, kept: NOTHING_KEPT });
+  return archivedStepRows({ step, line, kept });
 }
 
 describe("archivedStepRows", () => {
@@ -103,7 +103,7 @@ describe("archivedStepRows", () => {
     });
 
     expect(rows.length).toBeGreaterThan(1);
-    expect(rows.some(({ lost }) => lost)).toBe(false);
+    expect(rows.some(({ lost }) => lost !== null)).toBe(false);
   });
 
   it("calls lost a script whose log is gone", () => {
@@ -113,8 +113,30 @@ describe("archivedStepRows", () => {
       stepRuns: [stepRun({})],
     });
 
-    expect(row).toMatchObject({ lost: true, opens: null });
+    expect(row).toMatchObject({ lost: "not-here", opens: null });
   });
+
+  it.each([
+    { place: "here", opens: true, lost: null },
+    { place: "on-server", opens: true, lost: null },
+    { place: "asking", opens: false, lost: null },
+    { place: "pruned", opens: false, lost: "pruned" },
+  ] as const)(
+    "opens a session by where its conversation is: $place",
+    ({ place, opens, lost }) => {
+      const target = { kind: "session", sessionId: "one" } as const;
+
+      const [row] = rowsOf(
+        { stepRuns: [stepRun({ target })] },
+        keptOfRun(new Map([["one", place]]), []),
+      );
+
+      expect(row).toMatchObject({
+        opens: opens ? { target, attempt: null } : null,
+        lost,
+      });
+    },
+  );
 
   it("lists the session of a variant of an earlier round", () => {
     const variants: StepRun["variants"] = [];
@@ -168,8 +190,8 @@ describe("subStepRows", () => {
     };
 
     expect(subStepRows(sub, NOTHING_KEPT)).toMatchObject([
-      { key: "sub/0", lost: true },
-      { key: "sub/0/first", lost: true, state: "Earlier session" },
+      { key: "sub/0", lost: "not-here" },
+      { key: "sub/0/first", lost: "not-here", state: "Earlier session" },
     ]);
   });
 });

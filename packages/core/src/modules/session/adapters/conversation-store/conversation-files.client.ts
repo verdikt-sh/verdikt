@@ -18,7 +18,8 @@ import { dirname, join, relative } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 
-import { lastBufferLines } from "@repo/core/libs/fs/file-lines";
+import { lastBufferLines, wholeLinesEnd } from "@repo/core/libs/fs/file-lines";
+import { isTaken } from "@repo/core/libs/fs/fs-errors";
 import {
   asideSuffix,
   besideOf,
@@ -221,4 +222,21 @@ export async function carryConversation(
   } finally {
     await rm(temporary, { force: true });
   }
+}
+
+export async function copyWholeLines(from: string, to: string): Promise<void> {
+  if (await exists(to)) {
+    return;
+  }
+  const end = await wholeLinesEnd(from);
+  if (end === 0) {
+    throw new Error(`no whole line of a conversation in ${from}`);
+  }
+  await putNew(to, (file) =>
+    pipeline(createReadStream(from, { end: end - 1 }), file),
+  ).catch((error: unknown) => {
+    if (!isTaken(error)) {
+      throw error;
+    }
+  });
 }

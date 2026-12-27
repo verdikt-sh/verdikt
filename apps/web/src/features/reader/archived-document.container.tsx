@@ -101,7 +101,7 @@ function DrawnFile({
   if (bytes.data === null) {
     return onServer ? (
       <ArchivedNote
-        text={messageText("ARCHIVED.DOCUMENT_UNREACHABLE", { organisation })}
+        text={messageText("ARCHIVED.UNREACHABLE", { organisation })}
       />
     ) : (
       <FileNotShown name={name} why="READER.NOT_IN_TASK" />
@@ -189,7 +189,7 @@ function DocumentShown({
   if (kind === "unreachable") {
     return (
       <ArchivedNote
-        text={messageText("ARCHIVED.DOCUMENT_UNREACHABLE", { organisation })}
+        text={messageText("ARCHIVED.UNREACHABLE", { organisation })}
       />
     );
   }

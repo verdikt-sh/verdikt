@@ -16,6 +16,7 @@ import {
 import { lastFileLines } from "@repo/core/libs/fs/file-lines";
 import {
   carryConversation,
+  copyWholeLines,
   exists,
   FILE_MODE,
   filesUnder,
@@ -108,6 +109,10 @@ export class FileConversationStoreAdapter implements ConversationStorePort {
 
   public carry(from: ConversationPlace, to: ConversationPlace): Promise<void> {
     return carryConversation(from, to);
+  }
+
+  public putBackFrom(from: string, place: ConversationPlace): Promise<void> {
+    return copyWholeLines(from, place.file);
   }
 
   public async held(

@@ -8,6 +8,7 @@ import {
   createRouter,
   Outlet,
   RouterProvider,
+  type RouterHistory,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -55,7 +56,7 @@ export function openArchivedPage({
   at: string;
   path: string;
   screen: ReactNode;
-}): AnyRouter {
+}): Pick<AnyRouter, "navigate" | "state"> & { history: RouterHistory } {
   const root = createRootRoute({
     component: () => (
       <TooltipProvider>
