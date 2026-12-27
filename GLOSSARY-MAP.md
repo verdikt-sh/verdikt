@@ -48,6 +48,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [PTY](./packages/core/src/modules/pty/GLOSSARY.md): technical; runs a live program in a pseudo-terminal, inside the PTY process.
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
 - [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with.
+- [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
 - [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; runs Codex once without a terminal user, and reads the closing message it leaves in a file.
 - [Git](./packages/core/src/modules/git/GLOSSARY.md): technical; runs git on a repository of this device, in an internal mode that reads and a user mode that checks out.
 - [Database](./packages/core/src/modules/database/GLOSSARY.md): technical; opens the database of the host, SQLite, or of the server, Postgres, migrated when the side chooses.
@@ -308,3 +309,9 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task → Task activity**: the tasks to watch, their organisation and their sessions come from `TaskService`, and each `TaskSavedEvent` works the activity of its tasks out again.
 - **Task activity → Sync**: the sync sends the **Activity entries** through `TaskActivityService.syncOutboxes`, last, only those of the member this device is attached as (ADR-0233), applies the pulled ones through `applyRemote`, forgets them on leaving through `leaveOrganisation`, and wakes on `TaskActivitySavedEvent`.
 - **Task activity → Team**: each card of the **Board** carries the **Task activity** of its task, through `TaskActivityService.ofTasks` and `ofMemberTasks`, and `TaskActivityChangedEvent` sends the cards of its tasks again.
+- **Claude account → Agent account**: `ClaudeAccountProviderAdapter` answers the account provider port through `ClaudeAccountService`: the state of an account, its sign-in, its removal, the environment a `claude` runs with on it and where its conversations are (ADR-0298).
+- **Preference → Agent account**: the spaces are Personal and the organisations of `PreferenceService.attachedOrganisations`; when one is left, `PreferenceChangedEvent` has its account and the choices of its sessions forgotten.
+- **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account`, three tables only the host's database has (ADR-0298).
+- **Claude Code → Claude account**: the `claude` an account signs in with is the installation `ClaudeCodeService` finds.
+- **Process → Claude account**: each `claude auth` is a dialogue started, recorded and reaped through `ProcessService`, under the owner kind `claude-account`.
+- **Shell environment → Claude account**: Claude Code's own folder and the home folder come from `ShellEnvironmentService`.

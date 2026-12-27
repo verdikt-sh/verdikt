@@ -14,6 +14,24 @@ export interface AgentAccountView {
   signingIn: boolean;
 }
 
+export interface ListedAccount {
+  id: string;
+  own: boolean;
+  email: string | null;
+  plan: string | null;
+}
+
+export interface SessionPlace {
+  sessionId: string;
+  taskId: string;
+}
+
+export interface SessionChoice extends SessionPlace {
+  spaceId: string;
+  accountId: string;
+  state: "pending" | "kept";
+}
+
 export interface SpaceAccountView {
   spaceId: string;
   provider: AgentProvider;
