@@ -86,6 +86,7 @@ class ParcelFileWatch implements FileWatch {
   private rootGoneAt: number | null = null;
   private readonly rootGone = Promise.withResolvers<void>();
   private lost = false;
+  private away = false;
   private stopping: Promise<void> | null = null;
   private rewatching: Promise<void> = Promise.resolve();
 
@@ -118,7 +119,11 @@ class ParcelFileWatch implements FileWatch {
 
   public async checkFolder(): Promise<void> {
     const real = await realPathOf(this.asked);
-    if (real !== this.input.folder && this.watching()) {
+    if (real === null) {
+      this.away = true;
+      return;
+    }
+    if ((this.away || real !== this.input.folder) && this.watching()) {
       this.lose();
     }
   }
