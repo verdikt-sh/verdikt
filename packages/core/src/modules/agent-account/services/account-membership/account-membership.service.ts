@@ -90,22 +90,28 @@ export class AccountMembershipService implements OnApplicationBootstrap {
       );
     }
     const account = await this.list.get(accountId);
-    await this.list.whileLeaving(accountId, async () => {
-      await this.signIns.cancel(accountId);
-      await this.running.turnOffOn(accountId);
-      if (!(await this.provider.signOut(account))) {
-        throw new AgentAccountSignOutFailedException(
-          "the agent account could not be signed out, so it was not removed",
-          { metadata: { accountId } },
-        );
-      }
-      await this.provider.remove(account);
-      await this.spaces.toChooseAgain(accountId);
-      await this.choices.forgetAccount(accountId);
-      await this.list.forget(accountId);
-      this.states.forget(accountId);
-    });
-    this.changes.changed();
+    try {
+      await this.list.whileLeaving(accountId, () => this.leave(account));
+    } finally {
+      this.changes.changed();
+    }
+  }
+
+  private async leave(account: ListedAccount): Promise<void> {
+    const accountId = account.id;
+    await this.signIns.cancel(accountId);
+    await this.running.turnOffOn(accountId);
+    if (!(await this.provider.signOut(account))) {
+      throw new AgentAccountSignOutFailedException(
+        "the agent account could not be signed out, so it was not removed",
+        { metadata: { accountId } },
+      );
+    }
+    await this.provider.remove(account);
+    await this.spaces.toChooseAgain(accountId);
+    await this.choices.forgetAccount(accountId);
+    await this.list.forget(accountId);
+    this.states.forget(accountId);
   }
 
   private async warm(): Promise<void> {
@@ -165,9 +171,7 @@ export class AccountMembershipService implements OnApplicationBootstrap {
     if ((await this.list.listed()).length > 1) {
       return;
     }
-    for (const spaceId of await this.spaces.known()) {
-      await this.spaces.choose(spaceId, OWN_ACCOUNT_ID);
-    }
+    await this.spaces.choose(await this.spaces.known(), OWN_ACCOUNT_ID);
   }
 
   private async drop(id: string): Promise<void> {

@@ -13,7 +13,7 @@ export class SessionChoicesService {
 
   public async all(): Promise<Map<string, SessionChoice>> {
     const rows = await this.db
-      .selectFrom("session_account")
+      .selectFrom("session_account_choice")
       .selectAll()
       .orderBy("session_id")
       .execute();
@@ -35,16 +35,21 @@ export class SessionChoicesService {
     return (await this.all()).get(sessionId) ?? null;
   }
 
-  public async save(choice: SessionChoice): Promise<void> {
+  public async save(choices: readonly SessionChoice[]): Promise<void> {
+    if (choices.length === 0) {
+      return;
+    }
     await this.db
-      .insertInto("session_account")
-      .values({
-        session_id: choice.sessionId,
-        task_id: choice.taskId,
-        space_id: choice.spaceId,
-        account_id: choice.accountId,
-        state: choice.state,
-      })
+      .insertInto("session_account_choice")
+      .values(
+        choices.map((choice) => ({
+          session_id: choice.sessionId,
+          task_id: choice.taskId,
+          space_id: choice.spaceId,
+          account_id: choice.accountId,
+          state: choice.state,
+        })),
+      )
       .onConflict((conflict) =>
         conflict.column("session_id").doUpdateSet((update) => ({
           task_id: update.ref("excluded.task_id"),
@@ -59,16 +64,24 @@ export class SessionChoicesService {
   public async forget(sessionIds: readonly string[]): Promise<void> {
     if (sessionIds.length > 0) {
       await this.db
-        .deleteFrom("session_account")
+        .deleteFrom("session_account_choice")
         .where("session_id", "in", sessionIds)
         .execute();
     }
   }
 
+  public async forgetPending(spaceId: string): Promise<void> {
+    await this.db
+      .deleteFrom("session_account_choice")
+      .where("space_id", "=", spaceId)
+      .where("state", "=", "pending")
+      .execute();
+  }
+
   public async forgetSpaces(spaceIds: readonly string[]): Promise<void> {
     if (spaceIds.length > 0) {
       await this.db
-        .deleteFrom("session_account")
+        .deleteFrom("session_account_choice")
         .where("space_id", "in", spaceIds)
         .execute();
     }
@@ -79,7 +92,7 @@ export class SessionChoicesService {
     spaceId: string | null = null,
   ): Promise<void> {
     const rows = this.db
-      .deleteFrom("session_account")
+      .deleteFrom("session_account_choice")
       .where("account_id", "=", accountId);
     await (
       spaceId === null ? rows : rows.where("space_id", "=", spaceId)

@@ -228,6 +228,12 @@ export class SessionProgramService {
       });
     }
     await this.conversations.requireStartable(session);
+    if (queued !== null && account === null && session.agent === "claude") {
+      throw new SessionOffException(
+        "the session was turned on again after its account was asked",
+        { metadata: { sessionId } },
+      );
+    }
     if (account !== null && queued !== null) {
       await this.conversations.followAccount(queued, account.conversations);
     }

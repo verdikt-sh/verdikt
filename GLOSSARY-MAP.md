@@ -133,7 +133,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Database → Repo**: repos are rows of a table only the host's database has, which the repo module claims (ADR-0025).
 - **Database → Worktree**: worktrees are rows of a table only the host's database has, which the worktree module claims (ADR-0025).
 - **Database → Task**: tasks are rows of the synced `task` table, which the task module claims, with its outbox tables `task_outbox` and `task_outbox_target`, and the **Picked-up tasks** rows of the `picked_up_task` table, never synced, all only the host's database has (ADR-0096, ADR-0133).
-- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME` (ADR-0057).
+- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME`, for the own account (ADR-0057); a session on another account has the folder of that account instead (ADR-0298).
 - **Database → Session**: sessions, their session events and their last screens are rows of tables only the host's database has, which the session module claims (ADR-0025).
 - **Claude Code → Session**: each start of a session asks `ClaudeCodeService.accepted()` for the path of the installation and the effort, fast mode and theme it takes, and each new session asks `ClaudeCodeService.print()` once for its short title.
 - **Codex → Session**: the start of a session whose agent is Codex asks `CodexService.prepare()` for the path of `codex` and the **Schema file** of its step, and its end reads the **Closing message** with `CodexService.closingMessage()`, or removes its files with `CodexService.discard()` when it was turned off or failed (ADR-0227).
@@ -315,7 +315,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Agent account → Terminal**: `SessionRestartService` hands `AgentAccountService.programsWith` what a running session does, its restart in a detached terminal and its turn off.
 - **Claude account → Agent account**: `ClaudeAccountProviderAdapter` answers the account provider port through `ClaudeAccountService`: the state of an account, its sign-in, its removal, the environment a `claude` runs with on it and where its conversations are (ADR-0298).
 - **Preference → Agent account**: the spaces are Personal and the organisations of `PreferenceService.attachedOrganisations`; when one is left, `PreferenceChangedEvent` has its account and the choices of its sessions forgotten.
-- **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account`, three tables only the host's database has (ADR-0298).
+- **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account_choice`, three tables only the host's database has (ADR-0298).
 - **Claude Code → Claude account**: the `claude` an account signs in with is the installation `ClaudeCodeService` finds.
 - **Process → Claude account**: each `claude auth` is a dialogue started, recorded and reaped through `ProcessService`, under the owner kind `claude-account`.
 - **Shell environment → Claude account**: Claude Code's own folder and the home folder come from `ShellEnvironmentService`.

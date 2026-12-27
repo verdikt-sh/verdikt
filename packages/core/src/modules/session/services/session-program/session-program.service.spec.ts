@@ -83,11 +83,14 @@ describe("SessionProgramService", () => {
     });
   }
 
-  async function said(accountFolder: string, line = LINE): Promise<string> {
+  async function said(
+    accountFolder: string,
+    { line = LINE, sessionId = SESSION } = {},
+  ): Promise<string> {
     const file = `${accountFolder}/${FILE}`;
     bed.store.write(file, line);
     const writer = bed.module.get(SessionWriteService);
-    await writer.run(SESSION, async (queued) => {
+    await writer.run(sessionId, async (queued) => {
       await writer.write(queued, (found, at) =>
         found.converse(CONVERSATION, at),
       );
@@ -167,7 +170,7 @@ describe("SessionProgramService", () => {
     expect(bed.store.read(before)).toBe(LINE);
     expect(started[1]?.args).toContain(CONVERSATION);
 
-    await said(`/accounts/${work}/projects`, LINE + LINE);
+    await said(`/accounts/${work}/projects`, { line: LINE + LINE });
     bed.store.write(carried, LINE + LINE);
     await stopThenTurnOn();
     await bed.personalUses("own");
@@ -187,6 +190,36 @@ describe("SessionProgramService", () => {
 
     expect(carry).not.toHaveBeenCalled();
     expect(bed.store.read(file)).toBe(LINE);
+  });
+
+  it("resumes the longest a conversation went, when another session took it further on another account", async () => {
+    const work = await bed.addAccount("alex@example.com");
+    await start();
+    const before = await said("/own/projects");
+    await sessions.ended(SESSION, CLEAN);
+    await create(NEXT, {
+      ...CODEX_STEP,
+      agent: "claude",
+      model: "opus",
+      conversation: { kind: "reuse", sessionId: SESSION },
+    });
+    await bed.personalUses(work);
+    await start(NEXT);
+    const further = `/conversations/${work}/${FILE}`;
+    bed.store.write(further, LINE + LINE);
+    bed.clock.advance(1000);
+    await said(`/accounts/${work}/projects`, {
+      line: LINE + LINE,
+      sessionId: NEXT,
+    });
+    bed.store.write(further, LINE + LINE);
+    await sessions.ended(NEXT, CLEAN);
+    await bed.personalUses("own");
+    await sessions.turn(SESSION, "on");
+
+    await start();
+
+    expect(bed.store.read(before)).toBe(LINE + LINE);
   });
 
   it("asks no account for a Codex session", async () => {

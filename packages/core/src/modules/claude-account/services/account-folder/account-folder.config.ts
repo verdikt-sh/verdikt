@@ -9,7 +9,4 @@ export const SHARED_ITEMS = [
   "themes",
   "keybindings.json",
   "plugins",
-  "file-history",
-  "todos",
-  "plans",
 ] as const;

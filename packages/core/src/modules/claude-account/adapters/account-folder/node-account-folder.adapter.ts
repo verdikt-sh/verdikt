@@ -89,6 +89,20 @@ export class NodeAccountFolderAdapter implements AccountFolderPort {
     await this.removeTree(away, expected);
   }
 
+  public async removeLeftovers(): Promise<void> {
+    const root = this.root();
+    const names = await readdir(root).catch(() => []);
+    for (const name of names) {
+      const folder = join(root, name);
+      const expected = name.startsWith(REMOVING_PREFIX)
+        ? await this.openedFolder(folder)
+        : null;
+      if (expected !== null) {
+        await this.removeTree(folder, expected);
+      }
+    }
+  }
+
   private async openedFolder(folder: string): Promise<Stats | null> {
     let handle: FileHandle;
     try {

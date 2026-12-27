@@ -4,12 +4,13 @@ import {
   AGENT_ACCOUNT_DB,
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
-import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import {
+  CLAUDE_PROVIDER,
+  OWN_ACCOUNT_ID,
+} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { AgentAccountNotFoundException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
 import type { ListedAccount } from "@repo/core/modules/agent-account/domain/agent-account.types";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-
-const PROVIDER = "claude";
 
 export const OWN_ACCOUNT: ListedAccount = {
   id: OWN_ACCOUNT_ID,
@@ -35,17 +36,12 @@ export class AccountListService {
       .orderBy("added_at")
       .orderBy("id")
       .execute();
-    return [
-      OWN_ACCOUNT,
-      ...rows
-        .filter(({ id }) => !this.leaving.has(id))
-        .map((row) => ({ ...row, own: false })),
-    ];
+    return [OWN_ACCOUNT, ...rows.map((row) => ({ ...row, own: false }))];
   }
 
   public async get(id: string): Promise<ListedAccount> {
     const found = (await this.listed()).find((account) => account.id === id);
-    if (found === undefined) {
+    if (found === undefined || this.isLeaving(id)) {
       throw new AgentAccountNotFoundException(
         "no agent account has this id on this device",
         { metadata: { accountId: id } },
@@ -54,12 +50,22 @@ export class AccountListService {
     return found;
   }
 
+  public isLeaving(id: string): boolean {
+    return this.leaving.has(id);
+  }
+
   public async addUnsigned(): Promise<string> {
     const at = this.clock.now();
     const id = uuidV7(at);
     await this.db
       .insertInto("agent_account")
-      .values({ id, provider: PROVIDER, email: null, plan: null, added_at: at })
+      .values({
+        id,
+        provider: CLAUDE_PROVIDER,
+        email: null,
+        plan: null,
+        added_at: at,
+      })
       .execute();
     return id;
   }

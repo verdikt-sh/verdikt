@@ -24,7 +24,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .modifyEnd(sql`strict`)
     .execute();
   await db.schema
-    .createTable("session_account")
+    .createTable("session_account_choice")
     .addColumn("session_id", "text", (column) => column.primaryKey().notNull())
     .addColumn("task_id", "text", (column) => column.notNull())
     .addColumn("space_id", "text", (column) => column.notNull())

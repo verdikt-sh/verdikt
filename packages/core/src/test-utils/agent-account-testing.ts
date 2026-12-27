@@ -68,14 +68,11 @@ export async function bootAgentAccounts(
   const restarted: string[] = [];
   const turnedOff: string[] = [];
   accounts.spacesWith({
-    spaceOf: (taskId) => Promise.resolve(tasks.get(taskId) ?? null),
+    spacesOf: () => Promise.resolve(tasks),
   });
   accounts.programsWith({
-    workOf: ({ sessionId }) =>
-      Promise.resolve(
-        work.get(sessionId) ?? { isBusy: false, playsStep: false },
-      ),
-    restart: (sessionId) => {
+    worksOf: () => Promise.resolve(work),
+    restart: ({ sessionId }) => {
       restarted.push(sessionId);
       return Promise.resolve();
     },

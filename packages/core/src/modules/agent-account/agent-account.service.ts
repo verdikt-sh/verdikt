@@ -42,6 +42,7 @@ import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/pre
 export type {
   AccountConversations,
   AccountOfStart,
+  SessionPlace,
   SessionPrograms,
   SessionWork,
   TaskSpaces,

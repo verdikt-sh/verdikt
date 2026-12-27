@@ -2,6 +2,7 @@ import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import {
   AgentAccountService,
+  type SessionPlace,
   type SessionPrograms,
   type SessionWork,
 } from "@repo/core/modules/agent-account/agent-account.service";
@@ -26,23 +27,29 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
     this.accounts.programsWith(this);
   }
 
-  public async workOf({
-    sessionId,
-    taskId,
-  }: {
-    sessionId: string;
-    taskId: string;
-  }): Promise<SessionWork> {
-    const [isBusy, step] = await Promise.all([
-      this.sessions.isBusy({ sessionId, taskId }),
-      this.flows.stepPlayedBy(sessionId),
-    ]);
-    return { isBusy, playsStep: step !== null };
+  public async worksOf(
+    sessions: readonly SessionPlace[],
+  ): Promise<Map<string, SessionWork>> {
+    const busy = await this.sessions.busyAmong(sessions);
+    return new Map(
+      await Promise.all(
+        sessions.map(async ({ sessionId }): Promise<[string, SessionWork]> => [
+          sessionId,
+          {
+            isBusy: busy.has(sessionId),
+            playsStep: await this.playsStep(sessionId),
+          },
+        ]),
+      ),
+    );
   }
 
-  public async restart(sessionId: string): Promise<void> {
+  public async restart({ sessionId, taskId }: SessionPlace): Promise<void> {
+    if (!this.sessions.isLive(sessionId) || (await this.playsStep(sessionId))) {
+      return;
+    }
     await this.turnOff(sessionId);
-    const { taskId } = await this.sessions.turn(sessionId, "on");
+    await this.sessions.turn(sessionId, "on");
     this.events.publish(new SessionTurnedOnEvent(taskId));
     await this.terminals.startUnwatched({
       sessionId,
@@ -60,5 +67,9 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
           this.terminals.close({ terminalId: terminal.id }),
         ),
     );
+  }
+
+  private async playsStep(sessionId: string): Promise<boolean> {
+    return (await this.flows.stepPlayedBy(sessionId)) !== null;
   }
 }

@@ -46,6 +46,10 @@ export class InMemoryAccountFolderAdapter implements AccountFolderPort {
     return Promise.resolve(this.textOf(path));
   }
 
+  public removeLeftovers(): Promise<void> {
+    return Promise.resolve();
+  }
+
   public async makeFolder(path: string): Promise<void> {
     const pause = this.makeFolderPause;
     if (pause !== null) {

@@ -267,4 +267,22 @@ describe("NodeAccountFolderAdapter", () => {
       await rm(base, { recursive: true, force: true });
     }
   });
+
+  it("removes what an interrupted removal left, and nothing else", async () => {
+    const base = await mkdtemp(join(tmpdir(), "verdikt accounts "));
+    try {
+      await mkdir(join(base, ".removing-one", "inside"), { recursive: true });
+      await mkdir(join(base, "account"));
+      const port = new NodeAccountFolderAdapter({ root: base });
+
+      await port.removeLeftovers();
+
+      await expect(port.entryAt(join(base, ".removing-one"))).resolves.toBe(
+        "missing",
+      );
+      await expect(port.entryAt(join(base, "account"))).resolves.toBe("folder");
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
 });

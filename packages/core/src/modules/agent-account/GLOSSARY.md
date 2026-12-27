@@ -29,5 +29,5 @@ The account the user kept, or has still to choose, for one session after the acc
 _Avoid_: override, session account
 
 **Start wait**:
-What holds the start of a session: its account is signed out, or its space has no account yet. The session starts by itself once it ends.
+The time a session's start is held because its account is signed out or its space has no account yet.
 _Avoid_: blocked start, refusal

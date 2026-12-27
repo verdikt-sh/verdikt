@@ -181,7 +181,7 @@ export class SessionConversationService {
     this.logger.info("a conversation followed its session to another account", {
       sessionId,
     });
-    if (holder.id === sessionId) {
+    if (session.started) {
       await this.writer.write(queued, (found, at) => found.locate(carried, at));
     }
   }
@@ -383,10 +383,9 @@ export class SessionConversationService {
   private async holderOf(
     session: SessionAggregate,
   ): Promise<SessionAggregate | null> {
-    if (session.started) {
-      return session;
-    }
-    const resumed = session.resumedConversationId;
+    const resumed = session.started
+      ? session.conversationId
+      : session.resumedConversationId;
     if (resumed === null) {
       return null;
     }
@@ -434,8 +433,8 @@ export class SessionConversationService {
   }
 
   private homeOf(sessionId: string): AccountConversations {
-    const home = this.homes.get(sessionId);
-    if (home !== undefined) {
+    const home = this.homes.get(sessionId) ?? null;
+    if (home !== null) {
       return home;
     }
     const folder = join(

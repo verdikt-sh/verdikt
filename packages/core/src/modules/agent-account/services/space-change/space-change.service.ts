@@ -51,23 +51,24 @@ export class SpaceChangeService {
     const { spaceId, accountId } = input;
     const affected = await this.affectedBy(input);
     const free = affected.filter((one) => !one.playsStep);
-    await this.spaces.choose(spaceId, accountId);
+    await this.spaces.choose([spaceId], accountId);
+    await this.choices.forgetPending(spaceId);
     await this.choices.forgetAccount(accountId, spaceId);
     await this.choices.forget(affected.map(({ sessionId }) => sessionId));
     if (running === "each") {
-      for (const { sessionId, taskId, accountId: from } of free) {
-        await this.choices.save({
+      await this.choices.save(
+        free.map(({ sessionId, taskId, accountId: from }) => ({
           sessionId,
           taskId,
           spaceId,
           accountId: from,
           state: "pending",
-        });
-      }
+        })),
+      );
     }
     this.changes.changed();
     if (running === "restart") {
-      this.running.restart(free.map(({ sessionId }) => sessionId));
+      this.running.restart(free);
     }
   }
 
@@ -82,7 +83,7 @@ export class SpaceChangeService {
       );
     }
     if (accountId === choice.accountId) {
-      await this.choices.save({ ...choice, state: "kept" });
+      await this.choices.save([{ ...choice, state: "kept" }]);
       this.changes.changed();
       return;
     }
@@ -95,12 +96,8 @@ export class SpaceChangeService {
     await this.choices.forget([sessionId]);
     this.changes.changed();
     const running = this.running.of(sessionId);
-    if (
-      running !== null &&
-      running.accountId !== accountId &&
-      !(await this.running.workOf(running)).playsStep
-    ) {
-      this.running.restart([sessionId]);
+    if (running !== null && running.accountId !== accountId) {
+      this.running.restart([running]);
     }
   }
 
@@ -108,18 +105,15 @@ export class SpaceChangeService {
     spaceId,
     accountId,
   }: SpaceChangeInput): Promise<Affected[]> {
-    const affected = await Promise.all(
-      this.running.all().map(async (session) => {
-        if (
-          session.accountId === accountId ||
-          (await this.spaces.spaceOf(session.taskId)) !== spaceId
-        ) {
-          return null;
-        }
-        return { ...session, ...(await this.running.workOf(session)) };
-      }),
+    const others = this.running
+      .all()
+      .filter((session) => session.accountId !== accountId);
+    const spaces = await this.spaces.spacesOf(
+      others.map(({ taskId }) => taskId),
     );
-    return affected.filter((session) => session !== null);
+    return this.running.workingOf(
+      others.filter(({ taskId }) => spaces.get(taskId) === spaceId),
+    );
   }
 
   private async requireKnown({

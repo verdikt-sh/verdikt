@@ -51,6 +51,11 @@ describe("TaskService", () => {
     await bed.module.close();
   });
 
+  async function spaceOf(taskId: string): Promise<string | null> {
+    const spaces = bed.module.get(TaskOrganisationService);
+    return (await spaces.spacesOf([taskId])).get(taskId) ?? null;
+  }
+
   async function branchOnRow(): Promise<string | null> {
     const row = await db
       .selectFrom("task")
@@ -665,15 +670,14 @@ describe("TaskService", () => {
       const accounts = bed.module.get(AgentAccountService);
       const moved = vi.spyOn(accounts, "moved");
       const tasks = await connected();
-      const spaces = bed.module.get(TaskOrganisationService);
-      await expect(spaces.spaceOf(TASK_ID)).resolves.toBeNull();
+      await expect(spaceOf(TASK_ID)).resolves.toBeNull();
 
       await tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID });
-      await expect(spaces.spaceOf(TASK_ID)).resolves.toBe(ORG_ID);
+      await expect(spaceOf(TASK_ID)).resolves.toBe(ORG_ID);
       expect(moved).toHaveBeenCalledTimes(1);
 
       await tasks.leaveOrganisation(ORG_ID, { orgId: "local", owner: "me" });
-      await expect(spaces.spaceOf(TASK_ID)).resolves.toBeNull();
+      await expect(spaceOf(TASK_ID)).resolves.toBeNull();
       expect(moved).toHaveBeenCalledTimes(2);
     });
 
@@ -681,8 +685,8 @@ describe("TaskService", () => {
       await connected();
       const spaces = bed.module.get(TaskOrganisationService);
       spaces.created(id(7), { orgId: ORG_ID, owner: OWNER });
-      await expect(spaces.spaceOf(id(7))).resolves.toBe(ORG_ID);
-      await expect(spaces.spaceOf(id(8))).resolves.toBeNull();
+      await expect(spaceOf(id(7))).resolves.toBe(ORG_ID);
+      await expect(spaceOf(id(8))).resolves.toBeNull();
     });
 
     it("refuses a task it does not have, and an organisation attached but no longer connected", async () => {

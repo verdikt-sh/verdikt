@@ -75,10 +75,12 @@ export class ClaudeAccountService {
     if (place.kind === "missing") {
       return true;
     }
-    const { exitCode } = await this.auth.signOut(
-      this.inputOf(account, { executable, folder: place.folder }),
-    );
-    return exitCode === 0;
+    const input = this.inputOf(account, { executable, folder: place.folder });
+    const status = await this.auth.status(input);
+    if (status.kind === "read" && !status.loggedIn) {
+      return true;
+    }
+    return (await this.auth.signOut(input)).exitCode === 0;
   }
 
   public remove(accountId: string): Promise<void> {

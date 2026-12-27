@@ -63,19 +63,30 @@ export class TaskOrganisationService implements OnModuleInit, TaskSpaces {
     this.creating.set(taskId, orgId);
   }
 
-  public async spaceOf(taskId: string): Promise<string | null> {
-    const creating = this.creating.get(taskId) ?? null;
-    const [task, pickedUp, attached] = await Promise.all([
-      this.tasks.getById(taskId),
-      this.pickedUp.getById(taskId),
+  public async spacesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const orgs = new Map(
+      taskIds.flatMap((taskId): [string, string][] => {
+        const orgId = this.creating.get(taskId) ?? null;
+        return orgId === null ? [] : [[taskId, orgId]];
+      }),
+    );
+    const [tasks, pickedUp, attached] = await Promise.all([
+      this.tasks.findByIds(taskIds),
+      this.pickedUp.findAll(),
       this.preferences.attachedOrganisations(),
     ]);
-    const kept = task ?? pickedUp;
-    if (kept !== null) {
-      this.creating.delete(taskId);
+    for (const { id, orgId } of [...pickedUp, ...tasks]) {
+      orgs.set(id, orgId);
+      this.creating.delete(id);
     }
-    const orgId = kept?.orgId ?? creating;
-    return orgId === null ? null : TaskAggregate.spaceOf(orgId, attached);
+    return new Map(
+      [...orgs].flatMap(([taskId, orgId]): [string, string][] => {
+        const space = TaskAggregate.spaceOf(orgId, attached);
+        return space === null ? [] : [[taskId, space]];
+      }),
+    );
   }
 
   public saveNew(task: TaskAggregate, orgId: string | null): Promise<void> {

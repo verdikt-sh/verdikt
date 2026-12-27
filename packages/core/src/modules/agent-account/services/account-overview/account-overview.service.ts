@@ -4,6 +4,10 @@ import {
   type VersionedChangesOptions,
   VersionedStream,
 } from "@repo/core/libs/async/versioned-stream";
+import {
+  CLAUDE_PROVIDER,
+  PERSONAL_SPACE_ID,
+} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
   AgentAccountOverview,
   AgentAccountOverviewSnapshot,
@@ -23,8 +27,6 @@ import { SessionChoicesService } from "@repo/core/modules/agent-account/services
 import { SpaceAccountsService } from "@repo/core/modules/agent-account/services/space-accounts/space-accounts.service";
 import { StartAccountService } from "@repo/core/modules/agent-account/services/start-account/start-account.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-
-const PROVIDER = "claude";
 
 @Injectable()
 export class AccountOverviewService implements OnModuleInit {
@@ -94,7 +96,7 @@ export class AccountOverviewService implements OnModuleInit {
         const read = this.states.last(id);
         return {
           id,
-          provider: PROVIDER,
+          provider: CLAUDE_PROVIDER,
           own,
           email: read.email ?? email,
           plan: read.plan ?? plan,
@@ -104,7 +106,7 @@ export class AccountOverviewService implements OnModuleInit {
       }),
       spaces: spaceIds.map((spaceId) => ({
         spaceId,
-        provider: PROVIDER,
+        provider: CLAUDE_PROVIDER,
         accountId: this.resolution.ofSpace(spaceId, known),
       })),
       sessions: accounts.length === 1 ? [] : await this.sessionsShown(known),
@@ -123,9 +125,12 @@ export class AccountOverviewService implements OnModuleInit {
         (session) => [session.sessionId, session],
       ),
     );
-    const shown = await Promise.all(
-      [...places.values()].map(async ({ sessionId, taskId }) => {
-        const spaceId = await this.spaces.spaceOf(taskId);
+    const spaces = await this.spaces.spacesOf(
+      [...places.values()].map(({ taskId }) => taskId),
+    );
+    return [...places.values()]
+      .map(({ sessionId, taskId }) => {
+        const spaceId = spaces.get(taskId) ?? PERSONAL_SPACE_ID;
         const choice = choices.get(sessionId) ?? null;
         const ofSpace = this.resolution.ofSpace(spaceId, known);
         const isAsked =
@@ -141,10 +146,7 @@ export class AccountOverviewService implements OnModuleInit {
             ? { fromAccountId: choice.accountId, toAccountId: ofSpace }
             : null,
         };
-      }),
-    );
-    return shown.toSorted((one, other) =>
-      one.sessionId.localeCompare(other.sessionId),
-    );
+      })
+      .toSorted((one, other) => one.sessionId.localeCompare(other.sessionId));
   }
 }

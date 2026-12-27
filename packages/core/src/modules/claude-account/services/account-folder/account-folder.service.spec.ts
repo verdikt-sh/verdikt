@@ -318,13 +318,13 @@ describe.each(ADAPTERS)("AccountFolderService $name", ({ create }) => {
   it("links a shared item that appeared in Claude Code's own folder since", async () => {
     const disk = await open();
     await disk.folders.prepare(ACCOUNT);
-    await disk.putOwnFolder("plans");
+    await disk.putOwnFolder("themes");
 
     const folder = await disk.folders.linked(ACCOUNT);
 
     expect(folder).toBe(join(disk.root, ACCOUNT));
-    expect(await disk.linkOf(join(disk.root, ACCOUNT, "plans"))).toBe(
-      join(disk.ownFolder, "plans"),
+    expect(await disk.linkOf(join(disk.root, ACCOUNT, "themes"))).toBe(
+      join(disk.ownFolder, "themes"),
     );
   });
 

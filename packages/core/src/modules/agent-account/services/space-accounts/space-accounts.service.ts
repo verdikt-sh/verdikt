@@ -3,22 +3,24 @@ import {
   AGENT_ACCOUNT_DB,
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
-import { PERSONAL_SPACE_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import {
+  CLAUDE_PROVIDER,
+  PERSONAL_SPACE_ID,
+} from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 
-const PROVIDER = "claude";
-
 export interface TaskSpaces {
-  spaceOf(taskId: string): Promise<string | null>;
+  spacesOf(taskIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
-const EVERY_TASK_IN_PERSONAL: TaskSpaces = {
-  spaceOf: () => Promise.resolve(null),
+const NO_TASK_KNOWN: TaskSpaces = {
+  spacesOf: () =>
+    Promise.reject(new Error("nothing says which space a task is in")),
 };
 
 @Injectable()
 export class SpaceAccountsService {
-  private tasks: TaskSpaces = EVERY_TASK_IN_PERSONAL;
+  private tasks: TaskSpaces = NO_TASK_KNOWN;
 
   public constructor(
     @Inject(AGENT_ACCOUNT_DB) private readonly db: AgentAccountDb,
@@ -30,7 +32,20 @@ export class SpaceAccountsService {
   }
 
   public async spaceOf(taskId: string): Promise<string> {
-    return (await this.tasks.spaceOf(taskId)) ?? PERSONAL_SPACE_ID;
+    return (await this.spacesOf([taskId])).get(taskId) ?? PERSONAL_SPACE_ID;
+  }
+
+  public async spacesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const unique = [...new Set(taskIds)];
+    const given =
+      unique.length === 0
+        ? new Map<string, string>()
+        : await this.tasks.spacesOf(unique);
+    return new Map(
+      unique.map((taskId) => [taskId, given.get(taskId) ?? PERSONAL_SPACE_ID]),
+    );
   }
 
   public async shown(): Promise<string> {
@@ -54,19 +69,24 @@ export class SpaceAccountsService {
     const rows = await this.db
       .selectFrom("space_account")
       .select(["space_id", "account_id"])
-      .where("provider", "=", PROVIDER)
+      .where("provider", "=", CLAUDE_PROVIDER)
       .execute();
     return new Map(rows.map((row) => [row.space_id, row.account_id]));
   }
 
-  public async choose(spaceId: string, accountId: string): Promise<void> {
+  public async choose(
+    spaceIds: readonly string[],
+    accountId: string,
+  ): Promise<void> {
     await this.db
       .insertInto("space_account")
-      .values({
-        space_id: spaceId,
-        provider: PROVIDER,
-        account_id: accountId,
-      })
+      .values(
+        spaceIds.map((spaceId) => ({
+          space_id: spaceId,
+          provider: CLAUDE_PROVIDER,
+          account_id: accountId,
+        })),
+      )
       .onConflict((conflict) =>
         conflict.columns(["space_id", "provider"]).doUpdateSet((update) => ({
           account_id: update.ref("excluded.account_id"),

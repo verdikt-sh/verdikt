@@ -1,6 +1,7 @@
 import { MessageChannel } from "node:worker_threads";
 
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { SessionRestartService } from "@repo/core/modules/terminal/services/session-restart/session-restart.service";
 import {
   createFlowTask,
   FLOW_BED_ROOT,
@@ -155,6 +156,20 @@ describe("SessionRestartService", () => {
     await bed.flows.next({ sessionId: SESSION_ID, fromStep: 0 });
     const next = await bed.claudeAt(1);
     expect(next.input.env.FAKE_ACCOUNT_FOLDER).toBe(`/accounts/${work}`);
+  });
+
+  it("leaves off a session turned off just before its restart", async () => {
+    await createTask("add a button");
+    await open();
+    await bed.claudeAt(0);
+    await sessions.turn(SESSION_ID, "off");
+
+    await bed.module
+      .get(SessionRestartService)
+      .restart({ sessionId: SESSION_ID, taskId: TASK_ID });
+
+    expect(bed.ptys.spawned).toHaveLength(1);
+    await expect(stateOf()).resolves.toBe("off");
   });
 
   it("turns off the sessions of an account that is removed, and closes their terminal", async () => {

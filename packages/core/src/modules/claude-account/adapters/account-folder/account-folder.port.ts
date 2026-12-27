@@ -20,4 +20,5 @@ export interface AccountFolderPort {
   writeNewFile(file: NewFile): Promise<void>;
   link(target: string, path: string): Promise<void>;
   removeFolder(folder: string): Promise<void>;
+  removeLeftovers(): Promise<void>;
 }

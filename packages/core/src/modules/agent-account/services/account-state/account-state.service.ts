@@ -65,13 +65,10 @@ export class AccountStateService {
 
   public async current(account: ListedAccount): Promise<AccountRead> {
     const kept = this.kept.get(account.id) ?? null;
-    if (kept?.state !== "signed-in") {
-      return this.read(account);
-    }
-    if (this.clock.now().getTime() - kept.at >= READ_AGAIN_MS) {
-      void this.read(account).catch(() => null);
-    }
-    return kept;
+    return kept?.state === "signed-in" &&
+      this.clock.now().getTime() - kept.at < READ_AGAIN_MS
+      ? kept
+      : this.read(account);
   }
 
   public read(account: ListedAccount): Promise<AccountRead> {

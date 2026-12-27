@@ -162,8 +162,8 @@ import {
 } from "@repo/db/sqlite/tables/script-run.table";
 import {
   SESSION_ACCOUNT_COLUMNS,
-  type SessionAccountTable,
-} from "@repo/db/sqlite/tables/session-account.table";
+  type SessionAccountChoiceTable,
+} from "@repo/db/sqlite/tables/session-account-choice.table";
 import {
   SESSION_EVENT_COLUMNS,
   type SessionEventTable,
@@ -256,7 +256,7 @@ export interface HostTables {
   returned_task: ReturnedTaskTable;
   agent_account: AgentAccountTable;
   space_account: SpaceAccountTable;
-  session_account: SessionAccountTable;
+  session_account_choice: SessionAccountChoiceTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -319,7 +319,7 @@ export const SQLITE_COLUMNS = {
   returned_task: RETURNED_TASK_COLUMNS,
   agent_account: AGENT_ACCOUNT_COLUMNS,
   space_account: SPACE_ACCOUNT_COLUMNS,
-  session_account: SESSION_ACCOUNT_COLUMNS,
+  session_account_choice: SESSION_ACCOUNT_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

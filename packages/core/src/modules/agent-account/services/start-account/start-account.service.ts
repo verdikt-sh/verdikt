@@ -37,6 +37,11 @@ export interface WaitingSession extends SessionPlace {
   reason: StartWait;
 }
 
+interface UsableAccount {
+  account: ListedAccount;
+  env: Record<string, string>;
+}
+
 interface Wait {
   session: WaitingSession | null;
   givenUp: PromiseWithResolvers<void>;
@@ -126,8 +131,8 @@ export class StartAccountService implements OnModuleDestroy {
   }
 
   public giveUp(sessionId: string): void {
-    const wait = this.waits.get(sessionId);
-    if (wait !== undefined) {
+    const wait = this.waits.get(sessionId) ?? null;
+    if (wait !== null) {
       wait.isGivenUp = true;
       wait.givenUp.resolve();
     }
@@ -137,15 +142,12 @@ export class StartAccountService implements OnModuleDestroy {
     spaceId: string,
   ): Promise<Record<string, string> | null> {
     const accounts = await this.list.listed();
-    const id = this.resolution.ofSpace(spaceId, await this.known());
     if (accounts.length === 1) {
       return {};
     }
-    const account = accounts.find((listed) => listed.id === id);
-    return account === undefined ||
-      (await this.states.current(account)).state === "signed-out"
-      ? null
-      : this.provider.environmentOf(account);
+    const id = this.resolution.ofSpace(spaceId, await this.known());
+    const found = await this.usableAccount(id, accounts);
+    return typeof found === "string" ? null : found.env;
   }
 
   private async taken(
@@ -156,6 +158,9 @@ export class StartAccountService implements OnModuleDestroy {
       const changed = this.changes.next();
       const found = await this.usable(session);
       if (typeof found !== "string") {
+        if ((await this.accountNow(session)) !== found.accountId) {
+          continue;
+        }
         this.running.took({ ...session, accountId: found.accountId });
         return found;
       }
@@ -175,21 +180,46 @@ export class StartAccountService implements OnModuleDestroy {
     if (accounts.length === 1) {
       return this.startOn(OWN_ACCOUNT, {});
     }
-    const [spaceId, choice, known] = await Promise.all([
-      this.spaces.spaceOf(session.taskId),
-      this.choices.of(session.sessionId),
-      this.known(),
+    const found = await this.usableAccount(
+      await this.accountNow(session),
+      accounts,
+    );
+    return typeof found === "string"
+      ? found
+      : this.startOn(found.account, found.env);
+  }
+
+  private async accountNow({
+    sessionId,
+    taskId,
+  }: SessionPlace): Promise<string | null> {
+    const known = await this.known();
+    if (known.accountIds.length === 1) {
+      return OWN_ACCOUNT.id;
+    }
+    const [spaceId, choice] = await Promise.all([
+      this.spaces.spaceOf(taskId),
+      this.choices.of(sessionId),
     ]);
-    const id = this.resolution.ofSession({ spaceId, choice }, known);
-    const account = accounts.find((listed) => listed.id === id);
-    if (account === undefined) {
+    return this.resolution.ofSession({ spaceId, choice }, known);
+  }
+
+  private async usableAccount(
+    id: string | null,
+    accounts: readonly ListedAccount[],
+  ): Promise<UsableAccount | StartWait> {
+    const account = accounts.find((listed) => listed.id === id) ?? null;
+    if (account === null) {
       return "not-chosen";
     }
-    if ((await this.states.current(account)).state === "signed-out") {
+    if (
+      this.list.isLeaving(account.id) ||
+      (await this.states.current(account)).state === "signed-out"
+    ) {
       return "signed-out";
     }
     const env = await this.provider.environmentOf(account);
-    return env === null ? "signed-out" : this.startOn(account, env);
+    return env === null ? "signed-out" : { account, env };
   }
 
   private async startOn(

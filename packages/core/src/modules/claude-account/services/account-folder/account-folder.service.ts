@@ -108,6 +108,7 @@ export class AccountFolderService {
     if (place.kind === "usable") {
       await this.port.removeFolder(place.folder);
     }
+    await this.port.removeLeftovers();
   }
 
   private async ownFolder(): Promise<ClaudeCodeFolder> {

@@ -5,7 +5,7 @@ import {
   bootAgentAccounts,
   OTHER_ORG,
 } from "@repo/core/test-utils/agent-account-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWN = "own";
 const WORK = "work@example.com";
@@ -263,6 +263,46 @@ describe("AgentAccountService", () => {
       await expect(started).resolves.toMatchObject({ accountId: work });
     });
 
+    it("reads the sign-in again before a start when the last reading is old", async () => {
+      const work = await bed.addAccount(WORK);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "keep",
+      });
+      bed.provider.signedOutNow(work);
+      bed.clock.advance(5 * 60 * 1000);
+      const page = new AbortController();
+
+      const starting = bed.accounts
+        .take({ sessionId: "s", taskId: "t" }, { signal: page.signal })
+        .catch(() => "given up");
+      await vi.waitFor(async () => {
+        expect((await overview()).sessions).toMatchObject([
+          { sessionId: "s", waiting: "signed-out" },
+        ]);
+      });
+      page.abort();
+      await expect(starting).resolves.toBe("given up");
+    });
+
+    it("takes the new account when the one of its space changes while it starts", async () => {
+      const work = await bed.addAccount(WORK);
+      const environmentOf = bed.provider.environmentOf.bind(bed.provider);
+      vi.spyOn(bed.provider, "environmentOf").mockImplementationOnce(
+        async (account) => {
+          await bed.accounts.changeSpaceAccount({
+            spaceId: "personal",
+            accountId: work,
+            running: "keep",
+          });
+          return environmentOf(account);
+        },
+      );
+
+      await expect(take("s")).resolves.toMatchObject({ accountId: work });
+    });
+
     it("does not wait on a sign-in nobody could read", async () => {
       const work = await bed.addAccount(WORK);
       await bed.accounts.changeSpaceAccount({
@@ -436,6 +476,24 @@ describe("AgentAccountService", () => {
       });
     });
 
+    it("replaces what was left to choose when the account of the space changes again, sessions off included", async () => {
+      const third = await bed.addAccount("third@example.com");
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "each",
+      });
+      bed.accounts.ended("idle");
+
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: third,
+        running: "keep",
+      });
+
+      await expect(take("idle")).resolves.toMatchObject({ accountId: third });
+    });
+
     it("forgets the choice of a session whose task moved", async () => {
       await bed.join(ACCOUNT_ORG);
       await bed.accounts.changeSpaceAccount({
@@ -515,6 +573,30 @@ describe("AgentAccountService", () => {
       );
       expect((await overview()).accounts).toHaveLength(2);
       expect(bed.provider.removed).toStrictEqual([]);
+    });
+
+    it("holds a session that waits for an account whose removal fails, and never gives it another one", async () => {
+      const work = await bed.addAccount(WORK);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "keep",
+      });
+      bed.provider.signedOutNow(work);
+      await overview();
+      const starting = take("s");
+      bed.provider.refuseSignOut();
+
+      await expect(bed.accounts.remove({ accountId: work })).rejects.toThrow(
+        "could not be signed out",
+      );
+      expect((await overview()).sessions).toMatchObject([
+        { sessionId: "s", accountId: null, waiting: "signed-out" },
+      ]);
+
+      bed.provider.signedInAs(work, WORK);
+      await overview();
+      await expect(starting).resolves.toMatchObject({ accountId: work });
     });
 
     it("asks nothing once the terminal's account is the only one left", async () => {
