@@ -78,6 +78,7 @@ import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-work
 import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-returned-task";
 import * as createAgentAccount from "@repo/db/sqlite/migrations/0079-create-agent-account";
+import * as createAutomation from "@repo/db/sqlite/migrations/0080-create-automation";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -163,4 +164,5 @@ export const sqliteMigrations: Migrations = {
   "0077-create-run-code": createRunCode,
   "0078-create-returned-task": createReturnedTask,
   "0079-create-agent-account": createAgentAccount,
+  "0080-create-automation": createAutomation,
 };

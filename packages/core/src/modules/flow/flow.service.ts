@@ -12,6 +12,7 @@ import {
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
+  FlowRef,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -160,6 +161,12 @@ import type {
   LaunchableFlows,
   LaunchableInput,
 } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
+import {
+  type NamedFlow,
+  type NamedFlowAsk,
+  type NamedFlowPlace,
+  NamedFlowService,
+} from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -185,6 +192,12 @@ export type {
   FlowCopySource,
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+export type {
+  NamedFlow,
+  NamedFlowAsk,
+  NamedFlowPlace,
+} from "@repo/core/modules/flow/services/named-flow/named-flow.service";
+export type { InputFault } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
 export type {
@@ -200,7 +213,9 @@ export type {
   FlowChoices,
   FlowLaunch,
   FlowLaunchFrom,
+  FlowInput,
   FlowLevel,
+  FlowRef,
   FrozenScript,
   InputValue,
   ItemValue,
@@ -291,6 +306,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly mergeChoices: FlowMergeChoiceService,
     private readonly code: FlowRunCodeService,
     private readonly archives: FlowRunArchiveService,
+    private readonly namedFlows: NamedFlowService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -476,6 +492,23 @@ export class FlowService implements OnApplicationBootstrap {
 
   public openAsks(taskId: string): Promise<OpenAskView[]> {
     return this.reads.openAsks(taskId);
+  }
+
+  public openQuestionsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.reads.openQuestionsOf(taskIds);
+  }
+
+  public idOf(ref: FlowRef): string {
+    return this.catalog.idOf(ref);
+  }
+
+  public named(
+    place: NamedFlowPlace,
+    asks: readonly NamedFlowAsk[],
+  ): Promise<NamedFlow[]> {
+    return this.namedFlows.of(place, asks);
   }
 
   public stepsOfRun(runId: string): Promise<StepsOfRunView | null> {

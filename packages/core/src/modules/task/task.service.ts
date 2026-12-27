@@ -14,10 +14,10 @@ import {
   type TaskRepositoryPort,
   type TaskReturn,
 } from "@repo/core/modules/task/database/task/task.repository.port";
-import type {
+import {
   TaskAggregate,
-  TaskArchive,
-  TaskOwnership,
+  type TaskArchive,
+  type TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
@@ -90,6 +90,8 @@ export interface TaskOwner {
   orgId: string;
   owner: string;
 }
+
+export type TaskPlace = "live" | "archived";
 
 export interface TaskSharing extends TaskOwner {
   visibility: string;
@@ -335,6 +337,23 @@ export class TaskService implements OnApplicationBootstrap {
   ): Promise<Map<string, TaskSharing>> {
     const tasks = await this.tasks.findByIds(taskIds);
     return new Map(tasks.map((task) => [task.id, sharingOf(task)]));
+  }
+
+  public spaceOf(orgId: string, attached: ReadonlySet<string>): string | null {
+    return TaskAggregate.spaceOf(orgId, attached);
+  }
+
+  public async liveIds(): Promise<string[]> {
+    return (await this.tasks.findAll()).map(({ id }) => id);
+  }
+
+  public async placesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskPlace>> {
+    const tasks = await this.tasks.findByIds(taskIds);
+    return new Map(
+      tasks.map((task) => [task.id, task.isArchived() ? "archived" : "live"]),
+    );
   }
 
   public async shareable(): Promise<ShareableTask[]> {

@@ -1,0 +1,88 @@
+import { Module } from "@nestjs/common";
+import { CronerScheduleAdapter } from "@repo/core/modules/automation/adapters/schedule/croner-schedule.adapter";
+import { SCHEDULE_PORT } from "@repo/core/modules/automation/adapters/schedule/schedule.port";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { ApproveOccurrenceCommandHandler } from "@repo/core/modules/automation/commands/approve-occurrence/approve-occurrence.command-handler";
+import { CreateAutomationCommandHandler } from "@repo/core/modules/automation/commands/create-automation/create-automation.command-handler";
+import { RemoveAutomationCommandHandler } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.command-handler";
+import { RunAutomationCommandHandler } from "@repo/core/modules/automation/commands/run-automation/run-automation.command-handler";
+import { SkipOccurrenceCommandHandler } from "@repo/core/modules/automation/commands/skip-occurrence/skip-occurrence.command-handler";
+import { TurnAutomationCommandHandler } from "@repo/core/modules/automation/commands/turn-automation/turn-automation.command-handler";
+import { UpdateAutomationCommandHandler } from "@repo/core/modules/automation/commands/update-automation/update-automation.command-handler";
+import { AUTOMATION_DB } from "@repo/core/modules/automation/database/automation.tables";
+import { AutomationRepository } from "@repo/core/modules/automation/database/automation/automation.repository";
+import { AUTOMATION_REPOSITORY } from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import { OccurrenceRepository } from "@repo/core/modules/automation/database/occurrence/occurrence.repository";
+import { OCCURRENCE_REPOSITORY } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { GetAutomationQueryHandler } from "@repo/core/modules/automation/queries/get-automation/get-automation.query-handler";
+import { GetFlowAsksQueryHandler } from "@repo/core/modules/automation/queries/get-flow-asks/get-flow-asks.query-handler";
+import { GetOccurrenceQueryHandler } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.query-handler";
+import { ListAutomationsQueryHandler } from "@repo/core/modules/automation/queries/list-automations/list-automations.query-handler";
+import { ListOccurrencesQueryHandler } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.query-handler";
+import { ListRunsOfTasksQueryHandler } from "@repo/core/modules/automation/queries/list-runs-of-tasks/list-runs-of-tasks.query-handler";
+import { PreviewScheduleQueryHandler } from "@repo/core/modules/automation/queries/preview-schedule/preview-schedule.query-handler";
+import { AutomationChangeService } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
+import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
+import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
+import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
+import { AutomationViewService } from "@repo/core/modules/automation/services/automation-view/automation-view.service";
+import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
+import { OccurrenceLaunchService } from "@repo/core/modules/automation/services/occurrence-launch/occurrence-launch.service";
+import { OccurrenceResultService } from "@repo/core/modules/automation/services/occurrence-result/occurrence-result.service";
+import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
+import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
+import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
+import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
+import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
+import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
+
+@Module({
+  imports: [
+    CoreFlowModule,
+    CoreFlowSecretModule,
+    CorePreferenceModule,
+    CoreRepoModule,
+    CoreTaskModule,
+    CoreTaskActivityModule,
+    CoreWorktreeModule,
+  ],
+  providers: [
+    CoreDatabaseModule.provideTables(AUTOMATION_DB),
+    { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
+    { provide: OCCURRENCE_REPOSITORY, useClass: OccurrenceRepository },
+    { provide: SCHEDULE_PORT, useClass: CronerScheduleAdapter },
+    AutomationService,
+    AutomationChangeService,
+    AutomationCheckService,
+    AutomationNoticeService,
+    AutomationRecheckService,
+    AutomationTurnService,
+    AutomationViewService,
+    OccurrenceLaunchService,
+    OccurrenceResultService,
+    OccurrenceViewService,
+    OccurrenceCountService,
+    ScheduleService,
+    CreateAutomationCommandHandler,
+    UpdateAutomationCommandHandler,
+    TurnAutomationCommandHandler,
+    RemoveAutomationCommandHandler,
+    RunAutomationCommandHandler,
+    ApproveOccurrenceCommandHandler,
+    SkipOccurrenceCommandHandler,
+    ListAutomationsQueryHandler,
+    GetAutomationQueryHandler,
+    ListRunsOfTasksQueryHandler,
+    ListOccurrencesQueryHandler,
+    GetOccurrenceQueryHandler,
+    PreviewScheduleQueryHandler,
+    GetFlowAsksQueryHandler,
+  ],
+  exports: [AutomationService],
+})
+export class CoreAutomationModule {}

@@ -23,6 +23,8 @@ suite(rule, {
       "task-title.spec.ts",
       "start-choice.ts",
       "start-choice.spec.ts",
+      "automation-title.ts",
+      "automation-title.spec.ts",
       "storage-alert-words.ts",
       "storage-alert-words.spec.ts",
       "shortcuts.ts",

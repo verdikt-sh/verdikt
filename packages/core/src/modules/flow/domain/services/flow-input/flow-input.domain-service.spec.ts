@@ -290,4 +290,21 @@ describe("FlowInputDomainService", () => {
       reason: "/ship takes number for port, and what you typed is not one.",
     });
   });
+
+  it("names every input at fault: unknown, missing or not of its type", () => {
+    const declared = [
+      input("client", { required: true, label: "Client" }),
+      input("count", { types: ["number"] }),
+      input("week", { required: true, default: "51" }),
+    ];
+
+    expect(inputs.faultsOf(declared, { count: "many", old: "x" })).toEqual([
+      { name: "old", label: null, kind: "unknown" },
+      { name: "client", label: "Client", kind: "missing" },
+      { name: "count", label: null, kind: "invalid" },
+    ]);
+    expect(inputs.faultsOf(declared, { client: "acme", count: "3" })).toEqual(
+      [],
+    );
+  });
 });

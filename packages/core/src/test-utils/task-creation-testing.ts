@@ -59,7 +59,12 @@ import {
   PICKED_UP_TASK_REPOSITORY,
   type PickedUpTaskRepositoryPort,
 } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
+import {
+  TASK_REPOSITORY,
+  type TaskRepositoryPort,
+} from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
+import { TaskCutLaunchService } from "@repo/core/modules/task/services/task-cut-launch/task-cut-launch.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import {
   type TaskResponseDto,
@@ -412,6 +417,17 @@ export function retryWorktree(
   taskId: string,
 ): Promise<void> {
   return commands.execute(new RetryWorktreeCommand({ taskId }));
+}
+
+export function cutBeforeTheTask(module: TestingModule): void {
+  vi.spyOn(
+    module.get<symbol, TaskRepositoryPort>(TASK_REPOSITORY),
+    "save",
+  ).mockRejectedValue(new Error("the app stopped here"));
+}
+
+export function reopenTasks(module: TestingModule): Promise<void> {
+  return module.get(TaskCutLaunchService).onModuleInit();
 }
 
 export function refusePickedUpTurnOff(module: TestingModule): void {
