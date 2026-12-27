@@ -743,7 +743,7 @@ describe("StepTerminalService", () => {
     const start = new AbortController();
     const again = vi.spyOn(sessions, "start");
     const starting = terminals
-      .startStep({
+      .startUnwatched({
         sessionId: SESSION_ID,
         runId: "run",
         signal: start.signal,

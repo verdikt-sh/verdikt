@@ -25,7 +25,8 @@ export interface ProcessOwner {
     | "flow-step-test"
     | "mcp-server"
     | "variant-clone"
-    | "lane-worktree";
+    | "lane-worktree"
+    | "claude-account";
   id: string;
 }
 

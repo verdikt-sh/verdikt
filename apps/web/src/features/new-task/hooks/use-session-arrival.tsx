@@ -18,6 +18,7 @@ import {
   useLaunchUnderWayActions,
   useStartQuestion,
 } from "~/features/new-task/stores/launch-under-way";
+import { useAccountQuestion } from "~/hooks/use-account-question";
 import { followInto } from "~/lib/followed-step";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
@@ -48,6 +49,7 @@ export function useSessionArrival(): Arrive {
   const settle = useFlowSignInSettled();
   const asked = useStartQuestion();
   const starting = useIsLaunchUnderWay();
+  const account = useAccountQuestion();
   const {
     shown: shownQuestion,
     ask: setAsked,
@@ -205,7 +207,7 @@ export function useSessionArrival(): Arrive {
     await begin(arrival, check);
   };
 
-  const arrive = (arrival: SessionArrival): void => {
+  const launch = (arrival: SessionArrival): void => {
     if (arrival.asks === null) {
       void openThenSend(arrival, "session-page");
       return;
@@ -221,6 +223,30 @@ export function useSessionArrival(): Arrive {
       .finally(() => {
         release(arrival);
       });
+  };
+
+  const arrive = (arrival: SessionArrival): void => {
+    const { space, refused } = arrival;
+    if (!account.missesAccount(space)) {
+      launch(arrival);
+      return;
+    }
+    if (!hold(arrival)) {
+      refused.restore();
+      return;
+    }
+    account.ask({
+      space,
+      confirmLabel: "Launch",
+      onChosen: () => {
+        release(arrival);
+        launch(arrival);
+      },
+      onGivenUp: () => {
+        release(arrival);
+        refused.restore();
+      },
+    });
   };
 
   const trusted = async ({ check, arrival }: StartQuestion): Promise<void> => {
@@ -285,7 +311,9 @@ export function useSessionArrival(): Arrive {
     arrive,
     starting,
     dialog:
-      asked === null ? null : (
+      asked === null ? (
+        account.dialog
+      ) : (
         <FlowScriptsTrustDialog
           check={asked.check}
           onTrust={() => {

@@ -20,5 +20,6 @@ export interface ConversationStorePort {
     sessionId: string,
     place: ConversationPlace,
   ): Promise<PutBackConversation>;
+  carry(from: ConversationPlace, to: ConversationPlace): Promise<void>;
   realPath(path: string): Promise<string | null>;
 }

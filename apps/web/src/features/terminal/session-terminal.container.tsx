@@ -27,6 +27,7 @@ import {
   useShownTerminalId,
   useTerminalActions,
   useTerminalEnding,
+  useTerminalOlderThan,
   useTerminalRestoring,
 } from "~/features/terminal/stores/terminal";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
@@ -35,7 +36,7 @@ import {
   endWaking,
   endWakingAtLatest,
   readSessionWaking,
-  useSessionWaking,
+  useSessionWokenAt,
 } from "~/hooks/use-session-waking";
 import { openHostTerminal } from "~/lib/host";
 import { everyTask } from "~/lib/task-cache";
@@ -88,30 +89,67 @@ function useRetryOnceRunning(
   }, [actions, sessionId, status, refused]);
 }
 
+function useOpenedOnceForgotten(
+  sessionId: string,
+  { on, ended }: { on: boolean; ended: boolean },
+): void {
+  const actions = useTerminalActions();
+  const hadEnded = useRef(false);
+
+  useEffect(() => {
+    if (ended) {
+      hadEnded.current = true;
+    } else if (hadEnded.current) {
+      hadEnded.current = false;
+      if (on) {
+        void actions.openIfNone(sessionId, claudeOf(sessionId));
+      }
+    }
+  }, [actions, sessionId, on, ended]);
+}
+
 function useWakingUntilDrawn(
   sessionId: string,
-  shownId: string | undefined,
-): boolean {
-  const waking = useSessionWaking(sessionId);
+  {
+    waking,
+    shownId,
+    formerEnding,
+  }: { waking: boolean; shownId: string | undefined; formerEnding: boolean },
+): void {
   const shownOf = useRef<string | null>(null);
 
   useEffect(() => {
-    if (shownId !== undefined) {
+    if (formerEnding) {
+      shownOf.current = null;
+    } else if (shownId !== undefined) {
       shownOf.current = sessionId;
       endWakingAtLatest(sessionId);
     } else if (shownOf.current === sessionId) {
       shownOf.current = null;
       endWaking(sessionId);
     }
-  }, [sessionId, shownId]);
+  }, [sessionId, shownId, formerEnding]);
 
   useEffect(() => {
     if (!waking) {
       forgetLast(sessionId);
     }
   }, [sessionId, waking]);
+}
 
-  return waking;
+function useTerminalOfThisWake(sessionId: string): {
+  shownId: string | undefined;
+  waking: boolean;
+  formerEnding: boolean;
+} {
+  const openId = useShownTerminalId(sessionId);
+  const wokenAt = useSessionWokenAt(sessionId);
+  const formerEnding = useTerminalOlderThan(sessionId, wokenAt);
+  return {
+    shownId: formerEnding ? undefined : openId,
+    waking: wokenAt !== null,
+    formerEnding,
+  };
 }
 
 function useSessionShown(
@@ -136,14 +174,14 @@ export function SessionTerminalContainer({
   const { session, reportedTaskId } = useSessionShown(taskId, sessionId);
   const state: SessionState | undefined = session?.state;
   const paths = useOpenPath(taskId);
-  const shownId = useShownTerminalId(sessionId);
+  const { shownId, waking, formerEnding } = useTerminalOfThisWake(sessionId);
   const restoring = useTerminalRestoring(sessionId);
   const ending = useTerminalEnding(sessionId);
   const actions = useTerminalActions();
   const hostStatus = useHostConnectionStatus();
   const turning = useSessionTurning(sessionId);
   const creating = useSessionCreating(sessionId);
-  const waking = useWakingUntilDrawn(sessionId, shownId);
+  useWakingUntilDrawn(sessionId, { waking, shownId, formerEnding });
   const agentLaunchBlock = useAgentLaunchBlock();
   const seenOff = useRef(false);
 
@@ -152,7 +190,7 @@ export function SessionTerminalContainer({
       seenOff.current = true;
       return;
     }
-    if (state !== "on" || restoring || turning || creating) {
+    if (state !== "on" || restoring || turning || creating || formerEnding) {
       return;
     }
     if (readSessionWaking(sessionId)) {
@@ -164,7 +202,7 @@ export function SessionTerminalContainer({
     } else {
       void actions.openIfNone(sessionId, claudeOf(sessionId));
     }
-  }, [actions, sessionId, state, restoring, turning, creating]);
+  }, [actions, sessionId, state, restoring, turning, creating, formerEnding]);
 
   const endedWhileOff = state === "off" && ending !== undefined;
   useEffect(() => {
@@ -173,6 +211,10 @@ export function SessionTerminalContainer({
     }
   }, [actions, sessionId, endedWhileOff]);
 
+  useOpenedOnceForgotten(sessionId, {
+    on: state === "on",
+    ended: ending !== undefined,
+  });
   useRetryOnceRunning(sessionId, { session, ending });
 
   const conversationGone =

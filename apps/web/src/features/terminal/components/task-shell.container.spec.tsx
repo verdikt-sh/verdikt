@@ -28,6 +28,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     team: { pickUp: () => new Promise(() => undefined) },
+    agentAccount: { overview: () => host.never() },
     task: { list: () => host.never(), create: () => host.never() },
     openIn: { list: () => host.never(), openFile: () => host.never() },
   };
@@ -332,7 +333,11 @@ it("brings back the shell the last page left, rather than opening another", asyn
   const { TerminalAttachContainer } =
     await import("~/features/terminal/terminal-attach.container");
 
-  render(<TerminalAttachContainer />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TerminalAttachContainer />
+    </QueryClientProvider>,
+  );
   openShellRoute(newPage.TaskShellContainer);
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();

@@ -80,6 +80,38 @@ describe("RetryWorktreeCommandHandler", () => {
     expect(ready).toEqual([TASK_ID]);
   });
 
+  it("fetches the remote of the branch the task started from, before it makes the worktree again", async () => {
+    const root = "/code/widget";
+    const repo = await bed.addRepo({
+      root,
+      remotes: { origin: ["main", "next"] },
+    });
+    const taskId = "0190a3c2-7b1e-7c00-8000-000000000002";
+    const add = vi.spyOn(bed.git, "addWorktree");
+    add.mockResolvedValueOnce("timed-out");
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: taskId,
+        prompt: "Fix the login",
+        repoId: repo.id,
+        startRef: "refs/remotes/origin/next",
+        session: firstSessionOf(taskId),
+      }),
+    );
+    add.mockClear();
+    const fetch = vi.spyOn(bed.git, "fetch");
+
+    await retry(taskId);
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ root, remote: "origin" }),
+    );
+    expect(fetch).toHaveBeenCalledBefore(add);
+  });
+
   it("starts again from the branch the task started from, whatever the repo starts from now", async () => {
     const startRef = "refs/heads/feat/login";
     const repo = await bed.addRepo({
