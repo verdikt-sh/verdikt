@@ -359,6 +359,20 @@ describe("ParcelFileWatcherAdapter, with a link on the way to the folder", () =>
     }, SIGNAL_TIMEOUT);
   });
 
+  it("signals nothing while the parent folder is away, and the folder lost once it is back, so that it is read again", async () => {
+    await mkdir(join(home, ".verdikt", "tools"), { recursive: true });
+    await watchTools();
+
+    await rename(join(home, ".verdikt"), join(home, "away"));
+    await delay(FOLDER_CHECK_MS * 2 + 200);
+    expect(signals).toEqual([]);
+
+    await rename(join(home, "away"), join(home, ".verdikt"));
+    await vi.waitFor(() => {
+      expect(signals).toContain("lost");
+    }, SIGNAL_TIMEOUT);
+  });
+
   it("signals nothing while the folder stays where it is", async () => {
     await mkdir(join(home, "one", "tools"), { recursive: true });
     await symlink(join(home, "one"), join(home, ".verdikt"));
