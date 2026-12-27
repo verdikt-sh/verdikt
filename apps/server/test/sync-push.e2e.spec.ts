@@ -18,6 +18,7 @@ import {
 } from "./server-under-test";
 import {
   SyncFixtures,
+  automationSave,
   commentSave,
   commentThreadResolve,
   commentThreadSave,
@@ -907,6 +908,71 @@ describe("a pushed mutation, written once and numbered", () => {
       sync.rows("task_activity", [mine, alexShared, alexPrivate]),
     ).resolves.toMatchObject([{ id: mine, owner: ownerId }]);
     await expect(sync.runStatusOf(mine)).resolves.toBe("paused");
+  });
+
+  it("writes an automation as one row its member overwrites, and refuses the one another member owns", async () => {
+    const [mine, theirs] = [randomUUIDv7(), randomUUIDv7()];
+    await alex.client.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([automationSave(theirs)]),
+    });
+
+    await expect(
+      owner.sync.push({
+        clientId: randomUUIDv7(),
+        mutations: numbered([
+          automationSave(mine),
+          automationSave(mine, { enabled: false }),
+          automationSave(theirs, { name: "Taken" }),
+          automationSave(randomUUIDv7(), { inputs: { token: "s3cret" } }),
+        ]),
+      }),
+    ).resolves.toMatchObject({
+      results: [
+        { status: "applied" },
+        { status: "applied" },
+        { status: "refused", code: "SYNC.NOT_OWNER" },
+        { status: "refused", code: "SYNC.INVALID_ARGUMENTS" },
+      ],
+    });
+    await expect(sync.rows("automation_copy", [mine, theirs])).resolves.toEqual(
+      [
+        expect.objectContaining({ id: theirs, owner: alex.memberId }),
+        expect.objectContaining({ id: mine, owner: ownerId }),
+      ],
+    );
+  });
+
+  it("leaves an automation to the computer that took it over last, whatever an earlier one still sends", async () => {
+    const id = randomUUIDv7();
+    const pulled = async (): Promise<unknown> =>
+      (await owner.sync.pull({ after: 0 })).changes.find(
+        ({ row }) => row.id === id,
+      )?.row;
+    await owner.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([
+        automationSave(id),
+        automationSave(id, { deviceId: "device-2", takeOvers: 1 }),
+        automationSave(id, { name: "Late", enabled: false }),
+      ]),
+    });
+
+    expect(await pulled()).toMatchObject({
+      name: "Late",
+      deviceId: "device-2",
+      enabled: true,
+      takeOvers: 1,
+    });
+
+    await owner.sync.push({
+      clientId: randomUUIDv7(),
+      mutations: numbered([automationSave(id, { takeOvers: 2 })]),
+    });
+    expect(await pulled()).toMatchObject({
+      deviceId: "device-1",
+      takeOvers: 2,
+    });
   });
 
   it.each([

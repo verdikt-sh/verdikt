@@ -44,8 +44,12 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     this.logger = logging.child({ context: "automation" });
   }
 
-  public async handle({ repoId }: RepoEvent): Promise<void> {
+  public async handle(event: RepoEvent): Promise<void> {
+    const { repoId } = event;
     await this.logged(async () => {
+      if (event instanceof RepoAddedEvent) {
+        await this.link(repoId);
+      }
       await this.recheck(await this.automations.findOfRepo(repoId));
     });
   }
@@ -67,9 +71,28 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     });
   }
 
-  private async recheck(
-    automations: readonly AutomationAggregate[],
-  ): Promise<void> {
+  private async link(repoId: string): Promise<void> {
+    const added = await this.checks.repoOf(repoId);
+    const remote = added === null ? null : await this.repos.remoteOf(added);
+    if (remote === null) {
+      return;
+    }
+    const connected = new Set(
+      (await this.repos.connected()).map(({ id }) => id),
+    );
+    const isLeft = ({ repo }: AutomationAggregate): boolean =>
+      repo.remote === remote && (repo.id === null || !connected.has(repo.id));
+    const automations = await this.automations.findAll();
+    for (const { id } of automations.filter(isLeft)) {
+      await this.turns.change(
+        id,
+        (automation) => isLeft(automation) && automation.linked(repoId),
+      );
+    }
+  }
+
+  private async recheck(found: readonly AutomationAggregate[]): Promise<void> {
+    const automations = found.filter(({ runsHere }) => runsHere);
     const [first] = automations;
     if (first === undefined) {
       return;
@@ -81,7 +104,7 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     for (const [index, checked] of automations.entries()) {
       await this.logged(async () => {
         await this.turns.change(checked.id, (automation) =>
-          automation.isAsRead(checked)
+          automation.runsHere && automation.isAsRead(checked)
             ? automation.paused(pauses[index] ?? null, this.clock.now())
             : false,
         );

@@ -78,6 +78,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a problem of an automation could not be told",
   "a run of an automation could not be launched",
   "a run of an automation did not start",
+  "an automation the server keeps could not be read, it is skipped",
+  "the secret inputs of an automation changed elsewhere could not be forgotten",
   "the automations of a repo could not be checked again",
   "the results of runs could not be written",
   "the runs of automations could not be taken up again",

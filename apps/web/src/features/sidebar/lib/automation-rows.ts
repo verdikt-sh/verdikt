@@ -23,6 +23,7 @@ import {
 import type { TasksWaiting, TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { isSaved } from "~/lib/automation-cache";
 import { sidebarAutomationsOf } from "~/lib/automation-runs";
+import { shownPauseOf } from "~/lib/automation-state";
 import { occurrenceMark } from "~/lib/occurrence-words";
 import type { SidebarGroupKey } from "~/lib/sidebar-sections";
 
@@ -121,8 +122,8 @@ function tasksWaiting(
   };
 }
 
-function pauseOf({ enabled, pause }: Automation): AutomationPause | null {
-  return enabled ? pause : null;
+function pauseOf(automation: Automation): AutomationPause | null {
+  return automation.enabled ? shownPauseOf(automation) : null;
 }
 
 function mostUrgent(

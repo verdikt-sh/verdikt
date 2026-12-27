@@ -6,6 +6,10 @@ import {
 import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
 
 import {
+  type AutomationSaveMutation,
+  AutomationSaveReader,
+} from "~/sync/domain/mutation/automation-save.mutation";
+import {
   type CommentSaveMutation,
   CommentSaveReader,
 } from "~/sync/domain/mutation/comment-save.mutation";
@@ -36,7 +40,8 @@ export type Mutation =
   | CommentThreadResolveMutation
   | CommentSaveMutation
   | DocumentSaveMutation
-  | TaskActivitySaveMutation;
+  | TaskActivitySaveMutation
+  | AutomationSaveMutation;
 
 export type MutationReading =
   | { mutation: Mutation; refusal: null }
@@ -60,6 +65,7 @@ export class MutationRegistry {
       [SYNC_MUTATION_NAMES.COMMENT_SAVE, new CommentSaveReader()],
       [SYNC_MUTATION_NAMES.DOCUMENT_SAVE, new DocumentSaveReader(documents)],
       [SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE, new TaskActivitySaveReader()],
+      [SYNC_MUTATION_NAMES.AUTOMATION_SAVE, new AutomationSaveReader()],
     ]);
   }
 

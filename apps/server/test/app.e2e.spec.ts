@@ -91,6 +91,7 @@ describe("server", () => {
         "task-activity",
         "conversation-deletion",
         "conversation-reading",
+        "automations",
         "conversations",
       ],
     });
@@ -176,6 +177,7 @@ describe("server", () => {
           "task-activity",
           "conversation-deletion",
           "conversation-reading",
+          "automations",
           "conversations",
         ],
       });

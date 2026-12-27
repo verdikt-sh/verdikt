@@ -189,6 +189,15 @@ describe("the marks", () => {
     expect(marksOf(rowsOf([named("a", { runs })]))).toEqual([null, "failed"]);
   });
 
+  it("mark an automation that is on and whose repository is not here", () => {
+    const rows = rowsOf([named("a", { repoMissing: true, runs: [run("1")] })]);
+
+    expect(rows[1]).toMatchObject({
+      kind: "automation",
+      pause: { reason: "repo-missing" },
+    });
+  });
+
   it("say nothing of a pause while the automation is off", () => {
     const rows = rowsOf([
       named("a", { enabled: false, pause: PAUSE, runs: [run("1")] }),

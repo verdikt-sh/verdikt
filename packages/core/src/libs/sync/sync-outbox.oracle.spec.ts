@@ -104,7 +104,7 @@ const LAWS: Law[] = [
 ];
 
 const LIMITS =
-  "Four rows in two organisations, plus a third organisation that never writes. Only the task, task activity and comment beds delete a row, and a deleted row is never written or deleted again; no row is moved and no Leave runs: the bed has no such step. An acknowledgement whose outcome hangs on a revision of an earlier entry of the same row, or on a revision never handed out, is not generated: SyncEngineService runs one push at a time per organisation and acknowledges only what that push read, so no caller sends one. A write while a non-writable outbox is closed opens it first, as its bed does. The document outboxes send a dropped row again at the next scan of its task (sync GLOSSARY, Carry), which the model leaves out: no drop is generated for them.";
+  "Four rows in two organisations, plus a third organisation that never writes. Each write changes something the server keeps: the automation outbox queues no other. Only the task, task activity, automation and comment beds delete a row, and a deleted row is never written or deleted again; no row is moved and no Leave runs: the bed has no such step. An acknowledgement whose outcome hangs on a revision of an earlier entry of the same row, or on a revision never handed out, is not generated: SyncEngineService runs one push at a time per organisation and acknowledges only what that push read, so no caller sends one. A write while a non-writable outbox is closed opens it first, as its bed does. The document outboxes send a dropped row again at the next scan of its task (sync GLOSSARY, Carry), which the model leaves out: no drop is generated for them.";
 
 const CHECKPOINTS = {
   opened: "queues-its-writes-while-open",

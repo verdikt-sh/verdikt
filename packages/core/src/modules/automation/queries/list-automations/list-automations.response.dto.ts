@@ -20,6 +20,9 @@ export interface AutomationResponseDto {
   enabled: boolean;
   pause: AutomationPause | null;
   nextRunAt: Date | null;
+  runsHere: boolean;
+  repoMissing: boolean;
+  missingSecrets: readonly string[];
   lastRun: OccurrenceResponseDto | null;
   runs: OccurrenceResponseDto[];
 }

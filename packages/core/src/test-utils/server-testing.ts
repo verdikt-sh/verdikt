@@ -26,6 +26,7 @@ import type {
   ServerIdentity,
 } from "@repo/core/modules/server/domain/server/server.types";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 
 export const CONNECTED_ORGANISATION_ID = FAKE_ORGANISATION_ID;
 
@@ -219,4 +220,11 @@ export function soloServerModules(): DynamicModule[] {
     CoreSecretStoreModule.forRoot({ cipher: OPEN_CIPHER }),
     CoreServerModule.forRoot({ scriptFile: null }),
   ];
+}
+
+export function seeServerFeatures(
+  app: INestApplicationContext,
+  { orgId, features }: { orgId: string; features: string[] },
+): void {
+  app.get(ServerFeaturesService).saw(orgId, { features, release: "0.1.0" });
 }

@@ -13,6 +13,7 @@ import { THIS_DEVICE } from "~/lib/secret-place";
 
 type HistoryListProps = {
   automationId: string;
+  runsHere: boolean;
   scrollParent: HTMLElement | null;
 };
 
@@ -72,7 +73,11 @@ function Runs({ total, children }: { total: number; children: ReactNode }) {
   );
 }
 
-export function HistoryList({ automationId, scrollParent }: HistoryListProps) {
+export function HistoryList({
+  automationId,
+  runsHere,
+  scrollParent,
+}: HistoryListProps) {
   const { runs, total, hasOlder, readingOlder, failed, readOlder, reread } =
     useAutomationRuns(automationId);
   if (runs === null) {
@@ -86,6 +91,7 @@ export function HistoryList({ automationId, scrollParent }: HistoryListProps) {
         ) : (
           <p className="border-t py-4 text-note-muted">
             No run on {THIS_DEVICE.device} yet.
+            {!runsHere && " Earlier runs stay on your other computer."}
           </p>
         )}
       </Runs>

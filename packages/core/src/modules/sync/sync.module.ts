@@ -4,6 +4,7 @@ import {
   Module,
   type Provider,
 } from "@nestjs/common";
+import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
@@ -87,6 +88,7 @@ export class CoreSyncModule {
       imports: [
         CoreTaskModule,
         CoreTaskActivityModule,
+        CoreAutomationModule,
         CoreTeamModule,
         CoreShareableDocumentModule,
         CoreCommentModule,

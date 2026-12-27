@@ -325,6 +325,10 @@ const EXCEPTION_MESSAGES = {
     detail: "Start the session again once it is.",
   },
   "AUTOMATION.NOT_FOUND": { text: "This automation is no longer there." },
+  "AUTOMATION.REPO_NOT_CONNECTED": {
+    text: "{name} was not turned on",
+    detail: "Add its repository first.",
+  },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {
     text: "A script of this flow is not approved",

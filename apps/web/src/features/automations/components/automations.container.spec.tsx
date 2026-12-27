@@ -1,3 +1,4 @@
+import { AsyncIteratorClass, ORPCError } from "@orpc/client";
 import type {
   Automation,
   AutomationDetail,
@@ -10,6 +11,8 @@ import type {
   OccurrencePage,
   Preferences,
   SchedulePreview,
+  Server,
+  ServerConnection,
   StartCheck,
   UpdateAutomationInput,
 } from "@repo/sdk";
@@ -35,6 +38,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { useAutomationFeed } from "~/api/automation.queries";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -61,6 +65,9 @@ const host = vi.hoisted(() => ({
   preview: vi.fn<(input: { cron: string }) => Promise<SchedulePreview>>(),
   flowAsks: vi.fn<() => Promise<{ step: number | null }>>(),
   prepare: vi.fn<(input: object) => Promise<StartCheck>>(),
+  server: vi.fn<() => Promise<Server>>(),
+  changes:
+    vi.fn<() => Promise<{ automationId: string; archivedTaskIds: string[] }>>(),
   trust: vi.fn<() => Promise<{ trusted: number }>>(),
   flow: vi.fn<() => Promise<null>>(),
   groups: vi.fn<() => Promise<FlowGroups>>(),
@@ -91,6 +98,16 @@ vi.mock("~/lib/host", async () => {
       occurrences: (input) => host.occurrences(input),
       preview: (input) => host.preview(input),
       flowAsks: () => host.flowAsks(),
+      watchChanges: () =>
+        Promise.resolve(
+          new AsyncIteratorClass(
+            async () => ({ done: false, value: await host.changes() }),
+            () => Promise.resolve(),
+          ),
+        ),
+    },
+    server: {
+      get: () => host.server(),
     },
     preference: { get: () => Promise.resolve(PREFERENCES) },
     flow: {
@@ -148,6 +165,19 @@ const PREFERENCES: Preferences = {
   reportAttachesActions: true,
   shortcuts: {},
   currentOrganisation: null,
+};
+
+const ORG = "00000000-0000-4000-8000-0000000000c1";
+
+const NORTHWIND: ServerConnection = {
+  orgId: ORG,
+  organisation: { name: "Northwind" },
+  server: { origin: "https://northwind.test", host: "northwind.test" },
+  account: { email: "ada@northwind.test", role: "member", name: "Ada" },
+  link: "reachable",
+  incompatibility: null,
+  copiesConversations: null,
+  deletesConversations: null,
 };
 
 const NOW = new Date(2026, 11, 26, 9, 12);
@@ -311,6 +341,11 @@ function shown(changes: Partial<Automation> = {}): void {
   host.get.mockResolvedValue({ automation: detailOf(changes) });
 }
 
+function Feed() {
+  useAutomationFeed();
+  return null;
+}
+
 function openAt(path: string) {
   const rootRoute = createRootRoute({
     component: () => (
@@ -360,6 +395,7 @@ function openAt(path: string) {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
+      <Feed />
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -386,6 +422,8 @@ beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   shown();
   host.flow.mockResolvedValue(null);
+  host.server.mockResolvedValue({ connections: [], shown: null });
+  host.changes.mockReturnValue(new Promise(() => undefined));
   host.groups.mockResolvedValue(GROUPS);
   host.flowAsks.mockResolvedValue({ step: null });
   host.prepare.mockResolvedValue(NOTHING_TO_ASK);
@@ -768,7 +806,7 @@ it("says why a paused automation does not run, and leads to the input to fill in
 it("offers to add the repository of an automation when it is not here, and nothing to run", async () => {
   shown({
     enabled: false,
-    pause: { reason: "repo-missing", inputs: [], problem: null },
+    repoMissing: true,
     nextRunAt: null,
   });
   openAt(`/automations/${ID}`);
@@ -975,7 +1013,7 @@ it("says on the page of a flow that its automations could not be loaded", async 
 it("says what an automation that is off needs, in the list and on the page of its flow", async () => {
   shown({
     enabled: false,
-    pause: { reason: "repo-missing", inputs: [], problem: null },
+    repoMissing: true,
   });
   const at = openAt("/automations");
   expect(await screen.findByRole("listitem")).toHaveTextContent(
@@ -984,7 +1022,7 @@ it("says what an automation that is off needs, in the list and on the page of it
   await at.go(`/flows/${encodeURIComponent(FLOW_ID)}`);
 
   const region = await screen.findByRole("region", { name: "Automations" });
-  expect(region).toHaveTextContent("Paused: Needs client-reports");
+  expect(region).toHaveTextContent("Needs client-reports");
 });
 
 const DIGEST: FlowEntry = {
@@ -1094,4 +1132,206 @@ it("cuts a long text on the line under the name", async () => {
   expect(
     await screen.findByText("the tickets of last week that nobody too…"),
   ).toBeVisible();
+});
+
+const ELSEWHERE: Partial<Automation> = {
+  runsHere: false,
+  enabled: false,
+  nextRunAt: null,
+};
+
+const BACK =
+  "Your automations are back from Northwind, off. Turning one on here turns it off on your other computer.";
+
+const MOVED =
+  "This automation runs on your other computer. Turning it on here turns it off there.";
+
+function back(changes: Partial<Automation> = {}): void {
+  host.server.mockResolvedValue({ connections: [NORTHWIND], shown: ORG });
+  shown({ ...ELSEWHERE, ...changes });
+}
+
+it("says the automations came back off, and turns one on before the host answers", async () => {
+  back();
+  const answer = Promise.withResolvers<{ automation: null }>();
+  host.turn.mockReturnValue(answer.promise);
+  openAt("/automations");
+
+  expect(await screen.findByText(BACK)).toBeVisible();
+  const row = screen.getByRole("listitem");
+  expect(row).toHaveTextContent("None on this Mac");
+  expect(row).toHaveTextContent("Off");
+  const toggle = within(row).getByRole("switch", { name: "Client report" });
+  await userEvent.click(toggle);
+
+  expect(toggle).toBeChecked();
+  expect(row).toHaveTextContent("No run yet");
+  expect(screen.queryByText(BACK)).not.toBeInTheDocument();
+  answer.reject(
+    new ORPCError("AUTOMATION.REPO_NOT_CONNECTED", { defined: false }),
+  );
+  await waitFor(() => {
+    expect(host.notice).toHaveBeenCalledWith("AUTOMATION.REPO_NOT_CONNECTED", {
+      name: "Client report",
+    });
+  });
+  expect(toggle).not.toBeChecked();
+  expect(row).toHaveTextContent("None on this Mac");
+  expect(screen.getByText(BACK)).toBeVisible();
+});
+
+it("does not say every automation came back when some run here", async () => {
+  back();
+  host.list.mockResolvedValue({
+    automations: [
+      automation(ELSEWHERE),
+      automation({ id: "00000000-0000-4000-8000-000000000002" }),
+    ],
+  });
+  openAt("/automations");
+
+  expect(
+    await screen.findByText(
+      "Some automations run on your other computer. Turning one on here turns it off there.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(BACK)).not.toBeInTheDocument();
+});
+
+it("does not say an automation came back when it ran here before", async () => {
+  back({ lastRun: occurrence() });
+  openAt("/automations");
+
+  expect(
+    await screen.findByText(/^Some automations run on your other computer/u),
+  ).toBeVisible();
+  expect(screen.queryByText(BACK)).not.toBeInTheDocument();
+});
+
+it("can still be turned off from its menu when its repository is gone", async () => {
+  shown({ repoMissing: true });
+  host.turn.mockResolvedValue({ automation: null });
+  openAt(`/automations/${ID}`);
+
+  await userEvent.click(await screen.findByRole("button", { name: "More" }));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Turn off" }),
+  );
+
+  expect(host.turn).toHaveBeenCalledWith({ id: ID, enabled: false });
+});
+
+it("offers no way to turn on an automation whose repository is not here", async () => {
+  back({ repoMissing: true });
+  const at = openAt("/automations");
+
+  const row = await screen.findByRole("listitem");
+  expect(row).toHaveTextContent("Needs client-reports");
+  expect(within(row).queryByRole("switch")).not.toBeInTheDocument();
+  await at.go(`/automations/${ID}`);
+  expect(
+    await screen.findByRole("button", { name: "Add repository" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "More" }));
+  expect(
+    (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+  ).toEqual(["Edit", "Delete this automation…"]);
+});
+
+it("says where the earlier runs are when none ran here", async () => {
+  back();
+  openAt(`/automations/${ID}`);
+
+  expect(
+    await screen.findByText(
+      "No run on this Mac yet. Earlier runs stay on your other computer.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(MOVED)).not.toBeInTheDocument();
+});
+
+it("asks for the secrets again before it turns on, never to pause right after", async () => {
+  back({ missingSecrets: ["token"] });
+  host.get.mockResolvedValue({
+    automation: detailOf(
+      { ...ELSEWHERE, missingSecrets: ["token"] },
+      { secretInputs: [{ name: "token", kept: false }] },
+    ),
+  });
+  host.update.mockResolvedValue({
+    automation: detailOf(ELSEWHERE),
+    errors: null,
+  });
+  host.turn.mockResolvedValue({ automation: null });
+  const at = openAt("/automations");
+  const row = await screen.findByRole("listitem");
+  expect(row).toHaveTextContent("Needs a secret");
+  await userEvent.click(within(row).getByRole("switch"));
+
+  await waitFor(() => {
+    expect(at.pathname()).toBe(`/automations/${ID}/edit`);
+  });
+  const field = await screen.findByLabelText(/^Token/u);
+  await waitFor(() => {
+    expect(field).toHaveFocus();
+  });
+  expect(host.turn).not.toHaveBeenCalled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Save and turn on" }),
+  );
+  expect(
+    await screen.findByText("Token is not on this Mac. Type it again."),
+  ).toBeVisible();
+  expect(host.update).not.toHaveBeenCalled();
+  await userEvent.type(field, "s3cret");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Save and turn on" }),
+  );
+
+  await waitFor(() => {
+    expect(host.turn).toHaveBeenCalledWith({ id: ID, enabled: true });
+  });
+  expect(host.update.mock.calls[0]?.[0].inputs).toEqual({
+    client: "acme",
+    token: "s3cret",
+  });
+  expect(at.pathname()).toBe(`/automations/${ID}`);
+});
+
+it("leads from the page to the secrets to type again", async () => {
+  back({ missingSecrets: ["token", "key"] });
+  const at = openAt(`/automations/${ID}`);
+
+  expect(
+    await screen.findByText(
+      "The secrets token and key are not on this Mac. Type them again to turn this automation on.",
+    ),
+  ).toBeVisible();
+  await userEvent.click(screen.getByRole("link", { name: "Type them again" }));
+
+  await waitFor(() => {
+    expect(at.pathname()).toBe(`/automations/${ID}/edit`);
+  });
+  expect(at.search()).toEqual({ fill: "token", turnOn: true });
+});
+
+it("says on its open page that another computer took the automation over", async () => {
+  const told = Promise.withResolvers<{
+    automationId: string;
+    archivedTaskIds: string[];
+  }>();
+  host.changes.mockReturnValueOnce(told.promise);
+  openAt(`/automations/${ID}`);
+  expect(
+    await screen.findByRole("switch", { name: "Client report" }),
+  ).toBeChecked();
+
+  back();
+  told.resolve({ automationId: ID, archivedTaskIds: [] });
+
+  expect(await screen.findByText(MOVED)).toBeVisible();
+  expect(
+    screen.getByRole("switch", { name: "Client report" }),
+  ).not.toBeChecked();
 });

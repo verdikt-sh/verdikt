@@ -11,7 +11,11 @@ export interface InsertDueInput {
 
 export interface AutomationRepositoryPort extends RepositoryPort<AutomationAggregate> {
   findOfRepo(repoId: string): Promise<AutomationAggregate[]>;
-  findEnabled(): Promise<AutomationAggregate[]>;
+  findFollowed(): Promise<AutomationAggregate[]>;
+  findOfOrganisation(orgId: string): Promise<AutomationAggregate[]>;
+  isWaiting(id: string): Promise<boolean>;
+  saveReceived(automation: AutomationAggregate): Promise<void>;
+  forgetWaiting(orgId: string): Promise<void>;
   saveCheckedUntil(
     automations: readonly AutomationAggregate[],
     at: Date,

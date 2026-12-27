@@ -13,7 +13,7 @@ import { flowFaultOf } from "~/features/automations/lib/flow-fault";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
 import { isSaved } from "~/lib/automation-cache";
-import { pauseNeed, shownPauseOf } from "~/lib/automation-state";
+import { needOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
 import { scheduleWords } from "~/lib/schedule";
@@ -23,13 +23,12 @@ const NONE: readonly Automation[] = [];
 function State({ automation }: { automation: Automation }) {
   const now = useNow();
   const { enabled, lastRun } = automation;
-  const pause = shownPauseOf(automation);
-  if (pause !== null) {
-    const need = pauseNeed({ ...automation, pause });
+  const need = needOf(automation);
+  if (need !== null) {
     return (
       <span className="flex size-3.5" title={need}>
         <TriangleAlert aria-hidden="true" className="size-3.5 text-warning" />
-        <span className="sr-only">Paused: {need}</span>
+        <span className="sr-only">{enabled ? `Paused: ${need}` : need}</span>
       </span>
     );
   }

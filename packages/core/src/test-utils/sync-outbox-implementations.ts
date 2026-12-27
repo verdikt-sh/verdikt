@@ -3,17 +3,14 @@ import {
   syncOutboxNamed,
   type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
+import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { EditCommentCommand } from "@repo/core/modules/comment/commands/edit-comment/edit-comment.command";
 import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/reopen-comment-thread/reopen-comment-thread.command";
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
-import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
-import {
-  DOCUMENT_REPOSITORY,
-  type DocumentRepositoryPort,
-} from "@repo/core/modules/shareable-document/database/document/document.repository.port";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
@@ -23,6 +20,11 @@ import {
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import {
+  removeSyncedAutomation,
+  renameSyncedAutomation,
+  writeSyncedAutomation,
+} from "@repo/core/test-utils/automation-copy-testing";
 import { taskBedResetOf } from "@repo/core/test-utils/bed-reset";
 import {
   deleteComment,
@@ -34,13 +36,28 @@ import {
   type DocumentBed,
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
-import { soloServerModules } from "@repo/core/test-utils/server-testing";
+import {
+  seeServerFeatures,
+  soloServerModules,
+} from "@repo/core/test-utils/server-testing";
+import {
+  createTaskOf,
+  documentRewriter,
+  documentWriter,
+  type Rewriter,
+  SOLO_WRITER,
+  type WriteContext,
+  type Writer,
+} from "@repo/core/test-utils/sync-outbox-writers";
 import {
   changeActivity,
   deleteActivity,
   writeActivity,
 } from "@repo/core/test-utils/task-activity-testing";
-import { TASK_ACTIVITY_FEATURE } from "@repo/server-contract/protocol";
+import {
+  AUTOMATIONS_FEATURE,
+  TASK_ACTIVITY_FEATURE,
+} from "@repo/server-contract/protocol";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
 
 export interface SyncOutboxBed {
@@ -67,23 +84,6 @@ export interface SyncOutboxImplementation {
   boot: () => Promise<SyncOutboxBed>;
 }
 
-interface WriteContext {
-  bed: DocumentBed;
-  outbox: SyncOutbox;
-  index: number;
-  writer: SyncWriter;
-  signal: AbortSignal;
-}
-
-type Writer = (context: WriteContext) => Promise<string>;
-
-type Rewriter = (context: WriteContext) => Promise<void>;
-
-const SOLO_WRITER: SyncWriter = {
-  orgId: "0193f5a0-7c1e-7a00-8000-0000000000aa",
-  owner: "0193f5a0-7c1e-7a00-8000-0000000000ab",
-};
-
 function rowId(kind: number, index: number): string {
   return `0190a3c2-7b1e-7c00-8000-${String(kind * 1000 + index).padStart(12, "0")}`;
 }
@@ -94,6 +94,7 @@ function outboxesOf(bed: DocumentBed): readonly SyncOutbox[] {
     ...bed.module.get(CommentService).syncOutboxes(),
     ...bed.module.get(ShareableDocumentService).syncOutboxes(),
     ...bed.module.get(TaskActivityService).syncOutboxes(),
+    ...bed.module.get(AutomationService).syncOutboxes(),
   ];
 }
 
@@ -136,6 +137,7 @@ async function bootWith({
       ...soloServerModules(),
       CoreCommentModule,
       CoreTaskActivityModule,
+      CoreAutomationModule,
     ],
   });
   let watching = new AbortController();
@@ -152,9 +154,9 @@ async function bootWith({
     outbox,
     attach: async (attached) => {
       writer = attached;
-      bed.module.get(ServerFeaturesService).saw(attached.orgId, {
-        features: [TASK_ACTIVITY_FEATURE],
-        release: "0.1.0",
+      seeServerFeatures(bed.module, {
+        orgId: attached.orgId,
+        features: [TASK_ACTIVITY_FEATURE, AUTOMATIONS_FEATURE],
       });
       await bed.module.get(PreferenceService).attachOrganisation(attached);
     },
@@ -179,15 +181,6 @@ async function bootWith({
       };
     },
   };
-}
-
-function createTaskOf(
-  { bed, writer }: { bed: DocumentBed; writer: SyncWriter },
-  task: { index: number; title: string },
-): Promise<void> {
-  return writer === SOLO_WRITER
-    ? bed.createTask(task)
-    : bed.createTask({ ...task, orgId: writer.orgId });
 }
 
 async function writeTask({
@@ -297,69 +290,6 @@ async function resolveTheirs({
   return threadId;
 }
 
-interface ScannedDocument {
-  taskId: string;
-  name: string;
-}
-
-async function scannedDocument(
-  bed: DocumentBed,
-  { taskId, name }: ScannedDocument,
-): Promise<string | null> {
-  const rows = await bed.module
-    .get<symbol, DocumentRepositoryPort>(DOCUMENT_REPOSITORY)
-    .findByTask(taskId);
-  return rows.find(({ path }) => path.endsWith(`/${name}`))?.id ?? null;
-}
-
-function documentWriter(extra: string | null, watched: boolean): Writer {
-  return async ({ bed, index, writer, signal }) => {
-    const taskId = documentTaskId(index);
-    await createTaskOf(
-      { bed, writer },
-      { index, title: `Document ${String(index)}` },
-    );
-    if (extra !== null) {
-      bed.disk.writeFile({
-        path: `${bed.taskFolderOf(`document-${String(index)}`)}/${extra}`,
-        content: `<p>Document ${String(index)}</p>`,
-      });
-    }
-    const scanned = { taskId, name: extra ?? "task.md" };
-    await bed.shareable.scan(taskId);
-    await bed.shareable.inventory({ ...writer, since: null });
-    const id = await scannedDocument(bed, scanned);
-    if (id === null) {
-      throw new Error(`no document was scanned for ${taskId}`);
-    }
-    if (watched) {
-      const watching = bed.documents.watchList(
-        { taskId, after: 0 },
-        { signal },
-      );
-      await watching[Symbol.asyncIterator]().next();
-    }
-    bed.clock.advance(1000);
-    return id;
-  };
-}
-
-function documentRewriter(extra: string | null): Rewriter {
-  const edits = new Map<number, number>();
-  return async ({ bed, index, writer }) => {
-    const slug = `document-${String(index)}`;
-    const edit = (edits.get(index) ?? 0) + 1;
-    edits.set(index, edit);
-    bed.disk.writeFile({
-      path: `${bed.taskFolderOf(slug)}/${extra ?? "task.md"}`,
-      content: `<p>Document ${String(index)}</p>${"<p>Edited.</p>".repeat(edit)}`,
-    });
-    await bed.shareable.scan(documentTaskId(index));
-    await bed.shareable.inventory({ ...writer, since: null });
-    bed.clock.advance(1000);
-  };
-}
-
 export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
   {
     name: "the task outbox",
@@ -393,6 +323,23 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
         write: writeActivity,
         rewrite: changeActivity,
         erase: deleteActivity,
+      }),
+  },
+  {
+    name: "the automation outbox",
+    queues: true,
+    writableWhenClosed: true,
+    uploads: true,
+    byMember: true,
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: true,
+    boot: () =>
+      bootWith({
+        choose: named("automation.save"),
+        write: writeSyncedAutomation,
+        rewrite: renameSyncedAutomation,
+        erase: removeSyncedAutomation,
       }),
   },
   {

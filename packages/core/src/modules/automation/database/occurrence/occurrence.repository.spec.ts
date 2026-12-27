@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { AUTOMATION_DB } from "@repo/core/modules/automation/database/automation.tables";
 import { AutomationRepository } from "@repo/core/modules/automation/database/automation/automation.repository";
@@ -23,6 +24,7 @@ import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 @Module({
+  imports: [CqrsModule.forRoot()],
   providers: [
     CoreDatabaseModule.provideTables(AUTOMATION_DB),
     { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
@@ -151,7 +153,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         }),
       ).toBe(true);
       expect(await occurrences.findAll()).toEqual([missed]);
-      expect(await automations.findEnabled()).toMatchObject([
+      expect(await automations.findFollowed()).toMatchObject([
         { checkedUntil: later },
       ]);
     });
@@ -186,7 +188,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       expect(await occurrences.findAll()).toEqual([]);
       expect(await automations.getById(REPORT.id)).toEqual(changed);
-      expect(await automations.findEnabled()).toEqual([]);
+      expect(await automations.findFollowed()).toEqual([]);
     });
 
     it("reads back what held a run and how it ended", async () => {

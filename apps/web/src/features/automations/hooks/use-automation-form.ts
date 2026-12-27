@@ -35,7 +35,10 @@ import { defaultOf } from "~/lib/start-branches";
 type EditedAutomation = {
   token: string;
   secrets: readonly string[];
+  lost: readonly string[];
 };
+
+type SecretsOfForm = { kept: readonly string[]; lost: readonly string[] };
 
 export type AutomationForm = {
   draft: AutomationDraft;
@@ -67,6 +70,8 @@ const NO_REPOS: readonly Repo[] = [];
 const NO_STEPS: FlowDetail["steps"] = [];
 
 const NO_VALUES: FormValues = {};
+
+const NO_SECRETS: SecretsOfForm = { kept: [], lost: [] };
 
 function nameOfFlow(flow: FlowEntry | null): string {
   return flow === null ? "" : capitalized(flow.name.replace(/[-_]+/gu, " "));
@@ -112,7 +117,7 @@ function valuesOf(
       };
 }
 
-function keptSecretsOf({
+function secretsOf({
   flow,
   repo,
   start,
@@ -122,13 +127,13 @@ function keptSecretsOf({
   repo: Repo | null;
   start: AutomationDraft;
   edited: EditedAutomation | null;
-}): readonly string[] {
+}): SecretsOfForm {
   return edited !== null &&
     flow !== null &&
     flow.id === start.flowId &&
     repo?.id === start.repoId
-    ? edited.secrets
-    : [];
+    ? { kept: edited.secrets, lost: edited.lost }
+    : NO_SECRETS;
 }
 
 function useAsksAt(flow: FlowEntry | null, repo: Repo | null): number | null {
@@ -171,7 +176,7 @@ export function useAutomationForm(
   const values = valuesOf(flow, { draft, read });
   const preview = useSchedulePreview(draft.cron);
   const asksAt = useAsksAt(flow, repo);
-  const keptSecrets = keptSecretsOf({ flow, repo, start, edited });
+  const secrets = secretsOf({ flow, repo, start, edited });
   const name = draft.name ?? nameOfFlow(flow);
 
   const change = (changed: Partial<AutomationDraft>): void => {
@@ -184,7 +189,7 @@ export function useAutomationForm(
     flow,
     repo,
     missing: edited !== null && draft.flowId === start.flowId,
-    inputs: { values, skills, kept: keptSecrets },
+    inputs: { values, skills, ...secrets },
   };
 
   return {
@@ -199,7 +204,7 @@ export function useAutomationForm(
     branch,
     steps: read?.steps ?? NO_STEPS,
     values,
-    keptSecrets,
+    keptSecrets: secrets.kept,
     skills,
     preview,
     asksAt,

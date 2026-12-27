@@ -71,6 +71,12 @@ export type AutomationCode =
   | "AUTOMATION.FLOW_ON_CHECKOUT"
   | "AUTOMATION.REPO_MISSING"
   | "AUTOMATION.REPO_MISSING_OFF"
+  | "AUTOMATION.SECRET_MISSING"
+  | "AUTOMATION.SECRETS_MISSING"
+  | "AUTOMATION.SECRET_LOST"
+  | "AUTOMATION.ELSEWHERE"
+  | "AUTOMATIONS.BACK"
+  | "AUTOMATIONS.SOME_ELSEWHERE"
   | "AUTOMATION.CRON_FIELDS"
   | "AUTOMATION.CRON_NICKNAME"
   | "AUTOMATION.CRON_UNREADABLE"
@@ -255,6 +261,26 @@ export const AUTOMATION_MESSAGES = {
   "AUTOMATION.REPO_MISSING_OFF": {
     text: "The repository {repo} is not on {device}. Add it, then turn this automation on.",
     action: "Add repository",
+  },
+  "AUTOMATION.SECRET_MISSING": {
+    text: "The secret {secrets} is not on {device}. Type it again to turn this automation on.",
+    action: "Type it again",
+  },
+  "AUTOMATION.SECRETS_MISSING": {
+    text: "The secrets {secrets} are not on {device}. Type them again to turn this automation on.",
+    action: "Type them again",
+  },
+  "AUTOMATION.SECRET_LOST": {
+    text: "{secret} is not on {device}. Type it again.",
+  },
+  "AUTOMATION.ELSEWHERE": {
+    text: "This automation runs on your other computer. Turning it on here turns it off there.",
+  },
+  "AUTOMATIONS.BACK": {
+    text: "Your automations are back from {organisation}, off. Turning one on here turns it off on your other computer.",
+  },
+  "AUTOMATIONS.SOME_ELSEWHERE": {
+    text: "Some automations run on your other computer. Turning one on here turns it off there.",
   },
   "AUTOMATION.CRON_FIELDS": {
     text: "A cron has 5 fields, this one has {count}.",

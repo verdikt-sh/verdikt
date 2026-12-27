@@ -780,3 +780,5 @@ An **automation** starts a flow by itself, with inputs you give once. Create one
 - **Run now** starts it at any time, even turned off.
 
 Each run is a task, named after the automation and the time it started. The page of the automation keeps the history of all of them.
+
+In an organization, its server keeps a private copy of your automations, without the values of their secret inputs. On another computer they come back turned off: turning one on there moves it to that computer, and the former one stops running it once it connects.

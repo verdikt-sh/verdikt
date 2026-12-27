@@ -15,6 +15,7 @@ import { LAUNCH_TEXT } from "~/features/automations/stores/automation-drafts";
 import { type FormValues, refusedOf, unmetOf } from "~/lib/flow-form";
 import { launchTextErrorOf } from "~/lib/launch-ask";
 import { messageOf } from "~/lib/messages";
+import { THIS_DEVICE } from "~/lib/secret-place";
 import { goneSkillsOf } from "~/lib/skill-picks";
 
 export type FormProblems = {
@@ -36,6 +37,7 @@ type Filled = {
     values: FormValues;
     skills: OfferedSkills;
     kept: readonly string[];
+    lost: readonly string[];
   };
 };
 
@@ -81,8 +83,27 @@ function launchTextProblemOf(
     : null;
 }
 
+function lostSecretsOf(
+  { inputs }: FlowEntry,
+  { values, lost }: { values: FormValues; lost: readonly string[] },
+): FormValues {
+  return Object.fromEntries(
+    inputs
+      .filter(
+        ({ name }) => lost.includes(name) && (values[name] ?? "").trim() === "",
+      )
+      .map(({ name, label }) => [
+        name,
+        messageOf("AUTOMATION.SECRET_LOST", {
+          secret: label ?? name,
+          device: THIS_DEVICE.device,
+        }).text,
+      ]),
+  );
+}
+
 function inputProblemsOf(
-  { flow, inputs: { values, skills, kept } }: Filled,
+  { flow, inputs: { values, skills, kept, lost } }: Filled,
   refused: AutomationErrors,
 ): FormValues {
   if (flow === null) {
@@ -99,6 +120,7 @@ function inputProblemsOf(
   );
   return {
     ...Object.fromEntries(own),
+    ...lostSecretsOf(flow, { values, lost }),
     ...inputErrorsOf(refused, flow),
     ...(text === null ? {} : { [LAUNCH_TEXT]: text }),
   };

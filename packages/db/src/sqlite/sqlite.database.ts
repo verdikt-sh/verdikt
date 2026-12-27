@@ -11,6 +11,14 @@ import {
   type AutomationOccurrenceTable,
 } from "@repo/db/sqlite/tables/automation-occurrence.table";
 import {
+  AUTOMATION_OUTBOX_TARGET_COLUMNS,
+  type AutomationOutboxTargetTable,
+} from "@repo/db/sqlite/tables/automation-outbox-target.table";
+import {
+  AUTOMATION_OUTBOX_COLUMNS,
+  type AutomationOutboxTable,
+} from "@repo/db/sqlite/tables/automation-outbox.table";
+import {
   AUTOMATION_COLUMNS,
   type AutomationTable,
 } from "@repo/db/sqlite/tables/automation.table";
@@ -267,6 +275,8 @@ export interface HostTables {
   session_account_choice: SessionAccountChoiceTable;
   automation: AutomationTable;
   automation_occurrence: AutomationOccurrenceTable;
+  automation_outbox: AutomationOutboxTable;
+  automation_outbox_target: AutomationOutboxTargetTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -332,6 +342,8 @@ export const SQLITE_COLUMNS = {
   session_account_choice: SESSION_ACCOUNT_COLUMNS,
   automation: AUTOMATION_COLUMNS,
   automation_occurrence: AUTOMATION_OCCURRENCE_COLUMNS,
+  automation_outbox: AUTOMATION_OUTBOX_COLUMNS,
+  automation_outbox_target: AUTOMATION_OUTBOX_TARGET_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

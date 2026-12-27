@@ -14,13 +14,19 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { Empty } from "~/components/ui/empty";
 import { AutomationMenu } from "~/features/automations/components/automation-menu";
 import { AutomationSwitch } from "~/features/automations/components/automation-switch";
+import { MovedBanner } from "~/features/automations/components/elsewhere-banner";
 import { HistoryList } from "~/features/automations/components/history-list";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { PauseBanner } from "~/features/automations/components/pause-banner";
+import { SecretsBanner } from "~/features/automations/components/secrets-banner";
 import { useClose } from "~/hooks/use-close";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useNow } from "~/hooks/use-now";
-import { flowTokenOf, shownPauseOf } from "~/lib/automation-state";
+import {
+  flowTokenOf,
+  secretsToType,
+  shownPauseOf,
+} from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { inputValueWords } from "~/lib/flow-input";
 import { MESSAGES } from "~/lib/messages";
@@ -110,8 +116,8 @@ function About({ detail }: { detail: AutomationDetail }) {
 
 function HistoryActions({ automation }: { automation: Automation }) {
   const run = useRunAutomation();
-  const { id, pause } = automation;
-  if (pause?.reason === "repo-missing") {
+  const { id, repoMissing } = automation;
+  if (repoMissing) {
     return <AutomationMenu automation={automation} edit="always" />;
   }
   return (
@@ -165,18 +171,33 @@ function HistoryActions({ automation }: { automation: Automation }) {
 function History({ detail }: { detail: AutomationDetail }) {
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   const { automation } = detail;
+  const { runsHere } = automation;
+  const [ranHere, setRanHere] = useState(runsHere);
+  if (runsHere && !ranHere) {
+    setRanHere(true);
+  }
+  const moved = !runsHere && (ranHere || automation.lastRun !== null);
   const pause = shownPauseOf(automation);
+  const secrets = secretsToType(automation);
   return (
     <>
       <HeaderPortal slot="actions">
         <HistoryActions automation={automation} />
       </HeaderPortal>
+      {moved && <MovedBanner />}
+      {secrets.length > 0 && (
+        <SecretsBanner automation={automation} secrets={secrets} />
+      )}
       {pause !== null && <PauseBanner automation={automation} pause={pause} />}
       <div ref={setScroll} className="min-h-0 flex-1 overflow-y-auto">
         <Page width="wide">
           <PageHeader scale="view" title={automation.name} />
           <About detail={detail} />
-          <HistoryList automationId={automation.id} scrollParent={scroll} />
+          <HistoryList
+            automationId={automation.id}
+            runsHere={runsHere}
+            scrollParent={scroll}
+          />
         </Page>
       </div>
     </>

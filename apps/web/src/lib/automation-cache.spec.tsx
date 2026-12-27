@@ -8,6 +8,8 @@ import {
   withNewestRuns,
   withoutAutomation,
   withRestored,
+  withTurned,
+  withTurnUndone,
 } from "~/lib/automation-cache";
 import { automationRunsQuery } from "~/lib/automation-queries";
 
@@ -152,5 +154,28 @@ describe("the runs read again after a change", () => {
     await Promise.all([read, again]);
 
     expect(shown()).toEqual([2, 1]);
+  });
+});
+
+describe("an automation turned on before the host answers", () => {
+  it("runs here at once, and is as it was once refused", () => {
+    const before = {
+      automations: [automation({ runsHere: false, enabled: false })],
+    };
+    const input = { id: ID, enabled: true };
+    const turned = withTurned(before, input);
+    expect(turned.automations[0]).toMatchObject({
+      runsHere: true,
+      enabled: true,
+    });
+    expect(withTurnUndone(turned, { input, before })).toEqual(before);
+  });
+
+  it("still runs here once turning it off was refused", () => {
+    const before = { automations: [automation()] };
+    const input = { id: ID, enabled: false };
+    expect(
+      withTurnUndone(withTurned(before, input), { input, before }),
+    ).toEqual(before);
   });
 });

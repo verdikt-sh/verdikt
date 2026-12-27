@@ -14,6 +14,7 @@ import {
   AUTOMATION_COLUMNS,
   AutomationRow,
 } from "~/features/automations/components/automation-row";
+import { BackBanner } from "~/features/automations/components/elsewhere-banner";
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { cn } from "~/lib/cn";
@@ -122,7 +123,10 @@ export function AutomationsListContainer() {
       ) : automations.length === 0 ? (
         <NoAutomations />
       ) : (
-        <AutomationTable automations={automations} scrollParent={scroll} />
+        <>
+          <BackBanner automations={automations} />
+          <AutomationTable automations={automations} scrollParent={scroll} />
+        </>
       )}
     </main>
   );
