@@ -1,7 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { TaskOwner } from "@repo/core/modules/task/task.service";
 import {
   MEMBER_TASK_REPOSITORY,
   type MemberTaskRepositoryPort,
@@ -90,6 +92,14 @@ const NOTHING_APPLIED: MemberRowsApplied = {
   dropped: new Set(),
   replay: false,
 };
+
+function factsById(
+  rows: readonly { id: string; org_id: string; owner: string }[],
+): Map<string, TaskOwner> {
+  return new Map(
+    rows.map((row) => [row.id, { orgId: row.org_id, owner: row.owner }]),
+  );
+}
 
 @Injectable()
 export class TeamService {
@@ -198,6 +208,29 @@ export class TeamService {
       mirrored: new Set(mirrored.map(({ id }) => id)),
       outside: new Set(outside.map(({ task_id }) => task_id)),
     };
+  }
+
+  public async factsOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskOwner>> {
+    const rows = await readList(taskIds, (asked) =>
+      this.db
+        .selectFrom("member_task")
+        .select(["id", "org_id", "owner"])
+        .where("id", "in", asked)
+        .execute(),
+    );
+    return factsById(rows);
+  }
+
+  public async factsIn(orgId: string): Promise<Map<string, TaskOwner>> {
+    return factsById(
+      await this.db
+        .selectFrom("member_task")
+        .select(["id", "org_id", "owner"])
+        .where("org_id", "=", orgId)
+        .execute(),
+    );
   }
 
   public async leaveOrganisation(orgId: string): Promise<void> {

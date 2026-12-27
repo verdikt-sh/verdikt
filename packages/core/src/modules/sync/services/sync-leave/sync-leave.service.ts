@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -38,6 +39,7 @@ export class SyncLeaveService {
     private readonly tasks: TaskService,
     private readonly comments: CommentService,
     private readonly documents: ShareableDocumentService,
+    private readonly labels: LabelService,
     private readonly team: TeamService,
     private readonly activities: TaskActivityService,
     private readonly preferences: PreferenceService,
@@ -113,6 +115,7 @@ export class SyncLeaveService {
     await this.tasks.leaveOrganisation(orgId, personal);
     await this.comments.leaveOrganisation(orgId, personal);
     await this.documents.leaveOrganisation(orgId, personal);
+    await this.labels.leaveOrganisation(orgId);
     await this.team.leaveOrganisation(orgId);
     await this.activities.leaveOrganisation(orgId);
     for (const row of await this.organisations.findOfOrganisation(orgId)) {

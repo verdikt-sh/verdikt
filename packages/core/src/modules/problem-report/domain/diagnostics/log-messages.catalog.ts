@@ -65,6 +65,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a pulled task could not be read, it is skipped",
   "a pulled task is not on this device, it is skipped",
   "a task could not be returned to Personal",
+  "labels could not follow their task",
   "a task stays in its organisation, whose server may hold the only copy of its documents",
   "a round of conversation uploads failed",
   "a round of friction uploads failed",

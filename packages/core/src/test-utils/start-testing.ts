@@ -187,6 +187,15 @@ export function seedStart(
         content_hash: "0".repeat(64),
         size: 1,
       });
+      insert("task_label", {
+        task_id: taskId,
+        key: "client",
+        org_id: orgId,
+        value: "Acme",
+        origin_kind: "hand",
+        set_by: owner,
+        set_at: AT,
+      });
       insert("worktree", {
         task_id: taskId,
         repo_id: repoId,

@@ -175,6 +175,22 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("finds the tasks picked up of a list, and leaves out what it does not hold", async () => {
+      await tasks.save([
+        pickedUp(1, "2026-11-20T10:00:00.000Z"),
+        pickedUp(2, "2026-11-21T10:00:00.000Z"),
+      ]);
+
+      const found = await tasks.findByIds([
+        "0193f5a0-7c1e-7a00-8000-000000000002",
+        "unknown",
+      ]);
+
+      expect(found.map(({ taskId }) => taskId)).toEqual([
+        "0193f5a0-7c1e-7a00-8000-000000000002",
+      ]);
+    });
+
     it("puts a task down, and says when it was not picked up", async () => {
       const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
       await tasks.save(saved);

@@ -15,6 +15,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Worktree](./packages/core/src/modules/worktree/GLOSSARY.md): business; the folder each task works in on a repo, its branch and its task folder.
 - [Preference](./packages/core/src/modules/preference/GLOSSARY.md): business; the choices the user makes for the whole app on this device, such as the theme, and their defaults.
 - [Task panel](./packages/core/src/modules/task-panel/GLOSSARY.md): business; what each task showed when the user left it, its right panel's tabs and tab in front, its view position and its last session, kept so that coming back to the task brings it back.
+- [Label](./packages/core/src/modules/label/GLOSSARY.md): business; the labels of each task, `key=value` or a key alone, which say what the work was for.
 - [Load](./packages/core/src/modules/load/GLOSSARY.md): business; how much CPU and memory each task, each repo and Verdikt itself took on this device, kept by the minute for a week and by the hour for ninety days.
 - [Document](./packages/core/src/modules/document/GLOSSARY.md): business; the Markdown and HTML files of a task's folder, its initial prompt among them, as the task view lists them, the content of any file of the task's worktree the reader opens, and the worktree file list the file search matches.
 - [Shareable document](./packages/core/src/modules/shareable-document/GLOSSARY.md): business; the documents a task shares with the organisation, and the document rows and file registry through which the sync sends them (ADR-0122).
@@ -307,3 +308,9 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task → Task activity**: the tasks to watch, their organisation and their sessions come from `TaskService`, and each `TaskSavedEvent` works the activity of its tasks out again.
 - **Task activity → Sync**: the sync sends the **Activity entries** through `TaskActivityService.syncOutboxes`, last, only those of the member this device is attached as (ADR-0233), applies the pulled ones through `applyRemote`, forgets them on leaving through `leaveOrganisation`, and wakes on `TaskActivitySavedEvent`.
 - **Task activity → Team**: each card of the **Board** carries the **Task activity** of its task, through `TaskActivityService.ofTasks` and `ofMemberTasks`, and `TaskActivityChangedEvent` sends the cards of its tasks again.
+- **Database → Label**: the labels are rows of `task_label`, a table only the host's database has, which the label module claims (ADR-0025, ADR-0287).
+- **Preference → Label**: which organisations are attached, and who I am in each, come from `PreferenceService.attachedOrganisations` and `writeIdentity`; the labels of an organisation no longer attached are those of Personal.
+- **Server → Label**: whether I am an owner or an admin of an organisation, and the names of its members, come from `ServerService.connection` and `memberNames`.
+- **Task → Label**: the organisation and the member of each task of mine or that I picked up come from `TaskService.factsOf`, and a **Label set** follows its task on `TaskMovedToOrganisationEvent` and `TaskReturnedToPersonalEvent`; the task module does not know the labels (ADR-0287).
+- **Team → Label**: the organisation and the member of each task of another member come from `TeamService.factsOf` and `factsIn`.
+- **Label → Sync**: a **Leave** gives the labels of my tasks back to Personal and deletes the others of that organisation through `LabelService.leaveOrganisation`.

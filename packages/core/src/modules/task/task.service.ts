@@ -314,6 +314,29 @@ export class TaskService implements OnApplicationBootstrap {
     }));
   }
 
+  public async factsOf(
+    taskIds: readonly string[] | null,
+  ): Promise<Map<string, TaskOwner>> {
+    const [pickedUp, own] = await Promise.all([
+      this.pickUps.factsOf(taskIds),
+      taskIds === null
+        ? this.owners()
+        : this.tasks.findByIds(taskIds).then((tasks) =>
+            tasks.map(({ id, orgId, owner }) => ({
+              taskId: id,
+              orgId,
+              owner,
+            })),
+          ),
+    ]);
+    return new Map(
+      [...pickedUp, ...own].map(({ taskId, orgId, owner }) => [
+        taskId,
+        { orgId, owner },
+      ]),
+    );
+  }
+
   public async titleOf(taskId: string): Promise<string | null> {
     return (await this.tasks.getById(taskId))?.title ?? null;
   }

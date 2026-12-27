@@ -6,13 +6,15 @@ import {
   bootTeam,
   connectTeam,
   pullTheirs,
+  TEAM_ORG,
   type TeamBed,
+  THEIR_OWNER,
   theirTask,
   theirTaskId,
 } from "@repo/core/test-utils/team-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-describe("TeamService, naming a member's task", () => {
+describe("TeamService, telling of a member's task", () => {
   let directory: string;
   let bed: TeamBed;
 
@@ -36,5 +38,21 @@ describe("TeamService, naming a member's task", () => {
       "Ship the sync",
     );
     await expect(bed.team.titleOf(theirTaskId(9))).resolves.toBeNull();
+  });
+
+  it("says which organisation and which member a task is of, by task and by organisation", async () => {
+    await pullTheirs(bed, { tasks: [theirTask(1), theirTask(2)] });
+    const facts = { orgId: TEAM_ORG, owner: THEIR_OWNER };
+
+    await expect(
+      bed.team.factsOf([theirTaskId(1), theirTaskId(9)]),
+    ).resolves.toEqual(new Map([[theirTaskId(1), facts]]));
+    await expect(bed.team.factsIn(TEAM_ORG)).resolves.toEqual(
+      new Map([
+        [theirTaskId(1), facts],
+        [theirTaskId(2), facts],
+      ]),
+    );
+    await expect(bed.team.factsIn("another")).resolves.toEqual(new Map());
   });
 });

@@ -29,6 +29,7 @@ import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { TaskTurn } from "@repo/core/modules/task/services/task-list/task-list.port";
+import type { OwnedTask } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
 import {
   type WorktreePlace,
@@ -249,6 +250,19 @@ export class TaskPickUpService implements OnModuleInit {
         title,
         taskFolder,
       }));
+  }
+
+  public async factsOf(
+    taskIds: readonly string[] | null,
+  ): Promise<OwnedTask[]> {
+    const tasks = await (taskIds === null
+      ? this.pickedUp.findAll()
+      : this.pickedUp.findByIds(taskIds));
+    return tasks.map(({ taskId, orgId, memberId }) => ({
+      taskId,
+      orgId,
+      owner: memberId,
+    }));
   }
 
   public async putDown(taskId: string): Promise<boolean> {
