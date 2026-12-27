@@ -18,7 +18,6 @@ import { usePanelLayout } from "~/features/shell/hooks/use-panel-layout";
 import { PANEL_ACTIONS } from "~/features/shell/lib/panel-actions";
 import {
   COLLAPSE_BELOW_MIN,
-  headerInset,
   isFolded,
   MAIN_MIN_WIDTH,
   PANEL_IDS,
@@ -26,10 +25,9 @@ import {
   rightPanelMode,
 } from "~/features/shell/lib/panel-layout";
 import { usePanel, usePanelsActions } from "~/features/shell/stores/panels";
-import { useFullScreen } from "~/hooks/use-full-screen";
 import { useShortcut } from "~/hooks/use-shortcut";
 import { useUserPlace } from "~/hooks/use-user-place";
-import { hostPlatform } from "~/lib/host";
+import { useWindowControlsInset } from "~/hooks/use-window-controls-inset";
 import { isFullPage, withFullPage } from "~/lib/panel-search";
 
 type ShellContainerProps = {
@@ -57,7 +55,7 @@ export function ShellContainer({
   script = false,
 }: ShellContainerProps) {
   const actions = usePanelsActions();
-  const fullScreen = useFullScreen();
+  const windowControlsInset = useWindowControlsInset();
   useKeepTaskPanels();
   useUserPlace();
   const navigate = useNavigate();
@@ -80,6 +78,7 @@ export function ShellContainer({
     width: panel.width,
     fullPage: panel.fullPage,
   });
+  const sidebarGone = isFolded(layout.sidebarWidth);
   const reading = mode === "reading" || mode === "script";
   const rightHidden = mode !== "none" && layout.folded.right;
   const { fullPage } = panel;
@@ -162,7 +161,7 @@ export function ShellContainer({
         className="relative flex h-dvh min-h-0 overflow-hidden"
         style={{
           "--sidebar-width": `${layout.sidebarWidth}px`,
-          "--window-controls-inset": `${headerInset({ platform: hostPlatform, fullScreen })}px`,
+          "--window-controls-inset": windowControlsInset,
         }}
       >
         <ResizablePanelGroup
@@ -183,6 +182,7 @@ export function ShellContainer({
               className="flex h-full min-w-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
             >
               <SidebarHeader
+                folded={sidebarGone}
                 onHide={() => {
                   actions.fold("sidebar");
                 }}
@@ -202,7 +202,7 @@ export function ShellContainer({
                 <MainHeader
                   title={title}
                   folded={{
-                    sidebar: isFolded(layout.sidebarWidth),
+                    sidebar: sidebarGone,
                     right: rightHidden,
                   }}
                   onShow={show}
@@ -226,6 +226,7 @@ export function ShellContainer({
               <RightPanel
                 reading={reading}
                 fullPage={fullPage}
+                sidebarFolded={sidebarGone}
                 folded={layout.folded.right}
                 onHide={hideRight}
               >

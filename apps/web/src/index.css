@@ -464,6 +464,13 @@
   animation: appear 150ms ease-out 300ms backwards;
 }
 
+@utility pl-window-controls-* {
+  padding-left: max(
+    --spacing(--value(number)),
+    var(--window-controls-inset, 0px)
+  );
+}
+
 @utility pl-beside-lights-* {
   padding-left: max(
     --spacing(--value(number)),
