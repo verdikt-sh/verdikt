@@ -270,8 +270,8 @@ export class TaskService implements OnApplicationBootstrap {
     return this.organisations.sharedOwnerOf(taskId);
   }
 
-  public flowConversationOwners(): Promise<OwnedTask[]> {
-    return this.organisations.flowConversationOwners();
+  public conversationOwners(): Promise<OwnedTask[]> {
+    return this.organisations.conversationOwners();
   }
 
   public rowsOfTasks(
@@ -316,6 +316,10 @@ export class TaskService implements OnApplicationBootstrap {
 
   public async titleOf(taskId: string): Promise<string | null> {
     return (await this.tasks.getById(taskId))?.title ?? null;
+  }
+
+  public async createdAtOf(taskId: string): Promise<Date | null> {
+    return (await this.tasks.getById(taskId))?.createdAt ?? null;
   }
 
   public async ownershipOf(taskId: string): Promise<TaskOwnership | null> {

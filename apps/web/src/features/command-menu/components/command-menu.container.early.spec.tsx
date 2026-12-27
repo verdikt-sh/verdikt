@@ -51,6 +51,7 @@ it("opens on a ⌘K pressed while the menu was still loading, once it has loaded
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   render(
     <QueryClientProvider client={queryClient}>

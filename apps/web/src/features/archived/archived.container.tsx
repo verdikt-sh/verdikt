@@ -22,6 +22,7 @@ import {
 } from "~/features/archived/lib/archived-rows";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
 import { useRestoreFlowConversation } from "~/hooks/use-restore-flow-conversation";
+import { useRestoreToolConversation } from "~/hooks/use-restore-tool-conversation";
 import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -39,7 +40,8 @@ function ArchivedBody({
   onShow: (show: Filter) => void;
 }) {
   const restore = useRestore();
-  const restoreConversation = useRestoreFlowConversation();
+  const restoreFlowConversation = useRestoreFlowConversation();
+  const restoreToolConversation = useRestoreToolConversation();
   const rowRestore: RowRestore = {
     blockReason: useAgentLaunchBlock(),
     underWay: [...useTasksBeingRestored(), ...useSessionsBeingRestored()],
@@ -49,7 +51,11 @@ function ArchivedBody({
         return;
       }
       if (row.kind === "conversation") {
-        restoreConversation(row.conversation);
+        if ("flowId" in row.conversation) {
+          restoreFlowConversation(row.conversation);
+        } else {
+          restoreToolConversation(row.conversation);
+        }
         return;
       }
       const { session } = row;

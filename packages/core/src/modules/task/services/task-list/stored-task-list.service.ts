@@ -25,14 +25,11 @@ import {
 } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type {
-  ArchivedFlowConversation,
   ArchivedSession,
   ListArchivedResponseDto,
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
-import type {
-  FlowConversationResponseDto,
-  ListTasksResponseDto,
-} from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import type { ConversationListService } from "@repo/core/modules/task/services/conversation-list/conversation-list.service";
 import type {
   TaskListPort,
   TaskMove,
@@ -64,6 +61,7 @@ export class StoredTaskListService implements TaskListPort {
     private readonly pickUps: TaskPickUpService,
     private readonly preferences: PreferenceService,
     private readonly flows: FlowService,
+    private readonly conversationList: ConversationListService,
   ) {}
 
   public async list(): Promise<ListTasksResponseDto> {
@@ -76,16 +74,9 @@ export class StoredTaskListService implements TaskListPort {
       tasks,
       pickedUp.filter((task) => !task.isPutDown()),
     );
-    const responseOf = new Map(responses.map((task) => [task.id, task]));
-    const conversationIds = new Set(conversations.map(({ taskId }) => taskId));
     return {
-      tasks: responses.filter(({ id }) => !conversationIds.has(id)),
-      flowConversations: conversations.flatMap(
-        ({ taskId, ...conversation }): FlowConversationResponseDto[] => {
-          const task = responseOf.get(taskId) ?? null;
-          return task === null ? [] : [{ ...conversation, task }];
-        },
-      ),
+      tasks: responses.filter(({ id }) => !conversations.taskIds.has(id)),
+      ...this.conversationList.listed(conversations, responses),
     };
   }
 
@@ -137,11 +128,9 @@ export class StoredTaskListService implements TaskListPort {
       ([, { failure }]) => failure === "never-made",
     );
     if (neverMade.length > 0) {
-      const conversationIds = new Set(
-        (await this.flows.conversations()).map(({ taskId }) => taskId),
-      );
+      const conversations = await this.flows.conversations();
       for (const [taskId] of neverMade) {
-        if (conversationIds.has(taskId)) {
+        if (conversations.taskIds.has(taskId)) {
           views.set(taskId, LEFT_WITHOUT_CHECKOUT);
         }
       }
@@ -162,17 +151,14 @@ export class StoredTaskListService implements TaskListPort {
       this.worktrees.forTasks(archivedIds),
       this.flows.flowNamesOf(archivedIds),
     ]);
-    const conversationOf = new Map(
-      conversations.map((conversation) => [conversation.taskId, conversation]),
-    );
     const liveById = new Map(
       live
-        .filter(({ id }) => !conversationOf.has(id))
+        .filter(({ id }) => !conversations.taskIds.has(id))
         .map((task) => [task.id, task]),
     );
     return {
       tasks: archived.flatMap((task) =>
-        task.archivedAt === null || conversationOf.has(task.id)
+        task.archivedAt === null || conversations.taskIds.has(task.id)
           ? []
           : [
               {
@@ -187,23 +173,7 @@ export class StoredTaskListService implements TaskListPort {
               },
             ],
       ),
-      flowConversations: archived.flatMap(
-        ({ id, repoName, archivedAt }): ArchivedFlowConversation[] => {
-          const conversation = conversationOf.get(id) ?? null;
-          return archivedAt === null || conversation === null
-            ? []
-            : [
-                {
-                  id,
-                  flowId: conversation.flowId,
-                  flowName: conversation.flowName,
-                  request: conversation.request,
-                  place: repoName,
-                  archivedAt,
-                },
-              ];
-        },
-      ),
+      ...this.conversationList.archived(conversations, archived),
       sessions: sessions.flatMap((session): ArchivedSession[] => {
         const task = liveById.get(session.taskId);
         return task === undefined

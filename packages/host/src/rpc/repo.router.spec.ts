@@ -112,6 +112,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -225,6 +226,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [task],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -249,6 +251,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, title: "Fix the login on Safari" }],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -267,12 +270,14 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, pinned: true }],
       flowConversations: [],
+      toolConversations: [],
     });
 
     await expect(client.task.unpin({ taskId: TASK_ID })).resolves.toBeNull();
     await expect(client.task.list()).resolves.toEqual({
       tasks: [task],
       flowConversations: [],
+      toolConversations: [],
     });
 
     const unknown = await safe(
@@ -302,6 +307,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, state: "off", sessions: sessionsOff }],
       flowConversations: [],
+      toolConversations: [],
     });
 
     await expect(
@@ -310,6 +316,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, sessions: sessionsOff }],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -369,6 +376,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 

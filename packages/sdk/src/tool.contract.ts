@@ -1,7 +1,11 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { flowOpenedSchema, toolNameSchema } from "./flow-local.js";
+import {
+  flowOpenedSchema,
+  newToolNameSchema,
+  toolNameSchema,
+} from "./flow-local.js";
 import { secretSetSchema, startSecretSchema } from "./flow-secret.contract";
 import {
   outputTypeSchema,
@@ -90,6 +94,10 @@ export const getToolInputSchema = z.strictObject({
 
 export const toolDiffSchema = scriptDiffSchema.extend({
   files: z.array(z.string()),
+});
+
+export const readToolInputSchema = getToolInputSchema.extend({
+  conversationId: z.uuid().optional(),
 });
 
 export const toolDetailSchema = toolSummarySchema.extend({
@@ -247,7 +255,7 @@ export const toolCallDetailSchema = toolCallSchema.extend({
   outputs: z.array(toolCallOutputSchema).nullable(),
 });
 
-export const runToolInputSchema = getToolInputSchema.extend({
+export const runToolInputSchema = readToolInputSchema.extend({
   shown: z.strictObject({
     level: toolLevelSchema,
     fingerprint: z.string(),
@@ -331,6 +339,7 @@ export const toolTrustAskSchema = z.strictObject({
   changedInTask: z.boolean(),
   changedBy: z.string().nullable(),
   inRepoAtStart: z.boolean().nullable(),
+  newInCheckout: z.boolean(),
   mayKeep: z.boolean(),
 });
 
@@ -385,12 +394,21 @@ export const toolQuestionAnsweredSchema = z.strictObject({
   notSaved: secretSetSchema.nullable(),
 });
 
+export const createToolFileInputSchema = z.object({
+  repoId: z.uuid().nullable(),
+  name: newToolNameSchema,
+});
+
+export const toolGuideSchema = z.strictObject({ text: z.string() });
+
 export const toolContract = {
   groups: oc.output(toolGroupsSchema),
   watchCatalog: oc.output(eventIterator(toolCatalogChangeSchema)),
-  get: oc.input(getToolInputSchema).output(toolDetailReadSchema),
+  get: oc.input(readToolInputSchema).output(toolDetailReadSchema),
   uses: oc.output(toolUsesSchema),
   files: oc.input(listToolFilesInputSchema).output(toolFilesSchema),
+  guide: oc.output(toolGuideSchema),
+  createFile: oc.input(createToolFileInputSchema).output(toolFileShownSchema),
   showFile: oc.input(showToolFileInputSchema).output(toolFileShownSchema),
   remove: oc.input(toolFileInputSchema).output(toolDoneSchema),
   run: oc.input(runToolInputSchema).output(toolRunAnswerSchema),
@@ -423,7 +441,7 @@ export type ToolSummary = z.infer<typeof toolSummarySchema>;
 export type ToolGroup = z.infer<typeof toolGroupSchema>;
 export type ToolGroups = z.infer<typeof toolGroupsSchema>;
 export type ToolCatalogChange = z.infer<typeof toolCatalogChangeSchema>;
-export type GetToolInput = z.infer<typeof getToolInputSchema>;
+export type GetToolInput = z.infer<typeof readToolInputSchema>;
 export type ToolDiff = z.infer<typeof toolDiffSchema>;
 export type ToolDetail = z.infer<typeof toolDetailSchema>;
 export type ToolDetailRead = z.infer<typeof toolDetailReadSchema>;
@@ -432,6 +450,8 @@ export type ShowToolFileInput = z.infer<typeof showToolFileInputSchema>;
 export type ToolFileShown = z.infer<typeof toolFileShownSchema>;
 export type ToolUse = z.infer<typeof toolUseSchema>;
 export type ToolUses = z.infer<typeof toolUsesSchema>;
+export type CreateToolFileInput = z.infer<typeof createToolFileInputSchema>;
+export type ToolGuide = z.infer<typeof toolGuideSchema>;
 export type ToolDone = z.infer<typeof toolDoneSchema>;
 export type ToolCallStatus = z.infer<typeof toolCallStatusSchema>;
 export type ToolCallEnding = z.infer<typeof toolCallEndingSchema>;

@@ -115,6 +115,8 @@ export const sessionAdditionKindSchema = z.enum([
   "flow-step",
   "flow-change",
   "flow-new",
+  "tool-change",
+  "tool-new",
 ]);
 
 export const sessionAdditionPartSchema = z.strictObject({

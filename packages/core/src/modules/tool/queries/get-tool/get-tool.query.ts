@@ -4,6 +4,7 @@ import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-too
 export interface GetToolProps {
   repoId: string | null;
   name: string;
+  conversationId: string | null;
 }
 
 export class GetToolQuery extends Query<GetToolResponseDto | null> {

@@ -14,8 +14,8 @@ const SECTIONS = {
   tasks: { text: "Tasks", name: "Archived tasks" },
   runs: { text: "Flow runs", name: "Archived flow runs" },
   conversations: {
-    text: "Flow conversations",
-    name: "Archived flow conversations",
+    text: "Conversations",
+    name: "Archived conversations",
   },
   sessions: { text: "Sessions", name: "Archived sessions" },
 } as const;

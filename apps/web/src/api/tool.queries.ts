@@ -23,6 +23,7 @@ import {
   toolCallsQuery,
   toolFilesQuery,
   toolGroupsQuery,
+  toolGuideQuery,
   toolQuery,
 } from "~/lib/tool-queries";
 import { type ListedTool, toolKeyOf, type ToolRef } from "~/lib/tool-ref";
@@ -55,7 +56,10 @@ export function useToolGroups(): {
   return { groups: query.data ?? null, failed: query.isError };
 }
 
-export function useToolDetail(ref: ToolRef | null): ToolDetail | null {
+export function useToolDetail(
+  ref: ToolRef | null,
+  conversationId: string | null = null,
+): ToolDetail | null {
   return (
     useQuery(
       ref === null
@@ -63,7 +67,7 @@ export function useToolDetail(ref: ToolRef | null): ToolDetail | null {
             queryKey: orpc.tool.get.queryKey({ input: skipToken }),
             queryFn: skipToken,
           }
-        : { ...toolQuery(ref), staleTime: 0 },
+        : { ...toolQuery(ref, conversationId), staleTime: 0 },
     ).data ?? null
   );
 }
@@ -96,6 +100,11 @@ async function followCalls(
     void rereadEvenIfPreloading(queryClient, orpc.tool.calls.key());
     void rereadEvenIfPreloading(queryClient, orpc.tool.lastCalls.key());
   }
+}
+
+export function useToolGuide(): { text: string | null; failed: boolean } {
+  const query = useQuery(toolGuideQuery());
+  return { text: query.data?.text ?? null, failed: query.isError };
 }
 
 export function useToolFiles(repoId: string): {

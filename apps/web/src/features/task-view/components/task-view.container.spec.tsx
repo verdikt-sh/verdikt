@@ -355,7 +355,11 @@ it("puts Open in before More actions in the header, and opens the task in the ch
   host.openTask.mockResolvedValue({
     shown: "~/Verdikt/worktrees/platform/fix-the-login",
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const banner = await screen.findByRole("banner");
   const openIn = await within(banner).findByRole("button", {
@@ -380,7 +384,11 @@ it("puts Open in before More actions in the header, and opens the task in the ch
 });
 
 it("heads the view with the repo and the title, and shows the repo and the branch", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(await titleHeading()).toHaveTextContent("Fix the login");
   expect(
@@ -393,7 +401,11 @@ it("heads the view with the repo and the title, and shows the repo and the branc
 });
 
 it("shows no flow line for a task no flow ran on", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   await titleHeading();
   expect(host.taskRuns).toHaveBeenCalledWith({ taskIds: [TASK_ID] });
@@ -404,7 +416,11 @@ it("shows no flow line for a task no flow ran on", async () => {
 
 it("says which file of the task still has a conflict", async () => {
   host.leftConflict.mockResolvedValue({ files: ["prix.ts"], restorable: true });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByText("prix.ts still has a conflict"),
@@ -432,7 +448,11 @@ it("shows the last run of the task as a folded line", async () => {
   host.taskRuns.mockResolvedValue({
     runs: [{ ...run, runId: "run-1", flowName: "old" }, run],
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const line = await screen.findByRole("region", { name: "Flow run" });
   expect(within(line).getByRole("button", { name: /\/ship/u })).toHaveAttribute(
@@ -491,7 +511,11 @@ it("heads the view with the last run's shown outputs as chips", async () => {
       },
     ],
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const outputs = await screen.findByRole("list", { name: "Outputs" });
   expect(
@@ -569,6 +593,7 @@ it("keeps the cards of a flow task plain, with no location label, no plan chip a
   openView({
     tasks: [task(READY, { sessions: [flowSession, standalone] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const list = await screen.findByRole("list", { name: "Documents" });
@@ -599,6 +624,7 @@ it("speaks of no worktree while the task of a flow that runs in the checkout is 
       task({ kind: "checkout", status: "creating", path: null, failure: null }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -612,6 +638,7 @@ it("says the worktree is being created, with no branch yet", async () => {
       task({ kind: "worktree", status: "creating", path: null, failure: null }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const view = await screen.findByRole("main", { name: "Task" });
@@ -631,6 +658,7 @@ it("says why the worktree could not be created", async () => {
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -651,6 +679,7 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
@@ -663,7 +692,11 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
     screen.queryByRole("button", { name: "Try again" }),
   ).not.toBeInTheDocument();
   expect(host.retryWorktree).toHaveBeenCalledWith({ taskId: TASK_ID });
-  host.list.mockResolvedValue({ tasks: [task(READY)], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   made.resolve(null);
   await vi.waitFor(() => {
     expect(view).not.toHaveTextContent("Creating the worktree…");
@@ -673,7 +706,7 @@ it("tries the worktree again, saying so meanwhile, and shows it once made", asyn
 
 it("shows the page is not found for a task it does not know", async () => {
   openView(
-    { tasks: [task(READY)], flowConversations: [] },
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
     { path: "/tasks/0190a4c0-0000-7000-8000-0000000000ff" },
   );
 
@@ -692,7 +725,11 @@ it("waits for the tasks, then says when they could not be loaded", async () => {
 
 it("renames the task at once, in the title and the breadcrumb", async () => {
   host.rename.mockReturnValue(new Promise(() => undefined));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(
     within(await titleHeading()).getByRole("button", { name: "Fix the login" }),
@@ -717,7 +754,11 @@ it("renames the task at once, in the title and the breadcrumb", async () => {
 
 it("puts the old title back and says so when the host refuses the new one", async () => {
   host.rename.mockRejectedValue(new Error("refused"));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(
     within(await titleHeading()).getByRole("button", { name: "Fix the login" }),
@@ -733,7 +774,11 @@ it("puts the old title back and says so when the host refuses the new one", asyn
 });
 
 it("opens the title for renaming from the menu, with the focus in it", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const menu = await openMenu();
   fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
@@ -747,7 +792,7 @@ it("opens the title for renaming from the menu, with the focus in it", async () 
 
 it("opens the title for renaming when the URL asks for it, with the focus in it, then forgets the ask", async () => {
   openView(
-    { tasks: [task(READY)], flowConversations: [] },
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
     { path: `/tasks/${TASK_ID}/work` },
   );
   await screen.findByText("Work route");
@@ -780,7 +825,11 @@ it("opens the title for renaming when the URL asks for it, with the focus in it,
 });
 
 it("copies the branch name and says so", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const menu = await openMenu();
   fireEvent.click(
@@ -793,7 +842,11 @@ it("copies the branch name and says so", async () => {
 
 it("says nothing when the clipboard refuses the branch name", async () => {
   clipboard.writeText.mockRejectedValue(new Error("denied"));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const menu = await openMenu();
   fireEvent.click(
@@ -814,7 +867,11 @@ it("lists the documents of a ready task in the order the host gives, the initial
     variantDocuments: [],
     documents: [PLAN, PROMPT],
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const list = await screen.findByRole("list", { name: "Documents" });
   const items = await within(list).findAllByRole("listitem");
@@ -849,7 +906,11 @@ it("tells two documents of the same name apart by their paths, and opens each on
     variantDocuments: [],
     documents: [rootReadme, taskReadme, PROMPT],
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const list = await screen.findByRole("list", { name: "Documents" });
   const links = await within(list).findAllByRole("link");
@@ -898,6 +959,7 @@ it("lists the task's sessions beside its documents, the most recently active fir
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const section = await screen.findByRole("region", { name: "Sessions" });
@@ -919,7 +981,11 @@ it("lists the task's sessions beside its documents, the most recently active fir
 
 it("greys New session out in the task view when Claude Code is missing", async () => {
   host.find.mockResolvedValue({ installation: null });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const section = await screen.findByRole("region", { name: "Sessions" });
   expect(
@@ -933,7 +999,11 @@ it("titles the initial prompt with the task's new title once renamed", async () 
     documents: [PROMPT],
   });
   host.rename.mockReturnValue(new Promise(() => undefined));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   const [card] = await screen.findAllByRole("listitem");
 
   fireEvent.click(
@@ -949,7 +1019,11 @@ it("titles the initial prompt with the task's new title once renamed", async () 
 });
 
 it("shows the section loading, without a count, while the documents are being read", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const section = await documentsSection();
   expect(section).toHaveTextContent(/^DocumentsLoading$/);
@@ -967,6 +1041,7 @@ it("asks for no document while the worktree is not ready", async () => {
       task({ kind: "worktree", status: "creating", path: null, failure: null }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   await screen.findByText("Creating the worktree…");
@@ -978,7 +1053,11 @@ it("asks for no document while the worktree is not ready", async () => {
 
 it("says when the documents could not be loaded", async () => {
   host.documents.mockRejectedValue(new Error("refused"));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByText("Documents could not be loaded."),
@@ -991,7 +1070,7 @@ it("shows the layout the URL names, and switches it by a link without asking the
     documents: [PLAN, PROMPT],
   });
   openView(
-    { tasks: [task(READY)], flowConversations: [] },
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
     { path: `${VIEW_PATH}?view=list` },
   );
 
@@ -1023,7 +1102,11 @@ it("remembers the layout last picked, for the next task opened", async () => {
     variantDocuments: [],
     documents: [PLAN, PROMPT],
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   const layout = await screen.findByRole("group", { name: "Layout" });
 
   fireEvent.click(within(layout).getByRole("link", { name: "List" }));
@@ -1049,7 +1132,7 @@ it.each(["grid", "list"])(
       documents: [PLAN, PROMPT],
     });
     openView(
-      { tasks: [task(READY)], flowConversations: [] },
+      { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
       { path: `${VIEW_PATH}?view=${view}` },
     );
     const list = await screen.findByRole("list", { name: "Documents" });
@@ -1091,7 +1174,7 @@ it.each(["grid", "list"])(
       ],
     });
     openView(
-      { tasks: [task(READY)], flowConversations: [] },
+      { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
       { path: `${VIEW_PATH}?view=${view}` },
     );
 
@@ -1131,7 +1214,7 @@ it("marks the open comment count of a document with unread comments, and their t
     ],
   });
   openView(
-    { tasks: [task(READY)], flowConversations: [] },
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
     { path: `${VIEW_PATH}?view=list` },
   );
 
@@ -1167,7 +1250,11 @@ it.each([
       documents: [PLAN, PROMPT],
     });
     host.countOpen.mockImplementation(answer);
-    openView({ tasks: [task(READY)], flowConversations: [] });
+    openView({
+      tasks: [task(READY)],
+      flowConversations: [],
+      toolConversations: [],
+    });
 
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
     await vi.waitFor(() => {
@@ -1184,7 +1271,11 @@ function turnButton(name: "Turn off" | "Turn on"): Promise<HTMLElement> {
 }
 
 it("says a ready task is on, and offers to turn it off", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(await turnButton("Turn off")).toBeInTheDocument();
   expect(screen.getByRole("main", { name: "Task" })).toHaveTextContent(
@@ -1204,7 +1295,11 @@ it.each([
 ] as const)(
   "offers nothing to turn while the worktree %s",
   async (_case, worktree) => {
-    openView({ tasks: [task(worktree)], flowConversations: [] });
+    openView({
+      tasks: [task(worktree)],
+      flowConversations: [],
+      toolConversations: [],
+    });
 
     await titleHeading();
     expect(
@@ -1224,6 +1319,7 @@ it("offers neither to rename nor archive a picked up task, which keeps its membe
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const heading = await titleHeading();
@@ -1289,6 +1385,7 @@ it("lists the documents and comments of the member's task on a picked up task, a
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1335,6 +1432,7 @@ it("says a picked up task with a session on is on, as a task of mine does, and t
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1366,6 +1464,7 @@ it("says a picked up task turned off is off, offers to turn it on, and says a ne
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1382,6 +1481,7 @@ it("turns a picked up task on and stays on its page once the host answered", asy
   const queryClient = openView({
     tasks: [task(READY, { ...PICKED_UP, state: "off" })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1407,6 +1507,7 @@ it("greys Turn on out on a picked up task when Claude Code is missing", async ()
   openView({
     tasks: [task(READY, { ...PICKED_UP, state: "off" })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const button = await turnButton("Turn on");
@@ -1428,7 +1529,11 @@ it("says a picked up task whose scripts stopped is on, and offers to turn it off
       result.current.apply([{ taskId: TASK_ID, running: "running" }]);
     });
   });
-  openView({ tasks: [task(READY, PICKED_UP)], flowConversations: [] });
+  openView({
+    tasks: [task(READY, PICKED_UP)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const main = await screen.findByRole("main", { name: "Task" });
   expect(
@@ -1446,6 +1551,7 @@ it("says a picked up task whose member archived it is off, with no turn, and say
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1468,6 +1574,7 @@ it("heads a picked up task with who created it", async () => {
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const main = await screen.findByRole("main", { name: "Task" });
@@ -1478,7 +1585,11 @@ it("heads a picked up task with who created it", async () => {
 });
 
 it("heads a task of mine with no creator", async () => {
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const main = await screen.findByRole("main", { name: "Task" });
   expect(
@@ -1495,6 +1606,7 @@ it("does not open the title of a picked up task for renaming when the URL asks f
         }),
       ],
       flowConversations: [],
+      toolConversations: [],
     },
     { path: `${VIEW_PATH}?rename=true` },
   );
@@ -1507,7 +1619,11 @@ it("does not open the title of a picked up task for renaming when the URL asks f
 
 it("turns the task off at once, says its worktree and branch are kept, and asks the host", async () => {
   host.turn.mockReturnValue(new Promise(() => undefined));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn off"));
 
@@ -1526,7 +1642,11 @@ it("turns the task off at once, says its worktree and branch are kept, and asks 
 
 it("turns an off task on at once, and says it is turning on", async () => {
   host.turn.mockReturnValue(new Promise(() => undefined));
-  openView({ tasks: [task(READY, { state: "off" })], flowConversations: [] });
+  openView({
+    tasks: [task(READY, { state: "off" })],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn on"));
 
@@ -1540,7 +1660,11 @@ it("turns an off task on at once, and says it is turning on", async () => {
 
 it("puts the task back on and says so when the host refuses to turn it off", async () => {
   host.turn.mockRejectedValue(new Error("refused"));
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn off"));
 
@@ -1553,8 +1677,16 @@ it("puts the task back on and says so when the host refuses to turn it off", asy
 it("sends two quick turns to the host one after the other, and ends in the last state", async () => {
   const first = Promise.withResolvers<null>();
   host.turn.mockReturnValueOnce(first.promise).mockResolvedValue(null);
-  host.list.mockResolvedValue({ tasks: [task(READY)], flowConversations: [] });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn off"));
   fireEvent.click(await turnButton("Turn on"));
@@ -1573,7 +1705,11 @@ it("sends two quick turns to the host one after the other, and ends in the last 
 
 it("greys Turn on out when Claude Code is missing, and turns nothing on", async () => {
   host.find.mockResolvedValue({ installation: null });
-  openView({ tasks: [task(READY, { state: "off" })], flowConversations: [] });
+  openView({
+    tasks: [task(READY, { state: "off" })],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const button = await turnButton("Turn on");
   await vi.waitFor(() => {
@@ -1587,7 +1723,11 @@ it("greys Turn on out when Claude Code is missing, and turns nothing on", async 
 it("forgets what it knew of the task's scripts once the host turned it off, and not before", async () => {
   const answer = Promise.withResolvers<null>();
   host.turn.mockReturnValue(answer.promise);
-  const queryClient = openView({ tasks: [task(READY)], flowConversations: [] });
+  const queryClient = openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   const launch = scriptRunQuery(TASK_ID, "launch").queryKey;
   const teardown = scriptRunQuery(TASK_ID, "teardown").queryKey;
   const passed: ScriptRun = {
@@ -1620,7 +1760,11 @@ it("forgets what it knew of the task's scripts once the host turned it off, and 
 
 it("shows the question the route gives it beside the task", async () => {
   openView(
-    { tasks: [task(READY, { state: "off" })], flowConversations: [] },
+    {
+      tasks: [task(READY, { state: "off" })],
+      flowConversations: [],
+      toolConversations: [],
+    },
     { question: <p>Trust teardown?</p> },
   );
 
@@ -1633,6 +1777,7 @@ it("stays on the task's view once the host turned it on, where the task is on, a
   const queryClient = openView({
     tasks: [task(READY, { state: "off" })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   fireEvent.click(await turnButton("Turn on"));
@@ -1654,7 +1799,11 @@ it("stays on the task's view once the host turned it on, where the task is on, a
 
 it("stays on the view when the host refuses to turn the task on", async () => {
   host.turn.mockRejectedValue(new Error("refused"));
-  openView({ tasks: [task(READY, { state: "off" })], flowConversations: [] });
+  openView({
+    tasks: [task(READY, { state: "off" })],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn on"));
 
@@ -1667,7 +1816,11 @@ it("stays on the view when the host refuses to turn the task on", async () => {
 
 it("stays on the view once the host turned the task off", async () => {
   host.turn.mockResolvedValue(null);
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await turnButton("Turn off"));
   await vi.waitFor(() => {
@@ -1770,7 +1923,11 @@ const FLOW_RUN: FlowRun = {
 it("adds the flow's next step and its graph to More actions, before Archive, and opens the graph from it", async () => {
   host.taskRuns.mockResolvedValue({ runs: [FLOW_TASK_RUN] });
   host.flowRun.mockResolvedValue(FLOW_RUN);
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await screen.findByRole("region", { name: "Flow run" });
 
   const menu = await openMenu();
@@ -1805,7 +1962,7 @@ it("shows the run its address names, unfolded on its graph, and the last one oth
   });
   host.flowRun.mockResolvedValue(FLOW_RUN);
   openView(
-    { tasks: [task(READY)], flowConversations: [] },
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
     { path: `${VIEW_PATH}?graph=true&run=${FLOW_TASK_RUN.runId}` },
   );
 
@@ -1842,7 +1999,11 @@ function pressShortcut(id: ShortcutFired["id"]): void {
 it("moves the task's flow to its next step on the shortcut, once for two quick presses", async () => {
   host.taskRuns.mockResolvedValue({ runs: [FLOW_TASK_RUN] });
   host.flowRun.mockResolvedValue(FLOW_RUN);
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await vi.waitFor(() => {
     expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });
   });
@@ -1869,7 +2030,11 @@ it("offers no next step while the task's worktree is missing, from the menu or t
     shown: "~/Verdikt/worktrees/platform/fix-the-login",
     branch: { name: "verdikt/fix-the-login", state: "kept", base: "main" },
   });
-  openView({ tasks: [task(READY)], flowConversations: [] });
+  openView({
+    tasks: [task(READY)],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await vi.waitFor(() => {
     expect(host.flowRun).toHaveBeenCalledWith({ sessionId: FLOW_SESSION });
   });

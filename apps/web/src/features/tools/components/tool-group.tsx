@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 import { PageSection } from "~/components/app-shell/page";
@@ -23,6 +24,7 @@ type ToolGroupProps = {
   path: string;
   tools: readonly ListedTool[];
   none: string;
+  first: { repo?: string; where?: "personal" };
   lastRuns: ReadonlyMap<string, string>;
   hasHeader: boolean;
   scrollParent: HTMLElement | null;
@@ -71,6 +73,7 @@ export function ToolGroup({
   path,
   tools,
   none,
+  first,
   lastRuns,
   hasHeader,
   scrollParent,
@@ -89,7 +92,16 @@ export function ToolGroup({
         }
       >
         {tools.length === 0 ? (
-          <p className="-mx-4 border-b px-4 pb-3 text-note-muted">{none}</p>
+          <p className="-mx-4 border-b px-4 pb-3 text-note-muted">
+            {none}{" "}
+            <Link
+              to="/flows/tools/new"
+              search={first}
+              className="text-foreground underline underline-offset-4"
+            >
+              Write the first one
+            </Link>
+          </p>
         ) : (
           <VirtualList
             role="list"

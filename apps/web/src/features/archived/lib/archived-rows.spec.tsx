@@ -53,6 +53,7 @@ const ARCHIVED: ArchivedList = {
   tasks: [RATE_CARD, LOGIN],
   sessions: [BENCHMARK, TOGGLE],
   flowConversations: [],
+  toolConversations: [],
 };
 
 describe("archivedRows", () => {
@@ -101,7 +102,12 @@ describe("archivedRows", () => {
     expect(archivedRows(ARCHIVED, { query: "zzgl", show: "all" })).toEqual([]);
     expect(
       archivedRows(
-        { tasks: [], sessions: [], flowConversations: [] },
+        {
+          tasks: [],
+          sessions: [],
+          flowConversations: [],
+          toolConversations: [],
+        },
         { query: "", show: "all" },
       ),
     ).toEqual([]);
@@ -121,6 +127,7 @@ const CONVERSATION = {
 
 const MIXED: ArchivedList = {
   tasks: [RATE_CARD, RUN],
+  toolConversations: [],
   flowConversations: [CONVERSATION],
   sessions: [BENCHMARK],
 };
@@ -151,6 +158,25 @@ describe("the sections of the archive", () => {
     expect(sectionsOf("all", "ab")).toEqual(["runs"]);
     expect(sectionsOf("all", "ship")).toEqual(["conversations"]);
     expect(sectionsOf("all", "judge")).toEqual(["conversations"]);
+  });
+
+  it("sets the conversations on tools among those on flows, the latest first, and finds one by its tool", () => {
+    const onTool = {
+      id: "0190a4c0-0000-7000-8000-000000000032",
+      repoId: null,
+      toolName: "clients/add",
+      request: "Add a limit",
+      place: "Personal",
+      archivedAt: "2026-11-16T12:00:00.000Z",
+    };
+    const archived = { ...MIXED, toolConversations: [onTool] };
+    const found = (query: string) =>
+      archivedRows(archived, { query, show: "conversations" }).flatMap((row) =>
+        row.kind === "conversation" ? [row.conversation] : [],
+      );
+
+    expect(found("")).toEqual([onTool, CONVERSATION]);
+    expect(found("clients")).toEqual([onTool]);
   });
 
   it("names the flow of a run only when its title does not", () => {
@@ -196,6 +222,7 @@ describe("prepareWhenIdle", () => {
       tasks: [{ ...RATE_CARD }, { ...LOGIN }],
       sessions: [{ ...BENCHMARK }, { ...TOGGLE }],
       flowConversations: [],
+      toolConversations: [],
     };
 
     function slicesToPrepare(): number {
@@ -214,6 +241,7 @@ describe("prepareWhenIdle", () => {
       tasks: [{ ...LOGIN }],
       sessions: [],
       flowConversations: [],
+      toolConversations: [],
     })();
     expect(cancelIdleCallback).toHaveBeenCalledWith(1);
   });

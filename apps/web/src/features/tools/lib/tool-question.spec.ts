@@ -36,7 +36,7 @@ it("says who wrote a script outside this task, and that the user has not trusted
 it.each([
   [false, "Claude wrote it in this task, so it was not there at launch."],
   [true, "It was there at launch, and Claude changed it in this task."],
-  [null, "You have not trusted it yet."],
+  [null, "Claude wrote it in this task."],
 ])(
   "says of an untrusted script edited in this task whether it was there at the start: %s",
   (inRepoAtStart, sentence) => {
@@ -44,9 +44,27 @@ it.each([
   },
 );
 
+it("says that a tool is new in the checkout when the task did not write it", () => {
+  const ask = trustAsk({
+    changedInTask: false,
+    inRepoAtStart: null,
+    newInCheckout: true,
+  });
+  expect(whyTrustAsked(CLAUDE, ask)).toBe(
+    "It is new in your checkout, and you have not trusted it yet.",
+  );
+  expect(whyTrustAsked(CLAUDE, { ...ask, newInCheckout: false })).toBe(
+    "You have not trusted it yet.",
+  );
+  expect(whyTrustAsked(CLAUDE, { ...ask, trust: "changed" })).toBe(
+    "It changed since you last trusted it.",
+  );
+});
+
 it("names nobody for a change it cannot place, and still says what the change gives", () => {
   const ask = trustAsk({
     trust: "changed",
+    changedInTask: false,
     inRepoAtStart: null,
     before: { secrets: [], confirm: "none" },
     secrets: ["MY_API_KEY"],
@@ -83,7 +101,7 @@ describe.each([
   ],
   [
     "nobody known, at an unknown time",
-    { inRepoAtStart: null },
+    { changedInTask: false, inRepoAtStart: null },
     "It changed since you last trusted it",
     ": it",
   ],

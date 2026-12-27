@@ -10,6 +10,7 @@ import type {
   ToolSummary,
   ToolTrustAsk,
 } from "@repo/sdk";
+import type { ToolConversation } from "@repo/sdk/task";
 
 const REPO_IDS: Readonly<Record<string, string>> = {
   platform: "0190a4c0-0000-7000-8000-0000000000aa",
@@ -234,7 +235,54 @@ export function trustAsk(more: Partial<ToolTrustAsk> = {}): ToolTrustAsk {
     changedInTask: true,
     changedBy: null,
     inRepoAtStart: false,
+    newInCheckout: false,
     mayKeep: true,
     ...more,
+  };
+}
+
+export function toolConversation(
+  more: Partial<ToolConversation> & { status?: "idle" | "working" } = {},
+): ToolConversation {
+  const { status = "idle", ...rest } = more;
+  const sessionId = "0190a4c0-0000-7000-9000-0000000000f1";
+  const lastActiveAt = "2026-12-19T09:00:00.000Z";
+  return {
+    task: {
+      id: "0190a4c0-0000-7000-8000-0000000000f1",
+      title: "Change clients/add",
+      orgId: null,
+      pinned: false,
+      pickedUp: null,
+      sessions: [
+        {
+          id: sessionId,
+          title: "Change clients/add",
+          status,
+          markedUnread: false,
+          state: "on",
+          lastActiveAt,
+          conversationMissing: false,
+        },
+      ],
+      repoName: "platform",
+      branch: "main",
+      worktree: {
+        kind: "checkout",
+        status: "ready",
+        path: "/code/platform",
+        failure: null,
+      },
+      state: "on",
+    },
+    sessionId,
+    repoId: toolRepoId("platform"),
+    toolName: "clients/add",
+    level: "project",
+    path: ".verdikt/tools/clients/add.sh",
+    request: "Add a limit option",
+    purpose: "change",
+    startedAt: lastActiveAt,
+    ...rest,
   };
 }

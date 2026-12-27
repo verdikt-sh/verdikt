@@ -102,6 +102,7 @@ beforeEach(() => {
   host.listTasks.mockResolvedValue({
     tasks: [{ id: MINE, title: "Fix the login" }],
     flowConversations: [],
+    toolConversations: [],
   });
   host.checkPaths.mockResolvedValue({
     paths: [{ path: PLAN, kind: "markdown" }],

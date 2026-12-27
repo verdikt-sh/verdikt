@@ -2,12 +2,15 @@ import { ListToolUsesQuery } from "@repo/core/modules/flow/queries/list-tool-use
 import type { ToolUsesResponseDto } from "@repo/core/modules/flow/queries/list-tool-uses/list-tool-uses.response.dto";
 import { AnswerToolQuestionCommand } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.command";
 import type { AnswerToolQuestionResponseDto } from "@repo/core/modules/tool/commands/answer-tool-question/answer-tool-question.response.dto";
+import { CreateToolFileCommand } from "@repo/core/modules/tool/commands/create-tool-file/create-tool-file.command";
 import { RemoveToolCommand } from "@repo/core/modules/tool/commands/remove-tool/remove-tool.command";
 import { RunToolCommand } from "@repo/core/modules/tool/commands/run-tool/run-tool.command";
 import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-tool/run-tool.response.dto";
 import { ShowToolFileCommand } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.command";
 import type { ShowToolFileResponseDto } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.response.dto";
 import { StopToolCallCommand } from "@repo/core/modules/tool/commands/stop-tool-call/stop-tool-call.command";
+import { GetToolGuideQuery } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query";
+import type { GetToolGuideResponseDto } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.response.dto";
 import { GetToolQuery } from "@repo/core/modules/tool/queries/get-tool/get-tool.query";
 import type {
   GetToolResponseDto,
@@ -31,7 +34,9 @@ import { toSecretSet } from "@repo/host/rpc/mappers/flow-secret.mapper";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   AnswerToolQuestionInput,
+  CreateToolFileInput,
   GetToolInput,
+  ToolGuide,
   LastToolCalls,
   ListToolFilesInput,
   RunToolInput,
@@ -74,7 +79,25 @@ export function toListToolGroupsQuery(): ListToolGroupsQuery {
 }
 
 export function toGetToolQuery(input: GetToolInput): GetToolQuery {
-  return new GetToolQuery({ repoId: input.repoId, name: input.name });
+  return new GetToolQuery({
+    repoId: input.repoId,
+    name: input.name,
+    conversationId: input.conversationId ?? null,
+  });
+}
+
+export function toGetToolGuideQuery(): GetToolGuideQuery {
+  return new GetToolGuideQuery();
+}
+
+export function toToolGuide(guide: GetToolGuideResponseDto): ToolGuide {
+  return { text: guide.text };
+}
+
+export function toCreateToolFileCommand(
+  input: CreateToolFileInput,
+): CreateToolFileCommand {
+  return new CreateToolFileCommand({ repoId: input.repoId, name: input.name });
 }
 
 export function toListToolUsesQuery(): ListToolUsesQuery {
@@ -237,6 +260,7 @@ export function toRunToolCommand(input: RunToolInput): RunToolCommand {
     given: input.given,
     shown: { ...input.shown },
     trusts: input.trusts,
+    conversationId: input.conversationId ?? null,
   });
 }
 

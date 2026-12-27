@@ -83,6 +83,7 @@ interface RunOptions {
   shown?: ShownTool | null;
   trusts?: boolean;
   rules?: ToolCallRules;
+  conversationId?: string;
 }
 
 function agentOf(taskId: string): ToolCaller {
@@ -162,8 +163,14 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       rules: options.rules ?? USUAL_RULES,
       shown: options.shown ?? null,
       trusts: options.trusts ?? false,
+      conversationId: options.conversationId ?? null,
       given: given(options),
     });
+  }
+
+  async function trustOf(name: string, conversationId: string | null) {
+    const ref = { repoId: bed.repoId, name, conversationId };
+    return (await bed.tools.get(ref))?.trust;
   }
 
   function trusted() {
@@ -874,6 +881,98 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
 
       expect((await ran("hi", { trusts: false })).call).toMatchObject(refused);
       expect(existsSync(join(bed.root, "started"))).toBe(false);
+    });
+
+    describe("beside a conversation", () => {
+      const beside = { conversationId: OTHER_TASK };
+      let about: { repoId: string | null; name: string } | null;
+      let isOn: boolean;
+
+      beforeEach(() => {
+        about = { repoId: bed.repoId, name: "hi" };
+        isOn = true;
+        bed.tools.tellConversationsWith((taskId) =>
+          Promise.resolve(taskId === OTHER_TASK ? about : null),
+        );
+        bed.tools.tellTasksWith({
+          isOn: () => Promise.resolve(isOn),
+          isArchived: () => Promise.resolve(false),
+          startedAt: () => Promise.resolve(null),
+        });
+      });
+
+      it("keeps trusting the tool a person ran there while Claude fixes it", async () => {
+        await project("hi.sh", "echo one");
+        await ran("hi", beside);
+        await project("hi.sh", "echo another");
+
+        expect(await trustOf("hi", OTHER_TASK)).toBe("trusted");
+        expect(await trustOf("hi", null)).toBe("changed");
+        expect(await trustOf("hi", TASK)).toBe("changed");
+        expect(
+          (await ran("hi", { ...beside, trusts: false })).call.status,
+        ).toBe("passed");
+        expect((await ran("hi", { trusts: false })).call.status).toBe(
+          "refused",
+        );
+      });
+
+      it.each([
+        ["one more secret", ["# Hi.", "# confirm: once", "# secrets: [A_KEY]"]],
+        ["a weaker confirm", ["# Hi."]],
+      ])("asks again for %s", async (_what, header) => {
+        await writeFile(join(bed.root, ".env"), "A_KEY=of-the-project-1\n");
+        await project("hi.sh", "# Hi.", "# confirm: once", "", "echo one");
+        await ran("hi", beside);
+        await project("hi.sh", ...header, "", "touch started");
+
+        expect(await trustOf("hi", OTHER_TASK)).toBe("changed");
+        expect(
+          (await ran("hi", { ...beside, trusts: false })).call.status,
+        ).toBe("refused");
+        expect(existsSync(join(bed.root, "started"))).toBe(false);
+      });
+
+      it.each([
+        ["an ordinary task", () => null],
+        [
+          "a conversation about another tool",
+          () => ({ repoId: bed.repoId, name: "other" }),
+        ],
+        [
+          "a conversation about the personal tool of this name",
+          () => ({ repoId: null, name: "hi" }),
+        ],
+      ])("holds nothing beside %s", async (_what, place) => {
+        about = place();
+        await project("hi.sh", "echo one");
+        await ran("hi", beside);
+        await project("hi.sh", "echo another");
+
+        expect(await trustOf("hi", OTHER_TASK)).toBe("changed");
+        expect(
+          (await ran("hi", { ...beside, trusts: false })).call.status,
+        ).toBe("refused");
+      });
+
+      it("holds nothing beside a conversation that is off, even once it is on again", async () => {
+        isOn = false;
+        await project("hi.sh", "echo one");
+        await ran("hi", beside);
+        await project("hi.sh", "echo another");
+        isOn = true;
+
+        expect(await trustOf("hi", OTHER_TASK)).toBe("changed");
+      });
+
+      it("holds nothing after a run that trusted nothing", async () => {
+        await project("hi.sh", "echo one");
+        await ran("hi");
+        await ran("hi", { ...beside, trusts: false });
+        await project("hi.sh", "echo another");
+
+        expect(await trustOf("hi", OTHER_TASK)).toBe("changed");
+      });
     });
 
     it.each([

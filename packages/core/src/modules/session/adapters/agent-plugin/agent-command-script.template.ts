@@ -10,7 +10,7 @@ export const AGENT_COMMAND_USAGE = [
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
   '       "$VERDIKT_COMMAND" flow check <flow name>',
   '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
-  '       "$VERDIKT_COMMAND" tool list|show|run|wait|check',
+  '       "$VERDIKT_COMMAND" tool list|show|run|wait|check|guide',
 ].join("\n");
 
 export const AGENT_COMMAND_HELP = [
@@ -18,6 +18,7 @@ export const AGENT_COMMAND_HELP = [
   "",
   "tool         Scripts of this project you can run: find, read, run.",
   '             Start with: "$VERDIKT_COMMAND" tool list',
+  '             To write one: "$VERDIKT_COMMAND" tool guide',
   "friction     Report in one sentence what slowed you down.",
   "diagnostics  The state of Verdikt, to report a problem of its own.",
   "output       Record an output of the flow step you play, as key=value.",

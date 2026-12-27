@@ -113,6 +113,7 @@ import {
   toTurnTaskCommand,
   toRetryWorktreeCommand,
   toUnpinTaskCommand,
+  toWriteToolCommand,
 } from "@repo/host/rpc/mappers/task.mapper";
 import {
   toAttachTerminalCommand,
@@ -222,6 +223,11 @@ export const hostRouter = os.router({
     newFlow: os.task.newFlow.handler(async ({ context, input }) =>
       toFlowConversationTask(
         await context.commandBus.execute(toNewFlowCommand(input)),
+      ),
+    ),
+    writeTool: os.task.writeTool.handler(async ({ context, input }) =>
+      toCreatedTask(
+        await context.commandBus.execute(toWriteToolCommand(input)),
       ),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>

@@ -121,6 +121,7 @@ const LIST: TaskList = {
     { ...task(THIRD, "billing"), pinned: true },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function Archiver() {
@@ -234,6 +235,7 @@ it("goes to New task when the last task on screen is archived", async () => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task(FIRST, "rate-limiting")],
     flowConversations: [],
+    toolConversations: [],
   });
   host.archive.mockResolvedValue(null);
   const router = await mount(`/tasks/${FIRST}`);
@@ -459,6 +461,7 @@ it("rereads the archived list once the host has archived the task", async () => 
     tasks: [],
     sessions: [],
     flowConversations: [],
+    toolConversations: [],
   });
 
   archive(targetOf(FIRST));
@@ -527,6 +530,7 @@ describe("a session", () => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -538,6 +542,7 @@ describe("a session", () => {
       tasks: [],
       sessions: [],
       flowConversations: [],
+      toolConversations: [],
     });
     openRequest(WITH_SESSIONS);
     await vi.waitFor(() => {
@@ -719,6 +724,7 @@ describe("asking to archive", () => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [WITH_SESSIONS, task(SECOND, "login-page")],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 

@@ -1,4 +1,4 @@
-import type { ToolCall, ToolDetail } from "@repo/sdk";
+import type { RunToolInput, ToolCall, ToolDetail } from "@repo/sdk";
 import { useEffect, useRef, useState } from "react";
 
 import { useRunTool, useStopTool } from "~/api/tool.mutations";
@@ -39,9 +39,23 @@ function isRunning({ status }: Pick<ToolCall, "status">): boolean {
   return status === "waiting" || status === "running";
 }
 
+function trustGiven(
+  { level, trust, approval: { fingerprint } }: ToolDetail,
+  conversationId: string | null,
+): Pick<RunToolInput, "shown" | "trusts" | "conversationId"> {
+  return {
+    shown: { level, fingerprint },
+    trusts: trust !== "trusted",
+    ...(conversationId !== null && { conversationId }),
+  };
+}
+
 export function useToolRun(
   listed: ListedTool,
-  detail: ToolDetail | null,
+  {
+    detail,
+    conversationId,
+  }: { detail: ToolDetail | null; conversationId: string | null },
 ): ToolRun {
   const { tool, repoId } = listed;
   const key = toolKeyOf({ repoId, name: tool.name });
@@ -81,12 +95,8 @@ export function useToolRun(
       const { answer } = await run.mutateAsync({
         repoId,
         name: tool.name,
-        shown: {
-          level: onScreen.level,
-          fingerprint: onScreen.approval.fingerprint,
-        },
-        trusts: onScreen.trust !== "trusted",
         given: givenOf(tool.inputs, typed),
+        ...trustGiven(onScreen, conversationId),
       });
       setStarting(false);
       if (answer.kind === "changed") {

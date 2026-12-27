@@ -33,6 +33,7 @@ import {
   ToolCatalogService,
   type ToolPlaceRef,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import { ToolConversationService } from "@repo/core/modules/tool/services/tool-conversation/tool-conversation.service";
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
 import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
 import { ToolStandingService } from "@repo/core/modules/tool/services/tool-standing/tool-standing.service";
@@ -45,6 +46,7 @@ export interface OpenToolInput extends ToolPlaceRef {
   env?: Readonly<Record<string, string>>;
   shown: ShownTool | null;
   caller: ToolCaller;
+  conversationId?: string | null;
   rules: ToolCallRules;
 }
 
@@ -77,6 +79,7 @@ export class ToolOpeningService {
     private readonly standings: ToolStandingService,
     private readonly trust: ToolTrustService,
     private readonly holds: ToolHoldService,
+    private readonly conversations: ToolConversationService,
     private readonly leftOut: ToolLeftOutService,
     private readonly tasks: ToolTaskService,
     private readonly secrets: FlowSecretService,
@@ -260,7 +263,7 @@ export class ToolOpeningService {
   }
 
   private async verdictOf(
-    { input: { caller, rules } }: OpeningCall,
+    { input }: OpeningCall,
     {
       placed,
       secrets,
@@ -271,7 +274,12 @@ export class ToolOpeningService {
       allowed: readonly ToolQuestion[];
     },
   ): Promise<ToolGateVerdict> {
+    const { caller, rules } = input;
     const taskId = caller.kind === "person" ? null : caller.taskId;
+    const isHeld =
+      taskId === null
+        ? await this.conversations.covers(input, placed)
+        : this.holds.covers(taskId, placed);
     return this.gate.verdictOf({
       caller,
       rules: {
@@ -281,9 +289,7 @@ export class ToolOpeningService {
       },
       fingerprint: placed.tool.fingerprint,
       confirm: placed.tool.header.confirm,
-      isTrusted:
-        (taskId !== null && this.holds.covers(taskId, placed)) ||
-        (await this.trust.isTrusted(placed)),
+      isTrusted: isHeld || (await this.trust.isTrusted(placed)),
       isAllowedInTask:
         taskId !== null && this.holds.isAllowedInTask(taskId, placed),
       secrets,

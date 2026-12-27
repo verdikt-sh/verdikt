@@ -1116,6 +1116,8 @@ describe("the SQLite migrations, for the flow conversations", () => {
       level: "project",
       path: ".verdikt/flows/change.yaml",
       purpose: "change",
+      kind: "flow",
+      repo_id: null,
       written_at: AT,
       created_at: AT,
     };
@@ -1149,6 +1151,8 @@ describe("the SQLite migrations, for the flow conversations", () => {
         path: "~/.verdikt/flows/tidy.yaml",
         request: "Tidy the branch",
         purpose: "new",
+        kind: "flow",
+        repo_id: null,
         before: null,
         written_at: AT,
         created_at: AT,
@@ -1783,6 +1787,33 @@ describe("the SQLite migrations, for the flow conversations", () => {
         repo_id: "repo-1",
         path: `/code/platform#${WRITTEN}`,
         kind: "checkout",
+      },
+    ]);
+  });
+
+  it("reads a conversation kept before tools had theirs as one on a flow, of no repo of its own", async () => {
+    await keepTask(CHANGE, {
+      prompt: changePrompt("Add a judge"),
+      kind: "checkout",
+    });
+    await new DatabaseMigrator(
+      db,
+      migrationsBefore("0083-add-flow-conversation-kind"),
+    ).migrateToLatest();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("flow_conversation")
+        .select(["flow_id", "request", "kind", "repo_id"])
+        .execute(),
+    ).resolves.toEqual([
+      {
+        flow_id: "project:/code/platform:change",
+        request: "Add a judge",
+        kind: "flow",
+        repo_id: null,
       },
     ]);
   });

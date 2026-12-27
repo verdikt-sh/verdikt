@@ -47,12 +47,21 @@ import {
   type ToolCommandInput,
   ToolCommandService,
 } from "@repo/core/modules/tool/services/tool-command/tool-command.service";
+import {
+  type BesideConversationInput,
+  ToolConversationService,
+  type ToolOfConversation,
+} from "@repo/core/modules/tool/services/tool-conversation/tool-conversation.service";
 import { ToolDetailService } from "@repo/core/modules/tool/services/tool-detail/tool-detail.service";
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
 import {
   type LeaveToolsOutInput,
   ToolLeftOutService,
 } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
+import {
+  ToolNewService,
+  type ToolTarget,
+} from "@repo/core/modules/tool/services/tool-new/tool-new.service";
 import { ToolOfferService } from "@repo/core/modules/tool/services/tool-offer/tool-offer.service";
 import {
   type OpenFlowQuestion,
@@ -73,6 +82,8 @@ import {
   ToolTrustService,
 } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 
+export { TOOL_GUIDE } from "@repo/core/modules/tool/domain/tool/tool-guide.catalog";
+export type { ToolTarget } from "@repo/core/modules/tool/services/tool-new/tool-new.service";
 export {
   type ToolCallRules,
   type ToolFlowCaller,
@@ -114,8 +125,10 @@ export class ToolService {
     private readonly starts: ToolStartService,
     private readonly desk: ToolQuestionDeskService,
     private readonly outside: ToolLeftOutService,
+    private readonly newTools: ToolNewService,
     private readonly holds: ToolHoldService,
     private readonly tasks: ToolTaskService,
+    private readonly conversations: ToolConversationService,
     private readonly trusted: ToolTrustService,
     private readonly commands: ToolCommandService,
   ) {}
@@ -166,8 +179,16 @@ export class ToolService {
     return this.catalog.groups();
   }
 
-  public get(ref: ToolRef): Promise<GetToolResponseDto | null> {
+  public get(ref: BesideConversationInput): Promise<GetToolResponseDto | null> {
     return this.details.get(ref);
+  }
+
+  public newTargetOf(ref: ToolRef): Promise<ToolTarget> {
+    return this.newTools.newTargetOf(ref);
+  }
+
+  public changeTargetOf(ref: ToolRef): Promise<ToolTarget> {
+    return this.newTools.changeTargetOf(ref);
   }
 
   public files(repoId: string): Promise<ListToolFilesResponseDto> {
@@ -227,6 +248,10 @@ export class ToolService {
 
   public tellTasksWith(teller: TaskTeller): void {
     this.tasks.tellTasksWith(teller);
+  }
+
+  public tellConversationsWith(toolOf: ToolOfConversation): void {
+    this.conversations.tellConversationsWith(toolOf);
   }
 
   public forgetAnswersIn(root: string): void {

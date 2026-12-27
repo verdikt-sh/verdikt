@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { useToolDetail } from "~/api/tool.queries";
 import { PanelPortal } from "~/components/app-shell/panel-slot";
-import { CodeReader } from "~/features/reader/components/code-reader";
+import { ToolSource } from "~/features/reader/components/tool-source";
 import { toolRulesOf } from "~/features/reader/lib/tool-rules";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
 import { fileNameOf } from "~/lib/script-file";
@@ -23,28 +23,16 @@ export function ToolScript() {
     frame.current?.querySelector('[role="document"]')?.scrollTo({ top: 0 });
   }, [fingerprint, to]);
   if (listed === null) return null;
-  const { tool, repoId } = listed;
-  const name = fileNameOf(tool.file);
   return (
     <>
       <PanelPortal>
         <span className="min-w-0 flex-1 truncate pl-1.5 text-item-title">
-          {name}
+          {fileNameOf(listed.tool.file)}
         </span>
       </PanelPortal>
       <div ref={frame} className="flex min-h-0 flex-1 flex-col">
         {detail !== null && (
-          <CodeReader
-            document={{
-              id: `tool:${repoId ?? "personal"}:${tool.name}`,
-              name,
-              path: tool.file,
-              text: detail.source.trimEnd(),
-              fingerprint: detail.approval.fingerprint,
-            }}
-            language={tool.language}
-            lines={lines}
-          />
+          <ToolSource listed={listed} detail={detail} lines={lines} />
         )}
       </div>
     </>

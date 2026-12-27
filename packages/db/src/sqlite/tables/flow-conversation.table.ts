@@ -12,6 +12,8 @@ export interface FlowConversationTable {
   before: string | null;
   written_at: Date | null;
   created_at: Date;
+  kind: "flow" | "tool";
+  repo_id: string | null;
 }
 
 export const FLOW_CONVERSATION_COLUMNS = {
@@ -26,4 +28,6 @@ export const FLOW_CONVERSATION_COLUMNS = {
   before: { kind: "text", nullable: true, optional: true },
   written_at: { kind: "timestamp", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
+  kind: { kind: "text", nullable: false, optional: false },
+  repo_id: { kind: "text", nullable: true, optional: true },
 } as const satisfies TableColumns<FlowConversationTable>;

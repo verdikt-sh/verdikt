@@ -381,6 +381,7 @@ it("marks another organisation where a comment waits unread, not the shown one",
         }),
       ],
       flowConversations: [],
+      toolConversations: [],
     } as never);
     queryClient.setQueryData(unreadCommentsQuery().queryKey, {
       threads: [
@@ -420,6 +421,7 @@ it("marks each other space where a session waits on me, Personal included, and t
         }),
       ],
       flowConversations: [],
+      toolConversations: [],
     } as never);
   });
 
@@ -454,6 +456,7 @@ it("marks no space for a session that failed or only works, nor the footer", asy
         }),
       ],
       flowConversations: [],
+      toolConversations: [],
     } as never);
   });
 

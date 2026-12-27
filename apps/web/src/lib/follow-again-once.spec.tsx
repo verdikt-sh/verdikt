@@ -16,7 +16,12 @@ vi.mock("~/lib/host", async () => {
   return {
     orpc: createTanstackQueryUtils({
       task: {
-        list: () => Promise.resolve({ tasks: [], flowConversations: [] }),
+        list: () =>
+          Promise.resolve({
+            tasks: [],
+            flowConversations: [],
+            toolConversations: [],
+          }),
       },
     } as never),
   };

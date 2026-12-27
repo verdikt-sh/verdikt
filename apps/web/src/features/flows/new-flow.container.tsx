@@ -9,11 +9,9 @@ import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { NoRepository } from "~/components/no-repository";
+import { RepositoryField } from "~/components/repository-field";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
-import {
-  PlaceField,
-  RepositoryField,
-} from "~/features/flows/components/new-flow-fields";
+import { PlaceField } from "~/features/flows/components/new-flow-fields";
 import {
   EMPTY_DRAFT,
   type NewFlowDraft,

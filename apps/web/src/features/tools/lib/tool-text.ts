@@ -1,8 +1,20 @@
-import type { ToolInput, ToolSummary } from "@repo/sdk";
+import type { StartSecret, ToolInput, ToolSummary } from "@repo/sdk";
 
 type Commanded = Pick<ToolSummary, "name" | "inputs">;
 
 const PLAIN_WORD = /^[\w@%+=:,./-]+$/u;
+
+const SECRET_PLACES: Partial<Record<StartSecret["found"], string>> = {
+  device: "Settings › Secrets",
+  shell: "your shell",
+  "env-file": ".env",
+};
+
+export function secretPlaceOf({
+  found,
+}: Pick<StartSecret, "found">): string | null {
+  return SECRET_PLACES[found] ?? null;
+}
 
 export function folderOf(name: string): string | null {
   const end = name.lastIndexOf("/");

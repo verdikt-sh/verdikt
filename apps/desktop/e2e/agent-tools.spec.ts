@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { worktreeOnceAdded } from "./created-task.js";
 import { withApp } from "./launch-app.js";
@@ -17,6 +17,7 @@ import {
   taskRow,
 } from "./session-status-screen.js";
 import { expectTerminalText, focusTerminal } from "./terminal-screen.js";
+import { answer, dialog, toolCommandsIn } from "./tool-command-screen.js";
 
 const PROMPT = "Compare the videos";
 const SLOW_MS = 30_000;
@@ -39,12 +40,6 @@ const FETCH = `# Fetch a video.
 touch fetched
 `;
 
-interface Said {
-  code: string;
-  out: string;
-  err: string;
-}
-
 const scratch: ScriptRepo[] = [];
 
 test.afterEach(() => {
@@ -55,42 +50,6 @@ function writeTool(worktree: string, name: string, text: string): void {
   const path = join(worktree, ".verdikt", "tools", `${name}.sh`);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text, { mode: 0o755 });
-}
-
-function dialog(page: Page, name: string): Locator {
-  return page.getByRole("dialog", { name });
-}
-
-async function answer(question: Locator, name: string): Promise<void> {
-  await expect(question).toBeVisible({ timeout: SLOW_MS });
-  await expect(async () => {
-    if ((await question.count()) > 0) {
-      await question.getByRole("button", { name }).click({ timeout: 2000 });
-    }
-    await expect(question).toHaveCount(0, { timeout: 500 });
-  }).toPass({ timeout: SLOW_MS });
-}
-
-function commandLineIn(page: Page, worktree: string) {
-  let typed = 0;
-  return async (words: string): Promise<() => Promise<Said>> => {
-    typed += 1;
-    const file = (kind: string): string => `${kind}${String(typed)}`;
-    const [out, err, code] = [file("out"), file("err"), file("code")];
-    await focusTerminal(page);
-    await page.keyboard.type(
-      `shell "$VERDIKT_COMMAND" tool ${words} >${out} 2>${err}; echo $? >${code}`,
-    );
-    await page.keyboard.press("Enter");
-    const read = (name: string): string => {
-      const path = join(worktree, name);
-      return existsSync(path) ? readFileSync(path, "utf8").trimEnd() : "";
-    };
-    return async () => {
-      await expect.poll(() => read(code), { timeout: SLOW_MS }).not.toBe("");
-      return { code: read(code), out: read(out), err: read(err) };
-    };
-  };
 }
 
 test("an agent finds the tools of its worktree and runs them, and only the user passes its questions", async () => {
@@ -108,7 +67,7 @@ test("an agent finds the tools of its worktree and runs them, and only the user 
     writeTool(worktree, "stats/median", MEDIAN);
     writeTool(worktree, "videos/publish", PUBLISH);
     writeTool(worktree, "videos/fetch", FETCH);
-    const type = commandLineIn(page, worktree);
+    const type = toolCommandsIn(page, worktree);
 
     await test.step("it lists them, and is told the closest name of a wrong one", async () => {
       const list = await type("list");

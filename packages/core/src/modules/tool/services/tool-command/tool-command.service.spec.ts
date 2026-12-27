@@ -7,6 +7,7 @@ import {
   type ToolAsker,
   USUAL_RULES,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import { TOOL_GUIDE } from "@repo/core/modules/tool/domain/tool/tool-guide.catalog";
 import type {
   ToolCommandAnswer,
   ToolCommandInput,
@@ -198,6 +199,17 @@ describe("the tool command", { timeout: SLOW_MS }, () => {
         out: "",
         err: 'zebra does not exist.\nSee them all with: "$VERDIKT_COMMAND" tool list',
       });
+    });
+
+    it("prints how to write a tool, the text a tool conversation gets, and its help names it", async () => {
+      await expect(ask(["guide"])).resolves.toEqual({
+        code: 0,
+        out: TOOL_GUIDE,
+        err: "",
+      });
+      expect((await ask(["help"])).out).toContain(
+        '"$VERDIKT_COMMAND" tool guide\n    How to write a tool.',
+      );
     });
 
     it("checks a tool, or all of them, and gives the line of a problem", async () => {

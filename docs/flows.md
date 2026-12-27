@@ -477,6 +477,7 @@ An agent in its session, and a `run:` script, find and run the tools of the work
 "$VERDIKT_COMMAND" tool show clients/find    # its inputs, its outputs and an example
 "$VERDIKT_COMMAND" tool run clients/find --name nova
 "$VERDIKT_COMMAND" tool check clients/find   # whether it is written well; runs nothing
+"$VERDIKT_COMMAND" tool guide                # how to write a tool
 ```
 
 `run` prints the result on stdout, as JSON when the tool gives several outputs, and its log on stderr. In the JSON, a text stays a text even when it reads as a number, and a whole number of more than 15 digits is written as a text, so that none is lost. **Copy the command** on the page of a tool gives this line.

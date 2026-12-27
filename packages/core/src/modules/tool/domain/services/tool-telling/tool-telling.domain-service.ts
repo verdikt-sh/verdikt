@@ -53,6 +53,8 @@ export const TOOL_COMMAND_HELP = [
   "    The end of a call that takes long.",
   `${TOOL_COMMAND} check [<tool>]`,
   "    Whether a tool is written well. It runs nothing.",
+  `${TOOL_COMMAND} guide`,
+  "    How to write a tool.",
   "",
   "A tool may ask the user first: Verdikt shows them the question.",
   "Exit codes: 0 done, 1 refused or failed, 2 written wrong,",

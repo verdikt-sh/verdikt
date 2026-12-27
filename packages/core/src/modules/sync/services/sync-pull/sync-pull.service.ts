@@ -150,11 +150,11 @@ export class SyncPullService {
       ),
     });
     const { here } = await this.myTasks(identity.orgId);
-    const flowConversations = new Set(
-      (await this.tasks.flowConversationOwners()).map(({ taskId }) => taskId),
+    const conversations = new Set(
+      (await this.tasks.conversationOwners()).map(({ taskId }) => taskId),
     );
     const tasks = rowsOf(mine, "task").filter((row) => {
-      if (typeof row.id === "string" && flowConversations.has(row.id)) {
+      if (typeof row.id === "string" && conversations.has(row.id)) {
         return false;
       }
       if (typeof row.id === "string" && !here.has(row.id)) {
@@ -209,7 +209,7 @@ export class SyncPullService {
               (id) => applied.dropped.has(id) || team.outside.has(id),
             ),
           ),
-          flowConversations,
+          conversations,
           mine: new Set(taskIds.filter((id) => tasksNow.here.has(id))),
           mineAnywhere: new Set(
             taskIds.filter((id) => tasksNow.anywhere.has(id)),

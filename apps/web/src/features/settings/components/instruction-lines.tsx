@@ -19,6 +19,8 @@ const ADDITION_DETAILS: Record<SessionAdditionKind, string> = {
   "flow-step": "Added when a session runs a step of a flow",
   "flow-change": "Added when you ask an agent to change a flow",
   "flow-new": "Added when you ask an agent to write a flow",
+  "tool-change": "Added when you ask an agent to change a tool",
+  "tool-new": "Added when you ask an agent to write a tool",
 };
 
 const PLACE_LABELS: Record<SessionAdditionPart["place"], string> = {

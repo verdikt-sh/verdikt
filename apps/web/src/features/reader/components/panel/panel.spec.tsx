@@ -228,6 +228,7 @@ function openPanel(query = "", task: Task = TASK) {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryDefaults(["document"], { staleTime: Infinity });
   const rootRoute = createRootRoute({

@@ -241,6 +241,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function archivedFound(query: string): MenuItem[] {

@@ -64,6 +64,7 @@ function list(
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 

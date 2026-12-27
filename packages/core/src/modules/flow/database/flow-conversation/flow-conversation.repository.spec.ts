@@ -34,6 +34,8 @@ class FlowConversationFixtureModule {}
 const AT = new Date("2026-12-01T10:00:00.000Z");
 
 const SHIP = FlowConversationAggregate.of({
+  kind: "flow",
+  repoId: null,
   flowId: "project:/repos/api:ship",
   taskId: "0193f5a0-7c1e-7a00-8000-000000000001",
   sessionId: "0193f5a0-7c1e-7a00-8000-000000000002",
@@ -79,8 +81,31 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await expect(conversations.getById(SHIP.taskId)).resolves.toEqual(SHIP);
     });
 
+    it("gives back a conversation on a tool, with the repo of its tool", async () => {
+      const tool = FlowConversationAggregate.of({
+        kind: "tool",
+        repoId: "0193f5a0-7c1e-7a00-8000-0000000000a1",
+        taskId: SHIP.taskId,
+        sessionId: SHIP.sessionId,
+        flowId: "clients/search",
+        flowName: "clients/search",
+        level: "project",
+        path: ".verdikt/tools/clients/search",
+        request: "Find a client",
+        purpose: "new",
+        before: null,
+        writtenAt: null,
+        at: AT,
+      });
+      await conversations.save(tool);
+
+      await expect(conversations.getById(tool.taskId)).resolves.toEqual(tool);
+    });
+
     it("keeps every conversation of a flow, the latest first", async () => {
       const again = FlowConversationAggregate.of({
+        kind: "flow",
+        repoId: null,
         flowId: SHIP.flowId,
         flowName: "ship",
         level: "project",
@@ -100,6 +125,8 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
     it("keeps the time its file was first seen", async () => {
       const asked = FlowConversationAggregate.of({
+        kind: "flow",
+        repoId: null,
         taskId: SHIP.taskId,
         sessionId: SHIP.sessionId,
         flowId: SHIP.flowId,

@@ -15,6 +15,7 @@ import type {
   ToolAsker,
   ToolCallRules,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import { TOOL_GUIDE } from "@repo/core/modules/tool/domain/tool/tool-guide.catalog";
 import {
   ToolCallNotFoundException,
   ToolNotFoundException,
@@ -120,6 +121,9 @@ export class ToolCommandService {
     }
     if (asked.kind === "check") {
       return this.checked(input, asked.name);
+    }
+    if (asked.kind === "guide") {
+      return printed(TOOL_GUIDE);
     }
     if (asked.kind === "run") {
       return this.run(input, asked);

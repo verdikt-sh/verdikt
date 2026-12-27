@@ -546,6 +546,7 @@ describe("the team over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -562,6 +563,7 @@ describe("the team over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -579,6 +581,7 @@ describe("the team over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
     await expect(
       client.team.putDown({ taskId: THEIR_TASK }),

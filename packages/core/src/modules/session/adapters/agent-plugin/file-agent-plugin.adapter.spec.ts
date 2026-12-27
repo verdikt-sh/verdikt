@@ -367,6 +367,9 @@ describe("FileAgentPluginAdapter", () => {
       expect(AGENT_COMMAND_HELP).toMatch(
         /^tool +Scripts of this project you can run: find, read, run\.$/mu,
       );
+      expect(AGENT_COMMAND_HELP).toContain(
+        'To write one: "$VERDIKT_COMMAND" tool guide\n',
+      );
     });
 
     describe("tool", () => {

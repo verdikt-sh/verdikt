@@ -33,6 +33,8 @@ import { Route as AppFlowsToolsSplatRouteImport } from './routes/_app/flows/tool
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
+import { Route as AppFlowsToolsEditSplatRouteImport } from './routes/_app/flows/tools/edit.$'
+import { Route as AppFlowsToolsNewIndexRouteImport } from './routes/_app/flows/tools/new/index'
 import { Route as AppTasksTaskIdSessionsSessionIdRouteImport } from './routes/_app/tasks/$taskId/sessions/$sessionId'
 import { Route as AppTasksTaskIdRunsRunIdStepsSeqRouteImport } from './routes/_app/tasks/$taskId/runs/$runId/steps/$seq'
 
@@ -262,6 +264,20 @@ const AppTasksTaskIdWorkRoute = AppTasksTaskIdWorkRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/tasks/$taskId/work.lazy').then((d) => d.Route),
 )
+const AppFlowsToolsEditSplatRoute = AppFlowsToolsEditSplatRouteImport.update({
+  id: '/flows/tools/edit/$',
+  path: '/flows/tools/edit/$',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/edit.$.lazy').then((d) => d.Route),
+)
+const AppFlowsToolsNewIndexRoute = AppFlowsToolsNewIndexRouteImport.update({
+  id: '/flows/tools/new/',
+  path: '/flows/tools/new/',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/new/index.lazy').then((d) => d.Route),
+)
 const AppTasksTaskIdSessionsSessionIdRoute =
   AppTasksTaskIdSessionsSessionIdRouteImport.update({
     id: '/tasks/$taskId/sessions/$sessionId',
@@ -315,7 +331,9 @@ export interface FileRoutesByFullPath {
   '/flows/new/': typeof AppFlowsNewIndexRoute
   '/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
+  '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/flows/tools/new/': typeof AppFlowsToolsNewIndexRoute
   '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesByTo {
@@ -349,7 +367,9 @@ export interface FileRoutesByTo {
   '/flows/new': typeof AppFlowsNewIndexRoute
   '/flows/tools': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
+  '/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/flows/tools/new': typeof AppFlowsToolsNewIndexRoute
   '/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRoutesById {
@@ -386,7 +406,9 @@ export interface FileRoutesById {
   '/_app/flows/new/': typeof AppFlowsNewIndexRoute
   '/_app/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
+  '/_app/flows/tools/edit/$': typeof AppFlowsToolsEditSplatRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
+  '/_app/flows/tools/new/': typeof AppFlowsToolsNewIndexRoute
   '/_app/tasks/$taskId/runs/$runId/steps/$seq': typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 export interface FileRouteTypes {
@@ -423,7 +445,9 @@ export interface FileRouteTypes {
     | '/flows/new/'
     | '/flows/tools/'
     | '/tasks/$taskId/'
+    | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/flows/tools/new/'
     | '/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -457,7 +481,9 @@ export interface FileRouteTypes {
     | '/flows/new'
     | '/flows/tools'
     | '/tasks/$taskId'
+    | '/flows/tools/edit/$'
     | '/tasks/$taskId/sessions/$sessionId'
+    | '/flows/tools/new'
     | '/tasks/$taskId/runs/$runId/steps/$seq'
   id:
     | '__root__'
@@ -493,7 +519,9 @@ export interface FileRouteTypes {
     | '/_app/flows/new/'
     | '/_app/flows/tools/'
     | '/_app/tasks/$taskId/'
+    | '/_app/flows/tools/edit/$'
     | '/_app/tasks/$taskId/sessions/$sessionId'
+    | '/_app/flows/tools/new/'
     | '/_app/tasks/$taskId/runs/$runId/steps/$seq'
   fileRoutesById: FileRoutesById
 }
@@ -730,6 +758,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdWorkRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/flows/tools/edit/$': {
+      id: '/_app/flows/tools/edit/$'
+      path: '/flows/tools/edit/$'
+      fullPath: '/flows/tools/edit/$'
+      preLoaderRoute: typeof AppFlowsToolsEditSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/tools/new/': {
+      id: '/_app/flows/tools/new/'
+      path: '/flows/tools/new'
+      fullPath: '/flows/tools/new/'
+      preLoaderRoute: typeof AppFlowsToolsNewIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/$taskId/sessions/$sessionId': {
       id: '/_app/tasks/$taskId/sessions/$sessionId'
       path: '/tasks/$taskId/sessions/$sessionId'
@@ -764,7 +806,9 @@ interface AppRouteChildren {
   AppFlowsNewIndexRoute: typeof AppFlowsNewIndexRoute
   AppFlowsToolsIndexRoute: typeof AppFlowsToolsIndexRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
+  AppFlowsToolsEditSplatRoute: typeof AppFlowsToolsEditSplatRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
+  AppFlowsToolsNewIndexRoute: typeof AppFlowsToolsNewIndexRoute
   AppTasksTaskIdRunsRunIdStepsSeqRoute: typeof AppTasksTaskIdRunsRunIdStepsSeqRoute
 }
 
@@ -785,7 +829,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppFlowsNewIndexRoute: AppFlowsNewIndexRoute,
   AppFlowsToolsIndexRoute: AppFlowsToolsIndexRoute,
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
+  AppFlowsToolsEditSplatRoute: AppFlowsToolsEditSplatRoute,
   AppTasksTaskIdSessionsSessionIdRoute: AppTasksTaskIdSessionsSessionIdRoute,
+  AppFlowsToolsNewIndexRoute: AppFlowsToolsNewIndexRoute,
   AppTasksTaskIdRunsRunIdStepsSeqRoute: AppTasksTaskIdRunsRunIdStepsSeqRoute,
 }
 

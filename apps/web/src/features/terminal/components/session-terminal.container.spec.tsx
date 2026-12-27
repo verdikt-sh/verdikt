@@ -200,6 +200,7 @@ function listWith(
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 

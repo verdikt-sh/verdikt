@@ -20,11 +20,21 @@ export function toolGroupsQuery() {
   return orpc.tool.groups.queryOptions({ staleTime: Infinity });
 }
 
-export function toolQuery({ repoId, name }: ToolRef) {
+export function toolQuery(
+  { repoId, name }: ToolRef,
+  conversationId: string | null = null,
+) {
   return orpc.tool.get.queryOptions({
-    input: { repoId, name },
+    input:
+      conversationId === null
+        ? { repoId, name }
+        : { repoId, name, conversationId },
     staleTime: Infinity,
   });
+}
+
+export function toolGuideQuery() {
+  return orpc.tool.guide.queryOptions({ staleTime: Infinity });
 }
 
 export function toolFilesQuery(repoId: string) {

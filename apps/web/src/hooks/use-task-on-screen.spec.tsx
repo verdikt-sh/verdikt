@@ -56,6 +56,7 @@ const LIST: TaskList = {
     task(MINE, null),
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function Probe() {

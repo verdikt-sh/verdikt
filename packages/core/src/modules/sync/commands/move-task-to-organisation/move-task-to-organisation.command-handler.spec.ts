@@ -13,7 +13,7 @@ import {
   writeCommentThread,
 } from "@repo/core/test-utils/comment-testing";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
-import { recordFlowConversation } from "@repo/core/test-utils/flow-testing";
+import { recordConversation } from "@repo/core/test-utils/flow-testing";
 import {
   bootOrganisations,
   NORTHWIND_ID,
@@ -74,21 +74,24 @@ describe("MoveTaskToOrganisationCommandHandler", () => {
     expect(elsewhere).toEqual([]);
   });
 
-  it("refuses a flow conversation, which stays in Personal", async () => {
-    await bed.createTask({ index: 1, title: "Change the ship flow" });
-    await recordFlowConversation(bed.module, documentTaskId(1));
-    await bed.connect();
-    const before = await ownerOf(1);
+  it.each(["flow", "tool"] as const)(
+    "refuses a %s conversation, which stays in Personal",
+    async (kind) => {
+      await bed.createTask({ index: 1, title: "Change the ship flow" });
+      await recordConversation(bed.module, { taskId: documentTaskId(1), kind });
+      await bed.connect();
+      const before = await ownerOf(1);
 
-    await expect(move(1, NORTHWIND_ID)).rejects.toThrow(
-      ArgumentInvalidException,
-    );
+      await expect(move(1, NORTHWIND_ID)).rejects.toThrow(
+        ArgumentInvalidException,
+      );
 
-    await expect(ownerOf(1)).resolves.toEqual(before);
-    expect(
-      pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "task.save" }),
-    ).toEqual([]);
-  });
+      await expect(ownerOf(1)).resolves.toEqual(before);
+      expect(
+        pushedRows(bed.pushed, { orgId: NORTHWIND_ID, name: "task.save" }),
+      ).toEqual([]);
+    },
+  );
 
   it("finds a colleague's thread pulled while the task was Personal, and sends the reply written meanwhile", async () => {
     await bed.createTask({ index: 1, title: "Fix the login" });

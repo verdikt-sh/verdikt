@@ -290,6 +290,7 @@ async function openNewSession({
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData<RepoList>(repoListQuery().queryKey, {
     repos: [PLATFORM, WIDGET],
@@ -793,6 +794,7 @@ it("says the task is not found when it is not in the list", async () => {
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const router = routerAt(() => <Outlet />, TASK_ID);
   render(

@@ -64,13 +64,13 @@ export class TaskOrganisationService {
     const at = this.clock.now();
     const [task, conversation, identities, personal] = await Promise.all([
       this.tasks.getById(taskId),
-      this.flows.conversationOf(taskId),
+      this.flows.conversationLevelOf(taskId),
       this.preferences.get("organisationIdentities"),
       this.preferences.localIdentity(at),
     ]);
     if (task === null || conversation !== null || task.isArchived()) {
       throw new ArgumentInvalidException(
-        "only a live task of mine that is not a flow conversation goes back to Personal",
+        "only a live task of mine that is not a conversation on a flow or a tool goes back to Personal",
       );
     }
     if (task.orgId === personal.orgId) {
@@ -97,9 +97,9 @@ export class TaskOrganisationService {
     taskId,
     orgId,
   }: TaskOrganisationMoveInput): Promise<void> {
-    if ((await this.flows.conversationOf(taskId)) !== null) {
+    if ((await this.flows.conversationLevelOf(taskId)) !== null) {
       throw new ArgumentInvalidException(
-        "a flow conversation stays in Personal",
+        "a conversation on a flow or a tool stays in Personal",
       );
     }
     const [connection, identities] = await Promise.all([
@@ -129,22 +129,21 @@ export class TaskOrganisationService {
   public async sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
     const [task, conversation] = await Promise.all([
       this.tasks.getById(taskId),
-      this.flows.conversationOf(taskId),
+      this.flows.conversationLevelOf(taskId),
     ]);
     return task === null || conversation !== null
       ? null
       : { orgId: task.orgId, owner: task.owner };
   }
 
-  public async flowConversationOwners(): Promise<OwnedTask[]> {
+  public async conversationOwners(): Promise<OwnedTask[]> {
     const [live, archived, conversations] = await Promise.all([
       this.tasks.findAll(),
       this.tasks.findArchived(),
       this.flows.conversations(),
     ]);
-    const ids = new Set(conversations.map(({ taskId }) => taskId));
     return [...live, ...archived]
-      .filter(({ id }) => ids.has(id))
+      .filter(({ id }) => conversations.taskIds.has(id))
       .map(({ id, orgId, owner }) => ({ taskId: id, orgId, owner }));
   }
 }

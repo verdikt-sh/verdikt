@@ -2,6 +2,8 @@ import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toAnswerToolQuestionCommand,
+  toCreateToolFileCommand,
+  toGetToolGuideQuery,
   toGetToolQuery,
   toLastToolCalls,
   toListLastToolCallsQuery,
@@ -22,6 +24,7 @@ import {
   toToolDone,
   toToolFileShown,
   toToolGroups,
+  toToolGuide,
   toToolUses,
 } from "@repo/host/rpc/mappers/tool.mapper";
 import { hostContract } from "@repo/sdk";
@@ -37,6 +40,14 @@ export const toolRouter = {
   ),
   get: os.tool.get.handler(async ({ context, input }) =>
     toToolDetailRead(await context.queryBus.execute(toGetToolQuery(input))),
+  ),
+  guide: os.tool.guide.handler(async ({ context }) =>
+    toToolGuide(await context.queryBus.execute(toGetToolGuideQuery())),
+  ),
+  createFile: os.tool.createFile.handler(async ({ context, input }) =>
+    toToolFileShown(
+      await context.commandBus.execute(toCreateToolFileCommand(input)),
+    ),
   ),
   uses: os.tool.uses.handler(async ({ context }) =>
     toToolUses(await context.queryBus.execute(toListToolUsesQuery())),

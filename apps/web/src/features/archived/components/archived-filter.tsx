@@ -8,7 +8,7 @@ const FILTERS: readonly { show: Filter; label: string }[] = [
   { show: "all", label: "All" },
   { show: "tasks", label: "Tasks" },
   { show: "runs", label: "Flow runs" },
-  { show: "conversations", label: "Flow conversations" },
+  { show: "conversations", label: "Conversations" },
   { show: "sessions", label: "Sessions" },
 ];
 

@@ -6,7 +6,7 @@ status: accepted
 
 An agent, or a script of a flow, can use the tools of a project once it can find them, read them and run them. It must do so without ever answering for the user. This adds to [ADR-0182](0182-agents-report-frictions-through-a-plugin-the-host-writes.md), [ADR-0206](0206-a-script-step-records-outputs-through-a-command-channel-with-no-session.md) and [ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md), which stay accepted.
 
-**The command is the one sessions already have.** `"$VERDIKT_COMMAND" tool` lists the tools, shows one, runs it, waits for a call and checks how a tool is written. The command only sends its words to the hook receiver and prints the answer. `ToolService.command` reads the words and writes every text, so another command line can use it as it is.
+**The command is the one sessions already have.** `"$VERDIKT_COMMAND" tool` lists the tools, shows one, runs it, waits for a call, checks how a tool is written and prints the guide to write one. The command only sends its words to the hook receiver and prints the answer. `ToolService.command` reads the words and writes every text, so another command line can use it as it is.
 
 **The caller comes from the token, never from a word.** The token of a session gives its session, its task and the name of its agent; the token of a script step gives its run and its step. No word of the command trusts a tool, answers a question, keeps a secret or names another session, and a call can be waited for by its own caller only. The answers are given in the window of the app alone.
 
@@ -20,7 +20,7 @@ An agent, or a script of a flow, can use the tools of a project once it can find
 
 **A call waits for its worktree.** It waits until the worktree is there and, for a run, until `launch.sh` has ended or the user has declined it, within the same 90 seconds.
 
-**An agent is told that the command exists, not which tools there are.** The agent instruction says it in two sentences and names `help`, which has one line about tools. A list would cost every session and go stale when the agent writes a tool. A skill step whose flow names `tools:` is told those names.
+**An agent is told that the command exists, not which tools there are.** The agent instruction says it in two sentences and names `help`, which says in three lines what tools are, how to list them and how to read the guide to write one. A list would cost every session and go stale when the agent writes a tool. A skill step whose flow names `tools:` is told those names.
 
 **Codex gets the same command, the same token and the same text, but its sandbox may block it.** Measured with codex-cli 0.154.0 on macOS, through `codex sandbox`:
 

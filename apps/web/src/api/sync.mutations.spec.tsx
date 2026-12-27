@@ -18,7 +18,14 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     server: { get: () => Promise.resolve(null) },
-    task: { list: () => Promise.resolve({ tasks: [], flowConversations: [] }) },
+    task: {
+      list: () =>
+        Promise.resolve({
+          tasks: [],
+          flowConversations: [],
+          toolConversations: [],
+        }),
+    },
     preference: { get: () => Promise.resolve(null) },
     sync: {
       disconnect: () => host.disconnect(),
@@ -41,6 +48,7 @@ beforeEach(() => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData(preferencesQuery().queryKey, null as never);
 });

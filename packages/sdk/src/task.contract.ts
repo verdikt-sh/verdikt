@@ -8,6 +8,8 @@ import {
   newFlowLevelSchema,
   withoutToolsSchema,
   askToolsOfSchema,
+  newToolNameSchema,
+  toolNameSchema,
 } from "./flow-local.js";
 import { stepTargetSchema } from "./flow-run-step.js";
 import { startRefSchema } from "./repo.contract.js";
@@ -81,9 +83,22 @@ export const flowConversationSchema = z.strictObject({
   startedAt: z.iso.datetime(),
 });
 
+export const toolConversationSchema = z.strictObject({
+  task: taskSchema,
+  sessionId: z.uuid(),
+  repoId: z.uuid().nullable(),
+  toolName: z.string(),
+  level: newFlowLevelSchema,
+  path: z.string(),
+  request: z.string(),
+  purpose: z.enum(["new", "change"]),
+  startedAt: z.iso.datetime(),
+});
+
 export const taskListSchema = z.strictObject({
   tasks: z.array(taskSchema),
   flowConversations: z.array(flowConversationSchema),
+  toolConversations: z.array(toolConversationSchema),
 });
 
 export const archivedTaskSchema = z.strictObject({
@@ -115,9 +130,19 @@ export const archivedFlowConversationSchema = z.strictObject({
   archivedAt: z.iso.datetime(),
 });
 
+export const archivedToolConversationSchema = z.strictObject({
+  id: z.uuid(),
+  repoId: z.uuid().nullable(),
+  toolName: z.string(),
+  request: z.string(),
+  place: z.string(),
+  archivedAt: z.iso.datetime(),
+});
+
 export const archivedListSchema = z.strictObject({
   tasks: z.array(archivedTaskSchema),
   flowConversations: z.array(archivedFlowConversationSchema),
+  toolConversations: z.array(archivedToolConversationSchema),
   sessions: z.array(archivedSessionSchema),
 });
 
@@ -159,6 +184,20 @@ export const newFlowInputSchema = z.object({
   request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
 });
+
+export const writeToolInputSchema = z
+  .object({
+    id: z.uuidv7(),
+    repoId: z.uuid().nullable(),
+    request: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+    session: sessionChoicesSchema.extend({ id: z.uuidv7() }),
+  })
+  .and(
+    z.discriminatedUnion("purpose", [
+      z.object({ purpose: z.literal("new"), name: newToolNameSchema }),
+      z.object({ purpose: z.literal("change"), name: toolNameSchema }),
+    ]),
+  );
 
 export const flowConversationTaskSchema = createdTaskSchema.extend({
   flowId: z.string(),
@@ -333,6 +372,7 @@ export const taskContract = {
     .input(changeFlowInputSchema)
     .output(flowConversationTaskSchema),
   newFlow: oc.input(newFlowInputSchema).output(flowConversationTaskSchema),
+  writeTool: oc.input(writeToolInputSchema).output(createdTaskSchema),
   rename: oc.input(renameTaskInputSchema).output(taskDoneSchema),
   turn: oc.input(turnTaskInputSchema).output(taskDoneSchema),
   pin: oc.input(pinTaskInputSchema).output(taskDoneSchema),
@@ -377,6 +417,11 @@ export type MoveTaskInput = z.infer<typeof moveTaskInputSchema>;
 export type CreateTaskInput = z.infer<typeof createTaskInputSchema>;
 export type ChangeFlowInput = z.infer<typeof changeFlowInputSchema>;
 export type NewFlowInput = z.infer<typeof newFlowInputSchema>;
+export type WriteToolInput = z.infer<typeof writeToolInputSchema>;
+export type ToolConversation = z.infer<typeof toolConversationSchema>;
+export type ArchivedToolConversation = z.infer<
+  typeof archivedToolConversationSchema
+>;
 export type FlowConversation = z.infer<typeof flowConversationSchema>;
 export type FlowConversationTask = z.infer<typeof flowConversationTaskSchema>;
 export type ArchivedFlowConversation = z.infer<

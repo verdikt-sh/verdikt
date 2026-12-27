@@ -36,15 +36,12 @@ export class TaskCutLaunchService implements OnModuleInit {
         this.flows.unfinishedTaskIds(),
         this.flows.conversations(),
       ]);
-      const conversationIds = new Set(
-        conversations.map(({ taskId }) => taskId),
-      );
       const taskIds = [...new Set([...prompted, ...running])];
       const worktrees = await this.worktrees.forTasks(taskIds);
       for (const taskId of taskIds) {
         await this.cleaned(taskId, {
           neverMade:
-            !conversationIds.has(taskId) &&
+            !conversations.taskIds.has(taskId) &&
             worktrees.get(taskId)?.failure === "never-made",
           unstarted: prompted.includes(taskId),
         });

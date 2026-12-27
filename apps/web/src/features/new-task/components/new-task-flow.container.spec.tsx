@@ -333,6 +333,7 @@ function openNewTask({
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

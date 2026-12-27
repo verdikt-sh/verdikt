@@ -304,7 +304,7 @@ it("mounts only the rows on screen of a repo with 500 tools", async () => {
   expect(within(list).getAllByRole("listitem").length).toBeLessThan(60);
 });
 
-it("says that Tools live in a repository when none is connected, and where to save one when there is no tool", async () => {
+it("says that Tools live in a repository when none is connected, and offers to write one when there is no tool", async () => {
   host.groups.mockResolvedValue(toolGroups({}));
   const { queryClient } = renderAt("/flows/tools");
   expect(await screen.findByText("No repository connected")).toBeVisible();
@@ -317,7 +317,9 @@ it("says that Tools live in a repository when none is connected, and where to sa
     );
   });
   expect(await screen.findByText("No tool yet")).toBeVisible();
-  expect(screen.getByText(".verdikt/tools/")).toBeVisible();
+  for (const link of screen.getAllByRole("link", { name: "New tool" })) {
+    expect(link).toHaveAttribute("href", "/flows/tools/new");
+  }
 });
 
 it("says when the tools could not be loaded", async () => {
@@ -409,11 +411,14 @@ it.each(["clients/100%", "clients/100%25", "is it live?", "a b#c&d=e+f"])(
     host.get.mockResolvedValue(toolDetail(toolSummary({ name })));
     const { user, location, unmount } = renderAt("/flows/tools");
     const row = name.slice(name.lastIndexOf("/") + 1);
-    const link = (await screen.findAllByRole("link")).find((candidate) =>
-      candidate.textContent.startsWith(row),
-    );
-    expect(link).toBeDefined();
-    if (link !== undefined) await user.click(link);
+    const link = await vi.waitFor(() => {
+      const found = screen
+        .getAllByRole("link")
+        .find((candidate) => candidate.textContent.startsWith(row));
+      if (found === undefined) throw new Error(`no row for ${row}`);
+      return found;
+    });
+    await user.click(link);
     expect(
       await screen.findByRole("heading", { level: 1, name }),
     ).toBeVisible();

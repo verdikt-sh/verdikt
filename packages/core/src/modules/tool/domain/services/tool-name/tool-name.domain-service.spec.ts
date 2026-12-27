@@ -56,4 +56,24 @@ describe("ToolNameDomainService", () => {
   ])("tells whether %s takes the address of a page", (name, reserved) => {
     expect(names.isReserved(name)).toBe(reserved);
   });
+
+  it.each([
+    ["clients/search", true],
+    ["clients/eu/search-2", true],
+    ["search", false],
+    ["Clients/Search", false],
+    ["clients/two words", false],
+    ["clients/search.py", false],
+    ["clients/_helper", false],
+    ["clients/-x", false],
+    ["../clients", false],
+    ["clients/", false],
+    ["news/today", true],
+    ["new/client", false],
+    ["edit/client", false],
+    [`clients/${"a".repeat(56)}`, true],
+    [`clients/${"a".repeat(57)}`, false],
+  ])("tells whether %s can be the name of a new tool", (name, can) => {
+    expect(names.canBeNew(name)).toBe(can);
+  });
 });

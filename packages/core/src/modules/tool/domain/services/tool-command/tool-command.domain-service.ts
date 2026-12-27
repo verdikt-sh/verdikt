@@ -9,6 +9,7 @@ export type AskedToolCommand =
   | { kind: "run"; name: string; words: string[] }
   | { kind: "wait"; callId: string }
   | { kind: "check"; name: string | null }
+  | { kind: "guide" }
   | { kind: "unreadable" };
 
 export type ReadToolWords =
@@ -41,6 +42,9 @@ export class ToolCommandDomainService {
     }
     if (verb === "run" && name !== null) {
       return { kind: "run", name, words: rest.slice(1) };
+    }
+    if (verb === "guide" && name === null) {
+      return { kind: "guide" };
     }
     if (rest.length > 1) {
       return { kind: "unreadable" };

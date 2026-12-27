@@ -32,6 +32,7 @@ const ARCHIVED: Archived = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function show(restore: RowRestore) {

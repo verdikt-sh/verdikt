@@ -5,6 +5,8 @@ import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import { hasShebang } from "@repo/core/libs/text/shebang";
 import {
   CLOSED_FOLDER_VERSION,
+  type NewToolFile,
+  type ToolCreation,
   type ToolDiskPort,
   type ToolFileAsk,
   type ToolFileEntry,
@@ -30,6 +32,7 @@ export class InMemoryToolDiskAdapter implements ToolDiskPort {
   public readonly reads: string[] = [];
   public readonly unreadable = new Set<string>();
   public readonly linkedFolders = new Set<string>();
+  public readonly outsideFolders = new Set<string>();
   public isReadOnly = false;
   private readonly files = new Map<string, MemoryFile>();
   private versions = 0;
@@ -105,6 +108,21 @@ export class InMemoryToolDiskAdapter implements ToolDiskPort {
         }),
       ),
     );
+  }
+
+  public create({ folder, path, content }: NewToolFile): Promise<ToolCreation> {
+    const at = join(folder, path);
+    if ([...this.outsideFolders].some((link) => at.startsWith(`${link}/`))) {
+      return Promise.resolve("outside");
+    }
+    if (this.files.has(at)) {
+      return Promise.resolve("taken");
+    }
+    if (this.isReadOnly) {
+      return Promise.resolve("failed");
+    }
+    this.put(at, content);
+    return Promise.resolve("created");
   }
 
   public remove({ folder, path }: ToolFileInput): Promise<ToolRemoval> {

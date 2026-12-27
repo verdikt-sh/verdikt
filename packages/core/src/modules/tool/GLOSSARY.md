@@ -52,6 +52,16 @@ _Avoid_: available tool, resolved tool, tool version
 Why a tool cannot run as it is written: two files of one name, a folder named like a page of Verdikt, or a line of its header Verdikt cannot read. A header with a problem counts as one that asks each time.
 _Avoid_: error, warning, invalid tool
 
+### Writing a tool
+
+**Tool conversation**:
+A conversation with Claude that writes or changes one tool, in the main checkout of its repo or in `~/.verdikt` for a personal tool, with its request and its session. It is a [Flow conversation](../flow/GLOSSARY.md) but for what it writes: kept in the same table, always Personal, in no list of tasks (ADR-0259).
+_Avoid_: tool session, tool chat, edit session
+
+**Tool guide**:
+The text that says how a tool is written, and when to use the **Tool command** for it: Claude is told it in each **Tool conversation**, and the user reads it on New tool.
+_Avoid_: documentation, instructions, template
+
 ### Trust
 
 **Approval text**:
@@ -59,7 +69,7 @@ What the user reads and trusts for a tool: its script under its file name, follo
 _Avoid_: bundle, snapshot, combined source
 
 **Held trust**:
-The trust the user gives a tool for as long as an agent edits it in one task: it covers its next versions there, until one names a secret more or weakens its **Confirm**, and is gone when the task turns off, the user revokes the folder's trust or Verdikt quits.
+The trust the user gives a tool for as long as an agent edits it in one task, over its next versions there: it is gone once one names a secret more or weakens its **Confirm**, the task turns off, the user revokes the folder's trust or Verdikt quits. One given to an agent counts for the person's own runs beside a **Tool conversation** too, while a person who trusts and runs the tool there gives one to their own next runs alone (ADR-0297).
 _Avoid_: session trust, temporary trust, auto-trust
 
 **Left out**:

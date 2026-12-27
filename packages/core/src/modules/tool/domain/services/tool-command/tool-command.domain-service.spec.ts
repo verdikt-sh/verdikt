@@ -44,6 +44,8 @@ describe("ToolCommandDomainService", () => {
       words: ["run", "a/b", "--x", "1"],
       asked: { kind: "run", name: "a/b", words: ["--x", "1"] },
     },
+    { words: ["guide"], asked: { kind: "guide" } },
+    { words: ["guide", "a/b"], asked: { kind: "unreadable" } },
     { words: ["run"], asked: { kind: "unreadable" } },
     { words: ["show"], asked: { kind: "unreadable" } },
     { words: ["show", "a", "b"], asked: { kind: "unreadable" } },

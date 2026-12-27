@@ -1,16 +1,23 @@
-const STORAGE_KEY = "verdikt:flow-conversations-folded";
+type ConversationKind = "flow" | "tool";
 
-export function readConversationsFolded(): boolean {
+function storageKeyOf(kind: ConversationKind): string {
+  return `verdikt:${kind}-conversations-folded`;
+}
+
+export function readConversationsFolded(kind: ConversationKind): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "true";
+    return localStorage.getItem(storageKeyOf(kind)) === "true";
   } catch {
     return false;
   }
 }
 
-export function writeConversationsFolded(folded: boolean): void {
+export function writeConversationsFolded(
+  kind: ConversationKind,
+  folded: boolean,
+): void {
   try {
-    localStorage.setItem(STORAGE_KEY, String(folded));
+    localStorage.setItem(storageKeyOf(kind), String(folded));
   } catch {
     return;
   }

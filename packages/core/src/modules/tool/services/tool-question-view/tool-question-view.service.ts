@@ -12,6 +12,7 @@ import type {
   HeldVersion,
   ToolAsker,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import type { ReadTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 import type {
   ToolAskResponseDto,
   ToolQuestionResponseDto,
@@ -22,6 +23,7 @@ import {
   type ToolPlaceRef,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
 import { TOOLS_FOLDER } from "@repo/core/modules/tool/services/tool-folder-read/tool-folder-read.service";
+import { ToolTaskService } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -30,7 +32,14 @@ const HEAD = "HEAD";
 interface ToolChange {
   changedInTask: boolean;
   inRepoAtStart: boolean | null;
+  newInCheckout: boolean;
 }
+
+const UNPLACED: ToolChange = {
+  changedInTask: false,
+  inRepoAtStart: null,
+  newInCheckout: false,
+};
 
 interface CommittedTool {
   root: string;
@@ -50,6 +59,7 @@ export class ToolQuestionViewService {
     private readonly trust: TrustService,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
+    private readonly tasks: ToolTaskService,
   ) {}
 
   public async of(input: ToolAskInput): Promise<ToolQuestionView | null> {
@@ -186,33 +196,59 @@ export class ToolQuestionViewService {
     { taskId, worktree }: { taskId: string; worktree: string | null },
   ): Promise<ToolChange> {
     if (this.catalog.levelOf(root) === "personal" || repoRoot === null) {
-      return { changedInTask: false, inRepoAtStart: null };
+      return UNPLACED;
     }
-    const folder = worktree ?? repoRoot;
-    const path = join(TOOLS_FOLDER, tool.path);
+    if (worktree === null || worktree === repoRoot) {
+      return this.changeInCheckout(tool, { root: repoRoot, taskId });
+    }
     const { startRef } = await this.worktrees.startOf(taskId);
-    const start =
-      worktree === null
-        ? null
-        : await this.repos.startOf({ root: repoRoot, worktree, startRef });
+    const start = await this.repos.startOf({
+      root: repoRoot,
+      worktree,
+      startRef,
+    });
+    if (start === null) {
+      return UNPLACED;
+    }
     const [changed, inRepoAtStart] = await Promise.all([
       this.repos.changedFiles({
-        root: folder,
-        commit: start ?? HEAD,
+        root: worktree,
+        commit: start,
         paths: [
-          path,
+          join(TOOLS_FOLDER, tool.path),
           ...this.approvals
             .ownFilesIn(tool.helpers)
             .map((helper) => join(TOOLS_FOLDER, helper)),
         ],
       }),
-      start === null || worktree === repoRoot
-        ? null
-        : this.isIn({ root: repoRoot, commit: start, name: tool.name }),
+      this.isIn({ root: repoRoot, commit: start, name: tool.name }),
     ]);
     return {
       changedInTask: (changed?.size ?? 0) > 0,
       inRepoAtStart,
+      newInCheckout: false,
+    };
+  }
+
+  private async changeInCheckout(
+    tool: ReadTool,
+    { root, taskId }: { root: string; taskId: string },
+  ): Promise<ToolChange> {
+    const path = join(TOOLS_FOLDER, tool.path);
+    const [startedAt, committed, changed] = await Promise.all([
+      this.tasks.startedAt(taskId),
+      this.repos.committedFiles({ root, folder: TOOLS_FOLDER }),
+      this.repos.changedFiles({ root, commit: HEAD, paths: [path] }),
+    ]);
+    const isNew = committed?.has(tool.path) === false;
+    const changedInTask =
+      startedAt !== null &&
+      tool.modifiedAt >= startedAt &&
+      (isNew || changed?.has(path) === true);
+    return {
+      changedInTask,
+      inRepoAtStart: null,
+      newInCheckout: isNew && !changedInTask,
     };
   }
 

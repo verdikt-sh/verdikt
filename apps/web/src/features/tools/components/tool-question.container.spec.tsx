@@ -126,7 +126,9 @@ async function send(...questions: ToolQuestion[]): Promise<void> {
 
 function open(at = "/tasks/one/sessions/two", queryClient = new QueryClient()) {
   renderAt({
-    path: at.startsWith("/tasks/") ? at.replace("one", "$taskId") : at,
+    path: at.startsWith("/tasks/")
+      ? at.replace("one", "$taskId")
+      : at.replace(/\?.*$/u, ""),
     at,
     queryClient,
     screen: (
@@ -189,6 +191,17 @@ it.each(["/tasks/other", "/flows/tools"])(
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   },
 );
+
+it("asks on the page of the conversation its agent works in, and on no other", async () => {
+  const elsewhere = toolQuestion(CONFIRM, { id: "third", taskId: "two" });
+  open("/flows/tools/edit/clients/add?conversation=one");
+  await send(FIRST, elsewhere);
+  expect(await shown(ADD)).toBeVisible();
+  await send(elsewhere);
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
 
 it("asks one question at a time, the oldest first, and shows the next one before the host replies", async () => {
   host.answer.mockReturnValue(new Promise(() => undefined));

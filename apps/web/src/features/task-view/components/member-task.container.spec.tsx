@@ -73,7 +73,12 @@ vi.mock("~/lib/host", async () => {
     flow: { taskRuns: () => Promise.resolve({ runs: [] }) },
     claudeCode: { find: () => Promise.resolve(host.claudeCode) },
     task: {
-      list: () => Promise.resolve({ tasks: host.tasks, flowConversations: [] }),
+      list: () =>
+        Promise.resolve({
+          tasks: host.tasks,
+          flowConversations: [],
+          toolConversations: [],
+        }),
       create: () => Promise.resolve({}),
     },
     team: {
