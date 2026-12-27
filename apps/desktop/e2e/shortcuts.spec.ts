@@ -29,7 +29,7 @@ import {
   sendKeys,
   shortcut,
 } from "./key-events.js";
-import { LINUX_TAG, MACOS_TAG, withApp } from "./launch-app.js";
+import { LINUX_TAG, withApp } from "./launch-app.js";
 import { mockupTaskId, mockupTasks } from "./mockup-tasks.js";
 import { flowOption, heading, prompt } from "./new-task-screen.js";
 import type { ScriptRepo } from "./script-tasks.js";
@@ -364,44 +364,6 @@ test("Back and Forward follow the places visited, and a new place drops what was
     { seed: MOCKUP_TASKS },
   );
 });
-
-test(
-  "⌃- and ⌃⇧- go back and forward, and stay with the terminal that has the focus",
-  { tag: MACOS_TAG },
-  async () => {
-    test.skip(process.platform !== "darwin", "Linux has no such chord");
-    await withApp(
-      test.info().outputPath("user-data"),
-      async (app) => {
-        const page = await openApp(app);
-        const { taskId } = await openTaskShell(app, page);
-        const work = new RegExp(`/tasks/${taskId}/work$`, "u");
-        await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
-        await countPageKeys(page);
-
-        await sendKeys(app, [
-          ...shortcut("back", 1),
-          ...shortcut("forward", 1),
-        ]);
-        await sendKeys(app, [...typed("plain"), ...ENTER]);
-        await expectTerminalText(page, "echo:");
-        await expect(page).toHaveURL(work);
-        expect(await pageKeys(page)).toEqual(
-          expect.arrayContaining(["keydown:ctrl+Minus"]),
-        );
-
-        await sendKeys(app, shortcut("settings"));
-        await expect(page).toHaveURL(SETTINGS_PAGE);
-        await sendKeys(app, shortcut("back", 1));
-        await expect(page).toHaveURL(work);
-        await page.getByRole("button", { name: "Hide sidebar" }).focus();
-        await sendKeys(app, shortcut("forward", 1));
-        await expect(page).toHaveURL(SETTINGS_PAGE);
-      },
-      { env: fakeShell() },
-    );
-  },
-);
 
 test("⌘1 to ⌘9 bring a task back on the session it was last on", async () => {
   await withApp(

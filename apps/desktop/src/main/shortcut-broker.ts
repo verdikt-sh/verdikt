@@ -1,6 +1,5 @@
 import type { Logger } from "@repo/logging/logger";
 import {
-  decidedInMain,
   type Keymap,
   keymapOf,
   type KeyPress,
@@ -232,10 +231,13 @@ export class ShortcutBroker {
 
   private firedBy(input: KeyInput): Fired | null {
     const found = matchShortcut(input, this.keymap);
-    if (found === null || !decidedInMain(found, this.keymap)) {
+    if (found === null) {
       return null;
     }
     const { shortcut, index } = found;
+    if (shortcut.route !== "main" || !shortcut.acts) {
+      return null;
+    }
     return {
       fired: { id: shortcut.id, index },
       holdsTyping: shortcut.holdsTyping,

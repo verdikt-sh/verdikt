@@ -1,8 +1,4 @@
-import {
-  decidedInMain,
-  type Keymap,
-  shortcutPressed,
-} from "@repo/sdk/electron-bridge";
+import { type Keymap, shortcutPressed } from "@repo/sdk/electron-bridge";
 
 import { keyPressOf } from "~/lib/shortcut-keys";
 
@@ -25,19 +21,16 @@ function pressesShiftEnter(event: KeyboardEvent): boolean {
 }
 
 function takenByApp(event: KeyboardEvent, keys: TerminalKeys): boolean {
-  const keymap = keys.keymap();
-  const pressed = shortcutPressed(keyPressOf(event), keymap);
-  if (pressed === null) {
-    return false;
-  }
-  if (pressed.shortcut.id === "copy-in-terminal") {
+  const shortcut =
+    shortcutPressed(keyPressOf(event), keys.keymap())?.shortcut ?? null;
+  if (shortcut?.id === "copy-in-terminal") {
     if (event.type === "keydown") {
       event.preventDefault();
       keys.copy();
     }
     return true;
   }
-  return decidedInMain(pressed, keymap);
+  return shortcut?.route === "main" && shortcut.acts;
 }
 
 export function keyHandler(

@@ -4,13 +4,11 @@ import {
   bindingsIn,
   chordOf,
   chordRefusal,
-  decidedInMain,
   isKeyPress,
   keymapOf,
   changesOn,
   shareChord,
   shortcutPressed,
-  yieldsToTerminal,
 } from "./keymap.js";
 import type { ShortcutChord } from "./preference.contract.js";
 import { bindingsOn, type KeyPress, SHORTCUTS } from "./shortcuts.js";
@@ -63,7 +61,7 @@ describe("keymapOf", () => {
 
     const keymap = keymapOf("darwin", changes);
     expect(bindingsIn(keymap, "command-menu")).toEqual([
-      { ...COMMAND_J, yieldsTo: [], yieldsToTerminal: false },
+      { ...COMMAND_J, yieldsTo: [] },
     ]);
     expect(bindingsIn(keymap, "find")).toEqual([]);
     expect(firedBy(press("k", "KeyK", "meta"), "darwin", changes)).toBeNull();
@@ -90,7 +88,7 @@ describe("keymapOf", () => {
     });
 
     expect(bindingsIn(keymap, "find")).toEqual([
-      { ...COMMAND_J, yieldsTo: [], yieldsToTerminal: false },
+      { ...COMMAND_J, yieldsTo: [] },
     ]);
   });
 
@@ -267,77 +265,4 @@ it("knows a key press from anything else", () => {
   for (const value of [null, "k", {}, { ...press("k", "KeyK"), meta: 1 }]) {
     expect(isKeyPress(value)).toBe(false);
   }
-});
-
-describe("a chord that yields to the terminal", () => {
-  const keymap = keymapOf("darwin", {});
-
-  it.each([
-    { name: "⌃-", id: "back", pressed: press("-", "Minus", "ctrl") },
-    {
-      name: "⌃⇧-",
-      id: "forward",
-      pressed: press("_", "Minus", "ctrl", "shift"),
-    },
-    {
-      name: "⌃- of a German keyboard",
-      id: "back",
-      pressed: press("-", "Slash", "ctrl"),
-    },
-    {
-      name: "⌃⇧- of a French keyboard",
-      id: "forward",
-      pressed: press("_", "Equal", "ctrl", "shift"),
-    },
-  ])("$name is left to the page as $id", ({ id, pressed }) => {
-    const found = shortcutPressed(pressed, keymap);
-
-    expect(found).toMatchObject({ shortcut: { id }, index: 1 });
-    expect(found !== null && yieldsToTerminal(found, keymap)).toBe(true);
-    expect(found !== null && decidedInMain(found, keymap)).toBe(false);
-  });
-
-  it("is not the first chord of its shortcut, which the main process decides", () => {
-    for (const pressed of [
-      press("[", "BracketLeft", "meta"),
-      press("]", "BracketRight", "meta"),
-    ]) {
-      const found = shortcutPressed(pressed, keymap);
-
-      expect(found?.index).toBe(0);
-      expect(found !== null && yieldsToTerminal(found, keymap)).toBe(false);
-      expect(found !== null && decidedInMain(found, keymap)).toBe(true);
-    }
-  });
-
-  it.each([
-    { name: "⌃-", pressed: press("-", "Minus", "ctrl") },
-    { name: "⌃⇧-", pressed: press("_", "Minus", "ctrl", "shift") },
-    {
-      name: "⌃⇧- of a German keyboard",
-      pressed: press("_", "Slash", "ctrl", "shift"),
-    },
-  ])("yields too when the user gives $name to another command", (given) => {
-    const own = keymapOf("darwin", {
-      darwin: { find: [chordOf(given.pressed, "-")] },
-    });
-    const found = shortcutPressed(given.pressed, own);
-
-    expect(chordRefusal(given.pressed, "darwin")).toBeNull();
-    expect(found?.shortcut.id).toBe("find");
-    expect(found !== null && yieldsToTerminal(found, own)).toBe(true);
-  });
-
-  it("still yields once another command took the first chord", () => {
-    const taken = keymapOf("darwin", {
-      darwin: {
-        find: [chord("[", "BracketLeft", "meta")],
-        back: [chord("-", "Minus", "ctrl")],
-      },
-    });
-    const found = shortcutPressed(press("-", "Minus", "ctrl"), taken);
-
-    expect(found).toMatchObject({ shortcut: { id: "back" }, index: 0 });
-    expect(found !== null && yieldsToTerminal(found, taken)).toBe(true);
-  });
 });

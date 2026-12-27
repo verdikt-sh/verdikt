@@ -127,8 +127,6 @@ it("groups the shortcuts, says which are fixed and keeps the note on Mission Con
   );
   expect(row("Close, or go back")).toHaveTextContent(/Fixed\s*Esc$/);
   expect(row("Go to tab 1 to 8")).toHaveTextContent(/Mission Control/);
-  expect(chordButton("Forward")).toHaveTextContent(/⌘\]\s*or\s*⌃⇧-$/);
-  expect(row("Forward")).toHaveTextContent(/The terminal keeps ⌃⇧-/);
   expect(
     within(row("Go to task 1 to 9")).queryByRole("button"),
   ).not.toBeInTheDocument();

@@ -18,5 +18,3 @@ Two shortcuts read the focus in the page, from the DOM, when they arrive:
 We accept that a program in the terminal can no longer take any ⌘ chord, and that the terminal's find does not see what a full-screen program has scrolled off its own screen.
 
 [ADR-0189](0189-tabs-take-control-chords-on-macos.md) adds ⌃ chords on macOS, for the tabs only.
-
-[ADR-0305](0305-back-and-forward-take-control-chords-that-stay-with-the-terminal.md) adds two ⌃ chords on macOS that stay with the terminal while it has the focus.

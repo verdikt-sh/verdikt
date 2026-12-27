@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useReadTaskList } from "~/api/task-list.queries";
-import { usePageChords } from "~/features/shortcuts/hooks/use-page-chords";
 import { useOpenInDefault } from "~/hooks/use-open-in-task";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { onShortcut } from "~/lib/host";
@@ -22,7 +21,6 @@ export function PageShortcuts({ takeEarly }: PageShortcutsProps) {
   const agentLaunchBlock = useAgentLaunchBlock();
   const taskId = useOwnTaskId();
   const openDefault = useOpenInDefault();
-  usePageChords();
 
   const handlers: Partial<Record<ShortcutId, (index: number) => void>> = {
     "new-task": () => {
