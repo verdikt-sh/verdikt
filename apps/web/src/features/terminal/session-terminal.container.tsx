@@ -89,6 +89,25 @@ function useRetryOnceRunning(
   }, [actions, sessionId, status, refused]);
 }
 
+function useOpenedOnceForgotten(
+  sessionId: string,
+  { on, ended }: { on: boolean; ended: boolean },
+): void {
+  const actions = useTerminalActions();
+  const hadEnded = useRef(false);
+
+  useEffect(() => {
+    if (ended) {
+      hadEnded.current = true;
+    } else if (hadEnded.current) {
+      hadEnded.current = false;
+      if (on) {
+        void actions.openIfNone(sessionId, claudeOf(sessionId));
+      }
+    }
+  }, [actions, sessionId, on, ended]);
+}
+
 function useWakingUntilDrawn(
   sessionId: string,
   {
@@ -192,6 +211,10 @@ export function SessionTerminalContainer({
     }
   }, [actions, sessionId, endedWhileOff]);
 
+  useOpenedOnceForgotten(sessionId, {
+    on: state === "on",
+    ended: ending !== undefined,
+  });
   useRetryOnceRunning(sessionId, { session, ending });
 
   const conversationGone =

@@ -10,6 +10,7 @@ import { createORPCClient, ORPCError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -161,6 +162,7 @@ describe("server access link procedures over a message port", () => {
       team: app.get(TeamService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),
+      agentAccounts: app.get(AgentAccountService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();
@@ -403,6 +405,7 @@ describe("server member procedures over a message port", () => {
       team: app.get(TeamService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),
+      agentAccounts: app.get(AgentAccountService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();
@@ -819,6 +822,7 @@ describe("server procedures over a message port", () => {
       team: app.get(TeamService),
       flows: app.get(FlowService),
       problemReports: app.get(ProblemReportService),
+      agentAccounts: app.get(AgentAccountService),
     });
     const link = new RPCLink({ port: channel.port1 });
     channel.port1.start();

@@ -63,6 +63,7 @@ type SettingsNavProps = {
   back: AppScreen;
   organization: string;
   inOrganisation: boolean;
+  severalAccounts?: boolean;
   platform?: string | null;
   onFind: (setting: Setting) => void;
 };
@@ -90,6 +91,7 @@ export function SettingsNav({
   back,
   organization,
   inOrganisation,
+  severalAccounts = false,
   platform = hostPlatform,
   onFind,
 }: SettingsNavProps) {
@@ -107,7 +109,7 @@ export function SettingsNav({
         className="flex min-h-0 flex-col overflow-y-auto px-2 pb-3"
       >
         <SettingsSearch
-          scope={{ platform, organization, inOrganisation }}
+          scope={{ platform, organization, inOrganisation, severalAccounts }}
           onFind={onFind}
         >
           {GROUPS.map((group) => (

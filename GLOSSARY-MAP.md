@@ -11,6 +11,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Terminal](./packages/core/src/modules/terminal/GLOSSARY.md): business; the terminals the page opens to run a program such as `claude` or a task's login shell, and the port each one talks over.
 - [Task](./packages/core/src/modules/task/GLOSSARY.md): business; the tasks the sidebar lists, with the sessions the session module keeps, the order the user gives them and whether each is on or off.
 - [Session](./packages/core/src/modules/session/GLOSSARY.md): business; the exchanges with Claude Code inside a task, on or off, the arguments each start of `claude` takes, the status its hook reports and its exit give it, the copy of its conversation the host puts back before a resume, and the workflow runs a session starts with Claude Code's Workflow tool.
+- [Agent account](./packages/core/src/modules/agent-account/GLOSSARY.md): business; the accounts the agents of this device work with, the one each space uses, the one a session starts with, and what a session waits for when it has none it can use.
 - [Repo](./packages/core/src/modules/repo/GLOSSARY.md): business; the git repositories of this device the user added, known by their root.
 - [Worktree](./packages/core/src/modules/worktree/GLOSSARY.md): business; the folder each task works in on a repo, its branch and its task folder.
 - [Preference](./packages/core/src/modules/preference/GLOSSARY.md): business; the choices the user makes for the whole app on this device, such as the theme, and their defaults.
@@ -47,6 +48,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [PTY](./packages/core/src/modules/pty/GLOSSARY.md): technical; runs a live program in a pseudo-terminal, inside the PTY process.
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
 - [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with.
+- [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
 - [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; runs Codex once without a terminal user, and reads the closing message it leaves in a file.
 - [Git](./packages/core/src/modules/git/GLOSSARY.md): technical; runs git on a repository of this device, in an internal mode that reads and a user mode that checks out.
 - [Database](./packages/core/src/modules/database/GLOSSARY.md): technical; opens the database of the host, SQLite, or of the server, Postgres, migrated when the side chooses.
@@ -131,7 +133,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Database → Repo**: repos are rows of a table only the host's database has, which the repo module claims (ADR-0025).
 - **Database → Worktree**: worktrees are rows of a table only the host's database has, which the worktree module claims (ADR-0025).
 - **Database → Task**: tasks are rows of the synced `task` table, which the task module claims, with its outbox tables `task_outbox` and `task_outbox_target`, and the **Picked-up tasks** rows of the `picked_up_task` table, never synced, all only the host's database has (ADR-0096, ADR-0133).
-- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME` (ADR-0057).
+- **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME`, for the own account (ADR-0057); a session on another account has the folder of that account instead (ADR-0298).
 - **Database → Session**: sessions, their session events and their last screens are rows of tables only the host's database has, which the session module claims (ADR-0025).
 - **Claude Code → Session**: each start of a session asks `ClaudeCodeService.accepted()` for the path of the installation and the effort, fast mode and theme it takes, and each new session asks `ClaudeCodeService.print()` once for its short title.
 - **Codex → Session**: the start of a session whose agent is Codex asks `CodexService.prepare()` for the path of `codex` and the **Schema file** of its step, and its end reads the **Closing message** with `CodexService.closingMessage()`, or removes its files with `CodexService.discard()` when it was turned off or failed (ADR-0227).
@@ -307,3 +309,13 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Task → Task activity**: the tasks to watch, their organisation and their sessions come from `TaskService`, and each `TaskSavedEvent` works the activity of its tasks out again.
 - **Task activity → Sync**: the sync sends the **Activity entries** through `TaskActivityService.syncOutboxes`, last, only those of the member this device is attached as (ADR-0233), applies the pulled ones through `applyRemote`, forgets them on leaving through `leaveOrganisation`, and wakes on `TaskActivitySavedEvent`.
 - **Task activity → Team**: each card of the **Board** carries the **Task activity** of its task, through `TaskActivityService.ofTasks` and `ofMemberTasks`, and `TaskActivityChangedEvent` sends the cards of its tasks again.
+- **Agent account → Session**: a start of Claude Code takes its account from `AgentAccountService.take`, which waits while none can be used, then runs with its environment and carries its conversation to the folder of that account; the short title is asked with the account of the task's space (ADR-0298).
+- **Agent account → Problem report**: Claude writes a report with the account of the space on screen, and writes none while that account cannot be used.
+- **Agent account → Task**: `TaskOrganisationService` hands `AgentAccountService.spacesWith` the space each task is in, and tells it when a task moved.
+- **Agent account → Terminal**: `SessionRestartService` hands `AgentAccountService.programsWith` what a running session does, its restart in a detached terminal and its turn off.
+- **Claude account → Agent account**: `ClaudeAccountProviderAdapter` answers the account provider port through `ClaudeAccountService`: the state of an account, its sign-in, its removal, the environment a `claude` runs with on it and where its conversations are (ADR-0298).
+- **Preference → Agent account**: the spaces are Personal and the organisations of `PreferenceService.attachedOrganisations`; when one is left, `PreferenceChangedEvent` has its account and the choices of its sessions forgotten.
+- **Database → Agent account**: the accounts, the account of each space and the choice of a session are rows of `agent_account`, `space_account` and `session_account_choice`, three tables only the host's database has (ADR-0298).
+- **Claude Code → Claude account**: the `claude` an account signs in with is the installation `ClaudeCodeService` finds.
+- **Process → Claude account**: each `claude auth` is a dialogue started, recorded and reaped through `ProcessService`, under the owner kind `claude-account`.
+- **Shell environment → Claude account**: Claude Code's own folder and the home folder come from `ShellEnvironmentService`.

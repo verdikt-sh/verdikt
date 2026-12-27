@@ -396,6 +396,7 @@ export class TaskCreationService {
     if ((await this.tasks.getById(id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
     }
+    this.organisations.created(id, ownership);
     const [existing, pickedUp] = await Promise.all([
       this.tasks.findAll(),
       numbered ? this.pickedUp.findAll() : [],
