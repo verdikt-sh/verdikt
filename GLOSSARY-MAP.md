@@ -11,6 +11,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Terminal](./packages/core/src/modules/terminal/GLOSSARY.md): business; the terminals the page opens to run a program such as `claude` or a task's login shell, and the port each one talks over.
 - [Task](./packages/core/src/modules/task/GLOSSARY.md): business; the tasks the sidebar lists, with the sessions the session module keeps, the order the user gives them and whether each is on or off.
 - [Session](./packages/core/src/modules/session/GLOSSARY.md): business; the exchanges with Claude Code inside a task, on or off, the arguments each start of `claude` takes, the status its hook reports and its exit give it, the copy of its conversation the host puts back before a resume, and the workflow runs a session starts with Claude Code's Workflow tool.
+- [Agent account](./packages/core/src/modules/agent-account/GLOSSARY.md): business; the accounts the agents of this device work with, the one each space uses, the one a session starts with, and what a session waits for when it has none it can use.
 - [Repo](./packages/core/src/modules/repo/GLOSSARY.md): business; the git repositories of this device the user added, known by their root.
 - [Worktree](./packages/core/src/modules/worktree/GLOSSARY.md): business; the folder each task works in on a repo, its branch and its task folder.
 - [Preference](./packages/core/src/modules/preference/GLOSSARY.md): business; the choices the user makes for the whole app on this device, such as the theme, and their defaults.
