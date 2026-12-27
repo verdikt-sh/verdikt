@@ -15,6 +15,7 @@ import type {
   AddedAgentAccount,
   AgentAccountDone,
   AgentAccountInput,
+  AgentAccountOverviewInput,
   AgentAccountOverviewSnapshot,
   ChangeSpaceAccountInput,
   ChooseSessionAccountInput,
@@ -23,8 +24,10 @@ import type {
   SpaceChangeInput,
 } from "@repo/sdk/agent-account";
 
-export function toGetAgentAccountOverviewQuery(): GetAgentAccountOverviewQuery {
-  return new GetAgentAccountOverviewQuery();
+export function toGetAgentAccountOverviewQuery({
+  readsSignIns,
+}: AgentAccountOverviewInput): GetAgentAccountOverviewQuery {
+  return new GetAgentAccountOverviewQuery({ readsSignIns });
 }
 
 export function toAgentAccountOverviewSnapshot({

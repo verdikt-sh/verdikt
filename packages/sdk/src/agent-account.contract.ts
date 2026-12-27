@@ -113,6 +113,10 @@ export const changeSpaceAccountInputSchema = z.strictObject({
   running: z.enum(["keep", "restart", "each"]),
 });
 
+export const agentAccountOverviewInputSchema = z
+  .strictObject({ readsSignIns: z.boolean() })
+  .default({ readsSignIns: false });
+
 export const chooseSessionAccountInputSchema = z.strictObject({
   sessionId: z.string().min(1),
   accountId: agentAccountIdSchema,
@@ -121,7 +125,9 @@ export const chooseSessionAccountInputSchema = z.strictObject({
 export const agentAccountDoneSchema = z.null();
 
 export const agentAccountContract = {
-  overview: oc.output(agentAccountOverviewSnapshotSchema),
+  overview: oc
+    .input(agentAccountOverviewInputSchema)
+    .output(agentAccountOverviewSnapshotSchema),
   watchOverview: oc
     .input(watchAgentAccountsInputSchema)
     .output(eventIterator(agentAccountOverviewSnapshotSchema)),
@@ -151,6 +157,9 @@ export type AgentAccount = z.infer<typeof agentAccountSchema>;
 export type SpaceAccount = z.infer<typeof spaceAccountSchema>;
 export type SessionAccount = z.infer<typeof sessionAccountSchema>;
 export type AgentAccountOverview = z.infer<typeof agentAccountOverviewSchema>;
+export type AgentAccountOverviewInput = z.infer<
+  typeof agentAccountOverviewInputSchema
+>;
 export type AgentAccountOverviewSnapshot = z.infer<
   typeof agentAccountOverviewSnapshotSchema
 >;

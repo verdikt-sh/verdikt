@@ -5,6 +5,7 @@ import type {
   AddAgentAccountInput,
   AddedAgentAccount,
   AgentAccountInput,
+  AgentAccountOverviewInput,
   AgentAccountOverviewSnapshot,
   ChangeSpaceAccountInput,
   ChooseSessionAccountInput,
@@ -78,8 +79,10 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     this.running.programsWith(programs);
   }
 
-  public overview(): Promise<AgentAccountOverviewSnapshot> {
-    return this.overviews.readAgain();
+  public overview(
+    input: AgentAccountOverviewInput,
+  ): Promise<AgentAccountOverviewSnapshot> {
+    return this.overviews.shown(input);
   }
 
   public watchOverview(
@@ -139,8 +142,8 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     return this.starts.take(session, options);
   }
 
-  public runs(session: SessionPlace, accountId: string): void {
-    this.running.took({ ...session, accountId });
+  public settles(session: SessionPlace, accountId: string): Promise<boolean> {
+    return this.starts.settles(session, accountId);
   }
 
   public giveUp(sessionId: string): void {

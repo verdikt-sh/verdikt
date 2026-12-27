@@ -28,6 +28,10 @@ _Avoid_: binding, linked account
 The account the user kept, or has still to choose, for one session after the account of its space changed.
 _Avoid_: override, session account
 
+**Settled session**:
+A session whose start checked its account a last time and goes on with it. Before that, a change of account needs no restart: the start takes the new account by itself.
+_Avoid_: committed session, locked account
+
 **Start wait**:
 The time a session's start is held because its account is signed out or its space has no account yet.
 _Avoid_: blocked start, refusal

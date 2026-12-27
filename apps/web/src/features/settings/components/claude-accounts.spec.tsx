@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import type { Server } from "@repo/sdk";
 import type {
   AccountSignInChange,
@@ -324,6 +325,31 @@ it("says which account takes over when a single one is left", async () => {
       "Northwind uses it. The next sessions start with robin@example.com.",
     );
   });
+});
+
+it("says in the dialog why an account a flow step runs on stays", async () => {
+  const user = userEvent.setup();
+  host.remove.mockRejectedValue(new ORPCError("AGENT_ACCOUNT.PLAYS_FLOW_STEP"));
+  show(overviewOf());
+  await user.click(
+    screen.getByRole("button", { name: "Actions for robin@acme.example.com" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+  await user.click(await screen.findByRole("button", { name: /^Remove/u }));
+
+  const refusal = await screen.findByText(
+    "A flow step is running on this account. Remove it once the step ends.",
+  );
+  const dialog = screen.getByRole("dialog", {
+    name: "Remove robin@acme.example.com?",
+  });
+  expect(dialog).toContainElement(refusal);
+  expect(
+    within(dialog).getByRole("button", { name: /^Remove/u }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByText("Couldn't save your change"),
+  ).not.toBeInTheDocument();
 });
 
 it("puts back an account the host would not remove", async () => {

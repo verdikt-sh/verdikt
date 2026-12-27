@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import {
   type AccountOfStart,
   AgentAccountService,
+  type SessionPlace,
 } from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -83,8 +84,11 @@ export class SessionProgramService {
     const starts = async (
       queued: QueuedSession,
       account: AccountOfStart | null,
-    ): Promise<T> => {
+    ): Promise<{ started: T } | "account-changed"> => {
       const start = await this.startedOrOff(queued, { folders, account });
+      if (!(await this.settles({ sessionId, taskId: start.taskId }, account))) {
+        return "account-changed";
+      }
       const started = await spawn(start).catch(async (error: unknown) => {
         this.hooks.close(sessionId);
         this.environments.forget(sessionId);
@@ -92,24 +96,23 @@ export class SessionProgramService {
         throw error;
       });
       this.endedByTurn.delete(sessionId);
-      if (account !== null) {
-        this.accounts.runs(
-          { sessionId, taskId: start.taskId },
-          account.accountId,
-        );
-      }
       await this.status.keepStarted(queued);
-      return started;
+      return { started };
     };
     return this.queue.start(sessionId, {
       signal: signal ?? null,
       runId,
       start: async () => {
-        const account = await this.accountOf(sessionId, signal ?? null);
         try {
-          return await this.writer.run(sessionId, (queued) =>
-            starts(queued, account),
-          );
+          for (;;) {
+            const account = await this.accountOf(sessionId, signal ?? null);
+            const run = await this.writer.run(sessionId, (queued) =>
+              starts(queued, account),
+            );
+            if (run !== "account-changed") {
+              return run.started;
+            }
+          }
         } catch (error) {
           if (!this.isLive(sessionId)) {
             this.accounts.ended(sessionId);
@@ -179,6 +182,15 @@ export class SessionProgramService {
 
   public turnOff(id: string): Promise<TurnedSession> {
     return this.left(id, (session, at) => session.turn("off", at));
+  }
+
+  public async stop(id: string): Promise<{ stillOn: boolean }> {
+    const found = { stillOn: false };
+    await this.left(id, (session) => {
+      found.stillOn = session.isOn();
+      return false;
+    });
+    return found;
   }
 
   public async archive(id: string): Promise<void> {
@@ -268,6 +280,21 @@ export class SessionProgramService {
       );
     }
     return account;
+  }
+
+  private async settles(
+    session: SessionPlace,
+    account: AccountOfStart | null,
+  ): Promise<boolean> {
+    if (
+      account === null ||
+      (await this.accounts.settles(session, account.accountId))
+    ) {
+      return true;
+    }
+    this.hooks.close(session.sessionId);
+    this.environments.forget(session.sessionId);
+    return false;
   }
 
   private async startedOrOff(

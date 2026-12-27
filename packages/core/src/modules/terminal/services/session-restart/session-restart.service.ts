@@ -1,5 +1,4 @@
 import { Injectable, type OnModuleInit } from "@nestjs/common";
-import { EventBus } from "@nestjs/cqrs";
 import {
   AgentAccountService,
   type SessionPlace,
@@ -7,7 +6,6 @@ import {
   type SessionWork,
 } from "@repo/core/modules/agent-account/agent-account.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { SessionTurnedOnEvent } from "@repo/core/modules/session/domain/session/session-turned-on.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { OpenTerminalsService } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
@@ -20,7 +18,6 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
     private readonly flows: FlowService,
     private readonly terminals: TerminalService,
     private readonly open: OpenTerminalsService,
-    private readonly events: EventBus,
   ) {}
 
   public onModuleInit(): void {
@@ -44,13 +41,15 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
     );
   }
 
-  public async restart({ sessionId, taskId }: SessionPlace): Promise<void> {
-    if (!this.sessions.isLive(sessionId) || (await this.playsStep(sessionId))) {
+  public async restart({ sessionId }: SessionPlace): Promise<void> {
+    if (await this.playsStep(sessionId)) {
       return;
     }
-    await this.turnOff(sessionId);
-    await this.sessions.turn(sessionId, "on");
-    this.events.publish(new SessionTurnedOnEvent(taskId));
+    const { stillOn } = await this.sessions.stop(sessionId);
+    if (!stillOn) {
+      return;
+    }
+    await this.closeTerminals(sessionId);
     await this.terminals.startUnwatched({
       sessionId,
       runId: null,
@@ -60,6 +59,10 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
 
   public async turnOff(sessionId: string): Promise<void> {
     await this.sessions.turn(sessionId, "off");
+    await this.closeTerminals(sessionId);
+  }
+
+  private async closeTerminals(sessionId: string): Promise<void> {
     await Promise.all(
       this.open
         .ofSession(sessionId)

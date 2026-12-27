@@ -49,11 +49,12 @@ export class SpaceChangeService {
   }: ChangeSpaceAccountInput): Promise<void> {
     await this.requireKnown(input);
     const { spaceId, accountId } = input;
-    const affected = await this.affectedBy(input);
-    const free = affected.filter((one) => !one.playsStep);
     await this.spaces.choose([spaceId], accountId);
     await this.choices.forgetPending(spaceId);
     await this.choices.forgetAccount(accountId, spaceId);
+    this.changes.changed();
+    const affected = await this.affectedBy(input);
+    const free = affected.filter((one) => !one.playsStep);
     await this.choices.forget(affected.map(({ sessionId }) => sessionId));
     if (running === "each") {
       await this.choices.save(
@@ -95,7 +96,7 @@ export class SpaceChangeService {
     }
     await this.choices.forget([sessionId]);
     this.changes.changed();
-    const running = this.running.of(sessionId);
+    const running = this.running.settledOf(sessionId);
     if (running !== null && running.accountId !== accountId) {
       this.running.restart([running]);
     }
@@ -106,7 +107,7 @@ export class SpaceChangeService {
     accountId,
   }: SpaceChangeInput): Promise<Affected[]> {
     const others = this.running
-      .all()
+      .allSettled()
       .filter((session) => session.accountId !== accountId);
     const spaces = await this.spaces.spacesOf(
       others.map(({ taskId }) => taskId),

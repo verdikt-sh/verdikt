@@ -1,4 +1,5 @@
 import type { SignInChange } from "@repo/core/modules/agent-account/domain/agent-account.types";
+import { AccountMembershipService } from "@repo/core/modules/agent-account/services/account-membership/account-membership.service";
 import {
   ACCOUNT_ORG,
   type AgentAccountBed,
@@ -25,11 +26,23 @@ describe("AgentAccountService", () => {
   const take = (sessionId: string, signal: AbortSignal | null = null) =>
     bed.accounts.take({ sessionId, taskId: `task-${sessionId}` }, { signal });
 
-  const overview = async () => (await bed.accounts.overview()).overview;
+  async function runs(sessionId: string): Promise<void> {
+    const taken = await take(sessionId);
+    await bed.accounts.settles(
+      { sessionId, taskId: `task-${sessionId}` },
+      taken?.accountId ?? "",
+    );
+  }
+
+  const overview = async () =>
+    (await bed.accounts.overview({ readsSignIns: true })).overview;
 
   const sessionShown = async (sessionId: string) =>
     (await overview()).sessions.find((one) => one.sessionId === sessionId) ??
     null;
+
+  const settles = (sessionId: string, accountId: string) =>
+    bed.accounts.settles({ sessionId, taskId: `task-${sessionId}` }, accountId);
 
   async function signingIn(accountId: string): Promise<SignInChange[]> {
     const seen: SignInChange[] = [];
@@ -74,7 +87,14 @@ describe("AgentAccountService", () => {
       });
     });
 
-    it("reads its email once the overview is asked", async () => {
+    it("reads its email once Settings asks for it, never before", async () => {
+      await expect(
+        bed.accounts.overview({ readsSignIns: false }),
+      ).resolves.toMatchObject({
+        overview: { accounts: [{ id: OWN, email: null }] },
+      });
+      expect(bed.provider.reads).toStrictEqual([]);
+
       expect((await overview()).accounts).toStrictEqual([
         {
           id: OWN,
@@ -119,6 +139,39 @@ describe("AgentAccountService", () => {
         { id: OWN },
         { id: accountId, email: WORK, own: false, state: "signed-in" },
       ]);
+    });
+
+    it("keeps a sign-in whose status answers late", async () => {
+      const { accountId } = await bed.accounts.add({ provider: "claude" });
+      bed.provider.signsInAs({ email: WORK });
+      bed.provider.cannotRead(accountId, 2);
+      await bed.accounts.enterCode({ accountId, code: "code" });
+
+      expect((await signingIn(accountId)).at(-1)).toMatchObject({
+        kind: "signed-in",
+        email: WORK,
+      });
+    });
+
+    it("signs out before it drops a sign-in it could not read, and tries again at the next launch when it cannot", async () => {
+      const { accountId } = await bed.accounts.add({ provider: "claude" });
+      bed.provider.signsInAs({ email: WORK });
+      bed.provider.cannotRead(accountId, 100);
+      bed.provider.refuseSignOut();
+      await bed.accounts.enterCode({ accountId, code: "code" });
+
+      expect((await signingIn(accountId)).at(-1)).toMatchObject({
+        kind: "failed",
+      });
+      expect(bed.provider.removed).toStrictEqual([]);
+      expect((await overview()).accounts).toHaveLength(1);
+
+      bed.provider.allowSignOut();
+      await bed.module.get(AccountMembershipService).onApplicationBootstrap();
+      await vi.waitFor(() => {
+        expect(bed.provider.removed).toStrictEqual([accountId]);
+      });
+      expect(bed.provider.signedOut).toStrictEqual([accountId]);
     });
 
     it("replays the last change to a late watcher, then ends", async () => {
@@ -360,14 +413,58 @@ describe("AgentAccountService", () => {
     });
   });
 
+  describe("a session that starts while the account of its space changes", () => {
+    let work: string;
+
+    beforeEach(async () => {
+      work = await bed.addAccount(WORK);
+      await take("s");
+    });
+
+    const change = () =>
+      bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "restart",
+      });
+
+    it("lets the old account go when the change comes before its program", async () => {
+      await change();
+
+      await expect(settles("s", OWN)).resolves.toBe(false);
+      expect(bed.restarted).toStrictEqual([]);
+      await expect(take("s")).resolves.toMatchObject({ accountId: work });
+      await expect(settles("s", work)).resolves.toBe(true);
+    });
+
+    it("is restarted when the change comes after", async () => {
+      await expect(settles("s", OWN)).resolves.toBe(true);
+      await change();
+
+      expect(bed.restarted).toStrictEqual(["s"]);
+    });
+
+    it("never stays on the old account unsaid when both come at once", async () => {
+      const [settled] = await Promise.all([settles("s", OWN), change()]);
+
+      expect(bed.restarted).toStrictEqual(settled ? ["s"] : []);
+    });
+
+    it("is not counted among the running ones, as it takes the new account by itself", async () => {
+      await expect(
+        bed.accounts.changeFacts({ spaceId: "personal", accountId: work }),
+      ).resolves.toMatchObject({ running: 0 });
+    });
+  });
+
   describe("changing the account of a space", () => {
     let work: string;
 
     beforeEach(async () => {
       work = await bed.addAccount(WORK);
-      await take("idle");
-      await take("busy");
-      await take("step");
+      await runs("idle");
+      await runs("busy");
+      await runs("step");
       bed.work.set("busy", { isBusy: true, playsStep: false });
       bed.work.set("step", { isBusy: true, playsStep: true });
     });
@@ -551,7 +648,7 @@ describe("AgentAccountService", () => {
         accountId: work,
         running: "keep",
       });
-      await take("s");
+      await runs("s");
 
       await bed.accounts.remove({ accountId: work });
 
@@ -568,11 +665,62 @@ describe("AgentAccountService", () => {
       const work = await bed.addAccount(WORK);
       bed.provider.refuseSignOut();
 
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "keep",
+      });
+      await runs("s");
+
       await expect(bed.accounts.remove({ accountId: work })).rejects.toThrow(
         "could not be signed out",
       );
       expect((await overview()).accounts).toHaveLength(2);
       expect(bed.provider.removed).toStrictEqual([]);
+      expect(bed.turnedOff).toStrictEqual([]);
+    });
+
+    it("refuses to remove an account a flow step runs on, and touches nothing", async () => {
+      const work = await bed.addAccount(WORK);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "keep",
+      });
+      await runs("s");
+      await runs("step");
+      bed.work.set("step", { isBusy: true, playsStep: true });
+
+      await expect(
+        bed.accounts.remove({ accountId: work }),
+      ).rejects.toMatchObject({ code: "AGENT_ACCOUNT.PLAYS_FLOW_STEP" });
+
+      expect(bed.turnedOff).toStrictEqual([]);
+      expect(bed.provider.signedOut).toStrictEqual([]);
+      expect((await overview()).accounts).toHaveLength(2);
+    });
+
+    it("takes no account that is being removed", async () => {
+      const work = await bed.addAccount(WORK);
+      await bed.accounts.changeSpaceAccount({
+        spaceId: "personal",
+        accountId: work,
+        running: "keep",
+      });
+      await take("s");
+      const settled: boolean[] = [];
+      const signOut = bed.provider.signOut.bind(bed.provider);
+      vi.spyOn(bed.provider, "signOut").mockImplementationOnce(
+        async (account) => {
+          settled.push(await settles("s", work));
+          return signOut(account);
+        },
+      );
+
+      await bed.accounts.remove({ accountId: work });
+
+      expect(settled).toStrictEqual([false]);
+      expect(bed.turnedOff).toStrictEqual([]);
     });
 
     it("holds a session that waits for an account whose removal fails, and never gives it another one", async () => {

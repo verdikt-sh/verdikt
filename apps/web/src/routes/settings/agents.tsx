@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import {
+  accountSignInsReadQuery,
+  agentAccountsQuery,
+} from "~/lib/agent-accounts-query";
 import {
   agentInstructionQuery,
   sessionAdditionsQuery,
@@ -8,8 +11,9 @@ import {
 import { loadQuery } from "~/lib/load-query";
 
 export const Route = createFileRoute("/settings/agents")({
-  loader: ({ context }) =>
-    Promise.all([
+  loader: ({ context }) => {
+    void context.queryClient.query(accountSignInsReadQuery()).catch(() => null);
+    return Promise.all([
       loadQuery(context.queryClient, agentAccountsQuery()).catch(() => null),
       loadQuery(context.queryClient, {
         ...agentInstructionQuery(),
@@ -19,5 +23,6 @@ export const Route = createFileRoute("/settings/agents")({
         ...sessionAdditionsQuery(),
         staleTime: "static",
       }),
-    ]),
+    ]);
+  },
 });

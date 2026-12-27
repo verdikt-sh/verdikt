@@ -79,6 +79,14 @@ describe("agentAccount over the host router", () => {
     expect(overview.sessions).toEqual([]);
   });
 
+  it("reads the sign-in of the terminal's account only when asked", async () => {
+    const before = await client.agentAccount.overview();
+    const after = await client.agentAccount.overview({ readsSignIns: true });
+
+    expect(before.overview.accounts).toMatchObject([{ state: "unknown" }]);
+    expect(after.overview.accounts[0]?.state).not.toBe("unknown");
+  });
+
   it("streams the overview from the last one the page has", async () => {
     const { next } = await client.agentAccount.overview();
     const stream = await client.agentAccount.watchOverview({ after: next - 1 });

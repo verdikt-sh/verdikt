@@ -20,9 +20,9 @@ import { hostContract } from "@repo/sdk";
 const os = implement(hostContract).$context<HostContext>();
 
 export const agentAccountRouter = {
-  overview: os.agentAccount.overview.handler(async ({ context }) =>
+  overview: os.agentAccount.overview.handler(async ({ context, input }) =>
     toAgentAccountOverviewSnapshot(
-      await context.queryBus.execute(toGetAgentAccountOverviewQuery()),
+      await context.queryBus.execute(toGetAgentAccountOverviewQuery(input)),
     ),
   ),
   watchOverview: os.agentAccount.watchOverview.handler(
