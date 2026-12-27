@@ -110,13 +110,18 @@ function UnreadableSecrets() {
   );
 }
 
-function usePressedAgain(): () => boolean {
+function useSamePress(): { again: () => boolean; forget: () => void } {
   const pressedAt = useRef(Number.NEGATIVE_INFINITY);
-  return () => {
-    const now = performance.now();
-    if (now - pressedAt.current < SAME_PRESS_MS) return true;
-    pressedAt.current = now;
-    return false;
+  return {
+    again: () => {
+      const now = performance.now();
+      if (now - pressedAt.current < SAME_PRESS_MS) return true;
+      pressedAt.current = now;
+      return false;
+    },
+    forget: () => {
+      pressedAt.current = Number.NEGATIVE_INFINITY;
+    },
   };
 }
 
@@ -141,12 +146,13 @@ export function ToolForm({
     : secrets.filter(({ ready }) => !ready);
   const entry = useSecretEntry(missing);
   const [tried, setTried] = useState(false);
-  const pressedAgain = usePressedAgain();
+  const samePress = useSamePress();
   const problemOf = (input: ToolInput): string | null =>
     valueProblem(input, run.typed);
   const isLeftEmpty = (name: string): boolean =>
     run.leftEmpty.includes(name) && (run.typed[name] ?? "") === "";
   const change = (name: string, value: string): void => {
+    samePress.forget();
     run.type({ ...run.typed, [name]: value });
   };
   const ready =
@@ -164,7 +170,7 @@ export function ToolForm({
       focus(wrong.name);
       return;
     }
-    if (pressedAgain()) return;
+    if (samePress.again()) return;
     if (missing.length > 0) {
       const refused = await entry.save();
       if (refused !== null) {
@@ -260,7 +266,7 @@ export function ToolForm({
             size="sm"
             variant="outline"
             onClick={() => {
-              if (!pressedAgain()) run.stop();
+              if (!samePress.again()) run.stop();
             }}
           >
             <UploadingSpinner className="size-3.5" />
