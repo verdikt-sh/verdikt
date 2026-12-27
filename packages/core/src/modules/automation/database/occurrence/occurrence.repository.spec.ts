@@ -57,6 +57,7 @@ function occurrenceOf(
     automation,
     trigger: scheduledFor === null ? "manual" : "schedule",
     scheduledFor,
+    lateReason: null,
     namedAt,
     at: AT,
   });
@@ -104,6 +105,88 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(
         await occurrences.findPage(REPORT.id, { after: null, limit: 10 }),
       ).toHaveLength(3);
+    });
+
+    it("writes the runs due and how far the schedule was read together, or neither", async () => {
+      const later = new Date(AT.getTime() + 60_000);
+      const missedOf = (index: number) =>
+        OccurrenceAggregate.missed({
+          id: idOf(index),
+          taskId: idOf(100 + index),
+          automation: REPORT,
+          from: AT,
+          missed: { count: 3, to: later },
+          lateReason: "closed",
+          at: later,
+        });
+      const automation = AutomationAggregate.create({
+        id: REPORT.id,
+        owner: { orgId: idOf(1), owner: idOf(2) },
+        draft: {
+          name: REPORT.name,
+          flow: { level: "project", name: "report" },
+          repo: { id: idOf(3), name: "platform", remote: null },
+          launchText: null,
+          inputs: { values: {}, secrets: [] },
+          cron: "0 8 * * *",
+        },
+        at: AT,
+      });
+      await automations.save(automation);
+
+      await expect(
+        automations.insertDue(automation, {
+          occurrences: [missedOf(1), occurrenceOf(2, { scheduledFor: AT })],
+          checkedUntil: later,
+        }),
+      ).rejects.toThrow(/UNIQUE/u);
+      expect(await occurrences.findAll()).toEqual([]);
+      expect(await automations.getById(REPORT.id)).toEqual(automation);
+
+      const missed = missedOf(1);
+      expect(
+        await automations.insertDue(automation, {
+          occurrences: [missed],
+          checkedUntil: later,
+        }),
+      ).toBe(true);
+      expect(await occurrences.findAll()).toEqual([missed]);
+      expect(await automations.findEnabled()).toMatchObject([
+        { checkedUntil: later },
+      ]);
+    });
+
+    it("writes no run for an automation turned off or changed since it was read", async () => {
+      const later = new Date(AT.getTime() + 60_000);
+      const read = AutomationAggregate.create({
+        id: REPORT.id,
+        owner: { orgId: idOf(1), owner: idOf(2) },
+        draft: {
+          name: REPORT.name,
+          flow: { level: "project", name: "report" },
+          repo: { id: idOf(3), name: "platform", remote: null },
+          launchText: null,
+          inputs: { values: {}, secrets: [] },
+          cron: "0 8 * * *",
+        },
+        at: AT,
+      });
+      await automations.save(read);
+      const changed = await automations.getById(REPORT.id);
+      changed?.turn(false, later);
+      await automations.save(changed ?? []);
+
+      expect(
+        await automations.insertDue(read, {
+          occurrences: [occurrenceOf(1, { scheduledFor: AT })],
+          checkedUntil: later,
+        }),
+      ).toBe(false);
+      await automations.saveCheckedUntil([read], later);
+
+      expect(await occurrences.findAll()).toEqual([]);
+      expect(await automations.getById(REPORT.id)).toEqual(changed);
+      expect(await automations.findEnabled()).toEqual([]);
     });
 
     it("reads back what held a run and how it ended", async () => {

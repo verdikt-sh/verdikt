@@ -79,6 +79,8 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the automations of a repo could not be checked again",
   "the results of runs could not be written",
   "the runs of automations could not be taken up again",
+  "the schedule of an automation was not followed",
+  "the schedules of automations were not followed",
   "a script could not be started",
   "a script stopped while it started was not killed",
   "a script that could not be prepared was not kept",

@@ -14,6 +14,7 @@ import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.e
 import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import { RepoDisconnectedEvent } from "@repo/core/modules/repo/domain/repo/repo-disconnected.event";
 import { RepoStartBranchChosenEvent } from "@repo/core/modules/repo/domain/repo/repo-start-branch-chosen.event";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 
 type RepoEvent =
   | RepoAddedEvent
@@ -36,6 +37,7 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
     private readonly automations: AutomationRepositoryPort,
     private readonly checks: AutomationCheckService,
     private readonly turns: AutomationTurnService,
+    private readonly repos: RepoService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -50,6 +52,17 @@ export class AutomationRecheckService implements IEventHandler<RepoEvent> {
 
   public async recheckOne(id: string): Promise<void> {
     await this.logged(async () => {
+      await this.recheck([await this.turns.live(id)]);
+    });
+  }
+
+  public async recheckDue(id: string): Promise<void> {
+    await this.logged(async () => {
+      const { repo } = await this.turns.live(id);
+      const found = await this.checks.repoOf(repo.id);
+      if (found !== null) {
+        await this.repos.freshStart(found, null);
+      }
       await this.recheck([await this.turns.live(id)]);
     });
   }

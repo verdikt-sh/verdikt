@@ -38,7 +38,18 @@ export interface ReserveOccurrenceInput {
   automation: { id: string; name: string };
   trigger: OccurrenceTrigger;
   scheduledFor: Date | null;
+  lateReason: LateReason | null;
   namedAt: Date;
+  at: Date;
+}
+
+export interface MissedOccurrenceInput {
+  id: string;
+  taskId: string;
+  automation: { id: string; name: string };
+  from: Date;
+  missed: OccurrenceMissed;
+  lateReason: LateReason | null;
   at: Date;
 }
 
@@ -49,6 +60,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
     automation,
     trigger,
     scheduledFor,
+    lateReason,
     namedAt,
     at,
   }: ReserveOccurrenceInput): OccurrenceAggregate {
@@ -62,7 +74,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
         namedAt,
         state: "starting",
         reason: null,
-        lateReason: null,
+        lateReason,
         missed: null,
         taskId,
         approved: false,
@@ -75,6 +87,22 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
       createdAt: at,
       updatedAt: at,
     });
+  }
+
+  public static missed({
+    from,
+    missed,
+    ...input
+  }: MissedOccurrenceInput): OccurrenceAggregate {
+    const occurrence = OccurrenceAggregate.reserve({
+      ...input,
+      trigger: "schedule",
+      scheduledFor: from,
+      namedAt: missed.to,
+    });
+    occurrence.props.state = "missed";
+    occurrence.props.missed = missed;
+    return occurrence;
   }
 
   public get automationId(): string {

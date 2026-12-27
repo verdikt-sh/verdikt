@@ -295,6 +295,7 @@ async function main({
       .catch((error: unknown) => {
         logger.error("the sync engine could not be woken", { err: error });
       });
+    void context.automations.woke();
   };
   connectPage = (port) => {
     rpc.connect(port, context);

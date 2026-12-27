@@ -1,6 +1,6 @@
 # Automation
 
-The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). Today **Run now** alone starts one: a **Schedule** is kept, checked and previewed, and no clock follows it yet. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and takes up after a stop what was starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start.
+The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** starts one by itself while Verdikt is open, and **Run now** at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start.
 
 ## Language
 
@@ -15,6 +15,22 @@ _Avoid_: recurrence, frequency, timetable
 **Schedule problem**:
 Why a cron expression is no **Schedule**: the reason, with the field and the part of it at fault.
 _Avoid_: cron error, parse error
+
+**Look**:
+One reading of the schedules of every automation that is on, up to one instant.
+_Avoid_: tick, poll, scan
+
+**Due**:
+Said of the latest scheduled time that passed since **Checked until**, the only one that starts a run.
+_Avoid_: triggered, expected
+
+**Catch-up**:
+An occurrence that starts more than a minute after its scheduled time.
+_Avoid_: backfill, retry, late run
+
+**Late reason**:
+Why a scheduled time passed with no start: the computer was asleep, or Verdikt was closed. Absent when the app knows of neither.
+_Avoid_: delay cause
 
 **Occurrence**:
 One scheduled time of an automation, or one **Run now**, and what became of it. The screens call it a run, a word the flow glossary keeps for the **Flow run** an occurrence starts.
@@ -37,7 +53,7 @@ An occurrence that will never start: the previous one was still working, the use
 _Avoid_: ignored, dropped
 
 **Missed**:
-The scheduled times that passed with no start, kept as one occurrence with how many they are and the last of them.
+The scheduled times that passed with no start, kept as one occurrence with how many they are, a thousand at most, and the first and the last of them.
 _Avoid_: lost, overdue
 
 **Paused**:
