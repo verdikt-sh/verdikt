@@ -128,6 +128,7 @@ async function openSession(
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [{ ...TASK, sessions: [{ ...SESSION, ...session }] }],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
   const say = (shown: AgentAccountOverview): void => {

@@ -134,6 +134,7 @@ async function openNewTask(overview: AgentAccountOverview | null) {
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   if (overview !== null) {
     queryClient.setQueryData<AgentAccountOverviewSnapshot>(

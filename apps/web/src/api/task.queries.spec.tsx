@@ -173,7 +173,11 @@ it("shows the worktree of a task that is ready while another still waits for its
     path: "/worktrees/fix",
     failure: null,
   };
-  host.list.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.create
     .mockReturnValueOnce(new Promise(() => undefined))
     .mockResolvedValueOnce({ id: quick, branch: "ada/fix", worktree });
