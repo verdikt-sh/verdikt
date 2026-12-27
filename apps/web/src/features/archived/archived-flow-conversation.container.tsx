@@ -27,7 +27,7 @@ export function ArchivedFlowConversationContainer() {
               title={`/${flowName}`}
               mono
             />
-            <Conversation key={sessionId} sessionId={sessionId} />
+            <Conversation key={sessionId} taskId={id} sessionId={sessionId} />
           </main>
         );
       }}

@@ -16,6 +16,7 @@ import {
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionConversationNotFoundException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -69,6 +70,10 @@ class GatedStore implements ConversationStorePort {
 
   public carry(): Promise<void> {
     return Promise.resolve();
+  }
+
+  public putBackFrom(from: string, place: ConversationPlace) {
+    return this.memory.putBackFrom(from, place);
   }
 
   public held(places: ReadonlyMap<string, ConversationPlace>) {
@@ -404,7 +409,7 @@ describe("SessionConversationService", () => {
       expect(store.putBacks).toEqual([]);
     });
 
-    it("puts a cleared conversation back, and marks it missing when there is no copy until one is put back", async () => {
+    it("puts a cleared conversation back, and marks it missing when a resume finds no copy until one is put back", async () => {
       await boot();
       store.write(PLACE.file, "{}\n");
       await locate();
@@ -412,6 +417,14 @@ describe("SessionConversationService", () => {
       store.remove(PLACE.file);
 
       await expect(conversations.ready(await stored())).resolves.toBe(false);
+      expect(conversations.isMissing(SESSION)).toBe(false);
+      await writer.change(SESSION, (session, at) => {
+        session.start(at);
+        return true;
+      });
+      await expect(
+        conversations.requireReady(await stored()),
+      ).rejects.toBeInstanceOf(SessionConversationNotFoundException);
       expect(conversations.isMissing(SESSION)).toBe(true);
       store.write(PLACE.file, "{}\n");
       conversations.stopped(SESSION);

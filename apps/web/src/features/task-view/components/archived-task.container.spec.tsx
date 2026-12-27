@@ -1,5 +1,10 @@
 import type { StepScriptRuns, StepsOfRunRead, TaskRuns } from "@repo/sdk";
-import type { ArchivedDocuments, ArchivedTaskRead } from "@repo/sdk/archive";
+import type {
+  ArchivedDocuments,
+  ArchivedTaskRead,
+  ServerConversations,
+  ServerConversationState,
+} from "@repo/sdk/archive";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -10,11 +15,15 @@ import {
   WRITE_SESSION_ID,
 } from "~/__tests__/archived-pages";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { NORTHWIND_ID } from "~/__tests__/server-state";
 import { ArchivedTaskContainer } from "~/features/task-view/archived-task.container";
 import { MESSAGES } from "~/lib/messages";
 
 const host = vi.hoisted(() => ({
   task: vi.fn<(input: unknown) => Promise<ArchivedTaskRead>>(),
+  serverConversations:
+    vi.fn<(input: unknown) => Promise<ServerConversations>>(),
+  downloadConversation: vi.fn<(input: unknown) => Promise<never>>(),
   documents: vi.fn<(input: unknown) => Promise<ArchivedDocuments>>(),
   taskRuns: vi.fn<(input: unknown) => Promise<TaskRuns>>(),
   stepsOfRun: vi.fn<(input: unknown) => Promise<StepsOfRunRead>>(),
@@ -28,6 +37,8 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     archive: {
       task: (input) => host.task(input),
+      serverConversations: (input) => host.serverConversations(input),
+      downloadConversation: (input) => host.downloadConversation(input),
       documents: (input) => host.documents(input),
     },
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
@@ -199,6 +210,10 @@ beforeEach(() => {
     now: new Date("2026-11-15T12:00:00.000Z"),
   });
   host.task.mockReset().mockResolvedValue(ARCHIVED_TASK);
+  host.serverConversations
+    .mockReset()
+    .mockReturnValue(new Promise(() => undefined));
+  host.downloadConversation.mockReset();
   host.documents
     .mockReset()
     .mockResolvedValue({ place: "here", documents: [] });
@@ -431,4 +446,105 @@ it("goes to the live task when it was restored since", async () => {
 
   expect(await screen.findByText("Live task")).toBeVisible();
   expect(router.state.location.pathname).toBe(`/tasks/${ARCHIVED_TASK_ID}`);
+});
+
+function goneFromHere(state: ServerConversationState | null): void {
+  host.task.mockResolvedValue({
+    ...ARCHIVED_TASK,
+    orgId: NORTHWIND_ID,
+    sessions: ARCHIVED_TASK.sessions.map((session) => ({
+      ...session,
+      hasConversation: false,
+    })),
+  });
+  if (state !== null) {
+    host.serverConversations.mockResolvedValue({
+      orgId: NORTHWIND_ID,
+      conversations: [{ sessionId: WRITE_SESSION_ID, state }],
+    });
+  }
+}
+
+it("asks no server when every conversation is on this computer", async () => {
+  host.task.mockResolvedValue({ ...ARCHIVED_TASK, orgId: NORTHWIND_ID });
+
+  openTask();
+
+  await screen.findByRole("link", { name: /Write the label/ });
+  expect(host.serverConversations).not.toHaveBeenCalled();
+});
+
+it("shows the sessions before the server answers, closed and with no verdict", async () => {
+  goneFromHere(null);
+
+  openTask();
+
+  expect(await screen.findByText("Write the label")).toBeVisible();
+  expect(
+    screen.queryByRole("link", { name: /Write the label/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/of this task/)).not.toBeInTheDocument();
+});
+
+it("opens a session only the server has like one of this computer, and downloads nothing before the click", async () => {
+  goneFromHere("available");
+
+  openTask();
+
+  expect(
+    await screen.findByRole("link", { name: /Write the label/ }),
+  ).toBeVisible();
+  expect(screen.queryByText(/Northwind/)).not.toBeInTheDocument();
+  expect(host.downloadConversation).not.toHaveBeenCalled();
+});
+
+it("offers to ask again a server out of reach", async () => {
+  goneFromHere("server-away");
+  openTask();
+  expect(
+    await screen.findByText(
+      "Connect to Northwind to open the conversations of this task.",
+    ),
+  ).toBeVisible();
+
+  goneFromHere("available");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  expect(
+    await screen.findByRole("link", { name: /Write the label/ }),
+  ).toBeVisible();
+});
+
+it("does not blame the server when the question itself failed, and offers to ask again", async () => {
+  goneFromHere(null);
+  host.serverConversations.mockRejectedValue(new Error("no answer"));
+
+  openTask();
+
+  expect(
+    await screen.findByText(
+      "Could not check whether Northwind has the conversations of this task.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+it("says once in a run that the organisation no longer has some of its conversations", async () => {
+  goneFromHere("pruned");
+  host.taskRuns.mockResolvedValue(flowRun());
+  host.stepsOfRun.mockResolvedValue({
+    startedAt: "2026-11-12T10:00:00.000Z",
+    source: null,
+    steps: STEPS.filter(({ id }) => id === "write"),
+  });
+
+  openTask();
+
+  expect(
+    await screen.findByText(
+      "Northwind no longer has the conversations of this run.",
+    ),
+  ).toBeVisible();
+  const steps = screen.getByRole("list", { name: "Steps" });
+  expect(within(steps).queryByRole("link")).not.toBeInTheDocument();
 });

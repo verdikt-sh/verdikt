@@ -5,12 +5,18 @@ import {
   toArchivedDocumentRead,
   toArchivedDocuments,
   toArchivedTaskView,
+  toConversationDownload,
   toConversationRead,
+  toConversationsHere,
+  toDownloadConversationCommand,
   toGetArchivedTaskQuery,
   toReadArchivedConversationQuery,
   toListArchivedDocumentsQuery,
+  toListConversationsHereQuery,
+  toListServerConversationsQuery,
   toReadArchivedDocumentBytesQuery,
   toReadArchivedDocumentQuery,
+  toServerConversations,
 } from "@repo/host/rpc/mappers/archive.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -42,5 +48,22 @@ export const archiveRouter = {
     toConversationRead(
       await context.queryBus.execute(toReadArchivedConversationQuery(input)),
     ),
+  ),
+  conversationsHere: os.archive.conversationsHere.handler(async ({ context }) =>
+    toConversationsHere(
+      await context.queryBus.execute(toListConversationsHereQuery()),
+    ),
+  ),
+  serverConversations: os.archive.serverConversations.handler(
+    async ({ context, input }) =>
+      toServerConversations(
+        await context.queryBus.execute(toListServerConversationsQuery(input)),
+      ),
+  ),
+  downloadConversation: os.archive.downloadConversation.handler(
+    async ({ context, input }) =>
+      toConversationDownload(
+        await context.commandBus.execute(toDownloadConversationCommand(input)),
+      ),
   ),
 };

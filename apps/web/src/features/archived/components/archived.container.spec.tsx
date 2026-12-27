@@ -1,4 +1,5 @@
 import type { ArchivedList } from "@repo/sdk";
+import type { ConversationsHere } from "@repo/sdk/archive";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -33,6 +34,7 @@ import { archivedQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   archived: vi.fn<() => Promise<unknown>>(),
+  conversationsHere: vi.fn<() => Promise<ConversationsHere>>(),
   find: vi.fn<() => Promise<unknown>>(),
   restore: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   restoreSession:
@@ -43,6 +45,7 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   return {
     hostConnectionStatus: () => "connected",
+    hostPlatform: "darwin",
     onHostConnectionChange: () => () => undefined,
     orpc: createTanstackQueryUtils({
       task: {
@@ -58,6 +61,7 @@ vi.mock("~/lib/host", async () => {
         restore: (input: { taskId: string; sessionId: string }) =>
           host.restoreSession(input),
       },
+      archive: { conversationsHere: () => host.conversationsHere() },
       claudeCode: { find: () => host.find() },
     } as never),
   };
@@ -106,6 +110,9 @@ beforeEach(() => {
   }
   host.archived.mockReset();
   host.archived.mockResolvedValue(ARCHIVED);
+  host.conversationsHere
+    .mockReset()
+    .mockReturnValue(new Promise(() => undefined));
   host.find.mockReset();
   host.find.mockResolvedValue({
     installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
@@ -429,6 +436,25 @@ describe("ArchivedContainer", () => {
     expect(
       screen.getByRole("button", { name: "Flow conversations" }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("lists the archives before it knows which conversations are here, then says it row by row", async () => {
+    const answer = Promise.withResolvers<ConversationsHere>();
+    host.archived.mockResolvedValue(MIXED);
+    host.conversationsHere.mockReturnValue(answer.promise);
+    renderAt("/archived?show=conversations");
+    const row = await screen.findByRole("button", { name: "Restore" });
+    expect(row).toBeVisible();
+    expect(screen.queryByText("Conversation kept")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not on this Mac")).not.toBeInTheDocument();
+
+    answer.resolve({
+      sessions: [],
+      flowConversations: ["0190a4c0-0000-7000-8000-000000000031"],
+    });
+
+    expect(await screen.findByText("Conversation kept")).toBeVisible();
+    expect(host.conversationsHere).toHaveBeenCalledTimes(1);
   });
 
   it("restores a flow conversation from its row", async () => {

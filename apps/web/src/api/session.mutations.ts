@@ -16,12 +16,12 @@ import {
 } from "@tanstack/react-query";
 
 import { endWaking, startWaking } from "~/hooks/use-session-waking";
+import { invalidateArchived } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
   cancelRestoreReads,
   claudeModelsQuery,
-  invalidateArchived,
   taskListQuery,
 } from "~/lib/host-queries";
 import { optimisticMutation } from "~/lib/optimistic-mutation";

@@ -71,6 +71,7 @@ import {
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
+import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -207,6 +208,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,
+    SessionConversationBringBackService,
     SessionConversationService,
     ConversationQueueService,
     SessionTitleService,

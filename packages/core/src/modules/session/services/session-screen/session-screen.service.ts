@@ -23,14 +23,14 @@ const SESSION_SCREEN_MAX_CHARS = 256 * 1024;
 
 const CONVERSATION_END_BYTES = 1024 * 1024;
 
-export interface DownloadedConversations {
+export interface ReadableDownloads {
   fileOf(sessionId: string): Promise<string | null>;
 }
 
 @Injectable()
 export class SessionScreenService {
   private readonly logger: LoggerPort;
-  private downloads: DownloadedConversations | null = null;
+  private downloads: ReadableDownloads | null = null;
 
   public constructor(
     @Inject(SESSION_SCREEN_REPOSITORY)
@@ -46,7 +46,7 @@ export class SessionScreenService {
     this.logger = logging.child({ context: "session-screen" });
   }
 
-  public showDownloadsOf(downloads: DownloadedConversations): void {
+  public showDownloadsOf(downloads: ReadableDownloads): void {
     this.downloads = downloads;
   }
 

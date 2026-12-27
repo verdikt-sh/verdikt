@@ -179,6 +179,7 @@ describe("SessionService keeping the last screen of a session", () => {
         asked.push(sessionId);
         return Promise.resolve("/downloads/copy.jsonl");
       },
+      bringBack: () => Promise.resolve("gone"),
     });
 
     await expect(sessions.lastScreen(FIRST)).resolves.toContain("⏺ Done.");

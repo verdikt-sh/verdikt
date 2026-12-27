@@ -32,7 +32,11 @@ export function ArchivedTaskSessionContainer() {
               title={stepId ?? session.title}
               mono={stepId !== null}
             />
-            <Conversation key={session.id} sessionId={session.id} />
+            <Conversation
+              key={session.id}
+              taskId={task.id}
+              sessionId={session.id}
+            />
           </main>
         );
       }}

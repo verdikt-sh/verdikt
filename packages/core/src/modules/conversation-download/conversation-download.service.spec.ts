@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
 import type { SessionKey } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { ServerService } from "@repo/core/modules/server/server.service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
 import {
   bootUploads,
   bytesOf,
@@ -22,7 +24,7 @@ import {
   CONVERSATION_READING_FEATURE,
   CONVERSATIONS_FEATURE,
 } from "@repo/server-contract/protocol";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SESSION = firstSessionIdOf(UPLOAD_TASK);
 const OF = { taskId: UPLOAD_TASK, sessionId: SESSION };
@@ -285,6 +287,22 @@ describe("ConversationDownloadService", () => {
     await expect(service().download(OF)).resolves.toBe("not-shared");
   });
 
+  it("tells a task of an organisation this computer is signed out of from a personal one", async () => {
+    await sent(bytesOf(10));
+    vi.spyOn(bed.module.get(ServerService), "membership").mockResolvedValue(
+      null,
+    );
+    await expect(serverSide()).resolves.toEqual({ kind: "not-shared" });
+
+    vi.spyOn(bed.module.get(SyncService), "isAttached").mockResolvedValue(true);
+
+    await expect(serverSide()).resolves.toEqual({ kind: "signed-out" });
+    await expect(service().download(OF)).resolves.toBe("signed-out");
+    await expect(
+      service().bringBack(OF, () => Promise.resolve()),
+    ).resolves.toBe("unreachable");
+  });
+
   it("tells an older server from one out of reach, a downloaded conversation staying readable", async () => {
     await sent(bytesOf(10));
     await service().download(OF);
@@ -297,5 +315,80 @@ describe("ConversationDownloadService", () => {
     await bed.server.check(CONNECTED_ORGANISATION_ID);
     await expect(serverSide()).resolves.toEqual({ kind: "server-away" });
     await expect(content()).resolves.toEqual(bytesOf(10));
+  });
+
+  it("tells a session the server ended from a server out of reach", async () => {
+    await sent(bytesOf(10));
+    vi.spyOn(bed.api.conversationCopies, "list").mockResolvedValue({
+      ok: false,
+      failure: "unauthorized",
+    });
+
+    await expect(serverSide()).resolves.toEqual({ kind: "signed-out" });
+  });
+
+  describe("for a resume", () => {
+    const put: string[] = [];
+
+    beforeEach(() => {
+      put.length = 0;
+    });
+
+    async function putBack(from: string): Promise<void> {
+      put.push(await readFile(from, "utf8"));
+    }
+
+    it("hands over the whole conversation, then keeps no download of it", async () => {
+      await sent(new Uint8Array(Buffer.from(SAID)));
+
+      await expect(service().bringBack(OF, putBack)).resolves.toBe("put-back");
+
+      expect(put).toEqual([SAID]);
+      await expect(service().fileOf(SESSION)).resolves.toBeNull();
+    });
+
+    it("hands over a conversation downloaded before while the server is out of reach", async () => {
+      await sent(new Uint8Array(Buffer.from(SAID)));
+      await service().download(OF);
+      await bed.script({ ...BOTH, answers: "unreachable" });
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
+
+      await expect(service().bringBack(OF, putBack)).resolves.toBe("put-back");
+
+      expect(put).toEqual([SAID]);
+    });
+
+    it("keeps the download when it could not be put back", async () => {
+      await sent(new Uint8Array(Buffer.from(SAID)));
+
+      await expect(
+        service().bringBack(OF, () => Promise.reject(new Error("disk full"))),
+      ).rejects.toThrow("disk full");
+
+      await expect(content()).resolves.not.toBeNull();
+    });
+
+    it("says so when the server is too old to give one", async () => {
+      await sent(bytesOf(10));
+      await bed.script({ features: [CONVERSATIONS_FEATURE] });
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
+
+      await expect(service().bringBack(OF, putBack)).resolves.toBe("outdated");
+    });
+
+    it("tells a server out of reach from one that has no such conversation", async () => {
+      await sent(bytesOf(10));
+      await bed.script({ ...BOTH, answers: "unreachable" });
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
+      await expect(service().bringBack(OF, putBack)).resolves.toBe(
+        "unreachable",
+      );
+
+      await bed.script(BOTH);
+      await bed.server.check(CONNECTED_ORGANISATION_ID);
+      await prune(1);
+      await expect(service().bringBack(OF, putBack)).resolves.toBe("gone");
+      expect(put).toEqual([]);
+    });
   });
 });

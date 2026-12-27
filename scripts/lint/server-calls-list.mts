@@ -21,6 +21,10 @@ export const SERVER_CALLS: ServerCalls = {
     sync: "carries every synced write and brings back those of others",
   },
   waits: {
+    "ArchivedConversationService.download > ConversationDownloadService.download":
+      "a conversation of an archived item this machine no longer holds, brought back when its page is opened (ADR-0289)",
+    "ArchivedConversationService.onServer > ConversationDownloadService.availabilityOf":
+      "which conversations this machine no longer holds the server still has, asked beside an archived page that already shows (ADR-0291)",
     "ArchivedDocumentService.serverList > SyncService.documentsOf":
       "the documents of an archived task this machine kept no copy of, listed from the server the archive sent them to",
     "ArchivedDocumentService.serverBytes > SyncService.readDocument":
@@ -29,6 +33,8 @@ export const SERVER_CALLS: ServerCalls = {
       "a problem report must hide the members' names, so it asks the server for them when this machine holds none",
     "RestoreRunService.putBackDocuments > SyncService.putBackDocuments":
       "a restore puts back the documents only the server still has (ADR-0102), after its command has answered (ADR-0091)",
+    "RestoreRunService.resume > SessionService.bringConversationBack":
+      "a restore resumes a conversation only the server still has (ADR-0292), after its command has answered (ADR-0091)",
     "ServerMemberDocumentSourceService.fetch > ServerService.readDocument":
       "the document of another member, read from the server when this machine holds no copy (ADR-0111)",
   },

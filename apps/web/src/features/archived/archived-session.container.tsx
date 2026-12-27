@@ -28,7 +28,11 @@ function SessionPage({ listed }: { listed: ArchivedSession | null }) {
         }}
         title={session.title}
       />
-      <Conversation key={session.id} sessionId={session.id} />
+      <Conversation
+        key={session.id}
+        taskId={session.taskId}
+        sessionId={session.id}
+      />
     </main>
   );
 }

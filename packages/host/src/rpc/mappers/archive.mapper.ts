@@ -1,12 +1,18 @@
+import { DownloadConversationCommand } from "@repo/core/modules/archive/commands/download-conversation/download-conversation.command";
 import { GetArchivedTaskQuery } from "@repo/core/modules/archive/queries/get-archived-task/get-archived-task.query";
 import type { GetArchivedTaskResponseDto } from "@repo/core/modules/archive/queries/get-archived-task/get-archived-task.response.dto";
 import { ListArchivedDocumentsQuery } from "@repo/core/modules/archive/queries/list-archived-documents/list-archived-documents.query";
 import type { ListArchivedDocumentsResponseDto } from "@repo/core/modules/archive/queries/list-archived-documents/list-archived-documents.response.dto";
+import { ListConversationsHereQuery } from "@repo/core/modules/archive/queries/list-conversations-here/list-conversations-here.query";
+import type { ListConversationsHereResponseDto } from "@repo/core/modules/archive/queries/list-conversations-here/list-conversations-here.response.dto";
+import { ListServerConversationsQuery } from "@repo/core/modules/archive/queries/list-server-conversations/list-server-conversations.query";
+import type { ListServerConversationsResponseDto } from "@repo/core/modules/archive/queries/list-server-conversations/list-server-conversations.response.dto";
 import { ReadArchivedConversationQuery } from "@repo/core/modules/archive/queries/read-archived-conversation/read-archived-conversation.query";
 import type { ReadArchivedConversationResponseDto } from "@repo/core/modules/archive/queries/read-archived-conversation/read-archived-conversation.response.dto";
 import { ReadArchivedDocumentBytesQuery } from "@repo/core/modules/archive/queries/read-archived-document-bytes/read-archived-document-bytes.query";
 import { ReadArchivedDocumentQuery } from "@repo/core/modules/archive/queries/read-archived-document/read-archived-document.query";
 import type { ReadArchivedDocumentResponseDto } from "@repo/core/modules/archive/queries/read-archived-document/read-archived-document.response.dto";
+import type { ConversationDownload as DownloadConversationResponse } from "@repo/core/modules/conversation-download/conversation-download.service";
 import type { UndatedFileContent } from "@repo/core/modules/document/document.service";
 import type { DocumentPathInput } from "@repo/sdk";
 import type {
@@ -15,9 +21,13 @@ import type {
   ArchivedDocuments,
   ArchivedFile,
   ArchivedTaskRead,
+  ConversationDownload,
   ConversationRead,
+  ConversationsHere,
+  DownloadConversationInput,
   ReadArchivedTaskInput,
   ReadConversationInput,
+  ServerConversations,
 } from "@repo/sdk/archive";
 
 export { toDocumentBytes as toArchivedDocumentBytes } from "@repo/host/rpc/mappers/document.mapper";
@@ -142,4 +152,49 @@ export function toConversationRead(
     messages: read.messages.map(({ from, text }) => ({ from, text })),
     whole: read.whole,
   };
+}
+
+export function toListConversationsHereQuery(): ListConversationsHereQuery {
+  return new ListConversationsHereQuery();
+}
+
+export function toConversationsHere({
+  sessions,
+  flowConversations,
+}: ListConversationsHereResponseDto): ConversationsHere {
+  return { sessions, flowConversations };
+}
+
+export function toListServerConversationsQuery(
+  input: ReadArchivedTaskInput,
+): ListServerConversationsQuery {
+  return new ListServerConversationsQuery({ taskId: input.taskId });
+}
+
+export function toServerConversations({
+  orgId,
+  conversations,
+}: ListServerConversationsResponseDto): ServerConversations {
+  return {
+    orgId,
+    conversations: conversations.map(({ sessionId, state }) => ({
+      sessionId,
+      state,
+    })),
+  };
+}
+
+export function toConversationDownload(
+  ended: DownloadConversationResponse,
+): ConversationDownload {
+  return { ended };
+}
+
+export function toDownloadConversationCommand(
+  input: DownloadConversationInput,
+): DownloadConversationCommand {
+  return new DownloadConversationCommand({
+    taskId: input.taskId,
+    sessionId: input.sessionId,
+  });
 }

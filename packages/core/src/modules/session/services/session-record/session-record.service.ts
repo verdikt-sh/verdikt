@@ -47,7 +47,44 @@ export class SessionRecordService {
   ) {}
 
   public async ofTask(taskId: string): Promise<SessionRecordView[]> {
-    const sessions = await this.sessions.findEveryByTasks([taskId]);
+    return this.recordsOf(await this.sessions.findEveryByTasks([taskId]));
+  }
+
+  public async archivedOrOf(
+    taskIds: readonly string[],
+  ): Promise<SessionRecordView[]> {
+    const [archived, ofTasks] = await Promise.all([
+      this.sessions.findArchived(),
+      this.sessions.findEveryByTasks(taskIds),
+    ]);
+    return this.recordsOf([
+      ...new Map(
+        [...archived, ...ofTasks].map((session) => [session.id, session]),
+      ).values(),
+    ]);
+  }
+
+  public async conversationOf(
+    sessionId: string,
+  ): Promise<SessionConversationView | null> {
+    const session = await this.sessions.getById(sessionId);
+    const place = session === null ? null : placeOf(session);
+    return place === null ? null : this.said(sessionId, place);
+  }
+
+  public async conversationIn(
+    sessionId: string,
+    file: string,
+  ): Promise<SessionConversationView | null> {
+    const session = await this.sessions.getById(sessionId);
+    return session === null
+      ? null
+      : this.said(sessionId, { conversationId: session.conversationId, file });
+  }
+
+  private async recordsOf(
+    sessions: readonly SessionAggregate[],
+  ): Promise<SessionRecordView[]> {
     const held = await this.store.held(
       new Map(
         sessions.flatMap((session) => {
@@ -65,18 +102,14 @@ export class SessionRecordService {
     }));
   }
 
-  public async conversationOf(
+  private async said(
     sessionId: string,
+    place: ConversationPlace,
   ): Promise<SessionConversationView | null> {
-    const session = await this.sessions.getById(sessionId);
-    const place = session === null ? null : placeOf(session);
-    const read =
-      place === null
-        ? null
-        : await this.store.lastLines(sessionId, {
-            place,
-            maxBytes: CONVERSATION_READ_BYTES,
-          });
+    const read = await this.store.lastLines(sessionId, {
+      place,
+      maxBytes: CONVERSATION_READ_BYTES,
+    });
     return read === null
       ? null
       : {

@@ -3,11 +3,20 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, SquareTerminal } from "lucide-react";
 
 import { PageSection } from "~/components/app-shell/page";
+import {
+  LostConversations,
+  type TaskConversations,
+} from "~/features/task-view/components/lost-conversations";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
 import { agentLabel } from "~/lib/agent";
 import { archivedTaskSessionLink } from "~/lib/archived-link";
 import { cn } from "~/lib/cn";
+import {
+  type ConversationPlace,
+  lossOf,
+  opensAt,
+} from "~/lib/conversation-place";
 import { formatCount } from "~/lib/format";
 
 const ROW = "flex h-10 items-center gap-2.5 border-b px-3 text-item";
@@ -15,10 +24,13 @@ const ROW = "flex h-10 items-center gap-2.5 border-b px-3 text-item";
 function SessionRow({
   taskId,
   session,
+  place,
 }: {
   taskId: string;
   session: ArchivedTaskSession;
+  place: ConversationPlace;
 }) {
+  const opens = opensAt(place);
   const now = useNow();
   const content = (
     <>
@@ -33,7 +45,7 @@ function SessionRow({
         {formatAge(new Date(session.lastActiveAt), now)}
       </span>
       <span className="flex size-3.5 shrink-0">
-        {session.hasConversation && (
+        {opens && (
           <ChevronRight
             aria-hidden="true"
             className="size-3.5 text-muted-foreground"
@@ -42,7 +54,7 @@ function SessionRow({
       </span>
     </>
   );
-  return session.hasConversation ? (
+  return opens ? (
     <Link
       {...archivedTaskSessionLink(taskId, session.id)}
       className={cn(
@@ -60,11 +72,17 @@ function SessionRow({
 export function ArchivedSessions({
   taskId,
   sessions,
+  conversations,
 }: {
   taskId: string;
   sessions: readonly ArchivedTaskSession[];
+  conversations: TaskConversations;
 }) {
   if (sessions.length === 0) return null;
+  const { places } = conversations;
+  const placeOf = (id: string): ConversationPlace =>
+    places.of.get(id) ?? "not-here";
+  const shown = sessions.map(({ id }) => placeOf(id));
   return (
     <PageSection
       title="Sessions"
@@ -73,6 +91,13 @@ export function ArchivedSessions({
         <span className="text-count-muted">{formatCount(sessions.length)}</span>
       }
     >
+      <LostConversations
+        of="task"
+        losses={shown.map(lossOf)}
+        someOpen={shown.some(opensAt)}
+        conversations={conversations}
+        className="px-3 pb-2"
+      />
       <ul className="border-t">
         {sessions
           .toSorted(
@@ -81,7 +106,11 @@ export function ArchivedSessions({
           )
           .map((session) => (
             <li key={session.id}>
-              <SessionRow taskId={taskId} session={session} />
+              <SessionRow
+                taskId={taskId}
+                session={session}
+                place={placeOf(session.id)}
+              />
             </li>
           ))}
       </ul>

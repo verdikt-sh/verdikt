@@ -2,7 +2,8 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  readdirSync,
+  readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -32,7 +33,12 @@ import {
   scanBothThemes,
 } from "./new-task-screen.js";
 import { writeTaskDocument } from "./reader-screen.js";
-import { connectTo, useRealPostgres, withRealServer } from "./real-server.js";
+import {
+  connectTo,
+  type RealServer,
+  useRealPostgres,
+  withRealServer,
+} from "./real-server.js";
 import {
   commitAll,
   repoWithoutLaunch,
@@ -62,6 +68,8 @@ const PHONE = { width: 360, height: 820 };
 const REPORT = "# Client report\n\nTwelve accounts grew this week.\n";
 const REPLY =
   "Twelve accounts grew. I wrote report.md.\n\n<verdikt-step-done/>";
+const LOST_TITLE = "Write the weekly report";
+const CONTENT_PATH = "/api/v1/conversations/copies/content";
 const KEEPS_A_CONVERSATION = { FAKE_AGENT_CONVERSATION: "keep" };
 const FLOWS = {
   "client-report": `description: Collect, write, then send
@@ -91,6 +99,8 @@ const SCRIPTS = {
 } as const;
 
 type Place = { home: TestHome; root: string };
+
+type LostHere = { server: RealServer; home: string; userData: string };
 
 type Archived = { taskId: string; worktree: string };
 
@@ -194,6 +204,82 @@ function say(file: string, reply: string): void {
       `${JSON.stringify({ type, message: { content: [{ type: "text", text }] } })}\n`,
     );
   }
+}
+
+async function endReply(page: Page): Promise<void> {
+  await expectTerminalText(page, "fake claude");
+  await sessionTerminal(page).locator(".xterm-helper-textarea").focus();
+  await page.keyboard.type(
+    `hook Stop ${JSON.stringify({ last_assistant_message: REPLY })}`,
+  );
+  await page.keyboard.press("Enter");
+}
+
+async function playReport(
+  app: ElectronApplication,
+  page: Page,
+  { place, userData }: { place: Place; userData: string },
+): Promise<{ task: Archived; conversation: string }> {
+  const task = await startFlow(app, page, { place, flow: "client-report" });
+  const { file } = conversationFilesOf({
+    home: place.home.home,
+    worktree: task.worktree,
+    userData,
+    sessionId: "",
+    conversationId: argumentAfter(
+      (await nextClaudeStart(0)).args,
+      "--session-id",
+    ),
+  });
+  await expect.poll(() => existsSync(file)).toBe(true);
+  say(file, REPLY);
+  writeTaskDocument(
+    join(task.worktree, ".verdikt", "tasks", basename(task.worktree)),
+    "report.md",
+    REPORT,
+  );
+  await endReply(page);
+  await expect(
+    page.getByRole("region", { name: "Flow", exact: true }),
+  ).toContainText("Done", { timeout: 60_000 });
+  return { task, conversation: file };
+}
+
+function loseConversation({
+  file,
+  userData,
+}: {
+  file: string;
+  userData: string;
+}): void {
+  for (const folder of ["conversations", "downloaded-conversations"]) {
+    rmSync(join(userData, folder), { recursive: true, force: true });
+  }
+  rmSync(file, { force: true });
+}
+
+async function connectToNorthwind(
+  app: ElectronApplication,
+  server: RealServer,
+): Promise<Page> {
+  await server.createOwner(OWNER);
+  const page = await openApp(app, "light");
+  await openOrganization(app, page);
+  await connectTo(page, server, OWNER);
+  await expect(organizationCard(page)).toBeVisible();
+  await leaveSettings(page);
+  await expect(syncStatus(page)).toHaveText("Synced");
+  return page;
+}
+
+async function expectSent(server: RealServer): Promise<void> {
+  await expect
+    .poll(async () =>
+      (await server.conversationCopies()).map(({ id }) =>
+        server.copyContent(String(id)).toString().includes("Twelve accounts"),
+      ),
+    )
+    .toContain(true);
 }
 
 async function archive(page: Page, worktree: string): Promise<void> {
@@ -308,34 +394,10 @@ test("an archived run opens with its steps, its log, its conversation and its do
     userData,
     async (app) => {
       const page = await app.firstWindow();
-      const task = await startFlow(app, page, { place, flow: "client-report" });
-      const conversationId = argumentAfter(
-        (await nextClaudeStart(0)).args,
-        "--session-id",
-      );
-      const conversation = conversationFilesOf({
-        home: place.home.home,
-        worktree: task.worktree,
+      const { task, conversation } = await playReport(app, page, {
+        place,
         userData,
-        sessionId: "",
-        conversationId,
       });
-      await expect.poll(() => existsSync(conversation.file)).toBe(true);
-      say(conversation.file, REPLY);
-      writeTaskDocument(
-        join(task.worktree, ".verdikt", "tasks", basename(task.worktree)),
-        "report.md",
-        REPORT,
-      );
-      await expectTerminalText(page, "fake claude");
-      await sessionTerminal(page).locator(".xterm-helper-textarea").focus();
-      await page.keyboard.type(
-        `hook Stop ${JSON.stringify({ last_assistant_message: REPLY })}`,
-      );
-      await page.keyboard.press("Enter");
-      await expect(
-        page.getByRole("region", { name: "Flow", exact: true }),
-      ).toContainText("Done", { timeout: 60_000 });
       await archive(page, task.worktree);
       const starts = claudeStarts().length;
 
@@ -385,10 +447,7 @@ test("an archived run opens with its steps, its log, its conversation and its do
       expect(worktreeOnceAdded(place.root, task.taskId)).toBe("");
       expect(claudeStarts()).toHaveLength(starts);
 
-      for (const kept of readdirSync(join(userData, "conversations"))) {
-        rmSync(join(userData, "conversations", kept), { recursive: true });
-      }
-      rmSync(conversation.file, { force: true });
+      loseConversation({ file: conversation, userData });
       await openOnlyArchived(page);
       await expect(archivedTask(page)).toContainText(
         "Some steps of this run can't be opened",
@@ -464,7 +523,34 @@ test("an archived session opens on what was said in it, and stays among the sess
       await expect(sessionRow(page, title)).toHaveCount(0);
 
       await goToArchived(page);
-      await archivedList(page).getByRole("link", { name: title }).click();
+      const row = archivedList(page).getByRole("link", { name: title });
+      const kept = archivedList(page).getByText("Conversation kept");
+      await expect(kept).toBeVisible();
+      await scanBothThemes(page);
+      await shots(app, page, "archived-list-kept");
+      const away = `${file}.away`;
+      renameSync(file, away);
+      renameSync(join(userData, "conversations"), `${userData}-conversations`);
+      await row.click();
+      await expect(
+        page.getByRole("main", { name: "Archived session" }),
+      ).toContainText("Verdikt has no copy of this conversation");
+      await goToArchived(page);
+      await expect(
+        archivedList(page).getByText(
+          process.platform === "darwin"
+            ? "Not on this Mac"
+            : "Not on this computer",
+        ),
+      ).toBeVisible();
+      await expect(kept).toHaveCount(0);
+      await scanBothThemes(page);
+      await shots(app, page, "archived-list-not-here");
+      await narrowShots(page, "archived-list-not-here");
+      renameSync(away, file);
+      renameSync(`${userData}-conversations`, join(userData, "conversations"));
+      await page.reload();
+      await row.click();
       await expect(
         page.getByRole("main", { name: "Archived session" }),
       ).toContainText("Twelve accounts grew.");
@@ -489,17 +575,11 @@ test("an archived session opens on what was said in it, and stays among the sess
 
 test("a document this computer kept no copy of is downloaded from the organisation when it is opened", async () => {
   await withRealServer(async (server) => {
-    await server.createOwner(OWNER);
     const userData = test.info().outputPath("user-data");
     await withApp(
       userData,
       async (app) => {
-        const page = await openApp(app, "light");
-        await openOrganization(app, page);
-        await connectTo(page, server, OWNER);
-        await expect(organizationCard(page)).toBeVisible();
-        await leaveSettings(page);
-        await expect(syncStatus(page)).toHaveText("Synced");
+        const page = await connectToNorthwind(app, server);
         const created = await createTask(app, page, "Write the client report");
         writeTaskDocument(created.taskFolder, "report.md", REPORT);
         await expect
@@ -536,6 +616,212 @@ test("a document this computer kept no copy of is downloaded from the organisati
         ).toContainText("Twelve accounts grew this week.");
       },
       { env: KEEPS_A_CONVERSATION },
+    );
+  });
+});
+
+test("a conversation only the organisation has is asked for when it is opened, not before, and is then read without the network", async () => {
+  await withRealServer(async (server) => {
+    const place = preparePlace();
+    const userData = test.info().outputPath("user-data");
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await connectToNorthwind(app, server);
+        const { task, conversation } = await playReport(app, page, {
+          place,
+          userData,
+        });
+        await expectSent(server);
+        await archive(page, task.worktree);
+        loseConversation({ file: conversation, userData });
+        const write = step(page, "write").getByRole("link");
+        const mark = server.mark();
+
+        await server.stop();
+        await openOnlyArchived(page);
+        await expect(archivedTask(page)).toContainText(
+          "Connect to Northwind to open the conversations of this run.",
+        );
+        await expect(write).toHaveCount(0);
+        await scanBothThemes(page);
+        await shots(app, page, "run-server-away");
+        await narrowShots(page, "run-server-away");
+        await server.restart();
+        await archivedTask(page).getByRole("button", { name: "Retry" }).click();
+
+        await expect(write).toBeVisible();
+        const away = page
+          .getByRole("status")
+          .filter({ hasText: "Can't reach" });
+        const retry = away.getByRole("button", { name: "Retry" });
+        await expect(async () => {
+          if (await retry.isVisible()) await retry.click({ timeout: 1000 });
+          await expect(away).toHaveCount(0, { timeout: 5000 });
+        }).toPass();
+        await write.hover();
+        await scanBothThemes(page);
+        await shots(app, page, "run-on-server");
+        await narrowShots(page, "run-on-server");
+        expect(server.requestsSince(mark, CONTENT_PATH)).toBe(0);
+
+        const release = await server.holdConversationChunks();
+        await write.click();
+        await expect(
+          page.getByText("Downloading from Northwind"),
+        ).toBeVisible();
+        await scanBothThemes(page);
+        await shots(app, page, "conversation-downloading");
+        await narrowShots(page, "conversation-downloading");
+        await release();
+
+        const said = page.getByRole("log", { name: "Conversation" });
+        await expect(said).toContainText("Twelve accounts grew.");
+        await expect(said).not.toContainText("verdikt-step-done");
+        await expect(
+          page.getByText("Read-only. Restore it to continue the conversation."),
+        ).toBeVisible();
+        await scanBothThemes(page);
+        await shots(app, page, "conversation-downloaded");
+        await narrowShots(page, "conversation-downloaded");
+        const downloads = server.requestsSince(mark, CONTENT_PATH);
+        expect(downloads).toBeGreaterThan(0);
+
+        await server.stop();
+        await openOnlyArchived(page);
+        await write.click();
+        await expect(said).toContainText("Twelve accounts grew.");
+        await server.restart();
+        expect(server.requestsSince(mark, CONTENT_PATH)).toBe(downloads);
+
+        loseConversation({ file: conversation, userData });
+        await server.pruneConversations();
+        await openOnlyArchived(page);
+        await expect(archivedTask(page)).toContainText(
+          "Northwind no longer has the conversations of this run.",
+        );
+        await expect(write).toHaveCount(0);
+        await shots(app, page, "run-pruned");
+        await narrowShots(page, "run-pruned");
+      },
+      { home: place.home, env: KEEPS_A_CONVERSATION },
+    );
+  });
+});
+
+async function archiveWithoutItsConversation(
+  app: ElectronApplication,
+  page: Page,
+  { server, home, userData }: LostHere,
+): Promise<{ file: string; conversationId: string }> {
+  const task = await createTask(app, page, LOST_TITLE);
+  await openSessionView(page, task, LOST_TITLE);
+  const conversationId = argumentAfter(
+    (await nextClaudeStart(0)).args,
+    "--session-id",
+  );
+  const { file } = conversationFilesOf({
+    home,
+    worktree: task.worktree,
+    userData,
+    sessionId: task.sessionId,
+    conversationId,
+  });
+  await expect.poll(() => existsSync(file)).toBe(true);
+  say(file, "Twelve accounts grew.");
+  await endReply(page);
+  await expectSent(server);
+  await archive(page, task.worktree);
+  loseConversation({ file, userData });
+  await openOnlyArchived(page);
+  return { file, conversationId };
+}
+
+async function expectResumed(
+  starts: number,
+  { file, conversationId }: { file: string; conversationId: string },
+): Promise<void> {
+  const { args } = await nextClaudeStart(starts);
+  expect(argumentAfter(args, "--resume")).toBe(conversationId);
+  expect(readFileSync(file, "utf8")).toContain("Twelve accounts grew.");
+}
+
+test("a task whose conversation only the organisation has goes on from it once restored", async () => {
+  await withRealServer(async (server) => {
+    const { home } = preparePlace();
+    const userData = test.info().outputPath("user-data");
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await connectToNorthwind(app, server);
+        const lost = await archiveWithoutItsConversation(app, page, {
+          server,
+          home: home.home,
+          userData,
+        });
+        await scanBothThemes(page);
+        await shots(app, page, "sessions-on-server");
+        await narrowShots(page, "sessions-on-server");
+        await archivedTask(page)
+          .getByRole("region", { name: "Sessions" })
+          .getByRole("link", { name: LOST_TITLE })
+          .click();
+        await expect(
+          page.getByRole("log", { name: "Conversation" }),
+        ).toContainText("Twelve accounts grew.");
+        const starts = claudeStarts().length;
+        await page.getByRole("button", { name: "Restore" }).click();
+
+        await expectResumed(starts, lost);
+        await expectTerminalText(page, "fake claude");
+        await shots(app, page, "restored-from-server");
+      },
+      { home, env: KEEPS_A_CONVERSATION },
+    );
+  });
+});
+
+test("a task restored while the server is away says to connect, then goes on from its conversation", async () => {
+  await withRealServer(async (server) => {
+    const { home } = preparePlace();
+    const userData = test.info().outputPath("user-data");
+    await withApp(
+      userData,
+      async (app) => {
+        const page = await connectToNorthwind(app, server);
+        const lost = await archiveWithoutItsConversation(app, page, {
+          server,
+          home: home.home,
+          userData,
+        });
+        const starts = claudeStarts().length;
+        await server.stop();
+        await page.getByRole("button", { name: "Restore" }).click();
+        await sessionRow(page, LOST_TITLE).click({ timeout: 60_000 });
+        const away = page
+          .getByRole("alert")
+          .filter({ hasText: "only its server has it" });
+        await expect(async () => {
+          const resume = page.getByRole("button", { name: "Resume" });
+          if (await resume.isVisible()) await resume.click({ timeout: 1000 });
+          await expect(away).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 60_000 });
+        await scanBothThemes(page);
+        await shots(app, page, "restored-server-away");
+        await narrowShots(page, "restored-server-away");
+        expect(existsSync(lost.file)).toBe(false);
+        expect(claudeStarts()).toHaveLength(starts);
+
+        await server.restart();
+        await expect(async () => {
+          if (await away.isVisible()) {
+            await away.getByRole("button", { name: "Retry" }).click();
+          }
+          await expect(away).toHaveCount(0, { timeout: 5000 });
+        }).toPass({ timeout: 60_000 });
+        await expectResumed(starts, lost);
+      },
+      { home, env: KEEPS_A_CONVERSATION },
     );
   });
 });

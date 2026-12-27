@@ -7,8 +7,13 @@ import type {
   SubFlowRun,
   TaskRunStep,
 } from "@repo/sdk";
-import type { ArchivedTaskSession } from "@repo/sdk/archive";
 
+import {
+  type ConversationLoss,
+  type ConversationPlace,
+  lossOf,
+  opensAt,
+} from "~/lib/conversation-place";
 import { formatCount } from "~/lib/format";
 import { openedRunOf } from "~/lib/opened-run";
 import { sessionsOf } from "~/lib/run-sessions";
@@ -22,7 +27,7 @@ import {
 } from "~/lib/step-runs";
 
 export type KeptOfRun = {
-  sessions: ReadonlySet<string>;
+  sessions: ReadonlyMap<string, ConversationPlace>;
   logs: ReadonlySet<number>;
 };
 
@@ -39,7 +44,7 @@ export type ArchivedStepRow = {
   agent: AgentName | null;
   spentMs: number | null;
   opens: { target: StepTarget; attempt: number | null } | null;
-  lost: boolean;
+  lost: ConversationLoss | null;
 };
 
 type StepShown = { step: StepWithRuns; line: StepLine; kept: KeptOfRun };
@@ -53,23 +58,18 @@ type Played = { startedAt: string; endedAt: string | null };
 const EARLIER = "Earlier session";
 
 export function keptOfRun(
-  sessions: readonly ArchivedTaskSession[],
+  sessions: ReadonlyMap<string, ConversationPlace>,
   scripts: readonly StepScriptRunRow[],
 ): KeptOfRun {
-  return {
-    sessions: new Set(
-      sessions
-        .filter(({ hasConversation }) => hasConversation)
-        .map(({ id }) => id),
-    ),
-    logs: new Set(scripts.map(({ seq }) => seq)),
-  };
+  return { sessions, logs: new Set(scripts.map(({ seq }) => seq)) };
 }
 
-function isKept(target: StepTarget, kept: KeptOfRun): boolean {
+function placeOf(target: StepTarget, kept: KeptOfRun): ConversationPlace {
   return target.kind === "session"
-    ? kept.sessions.has(target.sessionId)
-    : kept.logs.has(target.seq);
+    ? (kept.sessions.get(target.sessionId) ?? "not-here")
+    : kept.logs.has(target.seq)
+      ? "here"
+      : "not-here";
 }
 
 export function spentMs(played: readonly Played[]): number | null {
@@ -116,10 +116,12 @@ function opensOf(
   { target, attempt }: { target: StepTarget | null; attempt: number | null },
   { kept, writesLog }: { kept: KeptOfRun; writesLog: boolean },
 ): Pick<ArchivedStepRow, "opens" | "lost"> {
-  if (target === null) return { opens: null, lost: false };
-  return isKept(target, kept)
-    ? { opens: { target, attempt }, lost: false }
-    : { opens: null, lost: target.kind === "session" || writesLog };
+  if (target === null) return { opens: null, lost: null };
+  const place = placeOf(target, kept);
+  return {
+    opens: opensAt(place) ? { target, attempt } : null,
+    lost: target.kind === "session" || writesLog ? lossOf(place) : null,
+  };
 }
 
 function sessionRow(

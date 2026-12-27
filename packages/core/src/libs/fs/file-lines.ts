@@ -89,6 +89,25 @@ export async function fileLinesFrom(
   }
 }
 
+export async function wholeLinesEnd(path: string): Promise<number> {
+  const handle = await open(path, "r");
+  try {
+    const { size } = await handle.stat();
+    const chunk = Buffer.alloc(CHUNK_BYTES);
+    for (let end = size; end > 0; end -= CHUNK_BYTES) {
+      const from = Math.max(0, end - CHUNK_BYTES);
+      const { bytesRead } = await handle.read(chunk, 0, end - from, from);
+      const breakAt = chunk.subarray(0, bytesRead).lastIndexOf(LINE_BREAK);
+      if (breakAt !== -1) {
+        return from + breakAt + 1;
+      }
+    }
+    return 0;
+  } finally {
+    await handle.close();
+  }
+}
+
 export function lastBufferLines(
   bytes: Buffer,
   { maxBytes }: LastLines,

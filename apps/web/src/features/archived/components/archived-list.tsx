@@ -35,9 +35,12 @@ function rowKey(row: ListRow): string {
   }
 }
 
-function renderRow(row: ListRow, restore: RowRestore): React.ReactNode {
+function renderRow(
+  row: ListRow,
+  { here, restore }: { here: ReadonlySet<string> | null; restore: RowRestore },
+): React.ReactNode {
   if (row.kind !== "label") {
-    return <ArchivedRow row={row} restore={restore} />;
+    return <ArchivedRow row={row} here={here} restore={restore} />;
   }
   const section = SECTIONS[row.section];
   return (
@@ -62,11 +65,13 @@ function renderRow(row: ListRow, restore: RowRestore): React.ReactNode {
 
 export function ArchivedList({
   rows,
+  here,
   restore,
   openAt,
   onScrolled,
 }: {
   rows: readonly ListRow[];
+  here: ReadonlySet<string> | null;
   restore: RowRestore;
   openAt: number;
   onScrolled: (offset: number) => void;
@@ -78,7 +83,7 @@ export function ArchivedList({
       rowHeight={archivedRowHeight}
       keepMounted={NOTHING_KEPT}
       keepVisible={null}
-      renderRow={(row) => renderRow(row, restore)}
+      renderRow={(row) => renderRow(row, { here, restore })}
       openAt={openAt}
       onScroll={(event) => {
         onScrolled(event.currentTarget.scrollTop);

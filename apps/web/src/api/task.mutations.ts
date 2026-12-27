@@ -19,11 +19,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { invalidateArchived } from "~/lib/archived-queries";
 import { orpc } from "~/lib/host";
 import {
   archivedQuery,
   cancelRestoreReads,
-  invalidateArchived,
   invalidatePresence,
   restoreRunQuery,
   taskListQuery,

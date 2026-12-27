@@ -8,13 +8,37 @@ export type ArchiveCode =
   | "ARCHIVED.RUNS_NOT_LOADED"
   | "ARCHIVED.DOCUMENTS_NOT_LOADED"
   | "ARCHIVED.DOCUMENTS_UNREACHABLE"
-  | "ARCHIVED.DOCUMENT_UNREACHABLE"
+  | "ARCHIVED.UNREACHABLE"
   | "ARCHIVED.DOWNLOADING"
   | "ARCHIVED.CONVERSATION_NOT_LOADED"
+  | "ARCHIVED.CONVERSATION_KEPT"
+  | "ARCHIVED.CONVERSATION_ELSEWHERE"
   | "ARCHIVED.CONVERSATION_NOT_HERE"
   | "ARCHIVED.CONVERSATION_EMPTY"
   | "ARCHIVED.CONVERSATION_CUT"
   | "ARCHIVED.CONVERSATION_READ_ONLY"
+  | "ARCHIVED.CONVERSATION_SIGNED_OUT"
+  | "ARCHIVED.CONVERSATION_APP_OUTDATED"
+  | "ARCHIVED.CONVERSATION_SERVER_OUTDATED"
+  | "ARCHIVED.CONVERSATION_PRUNED"
+  | "ARCHIVED.CONVERSATION_NOT_KEPT"
+  | "ARCHIVED.CONVERSATION_TOO_LARGE"
+  | "ARCHIVED.CONVERSATION_CORRUPTED"
+  | "ARCHIVED.CONVERSATION_NOT_DOWNLOADED"
+  | "ARCHIVED.CONVERSATION_UNCHECKED"
+  | "ARCHIVED.SESSIONS_PARTLY_HERE"
+  | "ARCHIVED.CONVERSATIONS_UNCHECKED"
+  | "ARCHIVED.ALL_OF_RUN"
+  | "ARCHIVED.SOME_OF_RUN"
+  | "ARCHIVED.ALL_OF_TASK"
+  | "ARCHIVED.SOME_OF_TASK"
+  | "ARCHIVED.CONVERSATIONS_UNREACHABLE"
+  | "ARCHIVED.CONVERSATIONS_SIGNED_OUT"
+  | "ARCHIVED.CONVERSATIONS_APP_OUTDATED"
+  | "ARCHIVED.CONVERSATIONS_SERVER_OUTDATED"
+  | "ARCHIVED.CONVERSATIONS_PRUNED"
+  | "ARCHIVED.CONVERSATIONS_NOT_KEPT"
+  | "ARCHIVED.CONVERSATIONS_TOO_LARGE"
   | "ARCHIVED.STEP_NOT_HERE"
   | "TASK.ARCHIVED"
   | "TASK.CHECKOUT_ARCHIVED"
@@ -75,13 +99,13 @@ export const ARCHIVE_MESSAGES = {
   "ARCHIVED.DOCUMENTS_UNREACHABLE": {
     text: "Connect to {organisation} to open its documents.",
   },
-  "ARCHIVED.DOCUMENT_UNREACHABLE": {
-    text: "Connect to {organisation} to open it",
-  },
+  "ARCHIVED.UNREACHABLE": { text: "Connect to {organisation} to open it" },
   "ARCHIVED.DOWNLOADING": { text: "Downloading from {organisation}" },
   "ARCHIVED.CONVERSATION_NOT_LOADED": {
     text: "This conversation could not be loaded.",
   },
+  "ARCHIVED.CONVERSATION_KEPT": { text: "Conversation kept" },
+  "ARCHIVED.CONVERSATION_ELSEWHERE": { text: "Not on {device}" },
   "ARCHIVED.CONVERSATION_NOT_HERE": {
     text: "Verdikt has no copy of this conversation on {device}.",
   },
@@ -93,6 +117,62 @@ export const ARCHIVE_MESSAGES = {
   },
   "ARCHIVED.CONVERSATION_READ_ONLY": {
     text: "Read-only. Restore it to continue the conversation.",
+  },
+  "ARCHIVED.CONVERSATION_SIGNED_OUT": {
+    text: "Sign in to {organisation} again to open it",
+  },
+  "ARCHIVED.CONVERSATION_APP_OUTDATED": { text: "Update Verdikt to open it" },
+  "ARCHIVED.CONVERSATION_SERVER_OUTDATED": {
+    text: "The server of {organisation} must be updated before you can open it",
+  },
+  "ARCHIVED.CONVERSATION_PRUNED": {
+    text: "{organisation} no longer has this conversation.",
+  },
+  "ARCHIVED.CONVERSATION_NOT_KEPT": {
+    text: "Neither {device} nor {organisation} has a copy of this conversation.",
+  },
+  "ARCHIVED.CONVERSATION_TOO_LARGE": {
+    text: "This conversation is too large to download.",
+  },
+  "ARCHIVED.CONVERSATION_CORRUPTED": {
+    text: "This conversation did not arrive whole from {organisation}.",
+  },
+  "ARCHIVED.CONVERSATION_NOT_DOWNLOADED": {
+    text: "This conversation could not be downloaded.",
+  },
+  "ARCHIVED.CONVERSATION_UNCHECKED": {
+    text: "Could not check whether {organisation} has this conversation.",
+  },
+  "ARCHIVED.CONVERSATIONS_UNCHECKED": {
+    text: "Could not check whether {organisation} has {conversations}.",
+  },
+  "ARCHIVED.ALL_OF_RUN": { text: "the conversations of this run" },
+  "ARCHIVED.SOME_OF_RUN": { text: "some conversations of this run" },
+  "ARCHIVED.ALL_OF_TASK": { text: "the conversations of this task" },
+  "ARCHIVED.SOME_OF_TASK": { text: "some conversations of this task" },
+  "ARCHIVED.SESSIONS_PARTLY_HERE": {
+    text: "Some sessions of this task can't be opened on {device}.",
+  },
+  "ARCHIVED.CONVERSATIONS_UNREACHABLE": {
+    text: "Connect to {organisation} to open {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_SIGNED_OUT": {
+    text: "Sign in to {organisation} again to open {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_APP_OUTDATED": {
+    text: "Update Verdikt to open {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_SERVER_OUTDATED": {
+    text: "The server of {organisation} must be updated before you can open {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_PRUNED": {
+    text: "{organisation} no longer has {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_NOT_KEPT": {
+    text: "{organisation} has no copy of {conversations}.",
+  },
+  "ARCHIVED.CONVERSATIONS_TOO_LARGE": {
+    text: "{organisation} has {conversations}, too large to download.",
   },
   "ARCHIVED.STEP_NOT_HERE": {
     text: "Verdikt kept nothing of this step on {device}.",

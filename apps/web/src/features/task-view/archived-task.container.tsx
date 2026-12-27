@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { Archive } from "lucide-react";
 import { useState } from "react";
 
+import { useConversationPlaces } from "~/api/archive.queries";
 import { useRunsOfTask } from "~/api/flow.queries";
 import { ArchivedHeader } from "~/components/app-shell/archived-header";
 import {
@@ -15,6 +16,7 @@ import { ArchivedDocuments } from "~/features/task-view/components/archived-docu
 import { ArchivedSessions } from "~/features/task-view/components/archived-sessions";
 import { ArchivedRun } from "~/features/task-view/components/run-of-archived-task";
 import { TaskMeta } from "~/features/task-view/components/task-meta";
+import { useOrganisationName } from "~/hooks/use-organisation-name";
 import { formatCount } from "~/lib/format";
 import { messageText } from "~/lib/message-text";
 import { type MessageCode, MESSAGES } from "~/lib/messages";
@@ -29,13 +31,21 @@ const FILES: Record<ArchivedTaskView["files"], MessageCode> = {
 
 function RunsAndSessions({ task }: { task: ArchivedTaskView }) {
   const { runs, failed } = useRunsOfTask(task.id);
+  const conversations = {
+    places: useConversationPlaces(task),
+    organisation: useOrganisationName(task.orgId),
+  };
   if (runs === null) {
     return failed ? (
       <>
         <p className="text-row-muted">
           {MESSAGES["ARCHIVED.RUNS_NOT_LOADED"].text}
         </p>
-        <ArchivedSessions taskId={task.id} sessions={task.sessions} />
+        <ArchivedSessions
+          taskId={task.id}
+          sessions={task.sessions}
+          conversations={conversations}
+        />
       </>
     ) : (
       <LoadingIndicator />
@@ -57,7 +67,7 @@ function RunsAndSessions({ task }: { task: ArchivedTaskView }) {
                 key={run.runId}
                 taskId={task.id}
                 run={run}
-                sessions={task.sessions}
+                conversations={conversations}
                 openAtFirst={index === 0}
               />
             ))}
@@ -67,6 +77,7 @@ function RunsAndSessions({ task }: { task: ArchivedTaskView }) {
       <ArchivedSessions
         taskId={task.id}
         sessions={standaloneSessions(task.sessions, runs)}
+        conversations={conversations}
       />
     </>
   );

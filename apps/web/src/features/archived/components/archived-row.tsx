@@ -15,7 +15,9 @@ import {
 } from "~/lib/archived-link";
 import { cn } from "~/lib/cn";
 import type { Span } from "~/lib/match";
+import { messageText } from "~/lib/message-text";
 import { formatCount } from "~/lib/number-format";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
 type ItemRow = Exclude<ListRow, { kind: "label" }>;
 
@@ -38,9 +40,19 @@ function counted(count: number, noun: string): string {
   return `${formatCount(count)} ${word}`;
 }
 
-function contentsOf(row: ItemRow): string {
+function contentsOf(
+  row: ItemRow,
+  here: ReadonlySet<string> | null,
+): string | null {
   if (row.kind !== "task") {
-    return "Conversation kept";
+    return here === null
+      ? null
+      : messageText(
+          here.has(idOf(row))
+            ? "ARCHIVED.CONVERSATION_KEPT"
+            : "ARCHIVED.CONVERSATION_ELSEWHERE",
+          { device: THIS_DEVICE.device },
+        );
   }
   const sessions = counted(row.task.sessionCount, "session");
   return row.task.documentCount === null
@@ -139,9 +151,11 @@ function linkOf(row: ItemRow) {
 
 export function ArchivedRow({
   row,
+  here,
   restore,
 }: {
   row: ItemRow;
+  here: ReadonlySet<string> | null;
   restore: RowRestore;
 }) {
   const now = useNow();
@@ -161,7 +175,7 @@ export function ArchivedRow({
           <span className="truncate">{place}</span>
         </span>
         <span className="hidden truncate text-note-muted @2xl:block">
-          {contentsOf(row)}
+          {contentsOf(row, here)}
         </span>
         <span
           title="Archived"

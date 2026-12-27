@@ -58,13 +58,6 @@ export function archivedQuery() {
   });
 }
 
-export async function invalidateArchived(
-  queryClient: QueryClient,
-): Promise<void> {
-  queryClient.removeQueries({ queryKey: orpc.archive.key(), type: "inactive" });
-  await queryClient.invalidateQueries({ queryKey: archivedQuery().queryKey });
-}
-
 export async function cancelRestoreReads(
   queryClient: QueryClient,
 ): Promise<void> {

@@ -1,9 +1,11 @@
 export type NoServerCopy =
+  | "app-outdated"
   | "not-kept"
   | "not-shared"
   | "pruned"
   | "server-away"
   | "server-outdated"
+  | "signed-out"
   | "too-large";
 
 export type ConversationAvailability =

@@ -13,6 +13,7 @@ import {
   ArchivedRow,
   type RowRestore,
 } from "~/features/archived/components/archived-row";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
 const NOW = new Date("2026-11-15T12:00:00.000Z");
 
@@ -42,6 +43,8 @@ const RESTORE: RowRestore = {
   onRestore: () => undefined,
 };
 
+const HERE = new Set([SESSION.id]);
+
 const NO_CLAUDE = "Needs Claude Code, which is not installed on this device.";
 
 function show(row: React.ReactElement) {
@@ -66,6 +69,7 @@ describe("ArchivedRow", () => {
   it("shows a task's name, repo, sessions, documents and age", () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
@@ -81,6 +85,7 @@ describe("ArchivedRow", () => {
   it("puts one session and one document in the singular", () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{
           kind: "task",
@@ -99,6 +104,7 @@ describe("ArchivedRow", () => {
   it("leaves the documents out while their count is unknown", () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{
           kind: "task",
@@ -117,6 +123,7 @@ describe("ArchivedRow", () => {
   it("highlights the matched part of a task's name", () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{
           kind: "task",
@@ -133,6 +140,7 @@ describe("ArchivedRow", () => {
   it("shows a session in its task, with its conversation kept", () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{
           kind: "session",
@@ -151,9 +159,35 @@ describe("ArchivedRow", () => {
     expect(screen.getByTitle("Archived")).toHaveTextContent("1mo");
   });
 
+  it.each([
+    { kept: "a conversation this computer lost", here: new Set<string>() },
+    { kept: "a conversation it did not check yet", here: null },
+  ])("does not call $kept kept, and still opens it", ({ here }) => {
+    show(
+      <ArchivedRow
+        here={here}
+        restore={RESTORE}
+        row={{
+          kind: "session",
+          session: SESSION,
+          nameMarks: [],
+          contextMarks: [],
+        }}
+      />,
+    );
+
+    const row = screen.getByRole("listitem");
+    expect(row).not.toHaveTextContent("Conversation kept");
+    expect(row.textContent.includes(`Not on ${THIS_DEVICE.device}`)).toBe(
+      here !== null,
+    );
+    expect(screen.getByRole("link")).toBeVisible();
+  });
+
   it("says a task of the checkout goes back to it, with nothing said of a worktree", async () => {
     show(
       <ArchivedRow
+        here={HERE}
         restore={RESTORE}
         row={{
           kind: "task",
@@ -177,6 +211,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
+        here={HERE}
         restore={{ blockReason: null, underWay: [], onRestore }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
@@ -203,6 +238,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
+        here={HERE}
         restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
@@ -231,6 +267,7 @@ describe("ArchivedRow", () => {
     } as const;
     show(
       <ArchivedRow
+        here={HERE}
         restore={{ blockReason: null, underWay: [], onRestore }}
         row={row}
       />,
@@ -252,6 +289,7 @@ describe("ArchivedRow", () => {
     const onRestore = vi.fn<RowRestore["onRestore"]>();
     show(
       <ArchivedRow
+        here={HERE}
         restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
         row={{
           kind: "session",

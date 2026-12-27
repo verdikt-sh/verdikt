@@ -46,6 +46,7 @@ function show(restore: RowRestore) {
     >
       <TooltipProvider>
         <ArchivedList
+          here={null}
           rows={archivedRows(ARCHIVED, { query: "", show: "all" })}
           restore={restore}
           openAt={0}
