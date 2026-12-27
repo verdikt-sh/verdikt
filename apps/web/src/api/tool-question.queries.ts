@@ -98,3 +98,20 @@ export function useTaskToolCalls(taskId: string): readonly ToolCall[] | null {
       ?.calls ?? null
   );
 }
+
+export function useKeptToolSteps({
+  taskId,
+  runId,
+}: {
+  taskId: string;
+  runId: string;
+}): { seqs: readonly number[]; loading: boolean; failed: boolean } {
+  const { data, isPending, isError } = useQuery(taskToolCallsQuery(taskId));
+  return {
+    seqs: (data?.calls ?? []).flatMap(({ caller }) =>
+      caller.kind === "flow" && caller.runId === runId ? [caller.stepSeq] : [],
+    ),
+    loading: isPending,
+    failed: isError,
+  };
+}

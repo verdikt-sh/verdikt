@@ -15,6 +15,7 @@ import type {
   UnreadComments,
   WorktreePresence,
 } from "@repo/sdk";
+import type { ArchivedTaskRead } from "@repo/sdk/archive";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import type { LeftConflictRead } from "@repo/sdk/variant";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ import {
   vi,
 } from "vitest";
 
+import { ARCHIVED_TASK } from "~/__tests__/archived-pages";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -62,6 +64,7 @@ import {
 
 const host = vi.hoisted(() => ({
   list: vi.fn<() => Promise<TaskList>>(),
+  archivedTask: vi.fn<(input: unknown) => Promise<ArchivedTaskRead>>(),
   rename: vi.fn<(input: unknown) => Promise<null>>(),
   turn: vi.fn<(input: unknown) => Promise<null>>(),
   retryWorktree: vi.fn<(input: unknown) => Promise<null>>(),
@@ -86,6 +89,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost(
     {
       preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
+      archive: { task: (input) => host.archivedTask(input) },
       task: {
         list: () => host.list(),
         rename: (input) => host.rename(input),
@@ -240,6 +244,7 @@ afterAll(() => {
 beforeEach(() => {
   localStorage.clear();
   host.openTask.mockReset();
+  host.archivedTask.mockReset().mockResolvedValue(null);
   host.list.mockReset();
   host.list.mockReturnValue(new Promise(() => undefined));
   host.rename.mockReset();
@@ -328,6 +333,11 @@ function openView(
           getParentRoute: () => app,
           path: "/tasks/$taskId/work",
           component: () => <p>Work route</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/archived/tasks/$archivedTaskId",
+          component: () => <p>Archived task route</p>,
         }),
       ]),
     ]),
@@ -711,6 +721,22 @@ it("shows the page is not found for a task it does not know", async () => {
   );
 
   expect(await screen.findByText("Page not found")).toBeInTheDocument();
+});
+
+it("opens a task that was archived where it is now", async () => {
+  host.archivedTask.mockResolvedValue({
+    ...ARCHIVED_TASK,
+    id: "0190a4c0-0000-7000-8000-0000000000ff",
+  });
+  openView(
+    { tasks: [task(READY)], flowConversations: [], toolConversations: [] },
+    { path: "/tasks/0190a4c0-0000-7000-8000-0000000000ff" },
+  );
+
+  expect(await screen.findByText("Archived task route")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe(
+    "/archived/tasks/0190a4c0-0000-7000-8000-0000000000ff",
+  );
 });
 
 it("waits for the tasks, then says when they could not be loaded", async () => {

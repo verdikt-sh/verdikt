@@ -7,6 +7,7 @@ import {
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
+import { AutomationSavedEvent } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -62,7 +63,8 @@ type SyncTrigger =
   | TaskSavedEvent
   | CommentThreadSavedEvent
   | DocumentSavedEvent
-  | TaskActivitySavedEvent;
+  | TaskActivitySavedEvent
+  | AutomationSavedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -71,6 +73,7 @@ type SyncTrigger =
   CommentThreadSavedEvent,
   DocumentSavedEvent,
   TaskActivitySavedEvent,
+  AutomationSavedEvent,
 )
 @Injectable()
 export class SyncEngineService

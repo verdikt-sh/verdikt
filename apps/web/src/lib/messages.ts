@@ -7,6 +7,10 @@ import {
   type AgentAccountCode,
 } from "~/lib/agent-account-messages";
 import {
+  AUTOMATION_MESSAGES,
+  type AutomationCode,
+} from "~/lib/automation-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -35,7 +39,11 @@ import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
 } from "~/lib/step-test-messages";
-import { TOOL_MESSAGES, type ToolCode } from "~/lib/tool-messages";
+import {
+  TOOL_EXCEPTION_MESSAGES,
+  TOOL_MESSAGES,
+  type ToolCode,
+} from "~/lib/tool-messages";
 
 export type { Message };
 
@@ -123,6 +131,7 @@ const DIAGNOSTICS_MESSAGES = {
 export type MessageCode =
   | ExceptionCode
   | AgentAccountCode
+  | AutomationCode
   | OtherMemberCode
   | PageCode
   | PickedUpCode
@@ -302,7 +311,6 @@ const EXCEPTION_MESSAGES = {
     text: "Only its author can change this comment.",
   },
   "COMMENT.ID_TAKEN": { text: "This comment could not be saved." },
-  "TOOL.CALL_NOT_FOUND": { text: "This run of the tool is no longer kept." },
   "EXPORT.FAILED": { text: "Couldn't export a copy of your work" },
   "EXPORT.NOT_FOUND": { text: "That export is no longer in Downloads" },
   "TEAM.DOCUMENT_UNAVAILABLE": {
@@ -321,6 +329,11 @@ const EXCEPTION_MESSAGES = {
   "TASK.PICKED_UP_WORKTREE_NOT_READY": {
     text: "The worktree of this task is not ready.",
     detail: "Start the session again once it is.",
+  },
+  "AUTOMATION.NOT_FOUND": { text: "This automation is no longer there." },
+  "AUTOMATION.REPO_NOT_CONNECTED": {
+    text: "{name} was not turned on",
+    detail: "Add its repository first.",
   },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {
@@ -425,19 +438,13 @@ const EXCEPTION_MESSAGES = {
     text: "The GitHub CLI is not signed in",
     detail: "Run gh auth login in a terminal, or finish in the browser.",
   },
-  "TOOL.NOT_FOUND": TOOL_MESSAGES["TOOL.NOT_FOUND"],
-  "TOOL.NAME_REFUSED": TOOL_MESSAGES["TOOL.NAME_REFUSED"],
-  "TOOL.NAME_TAKEN": TOOL_MESSAGES["TOOL.NAME_TAKEN"],
-  "TOOL.NOT_CREATED": TOOL_MESSAGES["TOOL.NOT_CREATED"],
-  "TOOL.FOLDER_OUTSIDE": TOOL_MESSAGES["TOOL.FOLDER_OUTSIDE"],
-  "TOOL.FILE_NOT_OPENED": TOOL_MESSAGES["TOOL.FILE_NOT_OPENED"],
-  "TOOL.IN_LINKED_FOLDER": TOOL_MESSAGES["TOOL.IN_LINKED_FOLDER"],
-  "TOOL.NOT_DELETED": TOOL_MESSAGES["TOOL.NOT_DELETED"],
+  ...TOOL_EXCEPTION_MESSAGES,
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...AGENT_ACCOUNT_MESSAGES,
+  ...AUTOMATION_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_FORM_MESSAGES,

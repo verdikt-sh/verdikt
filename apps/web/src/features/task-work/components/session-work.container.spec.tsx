@@ -884,6 +884,30 @@ it("asks to resume from Retry on Conversation not found, and keeps the notice wh
   expect(screen.queryByText("The session terminal")).not.toBeInTheDocument();
 });
 
+it("says to connect when only the organisation's server has the conversation, and tries again from Retry", async () => {
+  host.turnSession.mockRejectedValueOnce(
+    new ORPCError("SESSION.CONVERSATION_UNREACHABLE", {
+      message: "SESSION.CONVERSATION_UNREACHABLE",
+    }),
+  );
+  openSession({
+    tasks: [task({ sessions: [session("off")] })],
+    flowConversations: [],
+    toolConversations: [],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  const notice = await screen.findByRole("alert");
+  expect(notice).toHaveTextContent(
+    "Connect to your organisation to continue this conversation: only its server has it.",
+  );
+
+  fireEvent.click(within(notice).getByRole("button", { name: "Retry" }));
+
+  await vi.waitFor(() => {
+    expect(host.turnSession).toHaveBeenCalledTimes(2);
+  });
+});
+
 it("keeps the terminal of a session whose conversation went missing once it is on again", async () => {
   openSession({
     tasks: [

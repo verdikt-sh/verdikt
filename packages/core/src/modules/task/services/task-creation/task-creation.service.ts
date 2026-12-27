@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { titleOf } from "@repo/core/libs/text/title";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type FlowLaunch,
@@ -48,12 +49,14 @@ import {
 } from "@repo/core/modules/worktree/worktree.service";
 
 export interface CreateTaskOptions {
+  title?: string;
   lockedCopies?: LockedCopiesProvider;
 }
 
 interface TaskCreation {
   props: CreateTaskProps;
-  options: CreateTaskOptions;
+  options: Omit<CreateTaskOptions, "title">;
+  givenTitle: string | null;
   repo: RepoView;
   launch: FlowLaunch | null;
 }
@@ -116,7 +119,7 @@ export class TaskCreationService {
 
   public async create(
     props: CreateTaskProps,
-    options: CreateTaskOptions,
+    { title, ...options }: CreateTaskOptions,
   ): Promise<CreateTaskResponseDto> {
     const repo = await this.repos.get(props.repoId);
     const { startRef } = props;
@@ -132,8 +135,9 @@ export class TaskCreationService {
       startRef,
       taskId: null,
     });
-    const creation = { props, options, repo, launch };
-    return (launch?.taskTitle ?? null) === null
+    const givenTitle = titleOf(title ?? "") || null;
+    const creation = { props, options, givenTitle, repo, launch };
+    return givenTitle !== null || (launch?.taskTitle ?? null) === null
       ? this.createdFrom(creation, () => undefined)
       : this.inTurn((saved) => this.createdFrom(creation, saved));
   }
@@ -149,7 +153,7 @@ export class TaskCreationService {
   }
 
   private async createdFrom(
-    { props, options, repo, launch }: TaskCreation,
+    { props, options, givenTitle, repo, launch }: TaskCreation,
     saved: () => void,
   ): Promise<CreateTaskResponseDto> {
     const { startRef } = props;
@@ -159,8 +163,8 @@ export class TaskCreationService {
       this.started({
         ...props,
         repo,
-        title: flowTitle ?? prompt,
-        numbered: flowTitle !== null,
+        title: givenTitle ?? flowTitle ?? prompt,
+        numbered: givenTitle === null && flowTitle !== null,
       }),
       launch === null || launch.onCheckout
         ? null
@@ -174,7 +178,12 @@ export class TaskCreationService {
         broughtBack: [],
       });
     }
-    const newSession = { ...props.session, taskId: task.id, prompt };
+    const newSession = {
+      ...props.session,
+      taskId: task.id,
+      prompt,
+      taskTitled: givenTitle !== null,
+    };
     const { session, flowStep } =
       launch === null
         ? { session: await this.sessions.create(newSession), flowStep: null }

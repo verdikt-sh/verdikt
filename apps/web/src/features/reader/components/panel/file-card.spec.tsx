@@ -37,7 +37,7 @@ function card(size: number | null = 2_516_582) {
         path={PATH}
         name="export.zip"
         size={size}
-        ofMember={false}
+        opens
       />
     </QueryClientProvider>,
   );

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -40,6 +41,7 @@ export class SyncLeaveService {
     private readonly documents: ShareableDocumentService,
     private readonly team: TeamService,
     private readonly activities: TaskActivityService,
+    private readonly automations: AutomationService,
     private readonly preferences: PreferenceService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
@@ -115,6 +117,7 @@ export class SyncLeaveService {
     await this.documents.leaveOrganisation(orgId, personal);
     await this.team.leaveOrganisation(orgId);
     await this.activities.leaveOrganisation(orgId);
+    await this.automations.leaveOrganisation(orgId, personal);
     for (const row of await this.organisations.findOfOrganisation(orgId)) {
       await this.organisations.delete(row);
     }

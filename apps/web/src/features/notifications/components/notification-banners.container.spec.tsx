@@ -12,11 +12,13 @@ import {
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { automation, occurrence } from "~/__tests__/automations";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { toolConversation } from "~/__tests__/tools";
 import { BANNER_DURATION_MS } from "~/features/notifications/components/notification-banner";
 import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
 import { useRequestedThread } from "~/hooks/use-comment-view";
+import { automationListQuery } from "~/lib/automation-queries";
 import {
   preferencesQuery,
   serverQuery,
@@ -159,6 +161,8 @@ async function renderBanners(at = "/") {
       page("/tasks/$taskId/runs/$runId/steps/$seq"),
       page("/board/tasks/$taskId"),
       page("/insights"),
+      page("/automations/$automationId"),
+      page("/automations/$automationId/runs/$occurrenceId"),
       page("/flows/$flowId/edit"),
       page("/flows/tools/edit/$"),
     ]),
@@ -833,4 +837,78 @@ it("opens the page of a tool conversation from its banner, and stays silent ther
   expect(
     screen.queryByRole("group", { name: "Again" }),
   ).not.toBeInTheDocument();
+});
+
+it.each([
+  [
+    "a paused automation",
+    { kind: "automation", automationId: automation().id },
+    `/automations/${automation().id}`,
+  ],
+  [
+    "a held run",
+    {
+      kind: "held-run",
+      automationId: automation().id,
+      occurrenceId: occurrence().id,
+    },
+    `/automations/${automation().id}/runs/${occurrence().id}`,
+  ],
+] as const)(
+  "opens the page of %s in the space it belongs to",
+  async (_what, target, pathname) => {
+    const { router, queryClient } = await renderBanners();
+    connectedTo(queryClient, [NORTHWIND, CONTOSO]);
+    for (const space of [null, NORTHWIND, CONTOSO]) {
+      queryClient.setQueryData(automationListQuery(space).queryKey, {
+        automations:
+          space === CONTOSO
+            ? [
+                automation({
+                  pause: { reason: "flow-missing", inputs: [], problem: null },
+                  runs: [occurrence({ status: "held" })],
+                }),
+              ]
+            : [],
+      });
+    }
+    arrive(notification({ kind: "needs-you", title: "Client report", target }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    await vi.waitFor(() => {
+      expect(router.state.location.pathname).toBe(pathname);
+    });
+    expect(queryClient.getQueryData(serverQuery().queryKey)?.shown).toBe(
+      CONTOSO,
+    );
+  },
+);
+
+it("closes the banner of a pause once it has ended", async () => {
+  const { queryClient } = await renderBanners();
+  const listIs = (pause: ReturnType<typeof automation>["pause"]): void => {
+    act(() => {
+      queryClient.setQueryData(automationListQuery(null).queryKey, {
+        automations: [automation({ pause })],
+      });
+    });
+  };
+  listIs({ reason: "flow-missing", inputs: [], problem: null });
+  arrive(
+    notification({
+      kind: "needs-you",
+      title: "Client report",
+      target: { kind: "automation", automationId: automation().id },
+    }),
+  );
+  expect(banner("Client report")).toBeInTheDocument();
+
+  listIs(null);
+
+  await vi.waitFor(() => {
+    expect(
+      screen.queryByRole("group", { name: "Client report" }),
+    ).not.toBeInTheDocument();
+  });
 });

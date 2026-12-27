@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useRestoreConversation } from "~/hooks/use-restore-conversation";
 import { toolSearchIn } from "~/lib/tool-ref";
 
-type RestoredToolConversation = {
+export type RestoredToolConversation = {
   id: string;
   repoId: string | null;
   toolName: string;

@@ -109,7 +109,7 @@ export class Notifier {
       this.close(scope);
     }
     const shown = this.show(this.systemOptions(notification), target);
-    if (target.kind === "session" || target.kind === "step") {
+    if (target.kind !== "thread" && target.kind !== "storage") {
       this.clearable.set(shown, notification);
       dropOldest(this.clearable, HELD_NOTIFICATIONS);
     }
@@ -284,6 +284,12 @@ function isWithin(
     return (
       (target.kind === "session" || target.kind === "step") &&
       target.taskId === scope.taskId
+    );
+  }
+  if (scope.kind === "automation") {
+    return (
+      (target.kind === "automation" || target.kind === "held-run") &&
+      target.automationId === scope.automationId
     );
   }
   return (

@@ -4,6 +4,7 @@ import {
   Injectable,
   type OnModuleInit,
 } from "@nestjs/common";
+import { settledOrAborted } from "@repo/core/libs/async/settled-or-aborted";
 import {
   ARCHIVE_RUN_REPOSITORY,
   type ArchiveRunRepositoryPort,
@@ -81,25 +82,6 @@ function failureOf(
     return { cause: "unknown", detail: null };
   }
   return { cause: recreation.kind, detail: null };
-}
-
-async function settledOrAborted(
-  after: Promise<unknown> | null,
-  signal: AbortSignal,
-): Promise<void> {
-  if (after === null || signal.aborted) {
-    return;
-  }
-  const aborted = Promise.withResolvers<undefined>();
-  const onAbort = (): void => {
-    aborted.resolve(undefined);
-  };
-  signal.addEventListener("abort", onAbort, { once: true });
-  try {
-    await Promise.race([after.catch(() => undefined), aborted.promise]);
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-  }
 }
 
 @Injectable()
@@ -323,7 +305,8 @@ export class RestoreRunService
       return { outcome: "none" };
     }
     await this.reach(run, "resume");
-    await this.resume(run);
+    await this.resume(run, signal);
+    signal.throwIfAborted();
     const { worktree } = await this.present(run);
     await this.close(run);
     return { outcome: "done", path: worktree.path, shown: worktree.shown };
@@ -405,11 +388,20 @@ export class RestoreRunService
     }
   }
 
-  private async resume(run: RestoreRunAggregate): Promise<void> {
+  private async resume(
+    run: RestoreRunAggregate,
+    signal: AbortSignal,
+  ): Promise<void> {
     if (run.sessionId === null) {
       return;
     }
     try {
+      const broughtBack = this.sessions.bringConversationBack(run.sessionId);
+      await settledOrAborted(broughtBack, signal);
+      if (signal.aborted) {
+        return;
+      }
+      await broughtBack;
       if (await this.flows.reopensSession(run.sessionId)) {
         await this.sessions.turn(run.sessionId, "on");
       }

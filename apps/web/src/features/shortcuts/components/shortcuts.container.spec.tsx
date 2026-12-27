@@ -62,6 +62,7 @@ vi.mock("~/lib/host", async () => {
       openTask: (input: unknown) => host.openTask(input),
     },
     task: { list: () => host.taskList() },
+    automation: { list: () => Promise.resolve({ automations: [] }) },
     claudeCode: {
       find: () => Promise.resolve({ installation: host.installation }),
     },

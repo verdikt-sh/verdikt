@@ -58,6 +58,11 @@ export interface ConversationsView {
   tools: ToolConversationView[];
 }
 
+export interface ConversationOfTask {
+  flow: FlowConversationView | null;
+  tool: ToolConversationView | null;
+}
+
 export interface FlowConversationView {
   taskId: string;
   sessionId: string;
@@ -194,6 +199,14 @@ export class FlowConversationsService {
 
   public async all(): Promise<FlowConversationView[]> {
     return (await this.everyKind()).flows;
+  }
+
+  public async of(taskId: string): Promise<ConversationOfTask> {
+    const conversation = await this.records.getById(taskId);
+    return {
+      flow: conversation?.kind === "flow" ? viewOf(conversation) : null,
+      tool: conversation?.kind === "tool" ? toolViewOf(conversation) : null,
+    };
   }
 
   public async levelOf(taskId: string): Promise<NewFlowLevel | null> {

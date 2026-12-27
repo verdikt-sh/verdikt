@@ -142,9 +142,12 @@ export const startToolsSchema = z.strictObject({
   secrets: z.array(startSecretSchema),
 });
 
-export const shownToolsSchema = z
-  .array(z.object({ name: toolNameSchema, fingerprint: z.string().min(1) }))
-  .default([]);
+export const shownToolSchema = z.object({
+  name: toolNameSchema,
+  fingerprint: z.string().min(1),
+});
+
+export const shownToolsSchema = z.array(shownToolSchema).default([]);
 
 export const listToolFilesInputSchema = z.strictObject({ repoId: z.uuid() });
 

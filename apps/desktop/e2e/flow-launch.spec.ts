@@ -34,6 +34,7 @@ import {
   scanBothThemes,
 } from "./new-task-screen.js";
 import { commitAll, homeOf } from "./script-tasks.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const SLOW_ADD_SECONDS = 4;
 const RESTORES_TWICE = 180_000;
@@ -98,12 +99,6 @@ function taskPage(page: Page): Locator {
 
 function step(page: Page): Locator {
   return page.getByRole("region", { name: "Step" });
-}
-
-function rows(page: Page): Locator {
-  return page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 });
 }
 
 function taskIdOf(page: Page): string {
@@ -185,7 +180,7 @@ test(`a launch opens the page of the task before its worktree is made ${TIMING_T
 
       await expect(taskPage(page)).toContainText("Creating the worktree…");
       await expect(page).toHaveURL(TASK_URL);
-      await expect(rows(page)).toHaveAccessibleName(new RegExp(TITLE, "u"));
+      await expect(taskRows(page)).toHaveAccessibleName(new RegExp(TITLE, "u"));
       await scanBothThemes(page);
       expect(slowGit.finished()).toBe(false);
 
@@ -238,14 +233,14 @@ test("a launch refused after the page of the task opened comes back to the form 
     await expect(form(page).getByLabel(/^Name/u)).toHaveValue("Ada");
     await expect(form(page).getByLabel(/^Code/u)).toHaveValue(SECRET);
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
-    await expect(rows(page)).toHaveCount(0);
+    await expect(taskRows(page)).toHaveCount(0);
 
     renameSync(`${root}-gone`, root);
     await form(page)
       .getByRole("button", { name: /^Launch/u })
       .click();
     await expect(page).toHaveURL(STEP_URL);
-    await expect(rows(page)).toHaveCount(1);
+    await expect(taskRows(page)).toHaveCount(1);
   });
 });
 
@@ -316,7 +311,7 @@ test("task.md is the same after a failed worktree is retried, a deleted one rest
       page.locator("[data-sonner-toast]").filter({ hasText: "Task restored" }),
     ).toBeVisible({ timeout: 60_000 });
 
-    await rows(page).click({ button: "right" });
+    await taskRows(page).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Archive" }).click();
     await page
       .getByRole("dialog", { name: `Archive task “${TITLE}”?` })

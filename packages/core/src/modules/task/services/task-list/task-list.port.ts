@@ -27,9 +27,14 @@ export interface TaskTurn {
   state: TaskState;
 }
 
+export interface ArchivedRunSource {
+  runsAmong(taskIds: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
 export interface TaskListPort {
   list(): Promise<ListTasksResponseDto>;
   archived(): Promise<ListArchivedResponseDto>;
+  listRunsApartWith(source: ArchivedRunSource): void;
   move(move: TaskMove): Promise<void>;
   rename(rename: TaskRename): Promise<void>;
   retitle(taskId: string, retitling: TaskRetitling): Promise<void>;

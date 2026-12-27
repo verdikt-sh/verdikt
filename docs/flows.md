@@ -889,3 +889,18 @@ It reads the question on stdin, as JSON:
 ```
 
 `--by`, `--via` and `--note` are optional; the task then reads `Kept codex, by @ana, through Slack #ship`. An answer to an ask already answered is refused, and so is a choice the step does not offer; an `--ask` that names no question open in the task gets `This question does not exist.`, with the id and the first line of every question open in the task. A script only answers the question it was started for: naming another open one is refused too. Once the ask is answered, from the app or by the script, Verdikt stops the scripts still waiting (SIGTERM, then SIGKILL after 10 seconds); the script that answered has 10 seconds to exit before it is stopped the same way. Turning the task off stops them all. A script that exits with a non-zero code shows **Notify failed** on the card, and the question stays open in the app.
+
+## Run a flow on a schedule: Automations
+
+An **automation** starts a flow by itself, with inputs you give once. Create one from the **Automations** page: pick the flow and its repository, fill the inputs or the launch text it takes, then say when it runs, from a list or as a five-field cron expression such as `0 8 * * 1-5`.
+
+- Verdikt must be open for a schedule to start anything. After a sleep, or a time when the app was closed, it starts the latest run it missed, once, and the history says how many others it missed.
+- The hours are those of the time zone your computer is in.
+- An automation reads its flow again at each start. A flow, an input or a repository that is missing or no longer fits pauses it, and its page says what to fix.
+- When a script of the flow changed since you approved it, the run is held until you read the script and approve it.
+- When the previous run is still working, the new one is skipped. A run that waits for you does not hold back the next one.
+- **Run now** starts it at any time, even turned off.
+
+Each run is a task, named after the automation and the time it started. The page of the automation keeps the history of all of them.
+
+In an organization, its server keeps a private copy of your automations, without the values of their secret inputs. On another computer they come back turned off: turning one on there moves it to that computer, and the former one stops running it once it connects.

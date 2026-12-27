@@ -244,6 +244,58 @@ describe("a synced row, from the pushed arguments to the pulled change", () => {
     ).toEqual({ seq: 10, table: "document", row: { ...args, owner: OWNER } });
   });
 
+  it("writes an automation as a private row, its secret inputs by name only, and gives it back as the same arguments with its owner", () => {
+    const args = {
+      id: "01970000-0000-7000-8000-000000000005",
+      createdAt: CREATED_AT,
+      updatedAt: UPDATED_AT,
+      deletedAt: null,
+      name: "Client report",
+      flowLevel: "project",
+      flowName: "report",
+      repoName: "website",
+      repoRemote: null,
+      launchText: "last week",
+      inputs: { client: "acme" },
+      secretInputs: ["token"],
+      cron: "0 8 * * *",
+      enabled: true,
+      deviceId: "device-1",
+      takeOvers: 2,
+    };
+    const row = {
+      ...syncedRow,
+      visibility: "private" as const,
+      id: args.id,
+      sync_seq: "11",
+      name: args.name,
+      flow_level: args.flowLevel,
+      flow_name: args.flowName,
+      repo_name: args.repoName,
+      repo_remote: null,
+      launch_text: args.launchText,
+      inputs: JSON.stringify({
+        v: 1,
+        value: { values: args.inputs, secrets: args.secretInputs },
+      }),
+      cron: args.cron,
+      enabled: true,
+      device_id: args.deviceId,
+      take_overs: 2,
+    };
+
+    expect(written("automation.save", args)).toEqual({
+      table: "automation_copy",
+      ...row,
+      sync_seq: undefined,
+    });
+    expect(rows.toChange({ table: "automation_copy", row })).toEqual({
+      seq: 11,
+      table: "automation_copy",
+      row: { ...args, visibility: "private", owner: OWNER },
+    });
+  });
+
   it("writes no remote for a task an older app saves without one", () => {
     const { repoRemote: _repoRemote, ...older } = taskArgs;
 

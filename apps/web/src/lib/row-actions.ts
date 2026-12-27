@@ -10,7 +10,7 @@ import {
 } from "~/lib/picked-up-task";
 
 export type RowTarget =
-  | { kind: "task"; task: Task }
+  | { kind: "task"; task: Task; titled?: false }
   | { kind: "session"; task: Task; session: Session; titled?: false };
 
 export type RowActionId =
@@ -119,7 +119,7 @@ function pinActions(target: RowTarget): RowAction[] {
 }
 
 function renameActions(target: RowTarget): RowAction[] {
-  if (target.kind === "session" && target.titled === false) return [];
+  if (target.titled === false) return [];
   return [
     {
       id: "rename",

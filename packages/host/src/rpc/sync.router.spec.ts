@@ -11,6 +11,7 @@ import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -104,6 +105,7 @@ describe("the sync status over the host router", () => {
       tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
+      automations: app.get(AutomationService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));

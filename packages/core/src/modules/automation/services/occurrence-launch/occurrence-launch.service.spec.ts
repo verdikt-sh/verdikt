@@ -1,0 +1,326 @@
+import {
+  OCCURRENCE_REPOSITORY,
+  type OccurrenceRepositoryPort,
+} from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
+import { TaskService } from "@repo/core/modules/task/task.service";
+import {
+  type AutomationBed,
+  bootAutomations,
+  createAutomation,
+  endFetch,
+  REPORT,
+  runAutomation,
+  runOnceLaunched,
+  trustScripts,
+} from "@repo/core/test-utils/automation-testing";
+import { answerStepOf } from "@repo/core/test-utils/flow-run-testing";
+import {
+  cutBeforeTheTask,
+  reopenTasks,
+  retryWorktree,
+} from "@repo/core/test-utils/task-creation-testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const SECRET = "s3cret-value";
+
+describe("OccurrenceLaunchService", () => {
+  let bed: AutomationBed;
+  let occurrences: OccurrenceRepositoryPort;
+  let tasks: TaskService;
+
+  beforeEach(async () => {
+    bed = await bootAutomations();
+    occurrences = bed.module.get<symbol, OccurrenceRepositoryPort>(
+      OCCURRENCE_REPOSITORY,
+    );
+    tasks = bed.module.get(TaskService);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await bed.module.close();
+  });
+
+  function stopWritingAfterTheReservation(): void {
+    const save = occurrences.save.bind(occurrences);
+    vi.spyOn(occurrences, "save")
+      .mockRejectedValue(new Error("the app stopped here"))
+      .mockImplementationOnce(save);
+  }
+
+  async function reopened(): Promise<void> {
+    vi.restoreAllMocks();
+    await reopenTasks(bed.module);
+    await bed.module.get(FlowService).onApplicationBootstrap();
+    await bed.automations.recovered();
+  }
+
+  const crashes: [string, () => void][] = [
+    [
+      "after the run was written",
+      () => {
+        vi.spyOn(bed.module.get(RepoService), "freshStart").mockRejectedValue(
+          new Error("the app stopped here"),
+        );
+      },
+    ],
+    [
+      "after its session and its flow run, before its task",
+      () => {
+        cutBeforeTheTask(bed.module);
+      },
+    ],
+    ["after its task, before the run was noted as started", () => undefined],
+  ];
+
+  it.each(crashes)(
+    "takes a launch cut %s up again with the same task, once",
+    async (_point, crash) => {
+      const { id } = await createAutomation(bed);
+      await trustScripts(bed);
+      stopWritingAfterTheReservation();
+      crash();
+      const written = await bed.automations.runNow(id);
+      await vi.waitFor(() => {
+        expect(bed.logger.entries).toContainEqual(
+          expect.objectContaining({
+            message: "a run of an automation could not be launched",
+          }),
+        );
+      });
+      const reserved = await occurrences.getById(written?.id ?? "");
+      expect(reserved?.state).toBe("starting");
+
+      await reopened();
+      await bed.automations.recovered();
+
+      expect(await tasks.liveIds()).toEqual([reserved?.taskId]);
+      expect(await bed.flows.taskRuns([reserved?.taskId ?? ""])).toHaveLength(
+        1,
+      );
+      expect(await occurrences.findAll()).toMatchObject([{ state: "started" }]);
+    },
+  );
+
+  it("writes at the next start the result of a run that ended unseen", async () => {
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+    const run = await runAutomation(bed, id);
+    vi.spyOn(occurrences, "findOfTasks").mockResolvedValue([]);
+    await endFetch(bed, { taskId: run.task?.id ?? "", status: "failed" });
+    expect(await occurrences.getById(run.id)).toMatchObject({ result: null });
+
+    await reopened();
+
+    expect(await occurrences.getById(run.id)).toMatchObject({
+      result: "failed",
+      failedStep: { number: 1, name: "fetch" },
+    });
+  });
+
+  it("calls a run failed when the folder of its task could not be made, and takes it back once it is made", async () => {
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+    vi.spyOn(bed.git, "addWorktree").mockResolvedValueOnce("timed-out");
+    const run = await runAutomation(bed, id);
+
+    await vi.waitFor(async () => {
+      expect(await occurrences.getById(run.id)).toMatchObject({
+        result: "failed",
+        failedStep: null,
+      });
+    });
+
+    await retryWorktree(bed, run.task?.id ?? "");
+
+    await vi.waitFor(async () => {
+      expect(await occurrences.getById(run.id)).toMatchObject({
+        result: null,
+      });
+    });
+
+    const taskId = run.task?.id ?? "";
+    await endFetch(bed, { taskId, status: "success" });
+    const [asking] = await vi.waitFor(async () => {
+      const runs = await bed.flows.taskRuns([taskId]);
+      expect(await bed.automations.getOccurrence(run.id)).toMatchObject({
+        status: "waiting",
+        question: "Send the report?",
+      });
+      return runs;
+    });
+    await answerStepOf(bed.module, {
+      runId: asking?.runId ?? "",
+      seq: asking?.currentSeq ?? 0,
+      answer: "ok",
+      fields: {},
+    });
+    await vi.waitFor(async () => {
+      expect(await bed.automations.getOccurrence(run.id)).toMatchObject({
+        status: "done",
+        failedStep: null,
+        endedAt: expect.any(Date),
+      });
+    });
+  });
+
+  it("holds the run on a command that is not there", async () => {
+    bed.putFlow("report", `requires: [pandoc]\n${REPORT}`);
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+
+    expect(await runAutomation(bed, id)).toMatchObject({
+      status: "held",
+      hold: { reason: "command", commands: ["pandoc"] },
+    });
+  });
+
+  it("holds the run when the keychain cannot be read, and pauses once the secret answer is gone", async () => {
+    const { id } = await createAutomation(bed, {
+      inputs: { client: "acme", token: SECRET },
+    });
+    await trustScripts(bed);
+    const secrets = bed.module.get(FlowSecretService);
+    const read = vi
+      .spyOn(secrets, "keptInputs")
+      .mockResolvedValue({ state: "unreadable" });
+
+    expect(await runAutomation(bed, id)).toMatchObject({
+      status: "held",
+      hold: { reason: "secret", secrets: ["token"] },
+    });
+
+    read.mockRestore();
+    await secrets.forgetKeptInputs(id);
+    await runAutomation(bed, id);
+    expect(await bed.automations.get(id)).toMatchObject({
+      pause: { reason: "input-missing", inputs: [{ name: "token" }] },
+      secretInputs: [{ name: "token", kept: false }],
+    });
+  });
+
+  it("moves an answer the flow now calls secret out of the database", async () => {
+    const { id } = await createAutomation(bed);
+    bed.putFlow(
+      "report",
+      REPORT.replace("required: true,", "required: true, secret: true,"),
+    );
+    await trustScripts(bed);
+
+    expect(await runAutomation(bed, id)).toMatchObject({ status: "working" });
+    expect(await bed.automations.get(id)).toMatchObject({
+      inputs: {},
+      secretInputs: [{ name: "client", kept: true }],
+    });
+  });
+
+  it("starts an approved run a stop cut, even while the one before it works", async () => {
+    const { id } = await createAutomation(bed);
+    const held = await runAutomation(bed, id);
+    await trustScripts(bed);
+    vi.spyOn(bed.module.get(RepoService), "freshStart").mockRejectedValue(
+      new Error("the app stopped here"),
+    );
+    stopWritingAfterTheReservation();
+    await bed.automations.approve({
+      id: held.id,
+      shown: [],
+      shownTools: [],
+      shownFlowTrusts: [],
+    });
+    await vi.waitFor(() => {
+      expect(bed.logger.entries).toContainEqual(
+        expect.objectContaining({
+          message: "a run of an automation could not be launched",
+        }),
+      );
+    });
+
+    expect(await occurrences.getById(held.id)).toMatchObject({
+      state: "starting",
+      isApproved: true,
+    });
+    await reopened();
+    expect(await occurrences.getById(held.id)).toMatchObject({
+      state: "started",
+    });
+  });
+
+  it("leaves the newest run held when an older one is tried again and held too", async () => {
+    const { id } = await createAutomation(bed);
+    const older = await runAutomation(bed, id);
+    const repos = bed.module.get(RepoService);
+    const release = Promise.withResolvers<undefined>();
+    vi.spyOn(repos, "freshStart").mockReturnValueOnce(release.promise);
+    bed.clock.advance(1000);
+    const newer = await bed.automations.runNow(id);
+    await bed.automations.approve({
+      id: older.id,
+      shown: [],
+      shownTools: [],
+      shownFlowTrusts: [],
+    });
+    release.resolve(undefined);
+
+    await vi.waitFor(async () => {
+      expect(await occurrences.getById(older.id)).toMatchObject({
+        state: "skipped",
+        reason: "replaced",
+      });
+    });
+    expect(await occurrences.getById(newer?.id ?? "")).toMatchObject({
+      state: "held",
+    });
+  });
+
+  it("starts with the answer corrected while the base was fetched", async () => {
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+    const release = Promise.withResolvers<undefined>();
+    vi.spyOn(bed.module.get(RepoService), "freshStart").mockReturnValueOnce(
+      release.promise,
+    );
+    const create = vi.spyOn(tasks, "create");
+    const run = await bed.automations.runNow(id);
+    bed.clock.advance(1000);
+    await bed.automations.update({
+      id,
+      name: "Client report",
+      flow: { level: "project", name: "report" },
+      repoId: bed.repoId,
+      launchText: null,
+      inputs: { client: "contoso" },
+      cron: "0 8 * * *",
+    });
+    release.resolve(undefined);
+    await runOnceLaunched(bed, run?.id ?? "");
+
+    expect(create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ inputs: { client: "contoso" } }),
+      expect.anything(),
+    );
+  });
+
+  it("starts nothing for an automation removed while its run was starting", async () => {
+    const { id } = await createAutomation(bed);
+    await trustScripts(bed);
+    const repos = bed.module.get(RepoService);
+    const release = Promise.withResolvers<undefined>();
+    vi.spyOn(repos, "freshStart").mockReturnValue(release.promise);
+    const run = await bed.automations.runNow(id);
+
+    await bed.automations.remove(id);
+    release.resolve(undefined);
+
+    await vi.waitFor(async () => {
+      expect(await occurrences.getById(run?.id ?? "")).toMatchObject({
+        state: "skipped",
+        reason: "by-you",
+      });
+    });
+    expect(await tasks.liveIds()).toEqual([]);
+  });
+});

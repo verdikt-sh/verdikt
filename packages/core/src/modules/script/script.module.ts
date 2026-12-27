@@ -46,6 +46,7 @@ import { LaunchWaitService } from "@repo/core/modules/script/services/launch-wai
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { NotifyScriptService } from "@repo/core/modules/script/services/notify-script/notify-script.service";
 import { OutputRefreshService } from "@repo/core/modules/script/services/output-refresh/output-refresh.service";
+import { ScriptFileService } from "@repo/core/modules/script/services/script-file/script-file.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import { ScriptRunningService } from "@repo/core/modules/script/services/script-running/script-running.service";
@@ -115,6 +116,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ScriptProgressService,
     LiveScriptService,
     ScriptViewService,
+    ScriptFileService,
     ScriptRunnerService,
     ScriptTrustService,
     ScriptService,

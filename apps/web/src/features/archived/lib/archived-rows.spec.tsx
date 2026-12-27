@@ -1,13 +1,21 @@
-import type { ArchivedList } from "@repo/sdk";
+import type { ArchivedAutomation, ArchivedList } from "@repo/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { archivedAutomation } from "~/__tests__/automations";
 import {
+  archivedCount,
   archivedRowHeight,
   archivedRows,
   flowToName,
   prepareWhenIdle,
 } from "~/features/archived/lib/archived-rows";
+import { ALL_FOLDED, type ArchivedFolds, withFold } from "~/lib/archived-folds";
 import type { ArchivedFilter } from "~/lib/archived-search";
+
+const NO_AUTOMATION = {
+  automations: { search: "", automations: [] },
+  folds: ALL_FOLDED,
+};
 
 const RATE_CARD = {
   id: "0190a4c0-0000-7000-8000-000000000001",
@@ -58,7 +66,9 @@ const ARCHIVED: ArchivedList = {
 
 describe("archivedRows", () => {
   it("lists every task then every session, each under a label with its count", () => {
-    expect(archivedRows(ARCHIVED, { query: "", show: "all" })).toEqual([
+    expect(
+      archivedRows(ARCHIVED, { query: "", show: "all", ...NO_AUTOMATION }),
+    ).toEqual([
       { kind: "label", section: "tasks", count: 2, first: true },
       { kind: "task", task: RATE_CARD, nameMarks: [], contextMarks: [] },
       { kind: "task", task: LOGIN, nameMarks: [], contextMarks: [] },
@@ -69,7 +79,9 @@ describe("archivedRows", () => {
   });
 
   it("keeps the matching rows, counts them, and finds a session by its task", () => {
-    expect(archivedRows(ARCHIVED, { query: "rate", show: "all" })).toEqual([
+    expect(
+      archivedRows(ARCHIVED, { query: "rate", show: "all", ...NO_AUTOMATION }),
+    ).toEqual([
       { kind: "label", section: "tasks", count: 1, first: true },
       { kind: "task", task: RATE_CARD, nameMarks: [[0, 4]], contextMarks: [] },
       { kind: "label", section: "sessions", count: 1, first: false },
@@ -83,7 +95,13 @@ describe("archivedRows", () => {
   });
 
   it("marks the name of a session apart from its task", () => {
-    expect(archivedRows(ARCHIVED, { query: "toggle", show: "all" })).toEqual([
+    expect(
+      archivedRows(ARCHIVED, {
+        query: "toggle",
+        show: "all",
+        ...NO_AUTOMATION,
+      }),
+    ).toEqual([
       { kind: "label", section: "sessions", count: 1, first: true },
       {
         kind: "session",
@@ -95,11 +113,15 @@ describe("archivedRows", () => {
   });
 
   it("leaves out a section with no row, and has no row when nothing matches", () => {
-    expect(archivedRows(ARCHIVED, { query: "login", show: "all" })).toEqual([
+    expect(
+      archivedRows(ARCHIVED, { query: "login", show: "all", ...NO_AUTOMATION }),
+    ).toEqual([
       { kind: "label", section: "tasks", count: 1, first: true },
       { kind: "task", task: LOGIN, nameMarks: [[4, 9]], contextMarks: [] },
     ]);
-    expect(archivedRows(ARCHIVED, { query: "zzgl", show: "all" })).toEqual([]);
+    expect(
+      archivedRows(ARCHIVED, { query: "zzgl", show: "all", ...NO_AUTOMATION }),
+    ).toEqual([]);
     expect(
       archivedRows(
         {
@@ -108,7 +130,7 @@ describe("archivedRows", () => {
           flowConversations: [],
           toolConversations: [],
         },
-        { query: "", show: "all" },
+        { query: "", show: "all", ...NO_AUTOMATION },
       ),
     ).toEqual([]);
   });
@@ -133,7 +155,7 @@ const MIXED: ArchivedList = {
 };
 
 function sectionsOf(show: ArchivedFilter, query = ""): string[] {
-  return archivedRows(MIXED, { query, show }).flatMap((row) =>
+  return archivedRows(MIXED, { query, show, ...NO_AUTOMATION }).flatMap((row) =>
     row.kind === "label" ? [row.section] : [],
   );
 }
@@ -171,7 +193,11 @@ describe("the sections of the archive", () => {
     };
     const archived = { ...MIXED, toolConversations: [onTool] };
     const found = (query: string) =>
-      archivedRows(archived, { query, show: "conversations" }).flatMap((row) =>
+      archivedRows(archived, {
+        query,
+        show: "conversations",
+        ...NO_AUTOMATION,
+      }).flatMap((row) =>
         row.kind === "conversation" ? [row.conversation] : [],
       );
 
@@ -186,6 +212,128 @@ describe("the sections of the archive", () => {
     expect(flowToName({ title: "/ab the diff", flowName: "ab" })).toBeNull();
     expect(flowToName({ title: "/abc", flowName: "ab" })).toBe("/ab");
     expect(flowToName({ title: "Fix it", flowName: null })).toBeNull();
+  });
+});
+
+const REPORT = archivedAutomation();
+
+const TRIAGE = archivedAutomation({
+  automationId: "00000000-0000-4000-8000-000000000002",
+  name: "Linear triage",
+  flowName: "triage",
+  runs: 2,
+});
+
+const TRIAGE_OPEN = withFold(ALL_FOLDED, {
+  automationId: TRIAGE.automationId,
+  folded: false,
+  shown: { automations: [REPORT, TRIAGE], search: "", alone: false },
+});
+
+const REPORT_CLOSED = withFold(ALL_FOLDED, {
+  automationId: REPORT.automationId,
+  folded: true,
+  shown: { automations: [REPORT, TRIAGE], search: "", alone: false },
+});
+
+function linesOf({
+  automations = [REPORT, TRIAGE],
+  search = "",
+  show = "all",
+  folds = ALL_FOLDED,
+}: {
+  automations?: ArchivedAutomation[];
+  search?: string;
+  show?: ArchivedFilter;
+  folds?: ArchivedFolds;
+} = {}): string[] {
+  return archivedRows(MIXED, {
+    query: search,
+    show,
+    automations: { search, automations },
+    folds,
+  }).flatMap((row) => {
+    switch (row.kind) {
+      case "label":
+        return [`${row.section} ${String(row.count)}`];
+      case "automation":
+        return [`${row.open ? "v" : ">"} ${row.automation.name}`];
+      case "run":
+        return [`run ${String(row.index)}${row.search && ` of ${row.search}`}`];
+      case "task":
+      case "conversation":
+      case "session":
+        return [];
+    }
+  });
+}
+
+describe("the automations of the archive", () => {
+  it("lists one folded row per automation after the tasks, counting the automations", () => {
+    expect(linesOf()).toEqual([
+      "tasks 1",
+      "automations 2",
+      "> Client report",
+      "> Linear triage",
+      "runs 1",
+      "conversations 1",
+      "sessions 1",
+    ]);
+  });
+
+  it("holds a place for every run of an unfolded automation", () => {
+    expect(linesOf({ folds: TRIAGE_OPEN }).slice(1, 6)).toEqual([
+      "automations 2",
+      "> Client report",
+      "v Linear triage",
+      "run 0",
+      "run 1",
+    ]);
+  });
+
+  it("unfolds the first automation when the filter keeps only them, unless it was folded", () => {
+    expect(linesOf({ show: "automations" })).toEqual([
+      "automations 2",
+      "v Client report",
+      "run 0",
+      "run 1",
+      "run 2",
+      "> Linear triage",
+    ]);
+    expect(
+      linesOf({
+        show: "automations",
+        folds: REPORT_CLOSED,
+      }),
+    ).toEqual(["automations 2", "> Client report", "> Linear triage"]);
+  });
+
+  it("unfolds only the runs a date finds, and leaves out an automation with none", () => {
+    expect(
+      linesOf({
+        automations: [{ ...REPORT, runsFound: 1 }, TRIAGE],
+        search: "2026-12-24",
+      }),
+    ).toEqual(["automations 1", "v Client report", "run 0 of 2026-12-24"]);
+  });
+
+  it("finds an automation by its name, and unfolds all of its runs on demand", () => {
+    expect(linesOf({ search: "triage" })).toEqual([
+      "automations 1",
+      "> Linear triage",
+    ]);
+    expect(
+      linesOf({
+        search: "triage",
+        folds: TRIAGE_OPEN,
+      }),
+    ).toEqual(["automations 1", "v Linear triage", "run 0", "run 1"]);
+  });
+
+  it("counts every archived run in the total", () => {
+    expect(
+      archivedCount(MIXED, { search: "", automations: [REPORT, TRIAGE] }),
+    ).toBe(9);
   });
 });
 

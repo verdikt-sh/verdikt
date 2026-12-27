@@ -14,10 +14,10 @@ import {
   type TaskRepositoryPort,
   type TaskReturn,
 } from "@repo/core/modules/task/database/task/task.repository.port";
-import type {
+import {
   TaskAggregate,
-  TaskArchive,
-  TaskOwnership,
+  type TaskArchive,
+  type TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
 import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
@@ -27,6 +27,7 @@ import {
   TaskCreationService,
 } from "@repo/core/modules/task/services/task-creation/task-creation.service";
 import {
+  type ArchivedRunSource,
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
@@ -47,7 +48,9 @@ import {
   TaskPickUpService,
 } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import type { PickUpInput } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.types";
+import { TaskStartChoiceService } from "@repo/core/modules/task/services/task-start-choice/task-start-choice.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import type { StartChoice } from "@repo/sdk/start-choice";
 
 export type { CreateTaskProps } from "@repo/core/modules/task/commands/create-task/create-task.command";
 
@@ -89,6 +92,8 @@ export interface TaskOwner {
   owner: string;
 }
 
+export type TaskPlace = "live" | "archived";
+
 export interface TaskSharing extends TaskOwner {
   visibility: string;
 }
@@ -117,6 +122,8 @@ function summaryOf(task: TaskAggregate): TaskSummary {
   };
 }
 
+export type { ArchivedRunSource };
+
 @Injectable()
 export class TaskService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
@@ -129,6 +136,7 @@ export class TaskService implements OnApplicationBootstrap {
     private readonly clock: ClockService,
     private readonly outbox: TaskOutboxService,
     private readonly creation: TaskCreationService,
+    private readonly startChoices: TaskStartChoiceService,
     private readonly pickUps: TaskPickUpService,
     private readonly organisations: TaskOrganisationService,
     private readonly origins: TaskOriginService,
@@ -152,6 +160,10 @@ export class TaskService implements OnApplicationBootstrap {
     options: CreateTaskOptions,
   ): Promise<TaskResponseDto> {
     return this.creation.create(props, options);
+  }
+
+  public startChoice(): Promise<StartChoice> {
+    return this.startChoices.read();
   }
 
   public originOf(taskId: string): Promise<TaskOrigin | null> {
@@ -211,6 +223,17 @@ export class TaskService implements OnApplicationBootstrap {
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {
     return this.list.archive(taskId, archive);
+  }
+
+  public async archivedDocumentCounts(): Promise<Map<string, number | null>> {
+    const archived = await this.tasks.findArchived();
+    return new Map(
+      archived.map(({ id, archivedDocuments }) => [id, archivedDocuments]),
+    );
+  }
+
+  public listRunsApartWith(source: ArchivedRunSource): void {
+    this.list.listRunsApartWith(source);
   }
 
   public isArchived(taskId: string): Promise<boolean> {
@@ -334,6 +357,23 @@ export class TaskService implements OnApplicationBootstrap {
     return new Map(tasks.map((task) => [task.id, sharingOf(task)]));
   }
 
+  public spaceOf(orgId: string, attached: ReadonlySet<string>): string | null {
+    return TaskAggregate.spaceOf(orgId, attached);
+  }
+
+  public async liveIds(): Promise<string[]> {
+    return (await this.tasks.findAll()).map(({ id }) => id);
+  }
+
+  public async placesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, TaskPlace>> {
+    const tasks = await this.tasks.findByIds(taskIds);
+    return new Map(
+      tasks.map((task) => [task.id, task.isArchived() ? "archived" : "live"]),
+    );
+  }
+
   public async shareable(): Promise<ShareableTask[]> {
     const [live, archived] = await Promise.all([
       this.tasks.findAll(),
@@ -343,6 +383,11 @@ export class TaskService implements OnApplicationBootstrap {
       ...live.map((task) => ({ taskId: task.id, archived: false })),
       ...archived.map((task) => ({ taskId: task.id, archived: true })),
     ];
+  }
+
+  public async summaryOf(taskId: string): Promise<TaskSummary | null> {
+    const task = await this.tasks.getById(taskId);
+    return task === null ? null : summaryOf(task);
   }
 
   public async summaries(): Promise<TaskSummary[]> {

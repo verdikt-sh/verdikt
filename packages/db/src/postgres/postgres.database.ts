@@ -15,6 +15,10 @@ import {
   type AuthVerificationTable,
 } from "@repo/db/postgres/tables/auth-verification.table";
 import {
+  AUTOMATION_COPY_COLUMNS,
+  type AutomationCopyTable,
+} from "@repo/db/postgres/tables/automation-copy.table";
+import {
   CONVERSATION_CHUNK_COLUMNS,
   type ConversationChunkTable,
 } from "@repo/db/postgres/tables/conversation-chunk.table";
@@ -97,8 +101,14 @@ export interface PrunedThroughColumn {
 
 export type PrunableTableName = "document" | "comment_thread" | "comment";
 
+export interface OwnerTables {
+  automation_copy: AutomationCopyTable;
+}
+
+type NumberedTables = SyncedDatabase & OwnerTables;
+
 export type SyncSeqTables = {
-  [Table in keyof SyncedDatabase]: SyncedDatabase[Table] &
+  [Table in keyof NumberedTables]: NumberedTables[Table] &
     SyncSeqColumn &
     (Table extends PrunableTableName ? PrunedThroughColumn : unknown);
 };
@@ -123,11 +133,13 @@ export interface ServerTables {
 }
 
 export type PostgresDatabase = SyncedDatabase &
+  OwnerTables &
   SyncJournalTables &
   ServerTables;
 
 export const POSTGRES_COLUMNS = {
   ...SYNCED_COLUMNS,
+  automation_copy: AUTOMATION_COPY_COLUMNS,
   sync_counter: SYNC_COUNTER_COLUMNS,
   sync_client: SYNC_CLIENT_COLUMNS,
   sync_refused_mutation: SYNC_REFUSED_MUTATION_COLUMNS,

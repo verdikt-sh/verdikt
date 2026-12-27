@@ -1,10 +1,17 @@
-import type { ArchivedList, ArchivedSession, ArchivedTask } from "@repo/sdk";
+import type {
+  ArchivedAutomation,
+  ArchivedAutomations,
+  ArchivedList,
+  ArchivedSession,
+  ArchivedTask,
+} from "@repo/sdk";
 
 import {
   type ArchivedConversation,
   archivedConversationsOf,
   writtenNameOf,
 } from "~/lib/archived-conversation";
+import { type ArchivedFolds, openAutomations } from "~/lib/archived-folds";
 import type { ArchivedFilter, ArchivedKind } from "~/lib/archived-search";
 import {
   type Candidate,
@@ -21,10 +28,23 @@ export type ArchivedRow =
   | { kind: "label"; section: ArchivedKind; count: number; first: boolean }
   | ({ kind: "task"; task: ArchivedTask } & Marks)
   | ({
+      kind: "automation";
+      automation: ArchivedAutomation;
+      open: boolean;
+    } & Marks)
+  | {
+      kind: "run";
+      automation: ArchivedAutomation;
+      search: string;
+      index: number;
+    }
+  | ({
       kind: "conversation";
       conversation: ArchivedConversation;
     } & Marks)
   | ({ kind: "session"; session: ArchivedSession } & Marks);
+
+type FoundAutomation = { automation: ArchivedAutomation } & Marks;
 
 type ArchivedSources = {
   tasks: Filterable<ArchivedTask>;
@@ -33,7 +53,12 @@ type ArchivedSources = {
   sessions: Filterable<ArchivedSession>;
 };
 
-type SearchedArchive = { query: string; show: ArchivedFilter };
+type SearchedArchive = {
+  query: string;
+  show: ArchivedFilter;
+  automations: ArchivedAutomations;
+  folds: ArchivedFolds;
+};
 
 const SLICE_MS = 8;
 
@@ -50,8 +75,12 @@ export function archivedRowHeight(row: ArchivedRow): number {
   return row.first ? LABEL_HEIGHT : LABEL_HEIGHT + SECTION_GAP;
 }
 
-export function archivedCount(archived: ArchivedList): number {
+export function archivedCount(
+  archived: ArchivedList,
+  { automations }: ArchivedAutomations,
+): number {
   return (
+    automations.reduce((count, { runs }) => count + runs, 0) +
     archived.tasks.length +
     archived.flowConversations.length +
     archived.toolConversations.length +
@@ -72,6 +101,50 @@ export function flowToName({
 
 function taskCandidate(task: ArchivedTask): Candidate {
   return { name: task.title, context: flowToName(task) };
+}
+
+function automationCandidate({
+  name,
+  flowName,
+}: ArchivedAutomation): Candidate {
+  return { name, context: `/${flowName}` };
+}
+
+function foundAutomations({
+  search,
+  automations,
+}: ArchivedAutomations): readonly FoundAutomation[] {
+  const named = new Map(
+    filter({ rows: automations, candidate: automationCandidate }, search).map(
+      ({ row, ...marks }) => [row, marks],
+    ),
+  );
+  return automations.flatMap((automation) => {
+    const marks =
+      named.get(automation) ??
+      (automation.runsFound > 0 ? { nameMarks: [], contextMarks: [] } : null);
+    return marks === null ? [] : [{ automation, ...marks }];
+  });
+}
+
+function automationRows(
+  found: readonly FoundAutomation[],
+  { search, open }: { search: string; open: ReadonlySet<string> },
+): readonly ArchivedRow[] {
+  return found.flatMap(({ automation, ...marks }): ArchivedRow[] => {
+    const isOpen = open.has(automation.automationId);
+    const dated = search !== "" && automation.runsFound > 0;
+    const runs = dated ? automation.runsFound : automation.runs;
+    return [
+      { kind: "automation", automation, open: isOpen, ...marks },
+      ...Array.from({ length: isOpen ? runs : 0 }, (_, index): ArchivedRow => ({
+        kind: "run",
+        automation,
+        search: dated ? search : "",
+        index,
+      })),
+    ];
+  });
 }
 
 function conversationCandidate(conversation: ArchivedConversation): Candidate {
@@ -108,7 +181,7 @@ function sourcesOf(archived: ArchivedList): ArchivedSources {
 
 export function archivedRows(
   archived: ArchivedList,
-  { query, show }: SearchedArchive,
+  { query, show, automations, folds }: SearchedArchive,
 ): readonly ArchivedRow[] {
   const sources = sourcesOf(archived);
   const rows: ArchivedRow[] = [];
@@ -125,7 +198,7 @@ export function archivedRows(
         {
           kind: "label",
           section,
-          count: hits.length,
+          count: hits.filter(({ kind }) => kind !== "run").length,
           first: rows.length === 0,
         },
         ...hits,
@@ -140,6 +213,17 @@ export function archivedRows(
         ...marks,
       }));
   add("tasks", taskRows(sources.tasks));
+  add("automations", () => {
+    const found = foundAutomations(automations);
+    return automationRows(found, {
+      search: automations.search,
+      open: openAutomations(folds, {
+        automations: found.map(({ automation }) => automation),
+        search: automations.search,
+        alone: show === "automations",
+      }),
+    });
+  });
   add("runs", taskRows(sources.runs));
   add("conversations", () =>
     filter(sources.conversations, query).map(

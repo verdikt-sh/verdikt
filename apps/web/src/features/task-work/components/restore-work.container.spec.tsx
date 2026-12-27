@@ -50,6 +50,7 @@ vi.mock("~/lib/host", async () => {
       pickUp: () => new Promise(() => undefined),
       documentPath: () => Promise.resolve({ path: null }),
     },
+    automation: { archived: {}, archivedRuns: {} },
     task: {
       list: () => host.list(),
       create: () => host.list(),

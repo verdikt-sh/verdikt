@@ -7,6 +7,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useCurrentOrganisation } from "~/hooks/use-current-organisation";
+import { automationListQuery } from "~/lib/automation-queries";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
 import { cleared, PANEL_KEYS, type PanelSearch } from "~/lib/panel-search";
@@ -14,7 +15,10 @@ import { stepLink } from "~/lib/step-link";
 import { awaitArrival, linkedPanel } from "~/lib/task-panels";
 import { toolSearchIn } from "~/lib/tool-ref";
 
-type TaskNotificationTarget = Exclude<NotificationTarget, { kind: "storage" }>;
+type TaskNotificationTarget = Exclude<
+  NotificationTarget,
+  { kind: "storage" | "automation" | "held-run" }
+>;
 
 function spaceOfTarget(
   queryClient: QueryClient,
@@ -33,6 +37,27 @@ function spaceOfTarget(
     return undefined;
   }
   return server.connections.some((kept) => kept.orgId === orgId) ? orgId : null;
+}
+
+async function spaceOfAutomation(
+  queryClient: QueryClient,
+  automationId: string,
+): Promise<Space | undefined> {
+  const server = await queryClient.query({
+    ...serverQuery(),
+    staleTime: Infinity,
+  });
+  const spaces = [null, ...server.connections.map(({ orgId }) => orgId)];
+  const found = await Promise.all(
+    spaces.map(async (space) => {
+      const { automations } = await queryClient.query(
+        automationListQuery(space),
+      );
+      return automations.some(({ id }) => id === automationId);
+    }),
+  );
+  const at = found.indexOf(true);
+  return at === -1 ? undefined : spaces[at];
 }
 
 function conversationOf(
@@ -64,6 +89,24 @@ export function useOpenNotificationTarget(): (
       }
       showSpace(target.orgId);
       await router.navigate({ to: "/insights", search: { tab: "storage" } });
+      return;
+    }
+    if (target.kind === "automation" || target.kind === "held-run") {
+      const { automationId } = target;
+      const home = await spaceOfAutomation(queryClient, automationId).catch(
+        () => undefined,
+      );
+      if (home !== undefined) {
+        showSpace(home);
+      }
+      await router.navigate(
+        target.kind === "automation"
+          ? { to: "/automations/$automationId", params: { automationId } }
+          : {
+              to: "/automations/$automationId/runs/$occurrenceId",
+              params: { automationId, occurrenceId: target.occurrenceId },
+            },
+      );
       return;
     }
     const space = spaceOfTarget(queryClient, target);

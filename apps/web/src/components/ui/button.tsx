@@ -58,6 +58,8 @@ const buttonVariants = cva(
           "text-foreground hover:bg-muted/60 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-0",
         "file-band":
           "text-foreground hover:bg-accent/50 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset active:not-aria-[haspopup]:translate-y-0 aria-pressed:bg-accent",
+        "list-row-cover":
+          "text-foreground after:absolute after:inset-0 focus-visible:border-transparent focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none",
         "file-option":
           "text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0 data-selected:bg-accent",
         grip: "cursor-grab touch-none text-muted-foreground/60 hover:text-foreground data-[dragging=true]:text-foreground focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-ring/60 active:not-aria-[haspopup]:translate-y-0",

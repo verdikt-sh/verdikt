@@ -1,4 +1,3 @@
-import type { TaskRun } from "@repo/sdk";
 import {
   useMatchRoute,
   useNavigate,
@@ -8,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
 
+import { useAutomations } from "~/api/automation.queries";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByTask } from "~/api/comment.queries";
 import { useTaskRuns, useWorkflowPhasesOf } from "~/api/flow.queries";
@@ -24,23 +24,32 @@ import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import { ToolConversations } from "~/features/sidebar/components/tool-conversations";
+import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
+import { useOpenAutomationId } from "~/features/sidebar/hooks/use-open-automation-id";
+import { useTaskPlaces } from "~/features/sidebar/hooks/use-task-places";
+import {
+  automationRows,
+  rowShowing,
+} from "~/features/sidebar/lib/automation-rows";
+import {
+  type OpenPlace,
+  openRowOf,
+  reselectionOf,
+  selectionOf,
+} from "~/features/sidebar/lib/open-place";
 import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
   heldRowKey,
-  phaseRowKey,
   runRowHolding,
   runAt,
   stepRowHolding,
   sessionRowKey,
-  stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
 import {
   targetOf,
-  taskIsOpen,
   toTreeRows,
-  type TreeMove,
   type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
 import { variantsRowHolding } from "~/features/sidebar/lib/variant-rows";
@@ -61,82 +70,25 @@ import { useShownConversationId } from "~/hooks/use-shown-flow-conversation";
 import { useOwnTaskId } from "~/hooks/use-task-on-screen";
 import { inSpace } from "~/lib/in-space";
 import { MESSAGES } from "~/lib/messages";
+import { showsOff } from "~/lib/missing-worktree";
 import { notifySaveRefused } from "~/lib/notify";
 import { rowActions, rowContextOf, type RowTarget } from "~/lib/row-actions";
 import { askWake, keepWakeOf } from "~/lib/session-wake";
+import { sidebarSectionOf } from "~/lib/sidebar-sections";
 import { runGraphLink } from "~/lib/task-view-search";
 import { askTerminalOf, focusTerminalOf } from "~/lib/terminal-focus";
 
-type OpenPlace = {
-  taskId: string | null;
-  sessionId: string | null;
-  phase: number | null;
-  step: { runId: string; seq: number } | null;
-  newSession: boolean;
-};
-
 type SidebarContainerProps = { footer: ReactNode };
 
-function openRowOf({ taskId, sessionId, phase, step, newSession }: OpenPlace) {
-  if (taskId === null) return null;
-  if (sessionId !== null && phase !== null) {
-    return phaseRowKey({ taskId, sessionId, index: phase });
-  }
-  if (sessionId !== null) return sessionRowKey(taskId, sessionId);
-  if (step !== null) return stepRowKey({ taskId, ...step });
-  return newSession ? null : taskRowKey(taskId);
-}
-
-function taskToUnfoldOf({ taskId, sessionId, step, newSession }: OpenPlace) {
-  return taskId !== null && (sessionId !== null || step !== null || newSession)
-    ? taskRowKey(taskId)
-    : null;
-}
-
-function selectionOf(place: OpenPlace): TreeMove {
-  return {
-    selected: openRowOf(place),
-    expand: taskToUnfoldOf(place),
-    collapse: null,
-  };
-}
-
-function reselectionOf(
-  place: OpenPlace,
-  shown: {
-    expanded: ReadonlySet<string>;
-    folded: ReadonlySet<string>;
-    runs: readonly TaskRun[];
-  },
-): TreeMove {
-  const openRow = openRowOf(place);
-  const task = taskToUnfoldOf(place);
-  const run = runRowHolding(shown.runs, openRow);
-  const step = stepRowHolding(shown.runs, openRow);
-  const variants = variantsRowHolding(shown.runs, openRow);
-  const holder = openRow === null ? null : heldRowKey(openRow);
-  const selected =
-    openRow !== null &&
-    task !== null &&
-    place.taskId !== null &&
-    !taskIsOpen(place.taskId, shown)
-      ? task
-      : run !== null && shown.folded.has(run)
-        ? run
-        : step !== null && shown.folded.has(step)
-          ? step
-          : variants !== null && shown.folded.has(variants)
-            ? variants
-            : holder !== null && shown.folded.has(holder)
-              ? holder
-              : openRow;
-  return { selected, expand: null, collapse: null };
-}
-
-function useSelectedSessionKeptAwake(selected: TreeRow | undefined): void {
+function useSelectedSessionKeptAwake(
+  selected: TreeRow | undefined,
+  openSessionId: string | null,
+): void {
   const talking = useKnownConversationSession(useShownConversationId());
   const sessionId =
-    selected?.kind === "session" ? selected.session.id : talking;
+    selected?.kind === "session"
+      ? selected.session.id
+      : (talking ?? (selected?.kind === "occurrence" ? openSessionId : null));
   useEffect(() => {
     keepWakeOf(sessionId);
   }, [sessionId]);
@@ -180,6 +132,15 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     strict: false,
     select: (search) => search.phase ?? null,
   });
+  const { id: openAutomationId, ofArchivedRun } = useOpenAutomationId();
+  const openOccurrenceId = useParams({
+    strict: false,
+    select: (params) => params.occurrenceId ?? null,
+  });
+  const openAutomation =
+    openAutomationId === null
+      ? null
+      : { id: openAutomationId, occurrenceId: openOccurrenceId };
   const openStep =
     openRunId === null || openSeq === null
       ? null
@@ -190,6 +151,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     phase: openPhase,
     step: openStep,
     newSession: onNewSession,
+    automation: openAutomation,
   };
   const runs = useTaskRuns(tasks?.map(({ id }) => id) ?? []);
   const router = useRouter();
@@ -213,10 +175,15 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       );
     },
   });
+  const { automations, failed } = useAutomations(space);
+  const places = useTaskPlaces(tasks ?? [], { automations, failed });
+  const listed = (tasks ?? []).filter(
+    ({ id }) => !places.runs.has(id) && !places.unplaced.has(id),
+  );
   const stepRows =
     tasks === undefined
       ? []
-      : toTreeRows(tasks, {
+      : toTreeRows(listed, {
           expanded,
           folded,
           missing,
@@ -224,7 +191,34 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
           open: openRowOf(openPlace),
         });
   const phasesOf = useWorkflowPhasesOf(phasesShown(stepRows));
-  const rows = withPhaseRows(stepRows, phasesOf);
+  const taskRows = withPhaseRows(stepRows, phasesOf);
+  const rows =
+    tasks === undefined
+      ? taskRows
+      : [
+          ...taskRows,
+          ...automationRows(automations ?? [], {
+            tasks: new Map(
+              tasks
+                .filter(({ id }) => places.runs.has(id))
+                .map((task) => [task.id, task]),
+            ),
+            taskRuns: runs,
+            folded,
+            isOff: (task) => showsOff(task, missing.has(task.id)),
+            first: taskRows.length === 0,
+          }),
+        ];
+  const active = rowShowing(rows, {
+    key: selected,
+    automations: automations ?? [],
+    runs: places.runs,
+    tasks: new Set(
+      listed
+        .filter((task) => sidebarSectionOf(task) === "label:tasks")
+        .map(({ id }) => id),
+    ),
+  });
 
   const reselectOpenRow = useEffectEvent(() => {
     actions.navigate(
@@ -257,9 +251,13 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
       step:
         openRunId === null ? null : { runId: openRunId, seq: Number(openSeq) },
       newSession: onNewSession,
+      automation:
+        openAutomationId === null
+          ? null
+          : { id: openAutomationId, occurrenceId: openOccurrenceId },
     };
     actions.navigate(selectionOf(place));
-    unfoldRunOf(openRowOf(place));
+    if (openTaskId !== null) unfoldRunOf(openRowOf(place));
   }, [
     openTaskId,
     openSessionId,
@@ -267,6 +265,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     openRunId,
     openSeq,
     onNewSession,
+    openAutomationId,
+    openOccurrenceId,
     actions,
   ]);
 
@@ -281,7 +281,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   const targetAt = (key: string): RowTarget | null => {
     const target = tasks === undefined ? null : targetOf(tasks, key);
     const row = rows.find((candidate) => candidate.key === key);
-    return target?.kind === "session" && row?.kind === "variant"
+    return (target?.kind === "session" && row?.kind === "variant") ||
+      (target?.kind === "task" && row?.kind === "occurrence")
       ? { ...target, titled: false }
       : target;
   };
@@ -292,8 +293,15 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   };
 
   const insights = useInsightsEntry();
+  const automationsToLookAt = useAutomationsToLookAt();
 
-  useSelectedSessionKeptAwake(rows.find((row) => row.key === selected));
+  useSelectedSessionKeptAwake(
+    rows.find((row) => row.key === active),
+    openSessionId,
+  );
+
+  const automationShown =
+    openAutomationId !== null && rows.some(({ key }) => key === active);
 
   return (
     <>
@@ -301,15 +309,37 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         newTaskDisabledReason={agentLaunchBlock}
         showBoard={space !== null}
         insights={insights}
+        automationsToLookAt={automationsToLookAt}
+        automationShown={automationShown}
+        ofArchivedRun={ofArchivedRun}
       />
       {rows.length > 0 ? (
         <TaskTree
           rows={rows}
-          selected={selected}
+          selected={active}
           newSessionDisabledReason={agentLaunchBlock}
           renaming={renaming}
           menu={menu?.key ?? null}
           onNavigate={actions.navigate}
+          onFold={({ key, expanded: open }) => {
+            actions.navigate({
+              selected,
+              expand: open ? null : key,
+              collapse: open ? key : null,
+            });
+          }}
+          onAutomationOpen={(automationId) => {
+            void navigate({
+              to: "/automations/$automationId",
+              params: { automationId },
+            });
+          }}
+          onHeldRunOpen={({ id, automationId }) => {
+            void navigate({
+              to: "/automations/$automationId/runs/$occurrenceId",
+              params: { automationId, occurrenceId: id },
+            });
+          }}
           onRenameStart={actions.startRenaming}
           onRenameEnd={actions.stopRenaming}
           onSessionFocus={focusTerminalOf}

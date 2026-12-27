@@ -85,3 +85,15 @@ export class ServerOtherMemberException extends ExceptionBase {
     super(message, { metadata: { ...holder } });
   }
 }
+
+const SERVER_WIDE_EXCEPTIONS = [
+  ServerUnreachableException,
+  ServerSessionEndedException,
+  ServerTooManyAttemptsException,
+  ServerAppTooOldException,
+  ServerTooOldException,
+] as const;
+
+export function isServerWide(error: unknown): boolean {
+  return SERVER_WIDE_EXCEPTIONS.some((exception) => error instanceof exception);
+}

@@ -1,4 +1,5 @@
 import type { Session } from "@repo/sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -10,6 +11,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import type * as Component from "~/features/task-work/components/session-title";
 import type * as SessionStatuses from "~/hooks/use-session-statuses";
+
+vi.mock("~/lib/host", async () => {
+  const { fakeHost } = await import("~/__tests__/fake-host");
+  return fakeHost({
+    automation: { list: () => new Promise(() => undefined) },
+    server: { get: () => new Promise(() => undefined) },
+  });
+});
 
 let SessionTitle: typeof Component.SessionTitle;
 let hooks: typeof SessionStatuses;
@@ -47,7 +56,11 @@ it("shows the listed status of the session beside its title, then the one the st
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 
   expect(
     await screen.findByRole("heading", { name: "Write the tests" }),

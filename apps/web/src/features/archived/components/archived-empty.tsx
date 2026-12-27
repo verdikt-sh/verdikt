@@ -20,7 +20,7 @@ export function ArchivedEmpty({ query, filtered }: ArchivedEmptyProps) {
         </div>
         <p className="mt-1 max-w-[340px] text-row-muted">
           {searching
-            ? "The search covers the names of archived tasks, flow conversations and sessions."
+            ? "The search covers the names of archived tasks, automations, flow conversations and sessions, and the dates of runs."
             : filtered
               ? "Pick All to see everything that is archived."
               : "Archive a task from its “…” menu or a right-click. Its documents and its branch are kept."}

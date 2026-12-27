@@ -1,4 +1,4 @@
-import type { StepTarget, SubFlowRun, TaskRun } from "@repo/sdk";
+import type { Occurrence, StepTarget, SubFlowRun, TaskRun } from "@repo/sdk";
 
 export type TaskRowKey = `task:${string}`;
 
@@ -16,10 +16,31 @@ export type VariantRowKey = `variant:${string}/${string}/${number}/${number}`;
 
 export type PhaseRowKey = `phase:${string}/${string}/${number}`;
 
+export type AutomationRowKey = `automation:${string}`;
+
+export type OccurrenceRowKey = `occurrence:${string}`;
+
+export type MoreRunsRowKey = `more-runs:${string}`;
+
 const PHASE_PREFIX = "phase:";
 
 export function taskRowKey(taskId: string): TaskRowKey {
   return `task:${taskId}`;
+}
+
+export function automationRowKey(automationId: string): AutomationRowKey {
+  return `automation:${automationId}`;
+}
+
+export function occurrenceRowKey({
+  id,
+  task,
+}: Pick<Occurrence, "id" | "task">): OccurrenceRowKey | TaskRowKey {
+  return task === null ? `occurrence:${id}` : taskRowKey(task.id);
+}
+
+export function moreRunsRowKey(automationId: string): MoreRunsRowKey {
+  return `more-runs:${automationId}`;
 }
 
 export function sessionRowKey(

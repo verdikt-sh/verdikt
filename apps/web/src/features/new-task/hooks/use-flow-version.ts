@@ -2,7 +2,7 @@ import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useState } from "react";
 
 import { useFlow } from "~/api/flow.queries";
-import { flowNamedIn } from "~/features/new-task/lib/skill-tokens";
+import { flowNamedIn } from "~/lib/skill-tokens";
 import type { StartAsk } from "~/lib/start-ask";
 
 export type PickedVersion = {

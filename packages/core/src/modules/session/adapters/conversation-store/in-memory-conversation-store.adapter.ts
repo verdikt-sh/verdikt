@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { lastBufferLines } from "@repo/core/libs/fs/file-lines";
 import {
   asideSuffix,
   besideOf,
@@ -11,6 +12,8 @@ import {
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.constants";
 import type {
   ConversationCopy,
+  ConversationEnd,
+  ConversationEndRead,
   ConversationPlace,
   ConversationStorePort,
   KeptConversation,
@@ -146,6 +149,51 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
     return Promise.resolve();
   }
 
+  public putBackFrom(from: string, place: ConversationPlace): Promise<void> {
+    const source = this.read(from);
+    if (source === null) {
+      return Promise.reject(new Error(`no file at ${from}`));
+    }
+    if (this.files.has(place.file)) {
+      return Promise.resolve();
+    }
+    const whole = source.slice(0, source.lastIndexOf("\n") + 1);
+    if (whole === "") {
+      return Promise.reject(
+        new Error(`no whole line of a conversation in ${from}`),
+      );
+    }
+    this.write(place.file, whole);
+    return Promise.resolve();
+  }
+
+  public held(
+    places: ReadonlyMap<string, ConversationPlace>,
+  ): Promise<ReadonlySet<string>> {
+    return Promise.resolve(
+      new Set(
+        [...places].flatMap(([sessionId, place]) =>
+          this.contentOf(sessionId, place) === null ? [] : [sessionId],
+        ),
+      ),
+    );
+  }
+
+  public lastLines(
+    sessionId: string,
+    { place, maxBytes }: ConversationEndRead,
+  ): Promise<ConversationEnd | null> {
+    const content = this.contentOf(sessionId, place);
+    return Promise.resolve(
+      content === null
+        ? null
+        : {
+            lines: lastBufferLines(Buffer.from(content, "utf8"), { maxBytes }),
+            whole: sizeOf(content) <= maxBytes,
+          },
+    );
+  }
+
   public realPath(path: string): Promise<string | null> {
     return Promise.resolve(path);
   }
@@ -165,6 +213,18 @@ export class InMemoryConversationStoreAdapter implements ConversationStorePort {
         this.files.delete(path);
       }
     }
+  }
+
+  private contentOf(
+    sessionId: string,
+    { conversationId, file }: ConversationPlace,
+  ): string | null {
+    const source = this.files.get(file) ?? null;
+    if (source !== null && !source.link) {
+      return source.content;
+    }
+    const copy = this.copies.get(sessionId) ?? null;
+    return copy?.conversationId === conversationId ? copy.conversation : null;
   }
 
   private keepNow(
