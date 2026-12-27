@@ -12,22 +12,29 @@ const LOADED_WITHOUT_IMPORT = /^(?:apps|packages)\/[^/]+\/test\//u;
 export type Change = { status: string; path: string };
 
 export type TestPlan =
-  | { run: "none" }
+  | { run: "none"; because: string }
   | { run: "related" }
   | { run: "all"; because: string };
 
-function reachIsKnown({ status, path }: Change): boolean {
-  if (status === DELETED || !CODE.test(path)) return false;
+function reachIsKnown({ path }: Change): boolean {
+  if (!CODE.test(path)) return false;
   return SPEC.test(path) || !LOADED_WITHOUT_IMPORT.test(path);
 }
 
 export function testPlan(changes: readonly Change[]): TestPlan {
   const reaching = changes.filter(({ path }) => !reachesNoTest([path]));
-  if (reaching.length === 0) return { run: "none" };
+  if (reaching.length === 0) {
+    return { run: "none", because: "nothing a unit test reads changed" };
+  }
   const unknown = reaching.find((change) => !reachIsKnown(change));
-  if (unknown === undefined) return { run: "related" };
-  const what = unknown.status === DELETED ? "deleted" : "changed";
-  return { run: "all", because: `${unknown.path} was ${what}` };
+  if (unknown !== undefined) {
+    const what = unknown.status === DELETED ? "deleted" : "changed";
+    return { run: "all", because: `${unknown.path} was ${what}` };
+  }
+  if (reaching.every(({ status }) => status === DELETED)) {
+    return { run: "none", because: "the code changes are only deletions" };
+  }
+  return { run: "related" };
 }
 
 export function changesIn(words: readonly string[]): Change[] {
@@ -63,7 +70,7 @@ function main(): void {
     return;
   }
   if (plan.run === "none") {
-    console.log(`${NAME}: nothing a unit test reads changed`);
+    console.log(`${NAME}: ${plan.because}: running no unit test`);
     return;
   }
   console.log(
@@ -75,7 +82,7 @@ function main(): void {
     "run",
     "test",
     "--continue",
-    "--concurrency=25%",
+    "--concurrency=2",
     `--filter=...[${base}]`,
     "--",
     `--changed=${base}`,
