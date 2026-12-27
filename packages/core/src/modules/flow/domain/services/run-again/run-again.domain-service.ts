@@ -23,9 +23,16 @@ import type {
 } from "@repo/core/modules/flow/domain/services/run-again/run-again.types";
 import type { SkillVersion } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 
+const IGNORED_KEYS: ReadonlySet<string> = new Set([
+  "root",
+  "source",
+  "skillVersions",
+  "toolTrust",
+]);
+
 function definitionOf(step: SnapshotStep): string {
   return JSON.stringify(step, (key, value: unknown) => {
-    if (key === "root" || key === "source" || key === "skillVersions") {
+    if (IGNORED_KEYS.has(key)) {
       return undefined;
     }
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -150,7 +157,11 @@ export class RunAgainDomainService {
       steps.some(
         (step) =>
           (step.kind === "skill" &&
-            step.mcp.some(({ origin }) => origin === "project")) ||
+            (step.mcp.some(({ origin }) => origin === "project") ||
+              step.tools.some(({ versions }) =>
+                versions.some(({ level }) => level === "project"),
+              ))) ||
+          (step.kind === "tool" && step.tool.level === "project") ||
           (step.kind === "flow" && step.flow.ref.level === "project"),
       )
     );

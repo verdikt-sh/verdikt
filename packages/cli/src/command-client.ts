@@ -113,7 +113,7 @@ function opensApp([noun, verb]: readonly string[]): boolean {
 
 function readsInput(argv: readonly string[]): boolean {
   const end = argv.indexOf("--");
-  return (end === -1 ? argv : argv.slice(0, end)).some(
+  return (end === -1 ? COMMAND_TREE.ownWords(argv) : argv.slice(0, end)).some(
     (word) => word === "-" || word === "--stdin",
   );
 }
@@ -130,7 +130,7 @@ export class CommandClient {
       VERSION_WORDS.has(first) ? ["version", ...rest] : world.argv,
     );
     this.voice = {
-      json: asksJson(world.argv),
+      json: asksJson(this.argv),
       name: this.nameTyped(),
       width: world.width,
     };

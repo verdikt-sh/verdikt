@@ -22,6 +22,7 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    tool: { get: () => Promise.resolve(null) },
     flowSecret: {
       list: () => host.list(),
       set: (input: unknown) => host.set(input),
@@ -51,23 +52,28 @@ const KEPT: SecretOverview = {
       name: "SLACK_BOT_TOKEN",
       preview: "xoxb••••",
       flows: null,
+      tools: [],
       setAt: daysAgo(10),
       replacedAt: daysAgo(3),
       usedAt: daysAgo(0),
       usedBy: ["ship", "ship-compare"],
+      usedByTools: ["reports/publish"],
     },
     {
       name: "NPM_TOKEN",
       preview: "••••",
       flows: ["ship-compare"],
+      tools: [],
       setAt: daysAgo(2),
       replacedAt: null,
       usedAt: null,
       usedBy: [],
+      usedByTools: [],
     },
   ],
   shell: [{ name: "GITHUB_TOKEN", usedBy: ["ship"] }],
   flows: ["ship", "ship-compare"],
+  tools: [],
   shortest: 8,
 };
 
@@ -118,10 +124,10 @@ it("lists the secrets this Mac keeps by name, with where they are used, and the 
   ).toBeInTheDocument();
   expect(screen.getByText("encrypted by the Keychain")).toBeInTheDocument();
   expect(rowOf("SLACK_BOT_TOKEN")).toHaveTextContent(
-    "xoxb••••Used by /ship, /ship-compare, last used now · replaced 3d ago",
+    "xoxb••••Used by /ship, /ship-compare, reports/publish, last used now · replaced 3d ago",
   );
   expect(rowOf("NPM_TOKEN")).toHaveTextContent(
-    "••••Used by no flow, never used · added 2d ago · only for /ship-compare",
+    "••••Used by no flow and no tool, never used · added 2d ago · only for /ship-compare",
   );
   const shell = screen.getByRole("list", { name: "Secrets from your shell" });
   expect(shell).toHaveTextContent("GITHUB_TOKENUsed by /ship");
@@ -212,6 +218,7 @@ it("adds a secret for every flow, and closes once it is kept", async () => {
     name: "SENTRY_TOKEN",
     value: "sntrys-planted-0001",
     flows: null,
+    tools: [],
   });
   await vi.waitFor(() => {
     expect(queryClient.getMutationCache().getAll()).toEqual([]);
@@ -319,11 +326,12 @@ it("replaces a secret under its name, and keeps it to the flows it was limited t
       name: "NPM_TOKEN",
       value: "npm_planted_rotated_02",
       flows: ["ship-compare"],
+      tools: [],
     });
   });
 });
 
-it("deletes a secret once asked, and says the flows that name it will ask for it", async () => {
+it("deletes a secret once asked, and says the flows and tools that name it will ask for it", async () => {
   host.delete.mockResolvedValue({ deleted: true });
   openSecrets();
   await screen.findByText("SLACK_BOT_TOKEN");
@@ -334,7 +342,7 @@ it("deletes a secret once asked, and says the flows that name it will ask for it
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent("Delete SLACK_BOT_TOKEN?");
   expect(dialog).toHaveTextContent(
-    "Flows that name it ask for it before launch.",
+    "Flows and tools that name it ask for it before they run.",
   );
   expect(host.delete).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", { name: /^Delete/u }));
@@ -541,7 +549,7 @@ it("lets a secret be entered again, from the alert, when the ones it keeps stay 
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent(
-    /enter again the ones your flows need.+Conversations begun before then stay on this device/u,
+    /enter again the ones your flows and tools need.+Conversations begun before then stay on this device/u,
   );
   fireEvent.click(within(alert).getByRole("button", { name: "Enter again" }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();

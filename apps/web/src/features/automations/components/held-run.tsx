@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useApproveRun, useSkipRun } from "~/api/automation.mutations";
 import { ChangeCounts } from "~/components/change-counts";
+import { FlowTrustCards } from "~/components/flow-trust-cards";
 import { ScriptLines } from "~/components/script-lines";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -13,10 +14,15 @@ import {
   heldWords,
   remedyOf,
 } from "~/features/automations/lib/held-words";
+import { flowTrustNoteOf, whyFlowAsked } from "~/lib/flow-trust-text";
 import { MESSAGES } from "~/lib/messages";
 import { notifyFailure } from "~/lib/notify";
+import { LOADS_OUTSIDE, shownApproval } from "~/lib/tool-approval";
 
-type Question = OccurrenceDetail["questions"][number];
+type ToApprove = Pick<
+  OccurrenceDetail["questions"][number],
+  "script" | "diff" | "content"
+>;
 
 type HeldRunProps = {
   id: string;
@@ -26,7 +32,7 @@ type HeldRunProps = {
   onSkip: () => void;
 };
 
-function ScriptToApprove({ question }: { question: Question }) {
+function ScriptToApprove({ question }: { question: ToApprove }) {
   const { script: path, diff, content } = question;
   return (
     <div className="mt-4">
@@ -82,7 +88,8 @@ export function HeldRun({
   const skip = useSkipRun(id);
   const [approvedBefore, setApprovedBefore] = useState(false);
   const about = { ...known, approvedBefore };
-  const { questions } = known;
+  const { questions, tools, flowTrusts } = known;
+  const [onlyTrust] = flowTrusts.length === 1 ? flowTrusts : [];
   const { text, detail, action } = heldWords(about);
 
   const go = (): void => {
@@ -97,10 +104,20 @@ export function HeldRun({
           script,
           fingerprint,
         })),
+        shownTools: tools.map(({ name, fingerprint }) => ({
+          name,
+          fingerprint,
+        })),
+        shownFlowTrusts: flowTrusts.map(({ flow, fingerprint }) => ({
+          flow,
+          fingerprint,
+        })),
       },
       {
         onSuccess: () => {
-          setApprovedBefore(questions.length > 0);
+          setApprovedBefore(
+            questions.length + tools.length + flowTrusts.length > 0,
+          );
         },
         onError: (error) => {
           notifyFailure(error, "HELD.NOT_APPROVED");
@@ -145,6 +162,25 @@ export function HeldRun({
           question={question}
         />
       ))}
+      {tools.map((tool) => (
+        <div key={tool.script}>
+          <ScriptToApprove
+            question={{ ...tool, content: shownApproval(tool.content) }}
+          />
+          {tool.loadsOutside && (
+            <p className="mt-2 text-note-muted">{LOADS_OUTSIDE}</p>
+          )}
+        </div>
+      ))}
+      {flowTrusts.length > 0 && (
+        <div className="mt-4 flex flex-col gap-3">
+          <FlowTrustCards trusts={flowTrusts} />
+          <p className="text-note-muted">
+            {onlyTrust !== undefined && `${whyFlowAsked(onlyTrust)} `}
+            {flowTrustNoteOf(flowTrusts)}
+          </p>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {!starting && <Remedy about={about} automationId={automationId} />}
         <Button

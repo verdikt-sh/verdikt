@@ -30,7 +30,11 @@ import { OccurrenceResultService } from "@repo/core/modules/automation/services/
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  FlowService,
+  type ShownFlowTrust,
+  type ShownTool,
+} from "@repo/core/modules/flow/flow.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -44,6 +48,12 @@ export interface ShownScript {
   root: string;
   script: string;
   fingerprint: string;
+}
+
+export interface ShownToApprove {
+  scripts: readonly ShownScript[];
+  tools: readonly ShownTool[];
+  flowTrusts: readonly ShownFlowTrust[];
 }
 
 interface StartInput {
@@ -133,7 +143,7 @@ export class OccurrenceLaunchService {
 
   public async approve(
     id: string,
-    shown: readonly ShownScript[],
+    shown: ShownToApprove,
   ): Promise<OccurrenceAggregate | null> {
     const held = await this.occurrences.getById(id);
     if (held?.state !== "held") {
@@ -143,7 +153,10 @@ export class OccurrenceLaunchService {
     if (automation === null) {
       return held;
     }
-    if (shown.length > 0) {
+    if (
+      shown.scripts.length + shown.tools.length + shown.flowTrusts.length >
+      0
+    ) {
       await this.trust(automation, shown);
     }
     const occurrence = await this.turns.changeOccurrence(held, (now) =>
@@ -166,7 +179,7 @@ export class OccurrenceLaunchService {
 
   private async trust(
     automation: AutomationAggregate,
-    shown: readonly ShownScript[],
+    shown: ShownToApprove,
   ): Promise<void> {
     const check = await this.checks.of(
       automation,
@@ -176,15 +189,27 @@ export class OccurrenceLaunchService {
       return;
     }
     const questions = check.questions.filter((question) =>
-      shown.some(
+      shown.scripts.some(
         ({ root, script, fingerprint }) =>
           root === question.root &&
           script === question.script &&
           fingerprint === question.fingerprint,
       ),
     );
-    if (questions.length > 0) {
-      await this.flows.trust({ ...check.ask, questions });
+    const tools = check.tools.filter((tool) =>
+      shown.tools.some(
+        ({ name, fingerprint }) =>
+          name === tool.name && fingerprint === tool.fingerprint,
+      ),
+    );
+    const flowTrusts = check.flowTrusts.filter((trust) =>
+      shown.flowTrusts.some(
+        ({ flow, fingerprint }) =>
+          flow === trust.flow && fingerprint === trust.fingerprint,
+      ),
+    );
+    if (questions.length + tools.length + flowTrusts.length > 0) {
+      await this.flows.trust({ ...check.ask, questions, tools, flowTrusts });
     }
   }
 
@@ -249,6 +274,8 @@ export class OccurrenceLaunchService {
         startRef: ask.startRef,
         orgId: this.tasks.spaceOf(automation.orgId, attached),
         from: "base",
+        withoutTools: [],
+        askToolsOf: [],
         session: {
           id: randomUUID(),
           model: choice.model,

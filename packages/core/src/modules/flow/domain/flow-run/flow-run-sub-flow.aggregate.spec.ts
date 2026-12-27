@@ -46,6 +46,7 @@ function flowStep(id: string, foreach: string | null = null): SnapshotStep {
       source: { kind: "working-tree" },
       inputs: [],
       skillVersions: [],
+      toolTrust: null,
       requires: [],
       steps: [script("tag")],
     },
@@ -69,6 +70,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 

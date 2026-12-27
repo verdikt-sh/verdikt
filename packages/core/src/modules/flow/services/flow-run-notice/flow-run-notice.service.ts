@@ -30,6 +30,7 @@ import { TaskRunChangedEvent } from "@repo/core/modules/flow/domain/flow-run/tas
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type { SuspensionView } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolStepService } from "@repo/core/modules/flow/services/flow-tool-step/flow-tool-step.service";
 
 export const CONFIRM_CHOICES = ["approve", "reject"] as const;
 
@@ -66,6 +67,7 @@ export class FlowRunNoticeService {
   public constructor(
     private readonly events: EventBus,
     private readonly views: FlowRunViewService,
+    private readonly toolSteps: FlowToolStepService,
   ) {}
 
   public nextChange(): Promise<void> {
@@ -248,6 +250,7 @@ export class FlowRunNoticeService {
     run: FlowRunAggregate,
     { seq, label }: BudgetReachedNotice,
   ): void {
+    const kind = run.path().snapshotStep(seq)?.kind;
     this.events.publish(
       new FlowBudgetReachedEvent({
         runId: run.id,
@@ -255,8 +258,7 @@ export class FlowRunNoticeService {
         seq,
         flow: run.snapshot.name,
         label,
-        kind:
-          run.path().snapshotStep(seq)?.kind === "script" ? "script" : "skill",
+        kind: kind === "script" || kind === "tool" ? kind : "skill",
       }),
     );
   }
@@ -286,6 +288,7 @@ export class FlowRunNoticeService {
 
   public scriptStarted(run: FlowRunAggregate, seq: number): void {
     const started = run.path().snapshotStep(seq);
+    this.toolSteps.started(run, seq);
     if (started?.kind === "flow") {
       this.events.publish(
         new ChildRunDueEvent({
@@ -471,7 +474,7 @@ export class FlowRunNoticeService {
   }
 }
 
-function plainVariant(label: string): NotifyVariant {
+export function plainVariant(label: string): NotifyVariant {
   return {
     label,
     rank: null,

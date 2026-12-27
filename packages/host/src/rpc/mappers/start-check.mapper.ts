@@ -1,25 +1,75 @@
 import type {
   PreparedStart as PreparedStartDto,
   StartCheck as StartCheckDto,
+  StartFlowTrust as StartFlowTrustDto,
   StartQuestion as StartQuestionDto,
 } from "@repo/core/modules/flow/flow.service";
+import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
+import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
 import type {
   PreparedStart,
   StartCheck,
+  StartFlowTrust,
   StartQuestion,
   StartSecret,
-  StartSignIn,
+  StartTool,
+  StartTools,
 } from "@repo/sdk";
 
-function toStartSecret(secret: StartCheckDto["secrets"][number]): StartSecret {
-  return { name: secret.name, found: secret.found, ready: secret.ready };
+type CheckedTools = NonNullable<StartCheckDto["tools"]>;
+
+function toSecret({
+  name,
+  found,
+  ready,
+}: StartCheckDto["secrets"][number]): StartSecret {
+  return { name, found, ready };
 }
 
-function toStartSignIn(signIn: StartCheckDto["signIns"][number]): StartSignIn {
+export function toStartTool(
+  question: CheckedTools["questions"][number],
+): StartTool {
   return {
-    server: signIn.server,
-    url: signIn.url,
-    signedIn: signIn.signedIn,
+    name: question.name,
+    script: question.script,
+    language: question.language,
+    description: question.description,
+    secrets: [...question.secrets],
+    confirm: question.confirm,
+    helpers: [...question.helpers],
+    loadsOutside: question.loadsOutside,
+    reason: question.reason,
+    fingerprint: question.fingerprint,
+    content: question.content,
+    diff: question.diff === null ? null : toToolDiff(question.diff),
+    changedBy: question.changedBy,
+    changedAt: question.changedAt?.toISOString() ?? null,
+  };
+}
+
+function toStartTools(tools: CheckedTools): StartTools {
+  return {
+    branch: tools.branch,
+    canLeaveOut: tools.canLeaveOut,
+    secrets: tools.secrets.map(toSecret),
+    questions: tools.questions.map(toStartTool),
+  };
+}
+
+export function toStartFlowTrust(question: StartFlowTrustDto): StartFlowTrust {
+  return {
+    flow: question.flow,
+    level: question.level,
+    path: question.path,
+    reason: question.reason,
+    branch: question.branch,
+    base: question.base,
+    content: question.content,
+    diff: question.diff === null ? null : toScriptDiff(question.diff),
+    changedBy: question.changedBy,
+    changedAt: question.changedAt?.toISOString() ?? null,
+    tools: [...question.tools],
+    fingerprint: question.fingerprint,
   };
 }
 
@@ -28,9 +78,15 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
     flow: check.flow,
     refused: check.refused,
     missing: [...check.missing],
-    secrets: check.secrets.map((secret) => toStartSecret(secret)),
-    signIns: check.signIns.map((signIn) => toStartSignIn(signIn)),
-    questions: check.questions.map((question) => toStartQuestion(question)),
+    secrets: check.secrets.map(toSecret),
+    signIns: check.signIns.map(({ server, url, signedIn }) => ({
+      server,
+      url,
+      signedIn,
+    })),
+    questions: check.questions.map(toStartQuestion),
+    tools: check.tools === null ? null : toStartTools(check.tools),
+    flowTrusts: check.flowTrusts.map(toStartFlowTrust),
   };
 }
 
@@ -39,9 +95,15 @@ export function toPreparedStart(prepared: PreparedStartDto): PreparedStart {
     flow: prepared.flow,
     refused: prepared.refused,
     missing: [...prepared.missing],
-    secrets: prepared.secrets.map((secret) => toStartSecret(secret)),
-    signIns: prepared.signIns.map((signIn) => toStartSignIn(signIn)),
-    questions: prepared.questions.map((question) => toStartQuestion(question)),
+    secrets: prepared.secrets.map(toSecret),
+    signIns: prepared.signIns.map(({ server, url, signedIn }) => ({
+      server,
+      url,
+      signedIn,
+    })),
+    questions: prepared.questions.map(toStartQuestion),
+    tools: prepared.tools === null ? null : toStartTools(prepared.tools),
+    flowTrusts: prepared.flowTrusts.map(toStartFlowTrust),
     permissionMode: prepared.permissionMode,
   };
 }
@@ -55,18 +117,6 @@ export function toStartQuestion(question: StartQuestionDto): StartQuestion {
     reason: question.reason,
     fingerprint: question.fingerprint,
     content: question.content,
-    diff:
-      question.diff === null
-        ? null
-        : {
-            added: question.diff.added,
-            removed: question.diff.removed,
-            lines: question.diff.lines.map((line) => ({
-              change: line.change,
-              before: line.before,
-              after: line.after,
-              text: line.text,
-            })),
-          },
+    diff: question.diff === null ? null : toScriptDiff(question.diff),
   };
 }

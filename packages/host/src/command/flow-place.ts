@@ -6,6 +6,7 @@ import type { NewFlowLevel } from "@repo/sdk";
 export interface FlowPlaceOptions {
   readonly repo: string | null;
   readonly personal: boolean;
+  readonly what?: "flow" | "tool";
 }
 
 export interface FlowPlace {
@@ -15,12 +16,12 @@ export interface FlowPlace {
 
 export async function flowPlace(
   at: RunnerPlace,
-  { repo, personal }: FlowPlaceOptions,
+  { repo, personal, what = "flow" }: FlowPlaceOptions,
 ): Promise<FlowPlace> {
   if (personal && repo !== null) {
     throw mistyped(
-      "A personal flow is of no repo: give --personal or --repo, not both.",
-      "verdikt help flow",
+      `A personal ${what} is of no repo: give --personal or --repo, not both.`,
+      `verdikt help ${what}`,
     );
   }
   const repos = new RepoHere(at);

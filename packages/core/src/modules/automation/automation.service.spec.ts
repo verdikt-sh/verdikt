@@ -1,6 +1,10 @@
 import type { ShownScript } from "@repo/core/modules/automation/automation.service";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import type {
+  ShownFlowTrust,
+  ShownTool,
+} from "@repo/core/modules/flow/flow.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import {
   type AutomationBed,
@@ -13,6 +17,7 @@ import {
   trustScripts,
 } from "@repo/core/test-utils/automation-testing";
 import { disconnectBedRepo } from "@repo/core/test-utils/flow-testing";
+import { PROJECT_TOOLS } from "@repo/core/test-utils/tool-testing";
 import { PROMPT_MAX_LENGTH } from "@repo/sdk/task-title";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +30,15 @@ const DIGEST_FORM = {
   inputs: {},
   cron: "0 8 * * *",
 } as const;
+const REPORT_WITH_A_TOOL = `
+inputs:
+  client: { type: text, required: true }
+steps:
+  - id: collect
+    tool: collect
+  - id: review
+    ask: Send the report?
+`;
 const CHANGED = "#!/bin/sh\necho changed\n";
 
 describe("AutomationService", () => {
@@ -70,8 +84,18 @@ describe("AutomationService", () => {
     return held;
   }
 
-  async function approvedRun(id: string, shown: readonly ShownScript[]) {
-    await bed.automations.approve({ id, shown });
+  async function approvedRun(
+    id: string,
+    shown:
+      | readonly ShownScript[]
+      | { tools: readonly ShownTool[]; flowTrusts?: readonly ShownFlowTrust[] },
+  ) {
+    await bed.automations.approve({
+      id,
+      shown: "tools" in shown ? [] : shown,
+      shownTools: "tools" in shown ? shown.tools : [],
+      shownFlowTrusts: "tools" in shown ? (shown.flowTrusts ?? []) : [],
+    });
     return runOnceLaunched(bed, id);
   }
 
@@ -105,6 +129,25 @@ describe("AutomationService", () => {
   }
 
   describe("creating and changing", () => {
+    it("says a flow asks at the step of a tool that waits for a yes", async () => {
+      bed.putFlow(
+        "report",
+        REPORT_WITH_A_TOOL.replace(
+          "tool: collect",
+          "tool: collect\n    confirm: true",
+        ),
+      );
+      bed.toolDisk.put(`${PROJECT_TOOLS}/collect.sh`, "echo collect\n");
+
+      expect(
+        await bed.automations.flowAsks({
+          repoId: bed.repoId,
+          level: "project",
+          name: "report",
+        }),
+      ).toBe(1);
+    });
+
     it("keeps an automation, on, with its next run", async () => {
       const created = await createAutomation(bed);
 
@@ -357,6 +400,72 @@ describe("AutomationService", () => {
       expect(await approvedRun(held.id, held.questions)).toMatchObject({
         status: "working",
         skipReason: null,
+      });
+    });
+
+    it("waits for a tool nobody approved, then starts once it is", async () => {
+      bed.putFlow("report", REPORT_WITH_A_TOOL);
+      bed.toolDisk.put(`${PROJECT_TOOLS}/collect.sh`, "echo collect\n");
+      const { id } = await createAutomation(bed);
+      const held = await heldRun(id);
+
+      expect(held).toMatchObject({
+        status: "held",
+        task: null,
+        hold: {
+          reason: "scripts",
+          scripts: [{ script: "collect.sh", reason: "new" }],
+        },
+        questions: [],
+        tools: [{ name: "collect", reason: "new" }],
+      });
+      expect(await bed.module.get(TaskService).liveIds()).toEqual([]);
+
+      expect(
+        await approvedRun(held.id, {
+          tools: held.tools.map(({ name }) => ({
+            name,
+            fingerprint: "another one",
+          })),
+        }),
+      ).toMatchObject({ status: "held" });
+      await approvedRun(held.id, { tools: held.tools });
+      expect(await bed.module.get(TaskService).liveIds()).toHaveLength(1);
+    });
+
+    it("waits for the trust-tools line of its flow, then starts once it is approved", async () => {
+      bed.putFlow("report", `trust-tools: true${REPORT_WITH_A_TOOL}`);
+      bed.toolDisk.put(`${PROJECT_TOOLS}/collect.sh`, "echo collect\n");
+      const { id } = await createAutomation(bed);
+      const held = await heldRun(id);
+
+      expect(held).toMatchObject({
+        status: "held",
+        hold: { reason: "scripts", scripts: [{ reason: "new" }] },
+        questions: [],
+        tools: [],
+        flowTrusts: [{ flow: "report", tools: ["collect"] }],
+      });
+
+      expect(await approvedRun(held.id, { tools: [] })).toMatchObject({
+        status: "held",
+      });
+      await approvedRun(held.id, held);
+      expect(await bed.module.get(TaskService).liveIds()).toHaveLength(1);
+    });
+
+    it("waits for a key a tool lacks", async () => {
+      bed.putFlow("report", REPORT_WITH_A_TOOL);
+      bed.toolDisk.put(
+        `${PROJECT_TOOLS}/collect.sh`,
+        "# Collect.\n# secrets: [CRM_KEY]\necho collect\n",
+      );
+      const { id } = await createAutomation(bed);
+      const held = await heldRun(id);
+
+      expect(await approvedRun(held.id, { tools: held.tools })).toMatchObject({
+        status: "held",
+        hold: { reason: "secret", secrets: ["CRM_KEY"] },
       });
     });
 

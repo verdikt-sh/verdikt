@@ -80,7 +80,7 @@ describe("RipgrepWorktreeFilesAdapter", () => {
     maxFiles = 50_000,
   ): ReturnType<RipgrepWorktreeFilesAdapter["list"]> {
     return adapter.list({
-      taskId: TASK_ID,
+      id: TASK_ID,
       worktree: WORKTREE,
       slug: "fix-the-login",
       maxFiles,
@@ -229,7 +229,7 @@ describe("RipgrepWorktreeFilesAdapter", () => {
     });
     await expect(
       lost.list({
-        taskId: TASK_ID,
+        id: TASK_ID,
         worktree: WORKTREE,
         slug: "fix-the-login",
         maxFiles: 10,

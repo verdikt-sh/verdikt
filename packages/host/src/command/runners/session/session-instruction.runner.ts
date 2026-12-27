@@ -9,6 +9,8 @@ const KINDS = {
   "flow-step": "The step of a flow",
   "flow-change": "A conversation that changes a flow",
   "flow-new": "A conversation that writes a flow",
+  "tool-change": "A conversation that changes a tool",
+  "tool-new": "A conversation that writes a tool",
 } as const;
 
 const PLACES = {

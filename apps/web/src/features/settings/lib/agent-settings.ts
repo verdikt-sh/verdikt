@@ -37,4 +37,12 @@ export const ADDITION_SETTINGS: Record<SessionAdditionKind, Setting> =
       title: "Writing a new flow",
       words: "instructions prompt text",
     },
+    "tool-change": {
+      title: "Changing a tool",
+      words: "instructions prompt text",
+    },
+    "tool-new": {
+      title: "Writing a new tool",
+      words: "instructions prompt text",
+    },
   });

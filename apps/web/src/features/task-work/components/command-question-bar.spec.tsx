@@ -188,7 +188,14 @@ it("shows the scripts before they are trusted", async () => {
       action: "trust the scripts of the flow",
       subjects: ['"ship"'],
       cannotUndo: false,
-      shown: { kind: "scripts", questions: [SCRIPT], test: false },
+      shown: {
+        kind: "scripts",
+        questions: [SCRIPT],
+        tools: [],
+        covered: [],
+        flowTrusts: [],
+        test: false,
+      },
     }),
   );
 

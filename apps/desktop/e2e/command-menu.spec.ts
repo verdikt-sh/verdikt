@@ -325,6 +325,7 @@ test("⌘K goes to the Archived page, and finds an archived session, greyed out,
         "Archived",
         /^Settings/u,
         "Flows",
+        "Tools",
         "Automations",
       ]);
       await expect(

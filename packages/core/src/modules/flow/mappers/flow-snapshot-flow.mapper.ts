@@ -9,6 +9,7 @@ import type {
   FrozenStep,
   SnapshotFlowStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import type { ToolTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import {
   snapshotHeadSchema,
   snapshotStepSchema,
@@ -17,6 +18,7 @@ import {
   variantStepSchema,
 } from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
 import { flowSourceSchema } from "@repo/core/modules/flow/mappers/flow-source.mapper";
+import { TOOL_CONFIRMS } from "@repo/core/modules/tool/tool.service";
 import { z } from "zod";
 
 const flowInputSchema: z.ZodType<FlowInput> = z.object({
@@ -45,6 +47,25 @@ const skillVersionsSchema = z
   )
   .default([]);
 
+const toolTrustSchema: z.ZodType<ToolTrust | null> = z
+  .object({
+    root: z.string().default(""),
+    confirms: z.record(z.string(), z.enum(TOOL_CONFIRMS)),
+    checked: z.array(z.string()).default([]),
+    yeses: z
+      .array(
+        z.object({
+          root: z.string(),
+          script: z.string(),
+          fingerprint: z.string(),
+        }),
+      )
+      .default([]),
+    asks: z.array(z.string()).nullable().default(null),
+  })
+  .nullable()
+  .default(null);
+
 type FlowStepOf<Step> = Omit<SnapshotFlowStep, "flow"> & {
   flow: Omit<FrozenFlow, "steps"> & { steps: Step[] };
 };
@@ -66,6 +87,7 @@ function snapshotFlowStepSchemaOf<Step>(
       requires: z.array(z.string()),
       steps: z.array(frozenStepSchema),
       skillVersions: skillVersionsSchema,
+      toolTrust: toolTrustSchema,
     }),
     argument: z.string().nullable(),
     transition: z.literal("goes-on"),
@@ -82,6 +104,11 @@ const frozenStepSchema: z.ZodType<FrozenStep> = z.union([
   snapshotWorkflowStepSchema,
 ]);
 
+const broughtScriptSchema = z.object({
+  path: z.string(),
+  fingerprint: z.string(),
+});
+
 export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   ...snapshotHeadSchema,
   steps: z.array(
@@ -90,7 +117,13 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   skills: z.array(z.string()).nullable(),
   argumentSecret: z.boolean(),
   brought: z
-    .array(z.object({ path: z.string(), fingerprint: z.string() }))
+    .array(
+      z.union([
+        broughtScriptSchema.extend({ content: z.string() }),
+        broughtScriptSchema,
+      ]),
+    )
     .default([]),
   skillVersions: skillVersionsSchema,
+  toolTrust: toolTrustSchema,
 });

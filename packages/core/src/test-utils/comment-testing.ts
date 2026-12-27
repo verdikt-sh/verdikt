@@ -76,6 +76,8 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      withoutTools: [],
+      askToolsOf: [],
       startRef: null,
       inputs: null,
       from: "base",
@@ -218,7 +220,7 @@ export function sharedTasks(
     Promise.resolve({
       shared: new Set(taskIds),
       away: new Set(),
-      flowConversations: new Set(),
+      conversations: new Set(),
       mine: new Set(taskIds),
       mineAnywhere: new Set(taskIds),
       returned: new Set(),

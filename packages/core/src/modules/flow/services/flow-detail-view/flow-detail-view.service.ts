@@ -15,6 +15,7 @@ import type { Place } from "@repo/core/modules/flow/services/flow-place/flow-pla
 import type { McpDeclarations } from "@repo/core/modules/mcp-server/mcp-server.service";
 import type { RepoBase } from "@repo/core/modules/repo/repo.service";
 import type { Skill } from "@repo/core/modules/skill/skill.service";
+import type { OfferedTool } from "@repo/core/modules/tool/tool.service";
 
 export interface ShownFlow {
   place: Place;
@@ -25,6 +26,7 @@ export interface ShownFlow {
   deleted: ReadonlySet<string>;
   skills: Skill[];
   servers: McpDeclarations;
+  tools: OfferedTool[];
 }
 
 export function flowSourceOf({
@@ -57,6 +59,7 @@ export class FlowDetailViewService {
   public detailOf({
     skills,
     servers,
+    tools,
     file,
     ...found
   }: ShownFlow): Omit<
@@ -87,6 +90,7 @@ export class FlowDetailViewService {
               inputs: definition?.inputs ?? [],
               skills: known,
               servers,
+              tools,
             }),
     });
     return {
@@ -98,6 +102,7 @@ export class FlowDetailViewService {
         model: definition?.model ?? null,
         effort: definition?.effort ?? null,
         permissions: definition?.permissions ?? null,
+        trustTools: (definition?.trustTools ?? null) !== null,
       },
       inputs: this.details.inputsOf(
         definition?.inputs ?? [],

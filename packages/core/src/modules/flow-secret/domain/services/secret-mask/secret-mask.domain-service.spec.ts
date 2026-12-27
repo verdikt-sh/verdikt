@@ -34,6 +34,17 @@ describe("SecretMaskDomainService", () => {
     }
   });
 
+  it("masks a secret whose letters out of ASCII a script wrote as JSON escapes", () => {
+    const both = masks.maskOf([{ name: "KEY", value: 'pässwörd-"🔑"-1' }]);
+
+    expect(
+      both.text(String.raw`{"k": "p\u00e4ssw\u00f6rd-\"\ud83d\udd11\"-1"}`),
+    ).toBe('{"k": "•••• KEY"}');
+    expect(both.text(String.raw`p\u00E4ssw\u00F6rd-\"\uD83D\uDD11\"-1`)).toBe(
+      "•••• KEY",
+    );
+  });
+
   it("masks a secret base64-encoded inside a longer text, at any byte offset", () => {
     for (const before of ["", "a", "ab", "abc"]) {
       const header = base64(`${before}user:${TOKEN}`);

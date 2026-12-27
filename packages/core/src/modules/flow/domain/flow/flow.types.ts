@@ -1,6 +1,10 @@
-import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import type {
+  BroughtScript,
+  BroughtToolFile,
+} from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import type { FlowSnapshotLaunch } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
 import type { FlowSource } from "@repo/core/modules/flow/domain/flow/flow-source.types";
+import type { LaunchTools } from "@repo/core/modules/flow/domain/flow/launch-tools.types";
 import type {
   MergeStep,
   SnapshotMergeStep,
@@ -13,6 +17,15 @@ import type {
   FlowStep,
   SnapshotFlowStep,
 } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
+import type {
+  NamedTools,
+  SnapshotToolStep,
+  ToolStep,
+} from "@repo/core/modules/flow/domain/flow/tool-step.types";
+import type {
+  LaunchTrusts,
+  ToolTrust,
+} from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import type {
   KeepRule,
@@ -220,6 +233,7 @@ export interface SkillStep extends VariantRules {
   outputs: OutputDeclaration[] | null;
   confirm: boolean;
   mcp: string[];
+  tools: string[];
   agent: AgentName | null;
   notify: NotifyScript | null;
   place: ProblemPlace | null;
@@ -271,6 +285,7 @@ export interface UnknownStep {
 export type Step =
   | SkillStep
   | ScriptStep
+  | ToolStep
   | AskStep
   | ChooseStep
   | MergeStep
@@ -290,6 +305,7 @@ export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
   onCheckout: boolean;
+  trustTools: { text: string } | null;
   description: string | null;
   title: string | null;
   inputs: FlowInput[];
@@ -358,6 +374,7 @@ export interface SnapshotSkillStep {
   confirm: boolean;
   notify: SnapshotNotify | null;
   mcp: McpServer[];
+  tools: NamedTools[];
   agent: AgentName | null;
 }
 
@@ -421,6 +438,7 @@ export type ItemValue = string | Readonly<Record<string, unknown>>;
 export type SnapshotStep =
   | SnapshotSkillStep
   | SnapshotScriptStep
+  | SnapshotToolStep
   | SnapshotAskStep
   | SnapshotChooseStep
   | SnapshotMergeStep
@@ -442,8 +460,9 @@ export interface FlowSnapshot {
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
-  brought: BroughtScript[];
+  brought: (BroughtScript | BroughtToolFile)[];
   skillVersions: SkillVersion[];
+  toolTrust: ToolTrust | null;
 }
 
 export interface StepStart {
@@ -474,18 +493,8 @@ export interface FlowLaunch {
   suggestScripts: FrozenScript[];
   skills: FrozenSkill[];
   unread: UnreadScript[];
+  tools: LaunchTools | null;
+  trusts: LaunchTrusts;
 }
 
-export type ExpandedLaunch = Omit<
-  FlowLaunch,
-  | "source"
-  | "launchScript"
-  | "serverScripts"
-  | "suggestScripts"
-  | "skills"
-  | "unread"
->;
-
-export type StepTarget =
-  | { kind: "session"; sessionId: string }
-  | { kind: "step"; runId: string; seq: number };
+export type { StepTarget } from "@repo/core/modules/flow/domain/flow/step-target.types";

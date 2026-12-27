@@ -111,7 +111,13 @@ describe("the code of a flow run, on this device's git and disk", () => {
 
   function again(run: FlowRunAggregate, from: FlowAgainFrom = "worktree") {
     return bed.commands.execute(
-      new RunFlowAgainCommand({ runId: run.id, from, ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId: run.id,
+        from,
+        ab: null,
+      }),
     );
   }
 

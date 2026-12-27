@@ -82,7 +82,7 @@ export function useConversationsHere(): ReadonlySet<string> | null {
   const { data } = useQuery(conversationsHereQuery());
   return data === undefined
     ? null
-    : new Set([...data.sessions, ...data.flowConversations]);
+    : new Set([...data.sessions, ...data.conversationTasks]);
 }
 
 export function useConversationPlaces({

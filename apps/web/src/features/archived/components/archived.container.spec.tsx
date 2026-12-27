@@ -115,6 +115,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function withAutomations(automations: ArchivedAutomation[]): void {
@@ -338,6 +339,7 @@ describe("ArchivedContainer", () => {
       tasks: [],
       sessions: [],
       flowConversations: [],
+      toolConversations: [],
     });
     renderAt("/archived");
 
@@ -440,6 +442,7 @@ describe("ArchivedContainer", () => {
     tasks: ARCHIVED.tasks.map((task, index) =>
       index === 0 ? { ...task, flowName: "ship" } : task,
     ),
+    toolConversations: [],
     flowConversations: [
       {
         id: "0190a4c0-0000-7000-8000-000000000031",
@@ -452,7 +455,7 @@ describe("ArchivedContainer", () => {
     ],
   };
 
-  it("sets the flow runs and the flow conversations apart, and names the flow of each", async () => {
+  it("sets the flow runs and the conversations apart, and names the flow of each", async () => {
     host.archived.mockResolvedValue(MIXED);
     renderAt("/archived");
 
@@ -462,7 +465,7 @@ describe("ArchivedContainer", () => {
       expect.stringContaining("Fix login redirect loop"),
       "Flow runs 1",
       expect.stringContaining("Rate card export/ship"),
-      "Flow conversations 1",
+      "Conversations 1",
       expect.stringContaining("/shipadd a judge step"),
       "Sessions 1",
       expect.stringContaining("Benchmark against staging"),
@@ -474,18 +477,18 @@ describe("ArchivedContainer", () => {
     const { router } = renderAt("/archived");
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Flow conversations" }),
+      await screen.findByRole("button", { name: "Conversations" }),
     );
 
     await waitFor(() => {
       expect(names()).toEqual([
-        "Flow conversations 1",
+        "Conversations 1",
         expect.stringContaining("/shipadd a judge step"),
       ]);
     });
     expect(router.state.location.search).toEqual({ show: "conversations" });
     expect(
-      screen.getByRole("button", { name: "Flow conversations" }),
+      screen.getByRole("button", { name: "Conversations" }),
     ).toHaveAttribute("aria-current", "page");
   });
 
@@ -501,7 +504,7 @@ describe("ArchivedContainer", () => {
 
     answer.resolve({
       sessions: [],
-      flowConversations: ["0190a4c0-0000-7000-8000-000000000031"],
+      conversationTasks: ["0190a4c0-0000-7000-8000-000000000031"],
     });
 
     expect(await screen.findByText("Conversation kept")).toBeVisible();

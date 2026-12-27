@@ -8,11 +8,17 @@ import { THIS_DEVICE } from "~/lib/secret-place";
 
 type Questions = OccurrenceDetail["questions"];
 
+type Tools = OccurrenceDetail["tools"];
+
+type FlowTrusts = OccurrenceDetail["flowTrusts"];
+
 type Hold = NonNullable<NonNullable<OccurrenceDetail["occurrence"]>["hold"]>;
 
 export type HeldAbout = {
   hold: Hold | null;
   questions: Questions;
+  tools: Tools;
+  flowTrusts: FlowTrusts;
   flow: string;
   secretInputs: readonly string[];
   approvedBefore: boolean;
@@ -21,6 +27,16 @@ export type HeldAbout = {
 export type HeldRemedy = "settings" | "edit" | null;
 
 const SCRIPT = { one: "script", other: "scripts" };
+
+function toApprove({
+  questions,
+  tools,
+}: Pick<HeldAbout, "questions" | "tools">): Pick<
+  Questions[number],
+  "reason"
+>[] {
+  return [...questions, ...tools];
+}
 
 function keptByAutomation({
   hold,
@@ -32,17 +48,23 @@ function keptByAutomation({
 function codeOf({
   hold,
   questions,
+  tools,
+  flowTrusts,
   approvedBefore,
   secretInputs,
 }: HeldAbout): AutomationCode {
-  if (questions.length > 0) {
+  const asked = toApprove({ questions, tools });
+  if (asked.length + flowTrusts.length > 0) {
     if (approvedBefore) {
       return "HELD.CHANGED_AGAIN";
     }
-    if (questions.length > 1) {
+    if (flowTrusts.length > 0) {
+      return asked.length > 0 ? "HELD.TRUST_AND_SCRIPTS" : "HELD.TRUST";
+    }
+    if (asked.length > 1) {
       return "HELD.SCRIPTS";
     }
-    return questions[0]?.reason === "changed" ? "HELD.CHANGED" : "HELD.NEW";
+    return asked[0]?.reason === "changed" ? "HELD.CHANGED" : "HELD.NEW";
   }
   switch (hold?.reason) {
     case "scripts":
@@ -63,15 +85,22 @@ function codeOf({
   }
 }
 
-function valuesOf({ hold, questions, flow }: HeldAbout): MessageValues {
+function valuesOf({
+  hold,
+  questions,
+  tools,
+  flowTrusts,
+  flow,
+}: HeldAbout): MessageValues {
   return {
-    scripts: formatCounted(questions.length, SCRIPT),
+    scripts: formatCounted(toApprove({ questions, tools }).length, SCRIPT),
     command: formatNames(hold?.commands ?? []),
     secret: formatNames(hold?.secrets ?? []),
     server: formatNames(hold?.servers ?? []),
     device: THIS_DEVICE.device,
     keyring: THIS_DEVICE.keyring,
     flow,
+    trusting: formatNames(flowTrusts.map((trust) => `/${trust.flow}`)),
   };
 }
 
@@ -90,7 +119,10 @@ export function heldWords(about: HeldAbout): {
 }
 
 export function remedyOf(about: HeldAbout): HeldRemedy {
-  if (about.questions.length > 0 || about.hold?.reason !== "secret") {
+  if (
+    toApprove(about).length + about.flowTrusts.length > 0 ||
+    about.hold?.reason !== "secret"
+  ) {
     return null;
   }
   return keptByAutomation(about) ? "edit" : "settings";

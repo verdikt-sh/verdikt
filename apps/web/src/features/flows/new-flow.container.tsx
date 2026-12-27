@@ -8,17 +8,15 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageHeader } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { NoRepository } from "~/components/no-repository";
+import { RepositoryField } from "~/components/repository-field";
 import { FlowsBreadcrumb } from "~/features/flows/components/flows-breadcrumb";
-import {
-  PlaceField,
-  RepositoryField,
-} from "~/features/flows/components/new-flow-fields";
+import { PlaceField } from "~/features/flows/components/new-flow-fields";
 import {
   EMPTY_DRAFT,
   type NewFlowDraft,
   NewFlowForm,
 } from "~/features/flows/components/new-flow-form";
-import { NoRepository } from "~/features/flows/components/no-repository";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { MESSAGES } from "~/lib/messages";
 
@@ -55,7 +53,7 @@ function NewFlowBody() {
           />
         ) : (
           <div className="py-16">
-            <NoRepository />
+            <NoRepository what="Flows" />
           </div>
         )}
       </>

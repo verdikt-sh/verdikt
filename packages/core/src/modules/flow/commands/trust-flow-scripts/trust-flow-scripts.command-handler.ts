@@ -13,11 +13,13 @@ export class TrustFlowScriptsCommandHandler implements ICommandHandler<TrustFlow
   ) {}
 
   public async execute({
-    props: { start, questions },
+    props: { start, questions, tools, flowTrusts },
   }: TrustFlowScriptsCommand): Promise<number> {
     return this.flows.trust({
       ...(await this.again.startOf(start)),
       questions,
+      tools,
+      flowTrusts,
     });
   }
 }

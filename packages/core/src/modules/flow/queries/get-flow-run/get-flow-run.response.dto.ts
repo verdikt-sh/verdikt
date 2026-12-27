@@ -44,6 +44,18 @@ export type FlowRunStepResponseDto =
       round: number;
     }
   | {
+      kind: "tool";
+      id: string;
+      tool: string;
+      with: Record<string, string> | null;
+      arguments: string[] | null;
+      confirm: boolean;
+      transition: "goes-on";
+      outputs: Record<string, string>;
+      status: StepStatus;
+      round: number;
+    }
+  | {
       kind: "ask";
       id: string;
       question: string;
@@ -98,7 +110,7 @@ export type SuspensionResponseDto =
       question: string | null;
       variants: {
         label: string;
-        kind: "skill" | "script" | "flow" | "workflow";
+        kind: "skill" | "script" | "tool" | "flow" | "workflow";
         agent: AgentName | null;
         flow: string | null;
         stepCount: number | null;

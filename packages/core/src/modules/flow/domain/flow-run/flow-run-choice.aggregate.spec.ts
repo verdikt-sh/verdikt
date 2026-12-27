@@ -80,6 +80,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -197,6 +198,7 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
     const draft: SnapshotStep = {
       kind: "skill",
       mcp: [],
+      tools: [],
       agent: "codex",
       notify: null,
       confirm: false,
@@ -256,6 +258,7 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
         source: { kind: "working-tree" },
         inputs: [],
         skillVersions: [],
+        toolTrust: null,
         requires: [],
         steps: [
           script("research", []) as FrozenStep,
@@ -402,6 +405,7 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
     const review: SnapshotStep = {
       kind: "skill",
       mcp: [],
+      tools: [],
       agent: null,
       confirm: false,
       foreach: null,

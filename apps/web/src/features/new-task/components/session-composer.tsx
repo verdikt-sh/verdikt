@@ -121,13 +121,14 @@ export function SessionComposer({
               ...started,
             }
           : null,
-      send: async () =>
+      send: async (answers) =>
         send({
           id: sessionId,
           taskId,
           prompt,
           inputs: null,
           from: version.from,
+          ...answers,
           ...started,
         }),
       refused: {

@@ -207,6 +207,7 @@ function listWith(
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 
@@ -893,7 +894,9 @@ it("asks to approve what an MCP server of a flow step runs when the host refused
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [question],
   });
   host.trustStep.mockResolvedValue({ trusted: 1 });

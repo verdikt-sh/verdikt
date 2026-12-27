@@ -8,6 +8,9 @@ const BITS_PER_BYTE = 8;
 const BITS_PER_BASE64_CHAR = 6;
 const SHORTEST_FORM = 4;
 const SHORTEST_CUT_FORM = 4;
+const OUT_OF_ASCII = /[^ -~]/g;
+const HEX = 16;
+const ESCAPED_DIGITS = 4;
 
 export interface MaskedValue {
   name: string | null;
@@ -51,10 +54,21 @@ function base64Forms(value: string): string[] {
   });
 }
 
+function asciiEscaped(json: string, hexOf: (hex: string) => string): string {
+  return json.replaceAll(
+    OUT_OF_ASCII,
+    (unit) =>
+      `\\u${hexOf(unit.charCodeAt(0).toString(HEX).padStart(ESCAPED_DIGITS, "0"))}`,
+  );
+}
+
 function formsOf(value: string): string[] {
+  const json = JSON.stringify(value).slice(1, -1);
   const forms = [
     value,
-    JSON.stringify(value).slice(1, -1),
+    json,
+    asciiEscaped(json, (hex) => hex),
+    asciiEscaped(json, (hex) => hex.toUpperCase()),
     encodeURIComponent(value),
     ...base64Forms(value),
   ];

@@ -71,7 +71,8 @@ export class TaskNewRunner implements CommandRunner<"task new"> {
       from: options.local ? ("local" as const) : ("base" as const),
       startRef: startRefOf(repo, startRef),
     };
-    const grants = await new LaunchCheck(at).grants({
+    const { grants, answers: tools } = await new LaunchCheck(at).start({
+      options,
       command: "task new",
       input: { ...launch, ...choices, taskId: null },
       repo,
@@ -88,6 +89,7 @@ export class TaskNewRunner implements CommandRunner<"task new"> {
         planned("task.create", {
           input: {
             ...launch,
+            ...tools,
             id,
             orgId,
             session: { id: sessionId, ...choices },

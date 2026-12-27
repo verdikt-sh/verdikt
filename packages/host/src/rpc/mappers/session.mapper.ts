@@ -57,6 +57,8 @@ export function toAddSessionCommand(
     prompt: input.prompt,
     inputs: input.inputs,
     from: input.from,
+    withoutTools: input.withoutTools,
+    askToolsOf: input.askToolsOf,
     model: input.model,
     effort: input.effort,
     permissionMode: input.permissionMode,

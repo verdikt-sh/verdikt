@@ -137,7 +137,7 @@ export class CommandAsking {
       review: first?.effect.review ?? null,
       calls: asked.map(({ call }) => ({
         procedure: call.path,
-        input: call.input,
+        input: call.about.reviewed ?? call.input,
       })),
       hidden: typed && { label: typed.label, atLeast: typed.atLeast },
       key: sameRequest(serving, judged),

@@ -270,6 +270,8 @@ const NOTHING_TO_ASK: PreparedStart = {
   secrets: [],
   signIns: [],
   questions: [],
+  tools: null,
+  flowTrusts: [],
 };
 
 const NO_ERRORS: AutomationErrors = {

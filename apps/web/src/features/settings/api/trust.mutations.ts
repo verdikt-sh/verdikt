@@ -21,6 +21,8 @@ export function useRevokeTrust(onFailed: (error: unknown) => void) {
     apply: (trusted: TrustedRepos, repoId) => ({
       ...trusted,
       repos: trusted.repos.filter((repo) => repo.repoId !== repoId),
+      personalFlows: repoId === null ? [] : trusted.personalFlows,
+      personalTools: repoId === null ? [] : trusted.personalTools,
       personalMcpServers: repoId === null ? [] : trusted.personalMcpServers,
     }),
     revert: (trusted, { input, before }) => ({
@@ -29,6 +31,10 @@ export function useRevokeTrust(onFailed: (error: unknown) => void) {
         ...trusted.repos.filter(({ repoId }) => repoId !== input),
         ...before.repos.filter(({ repoId }) => repoId === input),
       ]),
+      personalFlows:
+        input === null ? before.personalFlows : trusted.personalFlows,
+      personalTools:
+        input === null ? before.personalTools : trusted.personalTools,
       personalMcpServers:
         input === null ? before.personalMcpServers : trusted.personalMcpServers,
     }),

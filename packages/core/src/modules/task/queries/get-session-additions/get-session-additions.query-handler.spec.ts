@@ -1,5 +1,6 @@
 import { FLOW_FORMAT } from "@repo/core/modules/flow/flow.service";
 import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
+import { TOOL_GUIDE } from "@repo/core/modules/tool/tool.service";
 import { bootFlows, type FlowBed } from "@repo/core/test-utils/flow-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -21,7 +22,7 @@ describe("GetSessionAdditionsQuery", () => {
     return additions.find((one) => one.kind === kind);
   }
 
-  it("lists the three kinds of session Verdikt adds text to, in the order the settings show them", async () => {
+  it("lists the kinds of session Verdikt adds text to, in the order the settings show them", async () => {
     const { additions } = await bed.queries.execute(
       new GetSessionAdditionsQuery(),
     );
@@ -30,6 +31,8 @@ describe("GetSessionAdditionsQuery", () => {
       "flow-step",
       "flow-change",
       "flow-new",
+      "tool-change",
+      "tool-new",
     ]);
   });
 
@@ -48,6 +51,9 @@ describe("GetSessionAdditionsQuery", () => {
         text: expect.stringMatching(/^\/\{skill\} \{arguments\}\n/u),
       },
     ]);
+    expect(addition?.parts[0]?.text).toContain(
+      "{only when the step names tools}\nFor this step, use the tools {tools}.\n\n",
+    );
     expect(addition?.parts[0]?.text).toContain(
       "\n\n{only when the step returns values}\n",
     );
@@ -99,6 +105,21 @@ describe("GetSessionAdditionsQuery", () => {
     );
     expect(addition?.parts[0]?.text).toContain(FLOW_FORMAT);
   });
+
+  it.each([
+    ["tool-change", "Its script is {place}, at {tool_file}."],
+    ["tool-new", "Write it in {place}, at {tool_file}, with the extension"],
+  ])(
+    "answers the first message of a %s session, both places under their condition, with the guide",
+    async (kind, file) => {
+      const text = (await additionOf(kind))?.parts[0]?.text;
+
+      expect(text).toContain(file);
+      expect(text).toContain("{for a tool of a repository}");
+      expect(text).toContain("{for a personal tool}");
+      expect(text).toContain(TOOL_GUIDE);
+    },
+  );
 
   it.each(["flow-change", "flow-new"] as const)(
     "tells the agent of a %s session about task: false, to write only when the user asks for it",

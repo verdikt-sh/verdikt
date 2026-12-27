@@ -22,6 +22,7 @@ import {
   TabStack,
   warmTabReader,
 } from "~/features/reader/components/panel/tab-stack";
+import { useToolsSlot } from "~/features/reader/components/panel/tools-slot";
 import { AddFilePopover } from "~/features/reader/components/tabs/add-file-popover";
 import { FullPageButton } from "~/features/reader/components/tabs/full-page-button";
 import { TabBar } from "~/features/reader/components/tabs/tab-bar";
@@ -129,6 +130,7 @@ export function Panel() {
     documents: files.listed,
   });
 
+  const tools = useToolsSlot();
   const { task } = files;
   if (taskId === null || task === null) return null;
   const reading = state.tabs.length > 0;
@@ -187,6 +189,7 @@ export function Panel() {
             key={taskId}
             {...shownFiles}
             deletion={deleting.deletion}
+            below={tools}
             keepsQuery
           />
         </FilesList>

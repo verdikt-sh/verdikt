@@ -21,6 +21,7 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   type FakeScripts,
@@ -84,6 +85,7 @@ async function start(): Promise<void> {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
@@ -435,10 +437,14 @@ describe("the scripts of a task over the host router", () => {
           repoId: expect.any(String),
           name: "platform",
           scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
+          flows: [],
           flowScripts: [],
+          tools: [],
           mcpServers: [],
         },
       ],
+      personalFlows: [],
+      personalTools: [],
       personalMcpServers: [],
       portRangeSize: 10,
     });

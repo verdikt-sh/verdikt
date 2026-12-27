@@ -46,6 +46,7 @@ function show() {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [{ id: TASK_ID, title: "Fix the prices" }],
     flowConversations: [],
+    toolConversations: [],
   } as never);
   const view = render(
     <QueryClientProvider client={queryClient}>

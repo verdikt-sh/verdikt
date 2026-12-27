@@ -68,6 +68,11 @@ const ASKS_WHEN = {
     "task restore",
     "task restore-worktree",
     "task retry-worktree",
+    "tool change",
+    "tool create",
+    "tool open",
+    "tool run",
+    "tool write",
   ],
   "wider-rights": [
     "automation change",
@@ -88,6 +93,8 @@ const ASKS_WHEN = {
     "step rerun",
     "task new",
     "task on",
+    "tool change",
+    "tool write",
   ],
   "person-awaited": [
     "run again",

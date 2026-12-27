@@ -50,7 +50,6 @@ import {
   SessionConversationBringBackService,
 } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
-import { SessionCreationService } from "@repo/core/modules/session/services/session-creation/session-creation.service";
 import {
   SessionEnvironmentService,
   type SessionTools,
@@ -64,6 +63,7 @@ import {
   type HookAnswersInput,
   SessionHookAnswersService,
 } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
 import {
@@ -93,6 +93,7 @@ import {
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import {
   type ArchivedSessionView,
+  type SessionCaller,
   type SessionView,
   SessionViewService,
 } from "@repo/core/modules/session/services/session-view/session-view.service";
@@ -106,6 +107,7 @@ export type {
   ConversationBroughtBack,
   DownloadedConversations,
   PersonAwaited,
+  SessionCaller,
   SessionConversationView,
   SessionExit,
   SessionPlace,
@@ -134,16 +136,19 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-export type {
-  CommandArrival,
-  FlowCheckVerdict,
-} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { AwaitedAnswer } from "@repo/core/modules/session/services/session-status/session-status.service";
 export type { SessionGestures } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
 export {
   type CommandActor,
   commandActorKeyOf,
 } from "@repo/core/modules/session/domain/session/command-actor.types";
+export type { ActorArrival } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
+export type {
+  FlowCheckVerdict,
+  OnToolArrival,
+  ToolArrival,
+  ToolReply,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
   AGENT_DEFAULT_MODEL,
@@ -160,7 +165,6 @@ export class SessionService implements OnApplicationBootstrap {
   public constructor(
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
-    private readonly creation: SessionCreationService,
     private readonly clock: ClockService,
     private readonly writer: SessionWriteService,
     private readonly status: SessionStatusService,
@@ -169,6 +173,7 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly conversations: SessionConversationService,
     private readonly broughtBack: SessionConversationBringBackService,
     private readonly programs: SessionProgramService,
+    private readonly opening: SessionOpeningService,
     private readonly titles: SessionTitleService,
     private readonly prompts: SessionPromptService,
     private readonly reports: SessionStatusReportService,
@@ -221,7 +226,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public lockWith(locks: LockedFolders): void {
-    this.creation.lockWith(locks);
+    this.opening.lockWith(locks);
   }
 
   public workflowScriptPathOf(stepRunId: string): string {
@@ -240,7 +245,7 @@ export class SessionService implements OnApplicationBootstrap {
     session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
-    return this.creation.create(session, step);
+    return this.opening.create(session, step);
   }
 
   public forTasks(
@@ -290,6 +295,10 @@ export class SessionService implements OnApplicationBootstrap {
     return (await this.sessions.findAll()).map((session) => session.wording);
   }
 
+  public callerOf(sessionId: string): Promise<SessionCaller | null> {
+    return this.views.callerOf(sessionId);
+  }
+
   public eventsOf(sessionId: string): Promise<SessionEventMoment[]> {
     return this.log.momentsOf(sessionId);
   }
@@ -302,16 +311,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.archived();
   }
 
-  public async turn(id: string, state: SessionState): Promise<TurnedSession> {
-    if (state === "off") {
-      return this.programs.turnOff(id);
-    }
-    const session = await this.writer.run(id, async (queued) => {
-      await this.creation.refuseIfLocked((await this.writer.found(id)).taskId);
-      await this.conversations.requireKept(id);
-      return this.writer.write(queued, (found, at) => found.turn("on", at));
-    });
-    return { taskId: session.taskId, gone: false };
+  public turn(id: string, state: SessionState): Promise<TurnedSession> {
+    return this.opening.turn(id, state);
   }
 
   public stop(id: string): Promise<{ stillOn: boolean }> {
@@ -322,11 +323,11 @@ export class SessionService implements OnApplicationBootstrap {
     fromSessionId: string,
     input: StepSessionInput,
   ): Promise<SessionView> {
-    return this.creation.startStep(fromSessionId, input);
+    return this.opening.startStep(fromSessionId, input);
   }
 
   public continueStep(sessionId: string, prompt: string): Promise<void> {
-    return this.creation.continueStep(sessionId, prompt);
+    return this.opening.continueStep(sessionId, prompt);
   }
 
   public bringConversationBack(sessionId: string): Promise<void> {
@@ -351,6 +352,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public taskToStart(sessionId: string): Promise<string | null> {
     return this.writer.taskToStart(sessionId);
+  }
+
+  public isLeaving(sessionId: string): boolean {
+    return this.programs.isLeaving(sessionId);
   }
 
   public isLive(sessionId: string): boolean {
@@ -458,7 +463,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public rightsOf(sessionId: string): Promise<SessionRights | null> {
-    return this.rights.rightsOf(sessionId, this.creation.folders);
+    return this.rights.rightsOf(sessionId, this.opening.folders);
   }
 
   public gesturesOf(sessionId: string): SessionGestures {

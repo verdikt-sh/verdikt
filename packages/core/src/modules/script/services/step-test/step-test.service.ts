@@ -366,6 +366,7 @@ export class StepTestService implements OnModuleDestroy {
       step: null,
       declared: plan.declared,
       onAnswer: null,
+      onTool: null,
       onOutput: ({ key, value }) => {
         test.outputs.push({ key, value: this.secrets.maskText(value) });
         this.published(test);

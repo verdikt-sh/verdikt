@@ -8,8 +8,15 @@ import {
 export function everyTaskOf({
   tasks,
   flowConversations,
-}: Pick<TaskList, "tasks" | "flowConversations">): Task[] {
-  return [...tasks, ...flowConversations.map(({ task }) => task)];
+  toolConversations,
+}: Pick<
+  TaskList,
+  "tasks" | "flowConversations" | "toolConversations"
+>): Task[] {
+  return [
+    ...tasks,
+    ...[...flowConversations, ...toolConversations].map(({ task }) => task),
+  ];
 }
 
 export async function liveTasks(

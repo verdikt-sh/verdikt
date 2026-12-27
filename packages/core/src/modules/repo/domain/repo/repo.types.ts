@@ -42,6 +42,12 @@ export interface RepoBaseFilesInput {
   maxBytes: number;
 }
 
+export interface RepoFileChangeInput {
+  root: string;
+  path: string;
+  commit: string | null;
+}
+
 export interface RepoForkInput {
   root: string;
   base: Pick<RepoBase, "commit">;

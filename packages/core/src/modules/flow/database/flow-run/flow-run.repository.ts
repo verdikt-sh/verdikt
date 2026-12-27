@@ -275,6 +275,15 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     });
   }
 
+  public async saveSnapshot(run: FlowRunAggregate): Promise<void> {
+    const { stored } = await this.hidden(run);
+    await this.db
+      .updateTable("flow_run")
+      .set({ flow_snapshot: stored.run.flow_snapshot })
+      .where("id", "=", run.id)
+      .execute();
+  }
+
   public async hideStoredSecrets(): Promise<void> {
     const rows = await this.db
       .selectFrom("flow_run")

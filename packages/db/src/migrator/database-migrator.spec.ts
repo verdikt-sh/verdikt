@@ -371,6 +371,17 @@ describe("DatabaseMigrator", () => {
       expect(strict).toEqual([{ strict: 1 }]);
     });
 
+    it("creates the calls of the tools as a STRICT table", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name in ('tool_call', 'left_out_tool')`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }, { strict: 1 }]);
+    });
+
     it("creates the tasks taken back from an organisation as a STRICT table", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 
@@ -383,16 +394,19 @@ describe("DatabaseMigrator", () => {
     });
 
     it("adds who wrote a comment to a database that already has the automations", async () => {
-      const throughTheAutomations = Object.fromEntries(
+      const throughTheToolConversations = Object.fromEntries(
         Object.entries(sqliteMigrations).filter(
-          ([name]) => name <= "0083-queue-automations",
+          ([name]) => name <= "0088-add-flow-conversation-kind",
         ),
       );
-      await new DatabaseMigrator(db, throughTheAutomations).migrateToLatest();
+      await new DatabaseMigrator(
+        db,
+        throughTheToolConversations,
+      ).migrateToLatest();
 
       await expect(
         new DatabaseMigrator(db, sqliteMigrations).migrateToLatest(),
-      ).resolves.toEqual(["0084-add-comment-written-with"]);
+      ).resolves.toEqual(["0089-add-comment-written-with"]);
 
       const { rows } = await sql<{
         name: string;

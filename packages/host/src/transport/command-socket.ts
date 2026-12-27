@@ -341,6 +341,7 @@ export class CommandSocket {
       send: (frame) => {
         connection.send(frame);
       },
+      tool: null,
       ask: (kind, text) => connection.ask(kind, text),
     });
     connection.end();

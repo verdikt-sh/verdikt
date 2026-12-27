@@ -18,6 +18,7 @@ import {
   reviewScripts,
   scriptsAsked,
   scriptsDetail,
+  trustIn,
   untrusted,
 } from "@repo/host/command/script-review";
 import type { StepTest, StepTestTarget } from "@repo/sdk";
@@ -82,10 +83,9 @@ export class FlowTestRunner implements CommandRunner<"flow test"> {
       `${quoted(words.step)} cannot be tested yet.`,
     );
     if (questions.length > 0 && !options.trust) {
-      throw untrusted(
-        questions,
-        `verdikt flow test ${shellWord(flow.said)} ${words.step} --trust`,
-      );
+      throw untrusted(trustIn(prepared.check), {
+        help: `verdikt flow test ${shellWord(flow.said)} ${words.step} --trust`,
+      });
     }
     reviewScripts(at, scriptsAsked(questions));
     const about = { title: words.step };

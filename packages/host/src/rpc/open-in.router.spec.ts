@@ -19,6 +19,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
   type FakeOpenIn,
@@ -79,6 +80,7 @@ beforeEach(async () => {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),

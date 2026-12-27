@@ -16,24 +16,36 @@ import {
 import { RepoHere, startRefOf } from "@repo/host/command/repo-here";
 import {
   reviewScripts,
-  scriptsAsked,
-  scriptsDetail,
+  type TrustAsked,
+  trustDetail,
+  trustGiven,
+  trustIn,
+  trustNames,
+  trustReviewed,
   untrustHint,
+  waitsForTrust,
 } from "@repo/host/command/script-review";
 import {
   AS_PREFERRED,
   sessionChoices,
 } from "@repo/host/command/session-choices";
-import type { PrepareFlowInput, Repo, StartQuestion } from "@repo/sdk";
+import type { PrepareFlowInput, Repo } from "@repo/sdk";
 
 interface Trusted {
-  readonly questions: readonly StartQuestion[];
+  readonly asked: TrustAsked;
   readonly input: PrepareFlowInput;
   readonly repo: Pick<Repo, "id" | "name">;
   readonly flowId: string | null;
   readonly title: string;
   readonly said: string;
   readonly none: string;
+}
+
+function kindsOf({ questions, tools, flowTrusts }: TrustAsked): string {
+  if (tools.length + flowTrusts.length === 0) {
+    return "the scripts";
+  }
+  return questions.length === 0 ? "the tools" : "the scripts and the tools";
 }
 
 const NO_FLOW = "Trust the setup script";
@@ -55,17 +67,18 @@ export class FlowTrustRunner implements CommandRunner<"flow trust"> {
   ): Promise<CommandPlan> {
     const { flow, repo, input } = await new FlowNames(at).launch(word, options);
     const check = await at.host.flow.prepare(input);
+    const asked = trustIn(check);
     if (check.flow === null) {
       throw brokenFlow(flow.entry, flow.said);
     }
     return this.trusting(at, {
-      questions: check.questions,
+      asked,
       input,
       repo,
       flowId: flow.id,
       title: flow.title,
-      said: `the scripts of ${quoted(flow.title)}`,
-      none: `No script of ${quoted(flow.title)} waits to be trusted.`,
+      said: `${kindsOf(asked)} of ${quoted(flow.title)}`,
+      none: `No script or tool of ${quoted(flow.title)} waits to be trusted.`,
     });
   }
 
@@ -96,14 +109,17 @@ export class FlowTrustRunner implements CommandRunner<"flow trust"> {
       startRef,
       taskId: null,
     };
-    const { questions } = await at.host.flow.prepare(input);
+    const asked = trustIn(await at.host.flow.prepare(input));
+    const hasTools = asked.tools.length > 0;
     return this.trusting(at, {
-      questions,
+      asked,
       input,
       repo,
       flowId: null,
       title: repo.name,
-      said: `the setup script of ${name}`,
+      said: hasTools
+        ? `what a task of ${name} runs`
+        : `the setup script of ${name}`,
       none: found
         ? `The setup script of ${name} does not wait to be trusted.`
         : `The repo ${name} has no setup script.`,
@@ -112,23 +128,24 @@ export class FlowTrustRunner implements CommandRunner<"flow trust"> {
 
   private trusting(
     at: RunnerPlace,
-    { questions, input, repo, flowId, title, said, none }: Trusted,
+    { asked, input, repo, flowId, title, said, none }: Trusted,
   ): CommandPlan {
-    if (questions.length === 0) {
+    if (!waitsForTrust(asked)) {
       return show({ trusted: 0 }, none);
     }
-    reviewScripts(at, scriptsAsked(questions));
+    reviewScripts(at, trustReviewed(asked));
     return {
       kind: "do",
       calls: [
         planned("flow.trust", {
-          input: { ...input, questions: [...questions] },
+          input: { ...input, ...trustGiven(asked) },
           about: {
-            judged: { repoId: repo.id, flow: flowId, questions },
+            judged: { repoId: repo.id, flow: flowId, asked },
+            reviewed: asked,
             title,
             id: flowId === null ? null : repo.name,
-            detail: scriptsDetail(questions),
-            ...(flowId === null
+            detail: trustDetail(asked),
+            ...(flowId === null && asked.tools.length === 0
               ? { question: "run on this device the setup script of" }
               : {}),
           },
@@ -137,8 +154,10 @@ export class FlowTrustRunner implements CommandRunner<"flow trust"> {
       after: () =>
         Promise.resolve({
           data: {
-            trusted: questions.length,
-            scripts: questions.map(({ script }) => script),
+            trusted: trustNames(asked).length,
+            scripts: asked.questions.map(({ script }) => script),
+            tools: asked.tools.map(({ name: tool }) => tool),
+            flows: asked.flowTrusts.map(({ flow }) => flow),
           },
           text: `Trusted ${said}. ${untrustHint(repo.name)}`,
         }),

@@ -23,6 +23,7 @@ import {
   readWidths,
   type RightPanelMode,
   sameWidths,
+  SCRIPT_BOUNDS,
   toGroupLayout,
 } from "~/features/shell/lib/panel-layout";
 import {
@@ -30,8 +31,16 @@ import {
   usePanel,
   usePanelsActions,
   useReadingWidth,
+  useScriptWidth,
 } from "~/features/shell/stores/panels";
 import { type PanelBounds, READING_BOUNDS } from "~/lib/panel-search";
+
+const RIGHT_BOUNDS = {
+  none: PANEL_BOUNDS.right,
+  list: PANEL_BOUNDS.right,
+  reading: READING_BOUNDS,
+  script: SCRIPT_BOUNDS,
+} as const satisfies Record<RightPanelMode, PanelBounds>;
 
 type RightPanel = {
   mode: RightPanelMode;
@@ -73,7 +82,7 @@ function useGroupWidth(
 
 function rightIntent(
   right: RightPanel,
-  stored: { list: PanelLayout; reading: number },
+  stored: { list: PanelLayout; reading: number; script: number },
 ): PanelLayout {
   switch (right.mode) {
     case "none": {
@@ -88,6 +97,9 @@ function rightIntent(
         folded: stored.list.folded,
       };
     }
+    case "script": {
+      return { width: stored.script, folded: stored.list.folded };
+    }
   }
 }
 
@@ -95,9 +107,16 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
   const sidebar = usePanel("sidebar");
   const list = usePanel("right");
   const readingWidth = useReadingWidth();
-  const wanted = rightIntent(right, { list, reading: readingWidth });
+  const scriptWidth = useScriptWidth();
+  const wanted = rightIntent(right, {
+    list,
+    reading: readingWidth,
+    script: scriptWidth,
+  });
   const reading = right.mode === "reading";
-  const rightBounds = reading ? READING_BOUNDS : PANEL_BOUNDS.right;
+  const script = right.mode === "script";
+  const besidePage = reading || script;
+  const rightBounds = RIGHT_BOUNDS[right.mode];
   const kept = useKeptPanel();
   const actions = usePanelsActions();
   const navigate = useNavigate();
@@ -129,7 +148,7 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
       sidebar,
       right: { width: wanted.width, folded: wanted.folded },
     };
-    const widths = reading
+    const widths = besidePage
       ? fitReading(intent, { width: groupWidth, right: rightBounds })
       : fitPanels(intent, { width: groupWidth, kept, right: rightBounds });
     fittedWidths.current = widths;
@@ -147,7 +166,7 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
     kept,
     groupWidth,
     rightBounds,
-    reading,
+    besidePage,
   ]);
 
   const writeReadingWidth = (width: number | undefined): void => {
@@ -199,6 +218,8 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
       const resized = Math.round(fitted > 0 ? fitted : shown.right);
       actions.readingResized(resized);
       writeReadingWidth(resized);
+    } else if (side === "right" && script) {
+      actions.scriptResized(shown.right);
     } else {
       actions.resized(side, shown[side]);
     }
@@ -221,6 +242,8 @@ export function usePanelLayout(right: RightPanel): PanelLayoutBridge {
       if (side === "right" && reading) {
         actions.readingReset();
         writeReadingWidth(undefined);
+      } else if (side === "right" && script) {
+        actions.scriptReset();
       } else {
         actions.reset(side);
       }

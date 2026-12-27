@@ -12,9 +12,16 @@ import { inputsInText } from "@repo/host/command/flow-text-inputs";
 import {
   refuseBlocked,
   reviewScripts,
-  scriptsAsked,
+  trustReviewed,
   untrusted,
+  waitsForTrust,
 } from "@repo/host/command/script-review";
+import {
+  answeredStart,
+  type StartToolAnswers,
+  type StartToolOptions,
+  waysAround,
+} from "@repo/host/command/start-tools";
 import type {
   FlowEntry,
   PermissionMode,
@@ -28,6 +35,12 @@ export interface CheckedLaunch {
   readonly command: "task new" | "session new";
   readonly input: PrepareFlowInput;
   readonly repo: Pick<Repo, "id" | "name" | "startBranch"> | null;
+  readonly options: StartToolOptions;
+}
+
+export interface StartGranted {
+  readonly grants: readonly PermissionMode[];
+  readonly answers: StartToolAnswers;
 }
 
 type CalledFlow = Pick<
@@ -154,7 +167,7 @@ function trustLine(
 export class LaunchCheck {
   public constructor(private readonly at: RunnerPlace) {}
 
-  public async grants(launch: CheckedLaunch): Promise<PermissionMode[]> {
+  public async start(launch: CheckedLaunch): Promise<StartGranted> {
     const { command, input } = launch;
     const prompt = input.prompt.trim();
     const [, name = null, text = ""] = FLOW_CALL.exec(prompt) ?? [];
@@ -162,13 +175,13 @@ export class LaunchCheck {
       if (prompt.includes("=") || input.inputs !== null) {
         refuseForgottenSlash(launch, await this.flowsOf(launch));
       }
-      if (input.taskId === null) {
-        this.refuseUntrusted(launch, {
+      return {
+        grants: [],
+        answers: this.trusted(launch, {
           check: await this.at.host.flow.prepare(input),
           name: null,
-        });
-      }
-      return [];
+        }),
+      };
     }
     const token = `/${name}`;
     const flows = await this.flowsOf(launch);
@@ -179,27 +192,38 @@ export class LaunchCheck {
     }
     const check = await this.prepared(launch, { flows, token });
     if (check.flow === null) {
-      this.refuseUntrusted(launch, { check, name: null });
-      return [];
+      return {
+        grants: [],
+        answers: this.trusted(launch, { check, name: null }),
+      };
     }
     const needs = check.refused === null ? null : neededBy(flow, input);
     refuseBlocked(
       needs === null ? check : { ...check, refused: needs },
       `The flow ${quoted(name)} cannot start yet.`,
     );
-    this.refuseUntrusted(launch, { check, name });
-    return check.permissionMode === null ? [] : [check.permissionMode];
+    return {
+      grants: check.permissionMode === null ? [] : [check.permissionMode],
+      answers: this.trusted(launch, { check, name }),
+    };
   }
 
-  private refuseUntrusted(
+  private trusted(
     launch: CheckedLaunch,
     { check, name }: { check: PreparedStart; name: string | null },
-  ): void {
-    if (check.questions.length === 0) {
-      return;
+  ): StartToolAnswers {
+    const { answers, left } = answeredStart(check, {
+      options: launch.options,
+      help: `verdikt help ${launch.command}`,
+    });
+    if (!waitsForTrust(left)) {
+      return answers;
     }
-    reviewScripts(this.at, scriptsAsked(check.questions));
-    throw untrusted(check.questions, trustLine(launch, name));
+    reviewScripts(this.at, trustReviewed(left));
+    throw untrusted(left, {
+      help: trustLine(launch, name),
+      ways: check.tools?.canLeaveOut === false ? [] : waysAround(left),
+    });
   }
 
   private async flowsOf({

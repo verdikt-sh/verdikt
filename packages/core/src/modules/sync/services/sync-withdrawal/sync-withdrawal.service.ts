@@ -81,7 +81,7 @@ export class SyncWithdrawalService {
   public async withdrawFlowConversations(): Promise<void> {
     try {
       const personal = await this.preferences.localIdentity(this.clock.now());
-      const shared = (await this.tasks.flowConversationOwners()).filter(
+      const shared = (await this.tasks.conversationOwners()).filter(
         ({ orgId }) => orgId !== personal.orgId,
       );
       for (const orgId of new Set(shared.map((task) => task.orgId))) {

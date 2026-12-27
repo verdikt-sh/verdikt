@@ -98,14 +98,16 @@ describe("CommandGate", () => {
     expect(gate.verdictOf(AT_THE_WINDOW, [call(DELETE)]).kind).toBe("go");
   });
 
-  it("never lets an agent or a script answer a question in the user's place", () => {
-    const answer = {
-      path: "commandQuestion.answer",
-      effect: TRUST,
-      facts: NO_FACTS,
-    };
-    expect(gate.verdictOf(AGENT, [answer]).kind).toBe("person-only");
-    expect(gate.verdictOf(SCRIPT, [answer]).kind).toBe("person-only");
-    expect(gate.verdictOf(AT_THE_TERMINAL, [answer]).kind).toBe("go");
-  });
+  it.each(["commandQuestion.answer", "tool.answer", "tool.run"])(
+    "never lets an agent or a script do %s in the user's place",
+    (path) => {
+      const only = { path, effect: TRUST, facts: NO_FACTS };
+      expect(gate.verdictOf(AGENT, [only])).toEqual({
+        kind: "person-only",
+        path,
+      });
+      expect(gate.verdictOf(SCRIPT, [only]).kind).toBe("person-only");
+      expect(gate.verdictOf(AT_THE_TERMINAL, [only]).kind).toBe("go");
+    },
+  );
 });

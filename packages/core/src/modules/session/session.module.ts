@@ -81,7 +81,6 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
-import { SessionCreationService } from "@repo/core/modules/session/services/session-creation/session-creation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   DEFAULT_SESSION_EVENT_LOG_LIMITS,
@@ -99,6 +98,7 @@ import {
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
 import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
+import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
@@ -117,6 +117,7 @@ import {
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionTitleService } from "@repo/core/modules/session/services/session-title/session-title.service";
+import { SessionToolQuestionService } from "@repo/core/modules/session/services/session-tool-question/session-tool-question.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
 import { SessionViewService } from "@repo/core/modules/session/services/session-view/session-view.service";
 import { SessionWorkflowRunService } from "@repo/core/modules/session/services/session-workflow-run/session-workflow-run.service";
@@ -236,16 +237,17 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionAgentService,
     SessionEnvironmentService,
     SessionWriteService,
+    SessionOpeningService,
     SessionEventLogService,
     SessionStatusService,
     SessionConversationBringBackService,
     SessionConversationService,
-    SessionCreationService,
     ConversationQueueService,
     SessionTitleService,
     SessionPromptService,
     SessionViewService,
     SessionStatusReportService,
+    SessionToolQuestionService,
     SessionReplyFinishService,
     SessionLastReplyService,
     SessionUsageService,

@@ -10,8 +10,11 @@ import {
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import {
   reviewScripts,
-  scriptsAsked,
   scriptText,
+  trustGiven,
+  trustIn,
+  trustNames,
+  trustReviewed,
 } from "@repo/host/command/script-review";
 
 export class AutomationApproveRunner implements CommandRunner<"automation approve"> {
@@ -21,8 +24,20 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
   }: RunnerInput<"automation approve">): Promise<CommandPlan> {
     const names = new AutomationNames(at);
     const { automation, occurrence: held } = await names.held(words.automation);
-    const { questions } = await at.host.automation.occurrence({ id: held.id });
-    const scripts = scriptsAsked(questions);
+    const { questions, tools, flowTrusts } =
+      await at.host.automation.occurrence({ id: held.id });
+    const asked = trustIn({
+      questions,
+      flowTrusts,
+      tools: {
+        branch: null,
+        questions: tools,
+        canLeaveOut: false,
+        secrets: [],
+      },
+    });
+    const scripts = trustReviewed(asked);
+    const given = trustGiven(asked);
     reviewScripts(at, scripts);
     const word = shellWord(automation.name);
     return {
@@ -37,6 +52,8 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
               script,
               fingerprint,
             })),
+            shownTools: given.tools,
+            shownFlowTrusts: given.flowTrusts,
           },
           about: {
             title: automation.name,
@@ -44,7 +61,7 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
             detail:
               scripts.length > 0
                 ? scripts.map(scriptText).join("\n")
-                : `No script waits to be trusted. It was held for: ${held.hold === null ? "an error" : holdText(held.hold)}`,
+                : `No script or tool waits to be trusted. It was held for: ${held.hold === null ? "an error" : holdText(held.hold)}`,
             grants: await new AutomationLaunch(at).grantsOf(
               await names.detail(automation.id),
             ),
@@ -55,6 +72,7 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
         Promise.resolve({
           data: {
             occurrenceId: held.id,
+            trusted: trustNames(asked),
             scripts: questions.map(({ script }) => script),
           },
           text: `Approved the held run of ${quoted(automation.name)}, it starts now. See: verdikt automation runs ${word}`,

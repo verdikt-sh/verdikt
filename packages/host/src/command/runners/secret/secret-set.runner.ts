@@ -68,13 +68,23 @@ export class SecretSetRunner implements CommandRunner<"secret set"> {
       named.length > 0 || options["every-flow"]
         ? named
         : this.flowsKept(kept, known);
-    const mayUse =
+    const tools = this.toolsOf(options.tool, { kept, known });
+    const mayUse = [
       flows.length === 0
         ? "Every flow may use it."
-        : `Only these flows may use it: ${flows.join(", ")}.`;
+        : `Only these flows may use it: ${flows.join(", ")}.`,
+      ...(tools.length === 0
+        ? []
+        : [`These tools may use it: ${tools.join(", ")}.`]),
+    ].join(" ");
     const calls = [
       planned("flowSecret.set", {
-        input: { name, value: "", flows: flows.length === 0 ? null : flows },
+        input: {
+          name,
+          value: "",
+          flows: flows.length === 0 ? null : flows,
+          tools,
+        },
         about: {
           title: name,
           id: name,
@@ -115,11 +125,26 @@ export class SecretSetRunner implements CommandRunner<"secret set"> {
             name,
             state: set.state,
             flows: flows.length === 0 ? null : flows,
+            tools,
           },
           text: `${kept === null ? doneText(line.entry, calls) : `Replaced the value of ${quoted(name)}.`}\n${mayUse}`,
         });
       },
     };
+  }
+
+  private toolsOf(
+    words: readonly string[],
+    { kept, known }: { kept: KeptSecret | null; known: FlowSecrets },
+  ): string[] {
+    const unknown = words.find((word) => !known.tools.includes(word));
+    if (unknown !== undefined) {
+      throw mistyped(
+        `No tool is named "${unknown}". See: verdikt tool list`,
+        HELP,
+      );
+    }
+    return [...new Set([...(kept?.tools ?? []), ...words])];
   }
 
   private flowsKept(

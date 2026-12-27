@@ -26,6 +26,8 @@ export function newTaskOf(
     repoId: repo.id,
     repoName: repo.name,
     startRef: startRefOf(repo),
+    withoutTools: [],
+    askToolsOf: [],
     orgId,
     session: {
       id: createUuidV7(),

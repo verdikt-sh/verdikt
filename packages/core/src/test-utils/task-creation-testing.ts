@@ -393,6 +393,8 @@ export async function createTaskInRepo(
   const repo = await bed.addRepo({ root, originUrl });
   await bed.commands.execute(
     new CreateTaskCommand({
+      withoutTools: [],
+      askToolsOf: [],
       startRef: null,
       inputs: null,
       from: "base",

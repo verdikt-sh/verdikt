@@ -37,6 +37,7 @@ function skill(id: string, confirm = false): SnapshotStep {
   return {
     kind: "skill",
     mcp: [],
+    tools: [],
     agent: null,
     notify: null,
     confirm,
@@ -109,6 +110,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

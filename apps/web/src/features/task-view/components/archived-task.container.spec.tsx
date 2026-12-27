@@ -3,6 +3,7 @@ import type {
   StepScriptRuns,
   StepsOfRunRead,
   TaskRuns,
+  ToolCalls,
 } from "@repo/sdk";
 import type {
   ArchivedDocuments,
@@ -32,6 +33,7 @@ const host = vi.hoisted(() => ({
   documents: vi.fn<(input: unknown) => Promise<ArchivedDocuments>>(),
   taskRuns: vi.fn<(input: unknown) => Promise<TaskRuns>>(),
   stepsOfRun: vi.fn<(input: unknown) => Promise<StepsOfRunRead>>(),
+  toolCalls: vi.fn<(input: unknown) => Promise<ToolCalls>>(),
   scriptRuns: vi.fn<(input: unknown) => Promise<StepScriptRuns>>(),
   runsOfTasks: vi.fn<(input: unknown) => Promise<RunsOfTasks>>(),
   restore: vi.fn<(input: unknown) => Promise<never>>(),
@@ -54,6 +56,7 @@ vi.mock("~/lib/host", async () => {
       taskRuns: (input) => host.taskRuns(input),
       stepsOfRun: (input) => host.stepsOfRun(input),
     },
+    tool: { taskCalls: (input) => host.toolCalls(input) },
     script: { runs: (input) => host.scriptRuns(input) },
     claudeCode: {
       find: () =>
@@ -230,6 +233,7 @@ beforeEach(() => {
     .mockResolvedValue({ place: "here", documents: [] });
   host.taskRuns.mockReset().mockResolvedValue({ runs: [] });
   host.stepsOfRun.mockReset().mockResolvedValue(null);
+  host.toolCalls.mockReset().mockResolvedValue({ calls: [] });
   host.scriptRuns.mockReset().mockResolvedValue({ runs: [] });
   host.runsOfTasks.mockReset().mockResolvedValue({ runs: [] });
   host.restore.mockReset().mockReturnValue(new Promise(() => undefined));
@@ -373,23 +377,26 @@ it("shows the steps of a run with what each took, and opens only what is kept", 
   expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
 });
 
-it("says the steps could not be loaded, not that they are lost, when the logs cannot be listed", async () => {
-  host.taskRuns.mockResolvedValue(flowRun());
-  host.stepsOfRun.mockResolvedValue({
-    startedAt: "2026-11-12T10:00:00.000Z",
-    source: null,
-    inputs: [],
-    steps: STEPS,
-  });
-  host.scriptRuns.mockRejectedValue(new Error("no answer"));
+it.each(["scriptRuns", "toolCalls"] as const)(
+  "says the steps could not be loaded, not that they are lost, when the logs cannot be listed: %s",
+  async (logs) => {
+    host.taskRuns.mockResolvedValue(flowRun());
+    host.stepsOfRun.mockResolvedValue({
+      startedAt: "2026-11-12T10:00:00.000Z",
+      source: null,
+      inputs: [],
+      steps: STEPS,
+    });
+    host[logs].mockRejectedValue(new Error("no answer"));
 
-  openTask();
+    openTask();
 
-  expect(
-    await screen.findByText(MESSAGES["FLOW_RUN.STEPS_NOT_LOADED"].text),
-  ).toBeVisible();
-  expect(screen.queryByText(/can't be opened/)).not.toBeInTheDocument();
-});
+    expect(
+      await screen.findByText(MESSAGES["FLOW_RUN.STEPS_NOT_LOADED"].text),
+    ).toBeVisible();
+    expect(screen.queryByText(/can't be opened/)).not.toBeInTheDocument();
+  },
+);
 
 it("keeps the sessions on the page when the runs cannot be loaded", async () => {
   host.taskRuns.mockRejectedValue(new Error("no answer"));

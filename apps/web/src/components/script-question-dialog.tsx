@@ -21,7 +21,8 @@ type ScriptQuestionDialogProps = {
   description: ReactNode;
   children: ReactNode;
   safe: { label: string; onClick: () => void };
-  trust: { label: string; onClick: () => void } | null;
+  trust: { label: string; onClick: () => void; disabled?: boolean } | null;
+  other?: { label: string; onClick: () => void } | undefined;
   initialFocus?: RefObject<HTMLElement | null>;
   focusWithoutOpener?: FocusTarget | undefined;
   onClose?: (() => void) | undefined;
@@ -33,6 +34,7 @@ export function ScriptQuestionDialog({
   children,
   safe,
   trust,
+  other,
   initialFocus,
   focusWithoutOpener,
   onClose,
@@ -43,7 +45,10 @@ export function ScriptQuestionDialog({
       ? document.activeElement
       : null,
   );
-  useConfirmDialog(trust?.onClick ?? safe.onClick, trust !== null);
+  useConfirmDialog(
+    trust?.onClick ?? safe.onClick,
+    trust !== null && trust.disabled !== true,
+  );
   return (
     <Dialog
       open
@@ -90,8 +95,20 @@ export function ScriptQuestionDialog({
           >
             {safe.label}
           </Button>
+          {other === undefined ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                safeButton.current?.focus();
+                other.onClick();
+              }}
+            >
+              {other.label}
+            </Button>
+          )}
           {trust === null ? null : (
-            <Button size="sm" onClick={trust.onClick}>
+            <Button size="sm" disabled={trust.disabled} onClick={trust.onClick}>
               {trust.label}
               <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
             </Button>

@@ -1,7 +1,7 @@
 import type { Server, TaskList } from "@repo/sdk";
 import type { PlaceAppLink } from "@repo/sdk/electron-bridge";
 import type { NotificationTarget } from "@repo/sdk/notification";
-import type { FlowConversation } from "@repo/sdk/task";
+import type { FlowConversation, ToolConversation } from "@repo/sdk/task";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 
@@ -13,6 +13,7 @@ import { documentArrival } from "~/lib/doc-link";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import type { Space } from "~/lib/in-space";
 import { stepLink } from "~/lib/step-link";
+import { toolSearchIn } from "~/lib/tool-ref";
 
 type TaskNotificationTarget = Exclude<
   NotificationTarget,
@@ -62,10 +63,12 @@ async function spaceOfAutomation(
 function conversationOf(
   queryClient: QueryClient,
   taskId: string,
-): FlowConversation | undefined {
-  return queryClient
-    .getQueryData<TaskList>(taskListQuery().queryKey)
-    ?.flowConversations.find(({ task }) => task.id === taskId);
+): FlowConversation | ToolConversation | undefined {
+  const list = queryClient.getQueryData<TaskList>(taskListQuery().queryKey);
+  return (
+    list?.flowConversations.find(({ task }) => task.id === taskId) ??
+    list?.toolConversations.find(({ task }) => task.id === taskId)
+  );
 }
 
 export function useOpenNotificationTarget(): (
@@ -113,11 +116,22 @@ export function useOpenNotificationTarget(): (
     if (target.kind === "session") {
       const conversation = conversationOf(queryClient, target.taskId);
       if (conversation !== undefined) {
-        await router.navigate({
-          to: "/flows/$flowId/edit",
-          params: { flowId: conversation.flowId },
-          search: { conversation: target.taskId },
-        });
+        await router.navigate(
+          "flowId" in conversation
+            ? {
+                to: "/flows/$flowId/edit",
+                params: { flowId: conversation.flowId },
+                search: { conversation: target.taskId },
+              }
+            : {
+                to: "/flows/tools/edit/$",
+                params: { _splat: conversation.toolName },
+                search: {
+                  ...toolSearchIn(conversation.repoId),
+                  conversation: target.taskId,
+                },
+              },
+        );
         return;
       }
       await router.navigate({

@@ -96,6 +96,7 @@ async function renderCard({
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [myTask(taskId)],
     flowConversations: [],
+    toolConversations: [],
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([

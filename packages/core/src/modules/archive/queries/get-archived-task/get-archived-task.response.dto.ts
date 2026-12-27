@@ -17,6 +17,13 @@ export interface ArchivedTaskFlowConversationResponseDto {
   request: string;
 }
 
+export interface ArchivedTaskToolConversationResponseDto {
+  sessionId: string;
+  repoId: string | null;
+  toolName: string;
+  request: string;
+}
+
 export interface GetArchivedTaskResponseDto {
   id: string;
   title: string;
@@ -27,4 +34,5 @@ export interface GetArchivedTaskResponseDto {
   archivedAt: Date;
   sessions: ArchivedTaskSessionResponseDto[];
   flowConversation: ArchivedTaskFlowConversationResponseDto | null;
+  toolConversation: ArchivedTaskToolConversationResponseDto | null;
 }

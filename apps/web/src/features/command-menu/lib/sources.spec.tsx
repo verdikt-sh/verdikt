@@ -106,6 +106,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     flow: null,
     keymap: null,
     flows: [],
+    tools: null,
   };
 }
 
@@ -240,6 +241,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 function archivedFound(query: string): MenuItem[] {

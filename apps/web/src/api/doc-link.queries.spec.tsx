@@ -122,6 +122,7 @@ beforeEach(() => {
   host.list.mockResolvedValue({
     tasks: [{ id: MINE, title: "Fix the login" }],
     flowConversations: [],
+    toolConversations: [],
   });
   host.checkPaths.mockImplementation(() =>
     Promise.resolve({ paths: [{ path: PLAN, kind: "markdown" }] }),
@@ -196,6 +197,7 @@ it("finds a task of mine the cached task list does not hold yet", async () => {
   queryClient.setQueryData(orpc.task.list.queryKey(), {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
 
   await expect(

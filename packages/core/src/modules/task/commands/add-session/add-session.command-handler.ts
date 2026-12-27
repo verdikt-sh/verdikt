@@ -36,7 +36,11 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
     const started =
       launch === null
         ? { session: await this.sessions.create(props), flowStep: null }
-        : await this.flows.createSession(props, launch);
+        : await this.flows.createSession(props, {
+            launch,
+            withoutTools: props.withoutTools,
+            askToolsOf: props.askToolsOf,
+          });
     this.events.publish(new SessionTurnedOnEvent(props.taskId));
     return started;
   }

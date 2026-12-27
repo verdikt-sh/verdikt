@@ -54,6 +54,7 @@ function skillStep(
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent,
   };
 }
@@ -167,9 +168,15 @@ describe("FlowRunAgainService", () => {
     ]);
     expect(view.unchanged).toBe(true);
     await expect(
-      bed.module
-        .get(CommandBus)
-        .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null })),
+      bed.module.get(CommandBus).execute(
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
+          runId,
+          from: "base",
+          ab: null,
+        }),
+      ),
     ).rejects.toThrow("nothing changed since the earlier run");
   });
 
@@ -184,9 +191,15 @@ describe("FlowRunAgainService", () => {
     const view = await bed.module
       .get(QueryBus)
       .execute(new GetRunAgainQuery({ runId, from: "base" }));
-    const started = await bed.module
-      .get(CommandBus)
-      .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null }));
+    const started = await bed.module.get(CommandBus).execute(
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId,
+        from: "base",
+        ab: null,
+      }),
+    );
 
     expect(view.number).toBe(2);
     expect(view.rows.map((row) => [row.kept, row.reason])).toEqual([
@@ -215,9 +228,15 @@ describe("FlowRunAgainService", () => {
       isArchived: () => Promise.resolve(false),
     });
 
-    await bed.module
-      .get(CommandBus)
-      .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null }));
+    await bed.module.get(CommandBus).execute(
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId,
+        from: "base",
+        ab: null,
+      }),
+    );
 
     await vi.waitFor(() => {
       expect(scriptSteps).toHaveLength(3);
@@ -235,9 +254,15 @@ describe("FlowRunAgainService", () => {
     });
 
     await expect(
-      bed.module
-        .get(CommandBus)
-        .execute(new RunFlowAgainCommand({ runId, from: "base", ab: null })),
+      bed.module.get(CommandBus).execute(
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
+          runId,
+          from: "base",
+          ab: null,
+        }),
+      ),
     ).rejects.toThrow("the task is archived");
     expect(scriptSteps).toHaveLength(2);
   });
@@ -262,19 +287,25 @@ describe("FlowRunAgainService", () => {
       },
     ]);
     await expect(
-      bed.commands.execute(new RunFlowAgainCommand(again)),
+      bed.commands.execute(
+        new RunFlowAgainCommand({ ...again, withoutTools: [], askToolsOf: [] }),
+      ),
     ).rejects.toBeInstanceOf(FlowScriptsNotTrustedException);
 
     await expect(
       bed.commands.execute(
         new TrustFlowScriptsCommand({
+          flowTrusts: [],
+          tools: [],
           start: again,
           questions: check.questions,
         }),
       ),
     ).resolves.toBe(1);
     await expect(
-      bed.commands.execute(new RunFlowAgainCommand(again)),
+      bed.commands.execute(
+        new RunFlowAgainCommand({ ...again, withoutTools: [], askToolsOf: [] }),
+      ),
     ).resolves.not.toBeNull();
     await vi.waitFor(() => {
       expect(scriptSteps).toHaveLength(3);
@@ -302,7 +333,13 @@ describe("FlowRunAgainService", () => {
       new GetRunAgainQuery({ runId, from: "base" }),
     );
     await bed.commands.execute(
-      new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId,
+        from: "base",
+        ab: null,
+      }),
     );
 
     expect(view.rows).toMatchObject([
@@ -334,7 +371,13 @@ describe("FlowRunAgainService", () => {
     });
 
     await bed.commands.execute(
-      new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId,
+        from: "base",
+        ab: null,
+      }),
     );
 
     await vi.waitFor(() => {
@@ -391,7 +434,13 @@ describe("FlowRunAgainService", () => {
     ]);
 
     await bed.commands.execute(
-      new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        runId,
+        from: "base",
+        ab: null,
+      }),
     );
 
     await vi.waitFor(() => {
@@ -415,9 +464,14 @@ describe("FlowRunAgainService", () => {
       scripts: { "scripts/ship.sh": edited },
     });
 
-    await expect(again.started(run, { launch, ab: null })).rejects.toThrow(
-      "./scripts/ship.sh changed in this task meanwhile",
-    );
+    await expect(
+      again.started(run, {
+        withoutTools: [],
+        askToolsOf: [],
+        launch,
+        ab: null,
+      }),
+    ).rejects.toThrow("./scripts/ship.sh changed in this task meanwhile");
 
     await expect(inWorktree("scripts/ship.sh")).resolves.toBe(SHIP);
     expect(scriptSteps).toHaveLength(2);
@@ -467,7 +521,14 @@ describe("FlowRunAgainService", () => {
     ]);
     await expect(inWorktree("scripts/tag.sh")).resolves.toBeNull();
 
-    await bed.commands.execute(new RunFlowAgainCommand({ ...again, ab: null }));
+    await bed.commands.execute(
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        askToolsOf: [],
+        ...again,
+        ab: null,
+      }),
+    );
 
     await vi.waitFor(() => {
       expect(scriptSteps).toHaveLength(3);
@@ -517,7 +578,14 @@ describe("FlowRunAgainService", () => {
       "Verdikt cannot read ./scripts/ship.sh: a script is a regular UTF-8 file of at most 256 KiB, and a file an MCP server runs one of at most 128 MiB.",
     );
     await expect(
-      bed.commands.execute(new RunFlowAgainCommand({ ...again, ab: null })),
+      bed.commands.execute(
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
+          ...again,
+          ab: null,
+        }),
+      ),
     ).rejects.toBeInstanceOf(FlowScriptUnreadableException);
   });
 
@@ -538,6 +606,7 @@ describe("FlowRunAgainService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
         steps: [
           skillStep("draft", { agent: "codex", model: "default" }),
           skillStep("build", { agent: null, model: "sonnet" }),

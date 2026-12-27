@@ -279,6 +279,7 @@ export class TaskShowRunner implements CommandRunner<"task show"> {
     const task =
       archived.tasks.find((one) => one.id === id) ??
       archived.flowConversations.find((one) => one.id === id) ??
+      archived.toolConversations.find((one) => one.id === id) ??
       null;
     const [{ documents, place }, { conversations }, automation] =
       await Promise.all([

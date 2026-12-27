@@ -1,8 +1,14 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { offeredFlowLevelSchema, startQuestionSchema } from "./flow-local.js";
+import {
+  offeredFlowLevelSchema,
+  shownFlowTrustsSchema,
+  startFlowTrustSchema,
+  startQuestionSchema,
+} from "./flow-local.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
+import { shownToolSchema, startToolSchema } from "./tool.contract.js";
 
 export const schedulePartSchema = z.enum([
   "minute",
@@ -96,6 +102,8 @@ export const occurrenceSchema = z.strictObject({
 export const occurrenceDetailSchema = z.strictObject({
   occurrence: occurrenceSchema.nullable(),
   questions: z.array(startQuestionSchema),
+  tools: z.array(startToolSchema),
+  flowTrusts: z.array(startFlowTrustSchema),
 });
 
 export const automationSchema = z.strictObject({
@@ -220,6 +228,8 @@ export const approveOccurrenceInputSchema = z.strictObject({
       fingerprint: z.string(),
     }),
   ),
+  shownTools: z.array(shownToolSchema),
+  shownFlowTrusts: shownFlowTrustsSchema.unwrap(),
 });
 
 export const runsOfTasksInputSchema = z.strictObject({

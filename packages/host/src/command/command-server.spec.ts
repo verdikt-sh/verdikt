@@ -49,7 +49,12 @@ const MIXED: ReadonlyMap<string, AnyRunner> = new Map<string, AnyRunner>([
           kind: "do",
           calls: [
             planned("flowSecret.set", {
-              input: { name: String(words.name), value: "", flows: null },
+              input: {
+                name: String(words.name),
+                value: "",
+                flows: null,
+                tools: [],
+              },
               about: {
                 title: String(words.name),
                 hidden: { field: "value", label: "Value", atLeast: 1 },

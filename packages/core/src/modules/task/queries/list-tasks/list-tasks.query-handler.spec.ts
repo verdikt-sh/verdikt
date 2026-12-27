@@ -30,6 +30,7 @@ describe("ListTasksQueryHandler", () => {
       await expect(bed.queries.execute(new ListTasksQuery())).resolves.toEqual({
         tasks: [],
         flowConversations: [],
+        toolConversations: [],
       });
     });
 
@@ -42,6 +43,8 @@ describe("ListTasksQueryHandler", () => {
       ] as const) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",
@@ -95,6 +98,8 @@ describe("ListTasksQueryHandler", () => {
       const laterId = "0190a3c2-7b1e-7c00-a000-000000000001";
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",
@@ -134,6 +139,8 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",
@@ -168,6 +175,8 @@ describe("ListTasksQueryHandler", () => {
       for (const id of ids) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",

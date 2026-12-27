@@ -19,7 +19,9 @@ import type {
   FrozenScript,
   SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { LaunchTools } from "@repo/core/modules/flow/domain/flow/launch-tools.types";
 import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
+import type { ShownFlowTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import {
   AskedScriptsDomainService,
@@ -27,12 +29,21 @@ import {
 } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
+  type StartFlowTrust,
+  FlowToolTrustService,
+} from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
+import {
+  type StartTools,
+  StartToolsService,
+} from "@repo/core/modules/flow/services/start-tools/start-tools.service";
+import {
   type McpServer,
   McpServerService,
   type McpSignInStart,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
 import type { SessionPermissionMode } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import type { ShownTool } from "@repo/core/modules/tool/tool.service";
 import {
   type ScriptDiff,
   TrustService,
@@ -67,6 +78,17 @@ export interface StartSignInInput {
 
 type RemoteServer = Extract<McpServer, { kind: "remote" }>;
 
+export interface TaskStartInput {
+  launchScript: FrozenScript | null;
+  tools: LaunchTools | null;
+}
+
+export interface FlowCheckInput {
+  launch: FlowLaunch;
+  withoutTools: readonly string[];
+  askToolsOf: readonly string[];
+}
+
 export interface StartCheck {
   flow: string | null;
   refused: string | null;
@@ -74,6 +96,8 @@ export interface StartCheck {
   questions: StartQuestion[];
   secrets: StartSecret[];
   signIns: StartSignIn[];
+  tools: StartTools | null;
+  flowTrusts: StartFlowTrust[];
 }
 
 export interface PreparedStart extends StartCheck {
@@ -83,12 +107,19 @@ export interface PreparedStart extends StartCheck {
 export interface StartTrustInput {
   launch: FlowLaunch;
   questions: readonly StartQuestion[];
+  tools: readonly ShownTool[];
+  flowTrusts: readonly ShownFlowTrust[];
 }
 
 export interface ScriptCheckInput {
   flow: string;
   script: FrozenScript;
   secrets: string[];
+}
+
+export interface TaskTrustInput extends TaskStartInput {
+  questions: readonly StartQuestion[];
+  shown: readonly ShownTool[];
 }
 
 export interface ScriptTrustInput {
@@ -106,11 +137,14 @@ export class FlowStartCheckService {
     private readonly flowSecrets: FlowSecretService,
     private readonly mcp: McpServerService,
     private readonly agents: StepAgentDomainService,
+    private readonly startTools: StartToolsService,
+    private readonly toolTrusts: FlowToolTrustService,
   ) {}
 
-  public async prepareTask(
-    launchScript: FrozenScript | null,
-  ): Promise<PreparedStart> {
+  public async prepareTask({
+    launchScript,
+    tools,
+  }: TaskStartInput): Promise<PreparedStart> {
     return {
       flow: null,
       permissionMode: null,
@@ -128,12 +162,14 @@ export class FlowStartCheckService {
       ),
       secrets: [],
       signIns: [],
+      tools: await this.startTools.askedByHand(tools),
+      flowTrusts: [],
     };
   }
 
   public async prepare(launch: FlowLaunch): Promise<PreparedStart> {
     this.refuseUnread(launch.unread);
-    const [missing, questions, secrets, signIns] = await Promise.all([
+    const [missing, questions, secrets, signIns, tools] = await Promise.all([
       this.shell.missing([
         ...launch.requires,
         ...this.playedOf(launch).flatMap((step) =>
@@ -153,6 +189,7 @@ export class FlowStartCheckService {
           signedIn: await this.mcp.signedIn(url),
         })),
       ),
+      this.startTools.askedAt(launch),
     ]);
     return {
       flow: launch.flow.name,
@@ -162,6 +199,8 @@ export class FlowStartCheckService {
       questions: this.withRoles(questions, launch.launchScript),
       secrets,
       signIns,
+      tools,
+      flowTrusts: this.toolTrusts.questionsIn(launch),
     };
   }
 
@@ -173,8 +212,34 @@ export class FlowStartCheckService {
     return this.mcp.signInSettled(this.remoteNamed({ launch, server }).url);
   }
 
-  public trust({ launch, questions }: StartTrustInput): Promise<number> {
-    return this.approve(this.askedOf(launch), questions);
+  public async trust({
+    launch,
+    questions,
+    tools,
+    flowTrusts,
+  }: StartTrustInput): Promise<number> {
+    return (
+      (await this.approve(this.askedOf(launch), questions)) +
+      (await this.startTools.trust(launch.trusts.asked, tools)) +
+      (await this.toolTrusts.approve(launch, flowTrusts))
+    );
+  }
+
+  public async trustTask({
+    launchScript,
+    tools,
+    questions,
+    shown,
+  }: TaskTrustInput): Promise<number> {
+    return (
+      (launchScript === null
+        ? 0
+        : await this.trustScript({
+            script: launchScript,
+            secrets: [],
+            questions,
+          })) + (await this.startTools.trust(tools, shown))
+    );
   }
 
   public async prepareScript({
@@ -193,6 +258,8 @@ export class FlowStartCheckService {
       questions,
       secrets: found,
       signIns: [],
+      tools: null,
+      flowTrusts: [],
     };
   }
 
@@ -244,15 +311,31 @@ export class FlowStartCheckService {
     return approved.filter((answer) => answer.question === null).length;
   }
 
-  public async check(launch: FlowLaunch): Promise<void> {
+  public async check({
+    launch,
+    withoutTools,
+    askToolsOf,
+  }: FlowCheckInput): Promise<FlowLaunch> {
     if (launch.refused !== null) {
       throw new FlowInputsRefusedException(launch.refused);
     }
-    const { missing, questions, secrets, signIns } = await this.prepare(launch);
+    const { missing, questions, secrets, signIns, tools } =
+      await this.prepare(launch);
     if (questions.length > 0) {
       throw new FlowScriptsNotTrustedException(
         "a script of the flow is not approved",
         { metadata: { scripts: questions.map(({ script }) => script) } },
+      );
+    }
+    const settled = this.toolTrusts.settled(launch, askToolsOf);
+    const untrusted = (tools?.questions ?? []).filter(
+      ({ name }) =>
+        !withoutTools.includes(name) || launch.tools?.needed.includes(name),
+    );
+    if (untrusted.length > 0) {
+      throw new FlowScriptsNotTrustedException(
+        "a tool of the flow is not approved",
+        { metadata: { scripts: untrusted.map(({ script }) => script) } },
       );
     }
     if (missing.length > 0) {
@@ -275,6 +358,7 @@ export class FlowStartCheckService {
         { metadata: { servers: unsigned.map(({ server }) => server) } },
       );
     }
+    return settled;
   }
 
   public refuseUnread(unread: readonly UnreadScript[]): void {

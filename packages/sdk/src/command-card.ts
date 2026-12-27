@@ -40,6 +40,7 @@ interface CommandWordingInput {
   readonly takes?: readonly SharedOption[];
   readonly fixed?: FixedInput;
   readonly named?: true;
+  readonly passes?: true;
 }
 
 interface NeverAsksInput {

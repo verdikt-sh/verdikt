@@ -71,6 +71,7 @@ export function forkSkill(id: string): SnapshotSkillStep {
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
   };
 }
@@ -150,6 +151,7 @@ export function launchedFork(
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   return FlowRunAggregate.start({
     id: "run-1",

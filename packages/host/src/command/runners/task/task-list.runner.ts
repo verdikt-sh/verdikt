@@ -64,8 +64,8 @@ function inOrder(tasks: readonly Task[]): Task[] {
 }
 
 async function tasksOf(at: RunnerPlace): Promise<ListedTask[]> {
-  const { tasks, flowConversations } = await at.host.task.list();
-  const every = everyTaskOf({ tasks: inOrder(tasks), flowConversations });
+  const { tasks, ...conversations } = await at.host.task.list();
+  const every = everyTaskOf({ tasks: inOrder(tasks), ...conversations });
   const runs = await runsOfTasks(
     at.host,
     every.map(({ id }) => id),
@@ -185,7 +185,7 @@ export class TaskListRunner implements CommandRunner<"task list"> {
       host.task.archived(),
       host.archive.conversationsHere(),
     ]);
-    const readable = new Set([...here.sessions, ...here.flowConversations]);
+    const readable = new Set([...here.sessions, ...here.conversationTasks]);
     const rows = [
       ...putAway(archived),
       ...archived.sessions.map(({ id, title, repoName, archivedAt }) => ({

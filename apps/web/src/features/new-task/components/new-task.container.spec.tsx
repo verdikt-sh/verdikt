@@ -23,6 +23,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
@@ -182,6 +183,8 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [],
     questions: [],
   });
@@ -254,6 +257,7 @@ async function openNewTask({
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (
@@ -439,7 +443,7 @@ const CHECKED_DETAIL: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5" },
   label: "platform",
   path: ".verdikt/flows/checked.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   localChanges: null,
   steps: [],
@@ -519,6 +523,8 @@ it("asks once about the scripts of a flow, then approves them, creates the task 
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [],
     questions: [CHECK_QUESTION],
   });
@@ -581,6 +587,8 @@ it.each([
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
+      flowTrusts: [],
       signIns: [],
       questions: [CHECK_QUESTION],
     });
@@ -623,6 +631,8 @@ const ASKS_LAUNCH = {
   refused: null,
   missing: [],
   secrets: [],
+  tools: null,
+  flowTrusts: [],
   signIns: [],
   questions: [LAUNCH_QUESTION],
 };
@@ -692,6 +702,124 @@ it("asks again when launch.sh changed while the question was read, and creates n
   expect(host.create).not.toHaveBeenCalled();
 });
 
+const STATS = startTool({ name: "stats" });
+const LINT = startTool({ name: "lint" });
+const ASKS_TOOLS = {
+  ...ASKS_NOTHING,
+  tools: startTools([STATS, LINT]),
+};
+const SHOWN = [
+  { name: "stats", fingerprint: "stats-one" },
+  { name: "lint", fingerprint: "lint-one" },
+];
+
+let ahead = 0;
+
+async function answersTools(name: RegExp | string): Promise<void> {
+  const button = await screen.findByRole("button", { name });
+  ahead += 1000;
+  const pressedAt = performance.now() + ahead;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(pressedAt);
+  fireEvent.click(button);
+  clock.mockRestore();
+}
+
+it("trusts the version of each tool shown before it creates the task of a plain prompt", async () => {
+  host.prepare.mockResolvedValue(ASKS_TOOLS);
+  host.trust.mockResolvedValue({ trusted: 2 });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  await answersTools(/^Trust and start/u);
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ withoutTools: [] }),
+    );
+  });
+  expect(host.trust).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ questions: [], tools: SHOWN }),
+  );
+});
+
+it("starts without the tools, trusts none, and tells the host which ones to leave out", async () => {
+  host.prepare.mockResolvedValue(ASKS_TOOLS);
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  await answersTools("Start without them");
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ withoutTools: ["stats", "lint"] }),
+    );
+  });
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("trusts only the script of the task when it starts without its tools, and does not ask about them again", async () => {
+  host.prepare.mockResolvedValue({ ...ASKS_LAUNCH, tools: ASKS_TOOLS.tools });
+  host.trust.mockResolvedValueOnce({ trusted: 0 });
+  host.trust.mockResolvedValueOnce({ trusted: 1 });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  await answersTools("Trust only the script");
+
+  expect(
+    await screen.findByRole("dialog", { name: "Run the script of this task?" }),
+  ).toHaveTextContent("A file changed, so nothing started.");
+  expect(host.trust).toHaveBeenCalledWith(
+    expect.objectContaining({ questions: [LAUNCH_QUESTION], tools: [] }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ withoutTools: ["stats", "lint"] }),
+    );
+  });
+});
+
+it("asks again with the new version when a tool changed while the question was read, and says so", async () => {
+  host.prepare.mockResolvedValueOnce(ASKS_TOOLS).mockResolvedValueOnce({
+    ...ASKS_TOOLS,
+    tools: startTools([{ ...LINT, fingerprint: "lint-two" }]),
+  });
+  host.trust.mockResolvedValue({ trusted: 1 });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  await answersTools(/^Trust and start/u);
+
+  expect(
+    await screen.findByRole("dialog", { name: "Trust 1 tool of this branch?" }),
+  ).toHaveTextContent("A file changed, so nothing started.");
+  expect(host.create).not.toHaveBeenCalled();
+});
+
+it("does not ask when only a secret of a tool is missing", async () => {
+  host.prepare.mockResolvedValue({
+    ...ASKS_NOTHING,
+    tools: startTools([], {
+      secrets: [{ name: "API_TOKEN", found: "missing", ready: false }],
+    }),
+  });
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
 it("gives the prompt back when the screen is left while the host is asked again about a refused flow", async () => {
   const again = Promise.withResolvers<unknown>();
   host.prepare
@@ -752,6 +880,8 @@ it("creates nothing and gives the prompt back when the question of a flow is can
     refused: null,
     missing: ["jq"],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [],
     questions: [],
   });
@@ -783,6 +913,8 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
+      flowTrusts: [],
       signIns: [{ ...linear, signedIn: false }],
       questions: [],
     })
@@ -790,6 +922,8 @@ it("opens the sign-in page of an MCP server a flow uses, then creates the task o
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
+      flowTrusts: [],
       signIns: [{ ...linear, signedIn: true }],
       questions: [],
     });
@@ -838,6 +972,8 @@ it("gives the prompt back when the screen is left while a server signs in", asyn
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [{ ...linear, signedIn }],
     questions: [],
   });
@@ -876,6 +1012,8 @@ it("opens no sign-in page once the screen was left", async () => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [
       {
         server: "linear",
@@ -915,6 +1053,8 @@ it("says a flow could not be launched even once the screen was left while it was
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
+    flowTrusts: [],
     signIns: [],
     questions: [],
   });
@@ -1007,6 +1147,8 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
     orgId: null,
     from: "base",
     startRef: null,
+    withoutTools: [],
+    askToolsOf: [],
     session: {
       id: expect.stringMatching(UUID_V7),
       model: "opus",
@@ -1656,4 +1798,88 @@ it("inserts the dropped files that have a path, and says one item had none", asy
     await screen.findByText("That item has no path on this device."),
   ).toBeInTheDocument();
   expect(prompt).toHaveValue("Read /Users/me/dropped.md ");
+});
+
+const TRUST_QUESTION = "Let /fetch-videos trust its tools?";
+const ASKS_FLOW = {
+  ...ASKS_TOOLS,
+  flowTrusts: [flowTrust({ flow: "fetch-videos", tools: ["stats", "lint"] })],
+};
+
+async function launches(check: typeof ASKS_FLOW): Promise<void> {
+  host.prepare.mockResolvedValue(check);
+  host.create.mockReturnValue(new Promise(() => undefined));
+  const { prompt } = await openNewTask();
+  fireEvent.change(prompt, { target: { value: "Fix the logout" } });
+  fireEvent.click(launchButton());
+  await screen.findByRole("dialog", { name: TRUST_QUESTION });
+}
+
+it("trusts the flow and none of its tools by themselves, then starts", async () => {
+  host.trust.mockResolvedValue({ trusted: 1 });
+  await launches(ASKS_FLOW);
+  await answersTools(/^Trust and start/u);
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ withoutTools: [], askToolsOf: [] }),
+    );
+  });
+  expect(host.trust).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      questions: [],
+      tools: [],
+      flowTrusts: [{ flow: "fetch-videos", fingerprint: "fetch-videos-one" }],
+    }),
+  );
+});
+
+it("asks about the tools in the same window when the flow may not trust them, and tells the host", async () => {
+  host.trust.mockResolvedValueOnce({ trusted: 0 });
+  host.trust.mockResolvedValueOnce({ trusted: 2 });
+  await launches(ASKS_FLOW);
+  await answersTools("Ask me for its tools");
+
+  const tools = { name: "Trust 2 tools of this branch?" };
+  expect(await screen.findByRole("dialog", tools)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  expect(host.prepare).toHaveBeenCalledOnce();
+  expect(host.trust).not.toHaveBeenCalled();
+  await answersTools(/^Trust and start/u);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "A file changed, so nothing started.",
+  );
+  expect(screen.getByRole("dialog", tools)).toBeVisible();
+  await answersTools(/^Trust and start/u);
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ askToolsOf: ["fetch-videos"] }),
+    );
+  });
+  expect(host.trust).toHaveBeenLastCalledWith(
+    expect.objectContaining({ tools: SHOWN, flowTrusts: [] }),
+  );
+});
+
+it("starts at once when the flow may not trust its tools and none is new", async () => {
+  await launches({ ...ASKS_FLOW, tools: startTools([]) });
+  await answersTools("Ask me for its tools");
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({ askToolsOf: ["fetch-videos"] }),
+    );
+  });
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it("creates nothing when the question about the flow is cancelled", async () => {
+  await launches(ASKS_FLOW);
+  await answersTools("Cancel");
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(host.create).not.toHaveBeenCalled();
+  expect(host.trust).not.toHaveBeenCalled();
 });

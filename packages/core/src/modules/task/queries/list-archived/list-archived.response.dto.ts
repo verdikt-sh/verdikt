@@ -27,8 +27,18 @@ export interface ArchivedFlowConversation {
   archivedAt: Date;
 }
 
+export interface ArchivedToolConversation {
+  id: string;
+  repoId: string | null;
+  toolName: string;
+  request: string;
+  place: string;
+  archivedAt: Date;
+}
+
 export interface ListArchivedResponseDto {
   tasks: ArchivedTask[];
   flowConversations: ArchivedFlowConversation[];
+  toolConversations: ArchivedToolConversation[];
   sessions: ArchivedSession[];
 }

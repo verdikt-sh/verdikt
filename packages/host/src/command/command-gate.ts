@@ -17,7 +17,7 @@ export type Verdict =
   | { readonly kind: "go" }
   | { readonly kind: "confirm" }
   | { readonly kind: "ask"; readonly asking: readonly number[] }
-  | { readonly kind: "person-only" };
+  | { readonly kind: "person-only"; readonly path: string };
 
 export const NO_FACTS: CallFacts = {
   ownTask: false,
@@ -25,7 +25,11 @@ export const NO_FACTS: CallFacts = {
   reasons: [],
 };
 
-const PERSON_ONLY: ReadonlySet<string> = new Set(["commandQuestion.answer"]);
+const PERSON_ONLY: ReadonlySet<string> = new Set([
+  "commandQuestion.answer",
+  "tool.answer",
+  "tool.run",
+]);
 
 export function rulesHeld({ effect, facts }: JudgedCall): AskRule[] {
   return (effect.asksWhen ?? []).filter((rule) => facts.holds.has(rule));
@@ -49,8 +53,9 @@ export class CommandGate {
         ? { kind: "confirm" }
         : { kind: "go" };
     }
-    if (calls.some(({ path }) => PERSON_ONLY.has(path))) {
-      return { kind: "person-only" };
+    const only = calls.find(({ path }) => PERSON_ONLY.has(path));
+    if (only !== undefined) {
+      return { kind: "person-only", path: only.path };
     }
     const asking = calls.flatMap((call, at) =>
       this.asks(actor.kind, call) ? [at] : [],

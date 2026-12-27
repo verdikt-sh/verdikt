@@ -1,7 +1,8 @@
-import type { FlowSummary, NewFlowLevel, Repo } from "@repo/sdk";
-import { type ReactNode, useId } from "react";
+import type { FlowSummary, NewFlowLevel } from "@repo/sdk";
+import { useId } from "react";
 
 import { ErrorLine } from "~/components/error-line";
+import { FieldRow } from "~/components/field-row";
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,15 +17,11 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { MESSAGES } from "~/lib/messages";
 import type { NewFlowNameProblem } from "~/lib/new-flow-name";
-
-const ADD_REPOSITORY = "add-repository";
 
 export type StartFrom = "empty" | "copy";
 
@@ -42,27 +39,6 @@ const STARTS: readonly { start: StartFrom; label: string }[] = [
   { start: "copy", label: "Copy of a flow" },
 ];
 
-function Row({
-  label,
-  labelId,
-  children,
-}: {
-  label: string;
-  labelId: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-4">
-      <span id={labelId} className="text-note-muted">
-        {label}
-      </span>
-      <div className="@container flex min-w-0 flex-wrap items-center gap-2">
-        {children}
-      </div>
-    </div>
-  );
-}
-
 export function PlaceField({
   level,
   onLevel,
@@ -72,7 +48,7 @@ export function PlaceField({
 }) {
   const id = useId();
   return (
-    <Row label="Saved in" labelId={id}>
+    <FieldRow label="Saved in" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
         {PLACES.map((place) => (
           <SegmentedControlItem
@@ -91,48 +67,7 @@ export function PlaceField({
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
-    </Row>
-  );
-}
-
-export function RepositoryField({
-  repos,
-  repo,
-  onRepo,
-}: {
-  repos: readonly Repo[];
-  repo: Repo;
-  onRepo: (id: string) => void;
-}) {
-  const connect = useConnectRepo(({ id }) => {
-    onRepo(id);
-  });
-  return (
-    <Row label="Repository" labelId={useId()}>
-      <Select
-        value={repo.id}
-        onValueChange={(value) => {
-          if (value === ADD_REPOSITORY) {
-            connect();
-          } else {
-            onRepo(value);
-          }
-        }}
-      >
-        <SelectTrigger aria-label="Repository" size="sm">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          {repos.map(({ id, name }) => (
-            <SelectItem key={id} value={id}>
-              {name}
-            </SelectItem>
-          ))}
-          <SelectSeparator />
-          <SelectItem value={ADD_REPOSITORY}>Add repository…</SelectItem>
-        </SelectContent>
-      </Select>
-    </Row>
+    </FieldRow>
   );
 }
 
@@ -154,7 +89,7 @@ export function NameField({
   const problemId = useId();
   return (
     <>
-      <Row label="Name" labelId={id}>
+      <FieldRow label="Name" labelId={id}>
         <InputGroup className="w-64">
           <InputGroupAddon>
             <InputGroupText>/</InputGroupText>
@@ -171,7 +106,7 @@ export function NameField({
             }}
           />
         </InputGroup>
-      </Row>
+      </FieldRow>
       {problem !== null && (
         <div className="pl-28">
           <ErrorLine id={problemId} text={nameProblemText(problem)} />
@@ -224,7 +159,7 @@ export function StartField({
     return null;
   }
   return (
-    <Row label="Start from" labelId={id}>
+    <FieldRow label="Start from" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
         {STARTS.map((each) => (
           <SegmentedControlItem
@@ -243,6 +178,6 @@ export function StartField({
       {start === "copy" && (
         <CopyPicker flows={flows} from={from} onFrom={onFrom} />
       )}
-    </Row>
+    </FieldRow>
   );
 }

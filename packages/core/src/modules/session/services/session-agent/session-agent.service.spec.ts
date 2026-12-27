@@ -1,5 +1,11 @@
 import { ofType } from "@nestjs/cqrs";
 import { CodexMissingException } from "@repo/core/modules/codex/codex.service";
+import {
+  AGENT_PLUGIN_PORT,
+  type AgentPluginPort,
+} from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
+import type { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
+import { HOOK_RECEIVER_PORT } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
@@ -24,7 +30,7 @@ import {
   FAKE_CLAUDE,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
@@ -230,6 +236,50 @@ describe("SessionAgentService", () => {
         }),
       });
     });
+  });
+
+  it("gives a Codex step the command of Verdikt and a token of its own, until it ends", async () => {
+    const receiver = bed.module.get<FakeHookReceiverAdapter>(
+      HOOK_RECEIVER_PORT,
+      { strict: false },
+    );
+    const { signal: left } = new AbortController();
+    vi.spyOn(
+      bed.module.get<symbol, AgentPluginPort>(AGENT_PLUGIN_PORT, {
+        strict: false,
+      }),
+      "ensure",
+    ).mockResolvedValue({
+      folder: "/plugin",
+      command: "/plugin/verdikt",
+      commandFolder: "/plugin",
+    });
+    sessions.answerHooksWith({
+      tool: (sessionId, { words }) =>
+        Promise.resolve({ code: 0, out: words.join(" "), err: sessionId }),
+    });
+
+    const { env } = await started("codex");
+    const token = env.VERDIKT_HOOK_TOKEN ?? "";
+
+    expect(env).toMatchObject({
+      VERDIKT_COMMAND: "/plugin/verdikt",
+      VERDIKT_HOOK_URL: expect.any(String),
+    });
+    await expect(
+      receiver.askTool(token, { words: ["list"], left }),
+    ).resolves.toEqual({ code: 0, out: "list", err: SESSION });
+    await expect(sessions.callerOf(SESSION)).resolves.toEqual({
+      taskId: TASK,
+      laneId: null,
+      agent: "Codex",
+    });
+
+    await sessions.ended(SESSION, CLEAN);
+
+    await expect(
+      receiver.askTool(token, { words: ["list"], left }),
+    ).resolves.toBeNull();
   });
 
   it("says Codex is missing when no codex is on the PATH", async () => {

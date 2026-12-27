@@ -6,6 +6,7 @@ import {
   type HookReceiverPort,
   type OnAnswerArrival,
   type OnOutputArrival,
+  type OnToolArrival,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
   type StepOutput,
@@ -32,6 +33,7 @@ export interface CommandChannelInput {
   declared: readonly string[] | null;
   onOutput: (output: StepOutput) => void;
   onAnswer: OnAnswerArrival | null;
+  onTool: OnToolArrival | null;
 }
 
 export interface CommandChannel {
@@ -65,7 +67,11 @@ export class SessionCommandChannelService {
       onCommand:
         input.step === null
           ? null
-          : this.answers.commandOf({ kind: "step", ...input.step }),
+          : this.answers.commandOf(
+              { kind: "step", ...input.step },
+              input.onTool,
+            ),
+      onTool: input.onTool,
     });
     return {
       env: {

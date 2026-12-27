@@ -25,7 +25,7 @@ import {
   prepareWhenIdle,
 } from "~/features/archived/lib/archived-rows";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
-import { useRestoreFlowConversation } from "~/hooks/use-restore-flow-conversation";
+import { useRestoreArchivedConversation } from "~/hooks/use-restore-archived-conversation";
 import {
   type ArchivedFolds,
   withFold,
@@ -61,7 +61,7 @@ function ArchivedBody({
 }) {
   const here = useConversationsHere();
   const restore = useRestore();
-  const restoreConversation = useRestoreFlowConversation();
+  const restoreConversation = useRestoreArchivedConversation();
   const rowRestore: RowRestore = {
     blockReason: useAgentLaunchBlock(),
     underWay: [...useTasksBeingRestored(), ...useSessionsBeingRestored()],

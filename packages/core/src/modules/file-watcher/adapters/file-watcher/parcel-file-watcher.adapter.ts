@@ -1,4 +1,4 @@
-import { access, readdir, stat } from "node:fs/promises";
+import { access, readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -16,6 +16,7 @@ import {
 } from "@repo/core/modules/file-watcher/adapters/file-watcher/parcel-watcher.client";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 
+export const FOLDER_CHECK_MS = 2000;
 const ROOT_GONE_WAIT_MS = 1000;
 const ROOT_GONE_SETTLE_MS = 100;
 const STOP_LIMIT_MS = 2000;
@@ -34,6 +35,14 @@ async function isFolder(path: string): Promise<boolean> {
     return (await stat(path)).isDirectory();
   } catch {
     return false;
+  }
+}
+
+async function realPathOf(folder: string): Promise<string | null> {
+  try {
+    return await realpath(folder);
+  } catch {
+    return null;
   }
 }
 
@@ -63,19 +72,33 @@ async function waitAtMost(promise: Promise<void>, ms: number): Promise<void> {
   }
 }
 
+interface ParcelFileWatchInput {
+  asked: string;
+  real: FileWatchInput;
+  onEnd: (watch: ParcelFileWatch) => void;
+}
+
 class ParcelFileWatch implements FileWatch {
+  private readonly asked: string;
+  private readonly input: FileWatchInput;
+  private readonly onEnd: (watch: ParcelFileWatch) => void;
   private subscription: ParcelSubscription | null = null;
   private rootGoneAt: number | null = null;
   private readonly rootGone = Promise.withResolvers<void>();
   private lost = false;
+  private away = false;
   private stopping: Promise<void> | null = null;
   private rewatching: Promise<void> = Promise.resolve();
 
   public constructor(
-    private readonly input: FileWatchInput,
+    { asked, real, onEnd }: ParcelFileWatchInput,
     private readonly logger: LoggerPort,
     private readonly client: ParcelWatcherClient,
-  ) {}
+  ) {
+    this.asked = asked;
+    this.input = real;
+    this.onEnd = onEnd;
+  }
 
   public readonly receive = (
     error: Error | null,
@@ -94,7 +117,19 @@ class ParcelFileWatch implements FileWatch {
     this.subscription = subscription;
   }
 
+  public async checkFolder(): Promise<void> {
+    const real = await realPathOf(this.asked);
+    if (real === null) {
+      this.away = true;
+      return;
+    }
+    if ((this.away || real !== this.input.folder) && this.watching()) {
+      this.lose();
+    }
+  }
+
   public stop(): Promise<void> {
+    this.onEnd(this);
     this.stopping ??= waitAtMost(this.release(), STOP_LIMIT_MS);
     return this.stopping;
   }
@@ -111,8 +146,7 @@ class ParcelFileWatch implements FileWatch {
       return;
     }
     if (rootGone || error !== null) {
-      this.lost = true;
-      this.signal("lost");
+      this.lose();
       return;
     }
     if (events.some((event) => this.kept(event.path))) {
@@ -169,8 +203,7 @@ class ParcelFileWatch implements FileWatch {
         err: error,
       });
       if (this.watching()) {
-        this.lost = true;
-        this.signal("lost");
+        this.lose();
       }
       return;
     }
@@ -183,6 +216,12 @@ class ParcelFileWatch implements FileWatch {
   private kept(path: string): boolean {
     const name = watchedNameOf(this.input, path);
     return name !== null && this.input.keep(name);
+  }
+
+  private lose(): void {
+    this.lost = true;
+    this.onEnd(this);
+    this.signal("lost");
   }
 
   private signal(signal: FileWatchSignal): void {
@@ -218,22 +257,54 @@ class ParcelFileWatch implements FileWatch {
 }
 
 export class ParcelFileWatcherAdapter implements FileWatcherPort {
+  private readonly open = new Set<ParcelFileWatch>();
+  private check: ReturnType<typeof setTimeout> | null = null;
+
   public constructor(
     private readonly logger: LoggerPort,
     private readonly client: ParcelWatcherClient = new ParcelWatcherClient(),
   ) {}
 
   public async watch(input: FileWatchInput): Promise<FileWatch | null> {
-    if (!(await exists(input.folder))) {
+    const folder = await realPathOf(input.folder);
+    if (folder === null) {
       return null;
     }
-    const watch = new ParcelFileWatch(input, this.logger, this.client);
+    const watch = new ParcelFileWatch(
+      {
+        asked: input.folder,
+        real: { ...input, folder },
+        onEnd: (ended) => {
+          this.open.delete(ended);
+        },
+      },
+      this.logger,
+      this.client,
+    );
     try {
-      watch.attach(await this.client.subscribe(input.folder, watch.receive));
+      watch.attach(await this.client.subscribe(folder, watch.receive));
+      this.open.add(watch);
+      this.checkLater();
       return watch;
     } catch (error) {
       this.logger.warn("a folder could not be watched", { err: error });
       return null;
     }
+  }
+
+  private checkLater(): void {
+    if (this.open.size === 0 || this.check !== null) {
+      return;
+    }
+    this.check = setTimeout(() => {
+      void this.checkFolders();
+    }, FOLDER_CHECK_MS);
+    this.check.unref();
+  }
+
+  private async checkFolders(): Promise<void> {
+    await Promise.all([...this.open].map((watch) => watch.checkFolder()));
+    this.check = null;
+    this.checkLater();
   }
 }

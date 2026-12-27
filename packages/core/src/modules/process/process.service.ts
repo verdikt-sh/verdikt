@@ -180,9 +180,7 @@ export class ProcessService
         }),
       ),
     );
-    const stop = (): void => {
-      void this.reap(started.id);
-    };
+    const stop = (): void => void this.reap(started.id);
     launch.signal?.addEventListener("abort", stop, { once: true });
     try {
       const exit = await started.exited;
@@ -311,13 +309,14 @@ export class ProcessService
   ): Promise<Launched<T>> {
     await this.ready;
     await this.shellEnvironment.whenUsable();
+    await this.launcher.refuseInvalidCwd(input.cwd);
+    await input.beforeSpawn?.();
     if (this.stopping) {
       throw new Error("the process module is stopping");
     }
     if (input.signal?.aborted === true) {
       throw new Error("the caller stopped waiting");
     }
-    await this.launcher.refuseInvalidCwd(input.cwd);
     this.watchdog.ensureRunning({
       trees: () => this.trees(),
       restartMs: this.timings.watchdogRestartMs,

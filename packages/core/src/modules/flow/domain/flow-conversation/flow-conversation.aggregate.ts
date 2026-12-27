@@ -3,7 +3,11 @@ import type { NewFlowLevel } from "@repo/core/modules/flow/domain/flow/flow.type
 
 export type FlowConversationPurpose = "new" | "change";
 
+export type FlowConversationKind = "flow" | "tool";
+
 export interface FlowConversationProps {
+  kind: FlowConversationKind;
+  repoId: string | null;
   sessionId: string;
   flowId: string;
   flowName: string;
@@ -36,6 +40,14 @@ export class FlowConversationAggregate extends Entity<FlowConversationProps> {
 
   public get taskId(): string {
     return this.id;
+  }
+
+  public get kind(): FlowConversationKind {
+    return this.props.kind;
+  }
+
+  public get repoId(): string | null {
+    return this.props.repoId;
   }
 
   public get sessionId(): string {
@@ -83,7 +95,8 @@ export class FlowConversationAggregate extends Entity<FlowConversationProps> {
   }
 
   public wrote(flowId: string): boolean {
-    return this.props.purpose === "new" && this.props.flowId === flowId;
+    const { kind, purpose } = this.props;
+    return kind === "flow" && purpose === "new" && this.flowId === flowId;
   }
 
   public textBefore(): string | null {

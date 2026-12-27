@@ -19,6 +19,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
   fakeSkillDiskOf,
   IN_MEMORY_HOME as SKILL_HOME,
@@ -79,6 +80,7 @@ async function start(): Promise<void> {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
@@ -120,6 +122,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -240,6 +243,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [task],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -264,6 +268,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, title: "Fix the login on Safari" }],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -282,12 +287,14 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, pinned: true }],
       flowConversations: [],
+      toolConversations: [],
     });
 
     await expect(client.task.unpin({ taskId: TASK_ID })).resolves.toBeNull();
     await expect(client.task.list()).resolves.toEqual({
       tasks: [task],
       flowConversations: [],
+      toolConversations: [],
     });
 
     const unknown = await safe(
@@ -317,6 +324,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, state: "off", sessions: sessionsOff }],
       flowConversations: [],
+      toolConversations: [],
     });
 
     await expect(
@@ -325,6 +333,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [{ ...task, sessions: sessionsOff }],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -384,6 +393,7 @@ describe("the repos and the real tasks over the host router", () => {
     await expect(client.task.list()).resolves.toEqual({
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 

@@ -11,8 +11,8 @@ export class FakeWorktreeFilesAdapter implements WorktreeFilesPort {
   private readonly planted = new Map<string, string[]>();
   private held: Promise<void> | null = null;
 
-  public answer(taskId: string, listing: WorktreeFileListing | null): void {
-    this.answers.set(taskId, listing);
+  public answer(id: string, listing: WorktreeFileListing | null): void {
+    this.answers.set(id, listing);
   }
 
   public plant(worktree: string, files: readonly string[]): void {
@@ -35,8 +35,8 @@ export class FakeWorktreeFilesAdapter implements WorktreeFilesPort {
   ): Promise<WorktreeFileListing | null> {
     this.calls.push(input);
     await this.held;
-    if (this.answers.has(input.taskId)) {
-      const answer = this.answers.get(input.taskId) ?? null;
+    if (this.answers.has(input.id)) {
+      const answer = this.answers.get(input.id) ?? null;
       return answer === null
         ? null
         : { files: [...answer.files], truncated: answer.truncated };

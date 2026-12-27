@@ -2,8 +2,14 @@ import type { StartCheck } from "@repo/sdk";
 import { create } from "zustand";
 
 import type { SessionArrival } from "~/features/new-task/lib/session-arrival";
+import type { StartAnswers } from "~/lib/start-check";
 
-export type StartQuestion = { check: StartCheck; arrival: SessionArrival };
+export type Departure = { arrival: SessionArrival; answers: StartAnswers };
+
+export type StartQuestion = Departure & {
+  check: StartCheck;
+  changedMeanwhile: boolean;
+};
 
 type LaunchUnderWayActions = {
   shown: () => StartQuestion | null;

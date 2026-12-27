@@ -58,6 +58,19 @@ export const flowRunScriptStepSchema = z.strictObject({
   round: z.number().int().nonnegative(),
 });
 
+export const flowRunToolStepSchema = z.strictObject({
+  kind: z.literal("tool"),
+  id: z.string(),
+  tool: z.string(),
+  with: z.record(z.string(), z.string()).nullable(),
+  arguments: z.array(z.string()).nullable(),
+  confirm: z.boolean(),
+  transition: z.literal("goes-on"),
+  outputs: z.record(z.string(), z.string()),
+  status: stepStatusSchema,
+  round: z.number().int().nonnegative(),
+});
+
 export const flowRunAskStepSchema = z.strictObject({
   kind: z.literal("ask"),
   id: z.string(),
@@ -100,6 +113,7 @@ export const flowRunStepSchema = z.discriminatedUnion("kind", [
   flowRunSkillStepSchema,
   flowRunWorkflowStepSchema,
   flowRunScriptStepSchema,
+  flowRunToolStepSchema,
   flowRunAskStepSchema,
   flowRunChooseStepSchema,
   flowRunMergeStepSchema,
@@ -144,7 +158,7 @@ export const runItemSchema = z.strictObject({
 
 const variantSchema = z.strictObject({
   label: z.string(),
-  kind: z.enum(["skill", "script", "flow", "workflow"]),
+  kind: z.enum(["skill", "script", "flow", "workflow", "tool"]),
   agent: agentNameSchema.nullable(),
   flow: z.string().nullable(),
   stepCount: z.number().int().nonnegative().nullable(),
@@ -314,6 +328,7 @@ export const routeStopSchema = z.discriminatedUnion("kind", [
 export type FlowRunSkillStep = z.infer<typeof flowRunSkillStepSchema>;
 export type FlowRunWorkflowStep = z.infer<typeof flowRunWorkflowStepSchema>;
 export type FlowRunScriptStep = z.infer<typeof flowRunScriptStepSchema>;
+export type FlowRunToolStep = z.infer<typeof flowRunToolStepSchema>;
 export type FlowRunAskStep = z.infer<typeof flowRunAskStepSchema>;
 export type FlowRunChooseStep = z.infer<typeof flowRunChooseStepSchema>;
 export type FlowRunMergeStep = z.infer<typeof flowRunMergeStepSchema>;

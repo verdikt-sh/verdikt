@@ -30,6 +30,10 @@ export const COMMAND_NOUNS: readonly CommandNounsInput[] = [
     next: "Start one: verdikt task new '/ship' --input version=2",
   },
   {
+    nouns: ["tool"],
+    does: "find, run, write, check the tools of a project",
+  },
+  {
     nouns: ["run", "step"],
     does: "follow a run: pause, stop, run again, answer, approve",
   },
@@ -179,6 +183,17 @@ export const hostCommands = {
     also: ["validate", "lint a flow"],
     effect: "read",
     example: "verdikt flow check ship",
+  },
+  toolCheck: {
+    command: "tool check [tool]",
+    help: "Say what is wrong with a tool, or with any of them; runs nothing",
+    also: ["validate a tool", "lint a tool"],
+    options: {
+      repo: { value: "repo", help: "The repo the tool is of" },
+      personal: { help: "Your personal tools only" },
+    },
+    effect: "read",
+    example: "verdikt tool check videos/resize",
   },
   flowAnswer: {
     command: "flow answer",

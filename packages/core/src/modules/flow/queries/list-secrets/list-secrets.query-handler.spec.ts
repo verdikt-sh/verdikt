@@ -10,6 +10,10 @@ import {
   FLOW_BED_ROOT,
   type FlowBed,
 } from "@repo/core/test-utils/flow-testing";
+import {
+  fakeToolDiskOf,
+  PERSONAL_TOOLS,
+} from "@repo/core/test-utils/tool-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SLACK_TOKEN = "xoxb-planted-test-token-5521";
@@ -53,6 +57,7 @@ describe("ListSecretsQuery", () => {
         name: "SLACK_BOT_TOKEN",
         value: SLACK_TOKEN,
         flows: null,
+        tools: [],
       }),
     ).resolves.toEqual({ state: "set" });
 
@@ -67,6 +72,7 @@ describe("ListSecretsQuery", () => {
           name: "SLACK_BOT_TOKEN",
           preview: "xoxb••••",
           flows: null,
+          tools: [],
           usedBy: ["ship", "ship-compare"],
         },
       ],
@@ -77,11 +83,37 @@ describe("ListSecretsQuery", () => {
     expect(JSON.stringify(listed)).not.toContain(SHELL_TOKEN);
   });
 
+  it("names the tools of the repos and of the user, and those that read each secret", async () => {
+    const disk = fakeToolDiskOf(bed.module);
+    const search = "# Search.\n# secrets: [SLACK_BOT_TOKEN]\n";
+    disk.put(`${FLOW_BED_ROOT}/.verdikt/tools/videos/search.py`, search);
+    disk.put(`${PERSONAL_TOOLS}/videos/search.py`, search);
+    disk.put(`${PERSONAL_TOOLS}/notify.sh`, search);
+    disk.put(`${PERSONAL_TOOLS}/date.sh`, "date\n");
+    await bed.module.get(FlowSecretService).set({
+      name: "SLACK_BOT_TOKEN",
+      value: SLACK_TOKEN,
+      flows: null,
+      tools: [],
+    });
+
+    const listed = await bed.queries.execute(new ListSecretsQuery());
+
+    expect(listed.kept).toMatchObject([
+      {
+        usedBy: ["ship", "ship-compare"],
+        usedByTools: ["notify", "videos/search"],
+      },
+    ]);
+    expect(listed.tools).toEqual(["date", "notify", "videos/search"]);
+  });
+
   it("forgets a deleted secret", async () => {
     await bed.module.get(FlowSecretService).set({
       name: "SLACK_BOT_TOKEN",
       value: SLACK_TOKEN,
       flows: ["ship"],
+      tools: [],
     });
 
     await expect(

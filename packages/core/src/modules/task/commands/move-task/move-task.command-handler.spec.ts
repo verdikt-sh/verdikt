@@ -48,6 +48,8 @@ describe("MoveTaskCommandHandler", () => {
       for (const id of IDS) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",
@@ -104,6 +106,7 @@ describe("MoveTaskCommandHandler", () => {
       await expect(bed.queries.execute(new ListTasksQuery())).resolves.toEqual({
         tasks,
         flowConversations: [],
+        toolConversations: [],
       });
     });
 

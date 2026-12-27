@@ -82,6 +82,8 @@ export interface AgainPreviewed {
 }
 
 export interface AgainLaunch {
+  withoutTools: readonly string[];
+  askToolsOf: readonly string[];
   launch: FlowLaunch | null;
   ab: AbAgain | null;
 }

@@ -12,6 +12,7 @@ A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digit
 - \`requires: [jq, gh]\`: the commands the flow's scripts call.
 - \`keep:\` (artifacts, the default, or none): what stays of the variants not kept. A step may set its own.
 - \`task: false\`: runs the flow in the user's checkout. Without it, each task the flow starts gets a worktree and a branch of its own. Write it only when the user asks for it.
+- \`trust-tools: true\`: the flow runs its new and changed tools without asking. It counts once it is on the repository's default branch; before that, the launch asks once. Write it only when the user asks for it.
 - \`steps:\`: the list of steps, played from top to bottom.
 
 ## Inputs
@@ -33,7 +34,7 @@ steps:
 
 ## References
 
-Put a value in \`args:\`, in a \`foreach:\` list, in an \`ask:\` question or after a \`flow:\` name with:
+Put a value in \`args:\`, in the \`with:\` of a tool, in a \`foreach:\` list, in an \`ask:\` question or after a \`flow:\` name with:
 
 - \`\${{ inputs.<name> }}\`, and \`\${{ inputs.<name>.type }}\` for the type it was read as;
 - \`$ARGUMENTS\`, the text typed after \`/<name>\`;
@@ -43,11 +44,11 @@ Put a value in \`args:\`, in a \`foreach:\` list, in an \`ask:\` question or aft
 - \`\${{ steps.<id>.dir }}\` and \`\${{ steps.<id>.variants }}\`, the folder and the list of the variants of an earlier step;
 - \`\${{ loop.round }}\`, how many times the run already played this step.
 
-A reference reads an input of the flow or a step above, never a step below. A \`run:\` path takes none.
+A reference reads an input of the flow or a step above, never a step below. A \`run:\` path and a \`tool:\` name take none.
 
 ## Steps
 
-A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`, \`flow:\`, \`workflow:\`, \`ask:\`, \`choose:\`, \`merge:\`. Any step takes \`id:\`, its name in references: no space, unique in the flow. Without it, a step takes the name of its skill or script.
+A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`, \`tool:\`, \`flow:\`, \`workflow:\`, \`ask:\`, \`choose:\`, \`merge:\`. Any step takes \`id:\`, its name in references: no space, unique in the flow. Without it, a step takes the name of its skill, script or tool, the folders of a tool left out.
 
 ### \`skill:\`, an agent session
 
@@ -58,6 +59,7 @@ A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`,
 - \`model:\`, \`effort:\`: for this step only. \`agent:\` is claude (the default) or codex.
 - \`session:\`: \`new\` (the default), \`reuse\` (goes on in the conversation of the skill step right before) or \`fork\` (from a copy of it).
 - \`mcp: [linear]\`: MCP servers declared in the repository's \`.verdikt/mcp.yaml\`, or in \`~/.verdikt/mcp.yaml\` for the user alone.
+- \`tools: [clients, stats]\`: tools for the step, each by its name or by a folder of tools. Name only what exists. The user is asked at the start about those that are new or changed, but the agent is not told about them: say in \`args:\` what to use.
 - \`outputs:\`: the values it hands to the steps below.
 - \`confirm: true\`: asks the user before the step starts.
 
@@ -72,6 +74,15 @@ A step starts with a fresh conversation: it knows nothing of what the steps befo
 \`run: ./<path>\` runs a file, with no agent, and always goes on by itself. The path starts with \`./\`, holds no \`..\`, and is relative to the repository's root for a flow of a repository, to \`~/.verdikt\` for a personal one. The file must exist and start with a shebang. Other keys: \`timeout: 5m\` (10m when unset), \`secrets: [SLACK_BOT_TOKEN]\` (handed as environment variables), \`outputs:\`, \`confirm:\`.
 
 It runs in the task's worktree and reads one JSON object on stdin: \`{"inputs": {"<name>": {"value", "type"}}, "steps": {"<id>": {"outputs": {}}}, "task": {"id", "branch", "worktree", "repo"}, "item"}\`. A non-zero exit code fails the step and stops the run, unless its \`next:\` has a \`failed\` answer.
+
+### \`tool:\`, a tool of the repository or of the user
+
+\`tool: <folder>/<name>\` runs a tool, a script of \`.verdikt/tools\` in the repository, or of \`~/.verdikt/tools\` for the user alone, with no agent, and always goes on by itself. The name is the path of its file in that folder, without the extension; the tool of the repository wins over the user's. Name only a tool that exists. Prefer it to \`run:\` when a tool does the work already. Its keys:
+
+- \`with:\`: its inputs by name, \`with: { client: \${{ inputs.client }}, limit: 10 }\`. Give every required input and none the tool does not declare. Write a number as a plain decimal: \`-3\` or \`0.5\`, not \`1e-7\`, \`0x10\` or \`+5\`. For a tool that declares no input, write a list of arguments: \`with: [--limit, 10]\`.
+- \`confirm: true\`: asks the user before the step starts.
+
+The header of the tool says its outputs, its secrets and its time limit, so the step takes no \`outputs:\`, \`secrets:\` nor \`timeout:\`. A later step reads its outputs as \`\${{ steps.<id>.outputs.<name> }}\`. When the header declares no output, every one the tool prints is kept and no name is checked.
 
 ### Where a step goes: \`next:\`, \`max:\`, \`on_fail:\`, \`answer:\`
 
@@ -101,11 +112,11 @@ steps:
 
 ### \`foreach:\`, one step for each item
 
-A \`skill:\`, \`run:\`, \`flow:\` or \`workflow:\` step with \`foreach:\` plays once for each item of a list. Write the list in YAML, or give a reference to a JSON list. An item is a text, or a set of fields with a \`label:\`. The fields \`skill\`, \`agent\`, \`model\`, \`effort\`, \`args\` and \`budget\` of an item replace those of its step. \`max_parallel:\` may only be 1. When every item is done, an output of the step is the list of what each item recorded.
+A \`skill:\`, \`run:\`, \`tool:\`, \`flow:\` or \`workflow:\` step with \`foreach:\` plays once for each item of a list. Write the list in YAML, or give a reference to a JSON list. An item is a text, or a set of fields with a \`label:\`. The fields \`skill\`, \`agent\`, \`model\`, \`effort\`, \`args\` and \`budget\` of an item replace those of its step. \`max_parallel:\` may only be 1. When every item is done, an output of the step is the list of what each item recorded.
 
-A \`foreach:\` step that a later \`choose:\` reads plays variants: each starts from the same files, and only the kept one stays. Such a step also takes \`budget: { minutes: 30, tokens: 400000 }\` (a limit for each variant), \`keep:\`, and \`state: [.cache/bench]\` (paths git ignores that go back to the start too). Each variant writes what a judge should read in the folder \`$VERDIKT_ARTIFACTS_DIR\`.
+A \`foreach:\` step that a later \`choose:\` reads plays variants: each starts from the same files, and only the kept one stays. Such a step, unless it is a \`tool:\` step, also takes \`budget: { minutes: 30, tokens: 400000 }\` (a limit for each variant), \`keep:\`, and \`state: [.cache/bench]\` (paths git ignores that go back to the start too). Each variant writes what a judge should read in the folder \`$VERDIKT_ARTIFACTS_DIR\`.
 
-\`workspace: own\` plays the items at the same time, each in its own worktree. Exactly one later step must join them: \`choose:\` with \`merge: winner\` keeps one, \`merge: all\` keeps them all.
+\`workspace: own\` plays the items at the same time, each in its own worktree; a \`tool:\` step does not take it. Exactly one later step must join them: \`choose:\` with \`merge: winner\` keeps one, \`merge: all\` keeps them all.
 
 ### \`choose:\`, keep one variant
 

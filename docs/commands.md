@@ -63,6 +63,8 @@ Options:
   - `--input <name=value>`: An input of the flow the prompt starts with, once per input
   - `--branch <branch>`: The branch it starts from
   - `--local`: Play the local copy of the flow
+  - `--without-tools`: Leave out the tools you have not trusted yet
+  - `--ask-for-tools`: Have the flow ask for its tools instead of trusting them
   - `--organization <organization>`: The organization that sees it, that of your task by default; personal for none
   - `--model <model>`: The model it runs on, one of verdikt agent models
   - `--effort <effort>`: low, medium, high, xhigh or max
@@ -142,6 +144,8 @@ Options:
   - `--fast`: Turn fast mode on
   - `--input <name=value>`: An input of the flow the prompt starts with, once per input
   - `--local`: Play the local copy of the flow named in the prompt
+  - `--without-tools`: Leave out the tools you have not trusted yet
+  - `--ask-for-tools`: Have the flow ask for its tools instead of trusting them
   - `--task <task>`: The task, your own or the one of this folder when left out
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
 - `verdikt session send [session] <text>`
@@ -282,23 +286,23 @@ verdikt search login
 
 ## `flow`
 
-| Command                               | What it does                                                       | Effect              | Undo                 |
-| ------------------------------------- | ------------------------------------------------------------------ | ------------------- | -------------------- |
-| `flow change <flow> <request>`        | Ask an agent to change a flow, in a task of its own                | Acts, may ask first |                      |
-| `flow write <name> <request>`         | Ask an agent to write a new flow, in a task of its own             | Acts, may ask first |                      |
-| `flow test <flow> <step>`             | Try the script of one step of a flow, outside any run              | Acts, may ask first |                      |
-| `flow list`                           | List the flows you can play, of your projects and your own         | Reads               |                      |
-| `flow show <flow>`                    | Print a flow: its inputs, its steps and what is wrong with it      | Reads               |                      |
-| `flow open <flow>`                    | Open the file of a flow in your editor                             | Acts, may ask first |                      |
-| `flow ready <flow>`                   | Say what a flow still needs before it can start                    | Reads               |                      |
-| `flow create <name>`                  | Create the file of a new flow and open it                          | Acts, may ask first | `flow delete <flow>` |
-| `flow diff <flow>`                    | Print what the local copy of a flow changes                        | Reads               |                      |
-| `flow discard <flow>`                 | Throw away the local changes of a flow                             | Asks first          |                      |
-| `flow delete <flow>`                  | Delete the files of a flow                                         | Asks first          |                      |
-| `flow trust [flow]`                   | Allow the scripts of a flow, or the setup script of a repo, to run | Asks first          |                      |
-| `flow suggest <flow> <input> [query]` | List what a flow suggests for one of its inputs                    | Acts, may ask first |                      |
-| `flow check <flow>`                   | Check the file of a flow you are writing, inside a session         | Reads               |                      |
-| `flow answer`                         | Give back the answer of a person, for a notify script only         | Acts                |                      |
+| Command                               | What it does                                                      | Effect              | Undo                 |
+| ------------------------------------- | ----------------------------------------------------------------- | ------------------- | -------------------- |
+| `flow change <flow> <request>`        | Ask an agent to change a flow, in a task of its own               | Acts, may ask first |                      |
+| `flow write <name> <request>`         | Ask an agent to write a new flow, in a task of its own            | Acts, may ask first |                      |
+| `flow test <flow> <step>`             | Try the script of one step of a flow, outside any run             | Acts, may ask first |                      |
+| `flow list`                           | List the flows you can play, of your projects and your own        | Reads               |                      |
+| `flow show <flow>`                    | Print a flow: its inputs, its steps and what is wrong with it     | Reads               |                      |
+| `flow open <flow>`                    | Open the file of a flow in your editor                            | Acts, may ask first |                      |
+| `flow ready <flow>`                   | Say what a flow still needs before it can start                   | Reads               |                      |
+| `flow create <name>`                  | Create the file of a new flow and open it                         | Acts, may ask first | `flow delete <flow>` |
+| `flow diff <flow>`                    | Print what the local copy of a flow changes                       | Reads               |                      |
+| `flow discard <flow>`                 | Throw away the local changes of a flow                            | Asks first          |                      |
+| `flow delete <flow>`                  | Delete the files of a flow                                        | Asks first          |                      |
+| `flow trust [flow]`                   | Allow the scripts and tools of a flow, or those of a repo, to run | Asks first          |                      |
+| `flow suggest <flow> <input> [query]` | List what a flow suggests for one of its inputs                   | Acts, may ask first |                      |
+| `flow check <flow>`                   | Check the file of a flow you are writing, inside a session        | Reads               |                      |
+| `flow answer`                         | Give back the answer of a person, for a notify script only        | Acts                |                      |
 
 Options:
 
@@ -376,6 +380,96 @@ verdikt flow check ship
 verdikt flow answer --ask 7f3a --choice yes
 ```
 
+## `tool`
+
+| Command                           | What it does                                                     | Effect              | Undo                 |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------- | -------------------- |
+| `tool write <name> <request>`     | Ask an agent to write a new tool, in a task of its own           | Acts, may ask first |                      |
+| `tool change <tool> <request>`    | Ask an agent to change a tool, in a task of its own              | Acts, may ask first |                      |
+| `tool list [folder...]`           | List the tools you can run, of your projects and your own        | Reads               |                      |
+| `tool show <tool>`                | Print a tool: its inputs, its outputs, its script                | Reads               |                      |
+| `tool guide`                      | Print how a tool is written                                      | Reads               |                      |
+| `tool create <name>`              | Create the file of a new tool and open it                        | Acts, may ask first | `tool delete <tool>` |
+| `tool open <tool>`                | Open the script of a tool in your editor                         | Acts, may ask first |                      |
+| `tool delete <tool>`              | Delete the script of a tool                                      | Asks first          |                      |
+| `tool run <tool> [args...]`       | Run a tool and print its result; its inputs follow its name      | Acts, may ask first |                      |
+| `tool wait <call>`                | Wait for the end of a call and print its result                  | Reads               |                      |
+| `tool stop <call>`                | Stop a call that runs                                            | Acts                |                      |
+| `tool calls [tool]`               | List the last calls of a tool, of a task or of every tool        | Reads               |                      |
+| `tool questions`                  | List what the tools wait for you to answer                       | Reads               |                      |
+| `tool answer <question> <answer>` | Answer yes or no to what a tool asks, for a person only          | Asks first          |                      |
+| `tool check [tool]`               | Say what is wrong with a tool, or with any of them; runs nothing | Reads               |                      |
+
+Options:
+
+- `verdikt tool write <name> <request>`
+  - `--repo <repo>`: The repo of a project tool
+  - `--personal`: Write a personal tool instead of a project one
+  - `--model <model>`: The model it runs on, one of verdikt agent models
+  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--permission <mode>`: own, ask, accept-edits, auto or full-access
+  - `--fast`: Turn fast mode on
+- `verdikt tool change <tool> <request>`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool of that name
+  - `--model <model>`: The model it runs on, one of verdikt agent models
+  - `--effort <effort>`: low, medium, high, xhigh or max
+  - `--permission <mode>`: own, ask, accept-edits, auto or full-access
+  - `--fast`: Turn fast mode on
+- `verdikt tool list [folder...]`
+  - `--repo <repo>`: Only the tools of a repo
+  - `--watch`: Keep printing as it changes
+- `verdikt tool show <tool>`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool, when a repo has one of that name
+- `verdikt tool create <name>`
+  - `--repo <repo>`: The repo of a project tool
+  - `--personal`: Create a personal tool instead of a project one
+- `verdikt tool open <tool>`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool, when a repo has one of that name
+  - `--folder`: Show it in its folder instead
+- `verdikt tool delete <tool>`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool, when a repo has one of that name
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt tool run <tool> [args...]`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool, when a repo has one of that name
+  - `--trust`: Trust it first: write it before the name of the tool
+- `verdikt tool calls [tool]`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tool, when a repo has one of that name
+  - `--task <task>`: The task, your own or the one of this folder when left out
+- `verdikt tool questions`
+  - `--watch`: Keep printing as it changes
+- `verdikt tool answer <question> <answer>`
+  - `--keep`: Keep trusting it while the agent of the task changes it
+- `verdikt tool check [tool]`
+  - `--repo <repo>`: The repo the tool is of
+  - `--personal`: Your personal tools only
+
+Examples:
+
+```sh
+verdikt tool write videos/resize 'Resize a video to a width'
+verdikt tool change videos/resize 'Keep the sound'
+verdikt tool list --repo storefront
+verdikt tool show videos/resize
+verdikt tool guide
+verdikt tool create videos/resize --repo storefront
+verdikt tool open videos/resize
+verdikt tool delete videos/resize
+verdikt tool run videos/resize --width 320
+verdikt tool run --trust videos/resize --width 320
+verdikt tool wait 7f3a
+verdikt tool stop 7f3a
+verdikt tool calls videos/resize
+verdikt tool questions
+verdikt tool answer 7f3a yes
+verdikt tool check videos/resize
+```
+
 ## `run`, `step`
 
 | Command                                             | What it does                                                         | Effect              | Undo               |
@@ -437,7 +531,9 @@ Options:
 - `verdikt run again [run]`
   - `--local`: Use the local copy of the flow
   - `--modified`: Use the flow as changed in the worktree of the task
-  - `--trust`: Trust the scripts it asks for first
+  - `--trust`: Trust the scripts and tools it asks for first
+  - `--without-tools`: Leave out the tools you have not trusted yet
+  - `--ask-for-tools`: Have the flow ask for its tools instead of trusting them
   - `--from <step>`: With variants, the step it starts from, the first by default
   - `--goal <text>`: With variants, another goal than the run had
   - `--variant <variant>`: Play this variant, known or new; the others keep their result
@@ -643,17 +739,17 @@ verdikt variant diff build/b src/login.ts --task 7f3a
 
 ## `script`
 
-| Command                   | What it does                                                | Effect              | Undo                   |
-| ------------------------- | ----------------------------------------------------------- | ------------------- | ---------------------- |
-| `script show <script>`    | Print the launch or teardown script of a task and its state | Reads               |                        |
-| `script logs <script>`    | Print what a script of a task wrote                         | Reads               |                        |
-| `script run <script>`     | Run the launch or teardown script of a task                 | Acts, may ask first | `script stop <script>` |
-| `script trust <script>`   | Allow a script of a task to run on this device              | Asks first          |                        |
-| `script decline <script>` | Refuse a script that asks to run                            | Asks first          |                        |
-| `script stop <script>`    | Stop a script of a task that runs                           | Acts                | `script run <script>`  |
-| `script list`             | List the scripts that run now and their ports               | Reads               |                        |
-| `script trusted`          | List the scripts and MCP servers you trusted, by repo       | Reads               |                        |
-| `script revoke [repo]`    | Stop trusting every script and MCP server of a repo         | Acts                |                        |
+| Command                   | What it does                                                 | Effect              | Undo                   |
+| ------------------------- | ------------------------------------------------------------ | ------------------- | ---------------------- |
+| `script show <script>`    | Print the launch or teardown script of a task and its state  | Reads               |                        |
+| `script logs <script>`    | Print what a script of a task wrote                          | Reads               |                        |
+| `script run <script>`     | Run the launch or teardown script of a task                  | Acts, may ask first | `script stop <script>` |
+| `script trust <script>`   | Allow a script of a task to run on this device               | Asks first          |                        |
+| `script decline <script>` | Refuse a script that asks to run                             | Asks first          |                        |
+| `script stop <script>`    | Stop a script of a task that runs                            | Acts                | `script run <script>`  |
+| `script list`             | List the scripts that run now and their ports                | Reads               |                        |
+| `script trusted`          | List the scripts, tools and MCP servers you trusted, by repo | Reads               |                        |
+| `script revoke [repo]`    | Stop trusting every script, tool and MCP server of a repo    | Acts                |                        |
 
 Options:
 
@@ -674,7 +770,7 @@ Options:
 - `verdikt script list`
   - `--watch`: Keep printing as it changes
 - `verdikt script revoke [repo]`
-  - `--personal`: Your personal MCP servers instead of a repo
+  - `--personal`: Your personal tools and servers instead of a repo
 
 Examples:
 
@@ -866,6 +962,7 @@ Options:
 
 - `verdikt secret set <name>`
   - `--flow <flow>`: A flow that may use it, every one for a new secret by default
+  - `--tool <tool>`: A tool that may use it, beside those that already do
   - `--every-flow`: Let every flow use a secret kept for some
   - `--stdin`: Read the value from standard input
 - `verdikt secret delete <name>`
@@ -1202,6 +1299,9 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 | `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                             |
 | `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                         |
 | `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                            |
+| `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                       |
+| `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                            |
+| `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                            |
 | `agentAccount.watchOverview`      | Keeps the accounts the page shows up to date.                                                       |
 | `automation.watchShownTask`       | Says which task a window shows, so that its run is not archived under the eyes of its reader        |
 | `verdikt:app-link-request`        | Asks for the link that opened the app and waits for the window                                      |

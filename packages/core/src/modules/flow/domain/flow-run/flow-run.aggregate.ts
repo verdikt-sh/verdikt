@@ -324,6 +324,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     };
   }
 
+  public bringsEarlierWork(): boolean {
+    const request = this.variantRequest();
+    return request?.kind === "keeping"
+      ? request.keptResult
+      : (request?.kind === "merging" || request?.kind === "checking") &&
+          request.laneSeqs.some((seq) => this.stepAt(seq)?.isKept() === true);
+  }
+
   private mergingOf(
     joined: StepRunEntity,
     request: Omit<LanesRequest, "kind" | "lanes">,
@@ -1349,6 +1357,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return this.props.source;
   }
 
+  public toolsCompared(snapshot: FlowSnapshot): void {
+    this.props.snapshot = snapshot;
+  }
+
   public get snapshot(): FlowSnapshot {
     return this.props.snapshot;
   }
@@ -1569,6 +1581,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return gone.kind === "next" ? gone.step : null;
   }
 
+  public playsAttempt(seq: number, attempt: number | null): boolean {
+    return attempt === null || this.stepAt(seq)?.attempt === attempt;
+  }
+
   public scriptEnded({
     seq,
     status,
@@ -1581,7 +1597,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const kind = this.path().snapshotStep(seq)?.kind;
     if (
       current === null ||
-      (kind !== "script" && kind !== "workflow") ||
+      (kind !== "script" && kind !== "tool" && kind !== "workflow") ||
       !(
         current.isIn("running") ||
         (kind === "workflow" && current.isIn("waiting"))
@@ -1631,7 +1647,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return { kind: "ignored" };
     }
     current.reachesBudget(at);
-    if (this.path().snapshotStep(seq)?.kind === "script") {
+    const kind = this.path().snapshotStep(seq)?.kind;
+    if (kind === "script" || kind === "tool") {
       this.touch(at);
       return { kind: "held" };
     }

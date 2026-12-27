@@ -3,7 +3,7 @@ import type { ArchivedList } from "@repo/sdk";
 export interface PutAway {
   readonly id: string;
   readonly title: string;
-  readonly kind: "task" | "flow conversation";
+  readonly kind: "task" | "flow conversation" | "tool conversation";
   readonly place: string;
   readonly archivedAt: string;
 }
@@ -11,7 +11,11 @@ export interface PutAway {
 export function putAway({
   tasks,
   flowConversations,
-}: Pick<ArchivedList, "tasks" | "flowConversations">): PutAway[] {
+  toolConversations,
+}: Pick<
+  ArchivedList,
+  "tasks" | "flowConversations" | "toolConversations"
+>): PutAway[] {
   return [
     ...tasks.map(({ id, title, repoName, archivedAt }) => ({
       id,
@@ -25,6 +29,15 @@ export function putAway({
         id,
         title: `${flowName}: ${request}`,
         kind: "flow conversation" as const,
+        place,
+        archivedAt,
+      }),
+    ),
+    ...toolConversations.map(
+      ({ id, toolName, request, place, archivedAt }) => ({
+        id,
+        title: `${toolName}: ${request}`,
+        kind: "tool conversation" as const,
         place,
         archivedAt,
       }),

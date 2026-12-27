@@ -1,6 +1,7 @@
 import type { ICommand, IQuery } from "@nestjs/cqrs";
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
+import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import { WorkFromRunCommand } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command";
 import { CountRunCodesQuery } from "@repo/core/modules/flow/queries/count-run-codes/count-run-codes.query";
 import { GetRestartCodeQuery } from "@repo/core/modules/flow/queries/get-restart-code/get-restart-code.query";
@@ -8,14 +9,17 @@ import { GetRunCodeFileQuery } from "@repo/core/modules/flow/queries/get-run-cod
 import { GetRunCodeQuery } from "@repo/core/modules/flow/queries/get-run-code/get-run-code.query";
 import { GetWorkFromQuery } from "@repo/core/modules/flow/queries/get-work-from/get-work-from.query";
 import { ListRunCodesQuery } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { RevokeTrustCommand } from "@repo/core/modules/script/commands/revoke-trust/revoke-trust.command";
 import { ListTrustedReposQuery } from "@repo/core/modules/script/queries/list-trusted-repos/list-trusted-repos.query";
+import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { ListForegroundCommandsQuery } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query";
 import { GetVariantStepQuery } from "@repo/core/modules/variant/queries/get-variant-step/get-variant-step.query";
 import type { HostServices } from "@repo/host/rpc/host.router";
 import { vi } from "vitest";
 
 const MESSAGES = {
+  createTask: CreateTaskCommand,
   countRunCodes: CountRunCodesQuery,
   getPutBack: GetPutBackQuery,
   getRestartCode: GetRestartCodeQuery,
@@ -27,7 +31,9 @@ const MESSAGES = {
   listForegroundCommands: ListForegroundCommandsQuery,
   listRunCodes: ListRunCodesQuery,
   listTrustedRepos: ListTrustedReposQuery,
+  prepareFlow: PrepareFlowQuery,
   revokeTrust: RevokeTrustCommand,
+  trustFlow: TrustFlowScriptsCommand,
   workFromRun: WorkFromRunCommand,
 } as const;
 

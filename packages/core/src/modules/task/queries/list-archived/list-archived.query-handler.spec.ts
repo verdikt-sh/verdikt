@@ -32,6 +32,8 @@ describe("ListArchivedQueryHandler", () => {
     const repo = await bed.addRepo({ root: ROOT });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",
@@ -139,7 +141,12 @@ describe("ListArchivedQueryHandler", () => {
 
       await expect(
         bed.queries.execute(new ListArchivedQuery()),
-      ).resolves.toEqual({ tasks: [], flowConversations: [], sessions: [] });
+      ).resolves.toEqual({
+        tasks: [],
+        flowConversations: [],
+        toolConversations: [],
+        sessions: [],
+      });
     });
   });
 });

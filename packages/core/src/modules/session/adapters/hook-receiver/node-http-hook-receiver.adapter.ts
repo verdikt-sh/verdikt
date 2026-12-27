@@ -15,10 +15,18 @@ import {
   type OutputVerdict,
   type RunCommand,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { answerCommand } from "@repo/core/modules/session/adapters/hook-receiver/node-http-command-exchange.client";
 import {
-  answerCommand,
+  jsonOf,
+  readBody,
   textOf,
-} from "@repo/core/modules/session/adapters/hook-receiver/node-http-command-exchange.client";
+} from "@repo/core/modules/session/adapters/hook-receiver/request-body.mapper";
+import {
+  type OnToolRoute,
+  receiveTool,
+  STILL_THERE_MS,
+  TOOL_PATH,
+} from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   STEP_OUTPUT_KEY_LONGEST,
@@ -69,6 +77,7 @@ const OUTPUT_REFUSAL_STATUS: Record<StepOutputRefusalReason, number> = {
 
 export interface NodeHttpHookReceiverOptions {
   maxBodyBytes?: number;
+  stillThereMs?: number;
 }
 
 interface AdmittedToken {
@@ -83,24 +92,24 @@ interface Arrival {
   event: string;
 }
 
+type Route = (request: IncomingMessage, response: ServerResponse) => void;
 type Refusal = 403 | 404 | 405 | 415;
 
 function digestOf(token: string): Buffer {
   return createHash("sha256").update(token).digest();
 }
 
-function bodyOf(chunks: readonly Buffer[]): unknown {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
 export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   private readonly tokens = new Map<string, AdmittedToken>();
+  private readonly routes = new Map<string, Route>([
+    [FRICTION_PATH, this.receiveFriction.bind(this)],
+    [DIAGNOSTICS_PATH, (...at) => void this.receiveDiagnostics(...at)],
+    [OUTPUT_PATH, this.receiveOutput.bind(this)],
+    [FLOW_CHECK_PATH, this.receiveFlowCheck.bind(this)],
+    [ANSWER_PATH, this.receiveAnswer.bind(this)],
+  ]);
   private readonly maxBodyBytes: number;
+  private readonly stillThereMs: number;
   private listening: Promise<string> | null = null;
   private server: Server | null = null;
   private host: string | null = null;
@@ -108,6 +117,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
 
   public constructor(options: NodeHttpHookReceiverOptions = {}) {
     this.maxBodyBytes = options.maxBodyBytes ?? HOOK_BODY_LIMIT_BYTES;
+    this.stillThereMs = options.stillThereMs ?? STILL_THERE_MS;
   }
 
   public listen(handlers: HookHandlers): Promise<string> {
@@ -174,28 +184,24 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   }
 
   private receive(request: IncomingMessage, response: ServerResponse): void {
-    if (request.url === FRICTION_PATH) {
-      this.receiveFriction(request, response);
-      return;
-    }
-    if (request.url === DIAGNOSTICS_PATH) {
-      void this.receiveDiagnostics(request, response);
-      return;
-    }
-    if (request.url === OUTPUT_PATH) {
-      this.receiveOutput(request, response);
-      return;
-    }
-    if (request.url === FLOW_CHECK_PATH) {
-      this.receiveFlowCheck(request, response);
-      return;
-    }
-    if (request.url === ANSWER_PATH) {
-      this.receiveAnswer(request, response);
+    const route = this.routes.get(request.url ?? "");
+    if (route !== undefined) {
+      route(request, response);
       return;
     }
     if (request.url === COMMAND_PATH) {
       answerCommand({ request, response, run: this.commandOf(request) });
+      return;
+    }
+    if (request.url === TOOL_PATH) {
+      const token = this.admittedOf(request, JSON_TYPE);
+      void receiveTool(
+        { request, response },
+        {
+          onTool: typeof token === "number" ? token : this.toolOf(token),
+          stillThereMs: this.stillThereMs,
+        },
+      );
       return;
     }
     const arrival = this.arrivalOf(request);
@@ -204,25 +210,13 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       request.resume();
       return;
     }
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    let kept = true;
-    request.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (kept && bytes <= this.maxBodyBytes) {
-        chunks.push(chunk);
-      } else {
-        kept = false;
-        chunks.length = 0;
-      }
-    });
-    request.on("end", () => {
-      response.writeHead(200, { "content-length": "0" }).end();
-      this.handlers?.onReport({
-        ...arrival,
-        body: kept ? bodyOf(chunks) : null,
-        bytes,
-      });
+    readBody(request, {
+      limitBytes: this.maxBodyBytes,
+      onRead: ({ text, bytes }) => {
+        response.writeHead(200, { "content-length": "0" }).end();
+        const body = text === null ? null : jsonOf(text);
+        this.handlers?.onReport({ ...arrival, body, bytes });
+      },
     });
   }
 
@@ -399,6 +393,13 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         ? this.handlers?.commandOf(token)
         : channel.onCommand) ?? 403
     );
+  }
+
+  private toolOf(token: string): OnToolRoute | null {
+    const channel = this.tokens.get(token)?.channel ?? null;
+    return channel === null
+      ? async (arrival) => (await this.handlers?.onTool(token, arrival)) ?? null
+      : channel.onTool;
   }
 
   private async verdictOf(

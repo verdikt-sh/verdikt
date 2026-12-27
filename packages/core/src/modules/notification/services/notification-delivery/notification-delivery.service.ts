@@ -15,7 +15,7 @@ import { TaskService } from "@repo/core/modules/task/task.service";
 @Injectable()
 export class NotificationDeliveryService {
   private readonly logger: LoggerPort;
-  private readonly runs = new KeyedQueue();
+  private readonly turns = new KeyedQueue();
 
   public constructor(
     @Inject(NOTIFIER_PORT) private readonly notifier: NotifierPort,
@@ -26,12 +26,16 @@ export class NotificationDeliveryService {
     this.logger = logging.child({ context: "notification" });
   }
 
+  public neededId(sessionId: string, key: string): string {
+    return `needs-you:${sessionId}:${key}`;
+  }
+
   public sound(): Promise<boolean> {
     return this.preferences.get("notificationSound");
   }
 
-  public inOrder(runId: string, work: () => Promise<void>): Promise<void> {
-    return this.runs.run(runId, work);
+  public inOrder(key: string, work: () => Promise<void>): Promise<void> {
+    return this.turns.run(key, work);
   }
 
   public async deliver(notification: Notification): Promise<void> {

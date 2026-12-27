@@ -1,12 +1,16 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { startQuestionSchema } from "./flow-local.js";
+import { startFlowTrustSchema, startQuestionSchema } from "./flow-local.js";
 import { reportSchema } from "./problem-report.contract.js";
 import { scriptNameSchema, trustScriptInputSchema } from "./script.contract.js";
+import { startToolSchema } from "./tool.contract.js";
 
 export const commandTrustsScriptsSchema = z.object({
-  questions: z.array(startQuestionSchema).min(1),
+  questions: z.array(startQuestionSchema),
+  tools: z.array(startToolSchema).default([]),
+  covered: z.array(startToolSchema).default([]),
+  flowTrusts: z.array(startFlowTrustSchema).default([]),
 });
 
 export const commandTrustsScriptSchema = trustScriptInputSchema;
@@ -16,7 +20,10 @@ export const commandReportsSchema = reportSchema;
 export const commandQuestionShownSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("scripts"),
-    questions: z.array(startQuestionSchema).min(1),
+    questions: z.array(startQuestionSchema),
+    tools: z.array(startToolSchema),
+    covered: z.array(startToolSchema),
+    flowTrusts: z.array(startFlowTrustSchema),
     test: z.boolean(),
   }),
   z.strictObject({

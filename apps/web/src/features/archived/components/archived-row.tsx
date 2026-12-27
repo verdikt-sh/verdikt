@@ -12,8 +12,9 @@ import {
 } from "~/features/archived/lib/archived-rows";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
+import { writtenNameOf } from "~/lib/archived-conversation";
 import {
-  archivedFlowConversationLink,
+  archivedConversationLink,
   archivedSessionLink,
   archivedTaskLink,
 } from "~/lib/archived-link";
@@ -82,11 +83,14 @@ function NameCell({ row }: { row: ItemRow }) {
     );
   }
   if (row.kind === "conversation") {
-    const { flowName, request } = row.conversation;
+    const { request } = row.conversation;
     return (
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="max-w-1/2 shrink-0 truncate font-mono">
-          <Marked text={`/${flowName}`} marks={row.contextMarks} />
+          <Marked
+            text={writtenNameOf(row.conversation)}
+            marks={row.contextMarks}
+          />
         </span>
         <span className="min-w-0 truncate text-note-muted">
           <Marked text={request} marks={row.nameMarks} />
@@ -126,7 +130,7 @@ function linkOf(row: ItemRow) {
     case "task":
       return archivedTaskLink(row.task.id);
     case "conversation":
-      return archivedFlowConversationLink(row.conversation.id);
+      return archivedConversationLink(row.conversation);
     case "session":
       return archivedSessionLink(row.session.id);
   }

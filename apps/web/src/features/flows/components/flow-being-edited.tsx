@@ -11,7 +11,7 @@ import { UploadingSpinner } from "~/components/uploading-spinner";
 import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
-import { useFlowConversationStatus } from "~/hooks/use-flow-conversation-status";
+import { useConversationStatus } from "~/hooks/use-conversation-status";
 import { cn } from "~/lib/cn";
 import {
   type FlowShown,
@@ -151,7 +151,7 @@ export function FlowBeingEdited({
   loading,
   conversation,
 }: FlowBeingEditedProps) {
-  const working = useFlowConversationStatus(conversation) === "working";
+  const working = useConversationStatus(conversation) === "working";
   const { changes } = useFlowChanges({
     id: flowId,
     taskId: conversation?.task.id ?? null,

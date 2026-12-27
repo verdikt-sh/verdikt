@@ -1,4 +1,5 @@
 import type { OpenCommandQuestionView } from "@repo/core/modules/command-question/command-question.service";
+import { waitsForTrust } from "@repo/host/command/script-review";
 import {
   type CommandQuestionShown,
   commandReportsSchema,
@@ -16,10 +17,10 @@ type Asked = Pick<OpenCommandQuestionView, "review"> & {
 
 function scriptsIn({ procedure, input }: Asked["calls"][number]) {
   const flow = commandTrustsScriptsSchema.safeParse(input);
-  if (flow.success) {
+  if (flow.success && waitsForTrust(flow.data)) {
     return {
       kind: "scripts",
-      questions: flow.data.questions,
+      ...flow.data,
       test: procedure === STEP_TEST,
     } as const;
   }

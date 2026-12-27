@@ -10,6 +10,7 @@ import {
   AUTOMATION_MESSAGES,
   type AutomationCode,
 } from "~/lib/automation-messages";
+import { COMMAND_INSTALL_MESSAGES } from "~/lib/command-install-messages";
 import {
   COMMAND_QUESTION_MESSAGES,
   type CommandQuestionCode,
@@ -47,6 +48,11 @@ import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
 } from "~/lib/step-test-messages";
+import {
+  TOOL_EXCEPTION_MESSAGES,
+  TOOL_MESSAGES,
+  type ToolCode,
+} from "~/lib/tool-messages";
 
 export type { Message };
 
@@ -132,7 +138,8 @@ export type MessageCode =
   | InsightsCode
   | DiagnosticsCode
   | SecretCode
-  | CommandQuestionCode;
+  | CommandQuestionCode
+  | ToolCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -141,6 +148,7 @@ type Filled<M> = { -readonly [K in keyof M]: string };
 const EXCEPTION_MESSAGES = {
   ...SESSION_EXCEPTION_MESSAGES,
   ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
+  ...COMMAND_INSTALL_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -278,15 +286,6 @@ const EXCEPTION_MESSAGES = {
   "OPEN_IN.COMMAND_FAILED": {
     text: "{name} stopped with an error",
     detail: "Check its command in Settings › Open in.",
-  },
-  "COMMAND_INSTALL.IN_THE_WAY": {
-    text: "Another program already has this name in your terminal.",
-  },
-  "COMMAND_INSTALL.NOT_WRITTEN": {
-    text: "Verdikt cannot write in this folder.",
-  },
-  "COMMAND_INSTALL.UNAVAILABLE": {
-    text: "This copy of Verdikt has no command to install.",
   },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {
@@ -433,6 +432,7 @@ const EXCEPTION_MESSAGES = {
     text: "The GitHub CLI is not signed in",
     detail: "Run gh auth login in a terminal, or finish in the browser.",
   },
+  ...TOOL_EXCEPTION_MESSAGES,
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
@@ -452,6 +452,7 @@ export const MESSAGES = {
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
   ...COMMAND_QUESTION_MESSAGES,
+  ...TOOL_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;

@@ -1,4 +1,5 @@
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { toolStep } from "@repo/core/test-utils/tool-step-testing";
 import { describe, expect, it } from "vitest";
 
 const ids = new StepIdDomainService();
@@ -32,6 +33,16 @@ describe("StepIdDomainService", () => {
     expect(
       ids.idsOf(skills("research", "implement", "implement", "implement")),
     ).toEqual(["research", "implement", "implement-2", "implement-3"]);
+  });
+
+  it("names a tool step by its tool, the folders left out", () => {
+    expect(
+      ids.idsOf(
+        [toolStep("clients/find"), toolStep("find"), toolStep("stats")].map(
+          (step) => ids.sourceOf(step),
+        ),
+      ),
+    ).toEqual(["find", "find-2", "stats"]);
   });
 
   it("keeps the ids written in the flow, and gives a step without one the next id still free", () => {

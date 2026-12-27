@@ -39,6 +39,7 @@ import { taskPanelCommands } from "./task-panel.commands.js";
 import { taskCommands } from "./task.commands.js";
 import { teamCommands } from "./team.commands.js";
 import { terminalCommands } from "./terminal.commands.js";
+import { toolCommands } from "./tool.commands.js";
 import { variantCommands } from "./variant.commands.js";
 
 export * from "./command-card.js";
@@ -71,6 +72,7 @@ export const procedureCommands = {
   taskPanel: taskPanelCommands,
   problemReport: problemReportCommands,
   variant: variantCommands,
+  tool: toolCommands,
   commandQuestion: commandQuestionCommands,
   commandInstall: commandInstallCommands,
   agentAccount: agentAccountCommands,

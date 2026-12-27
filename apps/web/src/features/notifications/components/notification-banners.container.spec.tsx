@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { automation, occurrence } from "~/__tests__/automations";
 import { resetStores } from "~/__tests__/resettable-stores";
+import { toolConversation } from "~/__tests__/tools";
 import { BANNER_DURATION_MS } from "~/features/notifications/components/notification-banner";
 import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
 import { useRequestedThread } from "~/hooks/use-comment-view";
@@ -128,6 +129,7 @@ function taskList(sessions: readonly string[]): TaskList {
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   } as unknown as TaskList;
 }
 
@@ -162,6 +164,7 @@ async function renderBanners(at = "/") {
       page("/automations/$automationId"),
       page("/automations/$automationId/runs/$occurrenceId"),
       page("/flows/$flowId/edit"),
+      page("/flows/tools/edit/$"),
     ]),
     history: createMemoryHistory({ initialEntries: [at] }),
   });
@@ -539,6 +542,7 @@ it("closes a comment's banner when its task is archived or deleted", async () =>
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [],
       flowConversations: [],
+      toolConversations: [],
     });
   });
 
@@ -633,6 +637,7 @@ it("opens a session in the space of its task", async () => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: list.tasks.map((task) => ({ ...task, orgId: NORTHWIND })),
     flowConversations: [],
+    toolConversations: [],
   });
   arrive(notification({ title: "Reply" }));
 
@@ -760,6 +765,7 @@ function listWithConversation(): TaskList {
   const list = taskList([SESSION]);
   return {
     tasks: [],
+    toolConversations: [],
     flowConversations: list.tasks.map((task) => ({
       task,
       sessionId: SESSION,
@@ -803,6 +809,34 @@ it("shows nothing and stays silent for the flow conversation on screen", async (
 
   expect(screen.queryByRole("group", { name: "Done" })).not.toBeInTheDocument();
   expect(chime.play).not.toHaveBeenCalled();
+});
+
+it("opens the page of a tool conversation from its banner, and stays silent there", async () => {
+  const { router, queryClient } = await renderBanners();
+  const [task] = taskList([SESSION]).tasks;
+  if (task === undefined) throw new Error("the list holds no task");
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, {
+      tasks: [],
+      flowConversations: [],
+      toolConversations: [toolConversation({ task, sessionId: SESSION })],
+    });
+  });
+  arrive(notification({ title: "Done" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(
+      "/flows/tools/edit/clients/add",
+    );
+  });
+  expect(router.state.location.search).toMatchObject({ conversation: TASK });
+
+  arrive(notification({ title: "Again" }));
+  expect(
+    screen.queryByRole("group", { name: "Again" }),
+  ).not.toBeInTheDocument();
 });
 
 it.each([

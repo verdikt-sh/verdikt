@@ -19,6 +19,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { ChooseVersionCommand } from "@repo/core/modules/variant/commands/choose-version/choose-version.command";
 import { PutBackMergeCommand } from "@repo/core/modules/variant/commands/put-back-merge/put-back-merge.command";
 import { GetLeftConflictQuery } from "@repo/core/modules/variant/queries/get-left-conflict/get-left-conflict.query";
@@ -83,6 +84,7 @@ beforeEach(async () => {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),

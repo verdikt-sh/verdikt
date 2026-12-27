@@ -95,7 +95,7 @@ describe("the conversation of an archived session", () => {
 
     await expect(here()).resolves.toEqual({
       sessions: [],
-      flowConversations: [],
+      conversationTasks: [],
     });
 
     store.write(FILE, saying("From here."));
@@ -107,11 +107,21 @@ describe("the conversation of an archived session", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it("tells it of the flow conversations too, by their task, in one look at the files", async () => {
+  it("tells it of the flow and tool conversations too, by their task, in one look at the files", async () => {
     const other = scriptTaskId(2);
     await bed.createTask({ index: 2, title: "Tidy the readme" });
-    vi.spyOn(bed.module.get(FlowService), "conversations").mockResolvedValue(
-      [TASK, other].map((taskId) => ({
+    const onTool = scriptTaskId(3);
+    const toolFile = FILE.replace("conversation", "tool");
+    await bed.createTask({ index: 3, title: "Add a limit" });
+    await locateConversation(bed, {
+      sessionId: firstSessionIdOf(onTool),
+      file: toolFile,
+    });
+    await bed.archive(3);
+    await bed.settled(3);
+    vi.spyOn(bed.module.get(FlowService), "conversations").mockResolvedValue({
+      taskIds: new Set([TASK, other, onTool]),
+      flows: [TASK, other].map((taskId) => ({
         taskId,
         sessionId: firstSessionIdOf(taskId),
         flowId: "flow",
@@ -123,11 +133,27 @@ describe("the conversation of an archived session", () => {
         written: true,
         startedAt: new Date(),
       })),
-    );
+      tools: [
+        {
+          taskId: onTool,
+          sessionId: firstSessionIdOf(onTool),
+          repoId: null,
+          toolName: "clients/add",
+          request: "Add a limit",
+          level: "personal",
+          path: "",
+          purpose: "change",
+          startedAt: new Date(),
+        },
+      ],
+    });
     store.write(FILE, saying("From here."));
+    store.write(toolFile, saying("From here too."));
     const looked = vi.spyOn(store, "held");
 
-    await expect(here()).resolves.toMatchObject({ flowConversations: [TASK] });
+    await expect(here()).resolves.toMatchObject({
+      conversationTasks: [TASK, onTool],
+    });
     expect(looked).toHaveBeenCalledTimes(1);
   });
 

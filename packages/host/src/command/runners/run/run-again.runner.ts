@@ -21,10 +21,13 @@ import { needOf, RunReading } from "@repo/host/command/run-reading";
 import {
   refuseBlocked,
   reviewScripts,
-  scriptsAsked,
-  scriptsDetail,
+  trustDetail,
+  trustGiven,
+  trustReviewed,
   untrusted,
+  waitsForTrust,
 } from "@repo/host/command/script-review";
+import { answeredStart, waysAround } from "@repo/host/command/start-tools";
 import { waitFor } from "@repo/host/command/started-work";
 import {
   asksVariants,
@@ -169,21 +172,26 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
     const input = { runId: run.id, from, ab } as const;
     const check = await host.flow.prepareAgain(input);
     refuseBlocked(check, NOT_STARTED);
-    const { questions, permissionMode } = check;
+    const { permissionMode } = check;
+    const { answers: tools, left } = answeredStart(check, {
+      options,
+      help: "verdikt help run again",
+    });
+    const waits = waitsForTrust(left);
     const grants = permissionMode === null ? [] : [permissionMode];
     const about = { title: view.flowName, id: run.id, grants };
-    if (questions.length > 0 && !options.trust) {
-      throw untrusted(
-        questions,
-        [
+    if (waits && !options.trust) {
+      throw untrusted(left, {
+        help: [
           `verdikt run again ${shortIdOf(run.id)}`,
           ...(options.local ? ["--local"] : []),
           ...(options.modified ? ["--modified"] : []),
           "--trust",
         ].join(" "),
-      );
+        ways: check.tools?.canLeaveOut === false ? [] : waysAround(left),
+      });
     }
-    reviewScripts(at, scriptsAsked(questions));
+    reviewScripts(at, trustReviewed(left));
     const running = await foregroundNote(at, view.taskId);
     const following = new RunFollowing(at);
     let ids: AgainIds = { taskId: view.taskId, runId: null };
@@ -196,17 +204,21 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
           : waitFor(ids.runId),
       started: () => ids,
       calls: [
-        ...(questions.length === 0
-          ? []
-          : [
+        ...(waits
+          ? [
               planned("flow.trustAgain", {
-                input: { ...input, questions },
-                about: { ...about, detail: scriptsDetail(questions) },
+                input: { ...input, ...trustGiven(left) },
+                about: {
+                  ...about,
+                  detail: trustDetail(left),
+                  reviewed: left,
+                },
               }),
-            ]),
-        planned("flow.runAgain", { input, about }),
+            ]
+          : []),
+        planned("flow.runAgain", { input: { ...input, ...tools }, about }),
       ],
-      after: async (answers, { waits }) => {
+      after: async (answers, { waits: isWaited }) => {
         const target = targetIn(answers);
         const newId = target === null ? null : await following.runIdOf(target);
         if (newId === null) {
@@ -217,11 +229,11 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
           });
         }
         ids = { ...ids, runId: newId };
-        if (waits) {
+        if (isWaited) {
           return following.settled(newId);
         }
         const again = planned("flow.runAgain", {
-          input,
+          input: { ...input, ...tools },
           about: { title: view.flowName, id: newId },
         });
         return {

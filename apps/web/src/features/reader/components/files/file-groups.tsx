@@ -1,3 +1,4 @@
+import { GroupTitle } from "~/components/group-title";
 import { FileRow } from "~/features/reader/components/files/file-row";
 import {
   type FileOption,
@@ -23,25 +24,6 @@ export function NoDocumentsYet() {
       No documents yet. Claude writes them to{" "}
       <code className="font-mono">.verdikt/tasks/</code>.
     </p>
-  );
-}
-
-export function GroupTitle({
-  title,
-  count,
-}: {
-  title: string;
-  count: number | null;
-}) {
-  return (
-    <div role="presentation" className="flex items-center px-1 pt-4 pb-1">
-      <span className="text-menu-label-muted">{title}</span>
-      {count !== null && (
-        <span className="ml-1.5 text-chip text-muted-foreground/70 tabular-nums">
-          {formatCount(count)}
-        </span>
-      )}
-    </div>
   );
 }
 

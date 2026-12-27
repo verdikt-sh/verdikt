@@ -224,6 +224,7 @@ export class NotifyScriptService
       declared: [],
       onOutput: () => undefined,
       onAnswer: (text) => this.answered(ask, { live, text }),
+      onTool: null,
     });
     try {
       await this.played(ask, {

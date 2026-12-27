@@ -244,7 +244,9 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   localStorage.clear();
@@ -288,6 +290,7 @@ async function openNewSession({
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData<RepoList>(repoListQuery().queryKey, {
     repos: [PLATFORM, WIDGET],
@@ -480,6 +483,8 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
   const { id } = input as { id: string };
   expect(input).toEqual({
     id: expect.stringMatching(UUID_V7),
+    withoutTools: [],
+    askToolsOf: [],
     taskId: TASK_ID,
     inputs: null,
     prompt: "Add a test\nfor the expiry",
@@ -790,6 +795,7 @@ it("says the task is not found when it is not in the list", async () => {
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const router = routerAt(() => <Outlet />, TASK_ID);
   render(
@@ -813,7 +819,9 @@ it("asks the host about a flow before it adds it, and opens its first script ste
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -867,7 +875,9 @@ it.each([
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
       signIns: [],
+      flowTrusts: [],
       questions: [CHECK_QUESTION],
     });
     const { prompt } = await openNewSession({ flows: null });
@@ -930,7 +940,12 @@ const CHECKED_DETAIL: FlowDetail = {
   localChanges: null,
   label: "widget",
   path: ".verdikt/flows/checked.yaml",
-  defaults: { model: null, effort: null, permissions: "default" },
+  defaults: {
+    model: null,
+    effort: null,
+    permissions: "default",
+    trustTools: false,
+  },
   inputs: [],
   steps: [],
   problemDetail: null,
@@ -1119,7 +1134,9 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [
       { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },
     ],

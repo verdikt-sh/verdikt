@@ -23,6 +23,8 @@ export interface CreateTaskProps {
   orgId: string | null;
   session: CreateTaskSession;
   from: FlowLaunchFrom;
+  withoutTools: readonly string[];
+  askToolsOf: readonly string[];
 }
 
 export class CreateTaskCommand extends Command<CreateTaskResponseDto> {

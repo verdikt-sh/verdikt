@@ -7,7 +7,7 @@ import {
 import { mistyped } from "@repo/host/command/command-refusal";
 
 const HELP = "verdikt help script revoke";
-const PERSONAL = "your personal MCP servers";
+const PERSONAL = "your personal flows, tools and MCP servers";
 
 export class ScriptRevokeRunner implements CommandRunner<"script revoke"> {
   public async plan({
@@ -19,7 +19,7 @@ export class ScriptRevokeRunner implements CommandRunner<"script revoke"> {
       throw mistyped(
         personal
           ? "--personal is of no repo: give one or the other."
-          : "Say which repo, or --personal for your personal MCP servers.",
+          : "Say which repo, or --personal for your personal flows, tools and MCP servers.",
         HELP,
       );
     }

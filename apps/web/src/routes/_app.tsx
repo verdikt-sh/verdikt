@@ -10,11 +10,14 @@ import { DocumentCommentsContainer } from "~/features/comments/document-comments
 import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
 import { ReaderPanelContainer } from "~/features/reader/reader-panel.container";
 import { ReopenTabContainer } from "~/features/reader/reopen-tab.container";
+import { ToolScriptContainer } from "~/features/reader/tool-script.container";
 import { ServerBannerContainer } from "~/features/server/server-banner.container";
 import { ShellContainer } from "~/features/shell/shell.container";
 import { SidebarFooterContainer } from "~/features/sidebar/sidebar-footer.container";
 import { SidebarContainer } from "~/features/sidebar/sidebar.container";
 import { TerminalPreloadContainer } from "~/features/terminal/terminal-preload.container";
+import { ToolQuestionContainer } from "~/features/tools/tool-question.container";
+import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
 import { automationListQuery } from "~/lib/automation-queries";
@@ -40,6 +43,7 @@ import {
 } from "~/lib/panel-search";
 import { startAskOf, startRefOf } from "~/lib/start-ask";
 import { hostPanelsMerged, mergeTaskPanels } from "~/lib/task-panels";
+import { toolGroupsQuery } from "~/lib/tool-queries";
 
 function paramOf(params: object, name: string): string | null {
   const value: unknown = Reflect.get(params, name);
@@ -50,6 +54,7 @@ function AppLayout() {
   const screen = useMatches({
     select: (matches) => matches.at(-1)?.staticData,
   });
+  const script = screen?.toolScript === true;
   useRememberLastPlace();
   useRememberAppScreen();
 
@@ -58,13 +63,22 @@ function AppLayout() {
       <ServerBannerContainer />
       <ArchiveConfirmContainer />
       <MoveConfirmContainer />
+      <ToolQuestionContainer />
       <TerminalPreloadContainer />
       <ShellContainer
         sidebar={<SidebarContainer footer={<SidebarFooterContainer />} />}
         title={screen?.title}
         rightPanel={
-          <ReaderPanelContainer comments={<DocumentCommentsContainer />} />
+          script ? (
+            <ToolScriptContainer />
+          ) : (
+            <ReaderPanelContainer
+              comments={<DocumentCommentsContainer />}
+              tools={<ToolsUsedContainer />}
+            />
+          )
         }
+        script={script}
         list={screen?.rightPanel !== false}
       >
         <ReopenTabContainer />
@@ -120,6 +134,7 @@ export const Route = createFileRoute("/_app")({
       .catch(() => null);
     void context.queryClient.query(claudeModelsQuery()).catch(() => null);
     void context.queryClient.query(flowGroupsQuery()).catch(() => null);
+    void context.queryClient.query(toolGroupsQuery()).catch(() => null);
     void Promise.all([
       context.queryClient.query(repoListQuery()),
       context.queryClient.query(preferencesQuery()),

@@ -1,4 +1,5 @@
 import type { RunAgainInput, StartCheck, StepTarget } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { type ReactNode, useRef, useState } from "react";
 
 import {
@@ -12,7 +13,17 @@ import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
-import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
+import {
+  askedAfter,
+  askToolsNow,
+  NO_ANSWERS,
+  type StartAnswers,
+  startsWithQuestion,
+  trustedBy,
+  trustedCountOf,
+  unsignedServersOf,
+  withoutToolsNow,
+} from "~/lib/start-check";
 
 export type RunAgain = {
   starting: boolean;
@@ -24,14 +35,23 @@ type Again = {
   input: RunAgainInput;
   onStarted: () => void;
   goOnTo: (target: StepTarget | null) => void;
+  answers: StartAnswers;
 };
 
-type StillAsked = () => boolean;
+type Check = { stillAsked: () => boolean; changedMeanwhile: boolean };
 
-type Asked = { again: Again; check: StartCheck };
+type Asked = { again: Again; check: StartCheck; changedMeanwhile: boolean };
 
 function notStarted(error: unknown): void {
   notifyFailure(error, "FLOW.RUN_NOT_STARTED_AGAIN");
+}
+
+function answeredWith(asked: Asked, answers: StartAnswers): Asked {
+  return {
+    ...asked,
+    again: { ...asked.again, answers },
+    check: askedAfter(asked.check, answers),
+  };
 }
 
 export function useRunAgainFrom(taskId: string): RunAgain {
@@ -65,22 +85,40 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       });
   };
 
-  const go = async ({ input, onStarted, goOnTo }: Again): Promise<void> => {
-    const { target } = await runAgain.mutateAsync(input);
-    onStarted();
-    goOnTo(target);
+  const read = async ({ input, answers }: Again): Promise<StartCheck> =>
+    askedAfter(await prepare.mutateAsync(input), answers);
+
+  const go = async (again: Again): Promise<void> => {
+    const { input, onStarted, goOnTo, answers } = again;
+    try {
+      const { target } = await runAgain.mutateAsync({
+        ...input,
+        ...answers,
+      });
+      onStarted();
+      goOnTo(target);
+    } catch (error) {
+      const check =
+        exceptionCodeOf(error) === "FLOW_START.NOT_TRUSTED"
+          ? await read(again).catch(() => null)
+          : null;
+      if (check === null || !startsWithQuestion(check)) {
+        throw error;
+      }
+      setAsked({ again, check, changedMeanwhile: true });
+    }
   };
 
   const checked = async (
     again: Again,
-    stillAsked: StillAsked,
+    { stillAsked, changedMeanwhile }: Check,
   ): Promise<void> => {
-    const check = await prepare.mutateAsync(again.input);
+    const check = await read(again);
     if (!stillAsked()) {
       return;
     }
     if (startsWithQuestion(check)) {
-      setAsked({ again, check });
+      setAsked({ again, check, changedMeanwhile });
       return;
     }
     setAsked(null);
@@ -88,11 +126,15 @@ export function useRunAgainFrom(taskId: string): RunAgain {
   };
 
   const trusted = async ({ check, again }: Asked): Promise<void> => {
-    if (check.questions.length > 0) {
-      await trust.mutateAsync({ ...again.input, questions: check.questions });
-    }
-    await (unsignedServersOf(check).length > 0
-      ? checked(again, () => true)
+    const sent = trustedBy(check);
+    const count = trustedCountOf(sent);
+    const { trusted: approved } =
+      count === 0
+        ? { trusted: 0 }
+        : await trust.mutateAsync({ ...again.input, ...sent });
+    const changedMeanwhile = approved < count;
+    await (changedMeanwhile || unsignedServersOf(check).length > 0
+      ? checked(again, { stillAsked: () => true, changedMeanwhile })
       : go(again));
   };
 
@@ -120,10 +162,10 @@ export function useRunAgainFrom(taskId: string): RunAgain {
         (stillAsked) => {
           if (stillAsked) {
             alone(() =>
-              checked(
-                question.again,
-                () => shown.current?.again === question.again,
-              ),
+              checked(question.again, {
+                stillAsked: () => shown.current?.again === question.again,
+                changedMeanwhile: false,
+              }),
             );
           }
         },
@@ -136,6 +178,13 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       });
   };
 
+  const answered = (question: Asked): void => {
+    alone(async () => {
+      setAsked(null);
+      await trusted(question);
+    });
+  };
+
   const closed = (): void => {
     setAsked(null);
   };
@@ -144,17 +193,39 @@ export function useRunAgainFrom(taskId: string): RunAgain {
     starting: working || asked !== null,
     start: (input, onStarted) => {
       const goOnTo = goOnFromHere(taskId);
-      alone(() => checked({ input, onStarted, goOnTo }, () => true));
+      alone(() =>
+        checked(
+          { input, onStarted, goOnTo, answers: NO_ANSWERS },
+          { stillAsked: () => true, changedMeanwhile: false },
+        ),
+      );
     },
     dialog:
       asked === null ? null : (
         <FlowScriptsTrustDialog
           check={asked.check}
+          changedMeanwhile={asked.changedMeanwhile}
           onTrust={() => {
-            alone(async () => {
-              setAsked(null);
-              await trusted(asked);
-            });
+            answered(asked);
+          }}
+          onStartWithoutTools={() => {
+            answered(
+              answeredWith(
+                asked,
+                withoutToolsNow(asked.again.answers, asked.check),
+              ),
+            );
+          }}
+          onAskForTools={() => {
+            const next = answeredWith(
+              asked,
+              askToolsNow(asked.again.answers, asked.check),
+            );
+            if (startsWithQuestion(next.check)) {
+              setAsked(next);
+            } else {
+              answered(next);
+            }
           }}
           onCancel={closed}
           signingIn={signingIn}

@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { finished } from "node:stream";
 
 import type { RunCommand } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { textOf } from "@repo/core/modules/session/adapters/hook-receiver/request-body.mapper";
 
 const LINES_TYPE = "application/x-ndjson; charset=utf-8";
 
@@ -11,27 +12,6 @@ export interface CommandExchange {
   readonly request: IncomingMessage;
   readonly response: ServerResponse;
   readonly run: RunCommand | number;
-}
-
-export function textOf(
-  request: IncomingMessage,
-  limitBytes: number,
-): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  request.on("data", (chunk: Buffer) => {
-    bytes += chunk.length;
-    if (bytes <= limitBytes) {
-      chunks.push(chunk);
-    }
-  });
-  return new Promise((resolve) => {
-    request.on("end", () => {
-      resolve(
-        bytes > limitBytes ? null : Buffer.concat(chunks).toString("utf8"),
-      );
-    });
-  });
 }
 
 export function answerCommand({

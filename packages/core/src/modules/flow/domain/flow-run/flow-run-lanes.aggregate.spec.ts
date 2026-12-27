@@ -92,6 +92,7 @@ function skill(id: string): SnapshotSkillStep {
     confirm: false,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
   };
 }
@@ -129,6 +130,7 @@ function launchedIn(
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

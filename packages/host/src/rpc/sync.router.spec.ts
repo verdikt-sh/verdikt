@@ -22,6 +22,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
@@ -107,6 +108,7 @@ describe("the sync status over the host router", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),

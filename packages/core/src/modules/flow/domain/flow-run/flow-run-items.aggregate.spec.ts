@@ -43,6 +43,7 @@ const PLAN: SnapshotStep = {
 const UPGRADE: SnapshotStep = {
   kind: "skill",
   mcp: [],
+  tools: [],
   agent: null,
   notify: null,
   confirm: false,
@@ -110,6 +111,7 @@ function launched(
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",

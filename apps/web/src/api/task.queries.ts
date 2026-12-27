@@ -114,7 +114,9 @@ export function useKnownConversationSession(
     ...taskListQuery(),
     enabled: false,
     select: (list) =>
-      list.flowConversations.find(({ task }) => task.id === taskId)?.sessionId,
+      [...list.flowConversations, ...list.toolConversations].find(
+        ({ task }) => task.id === taskId,
+      )?.sessionId,
   });
   return data ?? null;
 }

@@ -80,6 +80,7 @@ vi.mock("~/lib/host", async () => {
             },
           ],
           flowConversations: [],
+          toolConversations: [],
         }),
     },
     team: {

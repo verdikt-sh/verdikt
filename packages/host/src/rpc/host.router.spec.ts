@@ -34,6 +34,7 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TERMINAL_PROGRAMS } from "@repo/core/modules/terminal/terminal.config";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import { CommandWrites } from "@repo/host/command/command-writes";
@@ -112,6 +113,7 @@ function contextOf(app: INestApplicationContext): HostServices {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
@@ -484,6 +486,7 @@ describe("host router over a message port", () => {
       expect(await client.task.list()).toEqual({
         tasks,
         flowConversations: [],
+        toolConversations: [],
       });
     });
 

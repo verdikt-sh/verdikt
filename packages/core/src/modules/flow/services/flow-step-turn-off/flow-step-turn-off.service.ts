@@ -29,7 +29,8 @@ export class FlowStepTurnOffService {
   }
 
   public async cuts(run: FlowRunAggregate, seq: number): Promise<boolean> {
-    return run.path().snapshotStep(seq)?.kind === "script"
+    const kind = run.path().snapshotStep(seq)?.kind;
+    return kind === "script" || kind === "tool"
       ? run.interruptAt(seq, this.clock.now())
       : this.interrupts(run, seq);
   }

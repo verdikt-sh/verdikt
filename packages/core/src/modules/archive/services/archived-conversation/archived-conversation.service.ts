@@ -46,11 +46,9 @@ export class ArchivedConversationService {
   }
 
   public async here(): Promise<ListConversationsHereResponseDto> {
-    const conversations = await this.flows.conversations();
+    const { taskIds, flows, tools } = await this.flows.conversations();
     const records = await this.withDownloads(
-      await this.sessions.archivedRecords(
-        conversations.map(({ taskId }) => taskId),
-      ),
+      await this.sessions.archivedRecords([...taskIds]),
     );
     const sessions = new Set(
       records.flatMap(({ id, hasConversation }) =>
@@ -59,7 +57,7 @@ export class ArchivedConversationService {
     );
     return {
       sessions: [...sessions],
-      flowConversations: conversations.flatMap(({ taskId, sessionId }) =>
+      conversationTasks: [...flows, ...tools].flatMap(({ taskId, sessionId }) =>
         sessions.has(sessionId) ? [taskId] : [],
       ),
     };

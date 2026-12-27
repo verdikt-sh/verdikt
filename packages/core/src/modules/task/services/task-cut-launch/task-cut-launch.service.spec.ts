@@ -66,6 +66,8 @@ describe("TaskCutLaunchService", () => {
   function added(taskId: string, prompt: string): Promise<unknown> {
     return bed.commands.execute(
       new AddSessionCommand({
+        withoutTools: [],
+        askToolsOf: [],
         ...firstSessionOf(taskId),
         id: ADDED,
         taskId,

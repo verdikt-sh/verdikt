@@ -149,7 +149,7 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -201,6 +201,10 @@ function stepOf({
     problem: null,
     place: null,
     takesLaunchText: false,
+    with: null,
+    arguments: null,
+    tools: [],
+    confirm: false,
     change,
     linkChanged: false,
     diff: NO_LINES,
@@ -209,6 +213,7 @@ function stepOf({
 }
 
 const LAST: FlowComparison = {
+  trustTools: null,
   steps: [
     stepOf({
       id: "research",
@@ -243,6 +248,7 @@ const LAST: FlowComparison = {
 };
 
 const BASE: FlowComparison = {
+  trustTools: null,
   steps: [
     stepOf({ id: "research", change: "same" }),
     stepOf({ id: "review", change: "changed" }),
@@ -322,7 +328,11 @@ beforeEach(() => {
   host.changes.mockResolvedValue(CHANGES);
   host.changeFlow.mockReset();
   host.tasks.mockReset();
-  host.tasks.mockResolvedValue({ tasks: [], flowConversations: [] });
+  host.tasks.mockResolvedValue({
+    tasks: [],
+    flowConversations: [],
+    toolConversations: [],
+  });
 });
 
 afterEach(() => {
@@ -471,6 +481,7 @@ it("asks only what should change while there is no conversation", async () => {
 it("opens the last conversation of the flow again", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [
       conversationOf({
         flowId: FLOW_OF_PERSONAL,
@@ -494,7 +505,11 @@ it("keeps what is typed when a conversation of the flow comes back meanwhile", a
   await userEvent.type(field, "Add a judge");
 
   act(() => {
-    view.list({ tasks: [], flowConversations: [conversationOf()] });
+    view.list({
+      tasks: [],
+      toolConversations: [],
+      flowConversations: [conversationOf()],
+    });
   });
 
   expect(await screen.findByRole("textbox")).toHaveValue("Add a judge");
@@ -504,6 +519,7 @@ it("keeps what is typed when a conversation of the flow comes back meanwhile", a
 it("asks for another change from New conversation, beside the last one", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -611,6 +627,7 @@ it("shows what the conversation changed, each step marked, the rest dimmed", asy
   );
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -639,6 +656,7 @@ it("shows the whole graph, down to half its size, rather than its first steps al
   host.changes.mockResolvedValue({ ...CHANGES, sinceRequest: LAST });
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -720,6 +738,7 @@ it("says Claude is writing a flow that is not there yet, and offers no other con
   host.changes.mockResolvedValue(null);
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [
       working(conversationOf({ purpose: "new", written: false })),
     ],
@@ -743,6 +762,7 @@ it("says Claude is writing a flow that is not there yet, and offers no other con
 it("says Claude is changing the flow while it works", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [working(conversationOf())],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -755,6 +775,7 @@ it("still opens the conversation of a flow that is gone, and says so", async () 
   host.changes.mockResolvedValue(null);
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [conversationOf()],
   });
   renderAt(conversationAt(SHIP_ID));
@@ -850,6 +871,7 @@ const UNREADABLE: FlowDetail = {
 it("keeps the error in view while Claude fixes a flow that never read, without offering to fix it twice", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [working(conversationOf())],
   });
   host.get.mockResolvedValue(UNREADABLE);
@@ -869,6 +891,7 @@ it("keeps the error in view while Claude fixes a flow that never read, without o
 it("frames the error of a step beside the graph, with its line and Fix with Claude", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [conversationOf()],
   });
   host.get.mockResolvedValue({ ...UNREADABLE, stepCount: 2 });
@@ -888,6 +911,7 @@ it("frames the error of a step beside the graph, with its line and Fix with Clau
 it("keeps the last flow that read while Claude's file is broken, and frames the error once it stops", async () => {
   host.tasks.mockResolvedValue({
     tasks: [],
+    toolConversations: [],
     flowConversations: [working(conversationOf())],
   });
   const view = renderAt(conversationAt(SHIP_ID));
@@ -905,7 +929,11 @@ it("keeps the last flow that read while Claude's file is broken, and frames the 
   ).not.toBeInTheDocument();
 
   act(() => {
-    view.list({ tasks: [], flowConversations: [conversationOf()] });
+    view.list({
+      tasks: [],
+      toolConversations: [],
+      flowConversations: [conversationOf()],
+    });
   });
   expect(await screen.findByRole("region", { name: "Problem" })).toBeVisible();
 });
@@ -933,6 +961,7 @@ it("dims every step of the local changes when only a script of the flow changed"
   host.changes.mockResolvedValue({
     ...CHANGES,
     base: {
+      trustTools: null,
       steps: [stepOf({ id: "research", change: "same" })],
       count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
     },

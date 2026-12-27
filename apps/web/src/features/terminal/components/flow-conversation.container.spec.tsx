@@ -51,6 +51,7 @@ vi.mock("~/features/terminal/session-terminal.container", () => ({
 function listWith(session: Partial<Session>): TaskList {
   return {
     tasks: [],
+    toolConversations: [],
     flowConversations: [
       {
         task: {

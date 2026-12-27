@@ -116,6 +116,28 @@ describe("TrustService", () => {
     });
   });
 
+  it("tells the state of many scripts at once, without reading their content", async () => {
+    await approve("echo 1\n", "tool:a");
+    await approve("echo 2\n", "tool:a");
+    await approve("echo 1\n", "tool:b");
+    const scripts = [
+      { script: "tool:a", fingerprint: trust.fingerprintOf("echo 1\n") },
+      { script: "tool:b", fingerprint: trust.fingerprintOf("echo 2\n") },
+      { script: "tool:c", fingerprint: trust.fingerprintOf("echo 1\n") },
+    ];
+
+    await expect(trust.statesOf({ root: ROOT, scripts })).resolves.toEqual(
+      new Map([
+        ["tool:a", "trusted"],
+        ["tool:b", "changed"],
+        ["tool:c", "new"],
+      ]),
+    );
+    await expect(
+      trust.statesOf({ root: "/code/other", scripts: scripts.slice(0, 1) }),
+    ).resolves.toEqual(new Map([["tool:a", "new"]]));
+  });
+
   it("asks the first time a repo has a script, with the whole script", async () => {
     const answer = await trust.check({
       root: ROOT,

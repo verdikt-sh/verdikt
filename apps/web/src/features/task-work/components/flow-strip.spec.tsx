@@ -11,6 +11,7 @@ import type {
   StepsOfRun,
   StepTarget,
   SubFlowRun,
+  ToolCall,
 } from "@repo/sdk";
 import type { ShortcutFired } from "@repo/sdk/electron-bridge";
 import type {
@@ -29,9 +30,10 @@ import {
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { flowTrust, startTool, startTools, toolCall } from "~/__tests__/tools";
 import { useFlowRunAt } from "~/api/flow.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -45,7 +47,9 @@ const NOTHING_ASKED: PreparedStart = {
   refused: null,
   missing: [],
   secrets: [],
+  tools: null,
   signIns: [],
+  flowTrusts: [],
   questions: [],
   permissionMode: null,
 };
@@ -186,6 +190,7 @@ const host = vi.hoisted(() => ({
     vi.fn<(input: { taskIds: string[] }) => Promise<{ runs: TaskRun[] }>>(),
   variantStep: vi.fn<(input: VariantStepInput) => Promise<VariantStepRead>>(),
   step: vi.fn<(input: unknown) => Promise<StepScriptRun | null>>(),
+  taskCalls: vi.fn<(input: unknown) => Promise<{ calls: ToolCall[] }>>(),
   shortcuts: new Set<(fired: ShortcutFired) => void>(),
 }));
 
@@ -222,6 +227,7 @@ vi.mock("~/lib/host", async () => {
         signInSettledAgain: host.signInSettled,
       },
       script: { runs: () => Promise.resolve({ runs: [] }), step: host.step },
+      tool: { taskCalls: host.taskCalls },
       variant: { leftConflict: host.leftConflict, step: host.variantStep },
     },
     {
@@ -339,6 +345,7 @@ beforeEach(() => {
   host.signIn.mockReset();
   host.signInSettled.mockReset();
   host.trust.mockResolvedValue({ trusted: 1 });
+  host.taskCalls.mockReset();
   host.taskRuns.mockReset();
   host.taskRuns.mockResolvedValue({ runs: [] });
   host.shortcuts.clear();
@@ -2102,6 +2109,65 @@ it("does not say that an interrupted script step may have acted when its script 
   expect(banner).not.toHaveTextContent("may already have acted");
 });
 
+it.each([
+  { startedAt: "2026-12-18T10:00:00.000Z", said: true },
+  { startedAt: null, said: false },
+])(
+  "says that an interrupted tool step may have acted only when its tool started: $said",
+  async ({ startedAt, said }) => {
+    const held = heldScriptRun({ status: "interrupted" });
+    host.taskCalls.mockResolvedValue({
+      calls: [
+        toolCall({
+          name: "stats",
+          startedAt,
+          caller: {
+            kind: "flow",
+            taskId: TASK_ID,
+            runId: "run-1",
+            stepSeq: 1,
+            attempt: 0,
+            flow: "ship",
+          },
+        }),
+      ],
+    });
+    host.runStep.mockResolvedValue({
+      run: {
+        ...held,
+        steps: held.steps.map((step) =>
+          step.kind === "script"
+            ? {
+                kind: "tool",
+                id: step.id,
+                tool: "stats",
+                with: null,
+                arguments: null,
+                confirm: false,
+                transition: "goes-on",
+                outputs: {},
+                status: step.status,
+                round: 0,
+              }
+            : step,
+        ),
+      },
+      seq: 1,
+      taskId: TASK_ID,
+    });
+    renderStrip({ kind: "step", runId: "run-1", seq: 1 });
+
+    const banner = await screen.findByRole("alert");
+    await vi.waitFor(() => {
+      expect(host.taskCalls).toHaveBeenCalled();
+    });
+    await expect
+      .poll(() => banner.textContent.includes("may already have acted"))
+      .toBe(said);
+    expect(screen.getByText("Log")).toBeInTheDocument();
+  },
+);
+
 it("says which variants Retry runs again on an interrupted variant that others stand beside", async () => {
   host.runStep.mockResolvedValue({
     run: heldScriptRun({
@@ -2984,6 +3050,8 @@ it("shows which steps a run again keeps and runs again, and starts the version o
       runId: "run-1",
       from: "worktree",
       ab: null,
+      withoutTools: [],
+      askToolsOf: [],
     });
   });
   await vi.waitFor(() => {
@@ -3035,7 +3103,7 @@ async function startsAgain(
   );
   fireEvent.click(await screen.findByRole("button", { name: "Start run 2" }));
   return screen.findByRole("dialog", {
-    name: /^(?:Run the script of this flow|\/ship needs you to sign in)/u,
+    name: /^(?:Run the script of this flow|Trust 1 tool|Let \/ship trust|\/ship needs you to sign in)/u,
   });
 }
 
@@ -3051,17 +3119,24 @@ it("asks before a run again about a script that changed, with its diff, then tru
 
   const again = { runId: "run-1", from: "worktree", ab: null };
   await vi.waitFor(() => {
-    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
+      ...again,
+      withoutTools: [],
+      askToolsOf: [],
+    });
   });
   expect(host.prepare).toHaveBeenCalledExactlyOnceWith(again);
   expect(host.trust).toHaveBeenCalledExactlyOnceWith({
     ...again,
+    tools: [],
+    flowTrusts: [],
     questions: [CHANGED_SCRIPT],
   });
 });
 
 it("signs in to a server from the question of a run again, then starts it", async () => {
   const question = await startsAgain({
+    tools: null,
     signIns: [
       { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
     ],
@@ -3075,7 +3150,11 @@ it("signs in to a server from the question of a run again, then starts it", asyn
 
   const again = { runId: "run-1", from: "worktree", ab: null };
   await vi.waitFor(() => {
-    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(again);
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
+      ...again,
+      withoutTools: [],
+      askToolsOf: [],
+    });
   });
   expect(host.signIn).toHaveBeenCalledExactlyOnceWith({
     ...again,
@@ -3085,6 +3164,7 @@ it("signs in to a server from the question of a run again, then starts it", asyn
 
 it("starts nothing when the question is cancelled while it is checked again after a sign-in", async () => {
   const question = await startsAgain({
+    tools: null,
     signIns: [
       { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
     ],
@@ -3155,6 +3235,84 @@ it("goes back to the steps of the run again when its script is not trusted", asy
   expect(host.runAgain).not.toHaveBeenCalled();
 });
 
+async function startsAgainWithTools() {
+  await startsAgain({
+    questions: [],
+    tools: startTools([startTool({ name: "stats" })]),
+  });
+  const openedAt = performance.now();
+  vi.spyOn(performance, "now").mockReturnValue(openedAt + 1000);
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+}
+
+it("runs again without the tools that are not trusted", async () => {
+  await startsAgainWithTools();
+  fireEvent.click(screen.getByRole("button", { name: "Start without it" }));
+
+  await vi.waitFor(() => {
+    expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ withoutTools: ["stats"] }),
+    );
+  });
+  expect(host.trust).not.toHaveBeenCalled();
+});
+
+it.each([
+  { answer: /^Trust and start/u, askToolsOf: [], trusts: 1 },
+  { answer: "Ask me for its tools", askToolsOf: ["ship"], trusts: 0 },
+])(
+  "runs again with the answer about a flow that wants to trust its tools: $answer",
+  async ({ answer, askToolsOf, trusts }) => {
+    host.trust.mockResolvedValue({ trusted: 1 });
+    await startsAgain({
+      questions: [],
+      flowTrusts: [flowTrust({ flow: "ship" })],
+    });
+    const openedAt = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(openedAt + 1000);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    fireEvent.click(screen.getByRole("button", { name: answer }));
+
+    await vi.waitFor(() => {
+      expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ withoutTools: [], askToolsOf }),
+      );
+    });
+    expect(host.trust).toHaveBeenCalledTimes(trusts);
+  },
+);
+
+it("asks again before a run again when a tool changed while the question was read", async () => {
+  await startsAgainWithTools();
+  host.trust.mockResolvedValue({ trusted: 0 });
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "A file changed, so nothing started.",
+  );
+  expect(host.trust).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      tools: [{ name: "stats", fingerprint: "stats-one" }],
+    }),
+  );
+  expect(host.runAgain).not.toHaveBeenCalled();
+});
+
+it("asks again when the host refuses a run again whose tool changed after the check", async () => {
+  await startsAgainWithTools();
+  host.runAgain.mockRejectedValue(new ORPCError("FLOW_START.NOT_TRUSTED"));
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "A file changed, so nothing started.",
+  );
+  expect(host.runAgain).toHaveBeenCalledOnce();
+});
+
 it("runs another A/B with only the checked variants and the one typed but not added, keeping the results of the others", async () => {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
@@ -3209,6 +3367,8 @@ it("runs another A/B with only the checked variants and the one typed but not ad
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
       runId: "run-1",
       from: "base",
+      withoutTools: [],
+      askToolsOf: [],
       ab: {
         from: "implement",
         goal: "add billing",

@@ -1,10 +1,10 @@
 import type { ChangedStep, FlowComparison } from "@repo/sdk";
 import { expect, it } from "vitest";
 
-import { countLineOf, isDimmed } from "~/lib/flow-change";
+import { countLineOf, hasChange, isDimmed } from "~/lib/flow-change";
 
 function comparisonOf(count: FlowComparison["count"]): FlowComparison {
-  return { steps: [], count };
+  return { trustTools: null, steps: [], count };
 }
 
 function stepOf(change: ChangedStep["change"], linkChanged: boolean) {
@@ -21,6 +21,10 @@ function stepOf(change: ChangedStep["change"], linkChanged: boolean) {
     problem: null,
     place: null,
     takesLaunchText: false,
+    with: null,
+    arguments: null,
+    tools: [],
+    confirm: false,
     change,
     linkChanged,
     diff: { added: 0, removed: 0, lines: [] },
@@ -46,6 +50,17 @@ it("says there is no change when nothing differs", () => {
       comparisonOf({ added: 0, changed: 0, removed: 0, linksChanged: 0 }),
     ),
   ).toBe("No change");
+});
+
+it("says when only the line that trusts the tools changed, and after the steps when they changed too", () => {
+  const same = { added: 0, changed: 0, removed: 0, linksChanged: 0 };
+  const line = (trustTools: FlowComparison["trustTools"], changed: number) =>
+    countLineOf({ ...comparisonOf({ ...same, changed }), trustTools });
+  expect(line("added", 0)).toBe("Now trusts its tools");
+  expect(line("removed", 0)).toBe("No longer trusts its tools");
+  expect(line("added", 1)).toBe("1 step changed · now trusts its tools");
+  expect(hasChange({ ...comparisonOf(same), trustTools: "added" })).toBe(true);
+  expect(hasChange(comparisonOf(same))).toBe(false);
 });
 
 it("dims only a step that kept its fields and its links", () => {

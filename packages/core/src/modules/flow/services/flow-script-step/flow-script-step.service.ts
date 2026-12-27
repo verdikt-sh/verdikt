@@ -47,6 +47,7 @@ export interface HandOverInput {
 export interface ScriptStepEndInput {
   runId: string;
   seq: number;
+  attempt?: number | null;
   status: ScriptEndStatus;
   outputs: StepOutputs;
   failure?: string | null;
@@ -136,13 +137,14 @@ export class FlowScriptStepService {
   public async ended({
     runId,
     seq,
+    attempt = null,
     status,
     outputs,
     failure = null,
     stopped = false,
   }: ScriptStepEndInput): Promise<void> {
     const run = await this.runs.getById(runId);
-    if (run === null) {
+    if (run?.playsAttempt(seq, attempt) !== true) {
       return;
     }
     if (stopped && (await this.turnOffs.cuts(run, seq))) {

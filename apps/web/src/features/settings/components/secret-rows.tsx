@@ -4,7 +4,7 @@ import { Button } from "~/components/ui/button";
 import { SettingNote } from "~/features/settings/components/setting-group";
 import { SettingLine } from "~/features/settings/components/setting-line";
 import { formatAgo } from "~/lib/date-format";
-import { flowListText } from "~/lib/secret-place";
+import { flowListText, secretUserText } from "~/lib/secret-place";
 
 type KeptSecretRowsProps = {
   label: string;
@@ -18,10 +18,9 @@ function since(at: string, now: Date): string {
   return formatAgo(now.getTime() - new Date(at).getTime());
 }
 
-function usedBy(flows: string[]): string {
-  return flows.length === 0
-    ? "Used by no flow"
-    : `Used by ${flowListText(flows)}`;
+function usedBy(flows: string[], tools: string[]): string {
+  const users = secretUserText({ flows, tools });
+  return users === "" ? "Used by no flow and no tool" : `Used by ${users}`;
 }
 
 function keptDetail(secret: KeptSecret, now: Date): string {
@@ -30,13 +29,14 @@ function keptDetail(secret: KeptSecret, now: Date): string {
       ? "never used"
       : `last used ${since(secret.usedAt, now)}`;
   const parts = [
-    `${usedBy(secret.usedBy)}, ${lastUse}`,
+    `${usedBy(secret.usedBy, secret.usedByTools)}, ${lastUse}`,
     secret.replacedAt === null
       ? `added ${since(secret.setAt, now)}`
       : `replaced ${since(secret.replacedAt, now)}`,
   ];
-  if (secret.flows !== null) {
-    parts.push(`only for ${flowListText(secret.flows)}`);
+  const { flows, tools } = secret;
+  if (flows !== null) {
+    parts.push(`only for ${secretUserText({ flows, tools })}`);
   }
   return parts.join(" · ");
 }
@@ -113,7 +113,7 @@ export function ShellSecretRows({ secrets }: { secrets: ShellSecret[] }) {
         <li key={secret.name}>
           <SettingLine
             title={<SecretName name={secret.name} />}
-            detail={usedBy(secret.usedBy)}
+            detail={`Used by ${flowListText(secret.usedBy)}`}
           />
         </li>
       ))}

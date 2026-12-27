@@ -14,6 +14,7 @@ import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 
 export interface ScriptAttempt {
   runId: string;
@@ -44,6 +45,7 @@ export class FlowKeptRunService implements OnModuleDestroy {
     private readonly queue: FlowRunQueueService,
     private readonly turns: FlowTaskTurnService,
     private readonly subFlows: SubFlowDomainService,
+    private readonly tools: ToolService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
@@ -104,12 +106,15 @@ export class FlowKeptRunService implements OnModuleDestroy {
   private async cut(runId: string): Promise<void> {
     const run = await this.runs.getById(runId);
     const [seq = null] = run?.liveSeqs() ?? [];
+    const kind =
+      seq === null ? null : (run?.path().snapshotStep(seq)?.kind ?? null);
     if (
       run?.status !== "running" ||
       run.isPaused() ||
       run.variantRequest() !== null ||
       seq === null ||
-      run.path().snapshotStep(seq)?.kind === "flow" ||
+      kind === "flow" ||
+      kind === "tool" ||
       !(await this.isRightAfterKeep(run)) ||
       !(await this.turns.isOn(run.taskId)) ||
       !(await this.began(run, seq))
@@ -259,13 +264,10 @@ export class FlowKeptRunService implements OnModuleDestroy {
       );
       return child !== null && !child.isOver();
     }
-    return (
-      kind !== "script" ||
-      (await this.scriptBegan({
-        runId: run.id,
-        seq,
-        attempt: step?.attempt ?? 0,
-      }))
-    );
+    const attempt = { runId: run.id, seq, attempt: step?.attempt ?? 0 };
+    if (kind === "tool") {
+      return this.tools.stepBegan(attempt);
+    }
+    return kind !== "script" || (await this.scriptBegan(attempt));
   }
 }

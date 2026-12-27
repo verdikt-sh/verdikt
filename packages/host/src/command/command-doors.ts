@@ -4,8 +4,8 @@ import { setTimeout } from "node:timers/promises";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import type {
+  ActorArrival,
   CommandActor,
-  CommandArrival,
 } from "@repo/core/modules/session/session.service";
 import type { AppRequests } from "@repo/host/command/app-calls";
 import type { CommandDoor } from "@repo/host/command/command-door";
@@ -112,7 +112,7 @@ export class CommandDoors {
 
   private async arrived(
     actor: CommandActor,
-    { text, write, signal }: CommandArrival,
+    { text, write, signal, tool }: ActorArrival,
   ): Promise<void> {
     const send = (frame: CommandFrame): void => {
       write(JSON.stringify(frame));
@@ -126,6 +126,7 @@ export class CommandDoors {
     const door: CommandDoor = {
       actor,
       signal,
+      tool,
       send,
       ask: () => Promise.resolve(null),
     };

@@ -1,3 +1,4 @@
+import { DURATION_WORDS } from "@repo/core/libs/text/written-duration";
 import {
   foreachPicked,
   foreachSchema,
@@ -16,6 +17,10 @@ import {
   stepIdSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step-parts.schema";
 import {
+  TOOLS_KEY,
+  WITH_KEY,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-tool-step.schema";
+import {
   MCP_KEY,
   outputsSchema,
   secretsSchema,
@@ -28,7 +33,7 @@ import {
 import { z } from "zod";
 
 export const RUN_KEY = "run";
-const TIMEOUT_PROBLEM = "a timeout is 90s, 10m or 2h, from 1s to 24h";
+const TIMEOUT_PROBLEM = `a timeout is ${DURATION_WORDS}`;
 const runStepSchema = z.strictObject({
   id: stepIdSchema.nullable().default(null),
   run: z
@@ -62,6 +67,11 @@ const SCRIPT_STEP_REFUSED_KEYS = [
   },
   { key: MCP_KEY, problem: "a run: step has no agent and takes no mcp:" },
   { key: "agent", problem: "a run: step has no agent and takes no agent:" },
+  { key: TOOLS_KEY, problem: "a run: step has no agent and takes no tools:" },
+  {
+    key: WITH_KEY,
+    problem: "a run: script reads its inputs on stdin and takes no with:",
+  },
 ] as const;
 
 const scriptPaths = new ScriptPathDomainService();

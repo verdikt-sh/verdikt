@@ -19,6 +19,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
@@ -77,6 +78,7 @@ describe("the secret routes", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),
@@ -103,6 +105,7 @@ describe("the secret routes", () => {
         name: "SLACK_BOT_TOKEN",
         value: "short",
         flows: null,
+        tools: [],
       }),
     ).resolves.toEqual({ state: "refused", refusal: "short" });
 
@@ -111,6 +114,7 @@ describe("the secret routes", () => {
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       }),
     ).resolves.toEqual({ state: "set", refusal: null });
 
@@ -124,6 +128,7 @@ describe("the secret routes", () => {
           name: "SLACK_BOT_TOKEN",
           preview: "xoxb••••",
           flows: null,
+          tools: [],
           replacedAt: null,
           usedAt: null,
           usedBy: ["notify"],
@@ -135,6 +140,19 @@ describe("the secret routes", () => {
     expect(JSON.stringify(list)).not.toContain(TOKEN);
   });
 
+  it("lists the tools a secret is limited to, and refuses a limit without any", async () => {
+    const limited = { name: "SLACK_BOT_TOKEN", value: TOKEN, flows: [] };
+
+    await expect(
+      client.flowSecret.set({ ...limited, tools: [] }),
+    ).resolves.toEqual({ state: "refused", refusal: "flows" });
+    await client.flowSecret.set({ ...limited, tools: ["videos/search"] });
+
+    await expect(client.flowSecret.list()).resolves.toMatchObject({
+      kept: [{ flows: [], tools: ["videos/search"] }],
+    });
+  });
+
   it("says before launch that a step's secret is on this device, then missing once deleted", async () => {
     fakeFlowDiskOf(app).putScripts(ROOT, {
       "scripts/notify.sh": "#!/bin/sh\n",
@@ -144,6 +162,7 @@ describe("the secret routes", () => {
       name: "SLACK_BOT_TOKEN",
       value: TOKEN,
       flows: ["notify"],
+      tools: [],
     });
 
     await expect(client.flow.prepare(launch)).resolves.toMatchObject({

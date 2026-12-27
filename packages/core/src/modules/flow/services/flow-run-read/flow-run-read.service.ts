@@ -32,6 +32,7 @@ import type {
   TaskRunView,
   VariantFolderView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolAskService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask.service";
 
 const OVER: ReadonlySet<RunStatus> = new Set(OVER_RUN_STATUSES);
 
@@ -53,6 +54,7 @@ export class FlowRunReadService {
     private readonly laneViews: FlowRunLaneViewService,
     private readonly references: FlowReferenceDomainService,
     private readonly held: FlowHeldStepViewService,
+    private readonly toolAsks: FlowToolAskService,
   ) {}
 
   public async flowNamesOf(
@@ -94,7 +96,7 @@ export class FlowRunReadService {
   public async openAsks(taskId: string): Promise<OpenAskView[]> {
     const runs = await this.runs.ofTasks([taskId]);
     const children = await this.runs.childrenOf(runs.map(({ id }) => id));
-    return [...runs, ...children].flatMap((run) =>
+    const suspended = [...runs, ...children].flatMap((run) =>
       run.steps.flatMap(({ seq }) => {
         const suspension = this.views.suspensionOf(run, seq);
         return suspension === null
@@ -107,6 +109,7 @@ export class FlowRunReadService {
             ];
       }),
     );
+    return [...suspended, ...this.toolAsks.asksOf(taskId)];
   }
 
   public async openQuestionsOf(

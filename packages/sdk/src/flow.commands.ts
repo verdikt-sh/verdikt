@@ -1,5 +1,6 @@
 import type { CommandsOf } from "./command-card.js";
 import type { flowContract } from "./flow.contract.js";
+import { START_TOOL_OPTIONS } from "./task.commands.js";
 
 const LAUNCH_OPTIONS = {
   repo: { value: "repo", help: "The repo it would play in" },
@@ -106,15 +107,15 @@ export const flowCommands = {
   },
   trust: {
     command: "flow trust [flow]",
-    help: "Allow the scripts of a flow, or the setup script of a repo, to run",
-    also: ["approve scripts", "trust the setup script"],
+    help: "Allow the scripts and tools of a flow, or those of a repo, to run",
+    also: ["approve scripts", "trust the setup script", "trust a tool"],
     options: LAUNCH_OPTIONS,
     takes: ["dry-run"],
     effect: "ask",
     asks: "widens-rights",
     review: "scripts",
-    question: "run on this device the scripts of",
-    done: "Trusted the scripts of",
+    question: "run on this device the scripts and tools of",
+    done: "Trusted the scripts and tools of",
     example: "verdikt flow trust ship --repo storefront",
   },
   suggest: {
@@ -218,7 +219,8 @@ export const flowCommands = {
     options: {
       local: { help: "Use the local copy of the flow" },
       modified: { help: "Use the flow as changed in the worktree of the task" },
-      trust: { help: "Trust the scripts it asks for first" },
+      trust: { help: "Trust the scripts and tools it asks for first" },
+      ...START_TOOL_OPTIONS,
       from: {
         value: "step",
         help: "With variants, the step it starts from, the first by default",

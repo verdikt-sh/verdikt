@@ -49,6 +49,7 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
+import { FlowToolTrustDomainService } from "@repo/core/modules/flow/domain/services/flow-tool-trust/flow-tool-trust.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
@@ -64,6 +65,7 @@ import { StepChangeDomainService } from "@repo/core/modules/flow/domain/services
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -87,6 +89,7 @@ import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flow
 import { ListRunCodesQueryHandler } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query-handler";
 import { ListSecretsQueryHandler } from "@repo/core/modules/flow/queries/list-secrets/list-secrets.query-handler";
 import { ListTaskRunsQueryHandler } from "@repo/core/modules/flow/queries/list-task-runs/list-task-runs.query-handler";
+import { ListToolUsesQueryHandler } from "@repo/core/modules/flow/queries/list-tool-uses/list-tool-uses.query-handler";
 import { PrepareFlowQueryHandler } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query-handler";
 import { PrepareStepTestQueryHandler } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query-handler";
 import { PrepareStepQueryHandler } from "@repo/core/modules/flow/queries/prepare-step/prepare-step.query-handler";
@@ -154,18 +157,26 @@ import { FlowStepTurnOffService } from "@repo/core/modules/flow/services/flow-st
 import { FlowSuggestService } from "@repo/core/modules/flow/services/flow-suggest/flow-suggest.service";
 import { FlowSummaryWaitService } from "@repo/core/modules/flow/services/flow-summary-wait/flow-summary-wait.service";
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
+import { FlowToolAskService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask.service";
+import { FlowToolCheckService } from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
+import { FlowToolStepService } from "@repo/core/modules/flow/services/flow-tool-step/flow-tool-step.service";
+import { FlowToolTrustService } from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
 import { FlowVariantStepService } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
 import { FlowWorkflowStepService } from "@repo/core/modules/flow/services/flow-workflow-step/flow-workflow-step.service";
 import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import { LaunchableFlowsService } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { NamedFlowService } from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 import { RunSkillsService } from "@repo/core/modules/flow/services/run-skills/run-skills.service";
 import { SkillFreezeService } from "@repo/core/modules/flow/services/skill-freeze/skill-freeze.service";
+import { StartToolsService } from "@repo/core/modules/flow/services/start-tools/start-tools.service";
 import { StepAdvanceService } from "@repo/core/modules/flow/services/step-advance/step-advance.service";
 import { StepWorkService } from "@repo/core/modules/flow/services/step-work/step-work.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 import { SubFlowViewService } from "@repo/core/modules/flow/services/sub-flow-view/sub-flow-view.service";
 import { SubFlowService } from "@repo/core/modules/flow/services/sub-flow/sub-flow.service";
+import { TaskFlowChangesService } from "@repo/core/modules/flow/services/task-flow-changes/task-flow-changes.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CoreMcpServerModule } from "@repo/core/modules/mcp-server/mcp-server.module";
@@ -173,6 +184,7 @@ import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
@@ -184,8 +196,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreSessionModule,
     CoreOpenInModule,
     CoreTrustModule,
+    CoreToolModule,
     CoreFlowSecretModule,
     CoreMcpServerModule,
+    CoreToolModule,
     CoreWorktreeModule,
     CorePortModule,
   ],
@@ -218,6 +232,11 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowResolutionDomainService,
     StepAgentDomainService,
     SkillStepDomainService,
+    ToolStepDomainService,
+    FlowToolTrustDomainService,
+    FlowToolStepService,
+    FlowToolAskService,
+    FlowToolAskViewService,
     FlowJoinDomainService,
     ForkNestingDomainService,
     WorkflowStepDomainService,
@@ -247,6 +266,10 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowScriptReadService,
     FlowLaunchService,
     LaunchScriptService,
+    LaunchToolsService,
+    StartToolsService,
+    FlowToolTrustService,
+    FlowToolCheckService,
     FlowServerApprovalService,
     FlowMergeStepService,
     FlowScriptStepService,
@@ -288,6 +311,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowPlaceService,
     FlowReadinessService,
     LaunchableFlowsService,
+    TaskFlowChangesService,
     NamedFlowService,
     FlowCatalogService,
     FlowLocalChangesService,
@@ -354,6 +378,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     GetFlowSignInQueryHandler,
     SignInFlowServerCommandHandler,
     ListSecretsQueryHandler,
+    ListToolUsesQueryHandler,
     TrustFlowScriptsCommandHandler,
   ],
   exports: [FlowService],

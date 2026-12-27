@@ -27,6 +27,8 @@ describe("TaskSessionTurnService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",

@@ -27,6 +27,7 @@ import {
   TaskScriptsService,
 } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { McpServer } from "@repo/core/modules/mcp-server/mcp-server.service";
+import type { OfferedTool } from "@repo/core/modules/tool/tool.service";
 
 export interface SubFlowFreezeInput {
   flow: Flow;
@@ -59,6 +60,7 @@ export interface FrozenLaunch {
   unread: UnreadScript[];
   brought: BroughtScript[];
   keepsTaskChange: boolean;
+  tools: OfferedTool[];
 }
 
 @Injectable()
@@ -91,6 +93,7 @@ export class SubFlowFreezeService {
     const brought = new Map(own.brought.map((one) => [one.path, one]));
     const unread = new Map(own.unread.map((one) => [one.path, one]));
     const frozen = new Map<string, FrozenFlow>();
+    const tools = [...origin.tools];
     for (const step of flow.definition?.steps ?? []) {
       if (step.kind !== "flow" || frozen.has(step.flow)) {
         continue;
@@ -108,6 +111,7 @@ export class SubFlowFreezeService {
           task,
         });
         frozen.set(step.flow, called.flow);
+        tools.push(...calleeOrigin.tools);
         skills.frozen = [...skills.frozen, ...called.skills.frozen];
         skills.refusal ??= called.skills.refusal;
         keepsTaskChange ||= called.keepsTaskChange;
@@ -124,12 +128,14 @@ export class SubFlowFreezeService {
         choices,
         scripts: own.scripts,
         servers: this.serversOf(origin),
+        tools: origin.tools,
         subFlows: frozen,
       },
       skills,
       unread: [...unread.values()],
       brought: [...brought.values()],
       keepsTaskChange,
+      tools,
     };
   }
 
@@ -153,6 +159,7 @@ export class SubFlowFreezeService {
               choices,
               scripts,
               servers: this.serversOf(origin),
+              tools: origin.tools,
               subFlows: new Map(),
               level: callee.ref.level,
             })
@@ -167,6 +174,7 @@ export class SubFlowFreezeService {
         requires: definition?.requires ?? [],
         steps,
         skillVersions: skills.versions,
+        toolTrust: null,
       },
       skills,
       unread,

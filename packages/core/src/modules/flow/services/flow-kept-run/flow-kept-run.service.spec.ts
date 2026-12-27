@@ -5,6 +5,7 @@ import {
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowRunAggregate } from "@repo/core/modules/flow/domain/flow-run/flow-run.aggregate";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
+import { FlowToolStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-tool-step-started.event";
 import { IN_APP_ANSWERER } from "@repo/core/modules/flow/domain/flow/answerer.types";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FlowKeptRunService } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
@@ -13,6 +14,7 @@ import { FlowStepAnswerService } from "@repo/core/modules/flow/services/flow-ste
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import {
   bootFlows,
@@ -50,6 +52,7 @@ const LAST = `steps:
 const FLOWS = {
   script: `${VARIANTS}  - run: ./scripts/part.sh\n    id: after\n`,
   skill: `${VARIANTS}  - skill: implement\n`,
+  tool: `${VARIANTS}  - tool: tidy\n`,
   sub: `${VARIANTS}  - flow: /last\n`,
   last: LAST,
   chosen: VARIANTS.replace(
@@ -288,6 +291,85 @@ describe("FlowKeptRunService", () => {
     expect(run.status).toBe("running");
     expect(again).not.toBe(cut);
     await expect(sessions.firstStartOf(again)).resolves.toBe("awaited");
+  });
+
+  describe("before a tool step", () => {
+    let tools: { seq: number; attempt: number }[];
+
+    beforeEach(() => {
+      tools = [];
+      bed.toolDisk.put(`${FLOW_BED_ROOT}/.verdikt/tools/tidy.py`, "print(1)\n");
+      bed.module
+        .get(EventBus)
+        .pipe(ofType(FlowToolStepStartedEvent))
+        .subscribe(({ props: { seq, attempt } }) =>
+          tools.push({ seq, attempt }),
+        );
+    });
+
+    async function leftOnTool(hasBegun: boolean): Promise<string> {
+      const service = bed.module.get(ToolService);
+      const offered = await service.projectAt({
+        root: FLOW_BED_ROOT,
+        commit: null,
+      });
+      await service.trustShown(
+        { root: FLOW_BED_ROOT, tools: offered },
+        offered,
+      );
+      const runId = await leftOnNext("tool");
+      tools.length = 0;
+      vi.spyOn(service, "stepBegan").mockResolvedValue(hasBegun);
+      return runId;
+    }
+
+    it.each([
+      { how: "a quit", leave: quits },
+      { how: "a crash", leave: () => Promise.resolve() },
+    ])(
+      "starts the tool that never began before $how, once, in its first attempt",
+      async ({ leave }) => {
+        const runId = await leftOnTool(false);
+
+        await leave();
+        await startsAgain();
+        await flows.keptRunsGoOn();
+
+        expect((await storedRun(runId)).status).toBe("running");
+        expect(tools).toEqual([{ seq: NEXT, attempt: 0 }]);
+      },
+    );
+
+    it("starts the tool that never began however long after the keep Verdikt quit", async () => {
+      const runId = await leftOnTool(false);
+      bed.clock.advance(6 * 60 * 60_000);
+
+      await quits();
+      await startsAgain();
+      await flows.keptRunsGoOn();
+
+      expect((await storedRun(runId)).status).toBe("running");
+      expect(tools).toEqual([{ seq: NEXT, attempt: 0 }]);
+    });
+
+    it.each([
+      { how: "a quit", leave: quits },
+      { how: "a crash", leave: () => Promise.resolve() },
+    ])(
+      "never runs twice by itself a tool $how cut: its step waits for the user",
+      async ({ leave }) => {
+        const runId = await leftOnTool(true);
+
+        await leave();
+        await startsAgain();
+        await flows.keptRunsGoOn();
+
+        const run = await storedRun(runId);
+        expect(run.status).toBe("interrupted");
+        expect(run.stepAt(NEXT)?.attempt).toBe(0);
+        expect(tools).toEqual([]);
+      },
+    );
   });
 
   it("leaves interrupted a script a quit cuts long after the keep", async () => {

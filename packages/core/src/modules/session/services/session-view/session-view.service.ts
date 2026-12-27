@@ -3,6 +3,7 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
+import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   isBusy,
@@ -28,6 +29,12 @@ export interface SessionView {
   state: SessionState;
   lastActiveAt: Date;
   conversationMissing: boolean;
+}
+
+export interface SessionCaller {
+  taskId: string;
+  laneId: string | null;
+  agent: string;
 }
 
 @Injectable()
@@ -68,6 +75,17 @@ export class SessionViewService {
         .filter(({ status }) => isBusy(status))
         .map(({ id }) => id),
     );
+  }
+
+  public async callerOf(sessionId: string): Promise<SessionCaller | null> {
+    const session = await this.sessions.getById(sessionId);
+    return session === null
+      ? null
+      : {
+          taskId: session.taskId,
+          laneId: session.laneId,
+          agent: AGENTS[session.agent].label,
+        };
   }
 
   public async countsFor(

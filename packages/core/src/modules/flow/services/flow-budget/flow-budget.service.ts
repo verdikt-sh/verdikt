@@ -21,8 +21,30 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
+import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
 
-type Heard = FlowStepStartedEvent | SessionTokensReachedEvent;
+type Heard =
+  | FlowStepStartedEvent
+  | SessionTokensReachedEvent
+  | ToolQuestionOpenedEvent
+  | ToolQuestionClosedEvent;
+
+interface StepPlace {
+  runId: string;
+  seq: number;
+}
+
+interface Deadline {
+  at: Date;
+  timer: ClockTimer | null;
+}
+
+interface Pause {
+  step: StepPlace;
+  since: Date;
+  questionIds: Set<string>;
+}
 
 const MINUTE = 60_000;
 
@@ -31,13 +53,24 @@ const BUDGET_UNWATCHED = "The budget of this step could not be watched.";
 const BUDGET_NOT_APPLIED =
   "This step reached its budget, which could not be applied.";
 
-@EventsHandler(FlowStepStartedEvent, SessionTokensReachedEvent)
+function keyOf({ runId, seq }: StepPlace): string {
+  return `${runId}/${String(seq)}`;
+}
+
+@EventsHandler(
+  FlowStepStartedEvent,
+  SessionTokensReachedEvent,
+  ToolQuestionOpenedEvent,
+  ToolQuestionClosedEvent,
+)
 @Injectable()
 export class FlowBudgetService
   implements IEventHandler<Heard>, OnApplicationBootstrap, OnModuleDestroy
 {
   private readonly logger: LoggerPort;
-  private readonly timers = new Map<string, ClockTimer>();
+  private readonly deadlines = new Map<string, Deadline>();
+  private readonly pauses = new Map<string, Pause>();
+  private readonly openQuestions = new Set<string>();
 
   public constructor(
     @Inject(FLOW_RUN_REPOSITORY) private readonly runs: FlowRunRepositoryPort,
@@ -53,10 +86,11 @@ export class FlowBudgetService
   }
 
   public async onApplicationBootstrap(): Promise<void> {
+    const from = this.clock.now();
     try {
       for (const run of await this.runs.unfinished()) {
         for (const seq of run.liveSeqs()) {
-          await this.armed(run, seq);
+          await this.armed(run, { seq, from });
         }
       }
     } catch (error) {
@@ -67,13 +101,21 @@ export class FlowBudgetService
   }
 
   public onModuleDestroy(): void {
-    for (const timer of this.timers.values()) {
-      timer.cancel();
+    for (const { timer } of this.deadlines.values()) {
+      timer?.cancel();
     }
-    this.timers.clear();
+    this.deadlines.clear();
   }
 
   public async handle(event: Heard): Promise<void> {
+    if (event instanceof ToolQuestionOpenedEvent) {
+      await this.questionOpened(event.props);
+      return;
+    }
+    if (event instanceof ToolQuestionClosedEvent) {
+      this.questionClosed(event.props);
+      return;
+    }
     try {
       await (event instanceof FlowStepStartedEvent
         ? this.started(event.props)
@@ -97,10 +139,11 @@ export class FlowBudgetService
   private async started({
     runId,
     seq,
+    at,
   }: FlowStepStartedEvent["props"]): Promise<void> {
     const run = await this.runs.getById(runId);
     if (run !== null) {
-      await this.armed(run, seq);
+      await this.armed(run, { seq, from: at });
     }
   }
 
@@ -112,7 +155,10 @@ export class FlowBudgetService
     }
   }
 
-  private async armed(run: FlowRunAggregate, seq: number): Promise<void> {
+  private async armed(
+    run: FlowRunAggregate,
+    { seq, from }: { seq: number; from: Date },
+  ): Promise<void> {
     const step = run.stepAt(seq);
     const snapshot = run.path().snapshotStep(seq);
     if (
@@ -128,26 +174,96 @@ export class FlowBudgetService
       return;
     }
     if (budget.minutes !== null) {
-      this.timed(run.id, {
-        seq,
-        at: new Date(step.startedAt.getTime() + budget.minutes * MINUTE),
-      });
+      this.timed(
+        { runId: run.id, seq },
+        new Date(from.getTime() + budget.minutes * MINUTE),
+      );
     }
     if (budget.tokens !== null && step.sessionId !== null) {
       this.sessions.limitTokens(step.sessionId, budget.tokens);
     }
   }
 
-  private timed(runId: string, { seq, at }: { seq: number; at: Date }): void {
-    const key = `${runId}/${String(seq)}`;
-    this.timers.get(key)?.cancel();
-    this.timers.set(
-      key,
-      this.clock.timer(at, () => {
-        this.timers.delete(key);
-        void this.applied(runId, seq);
-      }),
+  private async questionOpened({
+    questionId,
+    caller,
+  }: ToolQuestionOpenedEvent["props"]): Promise<void> {
+    if (caller.kind !== "flow") {
+      return;
+    }
+    const since = this.clock.now();
+    this.openQuestions.add(questionId);
+    this.paused(
+      { runId: caller.runId, seq: caller.stepSeq },
+      { questionId, since },
     );
+    try {
+      for (const step of await this.stepsAbove(caller.runId)) {
+        if (this.openQuestions.has(questionId)) {
+          this.paused(step, { questionId, since });
+        }
+      }
+    } catch (error) {
+      this.logger.error(
+        "the budget of a variant whose sub-flow asks could not be paused",
+        { runId: caller.runId, err: error },
+      );
+    }
+  }
+
+  private async stepsAbove(runId: string): Promise<StepPlace[]> {
+    const parent = (await this.runs.getById(runId))?.parent() ?? null;
+    return parent === null
+      ? []
+      : [parent, ...(await this.stepsAbove(parent.runId))];
+  }
+
+  private paused(
+    step: StepPlace,
+    { questionId, since }: { questionId: string; since: Date },
+  ): void {
+    const key = keyOf(step);
+    const pause = this.pauses.get(key) ?? null;
+    if (pause !== null) {
+      pause.questionIds.add(questionId);
+      return;
+    }
+    this.pauses.set(key, { step, since, questionIds: new Set([questionId]) });
+    const deadline = this.deadlines.get(key) ?? null;
+    if (deadline !== null) {
+      deadline.timer?.cancel();
+      deadline.timer = null;
+    }
+  }
+
+  private questionClosed({
+    questionId,
+  }: ToolQuestionClosedEvent["props"]): void {
+    this.openQuestions.delete(questionId);
+    for (const [key, { step, since, questionIds }] of this.pauses) {
+      if (questionIds.delete(questionId) && questionIds.size === 0) {
+        this.pauses.delete(key);
+        const deadline = this.deadlines.get(key) ?? null;
+        if (deadline !== null) {
+          const waited = this.clock.now().getTime() - since.getTime();
+          this.timed(step, new Date(deadline.at.getTime() + waited));
+        }
+      }
+    }
+  }
+
+  private timed(step: StepPlace, at: Date): void {
+    const key = keyOf(step);
+    this.deadlines.get(key)?.timer?.cancel();
+    this.deadlines.set(key, {
+      at,
+      timer: this.pauses.has(key)
+        ? null
+        : this.clock.timer(at, () => {
+            this.deadlines.delete(key);
+            void this.applied(step.runId, step.seq);
+          }),
+    });
   }
 
   private async applied(runId: string, seq: number): Promise<void> {

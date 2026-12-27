@@ -18,10 +18,12 @@ import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/
 import { FlowRunMergeViewService } from "@repo/core/modules/flow/services/flow-run-merge-view/flow-run-merge-view.service";
 import type {
   LanedRun,
+  OutputRefresher,
   RunVariantView,
   StepOutputView,
   SubStepView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
 import type { AgentName } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 import { variantDirOf, variantDocumentsOf } from "@repo/sdk/variant-path";
@@ -34,6 +36,7 @@ export class FlowRunRowService {
     private readonly overrides: ItemOverrideDomainService,
     private readonly merges: FlowRunMergeViewService,
     private readonly agents: StepAgentDomainService,
+    private readonly toolAsks: FlowToolAskViewService,
   ) {}
 
   public agentOf(
@@ -78,7 +81,9 @@ export class FlowRunRowService {
       looped: run.steps.some(
         (other) => other.stepId === step.stepId && other.round !== step.round,
       ),
-      status: run.shownStatusOf(step.seq) ?? step.status,
+      status: this.toolAsks.isAskedAt(run, step)
+        ? "suspended"
+        : (run.shownStatusOf(step.seq) ?? step.status),
       target,
       earlierSessionIds: step.earlier.flatMap(({ sessionId }) =>
         sessionId === null || sessionId === step.sessionId ? [] : [sessionId],
@@ -122,6 +127,25 @@ export class FlowRunRowService {
             },
           ];
     });
+  }
+
+  public refresherOf(
+    run: FlowRunAggregate,
+    { seq, key }: { seq: number; key: string },
+  ): OutputRefresher | null {
+    const play = run.stepAt(seq);
+    const step = run.path().snapshotStep(seq);
+    if (play === null || step === null) {
+      return null;
+    }
+    const shown =
+      this.outputsOf(step, play).find((output) => output.key === key) ?? null;
+    const refresh =
+      step.outputs?.find((output) => output.key === key)?.refresh ?? null;
+    if (shown === null || refresh === null) {
+      return null;
+    }
+    return { taskId: run.taskId, script: refresh, value: shown.value };
   }
 
   private failureOf(run: FlowRunAggregate, step: StepRunEntity): string | null {

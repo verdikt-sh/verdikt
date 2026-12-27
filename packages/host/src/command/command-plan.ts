@@ -83,6 +83,7 @@ export interface CallAboutOptions {
   readonly byHand?: boolean;
   readonly asOf?: string;
   readonly judged?: unknown;
+  readonly reviewed?: unknown;
   readonly question?: string;
   readonly reviewedWith?: string;
 }

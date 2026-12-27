@@ -63,6 +63,7 @@ export interface FoundRead extends Found {
   locals: ReadonlyMap<string, CheckedOutLocalFlow>;
   deleted: ReadonlySet<string>;
   byRepo: FlowsRead["byRepo"];
+  localTools: FlowsRead["localTools"];
 }
 
 const AT_BASE: StartRefAsk = { startRef: null, taskId: null };
@@ -74,7 +75,7 @@ export interface LocalFlowAt {
   draft: boolean;
 }
 
-interface CatalogRead extends PlaceRead {
+export interface CatalogRead extends PlaceRead {
   read: FlowsRead;
 }
 
@@ -123,7 +124,7 @@ export class FlowCatalogService implements IEventHandler<
   }
 
   public async groups(): Promise<FlowGroupResponseDto[]> {
-    const reads = await this.readAll();
+    const reads = await this.reads();
     const groups = await Promise.all(
       reads.map(async ({ place, read }) => ({
         ...(await this.placesService.groupWithoutFlowsOf(place)),
@@ -144,7 +145,7 @@ export class FlowCatalogService implements IEventHandler<
   }
 
   public async every(): Promise<Flow[]> {
-    return (await this.readAll()).flatMap(({ read }) => read.flows);
+    return (await this.reads()).flatMap(({ read }) => read.flows);
   }
 
   public launchable(input: LaunchableInput): Promise<LaunchableFlows> {
@@ -205,6 +206,7 @@ export class FlowCatalogService implements IEventHandler<
         file: shown.file,
         skills: await this.reader.skillsOf({ ...place, flow: shown }),
         servers: await this.reader.serversOf({ ...place, flow: shown }),
+        tools: this.reader.toolsOf({ ...found, ...place, flow: shown }),
       }),
       deletable: deletable.has(flow.ref.name),
       notReadyIn,
@@ -290,9 +292,13 @@ export class FlowCatalogService implements IEventHandler<
     if (repoPath === null) {
       return [];
     }
-    const { flows, locals, skillFolders } = await this.read(place);
+    const { flows, locals, skillFolders, localTools } = await this.read(place);
+    const tools = [...place.tools, ...localTools];
     const paths = [...flows, ...[...locals.values()].map(({ flow }) => flow)]
-      .flatMap(({ definition }) => this.copies.scriptsRunBy(definition, level))
+      .flatMap(({ definition }) => [
+        ...this.copies.scriptsRunBy(definition, level),
+        ...this.copies.toolFilesRunBy(definition, tools),
+      ])
       .map((path) => join(repoPath, path));
     return [
       ...[...Map.groupBy(paths, dirname)].map(([folder, scripts]) => ({
@@ -339,7 +345,7 @@ export class FlowCatalogService implements IEventHandler<
         ]);
   }
 
-  private async readAll(): Promise<CatalogRead[]> {
+  public async reads(): Promise<CatalogRead[]> {
     return this.readEach(await this.placesService.all());
   }
 

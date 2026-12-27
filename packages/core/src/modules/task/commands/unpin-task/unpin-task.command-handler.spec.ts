@@ -59,6 +59,8 @@ describe("UnpinTaskCommandHandler", () => {
       for (const id of IDS) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
+            askToolsOf: [],
             startRef: null,
             inputs: null,
             from: "base",

@@ -4,10 +4,34 @@ import type {
   GetArchivedTaskResponseDto,
 } from "@repo/core/modules/archive/queries/get-archived-task/get-archived-task.response.dto";
 import { ArchivedConversationService } from "@repo/core/modules/archive/services/archived-conversation/archived-conversation.service";
-import { FlowService } from "@repo/core/modules/flow/flow.service";
+import {
+  type FlowConversationView,
+  FlowService,
+  type ToolConversationView,
+} from "@repo/core/modules/flow/flow.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+
+function flowConversationOf(
+  conversation: FlowConversationView | null,
+): GetArchivedTaskResponseDto["flowConversation"] {
+  if (conversation === null) {
+    return null;
+  }
+  const { sessionId, flowId, flowName, request } = conversation;
+  return { sessionId, flowId, flowName, request };
+}
+
+function toolConversationOf(
+  conversation: ToolConversationView | null,
+): GetArchivedTaskResponseDto["toolConversation"] {
+  if (conversation === null) {
+    return null;
+  }
+  const { sessionId, repoId, toolName, request } = conversation;
+  return { sessionId, repoId, toolName, request };
+}
 
 @Injectable()
 export class ArchivedTaskService {
@@ -26,12 +50,14 @@ export class ArchivedTaskService {
     if (!task?.archivedAt) {
       return null;
     }
-    const [files, sessions, conversation, inOrganisation] = await Promise.all([
-      this.filesOf(taskId),
-      this.conversations.recordsOf(taskId),
-      this.flows.conversationOf(taskId),
-      this.sync.isAttached(task.orgId),
-    ]);
+    const [files, sessions, { flow, tool }, inOrganisation] = await Promise.all(
+      [
+        this.filesOf(taskId),
+        this.conversations.recordsOf(taskId),
+        this.flows.conversationOf(taskId),
+        this.sync.isAttached(task.orgId),
+      ],
+    );
     return {
       id: task.taskId,
       title: task.title,
@@ -41,15 +67,8 @@ export class ArchivedTaskService {
       files,
       archivedAt: task.archivedAt,
       sessions,
-      flowConversation:
-        conversation === null
-          ? null
-          : {
-              sessionId: conversation.sessionId,
-              flowId: conversation.flowId,
-              flowName: conversation.flowName,
-              request: conversation.request,
-            },
+      flowConversation: flowConversationOf(flow),
+      toolConversation: toolConversationOf(tool),
     };
   }
 

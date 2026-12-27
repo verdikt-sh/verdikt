@@ -199,6 +199,7 @@ function openView(task: Task) {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [task],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

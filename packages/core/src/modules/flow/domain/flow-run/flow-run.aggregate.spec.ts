@@ -19,6 +19,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     steps: transitions.map((transition, index) => ({
       kind: "skill",
       mcp: [],
+      tools: [],
       agent: null,
       notify: null,
       confirm: false,
@@ -38,6 +39,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 

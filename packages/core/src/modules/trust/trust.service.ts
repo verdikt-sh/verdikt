@@ -14,6 +14,10 @@ import {
 import { TrustedScriptAggregate } from "@repo/core/modules/trust/domain/trusted-script/trusted-script.aggregate";
 import { trustedNameOf } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
 import { TrustedWorkspaceVO } from "@repo/core/modules/trust/domain/trusted-workspace/trusted-workspace.vo";
+import {
+  type TrustedFingerprint,
+  TrustedFingerprintService,
+} from "@repo/core/modules/trust/services/trusted-fingerprint/trusted-fingerprint.service";
 
 export type { TrustedWorkspaceVO as TrustedWorkspace };
 export { LAUNCH_SCRIPT_PATH } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
@@ -30,6 +34,11 @@ export interface TrustInput {
   script: string;
   content: string;
   secrets?: readonly string[];
+}
+
+export interface TrustAllInput {
+  root: string;
+  scripts: readonly Omit<TrustInput, "root">[];
 }
 
 export interface ApproveTrustInput extends TrustInput {
@@ -65,6 +74,13 @@ export type TrustAnswer =
   | { trusted: TrustedWorkspaceVO; question: null }
   | { trusted: null; question: TrustQuestion };
 
+export type TrustState = "trusted" | "new" | "changed";
+
+export interface TrustStatesInput {
+  root: string;
+  scripts: readonly TrustedFingerprint[];
+}
+
 const KEPT_VERSIONS = 20;
 
 @Injectable()
@@ -75,6 +91,7 @@ export class TrustService {
     private readonly fingerprints: FingerprintDomainService,
     private readonly texts: ApprovedTextDomainService,
     private readonly diffs: ScriptDiffDomainService,
+    private readonly approved: TrustedFingerprintService,
     private readonly clock: ClockService,
   ) {}
 
@@ -93,40 +110,58 @@ export class TrustService {
     return this.fingerprints.of(this.texts.of({ content, secrets }));
   }
 
-  public async check({
+  public async check({ root, ...asked }: TrustInput): Promise<TrustAnswer> {
+    return this.answerFor(await this.versions.findByRoot(root), {
+      root,
+      ...asked,
+    });
+  }
+
+  public async checkAll({
     root,
-    content,
-    secrets = [],
-    ...asked
-  }: TrustInput): Promise<TrustAnswer> {
-    const script = trustedNameOf(asked.script);
-    const text = this.texts.of({ content, secrets });
-    const fingerprint = this.fingerprints.of(text);
+    scripts,
+  }: TrustAllInput): Promise<TrustAnswer[]> {
+    if (scripts.length === 0) {
+      return [];
+    }
     const known = await this.versions.findByRoot(root);
-    const same = known
-      .filter((version) => trustedNameOf(version.script) === script)
+    return scripts.map((asked) => this.answerFor(known, { root, ...asked }));
+  }
+
+  public async latestOf({
+    root,
+    script,
+  }: Omit<TrustInput, "content">): Promise<string | null> {
+    const name = trustedNameOf(script);
+    const [latest] = (await this.versions.findByRoot(root))
+      .filter((version) => trustedNameOf(version.script) === name)
       .toSorted(
         (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
       );
-    if (same.some((version) => version.fingerprint === fingerprint)) {
-      return {
-        trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
-        question: null,
-      };
-    }
-    const [latest] = same;
-    return {
-      trusted: null,
-      question: {
-        kind: this.kindOf({ known: known.length, same: same.length }),
-        fingerprint,
-        content: text,
-        diff:
-          latest === undefined
-            ? null
-            : this.diffs.between(latest.content, text),
-      },
-    };
+    return latest?.content ?? null;
+  }
+
+  public async statesOf({
+    root,
+    scripts,
+  }: TrustStatesInput): Promise<Map<string, TrustState>> {
+    const known = Map.groupBy(await this.approved.ofRoot(root), ({ script }) =>
+      trustedNameOf(script),
+    );
+    return new Map(
+      scripts.map(({ script, fingerprint }) => {
+        const versions = known.get(trustedNameOf(script)) ?? [];
+        if (versions.length === 0) {
+          return [script, "new"];
+        }
+        return [
+          script,
+          versions.some((version) => version.fingerprint === fingerprint)
+            ? "trusted"
+            : "changed",
+        ];
+      }),
+    );
   }
 
   public async frozenVerdict({
@@ -163,20 +198,40 @@ export class TrustService {
     }
     const at = this.clock.now();
     await this.versions.approve(
-      TrustedScriptAggregate.approve({
-        id: uuidV7(at),
-        root,
-        script,
-        content: text,
-        fingerprint,
-        at,
-      }),
+      [
+        TrustedScriptAggregate.approve({
+          id: uuidV7(at),
+          root,
+          script,
+          content: text,
+          fingerprint,
+          at,
+        }),
+      ],
       KEPT_VERSIONS,
     );
     return {
       trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
       question: null,
     };
+  }
+
+  public async approveAll(shown: readonly ApproveTrustInput[]): Promise<void> {
+    const at = this.clock.now();
+    const versions = shown
+      .filter(
+        ({ content, fingerprint }) =>
+          this.fingerprints.of(content) === fingerprint,
+      )
+      .map(({ script, ...version }) =>
+        TrustedScriptAggregate.approve({
+          id: uuidV7(at),
+          ...version,
+          script: trustedNameOf(script),
+          at,
+        }),
+      );
+    await this.versions.approve(versions, KEPT_VERSIONS);
   }
 
   public async trusted(): Promise<TrustedRoot[]> {
@@ -197,6 +252,39 @@ export class TrustService {
       .map(({ script }) => script)
       .filter((script) => concerns(trustedNameOf(script)));
     await this.versions.deleteScripts(root, [...new Set(scripts)]);
+  }
+
+  private answerFor(
+    known: readonly TrustedScriptAggregate[],
+    { root, content, secrets = [], ...asked }: TrustInput,
+  ): TrustAnswer {
+    const script = trustedNameOf(asked.script);
+    const text = this.texts.of({ content, secrets });
+    const fingerprint = this.fingerprints.of(text);
+    const same = known
+      .filter((version) => trustedNameOf(version.script) === script)
+      .toSorted(
+        (left, right) => right.updatedAt.getTime() - left.updatedAt.getTime(),
+      );
+    if (same.some((version) => version.fingerprint === fingerprint)) {
+      return {
+        trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
+        question: null,
+      };
+    }
+    const [latest] = same;
+    return {
+      trusted: null,
+      question: {
+        kind: this.kindOf({ known: known.length, same: same.length }),
+        fingerprint,
+        content: text,
+        diff:
+          latest === undefined
+            ? null
+            : this.diffs.between(latest.content, text),
+      },
+    };
   }
 
   private kindOf({

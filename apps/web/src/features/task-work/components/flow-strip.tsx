@@ -96,7 +96,6 @@ export function FlowStrip({
   if (run === null) {
     return null;
   }
-  const current = run.steps[run.stepIndex];
   return (
     <>
       <section
@@ -110,17 +109,7 @@ export function FlowStrip({
         <span className="-mr-1 flex h-lh min-w-8 shrink-9999 flex-wrap items-baseline gap-x-2 overflow-hidden">
           <SubStepHeading run={run} phase={phase} />
         </span>
-        <ShownWithRoom className="flex-1 basis-0">
-          {run.source !== null && (
-            <span className="font-mono text-note-muted">
-              {sourceNameOf(run.source)}
-            </span>
-          )}
-          {current?.kind === "skill" && current.version !== null && (
-            <SkillVersion version={current.version} />
-          )}
-        </ShownWithRoom>
-        {current?.kind === "script" ? <LogBadge /> : null}
+        <CurrentStepNotes run={run} />
         <RoundsMenu
           taskId={taskId}
           runId={run.runId}
@@ -168,6 +157,27 @@ export function FlowStrip({
         attempt={attempt}
         sessionId={target.kind === "session" ? target.sessionId : null}
       />
+    </>
+  );
+}
+
+function CurrentStepNotes({ run }: { run: FlowRun }) {
+  const current = run.steps[run.stepIndex];
+  return (
+    <>
+      <ShownWithRoom className="flex-1 basis-0">
+        {run.source !== null && (
+          <span className="font-mono text-note-muted">
+            {sourceNameOf(run.source)}
+          </span>
+        )}
+        {current?.kind === "skill" && current.version !== null && (
+          <SkillVersion version={current.version} />
+        )}
+      </ShownWithRoom>
+      {current?.kind === "script" || current?.kind === "tool" ? (
+        <LogBadge />
+      ) : null}
     </>
   );
 }

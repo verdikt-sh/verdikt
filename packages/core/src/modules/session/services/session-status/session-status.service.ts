@@ -68,6 +68,7 @@ export class SessionStatusService {
   private readonly awaitsPerson = new Set<string>();
   private readonly heard = new Map<string, HeardRequest[]>();
   private requests = 0;
+  private readonly toolQuestions = new Map<string, ReadonlySet<string>>();
   private changes = 0;
   private wake = Promise.withResolvers<void>();
   private viewedId: string | null = null;
@@ -126,9 +127,32 @@ export class SessionStatusService {
     );
   }
 
+  public isAskedByTool(sessionId: string, questionId: string): boolean {
+    return this.toolQuestions.get(sessionId)?.has(questionId) === true;
+  }
+
+  public async toolAsks(
+    sessionId: string,
+    { questionId, isOpen }: { questionId: string; isOpen: boolean },
+  ): Promise<void> {
+    const others = [...(this.toolQuestions.get(sessionId) ?? [])].filter(
+      (id) => id !== questionId,
+    );
+    const open = new Set(isOpen ? [...others, questionId] : others);
+    if (open.size === 0) {
+      this.toolQuestions.delete(sessionId);
+    } else {
+      this.toolQuestions.set(sessionId, open);
+    }
+    this.changed(
+      sessionId,
+      this.lives.get(sessionId) ?? (await this.writer.found(sessionId)),
+    );
+  }
+
   public async awaitsAnswer(queued: QueuedSession): Promise<boolean> {
     return (
-      this.awaitsPerson.has(queued.sessionId) ||
+      this.isAwaited(queued.sessionId) ||
       (await this.current(queued)) === "needs-input"
     );
   }
@@ -305,12 +329,18 @@ export class SessionStatusService {
     return { pending, id: this.requests, request: ask?.request ?? "" };
   }
 
+  private isAwaited(sessionId: string): boolean {
+    return (
+      this.awaitsPerson.has(sessionId) || this.toolQuestions.has(sessionId)
+    );
+  }
+
   private shownOf(
     sessionId: string,
     { status, markedUnread }: MarkedStatus,
   ): MarkedStatus {
     return {
-      status: this.awaitsPerson.has(sessionId) ? "needs-input" : status,
+      status: this.isAwaited(sessionId) ? "needs-input" : status,
       markedUnread,
     };
   }
@@ -346,14 +376,10 @@ export class SessionStatusService {
     return next.status;
   }
 
-  private changed(
-    sessionId: string,
-    { status, markedUnread }: MarkedStatus,
-  ): void {
+  private changed(sessionId: string, live: MarkedStatus): void {
     this.changes += 1;
     this.latest.set(sessionId, {
-      status,
-      markedUnread,
+      ...this.markedStatusOf(sessionId, live),
       change: this.changes,
     });
     const woken = this.wake;

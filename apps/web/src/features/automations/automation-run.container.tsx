@@ -78,6 +78,8 @@ function RunState({
         about={{
           hold,
           questions: found.questions,
+          tools: found.tools,
+          flowTrusts: found.flowTrusts,
           flow:
             detail === null ? "the flow" : flowTokenOf(detail.automation.flow),
           secretInputs: detail?.secretInputs.map(({ name }) => name) ?? [],

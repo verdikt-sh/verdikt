@@ -1,4 +1,5 @@
 import {
+  toFlowRunToolStep,
   toFlowRunWorkflowStep,
   toGetWorkflowPhasesQuery,
   toWorkflowPhases,
@@ -26,6 +27,25 @@ it("gives a workflow step its workflow, its args and the prompt it sends", () =>
     status: "running",
     round: 0,
   });
+});
+
+it("gives a tool step its tool and its values, by name or as arguments", () => {
+  const step = {
+    kind: "tool" as const,
+    id: "find",
+    tool: "clients/find",
+    with: { client: "Ada" },
+    arguments: null,
+    confirm: true,
+    transition: "goes-on" as const,
+    outputs: {},
+    status: "running" as const,
+    round: 0,
+  };
+  const raw = { ...step, with: null, arguments: ["--limit", "10"] };
+
+  expect(toFlowRunToolStep(step)).toEqual(step);
+  expect(toFlowRunToolStep(raw)).toEqual(raw);
 });
 
 it("names the workflow a step run plays, and none for another step", () => {

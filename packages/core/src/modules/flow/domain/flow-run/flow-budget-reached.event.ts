@@ -6,7 +6,7 @@ export class FlowBudgetReachedEvent {
       seq: number;
       flow: string;
       label: string;
-      kind: "skill" | "script";
+      kind: "skill" | "script" | "tool";
     },
   ) {}
 }

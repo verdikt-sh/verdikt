@@ -88,7 +88,7 @@ describe("the commands of flows", () => {
     });
     await expect(bed.run(["flow", "trust", "checked"])).resolves.toMatchObject({
       exit: 0,
-      out: 'No script of "checked" waits to be trusted.',
+      out: 'No script or tool of "checked" waits to be trusted.',
     });
     await bed.run(["script", "revoke", "platform"]);
     await expect(
@@ -275,7 +275,7 @@ describe("the commands of flows", () => {
     });
     await expect(bed.run(["flow", "trust", "asking"])).resolves.toMatchObject({
       exit: 0,
-      out: 'No script of "asking" waits to be trusted.',
+      out: 'No script or tool of "asking" waits to be trusted.',
     });
   });
 

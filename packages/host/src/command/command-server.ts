@@ -57,6 +57,7 @@ import {
 } from "@repo/host/command/command-words";
 import { CommandWorker } from "@repo/host/command/command-worker";
 import { shortIdOf } from "@repo/host/command/object-names";
+import { answeredByTools, toolWordsOf } from "@repo/host/command/tool-command";
 import type { HostRouter, HostServices } from "@repo/host/rpc/host.router";
 
 export interface CommandServerTimings {
@@ -233,6 +234,10 @@ export class CommandServer {
       });
       return found ? COMMAND_EXIT.done : COMMAND_EXIT.mistyped;
     }
+    const toolWords = door.tool === null ? null : toolWordsOf(request.argv);
+    if (toolWords !== null) {
+      return answeredByTools(toolWords, { door, seat, voice });
+    }
     const line = this.reader.read(request.argv, request.stdin);
     const { entry, shared } = line;
     refuseGuess(line, door.actor);
@@ -330,7 +335,10 @@ export class CommandServer {
     if (verdict.kind === "person-only") {
       throw new CommandRefusal({
         code: "COMMAND.PERSON_NEEDED",
-        message: "This is the user's to answer, not yours.",
+        message:
+          verdict.path === "tool.run"
+            ? "Only the user trusts a tool or picks where it comes from. Run it by its name alone: verdikt tool run <tool>"
+            : "This is the user's to answer, not yours.",
         exit: COMMAND_EXIT.personNeeded,
       });
     }

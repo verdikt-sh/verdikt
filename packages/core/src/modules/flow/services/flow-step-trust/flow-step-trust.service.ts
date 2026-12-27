@@ -40,6 +40,8 @@ export class FlowStepTrustService {
       questions: await this.startCheck.questionsOf(scripts),
       secrets: [],
       signIns: [],
+      tools: null,
+      flowTrusts: [],
     };
   }
 

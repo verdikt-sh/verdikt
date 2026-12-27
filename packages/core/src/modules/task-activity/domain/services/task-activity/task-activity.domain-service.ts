@@ -21,10 +21,10 @@ function isUnread({ status, markedUnread }: ActivitySession): boolean {
 
 @Injectable()
 export class TaskActivityDomainService {
-  public of({ runs, sessions }: ActivitySource): TaskActivity {
+  public of({ runs, sessions, stepAsks }: ActivitySource): TaskActivity {
     const last = runs.at(-1) ?? null;
     return {
-      flow: last === null ? null : this.flowOf(last),
+      flow: last === null ? null : this.flowOf(last, stepAsks),
       sessions: sessions.length,
       working: sessions.filter(({ status }) => status === "working").length,
       needsInput: sessions.filter(({ status }) => status === "needs-input")
@@ -50,16 +50,17 @@ export class TaskActivityDomainService {
     };
   }
 
-  private flowOf(run: ActivityRun): ActivityFlow {
+  private flowOf(run: ActivityRun, stepAsks: boolean): ActivityFlow {
     const current = run.steps.find(({ seq }) => seq === run.currentSeq) ?? null;
     const { status, failedStop, paused } = this.stateOf(
       run,
       current?.sub ?? null,
     );
+    const asks = stepAsks && status === "running";
     return {
       name: run.flowName,
       personal: run.personal,
-      status: failedStop ? "failed" : status,
+      status: failedStop ? "failed" : asks ? "suspended" : status,
       step: current?.stepId ?? null,
       round: current?.round ?? 0,
       index: run.status === "success" ? run.stepCount : run.stepIndex,

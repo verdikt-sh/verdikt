@@ -53,6 +53,8 @@ const SESSION = {
   prompt: "Review the plan",
   inputs: null,
   from: "base",
+  withoutTools: [] as string[],
+  askToolsOf: [] as string[],
   model: "opus",
   effort: "high",
   permissionMode: "own",
@@ -91,6 +93,7 @@ beforeEach(() => {
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [MINE],
     flowConversations: [],
+    toolConversations: [],
   });
 });
 

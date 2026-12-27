@@ -27,16 +27,10 @@ import { RenameTaskCommand } from "@repo/core/modules/task/commands/rename-task/
 import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
 import { UnpinTaskCommand } from "@repo/core/modules/task/commands/unpin-task/unpin-task.command";
-import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
-import type {
-  ArchivedFlowConversation as CoreArchivedFlowConversation,
-  ArchivedSession as CoreArchivedSession,
-  ArchivedTask as CoreArchivedTask,
-  ListArchivedResponseDto,
-} from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type {
   FlowConversationResponseDto,
+  ToolConversationResponseDto,
   ListTasksResponseDto,
   ListTasksTaskDto,
 } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
@@ -47,9 +41,6 @@ import {
 import type {
   ArchiveOutcome,
   ArchiveTaskInput,
-  ArchivedList,
-  ArchivedSession,
-  ArchivedTask,
   CreatedTask,
   CreateTaskInput,
   MoveTaskInput,
@@ -74,8 +65,8 @@ import type {
   WorktreePresence,
 } from "@repo/sdk";
 import type {
-  ArchivedFlowConversation,
   FlowConversation,
+  ToolConversation,
   FlowConversationTask,
 } from "@repo/sdk/task";
 
@@ -179,6 +170,25 @@ export function toTaskList(list: ListTasksResponseDto): TaskList {
     flowConversations: list.flowConversations.map((conversation) =>
       toFlowConversation(conversation),
     ),
+    toolConversations: list.toolConversations.map((conversation) =>
+      toToolConversation(conversation),
+    ),
+  };
+}
+
+function toToolConversation(
+  conversation: ToolConversationResponseDto,
+): ToolConversation {
+  return {
+    task: toTask(conversation.task),
+    sessionId: conversation.sessionId,
+    repoId: conversation.repoId,
+    toolName: conversation.toolName,
+    level: conversation.level,
+    path: conversation.path,
+    request: conversation.request,
+    purpose: conversation.purpose,
+    startedAt: conversation.startedAt.toISOString(),
   };
 }
 
@@ -199,57 +209,6 @@ function toFlowConversation(
   };
 }
 
-export function toListArchivedQuery(): ListArchivedQuery {
-  return new ListArchivedQuery();
-}
-
-function toArchivedTask(task: CoreArchivedTask): ArchivedTask {
-  return {
-    id: task.id,
-    title: task.title,
-    flowName: task.flowName,
-    repoName: task.repoName,
-    sessionCount: task.sessionCount,
-    documentCount: task.documentCount,
-    onCheckout: task.onCheckout,
-    archivedAt: task.archivedAt.toISOString(),
-  };
-}
-
-function toArchivedSession(session: CoreArchivedSession): ArchivedSession {
-  return {
-    id: session.id,
-    title: session.title,
-    taskId: session.taskId,
-    taskTitle: session.taskTitle,
-    repoName: session.repoName,
-    archivedAt: session.archivedAt.toISOString(),
-  };
-}
-
-function toArchivedFlowConversation(
-  conversation: CoreArchivedFlowConversation,
-): ArchivedFlowConversation {
-  return {
-    id: conversation.id,
-    flowId: conversation.flowId,
-    flowName: conversation.flowName,
-    request: conversation.request,
-    place: conversation.place,
-    archivedAt: conversation.archivedAt.toISOString(),
-  };
-}
-
-export function toArchived(list: ListArchivedResponseDto): ArchivedList {
-  return {
-    tasks: list.tasks.map((task) => toArchivedTask(task)),
-    flowConversations: list.flowConversations.map((conversation) =>
-      toArchivedFlowConversation(conversation),
-    ),
-    sessions: list.sessions.map((session) => toArchivedSession(session)),
-  };
-}
-
 export function toMoveTaskCommand(input: MoveTaskInput): MoveTaskCommand {
   return new MoveTaskCommand({
     taskId: input.taskId,
@@ -266,6 +225,8 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     from: input.from,
     repoId: input.repoId,
     startRef: input.startRef,
+    withoutTools: input.withoutTools,
+    askToolsOf: input.askToolsOf,
     session: {
       id: input.session.id,
       model: input.session.model,
@@ -487,3 +448,10 @@ export {
   toMoveTaskToPersonalCommand,
   toMoveToPersonalFacts,
 } from "@repo/host/rpc/mappers/task-move.mapper";
+
+export {
+  toArchived,
+  toListArchivedQuery,
+} from "@repo/host/rpc/mappers/task-archived.mapper";
+
+export { toWriteToolCommand } from "@repo/host/rpc/mappers/tool-conversation.mapper";

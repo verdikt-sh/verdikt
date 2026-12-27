@@ -88,6 +88,7 @@ function list(
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 
@@ -294,6 +295,7 @@ it("puts back only its session and its task's state when the host refuses, and k
             ),
           })),
           flowConversations: [],
+          toolConversations: [],
         },
   );
   await act(async () => {
@@ -452,6 +454,8 @@ describe("useCreateSession", () => {
     prompt: "\n  Add a test for the expiry\nthen more",
     inputs: null,
     from: "base" as const,
+    withoutTools: [],
+    askToolsOf: [],
     model: "opus",
     effort: "high" as const,
     permissionMode: "own" as const,

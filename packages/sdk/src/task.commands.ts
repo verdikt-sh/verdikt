@@ -14,6 +14,15 @@ export const SESSION_CHOICE_OPTIONS = {
   fast: { help: "Turn fast mode on" },
 } as const;
 
+export const START_TOOL_OPTIONS = {
+  "without-tools": {
+    help: "Leave out the tools you have not trusted yet",
+  },
+  "ask-for-tools": {
+    help: "Have the flow ask for its tools instead of trusting them",
+  },
+} as const;
+
 export const taskCommands = {
   list: {
     command: "task list",
@@ -73,6 +82,7 @@ export const taskCommands = {
       },
       branch: { value: "branch", help: "The branch it starts from" },
       local: { help: "Play the local copy of the flow" },
+      ...START_TOOL_OPTIONS,
       organization: {
         value: "organization",
         help: "The organization that sees it, that of your task by default; personal for none",
@@ -255,4 +265,38 @@ export const taskCommands = {
     done: "Started a conversation about",
     example: "verdikt flow write release 'Build, test and publish'",
   },
+  writeTool: [
+    {
+      command: "tool write <name> <request>",
+      help: "Ask an agent to write a new tool, in a task of its own",
+      also: ["create a tool", "generate a tool"],
+      options: {
+        repo: { value: "repo", help: "The repo of a project tool" },
+        personal: { help: "Write a personal tool instead of a project one" },
+        ...SESSION_CHOICE_OPTIONS,
+      },
+      fixed: { purpose: "new" },
+      effect: "act",
+      asksWhen: ["leaves-sandbox", "wider-rights"],
+      question: "start an agent that writes the tool",
+      done: "Started a conversation about",
+      example: "verdikt tool write videos/resize 'Resize a video to a width'",
+    },
+    {
+      command: "tool change <tool> <request>",
+      help: "Ask an agent to change a tool, in a task of its own",
+      also: ["edit a tool"],
+      options: {
+        repo: { value: "repo", help: "The repo the tool is of" },
+        personal: { help: "Your personal tool of that name" },
+        ...SESSION_CHOICE_OPTIONS,
+      },
+      fixed: { purpose: "change" },
+      effect: "act",
+      asksWhen: ["leaves-sandbox", "wider-rights"],
+      question: "start an agent that changes the tool",
+      done: "Started a conversation about",
+      example: "verdikt tool change videos/resize 'Keep the sound'",
+    },
+  ],
 } as const satisfies CommandsOf<typeof taskContract>;

@@ -15,9 +15,9 @@ import {
   useRestore,
 } from "~/hooks/use-restore";
 import {
-  type RestoredConversation,
-  useRestoreFlowConversation,
-} from "~/hooks/use-restore-flow-conversation";
+  type RestoredArchivedConversation,
+  useRestoreArchivedConversation,
+} from "~/hooks/use-restore-archived-conversation";
 import { archivedTaskLink } from "~/lib/archived-link";
 import { keptArchivedSearch } from "~/lib/archived-place";
 import { cn } from "~/lib/cn";
@@ -26,7 +26,7 @@ type Named = { id: string; title: string };
 
 export type ArchivedItem =
   | { kind: "task" | "checkout"; task: Named }
-  | { kind: "conversation"; conversation: RestoredConversation }
+  | { kind: "conversation"; conversation: RestoredArchivedConversation }
   | { kind: "session"; task: Named; session: Named };
 
 type ArchivedHeaderProps = {
@@ -97,7 +97,7 @@ function targetOf(
 
 function ItemRestore({ item }: { item: ArchivedItem }) {
   const restore = useRestore();
-  const restoreConversation = useRestoreFlowConversation();
+  const restoreConversation = useRestoreArchivedConversation();
   const blockReason = useAgentLaunchBlock();
   const underWay = [...useTasksBeingRestored(), ...useSessionsBeingRestored()];
   const kind: RestoredKind = item.kind;

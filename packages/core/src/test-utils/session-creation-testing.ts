@@ -1,9 +1,9 @@
 import type { INestApplicationContext } from "@nestjs/common";
-import { SessionCreationService } from "@repo/core/modules/session/services/session-creation/session-creation.service";
+import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 
 export function sessionCreationOf(
   app: Pick<INestApplicationContext, "get">,
 ): Pick<SessionService, "create"> {
-  return app.get(SessionCreationService);
+  return app.get(SessionOpeningService);
 }

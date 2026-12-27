@@ -72,16 +72,16 @@ export const scriptCommands = {
   },
   trusted: {
     command: "script trusted",
-    help: "List the scripts and MCP servers you trusted, by repo",
+    help: "List the scripts, tools and MCP servers you trusted, by repo",
     effect: "read",
     example: "verdikt script trusted",
   },
   revoke: {
     command: "script revoke [repo]",
-    help: "Stop trusting every script and MCP server of a repo",
+    help: "Stop trusting every script, tool and MCP server of a repo",
     also: ["untrust"],
     options: {
-      personal: { help: "Your personal MCP servers instead of a repo" },
+      personal: { help: "Your personal tools and servers instead of a repo" },
     },
     effect: "act",
     question: "stop trusting the scripts of the repo",

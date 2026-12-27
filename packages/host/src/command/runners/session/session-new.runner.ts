@@ -73,7 +73,8 @@ export class SessionNewRunner implements CommandRunner<"session new"> {
     });
     const inputs = Object.keys(given).length === 0 ? null : given;
     const repo = await new RepoHere(at).ofTask(task.id);
-    const grants = await new LaunchCheck(at).grants({
+    const { grants, answers: tools } = await new LaunchCheck(at).start({
+      options,
       command: "session new",
       input: {
         repoId: repo?.id ?? null,
@@ -94,7 +95,15 @@ export class SessionNewRunner implements CommandRunner<"session new"> {
       started: () => ids,
       calls: [
         planned("session.create", {
-          input: { id, taskId: task.id, prompt, inputs, from, ...choices },
+          input: {
+            id,
+            taskId: task.id,
+            prompt,
+            inputs,
+            from,
+            ...choices,
+            ...tools,
+          },
           about: {
             title: prompt,
             detail: startDetail(prompt, `Task: ${task.title}`),

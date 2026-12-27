@@ -8,6 +8,8 @@ import {
   type AnswerAcceptance,
   type ChannelArrivals,
   type OutputVerdict,
+  type ToolArrival,
+  type ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 
 const FAKE_URL = "http://127.0.0.1:1";
@@ -98,6 +100,22 @@ export class FakeHookReceiverAdapter implements HookReceiverPort {
       return null;
     }
     return this.handlers.onFlowCheck(arrival);
+  }
+
+  public async askTool(
+    token: string,
+    arrival: ToolArrival,
+  ): Promise<ToolReply | null> {
+    if (this.handlers === null) {
+      return null;
+    }
+    const channel = this.channels.get(token) ?? null;
+    if (channel !== null) {
+      return (await channel.onTool?.(arrival)) ?? null;
+    }
+    return this.numbers.has(token)
+      ? this.handlers.onTool(token, arrival)
+      : null;
   }
 
   public deliverOutput({ token, text }: FakeOutputArrival): FakeOutputAnswer {

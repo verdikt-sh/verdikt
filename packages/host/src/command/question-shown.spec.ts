@@ -39,7 +39,14 @@ describe("questionShown", () => {
         ],
         details: ["Scripts: test.sh"],
       }),
-    ).toEqual({ kind: "scripts", questions: [QUESTION], test: false });
+    ).toEqual({
+      kind: "scripts",
+      questions: [QUESTION],
+      tools: [],
+      covered: [],
+      flowTrusts: [],
+      test: false,
+    });
   });
 
   it("says a script is trusted for a step test", () => {

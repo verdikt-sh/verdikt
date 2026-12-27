@@ -27,6 +27,42 @@ export interface FlowConversationStart {
   sessionId: string;
 }
 
+export interface ToolConversationStart {
+  tool: {
+    repoId: string | null;
+    name: string;
+    level: NewFlowLevel;
+    purpose: FlowConversationPurpose;
+    shown: string;
+  };
+  request: string;
+  taskId: string;
+  sessionId: string;
+}
+
+export interface ToolConversationView {
+  taskId: string;
+  sessionId: string;
+  repoId: string | null;
+  toolName: string;
+  level: NewFlowLevel;
+  path: string;
+  request: string;
+  purpose: FlowConversationPurpose;
+  startedAt: Date;
+}
+
+export interface ConversationsView {
+  taskIds: ReadonlySet<string>;
+  flows: FlowConversationView[];
+  tools: ToolConversationView[];
+}
+
+export interface ConversationOfTask {
+  flow: FlowConversationView | null;
+  tool: ToolConversationView | null;
+}
+
 export interface FlowConversationView {
   taskId: string;
   sessionId: string;
@@ -55,6 +91,22 @@ function viewOf(conversation: FlowConversationAggregate): FlowConversationView {
   };
 }
 
+function toolViewOf(
+  conversation: FlowConversationAggregate,
+): ToolConversationView {
+  return {
+    taskId: conversation.taskId,
+    sessionId: conversation.sessionId,
+    repoId: conversation.repoId,
+    toolName: conversation.flowName,
+    level: conversation.level,
+    path: conversation.path,
+    request: conversation.request,
+    purpose: conversation.purpose,
+    startedAt: conversation.createdAt,
+  };
+}
+
 @Injectable()
 export class FlowConversationsService {
   public constructor(
@@ -74,6 +126,8 @@ export class FlowConversationsService {
     const at = this.clock.now();
     await this.records.save(
       FlowConversationAggregate.of({
+        kind: "flow",
+        repoId: null,
         taskId,
         sessionId,
         flowId: target.id,
@@ -92,6 +146,31 @@ export class FlowConversationsService {
     }
   }
 
+  public async toolStarted({
+    tool,
+    request,
+    taskId,
+    sessionId,
+  }: ToolConversationStart): Promise<void> {
+    await this.records.save(
+      FlowConversationAggregate.of({
+        kind: "tool",
+        repoId: tool.repoId,
+        taskId,
+        sessionId,
+        flowId: tool.name,
+        flowName: tool.name,
+        level: tool.level,
+        path: tool.shown,
+        request,
+        purpose: tool.purpose,
+        before: null,
+        writtenAt: null,
+        at: this.clock.now(),
+      }),
+    );
+  }
+
   public async folderReady({ dir }: Pick<FlowTarget, "dir">): Promise<void> {
     if (!(await this.disk.makeFolder(dir))) {
       throw new FlowFolderNotMadeException(
@@ -105,13 +184,42 @@ export class FlowConversationsService {
     return dirname(join(this.disk.home(), FLOWS_FOLDER));
   }
 
-  public async all(): Promise<FlowConversationView[]> {
-    return (await this.records.findAll()).map(viewOf);
+  public async everyKind(): Promise<ConversationsView> {
+    const conversations = await this.records.findAll();
+    const { flow = [], tool = [] } = Object.groupBy(
+      conversations,
+      ({ kind }) => kind,
+    );
+    return {
+      taskIds: new Set(conversations.map(({ taskId }) => taskId)),
+      flows: flow.map(viewOf),
+      tools: tool.map(toolViewOf),
+    };
   }
 
-  public async of(taskId: string): Promise<FlowConversationView | null> {
+  public async all(): Promise<FlowConversationView[]> {
+    return (await this.everyKind()).flows;
+  }
+
+  public async of(taskId: string): Promise<ConversationOfTask> {
     const conversation = await this.records.getById(taskId);
-    return conversation === null ? null : viewOf(conversation);
+    return {
+      flow: conversation?.kind === "flow" ? viewOf(conversation) : null,
+      tool: conversation?.kind === "tool" ? toolViewOf(conversation) : null,
+    };
+  }
+
+  public async levelOf(taskId: string): Promise<NewFlowLevel | null> {
+    return (await this.records.getById(taskId))?.level ?? null;
+  }
+
+  public async toolOf(
+    taskId: string,
+  ): Promise<Pick<ToolConversationStart["tool"], "repoId" | "name"> | null> {
+    const conversation = await this.records.getById(taskId);
+    return conversation?.kind === "tool"
+      ? { repoId: conversation.repoId, name: conversation.flowName }
+      : null;
   }
 
   public async fileSeen(taskId: string): Promise<void> {

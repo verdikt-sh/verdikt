@@ -1,3 +1,4 @@
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import type { SecretFilePort } from "@repo/core/modules/flow-secret/adapters/secret-file/secret-file.port";
@@ -46,7 +47,11 @@ describe("FlowRunInputsService", () => {
     const { module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
       env: { VERDIKT_HOST_ADAPTERS: "fake" },
-      imports: [CoreShellEnvironmentModule, CoreFlowSecretModule],
+      imports: [
+        CqrsModule.forRoot(),
+        CoreShellEnvironmentModule,
+        CoreFlowSecretModule,
+      ],
       overrides: [{ provide: SECRET_STORE_PORT, useValue: store }],
     });
     vi.spyOn(module.get(CoreConfigService), "getHostPlatform").mockReturnValue(

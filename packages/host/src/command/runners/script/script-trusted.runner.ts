@@ -12,12 +12,21 @@ export class ScriptTrustedRunner implements CommandRunner<"script trusted"> {
     at,
   }: RunnerInput<"script trusted">): Promise<CommandPlan> {
     const trusted = await at.host.script.trusted();
-    const { personalMcpServers: personal } = trusted;
+    const personal = [
+      ["flows", trusted.personalFlows],
+      ["tools", trusted.personalTools],
+      ["MCP servers", trusted.personalMcpServers],
+    ] as const;
+    const mine = personal.flatMap(([kind, names]) =>
+      names.length === 0
+        ? []
+        : [`Personal ${kind}: ${names.map(oneLine).join(", ")}.`],
+    );
     return show(
       trusted,
       [
         table(trusted.repos, {
-          none: "You trust the scripts and the MCP servers of no repo.",
+          none: "You trust the scripts, the tools and the MCP servers of no repo.",
           columns: [
             { head: "id", cell: ({ repoId }) => shortIdOf(repoId) },
             { head: "repo", cell: ({ name }) => name },
@@ -30,15 +39,23 @@ export class ScriptTrustedRunner implements CommandRunner<"script trusted"> {
               cell: ({ flowScripts }) => flowScripts.join(", "),
             },
             {
+              head: "flows",
+              cell: ({ flows }) => flows.join(", "),
+            },
+            { head: "tools", cell: ({ tools }) => tools.join(", ") },
+            {
               head: "mcp servers",
               cell: ({ mcpServers }) => mcpServers.join(", "),
             },
           ],
         }),
-        ...(personal.length === 0
+        ...(mine.length === 0
           ? []
           : [
-              `Personal MCP servers: ${personal.map(oneLine).join(", ")}. To stop trusting them: verdikt script revoke --personal`,
+              [
+                ...mine,
+                "To stop trusting them: verdikt script revoke --personal",
+              ].join("\n"),
             ]),
       ].join("\n\n"),
     );

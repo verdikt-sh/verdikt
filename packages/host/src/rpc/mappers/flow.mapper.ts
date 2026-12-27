@@ -388,6 +388,8 @@ export function toTrustFlowScriptsCommand(
       taskId: input.taskId,
     },
     questions: input.questions,
+    tools: input.tools,
+    flowTrusts: input.flowTrusts,
   });
 }
 

@@ -3,8 +3,10 @@ import { shellWord } from "@repo/host/command/command-text";
 import { startRefOf } from "@repo/host/command/repo-here";
 import {
   reviewScripts,
-  scriptsAsked,
+  trustIn,
+  trustReviewed,
   untrusted,
+  waitsForTrust,
 } from "@repo/host/command/script-review";
 import {
   AS_PREFERRED,
@@ -86,17 +88,17 @@ export class AutomationLaunch {
     start: AutomationStart,
   ): Promise<CheckedStart["grants"]> {
     const { check, grants } = await this.check(start);
-    if (check !== null && check.questions.length > 0) {
-      reviewScripts(this.at, scriptsAsked(check.questions));
-      throw untrusted(
-        check.questions,
-        [
+    const asked = check === null ? null : trustIn(check);
+    if (asked !== null && waitsForTrust(asked)) {
+      reviewScripts(this.at, trustReviewed(asked));
+      throw untrusted(asked, {
+        help: [
           `verdikt flow trust ${shellWord(start.flowName)}`,
           ...(start.repo === null
             ? []
             : [`--repo ${shellWord(start.repo.name)}`]),
         ].join(" "),
-      );
+      });
     }
     return grants;
   }

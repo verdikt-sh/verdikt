@@ -11,8 +11,8 @@ const WORK = [
   "Write every document meant for a human (research, plans, reviews,",
   "diagrams) as a .md or .html file at the top level of the folder of",
   ".verdikt/tasks/ that holds task.md: Verdikt lists those files alone,",
-  "and people read and comment on them there. Git ignores .verdikt/, so",
-  "search tools skip it: list it with ls.",
+  "and people read and comment on them there. Git ignores .verdikt/tasks/,",
+  "so search tools skip it: list it with ls.",
   "Never put a secret, a token or a password in these documents.",
   "",
   "Keep working in this worktree. Other tasks run in their own.",
@@ -30,6 +30,15 @@ const WORK = [
   "the first name of its author when it has several. A passage that",
   "changed since is flagged.",
   "",
+];
+
+const OLDER_COMMAND = [
+  'The shell command "$VERDIKT_COMMAND" talks to Verdikt. Run',
+  '"$VERDIKT_COMMAND" help to see what it can do for you.',
+  "",
+];
+
+const FRICTION = [
   "When a tool, a doc or a convention of this repository slows you down,",
   "report it in one sentence with this shell command, then go on:",
 ];
@@ -70,6 +79,8 @@ export const AGENT_INSTRUCTION: string = [
   PLACE,
   "",
   ...WORK,
+  ...OLDER_COMMAND,
+  ...FRICTION,
   '"$VERDIKT_COMMAND" friction "<what slowed you down>"',
   ...AFTER_FRICTION,
 ].join("\n");
@@ -79,6 +90,7 @@ export const COMMANDING_AGENT_INSTRUCTION: string = [
   ...COMMAND,
   "",
   ...WORK,
+  ...FRICTION,
   'verdikt friction "<what slowed you down>"',
   ...AFTER_FRICTION,
 ].join("\n");

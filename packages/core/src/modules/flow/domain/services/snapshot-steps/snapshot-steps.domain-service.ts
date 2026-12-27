@@ -12,15 +12,18 @@ import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
+import type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export interface SnapshotStepsInput {
   choices: FlowChoices;
   scripts: ReadonlyMap<string, FrozenScript>;
   servers: ReadonlyMap<string, McpServer>;
+  tools: readonly OfferedTool[];
   subFlows: ReadonlyMap<string, FrozenFlow>;
 }
 
@@ -34,6 +37,7 @@ export class SnapshotStepsDomainService {
     private readonly subFlows: SubFlowDomainService,
     private readonly frozen: FrozenStepDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
+    private readonly toolSteps: ToolStepDomainService,
   ) {}
 
   public stepsOf(
@@ -42,6 +46,7 @@ export class SnapshotStepsDomainService {
       choices,
       scripts,
       servers,
+      tools,
       subFlows,
       level,
     }: SnapshotStepsInput & { level: FlowLevel },
@@ -71,6 +76,14 @@ export class SnapshotStepsDomainService {
           choices,
           scripts,
           level,
+          variantStep,
+        });
+      }
+      if (step.kind === "tool") {
+        return this.toolSteps.snapshotOf(step, {
+          id,
+          tools,
+          scripts,
           variantStep,
         });
       }
@@ -119,6 +132,7 @@ export class SnapshotStepsDomainService {
         return {
           kind: "skill",
           mcp: step.mcp.map((name) => this.frozen.serverOf(name, servers)),
+          tools: this.toolSteps.namedBy(step.tools, tools),
           id,
           skill: step.skill,
           args: step.args,

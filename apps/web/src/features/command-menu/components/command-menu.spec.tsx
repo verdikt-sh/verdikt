@@ -105,6 +105,7 @@ vi.mock("~/lib/host", async () => {
       pickUp: () => new Promise(() => undefined),
       putDown: () => new Promise(() => undefined),
     },
+    tool: { groups: () => new Promise(() => undefined) },
     flow: {
       list: () => new Promise(() => undefined),
       taskRuns: () => host.taskRuns(),
@@ -269,6 +270,7 @@ async function mountMenu({
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks,
       flowConversations: [],
+      toolConversations: [],
     });
   }
   queryClient.setQueryData(openInQuery().queryKey, OPEN_IN);
@@ -443,7 +445,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived, Settings, Flows and Automations under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Settings, Flows, Tools and Automations under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -455,6 +457,7 @@ it("offers Archived, Settings, Flows and Automations under Go to before anything
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
     "New task",
   ]);
@@ -559,6 +562,7 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
   ]);
 });
@@ -573,6 +577,7 @@ it("leaves Recent out before any visit", async () => {
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
     "New task",
   ]);
@@ -739,7 +744,11 @@ it("searches only the tasks of the space shown", async () => {
 });
 
 it("reads the task list once when the cache is empty, and searches it", async () => {
-  host.list.mockResolvedValue({ tasks: TASKS, flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: TASKS,
+    flowConversations: [],
+    toolConversations: [],
+  });
   const { field } = await renderMenu({ tasks: null });
 
   type(field, "middleware");

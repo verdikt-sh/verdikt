@@ -126,7 +126,12 @@ describe("FlowStartCheckService, through FlowService", () => {
 
   it("asks again when a trusted script would receive a secret, and names it", async () => {
     const secrets = bed.module.get(FlowSecretService);
-    await secrets.set({ flows: null, name: "NPM_TOKEN", value: TOKEN });
+    await secrets.set({
+      flows: null,
+      tools: [],
+      name: "NPM_TOKEN",
+      value: TOKEN,
+    });
     const write = (named: string) => {
       bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
         {
@@ -199,6 +204,8 @@ describe("FlowStartCheckService, through FlowService", () => {
         secrets: [],
         signIns: [],
         permissionMode: null,
+        tools: null,
+        flowTrusts: [],
       });
     },
   );
@@ -225,6 +232,8 @@ describe("FlowStartCheckService, through FlowService", () => {
       secrets: [],
       signIns: [],
       permissionMode: "accept-edits",
+      tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -355,6 +364,8 @@ steps:
       secrets: [],
       signIns: [],
       permissionMode: "accept-edits",
+      tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -405,6 +416,8 @@ steps:
       secrets: [],
       signIns: [],
       permissionMode: "accept-edits",
+      tools: null,
+      flowTrusts: [],
     });
   });
 
@@ -551,6 +564,8 @@ steps:
       secrets: [],
       signIns: [],
       permissionMode: "accept-edits",
+      tools: null,
+      flowTrusts: [],
     });
     await expect(prepared("/asking NW-482")).resolves.toMatchObject({
       refused: null,
@@ -742,6 +757,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       });
 
       const { secrets } = await prepared("/secreted");
@@ -758,6 +774,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["deploy"],
+        tools: [],
       });
 
       const { secrets } = await prepared("/secreted");
@@ -773,6 +790,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       });
 
       const refused = await createFlowTask(bed, {
@@ -797,6 +815,7 @@ steps:
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: ["secreted"],
+        tools: [],
       });
 
       const created = await createFlowTask(bed, {
@@ -852,7 +871,7 @@ steps:
         taskId: TASK_ID,
         prompt: "/checked",
       },
-      launch,
+      { launch, withoutTools: [], askToolsOf: [] },
     );
   }
 

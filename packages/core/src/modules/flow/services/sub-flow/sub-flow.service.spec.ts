@@ -632,11 +632,15 @@ steps:
         .execute(new GetRunAgainQuery({ runId: childId, from: "base" })),
     ).rejects.toThrow(FlowChildRunOverException);
     await expect(
-      bed.module
-        .get(CommandBus)
-        .execute(
-          new RunFlowAgainCommand({ runId: childId, from: "base", ab: null }),
-        ),
+      bed.module.get(CommandBus).execute(
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
+          runId: childId,
+          from: "base",
+          ab: null,
+        }),
+      ),
     ).rejects.toThrow("a child run runs again through its parent's flow: step");
   });
 
@@ -1458,6 +1462,8 @@ steps:
       });
       await bed.module.get(CommandBus).execute(
         new RunFlowAgainCommand({
+          withoutTools: [],
+          askToolsOf: [],
           runId: parentId,
           from: "base",
           ab: {

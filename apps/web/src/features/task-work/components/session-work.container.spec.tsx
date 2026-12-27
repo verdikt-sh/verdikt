@@ -341,7 +341,11 @@ it("marks in the header a session whose Claude Code has its hooks off, and says 
     hooksOff: true,
   });
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const banner = await screen.findByRole("banner");
   const mark = await within(banner).findByText("No status");
@@ -354,7 +358,11 @@ it("marks in the header a session whose Claude Code has its hooks off, and says 
 });
 
 it("says nothing about the status while the hooks are on", async () => {
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await screen.findByRole("heading", { level: 1, name: "Write the tests" });
   await act(() => Promise.resolve());
 
@@ -370,6 +378,7 @@ it("keeps quiet about hooks for a session that is off", async () => {
   openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
   await screen.findByRole("heading", { level: 1, name: "Write the tests" });
   await act(() => Promise.resolve());
@@ -382,7 +391,11 @@ function resumeButton(): Promise<HTMLElement> {
 }
 
 it("heads the route with the task, which opens the task view, then the session and its glyph", async () => {
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const banner = await screen.findByRole("banner");
   expect(
@@ -397,7 +410,11 @@ it("heads the route with the task, which opens the task view, then the session a
 });
 
 it("heads the session with no On or Off of its task and no branch, unlike the task view", async () => {
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const banner = await screen.findByRole("banner");
   await within(banner).findByRole("heading", { name: "Write the tests" });
@@ -408,7 +425,11 @@ it("heads the session with no On or Off of its task and no branch, unlike the ta
 
 it("puts Open in among the header's actions, and opens the session's task in the chosen item", async () => {
   host.openTask.mockResolvedValue({ shown: "~/Verdikt/fix-the-login" });
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   const button = await screen.findByRole("button", { name: /Open in/u });
   fireEvent.pointerDown(button, { button: 0, ctrlKey: false });
@@ -423,7 +444,11 @@ it("puts Open in among the header's actions, and opens the session's task in the
 });
 
 it("shows the session's terminal once launch passed", async () => {
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(await screen.findByText("The session terminal")).toBeInTheDocument();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -442,6 +467,7 @@ it("says the worktree is being created, and shows no terminal", async () => {
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(await screen.findByText("Creating the worktree…")).toBeInTheDocument();
@@ -451,7 +477,11 @@ it("says the worktree is being created, and shows no terminal", async () => {
 it("offers the flow's Next step while the task's worktree is there", async () => {
   host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
   host.worktreePresence.mockResolvedValue(PRESENT);
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByRole("button", { name: "Next step: /implement" }),
@@ -493,6 +523,7 @@ it("heads the open phase of a workflow step with its place, and lists its agents
   const { router } = openSessionRoute({
     tasks: [task()],
     flowConversations: [],
+    toolConversations: [],
   });
 
   act(() => {
@@ -516,7 +547,11 @@ it("heads the open phase of a workflow step with its place, and lists its agents
 it("shows no phase and asks for none when no phase is open", async () => {
   host.flowRun.mockResolvedValue(DEEP_AT_ITS_WORKFLOW);
   host.workflowPhases.mockResolvedValue(PHASES);
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByRole("region", { name: "Flow" }),
@@ -530,7 +565,11 @@ it("shows no phase and asks for none when no phase is open", async () => {
 it("offers no Next step while the task's worktree is missing, and offers it again once it is back and the window comes to the front", async () => {
   host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
   host.worktreePresence.mockResolvedValue(MISSING);
-  const queryClient = openSession({ tasks: [task()], flowConversations: [] });
+  const queryClient = openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByRole("alert", { name: "Missing worktree" }),
@@ -554,7 +593,11 @@ it("hides the flow's Next step once the worktree leaves the disk while the sessi
   vi.useFakeTimers({ shouldAdvanceTime: true });
   host.flowRun.mockResolvedValue(SHIP_AT_FIRST_STEP);
   host.worktreePresence.mockResolvedValue(PRESENT);
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByRole("button", { name: "Next step: /implement" }),
@@ -577,7 +620,7 @@ it("hides the flow's Next step once the worktree leaves the disk while the sessi
 
 it("says a session it does not know is not found", async () => {
   openSession(
-    { tasks: [task()], flowConversations: [] },
+    { tasks: [task()], flowConversations: [], toolConversations: [] },
     "0190a4c0-0000-7000-9000-0000000000ff",
   );
 
@@ -599,6 +642,7 @@ it("bars a session that is off, says its conversation is kept, and resumes it", 
   const queryClient = openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(
@@ -632,6 +676,7 @@ it("bars a task that is off, turns it on and resumes its session, then reads its
   const queryClient = openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData(
     scriptRunQuery(TASK_ID, "launch").queryKey,
@@ -643,7 +688,11 @@ it("bars a task that is off, turns it on and resumes its session, then reads its
       "This task is off. Its worktree and branch are kept.",
     ),
   ).toBeInTheDocument();
-  host.list.mockResolvedValue({ tasks: [task()], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
   fireEvent.click(await resumeButton());
 
   await vi.waitFor(() => {
@@ -662,13 +711,18 @@ it("bars a task that is off, turns it on and resumes its session, then reads its
 });
 
 it("keeps the same terminal mounted while its session turns off and on again", async () => {
-  const queryClient = openSession({ tasks: [task()], flowConversations: [] });
+  const queryClient = openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await screen.findByText("The session terminal");
 
   act(() => {
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [task({ sessions: [session("off")] })],
       flowConversations: [],
+      toolConversations: [],
     });
   });
   expect(
@@ -678,6 +732,7 @@ it("keeps the same terminal mounted while its session turns off and on again", a
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [task()],
       flowConversations: [],
+      toolConversations: [],
     });
   });
   await vi.waitFor(() => {
@@ -698,6 +753,7 @@ it("bars a session the host refused to resume with the cause, Retry and Start ne
   openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   fireEvent.click(await resumeButton());
@@ -728,6 +784,7 @@ it("bars a task that is off with the cause when the host refused to turn it on a
   openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   fireEvent.click(await resumeButton());
@@ -743,6 +800,7 @@ it("greys Resume out when Claude Code is missing, and resumes nothing", async ()
   openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const button = await resumeButton();
@@ -760,6 +818,7 @@ it("puts Conversation not found in place of the terminal and its bar when the ho
       task({ sessions: [{ ...session("off"), conversationMissing: true }] }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const notice = await screen.findByRole("alert", {
@@ -783,6 +842,7 @@ it("puts Conversation not found in place of the task's off bar too when the task
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(
@@ -808,6 +868,7 @@ it("asks to resume from Retry on Conversation not found, and keeps the notice wh
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
   const notice = await screen.findByRole("alert", {
     name: "Conversation not found",
@@ -837,6 +898,7 @@ it("says to connect when only the organisation's server has the conversation, an
   openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
   fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
   const notice = await screen.findByRole("alert");
@@ -857,6 +919,7 @@ it("keeps the terminal of a session whose conversation went missing once it is o
       task({ sessions: [{ ...session("on"), conversationMissing: true }] }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(await screen.findByText("The session terminal")).toBeInTheDocument();
@@ -868,6 +931,7 @@ it("wakes the session that is off when its wake was asked before its screen open
   openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   await vi.waitFor(() => {
@@ -880,6 +944,7 @@ it("wakes the session that is off when its wake is asked on its screen, and only
   openSession({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
   await resumeButton();
   expect(host.turnSession).not.toHaveBeenCalled();
@@ -902,6 +967,7 @@ it("wakes no session whose screen is only looked at", async () => {
   openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   await resumeButton();
@@ -920,7 +986,11 @@ function endedTask(memberTaskState: "archived" | "gone"): Task {
 
 it("says who archived a picked-up task under its old session, offers no Resume and no new conversation, and wakes nothing", async () => {
   askWake(SESSION_ID);
-  openSession({ tasks: [endedTask("archived")], flowConversations: [] });
+  openSession({
+    tasks: [endedTask("archived")],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByText(
@@ -950,6 +1020,7 @@ it("says who removed a picked-up task under its old session, even when its conve
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(
@@ -973,6 +1044,7 @@ async function resumeThenShowOther(sent: Promise<unknown>) {
   const { router } = openSessionRoute({
     tasks: [task({ sessions })],
     flowConversations: [],
+    toolConversations: [],
   });
   fireEvent.click(await resumeButton());
   await vi.waitFor(() => {
@@ -1042,7 +1114,11 @@ it("still says why a session was not resumed when another was resumed before the
 });
 
 it("forgets a wake asked for a session that is on, so it stays off when it goes off a moment later", async () => {
-  const queryClient = openSession({ tasks: [task()], flowConversations: [] });
+  const queryClient = openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await screen.findByText("The session terminal");
 
   act(() => {
@@ -1052,6 +1128,7 @@ it("forgets a wake asked for a session that is on, so it stays off when it goes 
     queryClient.setQueryData(taskListQuery().queryKey, {
       tasks: [task({ sessions: [session("off")] })],
       flowConversations: [],
+      toolConversations: [],
     });
   });
   await resumeButton();
@@ -1080,7 +1157,11 @@ it.each([
   },
 ])("wakes no session that $title", async ({ asked, installation }) => {
   host.find.mockResolvedValue({ installation });
-  openSession({ tasks: [task({ sessions: [asked] })], flowConversations: [] });
+  openSession({
+    tasks: [task({ sessions: [asked] })],
+    flowConversations: [],
+    toolConversations: [],
+  });
   await screen.findByRole("heading", { level: 1, name: "Write the tests" });
   await vi.waitFor(() => {
     expect(host.find).toHaveBeenCalled();
@@ -1100,8 +1181,13 @@ it("keeps the last screen and says Waking, with no button, while launch runs for
   openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
-  host.list.mockResolvedValue({ tasks: [task()], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await resumeButton());
 
@@ -1126,8 +1212,13 @@ it("shows a launch that takes more than ten minutes, with its stop, even for a s
   openSession({
     tasks: [task({ state: "off", sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   });
-  host.list.mockResolvedValue({ tasks: [task()], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   fireEvent.click(await resumeButton());
 
@@ -1139,7 +1230,11 @@ it("shows a launch that takes more than ten minutes, with its stop, even for a s
 
 it("shows launch running, not Waking, for a session nobody woke", async () => {
   host.get.mockResolvedValue(scriptRun("running"));
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(
     await screen.findByText(
@@ -1152,7 +1247,11 @@ it("shows launch running, not Waking, for a session nobody woke", async () => {
 
 it("says launch failed in place of the session, runs it again on Retry and offers a new conversation", async () => {
   host.get.mockResolvedValue(scriptRun("failed"));
-  openSession({ tasks: [task()], flowConversations: [] });
+  openSession({
+    tasks: [task()],
+    flowConversations: [],
+    toolConversations: [],
+  });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "launch failed, so the agent has not started.",
@@ -1175,6 +1274,7 @@ it("says the claude of a session that is off failed, resumes it on Retry and off
   openSession({
     tasks: [task({ sessions: [{ ...session("off"), status: "failed" }] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1198,6 +1298,7 @@ it("lets the sentence of the off bar and of the failed bar take a second line wh
   const { unmount } = openSessionRoute({
     tasks: [task({ sessions: [session("off")] })],
     flowConversations: [],
+    toolConversations: [],
   }).view;
 
   await screen.findByText("This session is off. Its conversation is kept.");
@@ -1216,6 +1317,7 @@ it("lets the sentence of the off bar and of the failed bar take a second line wh
   openSession({
     tasks: [task({ sessions: [{ ...session("off"), status: "failed" }] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(await screen.findByRole("alert")).toHaveAttribute("data-fit", "wrap");
@@ -1226,6 +1328,7 @@ it("greys Retry and Start new conversation out when Claude Code is missing", asy
   openSession({
     tasks: [task({ sessions: [{ ...session("off"), status: "failed" }] })],
     flowConversations: [],
+    toolConversations: [],
   });
 
   const retry = await screen.findByRole("button", { name: "Retry" });
@@ -1249,6 +1352,7 @@ it("keeps the bar of a task that is off for its session that failed", async () =
       }),
     ],
     flowConversations: [],
+    toolConversations: [],
   });
 
   expect(
@@ -1269,7 +1373,11 @@ it.each(["waiting", "declined", "running", "failed", "passed"] as const)(
       return null;
     }
     render(<Asker />);
-    openSession({ tasks: [task()], flowConversations: [] });
+    openSession({
+      tasks: [task()],
+      flowConversations: [],
+      toolConversations: [],
+    });
     act(() => {
       store?.replace([
         {

@@ -167,7 +167,7 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   localChanges: null,
   steps: [
@@ -184,6 +184,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
     {
       id: "build",
@@ -198,6 +202,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
   ],
 };
@@ -227,7 +235,9 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   Element.prototype.scrollIntoView = vi.fn();
@@ -323,6 +333,7 @@ function openNewTask({
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (
@@ -747,7 +758,9 @@ it("starts nothing once the form was left with Esc while the launch was being ch
       refused: null,
       missing: [],
       secrets: [],
+      tools: null,
       signIns: [],
+      flowTrusts: [],
       questions: [],
     });
     await prepared.promise;
@@ -1073,6 +1086,37 @@ it("says the arguments of a skill in the list of the steps, and nothing of what 
 
   expect(steps).toHaveTextContent("Plan ‹what you type›");
   expect(steps).not.toHaveTextContent("anything.");
+});
+
+it("says which tool a step runs, what it is given, that it asks first, and which tools an agent can use", async () => {
+  openNewTask({
+    detail: {
+      ...TEXT_SHIP,
+      steps: [
+        {
+          ...PLAN,
+          kind: "tool",
+          id: "publish",
+          skill: "reports/publish",
+          with: { client: "nova" },
+          confirm: true,
+        },
+        { ...BUILD, tools: ["stats/*", "videos/details"] },
+      ],
+    },
+  });
+  const publish = await screen.findByRole("button", { name: /publish/u });
+  expect(publish).toHaveTextContent(/Asks first\s*Tool/u);
+
+  fireEvent.click(publish);
+  const steps = screen.getByRole("list", { name: "Steps" });
+  expect(steps).toHaveTextContent("Runsreports/publish");
+  expect(steps).toHaveTextContent("Withclient: nova");
+
+  const build = within(steps).getAllByRole("button").at(-1);
+  expect(build).toBeDefined();
+  if (build !== undefined) fireEvent.click(build);
+  expect(steps).toHaveTextContent("Toolsstats/*, videos/details");
 });
 
 it("sends a flow that asks for text to its form on ⌘↵ in the list", async () => {
@@ -1450,7 +1494,9 @@ it("starts one task when Launch is clicked twice", async () => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
 
@@ -1486,7 +1532,9 @@ it("gives the focus back to the field once the start question is closed", async 
     refused: null,
     missing: ["jq"],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   await openShip();
@@ -1522,7 +1570,9 @@ it("launches again once the start question was canceled, and never behind it", a
     refused: null,
     missing: ["jq"],
     secrets: [],
+    tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   await openShip();

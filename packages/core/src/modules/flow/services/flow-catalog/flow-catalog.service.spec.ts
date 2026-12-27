@@ -1,5 +1,5 @@
+import { ABSENT_FOLDER_RETRY_MS } from "@repo/core/modules/file-watcher/file-watcher.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
-import { ABSENT_FOLDER_RETRY_MS } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   bootFlows,

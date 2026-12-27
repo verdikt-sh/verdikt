@@ -141,6 +141,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
             this.sessionOfToken.get(token) ?? null,
             name,
           ),
+        onTool: (token, arrival) =>
+          this.answers.toolOf(this.sessionOfToken.get(token) ?? null, arrival),
       });
     } catch (error) {
       this.logger.warn("the hook receiver could not listen", { err: error });

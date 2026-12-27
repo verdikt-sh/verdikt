@@ -1,5 +1,6 @@
 import { laidOut } from "@repo/host/command/command-layout";
 import { printable } from "@repo/host/command/command-text";
+import { COMMAND_TREE } from "@repo/host/command/command-tree";
 
 export const COMMAND_NAME = "verdikt";
 
@@ -17,6 +18,7 @@ export interface CommandVoice {
 }
 
 const LINES_AT_MOST = 12;
+const COMMAND_WORDS = 2;
 const HINT = /(^|: |, then |such as )verdikt(?= [a-z<])/gmu;
 const NEVER_RAW =
   /[\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu;
@@ -36,14 +38,17 @@ export function commandFirst(argv: readonly string[]): readonly string[] {
       early.push(...words.splice(at, 1));
     }
   }
-  const end = words.indexOf("--");
+  const end = COMMAND_TREE.passesWords(words)
+    ? COMMAND_WORDS
+    : words.indexOf("--");
   words.splice(end === -1 ? words.length : end, 0, ...early);
   return words;
 }
 
 export function asksJson(argv: readonly string[]): boolean {
-  const end = argv.indexOf("--");
-  return (end === -1 ? argv : argv.slice(0, end)).includes("--json");
+  const own = COMMAND_TREE.ownWords(argv);
+  const end = own.indexOf("--");
+  return (end === -1 ? own : own.slice(0, end)).includes("--json");
 }
 
 export function jsonText(data: unknown): string {

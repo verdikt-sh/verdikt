@@ -250,7 +250,8 @@ function isElsewhere(hits: readonly WordHit[]): boolean {
 export class CommandHelp {
   public constructor(private readonly tree: CommandTree) {}
 
-  public wordsAsked(argv: readonly string[]): readonly string[] | null {
+  public wordsAsked(given: readonly string[]): readonly string[] | null {
+    const argv = this.tree.ownWords(given);
     const end = argv.indexOf("--");
     const said = end === -1 ? argv : argv.slice(0, end);
     if (said[0] === "help") {

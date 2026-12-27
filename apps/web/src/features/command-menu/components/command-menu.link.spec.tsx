@@ -84,6 +84,7 @@ vi.mock("~/lib/host", async () => {
     openIn: { list: never, openTask: never },
     claudeCode: { find: never },
     repo: { list: never },
+    tool: { groups: () => new Promise(() => undefined) },
     flow: {
       list: never,
       taskRuns: never,
@@ -134,7 +135,11 @@ beforeEach(() => {
     call.mockReset();
   }
   host.get.mockResolvedValue(CONNECTED);
-  host.list.mockResolvedValue({ tasks: [TASK], flowConversations: [] });
+  host.list.mockResolvedValue({
+    tasks: [TASK],
+    flowConversations: [],
+    toolConversations: [],
+  });
   host.checkPaths.mockResolvedValue({
     paths: [{ path: "plan.md", kind: "markdown" }],
   });
@@ -181,6 +186,7 @@ async function renderMenu(server: unknown) {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [TASK],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData(serverQuery().queryKey, server as never);
   queryClient.setQueryData(

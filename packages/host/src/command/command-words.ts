@@ -227,6 +227,10 @@ export class CommandLineReader {
       }
       if (!word.startsWith("--")) {
         words.push(word === "-" ? PIPED : word);
+        if (entry.card.passes === true) {
+          words.push(...rest.slice(at + 1));
+          break;
+        }
         continue;
       }
       const { name, value, usesNext } = this.optionIn(entry, {

@@ -158,7 +158,7 @@ const SHIP: FlowDetail = {
   source: null,
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   notReadyIn: [],
   localChanges: null,
@@ -176,6 +176,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
     {
       id: "build",
@@ -190,6 +194,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
   ],
 };
@@ -199,7 +207,9 @@ const ASKS_NOTHING = {
   refused: null,
   missing: [],
   secrets: [],
+  tools: null,
   signIns: [],
+  flowTrusts: [],
   questions: [],
 };
 const ASKS_LAUNCH = {
@@ -267,6 +277,7 @@ function openNewTask({
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   const rootRoute = createRootRoute({
     component: () => (

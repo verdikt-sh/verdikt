@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import {
   type AccountOfStart,
   AgentAccountService,
@@ -15,6 +16,7 @@ import {
   type SessionStart,
   type SessionStartInput,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
+import { SessionProgramEndedEvent } from "@repo/core/modules/session/domain/session/session-program-ended.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionConversationNotFoundException,
@@ -67,6 +69,7 @@ export class SessionProgramService {
     private readonly agents: SessionAgentService,
     private readonly environments: SessionEnvironmentService,
     private readonly lastReplies: SessionLastReplyService,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -134,6 +137,9 @@ export class SessionProgramService {
     sessionId: string,
     exit: SessionExit | null,
   ): Promise<void> {
+    if (!this.quits) {
+      this.events.publish(new SessionProgramEndedEvent(sessionId));
+    }
     const ending = await this.writer.run(sessionId, async (queued) => {
       if (this.quits) {
         return null;
@@ -198,6 +204,10 @@ export class SessionProgramService {
       const archived = session.archive(at);
       return session.turn("off", at) || archived;
     });
+  }
+
+  public isLeaving(sessionId: string): boolean {
+    return this.endedByTurn.has(sessionId);
   }
 
   public isLive(sessionId: string): boolean {

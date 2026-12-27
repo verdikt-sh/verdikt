@@ -50,6 +50,7 @@ const REVIEW: SnapshotStep = {
   confirm: false,
   notify: null,
   mcp: [],
+  tools: [],
   agent: null,
 };
 
@@ -86,6 +87,7 @@ function noteOf(
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
       ...flow,
     },
   });

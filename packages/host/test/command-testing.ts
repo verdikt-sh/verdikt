@@ -17,12 +17,14 @@ import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { CreateTaskCommand } from "@repo/core/modules/task/commands/create-task/create-task.command";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
   type FakeTaskCreation,
   fakeTaskCreationOf,
 } from "@repo/core/test-utils/task-creation-testing";
 import { type Actor, AT_THE_TERMINAL } from "@repo/host/command/actor";
 import type { AppRequests } from "@repo/host/command/app-calls";
+import type { CommandDoor } from "@repo/host/command/command-door";
 import type { CommandExit } from "@repo/host/command/command-exit";
 import {
   COMMAND_PROTOCOL,
@@ -54,6 +56,7 @@ export interface CommandRunOptions {
   readonly width?: number | null;
   readonly name?: string;
   readonly signal?: AbortSignal;
+  readonly tool?: CommandDoor["tool"];
 }
 
 export interface CommandRan {
@@ -109,6 +112,7 @@ export function hostServicesOf(app: INestApplicationContext): HostServices {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
@@ -185,6 +189,7 @@ export async function bootCommands({
         {
           actor: given.actor ?? AT_THE_TERMINAL,
           signal: given.signal ?? new AbortController().signal,
+          tool: given.tool ?? null,
           send: (frame) => {
             frames.push(frame);
           },
@@ -222,6 +227,8 @@ export async function bootCommands({
           from: "base",
           repoId: repo?.id ?? "",
           startRef: null,
+          withoutTools: [],
+          askToolsOf: [],
           session: {
             id: sessionId,
             model: "opus",

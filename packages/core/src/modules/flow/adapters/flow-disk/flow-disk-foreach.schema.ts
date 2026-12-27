@@ -108,7 +108,7 @@ const OWN_PARALLEL_PROBLEM =
 const OWN_SESSION_PROBLEM =
   "workspace: own starts each item in a new worktree, so its session: is new";
 
-export function noWorkspaceProblem(kind: "flow" | "workflow"): string {
+export function noWorkspaceProblem(kind: "flow" | "workflow" | "tool"): string {
   return `a ${kind}: step plays its items one after the other in the task's worktree, so it takes no workspace:`;
 }
 

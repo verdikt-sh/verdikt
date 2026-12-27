@@ -59,9 +59,15 @@ const EARLIER = "Earlier session";
 
 export function keptOfRun(
   sessions: ReadonlyMap<string, ConversationPlace>,
-  scripts: readonly StepScriptRunRow[],
+  {
+    scripts,
+    toolSteps,
+  }: { scripts: readonly StepScriptRunRow[]; toolSteps: readonly number[] },
 ): KeptOfRun {
-  return { sessions, logs: new Set(scripts.map(({ seq }) => seq)) };
+  return {
+    sessions,
+    logs: new Set([...scripts.map(({ seq }) => seq), ...toolSteps]),
+  };
 }
 
 function placeOf(target: StepTarget, kept: KeptOfRun): ConversationPlace {
@@ -88,6 +94,10 @@ export function spentMs(played: readonly Played[]): number | null {
     reached = Math.max(reached, to);
   }
   return total;
+}
+
+function keepsLog({ kind }: StepWithRuns): boolean {
+  return kind === "script" || kind === "tool";
 }
 
 function kindOf(step: StepWithRuns, line: StepLine): ArchivedStepKind {
@@ -183,7 +193,7 @@ function unlistedSessionRows(
 }
 
 function runRowsOf({ step, line, kept }: StepShown): ArchivedStepRow[] {
-  const reads = { kept, writesLog: step.kind === "script" };
+  const reads = { kept, writesLog: keepsLog(step) };
   const none = { number: null, kind: null, agent: null } as const;
   const runs = line.listsRuns
     ? line.stepRuns.map((stepRun): ArchivedStepRow => ({
@@ -240,7 +250,7 @@ export function archivedStepRows({
       spentMs: kind === "approval" ? null : spentMs(step.stepRuns),
       ...opensOf(
         { target: opened, attempt: null },
-        { kept, writesLog: step.kind === "script" },
+        { kept, writesLog: keepsLog(step) },
       ),
     },
     ...inside,

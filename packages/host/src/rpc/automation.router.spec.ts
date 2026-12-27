@@ -19,6 +19,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import { fakeSkillDiskOf } from "@repo/core/test-utils/skill-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
@@ -81,6 +82,7 @@ describe("the automation routes", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),
@@ -198,6 +200,8 @@ describe("the automation routes", () => {
         script,
         fingerprint,
       })),
+      shownTools: [],
+      shownFlowTrusts: [],
     });
 
     expect(approved).toMatchObject({ status: "starting", hold: null });

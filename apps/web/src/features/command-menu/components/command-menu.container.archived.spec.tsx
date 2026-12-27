@@ -74,6 +74,7 @@ vi.mock("~/lib/host", async (importOriginal) => {
         pickUp: () => new Promise(() => undefined),
         putDown: () => new Promise(() => undefined),
       },
+      tool: { groups: () => new Promise(() => undefined) },
       flow: {
         list: () => new Promise(() => undefined),
         taskRuns: () => new Promise(() => undefined),
@@ -109,6 +110,7 @@ const ARCHIVED: ArchivedList = {
     },
   ],
   flowConversations: [],
+  toolConversations: [],
 };
 
 const scrollIntoView = Object.getOwnPropertyDescriptor(
@@ -195,6 +197,7 @@ async function renderHome() {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   queryClient.setQueryData(openInQuery().queryKey, {
     items: [],

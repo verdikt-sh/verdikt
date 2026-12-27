@@ -12,6 +12,7 @@ import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
+import type { ToolService } from "@repo/core/modules/tool/tool.service";
 import type { CallingActor } from "@repo/host/command/actor";
 import type { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
 import type { CommandWrites } from "@repo/host/command/command-writes";
@@ -119,6 +120,7 @@ import {
   toTurnTaskCommand,
   toRetryWorktreeCommand,
   toUnpinTaskCommand,
+  toWriteToolCommand,
 } from "@repo/host/rpc/mappers/task.mapper";
 import {
   toAttachTerminalCommand,
@@ -142,6 +144,7 @@ import { taskMoveRouter } from "@repo/host/rpc/task-move.router";
 import { taskPanelRouter } from "@repo/host/rpc/task-panel.router";
 import { taskRestoreRouter } from "@repo/host/rpc/task-restore.router";
 import { teamRouter } from "@repo/host/rpc/team.router";
+import { toolRouter } from "@repo/host/rpc/tool.router";
 import { variantRouter } from "@repo/host/rpc/variant.router";
 import { hostContract } from "@repo/sdk";
 
@@ -159,6 +162,7 @@ export type HostServices = {
   insights: InsightsService;
   team: TeamService;
   flows: FlowService;
+  tools: ToolService;
   problemReports: ProblemReportService;
   agentAccounts: AgentAccountService;
   automations: AutomationService;
@@ -236,6 +240,11 @@ export const hostRouter = os.router({
     newFlow: os.task.newFlow.handler(async ({ context, input }) =>
       toFlowConversationTask(
         await context.commandBus.execute(toNewFlowCommand(input)),
+      ),
+    ),
+    writeTool: os.task.writeTool.handler(async ({ context, input }) =>
+      toCreatedTask(
+        await context.commandBus.execute(toWriteToolCommand(input)),
       ),
     ),
     rename: os.task.rename.handler(async ({ context, input }) =>
@@ -388,6 +397,7 @@ export const hostRouter = os.router({
   script: scriptRouter,
   document: documentRouter,
   skill: skillRouter,
+  tool: toolRouter,
   comment: {
     author: os.comment.author.handler(async ({ context }) =>
       toCommentAuthor(

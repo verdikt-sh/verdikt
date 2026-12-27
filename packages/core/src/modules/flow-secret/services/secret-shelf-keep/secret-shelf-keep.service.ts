@@ -37,6 +37,10 @@ export class SecretShelfKeepService {
     return this.file.location();
   }
 
+  public shelfOf(shelved: Shelved): SecretShelf {
+    return shelved.state === "kept" ? shelved.shelf : EMPTY_SHELF;
+  }
+
   public async load(): Promise<Shelved> {
     let text: string | null;
     try {

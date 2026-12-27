@@ -76,6 +76,7 @@ beforeEach(() => {
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [TASK],
     flowConversations: [],
+    toolConversations: [],
   });
 });
 

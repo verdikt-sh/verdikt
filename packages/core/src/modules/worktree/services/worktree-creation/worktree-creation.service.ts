@@ -35,6 +35,8 @@ import {
   WorktreeLockedCopiesService,
 } from "@repo/core/modules/worktree/services/worktree-locked-copies/worktree-locked-copies.service";
 
+export type BeforeUse = (folder: string) => Promise<void>;
+
 export interface CreateWorktreeInput {
   taskId: string;
   repoId: string;
@@ -48,6 +50,7 @@ export interface CreateWorktreeInput {
   brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;
+  beforeUse?: BeforeUse;
 }
 
 export interface CheckoutTaskInput {
@@ -56,6 +59,7 @@ export interface CheckoutTaskInput {
   folder: string;
   branch: string | null;
   startRef?: string | null;
+  beforeUse?: BeforeUse;
 }
 
 interface RepositoryFacts {
@@ -184,6 +188,7 @@ export class WorktreeCreationService {
       });
     }
     if (failure === null) {
+      await input.beforeUse?.(path);
       worktree.ready(this.clock.now());
     } else {
       worktree.fail(failure, this.clock.now());
@@ -195,6 +200,7 @@ export class WorktreeCreationService {
   public async onCheckout(
     input: CheckoutTaskInput,
   ): Promise<WorktreeAggregate> {
+    await input.beforeUse?.(input.folder);
     const worktree = WorktreeAggregate.onCheckout({
       taskId: input.taskId,
       repoId: input.repoId,

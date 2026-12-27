@@ -31,6 +31,7 @@ const host = vi.hoisted(() => ({
   checkPaths: vi.fn<(input: unknown) => Promise<unknown>>(),
   show: vi.fn<(tab: { path: string; lines?: string }) => void>(),
   flowConversations: [],
+  toolConversations: [],
 }));
 
 vi.mock("~/hooks/use-show-in-reader", () => ({
@@ -89,6 +90,7 @@ function listWith(worktree: TaskList["tasks"][number]["worktree"]): TaskList {
       },
     ],
     flowConversations: [],
+    toolConversations: [],
   };
 }
 

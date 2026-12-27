@@ -20,6 +20,7 @@ interface NearestWord {
   readonly distance: number;
 }
 
+const COMMAND_WORDS = 2;
 const FARTHEST = 2;
 const LETTERS_PER_TYPO = 3;
 
@@ -122,6 +123,24 @@ export class CommandTree {
 
   public cardAt(path: string): CommandCard | null {
     return this.cards.get(path) ?? null;
+  }
+
+  public passesWords([noun = "", verb = ""]: readonly string[]): boolean {
+    return this.named(`${noun} ${verb}`)?.card.passes === true;
+  }
+
+  public ownWords(argv: readonly string[]): readonly string[] {
+    const [noun = "", verb = ""] = argv;
+    const card = this.named(`${noun} ${verb}`)?.card;
+    if (card?.passes !== true) {
+      return argv;
+    }
+    let at = COMMAND_WORDS;
+    while (argv[at]?.startsWith("-") === true && argv[at] !== "--") {
+      const option = argv[at]?.slice(2) ?? "";
+      at += card.options?.[option]?.value === undefined ? 1 : 2;
+    }
+    return argv.slice(0, at + 1);
   }
 
   public verbsOf(noun: string): CommandEntry[] {

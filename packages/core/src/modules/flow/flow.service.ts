@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- the flow facade crossed 500 lines when the beta bundle joined openAsks (#497) to the lifecycle stack (#512); splitting the facade waits for its own design */
 import {
   Inject,
   Injectable,
@@ -12,6 +11,7 @@ import {
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
+  NewFlowLevel,
   FlowRef,
   FrozenScript,
   StepTarget,
@@ -20,12 +20,18 @@ import type {
   MergeReport,
   OpenVersionChoice,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type { ToolTrustRules } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type {
   VariantKept,
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+/* oxlint-disable max-lines -- the flow facade crossed 500 lines when the beta bundle joined openAsks (#497) to the lifecycle stack (#512); splitting the facade waits for its own design */
+import {
+  FlowToolTrustDomainService,
+  type TrustedFlowName,
+} from "@repo/core/modules/flow/domain/services/flow-tool-trust/flow-tool-trust.domain-service";
 import {
   LaunchNoteDomainService,
   type LaunchNoteInput,
@@ -38,9 +44,10 @@ import {
 } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowChangesService } from "@repo/core/modules/flow/services/flow-changes/flow-changes.service";
 import {
+  type ConversationsView,
   type FlowConversationStart,
-  type FlowConversationView,
   FlowConversationsService,
+  type ToolConversationStart,
 } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 import {
   FlowKeptRunService,
@@ -112,6 +119,7 @@ import {
   FlowStartCheckService,
   type McpSignInStart,
   type PreparedStart,
+  type TaskStartInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
   ExpandInput,
@@ -120,6 +128,7 @@ import type {
   ReplyEndedInput,
   SignInFlowInput,
   TrustFlowInput,
+  StartedLaunch,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import {
   FlowStepAnswerService,
@@ -151,6 +160,11 @@ import {
   FlowTaskTurnService,
 } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
 import {
+  FlowToolCheckService,
+  type CodeCame,
+  type TaskFolder,
+} from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
+import {
   FlowVariantStepService,
   type VariantOutcomeInput,
 } from "@repo/core/modules/flow/services/flow-variant-step/flow-variant-step.service";
@@ -158,6 +172,7 @@ import {
   type LaunchScriptPlace,
   LaunchScriptService,
 } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type {
   LaunchableFlows,
   LaunchableInput,
@@ -178,6 +193,7 @@ import {
 import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
 
 export { FLOW_FORMAT } from "@repo/core/modules/flow/domain/flow/flow-format.catalog";
+export type { GivenValues } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 export { LANE_GONE } from "@repo/core/modules/flow/domain/flow/lane-failure.catalog";
 export type {
   KeepRule,
@@ -194,12 +210,16 @@ export type {
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 export type {
+  ConversationsView,
+  FlowConversationView,
+  ToolConversationView,
+} from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
+export type {
   NamedFlow,
   NamedFlowAsk,
   NamedFlowPlace,
 } from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 export type { InputFault } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
-export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
 export type {
   VersionChoice,
@@ -256,12 +276,16 @@ export type {
   StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+export type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export type {
   McpSignInStart,
   PreparedStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+export type { StartFlowTrust } from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
+export type { StartTools } from "@repo/core/modules/flow/services/start-tools/start-tools.service";
+export type { ShownFlowTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 export type {
   ExpandInput,
   FlowStart,
@@ -280,6 +304,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly sessions: SessionService,
     private readonly launches: FlowLaunchService,
     private readonly launchScripts: LaunchScriptService,
+    private readonly launchTools: LaunchToolsService,
     private readonly notice: FlowRunNoticeService,
     private readonly catalog: FlowCatalogService,
     private readonly recovery: FlowRunRecoveryService,
@@ -308,6 +333,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly mergeChoices: FlowMergeChoiceService,
     private readonly code: FlowRunCodeService,
     private readonly archives: FlowRunArchiveService,
+    private readonly toolTrusts: FlowToolTrustDomainService,
+    private readonly toolChecks: FlowToolCheckService,
     private readonly namedFlows: NamedFlowService,
     logging: LoggingService,
   ) {
@@ -356,7 +383,9 @@ export class FlowService implements OnApplicationBootstrap {
     return this.newFlows.targetOf(input);
   }
 
-  public conversationFolderReady(target: FlowTarget): Promise<void> {
+  public conversationFolderReady(
+    target: Pick<FlowTarget, "dir">,
+  ): Promise<void> {
     return this.flowConversations.folderReady(target);
   }
 
@@ -364,16 +393,32 @@ export class FlowService implements OnApplicationBootstrap {
     return this.flowConversations.started(start);
   }
 
+  public toolConversationStarted(start: ToolConversationStart): Promise<void> {
+    return this.flowConversations.toolStarted(start);
+  }
+
   public personalFolder(): string {
     return this.flowConversations.personalFolder();
   }
 
-  public conversations(): Promise<FlowConversationView[]> {
-    return this.flowConversations.all();
+  public conversations(): Promise<ConversationsView> {
+    return this.flowConversations.everyKind();
   }
 
-  public conversationOf(taskId: string): Promise<FlowConversationView | null> {
+  public toolOfConversation(
+    taskId: string,
+  ): ReturnType<FlowConversationsService["toolOf"]> {
+    return this.flowConversations.toolOf(taskId);
+  }
+
+  public conversationOf(
+    taskId: string,
+  ): ReturnType<FlowConversationsService["of"]> {
     return this.flowConversations.of(taskId);
+  }
+
+  public conversationLevelOf(taskId: string): Promise<NewFlowLevel | null> {
+    return this.flowConversations.levelOf(taskId);
   }
 
   public withoutStepMarker(message: string): string {
@@ -405,7 +450,7 @@ export class FlowService implements OnApplicationBootstrap {
   public async prepare(input: ExpandInput): Promise<PreparedStart> {
     const launch = await this.expand(input);
     return launch === null
-      ? this.startCheck.prepareTask(await this.launchScripts.of(input))
+      ? this.startCheck.prepareTask(await this.byHand(input))
       : this.startCheck.prepare(launch);
   }
 
@@ -428,15 +473,56 @@ export class FlowService implements OnApplicationBootstrap {
     return this.startCheck.signInSettled({ launch, server });
   }
 
-  public async trust({ questions, ...input }: TrustFlowInput): Promise<number> {
+  public async trust({
+    questions,
+    tools = [],
+    flowTrusts = [],
+    ...input
+  }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
-    if (launch !== null) {
-      return this.startCheck.trust({ launch, questions });
-    }
-    const script = await this.launchScripts.of(input);
-    return script === null
-      ? 0
-      : this.startCheck.trustScript({ script, secrets: [], questions });
+    return launch === null
+      ? this.startCheck.trustTask({
+          ...(await this.byHand(input)),
+          questions,
+          shown: tools,
+        })
+      : this.startCheck.trust({ launch, questions, tools, flowTrusts });
+  }
+
+  private async byHand(input: ExpandInput): Promise<TaskStartInput> {
+    const [launchScript, tools] = await Promise.all([
+      this.launchScripts.of(input),
+      this.launchTools.byHand(input),
+    ]);
+    return { launchScript, tools };
+  }
+
+  public async toolRulesOf(
+    sessionId: string,
+    tool: string,
+  ): Promise<ToolTrustRules> {
+    const run = await this.runs.bySessionId(sessionId);
+    const isPlaying = (run?.playedBy(sessionId) ?? null) !== null;
+    return this.toolChecks.rulesOf(isPlaying ? run : null, tool);
+  }
+
+  public async stepToolRulesOf(
+    runId: string,
+    tool: string,
+  ): Promise<ToolTrustRules> {
+    return this.toolChecks.rulesOf(await this.runs.getById(runId), tool);
+  }
+
+  public codeComes(taskId: string): Promise<CodeCame> {
+    return this.toolChecks.codeComes(taskId);
+  }
+
+  public toolsCompared(place: TaskFolder): Promise<void> {
+    return this.toolChecks.beforeUse(place);
+  }
+
+  public trustedFlowOf(script: string): TrustedFlowName | null {
+    return this.toolTrusts.flowOf(script);
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
@@ -463,9 +549,9 @@ export class FlowService implements OnApplicationBootstrap {
 
   public createSession(
     session: NewSessionInput,
-    launch: FlowLaunch,
+    started: StartedLaunch,
   ): Promise<FlowStart> {
-    return this.sessionStarts.created(session, launch);
+    return this.sessionStarts.created(session, started);
   }
 
   public run(sessionId: string): Promise<FlowRunView | null> {

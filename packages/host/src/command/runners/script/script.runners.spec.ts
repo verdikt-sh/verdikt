@@ -90,7 +90,7 @@ describe("the commands of the scripts of a task", () => {
     ).resolves.toMatchObject({ exit: 0 });
     await expect(bed.run(["script", "trusted"])).resolves.toMatchObject({
       out: expect.stringContaining(
-        "the scripts and the MCP servers of no repo",
+        "the scripts, the tools and the MCP servers of no repo",
       ),
     });
   });
@@ -103,9 +103,13 @@ describe("the commands of the scripts of a task", () => {
           name: "platform",
           scripts: [],
           flowScripts: ["scripts/check.sh"],
+          flows: [],
+          tools: ["videos/search"],
           mcpServers: ["linear"],
         },
       ],
+      personalFlows: [],
+      personalTools: ["resize"],
       personalMcpServers: ["notes"],
       portRangeSize: 10,
     };
@@ -114,15 +118,17 @@ describe("the commands of the scripts of a task", () => {
       revokeTrust: undefined,
     });
     const { out } = await bed.run(["script", "trusted"]);
-    expect(out).toMatch(/platform +- +scripts\/check\.sh +linear/u);
+    expect(out).toMatch(
+      /platform +- +scripts\/check\.sh +- +videos\/search +linear/u,
+    );
     expect(out).toContain(
-      "Personal MCP servers: notes. To stop trusting them: verdikt script revoke --personal",
+      "Personal tools: resize.\nPersonal MCP servers: notes.\nTo stop trusting them: verdikt script revoke --personal",
     );
     await expect(
       bed.run(["script", "revoke", "--personal"]),
     ).resolves.toMatchObject({
       exit: 0,
-      out: "Revoked the trust of your personal MCP servers.",
+      out: "Revoked the trust of your personal flows, tools and MCP servers.",
     });
     expect(answers.askedOf("revokeTrust")).toEqual([{ repoId: null }]);
     await expect(bed.run(["script", "revoke"])).resolves.toMatchObject({

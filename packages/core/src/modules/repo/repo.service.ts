@@ -6,6 +6,7 @@ import {
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import {
   type GitCommitFileInput,
+  type GitFileCommit,
   type GitCommitsInput,
   type GitFilesRestoreInput,
   type GitFilePathsInput,
@@ -33,6 +34,7 @@ import type {
   RepoStartInput,
   StartRefAsk,
   RepoBaseFilesInput,
+  RepoFileChangeInput,
   RepoForkInput,
   RepoWorktreeInput,
   RepoFork,
@@ -299,6 +301,23 @@ export class RepoService implements OnApplicationBootstrap {
       "the files that differ from a repo's base ref could not be told",
       () => this.git.changedFiles(input),
     );
+  }
+
+  public async lastChangeOf({
+    commit,
+    ...file
+  }: RepoFileChangeInput): Promise<GitFileCommit | null> {
+    const { root, path } = file;
+    const [changed, last] = await Promise.all([
+      commit === null
+        ? this.changedFiles({ root, commit: "HEAD", paths: [path] })
+        : new Set<string>(),
+      this.unlessGitFails(
+        "who changed a file of a repo could not be told",
+        () => this.git.lastCommitOf({ ...file, commit: commit ?? "HEAD" }),
+      ),
+    ]);
+    return changed?.has(path) === false ? last : null;
   }
 
   public async baseFile(

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { flowTrust, startTool } from "~/__tests__/tools";
 import {
   type HeldAbout,
   heldWords,
@@ -30,6 +31,8 @@ function about(changes: Partial<HeldAbout>): HeldAbout {
       problem: null,
     },
     questions: [],
+    tools: [],
+    flowTrusts: [],
     flow: "/report",
     secretInputs: [],
     approvedBefore: false,
@@ -49,6 +52,17 @@ it.each([
   expect(heldWords(about({ questions, approvedBefore })).text).toBe(text);
 });
 
+it("counts the tools with the scripts", () => {
+  const tool = startTool({ name: "collect", reason: "changed" });
+
+  expect(heldWords(about({ tools: [tool] })).text).toBe(
+    "A script changed since you approved it.",
+  );
+  expect(heldWords(about({ questions: [QUESTION], tools: [tool] })).text).toBe(
+    "2 scripts are new or changed.",
+  );
+});
+
 it("sends a missing secret to Settings, and one the automation keeps to its form", () => {
   const base = about({});
   const hold = base.hold === null ? null : { ...base.hold };
@@ -57,4 +71,16 @@ it("sends a missing secret to Settings, and one the automation keeps to its form
   expect(remedyOf({ ...base, hold })).toBe("settings");
   expect(remedyOf({ ...base, hold, secretInputs: ["API_TOKEN"] })).toBe("edit");
   expect(remedyOf(base)).toBeNull();
+});
+
+it("names the flows whose tools wait for a yes, with the scripts", () => {
+  const flowTrusts = [flowTrust({ flow: "report" })];
+
+  expect(heldWords(about({ flowTrusts })).text).toBe(
+    "The tools of /report are not approved yet.",
+  );
+  expect(heldWords(about({ flowTrusts, questions: [QUESTION] })).text).toBe(
+    "The tools of /report and 1 script are not approved yet.",
+  );
+  expect(remedyOf(about({ flowTrusts }))).toBeNull();
 });

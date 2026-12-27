@@ -21,6 +21,7 @@ import type {
   ChangedStepResponseDto,
   FlowChangesResponseDto,
   FlowComparisonResponseDto,
+  ToolTrustChange,
 } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import {
@@ -51,6 +52,7 @@ interface EditedFile {
   root: string;
   path: string;
   base: RepoBase | null;
+  localTools: FoundRead["localTools"];
 }
 
 interface FlowChangeSource {
@@ -90,7 +92,7 @@ export class FlowChangesService {
         metadata: { id },
       });
     }
-    const { level, flow, root, path, place } = found;
+    const { level, flow, root, path, place, localTools } = found;
     const [before, repo, skills] = await Promise.all([
       this.localChanges.workingTreeText(root, path),
       place.repoPath === null ? null : this.repos.atRoot(place.repoPath),
@@ -106,11 +108,18 @@ export class FlowChangesService {
       file: join(root, path),
       shown: `${place.shown}${flow.file}`,
       before,
-      scripts: this.copies.scriptsOf({
-        definition: flow.definition,
-        text: before ?? "",
-        level,
-      }),
+      scripts: [
+        ...this.copies.scriptsOf({
+          definition: flow.definition,
+          text: before ?? "",
+          level,
+        }),
+        ...this.copies.toolFilesOf({
+          definition: flow.definition,
+          text: before ?? "",
+          tools: localTools,
+        }),
+      ],
       skills: skills.map(({ name }) => name),
       copy: null,
     };
@@ -165,6 +174,7 @@ export class FlowChangesService {
       root,
       path: relative(root, join(place.folder, flow.file)),
       base,
+      localTools: found.localTools,
     };
   }
 
@@ -217,6 +227,7 @@ export class FlowChangesService {
       after: after.definition.steps,
     });
     return {
+      trustTools: this.trustChangeOf(before.definition, after.definition),
       count,
       steps: steps.flatMap((compared): ChangedStepResponseDto[] => {
         const shown =
@@ -244,5 +255,15 @@ export class FlowChangesService {
         ];
       }),
     };
+  }
+
+  private trustChangeOf(
+    before: FlowDefinition,
+    after: FlowDefinition,
+  ): ToolTrustChange | null {
+    if ((before.trustTools === null) === (after.trustTools === null)) {
+      return null;
+    }
+    return after.trustTools === null ? "removed" : "added";
   }
 }

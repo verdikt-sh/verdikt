@@ -7,6 +7,7 @@ export type FlowCode =
   | "FLOWS.PICK_START_BRANCH"
   | "FLOW_START.QUESTION"
   | "FLOW_START.TEST_QUESTION"
+  | "FLOW_START.CHANGED_MEANWHILE"
   | "FLOW_STEP.NOT_TRUSTED"
   | "FLOW_START.SIGN_IN_UNAVAILABLE"
   | "FLOW_START.SIGN_IN_NOT_OPENED"
@@ -37,6 +38,9 @@ export const FLOW_MESSAGES = {
     text: "Run this script?",
     detail:
       "It runs on this device, with your rights, for this test and for the runs of this flow.",
+  },
+  "FLOW_START.CHANGED_MEANWHILE": {
+    text: "A file changed, so nothing started. This is the new version.",
   },
   "FLOW_STEP.NOT_TRUSTED": {
     text: "An MCP server of this step runs something you have not approved.",

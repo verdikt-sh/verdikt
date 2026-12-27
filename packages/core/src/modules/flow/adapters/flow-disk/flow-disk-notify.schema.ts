@@ -6,7 +6,7 @@ import { z } from "zod";
 export const NOTIFY_KEY = "notify";
 
 const NOTIFY_CONFIRM_PROBLEM =
-  "notify: relays a question: a skill: or run: step takes it with confirm: true";
+  "notify: relays a question: a skill:, run: or tool: step takes it with confirm: true";
 
 const NOTIFY_FIELDS_PROBLEM =
   "notify: relays no fields, so an ask: with a required field takes no notify:";

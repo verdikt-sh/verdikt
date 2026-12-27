@@ -35,6 +35,7 @@ import {
   type SayStorageAlert,
 } from "@repo/core/modules/notification/services/storage-notification/storage-alert-words.port";
 import { StorageNotificationService } from "@repo/core/modules/notification/services/storage-notification/storage-notification.service";
+import { ToolQuestionNotificationService } from "@repo/core/modules/notification/services/tool-question-notification/tool-question-notification.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -85,6 +86,7 @@ export class CoreNotificationModule {
         NotificationDeliveryService,
         SessionNotificationService,
         StepNotificationService,
+        ToolQuestionNotificationService,
         StepClearanceService,
         AutomationNotificationService,
         QuietTaskService,

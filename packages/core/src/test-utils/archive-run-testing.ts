@@ -94,6 +94,7 @@ export interface RealArchiveBedOptions {
   processes: Pick<ProcessService, "run">;
   path: string;
   keptDocuments: string;
+  overrides?: ReturnType<typeof realGitAndDisk>;
 }
 
 export const ARCHIVE_IMPORTS = [
@@ -147,12 +148,13 @@ export async function reopenArchives(
   return { ...bed, ...archiveStepsOf(bed) };
 }
 
-export async function bootRealArchives(
-  options: RealArchiveBedOptions,
-): Promise<RealArchiveBed> {
+export async function bootRealArchives({
+  overrides = [],
+  ...options
+}: RealArchiveBedOptions): Promise<RealArchiveBed> {
   const bed = await bootTaskCreation({
     imports: [CoreScriptModule, ...ARCHIVE_IMPORTS],
-    overrides: realGitAndDisk(options),
+    overrides: [...realGitAndDisk(options), ...overrides],
   });
   return {
     ...bed,
@@ -160,6 +162,8 @@ export async function bootRealArchives(
     createTask: async ({ index, title, repoId, startRef }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
+          askToolsOf: [],
           startRef: startRef ?? null,
           inputs: null,
           from: "base",

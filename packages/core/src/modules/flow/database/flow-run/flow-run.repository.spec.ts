@@ -45,7 +45,11 @@ import {
 } from "vitest";
 
 @Module({
-  imports: [CqrsModule, CoreShellEnvironmentModule, CoreFlowSecretModule],
+  imports: [
+    CqrsModule.forRoot(),
+    CoreShellEnvironmentModule,
+    CoreFlowSecretModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(FLOW_DB),
     StepIdDomainService,
@@ -68,6 +72,7 @@ function step(id: string, skill: string) {
     kind: "skill" as const,
     notify: null,
     mcp: [],
+    tools: [],
     agent: null,
     confirm: false,
     foreach: null,
@@ -110,6 +115,7 @@ function run(
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     },
     at,
   });
@@ -142,6 +148,7 @@ function secretRun(index: number): FlowRunAggregate {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     },
     at: AT,
   });
@@ -346,6 +353,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           skills: null,
           brought: [],
           skillVersions: [],
+          toolTrust: null,
         },
         at: AT,
       });
@@ -409,6 +417,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           skills: null,
           brought: [],
           skillVersions: [],
+          toolTrust: null,
         },
         at: AT,
       });
@@ -707,6 +716,27 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await runs.delete(saved);
 
       await expect(secrets.runInputsOf(idOf(9))).resolves.toBeNull();
+    });
+
+    it("saves the snapshot of a run alone, and lets one read before be saved after", async () => {
+      const read = run(4);
+      await runs.save(read);
+      const compared = await runs.getById(idOf(4));
+      const toolTrust = {
+        root: "/code/platform",
+        confirms: {},
+        checked: ["fetch a"],
+        yeses: [],
+        asks: ["upload"],
+      };
+      compared?.toolsCompared({ ...compared.snapshot, toolTrust });
+
+      if (compared !== null) await runs.saveSnapshot(compared);
+      await runs.save(read);
+
+      expect((await runs.getById(idOf(4)))?.snapshot.toolTrust).toEqual(
+        toolTrust,
+      );
     });
 
     it("reads back the rows the mapper writes", async () => {

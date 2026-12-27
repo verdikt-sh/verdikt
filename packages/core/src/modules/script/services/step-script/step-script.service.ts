@@ -32,9 +32,10 @@ import { LanePlaceService } from "@repo/core/modules/script/services/lane-place/
 import { LiveScriptService } from "@repo/core/modules/script/services/live-script/live-script.service";
 import { ScriptProgressService } from "@repo/core/modules/script/services/script-progress/script-progress.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
+import { StepChannelService } from "@repo/core/modules/script/services/step-channel/step-channel.service";
 import { StepContractService } from "@repo/core/modules/script/services/step-contract/step-contract.service";
 import { StepPlaceService } from "@repo/core/modules/script/services/step-place/step-place.service";
-import { SessionService } from "@repo/core/modules/session/session.service";
+import { ToolStepService } from "@repo/core/modules/script/services/tool-step/tool-step.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import type { WorktreePlace } from "@repo/core/modules/worktree/worktree.service";
@@ -98,7 +99,7 @@ export class StepScriptService
     private readonly lanes: LanePlaceService,
     private readonly trust: TrustService,
     private readonly processes: ProcessService,
-    private readonly sessions: SessionService,
+    private readonly channels: StepChannelService,
     private readonly interpreters: ScriptInterpreterDomainService,
     private readonly stepInputs: StepInputDomainService,
     private readonly notFound: CommandNotFoundDomainService,
@@ -110,6 +111,7 @@ export class StepScriptService
     private readonly clock: ClockService,
     private readonly secrets: FlowSecretService,
     private readonly contracts: StepContractService,
+    private readonly toolSteps: ToolStepService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -120,6 +122,7 @@ export class StepScriptService
       const gone = await Promise.all([
         this.stop(this.keysOf(taskId).filter((key) => key.startsWith(runId))),
         this.lanes.close({ runId, taskId, seqs }),
+        this.toolSteps.stopRun(runId),
       ]);
       return gone.every(Boolean);
     });
@@ -363,15 +366,7 @@ export class StepScriptService
       this.lanes.rangeFor(step),
       this.contracts.inputOf(step, place),
     ]);
-    const outputs: Record<string, string> = {};
-    const channel = await this.sessions.commandChannel({
-      step: { taskId: step.taskId, runId: step.runId, seq: step.seq },
-      declared: step.declared,
-      onAnswer: null,
-      onOutput: ({ key, value }) => {
-        outputs[key] = this.secrets.maskText(value);
-      },
-    });
+    const channel = await this.channels.open(step, place);
     try {
       return await this.spawned(run, {
         step,
@@ -385,10 +380,10 @@ export class StepScriptService
           ...this.contracts.environmentOf(step, place),
         },
         input,
-        outputs,
+        outputs: channel.outputs,
       });
     } finally {
-      channel.close();
+      await channel.close();
     }
   }
 
@@ -483,6 +478,7 @@ export class StepScriptService
       .scriptStepEnded({
         runId,
         seq,
+        attempt: run.attempt,
         status: failure === null ? run.result() : "error",
         outputs,
         ...(run.wasCutShort() ? { stopped: true } : {}),

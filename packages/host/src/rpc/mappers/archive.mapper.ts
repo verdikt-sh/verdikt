@@ -21,6 +21,7 @@ import type {
   ArchivedDocuments,
   ArchivedFile,
   ArchivedTaskRead,
+  ArchivedTaskToolConversation,
   ConversationDownload,
   ConversationRead,
   ConversationsHere,
@@ -45,6 +46,17 @@ function toArchivedFlowConversation(
     sessionId: conversation.sessionId,
     flowId: conversation.flowId,
     flowName: conversation.flowName,
+    request: conversation.request,
+  };
+}
+
+function toArchivedToolConversation(
+  conversation: NonNullable<GetArchivedTaskResponseDto["toolConversation"]>,
+): ArchivedTaskToolConversation {
+  return {
+    sessionId: conversation.sessionId,
+    repoId: conversation.repoId,
+    toolName: conversation.toolName,
     request: conversation.request,
   };
 }
@@ -74,6 +86,10 @@ export function toArchivedTaskView(
       task.flowConversation === null
         ? null
         : toArchivedFlowConversation(task.flowConversation),
+    toolConversation:
+      task.toolConversation === null
+        ? null
+        : toArchivedToolConversation(task.toolConversation),
   };
 }
 
@@ -160,9 +176,9 @@ export function toListConversationsHereQuery(): ListConversationsHereQuery {
 
 export function toConversationsHere({
   sessions,
-  flowConversations,
+  conversationTasks,
 }: ListConversationsHereResponseDto): ConversationsHere {
-  return { sessions, flowConversations };
+  return { sessions, conversationTasks };
 }
 
 export function toListServerConversationsQuery(

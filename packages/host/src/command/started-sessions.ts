@@ -9,6 +9,7 @@ const STARTING: ReadonlySet<CallPath> = new Set<CallPath>([
   "task.create",
   "task.changeFlow",
   "task.newFlow",
+  "task.writeTool",
   "session.create",
 ]);
 

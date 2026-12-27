@@ -206,6 +206,7 @@ export class SessionAgentService {
           requestsFolder: mailbox?.requestsFolder ?? null,
         }),
         env: this.environments.give(sessionId, {
+          ...(await this.launches.commandEnvOf(session)),
           ...mailbox?.env,
           ...session.stepEnvironment,
         }),

@@ -70,39 +70,43 @@ export class TrustedScriptRepository implements TrustedScriptRepositoryPort {
   }
 
   public async approve(
-    version: TrustedScriptAggregate,
+    versions: readonly TrustedScriptAggregate[],
     kept: number,
   ): Promise<void> {
-    const row = this.#mapper.toPersistence(version);
+    if (versions.length === 0) {
+      return;
+    }
     await this.db.transaction().execute(async (trx) => {
-      await trx
-        .insertInto("trusted_script")
-        .values(row)
-        .onConflict((conflict) =>
-          conflict
-            .columns(["root", "script", "fingerprint"])
-            .doUpdateSet((update) => ({
-              updated_at: update.ref("excluded.updated_at"),
-            })),
-        )
-        .execute();
-      await trx
-        .deleteFrom("trusted_script")
-        .where("root", "=", version.root)
-        .where("script", "=", version.script)
-        .where(
-          "id",
-          "not in",
-          trx
-            .selectFrom("trusted_script")
-            .select("id")
-            .where("root", "=", version.root)
-            .where("script", "=", version.script)
-            .orderBy("updated_at", "desc")
-            .orderBy("id", "desc")
-            .limit(kept),
-        )
-        .execute();
+      for (const version of versions) {
+        await trx
+          .insertInto("trusted_script")
+          .values(this.#mapper.toPersistence(version))
+          .onConflict((conflict) =>
+            conflict
+              .columns(["root", "script", "fingerprint"])
+              .doUpdateSet((update) => ({
+                updated_at: update.ref("excluded.updated_at"),
+              })),
+          )
+          .execute();
+        await trx
+          .deleteFrom("trusted_script")
+          .where("root", "=", version.root)
+          .where("script", "=", version.script)
+          .where(
+            "id",
+            "not in",
+            trx
+              .selectFrom("trusted_script")
+              .select("id")
+              .where("root", "=", version.root)
+              .where("script", "=", version.script)
+              .orderBy("updated_at", "desc")
+              .orderBy("id", "desc")
+              .limit(kept),
+          )
+          .execute();
+      }
     });
   }
 

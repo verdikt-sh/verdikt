@@ -1,19 +1,17 @@
 import type {
   SecretFound,
   StartCheck,
-  StartQuestion,
   StartSecret,
   StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 
-import { ScriptCardHead } from "~/components/script-card-head";
-import { ScriptLines } from "~/components/script-lines";
 import {
   type FocusTarget,
   ScriptQuestionDialog,
 } from "~/components/script-question-dialog";
+import { StartAsks } from "~/components/start-asks";
 import {
   focusSecret,
   StartSecretFields,
@@ -22,10 +20,23 @@ import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { useSecretEntry } from "~/hooks/use-secret-entry";
-import { formatCount } from "~/lib/format";
+import { useSettledPresses } from "~/hooks/use-settled-presses";
+import {
+  flowTrustTitleOf,
+  SCRIPTS,
+  TOOLS,
+  whyFlowAsked,
+} from "~/lib/flow-trust-text";
+import { formatCount, formatCounted } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
-import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
+import {
+  lackingSecretsOf,
+  preparesWorktree,
+  toolsAskedOf,
+  toolsByThemselvesOf,
+  unsignedServersOf,
+} from "~/lib/start-check";
 
 type About = "start" | "test" | "trust" | "automation";
 
@@ -38,7 +49,10 @@ const GO_VERBS = {
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
   about?: About;
+  changedMeanwhile?: boolean;
   onTrust: () => void;
+  onStartWithoutTools?: () => void;
+  onAskForTools?: () => void;
   onCancel: () => void;
   onSignIn: (server: string) => void;
   signingIn: string | null;
@@ -48,6 +62,7 @@ type FlowScriptsTrustDialogProps = {
 const SECRET_CHIPS = {
   device: { label: THIS_DEVICE.device, variant: "yours", add: false },
   shell: { label: "shell", variant: "tag", add: false },
+  "env-file": { label: ".env", variant: "tag", add: false },
   limited: { label: "other flows only", variant: "caution", add: true },
   missing: { label: "missing", variant: "destructive", add: true },
   unreadable: { label: "unreadable", variant: "destructive", add: true },
@@ -60,35 +75,31 @@ const SECRET_CHIPS = {
   }
 >;
 
-const PLACES = {
-  organisation: {
-    new: "earlier flow, new",
-    changed: "earlier flow, changed",
-  },
-  project: { new: "project, new", changed: "project, changed" },
-  personal: { new: "personal, new", changed: "personal, changed" },
-} as const satisfies Record<
-  StartQuestion["level"],
-  Record<StartQuestion["reason"], string>
->;
-
-function preparesWorktree({ role }: StartQuestion): boolean {
-  return role === "launch";
-}
-
-function placeOf(question: StartQuestion): string {
-  const place = PLACES[question.level][question.reason];
-  return preparesWorktree(question)
-    ? `${place} · prepares the worktree`
-    : place;
-}
-
 function flowLabel(flow: string | null): string {
   return flow === null ? "This flow" : `/${flow}`;
 }
 
 function readsNoSecret(check: StartCheck): boolean {
   return lackingSecretsOf(check).some(({ found }) => found === "unreadable");
+}
+
+function toolsTitleOf(
+  { scripts, tools }: { scripts: number; tools: number },
+  about: About,
+): string {
+  if (about === "trust" && scripts > 0) {
+    return `Trust ${formatCounted(scripts, SCRIPTS)} and ${formatCounted(tools, TOOLS)}?`;
+  }
+  return scripts === 0
+    ? `Trust ${formatCounted(tools, TOOLS)} of this branch?`
+    : `Run ${formatCounted(scripts, SCRIPTS)} and trust ${formatCounted(tools, TOOLS)}?`;
+}
+
+function whyToolsAsked(tools: number, branch: string | null): string {
+  const where = branch === null ? "" : ` on ${branch}`;
+  return tools === 1
+    ? `It is new or changed${where} since you last trusted it.`
+    : `They are new or changed${where} since you last trusted them.`;
 }
 
 function titleOf(check: StartCheck, about: About): string {
@@ -116,6 +127,16 @@ function titleOf(check: StartCheck, about: About): string {
   if (about === "test") {
     return MESSAGES["FLOW_START.TEST_QUESTION"].text;
   }
+  if (check.flowTrusts.length > 0) {
+    return flowTrustTitleOf(check.flowTrusts, {
+      scripts: questions.length,
+      tools: toolsByThemselvesOf(check).length,
+    });
+  }
+  const tools = toolsAskedOf(check).length;
+  if (tools > 0) {
+    return toolsTitleOf({ scripts: questions.length, tools }, about);
+  }
   const owner = questions.some(preparesWorktree) ? "task" : "flow";
   if (about === "trust") {
     return questions.length === 1
@@ -125,6 +146,17 @@ function titleOf(check: StartCheck, about: About): string {
   return questions.length === 1
     ? `Run the script of this ${owner}?`
     : `Run the ${formatCount(questions.length)} scripts of this ${owner}?`;
+}
+
+function whyFlowsAsked({ flowTrusts, questions }: StartCheck): string {
+  const [first] = flowTrusts;
+  const why =
+    flowTrusts.length === 1 && first !== undefined
+      ? whyFlowAsked(first)
+      : "Each flow has a trust-tools line.";
+  return questions.length === 0
+    ? why
+    : `${why} ${MESSAGES["FLOW_START.QUESTION"].text}`;
 }
 
 function descriptionOf(check: StartCheck, about: About): string {
@@ -141,6 +173,13 @@ function descriptionOf(check: StartCheck, about: About): string {
   }
   if (unsignedServersOf(check).length > 0) {
     return MESSAGES["FLOW_START.SIGN_IN"].detail;
+  }
+  if (check.flowTrusts.length > 0) {
+    return whyFlowsAsked(check);
+  }
+  const tools = toolsAskedOf(check).length;
+  if (tools > 0 && check.questions.length === 0) {
+    return whyToolsAsked(tools, check.tools?.branch ?? null);
   }
   return about === "test"
     ? MESSAGES["FLOW_START.TEST_QUESTION"].detail
@@ -244,30 +283,9 @@ function SignInRows({
   );
 }
 
-function QuestionCard({ question }: { question: StartQuestion }) {
-  return (
-    <Card tone="code" size="list" className="max-h-56 min-h-0 shrink-0">
-      <ScriptCardHead
-        name={question.script}
-        place={placeOf(question)}
-        diff={question.diff}
-      />
-      <ScriptLines
-        label={question.script}
-        content={question.content}
-        diff={question.diff}
-      />
-    </Card>
-  );
-}
-
-function Questions({ questions }: { questions: readonly StartQuestion[] }) {
-  return questions.map((question) => (
-    <QuestionCard
-      key={`${question.root}:${question.script}:${question.fingerprint}`}
-      question={question}
-    />
-  ));
+function SettledPresses() {
+  useSettledPresses();
+  return null;
 }
 
 function MissingCommands({ commands }: { commands: readonly string[] }) {
@@ -301,10 +319,26 @@ function goLabelOf({
   return questions === 0 ? `Save and ${verb}` : `Save, trust and ${verb}`;
 }
 
+function withoutLabelOf(check: StartCheck, saves: boolean): string | null {
+  if (toolsAskedOf(check).length === 0 || check.tools?.canLeaveOut !== true) {
+    return null;
+  }
+  const scripts = check.questions.length;
+  if (scripts === 0) {
+    const them = toolsAskedOf(check).length === 1 ? "it" : "them";
+    return saves ? `Save and start without ${them}` : `Start without ${them}`;
+  }
+  const only = scripts === 1 ? "only the script" : "only the scripts";
+  return saves ? `Save, trust ${only}` : `Trust ${only}`;
+}
+
 export function FlowScriptsTrustDialog({
   check,
   about = "start",
+  changedMeanwhile = false,
   onTrust,
+  onStartWithoutTools,
+  onAskForTools,
   onCancel,
   onSignIn,
   signingIn,
@@ -318,21 +352,37 @@ export function FlowScriptsTrustDialog({
   const entry = useSecretEntry(asked);
   const unsigned = unsignedServersOf(check).length > 0;
   const blocked = closed || (unsigned && asked.length === 0);
-  const go = (): void => {
+  const tools = blocked ? [] : toolsAskedOf(check);
+  const savedThen = (start: () => void) => (): void => {
     if (entry.saving) {
       return;
     }
     if (asked.length === 0) {
-      onTrust();
+      start();
       return;
     }
     void entry.save().then((refused) => {
       if (refused === null) {
-        onTrust();
+        start();
       } else {
         focusSecret(refused);
       }
     });
+  };
+  const trusting = blocked ? 0 : check.flowTrusts.length;
+  const without = withoutLabelOf(check, asked.length > 0);
+  const other = (): { label: string; onClick: () => void } | undefined => {
+    if (trusting > 0) {
+      return onAskForTools === undefined
+        ? undefined
+        : {
+            label: `Ask me for ${trusting === 1 ? "its" : "their"} tools`,
+            onClick: onAskForTools,
+          };
+    }
+    return blocked || without === null || onStartWithoutTools === undefined
+      ? undefined
+      : { label: without, onClick: savedThen(onStartWithoutTools) };
   };
   return (
     <ScriptQuestionDialog
@@ -348,15 +398,19 @@ export function FlowScriptsTrustDialog({
           : {
               label: goLabelOf({
                 secrets: asked.length,
-                questions: check.questions.length,
+                questions: check.questions.length + tools.length + trusting,
                 about,
               }),
-              onClick: go,
+              onClick: savedThen(onTrust),
             }
       }
+      other={other()}
       initialFocus={first}
       focusWithoutOpener={focusWithoutOpener}
     >
+      {tools.length + trusting > 0 && (
+        <SettledPresses key={trusting > 0 ? "flow" : "tools"} />
+      )}
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5">
         {check.refused !== null ? (
           <p className="font-mono text-command">{check.refused}</p>
@@ -367,7 +421,7 @@ export function FlowScriptsTrustDialog({
         ) : asked.length > 0 ? (
           <>
             <StartSecretFields secrets={asked} entry={entry} first={first} />
-            <Questions questions={check.questions} />
+            <StartAsks check={check} changedMeanwhile={changedMeanwhile} />
           </>
         ) : unsigned ? (
           <SignInRows
@@ -376,7 +430,7 @@ export function FlowScriptsTrustDialog({
             onSignIn={onSignIn}
           />
         ) : (
-          <Questions questions={check.questions} />
+          <StartAsks check={check} changedMeanwhile={changedMeanwhile} />
         )}
       </div>
     </ScriptQuestionDialog>

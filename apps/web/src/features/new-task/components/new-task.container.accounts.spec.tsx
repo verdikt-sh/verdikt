@@ -75,6 +75,8 @@ vi.mock("~/lib/host", async () => {
           secrets: [],
           signIns: [],
           questions: [],
+          tools: null,
+          flowTrusts: [],
         }),
     },
     script: { step: () => Promise.resolve(null) },
@@ -134,6 +136,7 @@ async function openNewTask(overview: AgentAccountOverview | null) {
   queryClient.setQueryData<TaskList>(taskListQuery().queryKey, {
     tasks: [],
     flowConversations: [],
+    toolConversations: [],
   });
   if (overview !== null) {
     queryClient.setQueryData<AgentAccountOverviewSnapshot>(

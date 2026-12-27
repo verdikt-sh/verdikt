@@ -39,6 +39,7 @@ describe("AskedScriptsDomainService", () => {
       {
         kind: "skill",
         mcp: [],
+        tools: [],
         agent: null,
         notify: null,
         confirm: false,
@@ -124,6 +125,7 @@ describe("AskedScriptsDomainService", () => {
           source: { kind: "working-tree" },
           inputs: [],
           skillVersions: [],
+          toolTrust: null,
           requires: [],
           steps: [
             scriptStep({

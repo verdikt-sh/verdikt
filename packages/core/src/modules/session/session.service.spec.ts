@@ -17,6 +17,7 @@ import {
 import type { LockedFolders } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { StepOutput } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import { SessionEndedEvent } from "@repo/core/modules/session/domain/session/session-ended.event";
+import { SessionProgramEndedEvent } from "@repo/core/modules/session/domain/session/session-program-ended.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import {
   SessionAlreadyRunningException,
@@ -817,6 +818,21 @@ describe("SessionService", () => {
       expect(ended).toEqual([new SessionEndedEvent(TASK, SECOND, null)]);
     });
 
+    it("tells that the program of a session ended, even once another one took it over", async () => {
+      const ended: SessionProgramEndedEvent[] = [];
+      bed.events.pipe(ofType(SessionProgramEndedEvent)).subscribe((event) => {
+        ended.push(event);
+      });
+      await sessions.create(newSession());
+      vi.spyOn(bed.module.get(ProcessService), "isOwnerLive").mockReturnValue(
+        true,
+      );
+
+      await sessions.ended(FIRST, { code: 0, signal: null, error: null });
+
+      expect(ended).toEqual([new SessionProgramEndedEvent(FIRST)]);
+    });
+
     it("starts a step that forks the conversation of the session before it under a conversation of its own", async () => {
       await sessions.create(newSession());
       const conversation = (await sessions.startOf(FIRST)).args[1];
@@ -1333,6 +1349,7 @@ describe("SessionService", () => {
         step: null,
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1356,6 +1373,7 @@ describe("SessionService", () => {
         step: null,
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1437,6 +1455,7 @@ describe("SessionService", () => {
         step: null,
         declared: ["pr_url", "summary"],
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1557,6 +1576,7 @@ describe("SessionService", () => {
         step: null,
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1579,6 +1599,7 @@ describe("SessionService", () => {
         step: null,
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: () => undefined,
       });
 

@@ -6,7 +6,7 @@ import type {
   AskedQuestion,
   ReadingHost,
 } from "@repo/host/command/command-plan";
-import { scriptsAsked, scriptText } from "@repo/host/command/script-review";
+import { scriptText, trustReviewed } from "@repo/host/command/script-review";
 import type { ScriptRunState } from "@repo/sdk";
 import type { CommandQuestionShown } from "@repo/sdk/command-question";
 
@@ -56,7 +56,7 @@ async function shownText(
   }
   return shown.kind === "report"
     ? [reportText(shown.report)]
-    : scriptsAsked(shown.questions).map(scriptText);
+    : trustReviewed(shown).map(scriptText);
 }
 
 export async function questionText(

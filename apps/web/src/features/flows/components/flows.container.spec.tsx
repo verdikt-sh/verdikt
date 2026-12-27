@@ -25,6 +25,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -63,6 +64,7 @@ vi.mock("~/lib/host", async () => {
       add: () => host.addRepo(),
       disconnect: (input) => host.disconnect(input),
     },
+    tool: { groups: () => Promise.resolve(TOOLS) },
     claudeCode: { models: () => Promise.resolve(MODELS) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
@@ -75,6 +77,15 @@ const OPEN_IN: OpenInList = {
   ],
   detected: true,
 };
+
+const TOOLS = toolGroups({
+  platform: [
+    toolSummary({ name: "videos/search" }),
+    toolSummary({ name: "videos/details" }),
+    toolSummary({ name: "stats/median" }),
+    toolSummary({ name: "stats/share" }),
+  ],
+});
 
 const MODELS: ClaudeModels = {
   source: "aliases",
@@ -181,7 +192,12 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: "high", permissions: "default" },
+  defaults: {
+    model: null,
+    effort: "high",
+    permissions: "default",
+    trustTools: false,
+  },
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -201,6 +217,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
     {
       id: "implement",
@@ -215,6 +235,10 @@ const SHIP: FlowDetail = {
       problem: null,
       place: null,
       takesLaunchText: false,
+      with: null,
+      arguments: null,
+      tools: [],
+      confirm: false,
     },
   ],
 };
@@ -342,6 +366,11 @@ function renderAt(path: string) {
         }),
         createRoute({
           getParentRoute: () => appRoute,
+          path: "/flows/tools/$",
+          component: () => null,
+        }),
+        createRoute({
+          getParentRoute: () => appRoute,
           path: "/flows/new/",
           component: () => <p>New flow form</p>,
         }),
@@ -400,7 +429,16 @@ it("lists the flows grouped by place, with the path of each group, the chain of 
     /^\/soloStep 1 calls \/deploy, a skill this repo does not have\.deploy$/u,
   );
   expect(screen.getByRole("banner")).toHaveTextContent(
-    "Flows2Add repositoryNew flow",
+    "FlowsAdd repositoryNew flow",
+  );
+  const tabs = screen.getByRole("tablist", { name: "Flows and tools" });
+  expect(within(tabs).getByRole("tab", { name: "Flows 2" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(within(tabs).getByRole("tab", { name: "Tools 4" })).toHaveAttribute(
+    "href",
+    "/flows/tools",
   );
 });
 
@@ -559,6 +597,7 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
   expect(screen.getByText("High · Default permissions")).toBeVisible();
+  expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
     "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
@@ -884,6 +923,18 @@ it("shows a flow the base ref lacks like any other, with no local changes to com
   ).not.toBeInTheDocument();
 });
 
+it("says on the page of a flow that it trusts its tools", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    defaults: { ...SHIP.defaults, trustTools: true },
+  });
+  renderAt(detailOf(SHIP_ID));
+  expect(
+    await screen.findByText("New and changed ones run without asking you"),
+  ).toBeVisible();
+  expect(screen.getByText(/^Trusts its tools/u)).toBeVisible();
+});
+
 it("shows no local changes for a flow its working tree does not change", async () => {
   renderAt(detailOf(SHIP_ID));
 
@@ -901,7 +952,12 @@ it("shows the flow problem of a file the format refuses, with its file, line and
     onCheckout: false,
     launchable: false,
     problem: "Line 3: unknown key stpes. Did you mean steps?",
-    defaults: { model: null, effort: null, permissions: null },
+    defaults: {
+      model: null,
+      effort: null,
+      permissions: null,
+      trustTools: false,
+    },
     stepCount: 0,
     steps: [],
     problemDetail: {
@@ -1373,4 +1429,71 @@ it("folds a long description behind Show more", async () => {
   expect(description).not.toHaveClass("line-clamp-2");
   expect(screen.getByRole("button", { name: "Show less" })).toBeVisible();
   vi.restoreAllMocks();
+});
+
+function shipWith(...changes: Partial<FlowDetail["steps"][number]>[]) {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    steps: SHIP.steps.map((step, index) => ({ ...step, ...changes[index] })),
+  });
+}
+
+it("shows a tool step with its values, that it asks first, and a link to its tool", async () => {
+  shipWith({
+    id: "search",
+    kind: "tool",
+    skill: "videos/search",
+    with: { query: "${{ inputs.topic }}", limit: "30" },
+    confirm: true,
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const [card] = within(
+    await screen.findByRole("list", { name: "Steps" }),
+  ).getAllByRole("listitem");
+  if (card === undefined) throw new Error("No step");
+  expect(
+    await within(card).findByRole("link", { name: "videos/search" }),
+  ).toHaveAttribute(
+    "href",
+    `/flows/tools/videos/search?repo=${toolRepoId("platform")}`,
+  );
+  expect(card).toHaveTextContent(
+    "1searchvideos/searchAsks firstToolquery${{ inputs.topic }}limit30",
+  );
+  expect(
+    within(card).queryByRole("button", { name: /^Test/u }),
+  ).not.toBeInTheDocument();
+});
+
+it("shows the arguments of a tool that declares no input", async () => {
+  shipWith({
+    id: "search",
+    kind: "tool",
+    skill: "videos/search",
+    arguments: ["--limit", "10"],
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  expect(await screen.findByLabelText("Values")).toHaveTextContent(
+    "arguments--limit 10",
+  );
+});
+
+it("names what a skill step can use: a folder with its count, a tool, and one that does not exist", async () => {
+  shipWith({
+    tools: ["stats", "videos/details", "videos/gone"],
+    problem: "Step 1 names videos/gone, which is not a tool.",
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  expect(
+    await screen.findByRole("link", { name: /^stats\/ ?2 tools$/u }),
+  ).toHaveAttribute("href", "/flows/tools");
+  expect(screen.getByRole("link", { name: "videos/details" })).toHaveAttribute(
+    "href",
+    `/flows/tools/videos/details?repo=${toolRepoId("platform")}`,
+  );
+  const steps = screen.getByRole("list", { name: "Steps" });
+  expect(steps).toHaveTextContent("videos/gone does not exist");
 });

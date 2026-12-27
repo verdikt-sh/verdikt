@@ -24,6 +24,7 @@ const DOCUMENT_TEST_ROOT = "/code/platform";
 const DOCUMENT_TEST_WORKTREES = "/fake/home/Verdikt/worktrees/platform";
 
 export interface DocumentBed extends TaskCreationBed {
+  repoId: string;
   documents: DocumentService;
   shareable: ShareableDocumentService;
   createTask: (input: {
@@ -81,11 +82,14 @@ export async function bootDocuments({
   });
   return {
     ...bed,
+    repoId: repo.id,
     documents: bed.module.get(DocumentService),
     shareable: bed.module.get(ShareableDocumentService),
     createTask: async ({ index, title, orgId }) => {
       await bed.commands.execute(
         new CreateTaskCommand({
+          withoutTools: [],
+          askToolsOf: [],
           startRef: null,
           inputs: null,
           from: "base",

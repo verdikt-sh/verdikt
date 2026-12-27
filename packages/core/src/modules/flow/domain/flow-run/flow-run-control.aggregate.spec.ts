@@ -18,6 +18,7 @@ function skill(id: string, args: string | null = null): SnapshotStep {
   return {
     kind: "skill",
     mcp: [],
+    tools: [],
     agent: null,
     notify: null,
     confirm: false,
@@ -69,6 +70,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 

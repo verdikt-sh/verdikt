@@ -1,3 +1,5 @@
+import { once } from "node:events";
+
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import type {
   FlowCheckVerdict,
@@ -6,6 +8,7 @@ import type {
   HookReport,
   OutputArrival,
   OutputVerdict,
+  ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +40,12 @@ interface Receiver {
     token: string;
     text: string;
   }) => Promise<OutputOutcome>;
+  tool: (input: {
+    url: string;
+    token: string;
+    words: readonly string[];
+    left: AbortSignal;
+  }) => Promise<ToolReply | null>;
 }
 
 type FrictionOutcome = "accepted" | "unknown token" | { refused: string };
@@ -110,8 +119,26 @@ function real(): Receiver {
       }
       return answer.status === 403 ? "unknown token" : { refused: message };
     },
+    tool: async ({ url, token, words, left }) => {
+      const answer = await fetch(`${url}/tool`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(words),
+        signal: left,
+      });
+      if (answer.status === 403) {
+        return null;
+      }
+      const reply: unknown = await answer.json();
+      return reply as ToolReply;
+    },
   };
 }
+
+const HERE = new AbortController().signal;
 
 function fake(): Receiver {
   const port = new FakeHookReceiverAdapter();
@@ -143,6 +170,7 @@ function fake(): Receiver {
       }
       return answer.accepted ? "accepted" : { refused: answer.refusal };
     },
+    tool: ({ token, words, left }) => port.askTool(token, { words, left }),
   };
 }
 
@@ -171,6 +199,7 @@ describe.each([
           : { accepted: true, refusal: null };
       },
       onAnswer: null,
+      onTool: null,
     });
     return arrivals;
   }
@@ -210,6 +239,12 @@ describe.each([
                 text: `${name} was checked`,
               },
         ),
+      onTool: (token, { words }) =>
+        Promise.resolve(
+          token === "token-off"
+            ? null
+            : { code: 3, out: `${token} said`, err: words.join("|") },
+        ),
       onDiagnostics: (token) =>
         Promise.resolve(token === "token-off" ? null : `state of ${token}`),
       onOutput: ({ token, text }) => {
@@ -243,6 +278,7 @@ describe.each([
         onDiagnostics: () => Promise.resolve(null),
         onOutput: () => Promise.resolve(null),
         onFlowCheck: () => Promise.resolve(null),
+        onTool: () => Promise.resolve(null),
       }),
     ).resolves.toBe(url);
   });
@@ -365,6 +401,76 @@ describe.each([
     });
     await expect(checked("token-off", "good")).resolves.toBeNull();
     await expect(checked("token-z", "good")).resolves.toBeNull();
+  });
+
+  describe("the words of a tool command", () => {
+    const WORDS = ["run", "go", "--said", 'a "b"\né'];
+
+    it("reach the session of the token, whole, and its reply comes back", async () => {
+      const { url } = await listening();
+      receiver.port.admit("token-a");
+      receiver.port.admit("token-off");
+      const told = (token: string) =>
+        receiver.tool({ url, token, words: WORDS, left: HERE });
+
+      await expect(told("token-a")).resolves.toEqual({
+        code: 3,
+        out: "token-a said",
+        err: WORDS.join("|"),
+      });
+      await expect(told("token-off")).resolves.toBeNull();
+      await expect(told("token-z")).resolves.toBeNull();
+    });
+
+    it("reach the script of a channel that takes them, and no other", async () => {
+      const { url } = await listening();
+      channel("channel-a");
+      receiver.port.admitChannel("channel-b", {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: null,
+        onCommand: null,
+        onTool: ({ words }) =>
+          Promise.resolve({ code: 0, out: words.join("|"), err: "" }),
+      });
+      const told = (token: string) =>
+        receiver.tool({ url, token, words: ["list"], left: HERE });
+
+      await expect(told("channel-a")).resolves.toBeNull();
+      await expect(told("channel-b")).resolves.toEqual({
+        code: 0,
+        out: "list",
+        err: "",
+      });
+    });
+
+    it("tell when the command that sent them is gone, before its reply", async () => {
+      const { url } = await listening();
+      const command = new AbortController();
+      let heard: AbortSignal | null = null;
+      receiver.port.admitChannel("channel-b", {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: null,
+        onCommand: null,
+        onTool: async ({ left }) => {
+          heard = left;
+          await once(left, "abort");
+          return { code: 0, out: "", err: "" };
+        },
+      });
+
+      const told = receiver
+        .tool({ url, token: "channel-b", words: [], left: command.signal })
+        .catch(() => null);
+      await vi.waitFor(() => {
+        expect(heard).not.toBeNull();
+      });
+      command.abort();
+
+      await vi.waitFor(() => {
+        expect(heard?.aborted).toBe(true);
+      });
+      await told;
+    });
   });
 
   it("refuses the friction of a token it never admitted or revoked", async () => {

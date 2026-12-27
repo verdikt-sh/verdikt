@@ -36,6 +36,7 @@ import { stepRunners } from "@repo/host/command/runners/step/step.runners";
 import { storageRunners } from "@repo/host/command/runners/storage/storage.runners";
 import { syncRunners } from "@repo/host/command/runners/sync/sync.runners";
 import { taskRunners } from "@repo/host/command/runners/task/task.runners";
+import { toolRunners } from "@repo/host/command/runners/tool/tool.runners";
 import { updateRunners } from "@repo/host/command/runners/update/update.runners";
 import { variantRunners } from "@repo/host/command/runners/variant/variant.runners";
 import { versionRunners } from "@repo/host/command/runners/version/version.runners";
@@ -81,6 +82,7 @@ const everyRunner: Runners = {
   ...storageRunners,
   ...syncRunners,
   ...taskRunners,
+  ...toolRunners,
   ...updateRunners,
   ...variantRunners,
   ...versionRunners,

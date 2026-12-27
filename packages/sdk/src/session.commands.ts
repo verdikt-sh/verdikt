@@ -1,6 +1,6 @@
 import type { CommandsOf } from "./command-card.js";
 import type { sessionContract } from "./session.contract.js";
-import { SESSION_CHOICE_OPTIONS } from "./task.commands.js";
+import { SESSION_CHOICE_OPTIONS, START_TOOL_OPTIONS } from "./task.commands.js";
 
 export const sessionCommands = {
   create: {
@@ -15,6 +15,7 @@ export const sessionCommands = {
         help: "An input of the flow the prompt starts with, once per input",
       },
       local: { help: "Play the local copy of the flow named in the prompt" },
+      ...START_TOOL_OPTIONS,
     },
     takes: ["task", "wait"],
     effect: "act",

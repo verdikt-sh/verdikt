@@ -19,6 +19,11 @@ export const flowSecretCommands = {
         many: true,
         help: "A flow that may use it, every one for a new secret by default",
       },
+      tool: {
+        value: "tool",
+        many: true,
+        help: "A tool that may use it, beside those that already do",
+      },
       "every-flow": { help: "Let every flow use a secret kept for some" },
       stdin: { help: "Read the value from standard input" },
     },

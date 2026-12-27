@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
+import { AskClaudeButton } from "~/components/ask-claude-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
-import { AskClaudeButton } from "~/features/flows/components/ask-claude-button";
 import {
   NameField,
   type StartFrom,

@@ -9,6 +9,7 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { MESSAGES } from "~/lib/messages";
 
@@ -36,6 +37,8 @@ vi.mock("~/lib/host", async () => {
   } as never);
 });
 
+let clock = 0;
+
 const CHECK_SCRIPT = "#!/bin/sh\njq --version\n";
 
 function question(over: Partial<StartQuestion> = {}): StartQuestion {
@@ -53,6 +56,8 @@ function question(over: Partial<StartQuestion> = {}): StartQuestion {
 }
 
 beforeEach(() => {
+  clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => clock);
   host.set.mockReset();
   host.set.mockResolvedValue({ state: "set", refusal: null });
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
@@ -63,27 +68,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type CheckOf = Omit<StartCheck, "signIns"> &
-  Partial<Pick<StartCheck, "signIns">>;
+type CheckOf = Omit<StartCheck, "signIns" | "tools" | "flowTrusts"> &
+  Partial<Pick<StartCheck, "signIns" | "tools" | "flowTrusts">>;
 
 async function open(
   given: CheckOf,
   {
     signingIn = null,
     about = "start",
-  }: { signingIn?: string | null; about?: "start" | "test" } = {},
+    changedMeanwhile = false,
+  }: {
+    signingIn?: string | null;
+    about?: "start" | "test";
+    changedMeanwhile?: boolean;
+  } = {},
 ) {
-  const check: StartCheck = { signIns: [], ...given };
+  const check: StartCheck = {
+    signIns: [],
+    tools: null,
+    flowTrusts: [],
+    ...given,
+  };
   const onTrust = vi.fn();
   const onCancel = vi.fn();
   const onSignIn = vi.fn();
+  const onStartWithoutTools = vi.fn();
+  const onAskForTools = vi.fn();
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
         <FlowScriptsTrustDialog
           check={check}
           about={about}
+          changedMeanwhile={changedMeanwhile}
           onTrust={onTrust}
+          onStartWithoutTools={onStartWithoutTools}
+          onAskForTools={onAskForTools}
           onCancel={onCancel}
           onSignIn={onSignIn}
           signingIn={signingIn}
@@ -98,7 +118,7 @@ async function open(
     </QueryClientProvider>,
   );
   await screen.findByRole("dialog");
-  return { onTrust, onCancel, onSignIn };
+  return { onTrust, onCancel, onSignIn, onStartWithoutTools, onAskForTools };
 }
 
 it("lists every script of the flow it has not run yet, with its place and its whole text", async () => {
@@ -106,6 +126,7 @@ it("lists every script of the flow it has not run yet, with its place and its wh
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [
       question(),
@@ -132,6 +153,7 @@ it("says launch.sh prepares the worktree, first among the scripts of the task", 
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [
       question({ role: "launch", script: ".verdikt/launch.sh" }),
@@ -151,6 +173,7 @@ it("says a server comes from the user's own file", async () => {
     flow: "read",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [
       question({ level: "personal", script: "~/.verdikt/mcp.yaml#notes" }),
@@ -167,6 +190,7 @@ it("shows what changed in a new version of a script of an older run", async () =
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [
       question({
@@ -199,6 +223,7 @@ it("puts the focus on Cancel, which starts nothing", async () => {
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [question()],
   });
@@ -216,6 +241,7 @@ it("cancels on Esc, and trusts on ⌘↵ or Trust and start", async () => {
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
     questions: [question()],
   });
@@ -233,6 +259,7 @@ it("names the missing commands and offers no way to start", async () => {
     flow: "ship-compare",
     refused: null,
     missing: ["jq", "yq"],
+    flowTrusts: [],
     secrets: [],
     questions: [question()],
   });
@@ -259,6 +286,7 @@ it("says why a flow cannot start as it is, and offers no way to start", async ()
     flow: "ship-compare",
     refused: "/ship needs its issue: type it after /ship.",
     missing: ["jq"],
+    flowTrusts: [],
     secrets: [],
     questions: [question()],
   });
@@ -280,6 +308,7 @@ it("names the secrets of a flow when one cannot be read, and offers no way to st
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [
       { name: "GITHUB_TOKEN", found: "shell", ready: true },
       { name: "SLACK_BOT_TOKEN", found: "device", ready: true },
@@ -317,6 +346,7 @@ const NEEDS_TOKEN: CheckOf = {
   flow: "t06-secrets",
   refused: null,
   missing: [],
+  flowTrusts: [],
   secrets: [{ name: "PLAYGROUND_TOKEN", found: "missing", ready: false }],
   questions: [],
 };
@@ -342,6 +372,7 @@ it("asks for a missing secret in place, hidden and focused, then saves it and st
     name: "PLAYGROUND_TOKEN",
     value: "long enough",
     flows: null,
+    tools: [],
   });
   expect(
     screen.getByRole("button", { name: /^Save and start/u }),
@@ -420,6 +451,7 @@ it("asks only about the scripts when every secret of the flow is found", async (
     flow: "ship-compare",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [{ name: "SLACK_BOT_TOKEN", found: "device", ready: true }],
     questions: [question()],
   });
@@ -437,7 +469,9 @@ it("lists the MCP servers to sign in to before the flow starts, and signs in to 
     flow: "triage",
     refused: null,
     missing: [],
+    flowTrusts: [],
     secrets: [],
+    tools: null,
     signIns: [
       { server: "linear", url: "https://mcp.linear.app/mcp", signedIn: false },
       { server: "notion", url: "https://mcp.notion.com/mcp", signedIn: true },
@@ -468,7 +502,9 @@ it("waits on the sign-in it opened and offers no other meanwhile", async () => {
       flow: "triage",
       refused: null,
       missing: [],
+      flowTrusts: [],
       secrets: [],
+      tools: null,
       signIns: [
         {
           server: "linear",
@@ -492,4 +528,263 @@ it("waits on the sign-in it opened and offers no other meanwhile", async () => {
   expect(
     screen.getByRole("button", { name: "Sign in to jira" }),
   ).toBeDisabled();
+});
+
+const ONLY_TOOLS: CheckOf = {
+  flow: "report",
+  refused: null,
+  missing: [],
+  secrets: [],
+  questions: [],
+  tools: startTools([
+    startTool({ name: "stats", script: "stats/run.py" }),
+    startTool({
+      name: "lint",
+      reason: "changed",
+      changedBy: "Ada",
+      changedAt: "2026-09-14T10:00:00.000Z",
+    }),
+  ]),
+};
+
+const TOOL_STATS = startTools([startTool({ name: "stats" })]);
+
+function settle(): void {
+  clock += 1000;
+}
+
+it("asks about every new or changed tool of the branch in one window", async () => {
+  const { onTrust, onStartWithoutTools } = await open(ONLY_TOOLS);
+  settle();
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleName("Trust 2 tools of this branch?");
+  expect(dialog).toHaveAccessibleDescription(
+    "They are new or changed on feat/stats since you last trusted them.",
+  );
+  expect(dialog).toHaveTextContent("stats/run.py");
+  expect(dialog).toHaveTextContent(/lint\.sh\s*Changed\s*Ada, /u);
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Start without them" }));
+  expect(onStartWithoutTools).toHaveBeenCalledOnce();
+  expect(onTrust).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+  expect(onTrust).toHaveBeenCalledOnce();
+});
+
+it("asks about a single tool in the singular", async () => {
+  await open({ ...ONLY_TOOLS, tools: TOOL_STATS });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleName("Trust 1 tool of this branch?");
+  expect(dialog).toHaveAccessibleDescription(
+    "It is new or changed on feat/stats since you last trusted it.",
+  );
+  expect(
+    screen.getByRole("button", { name: "Start without it" }),
+  ).toBeVisible();
+});
+
+it("shows the script of a tool without the title the trust covers, and says which tool loads files outside", async () => {
+  await open({
+    ...ONLY_TOOLS,
+    tools: startTools([
+      startTool({ name: "stats" }),
+      startTool({ name: "lint", loadsOutside: true }),
+    ]),
+  });
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("echo stats");
+  expect(dialog).not.toHaveTextContent("--- stats.sh");
+  expect(dialog).toHaveTextContent(
+    /echo lint\s*It loads files outside \.verdikt\/tools, which this does not cover\./u,
+  );
+  expect(screen.getAllByText(/^It loads files outside/u)).toHaveLength(1);
+});
+
+it("names the helper that changed above the card of its tool only", async () => {
+  const diff = {
+    added: 1,
+    removed: 0,
+    lines: [
+      { change: "added" as const, before: null, after: 1, text: "KEY = 2" },
+    ],
+  };
+  await open({
+    ...ONLY_TOOLS,
+    tools: startTools([
+      startTool({
+        name: "stats",
+        reason: "changed",
+        diff: { ...diff, files: ["stats.sh"] },
+      }),
+      startTool({
+        name: "lint",
+        reason: "changed",
+        diff: { ...diff, files: ["_api.sh"] },
+      }),
+    ]),
+  });
+
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    /In _api\.sh\s*lint\.sh/u,
+  );
+  expect(screen.getAllByText(/^In /u)).toHaveLength(1);
+});
+
+it("does not take the second press of the click that opened it for an answer about the tools", async () => {
+  const { onTrust } = await open(ONLY_TOOLS);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+  fireEvent.keyDown(window, { key: "Enter", code: "Enter", metaKey: true });
+
+  expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("does not offer to start without a tool the flow needs", async () => {
+  await open({
+    ...ONLY_TOOLS,
+    tools: { ...TOOL_STATS, canLeaveOut: false },
+  });
+
+  expect(
+    screen.queryByRole("button", { name: /without/u }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: /^Trust and start/u }),
+  ).toBeVisible();
+});
+
+it("asks about the scripts and the tools in one window, and says that leaving the tools out still trusts the script", async () => {
+  const { onStartWithoutTools } = await open({
+    ...ONLY_TOOLS,
+    questions: [question()],
+  });
+  settle();
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleName("Run 1 script and trust 2 tools?");
+  expect(dialog).toHaveTextContent(/scripts\/check\.sh.*stats\/run\.py/su);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Trust only the script" }),
+  );
+  expect(onStartWithoutTools).toHaveBeenCalledOnce();
+});
+
+it("saves the secret of the flow before it starts without the tools", async () => {
+  const { onStartWithoutTools } = await open({
+    ...NEEDS_TOKEN,
+    tools: TOOL_STATS,
+  });
+  settle();
+  expect(
+    screen.getByRole("button", { name: /^Save, trust and start/u }),
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText("PLAYGROUND_TOKEN"), {
+    target: { value: "long enough" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Save and start without it" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(onStartWithoutTools).toHaveBeenCalledOnce();
+  });
+  expect(host.set).toHaveBeenCalledOnce();
+});
+
+it("says that a file changed since the question the person answered", async () => {
+  await open(ONLY_TOOLS, { changedMeanwhile: true });
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    MESSAGES["FLOW_START.CHANGED_MEANWHILE"].text,
+  );
+});
+
+const TRUSTING: CheckOf = {
+  ...ONLY_TOOLS,
+  flow: "fetch-videos",
+  tools: startTools([
+    startTool({
+      name: "videos/fetch",
+      reason: "changed",
+      changedBy: "Sam",
+      changedAt: "2026-09-14T10:00:00.000Z",
+    }),
+  ]),
+  flowTrusts: [flowTrust({ flow: "fetch-videos", tools: ["videos/fetch"] })],
+};
+
+const NOTE =
+  "Its new and changed tools then run without asking you. The next start asks again if this file or one of its tools changed.";
+
+it("asks to let a flow trust its tools, with the line of its file, then its tools", async () => {
+  const { onTrust, onAskForTools } = await open(TRUSTING);
+  settle();
+
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleName("Let /fetch-videos trust its tools?");
+  expect(dialog).toHaveAccessibleDescription(
+    "Sam changed this file on sam/fetch-videos. Its trust-tools line is not on main yet.",
+  );
+  expect(dialog).toHaveTextContent(
+    /\.verdikt\/flows\/fetch-videos\.yaml.*trust-tools: true.*videos\/fetch\.sh\s*Changed.*Its new and changed tools/su,
+  );
+  expect(screen.getByText(NOTE)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Ask me for its tools" }));
+  expect(onAskForTools).toHaveBeenCalledOnce();
+  expect(onTrust).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+  expect(onTrust).toHaveBeenCalledOnce();
+});
+
+it("does not take the second press of the click that opened it for a trust of the flow, even with no new tool", async () => {
+  const { onTrust } = await open({ ...TRUSTING, tools: null });
+  fireEvent.click(screen.getByRole("button", { name: /^Trust and start/u }));
+  expect(onTrust).not.toHaveBeenCalled();
+});
+
+it("shows the whole file of a personal flow, which has no version to compare with", async () => {
+  await open({
+    ...TRUSTING,
+    flowTrusts: [
+      flowTrust({
+        flow: "fetch-videos",
+        reason: "personal",
+        branch: null,
+        base: null,
+        diff: null,
+      }),
+    ],
+  });
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    /version: 2.*trust-tools: true.*- tool: videos\/fetch/su,
+  );
+});
+
+it("asks about a flow and the flow it runs in one window, and says why for each", async () => {
+  await open({
+    ...TRUSTING,
+    questions: [question()],
+    flowTrusts: [
+      ...(TRUSTING.flowTrusts ?? []),
+      flowTrust({ flow: "publish", reason: "local", branch: null }),
+    ],
+  });
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveAccessibleName(
+    "Run 1 script and let 2 flows trust their tools?",
+  );
+  expect(dialog).toHaveAccessibleDescription(
+    "Each flow has a trust-tools line. Each script runs as you, with the network.",
+  );
+  expect(dialog).toHaveTextContent(
+    "Sam changed this file on sam/fetch-videos.",
+  );
+  expect(dialog).toHaveTextContent("This line is in your local changes.");
+  expect(
+    screen.getByRole("button", { name: "Ask me for their tools" }),
+  ).toBeVisible();
 });

@@ -41,11 +41,29 @@ export interface CommandArrival {
 }
 
 export type RunCommand = (arrival: CommandArrival) => Promise<void>;
+export interface ToolArrival {
+  words: readonly string[];
+  left: AbortSignal;
+}
+
+export interface ToolReply {
+  code: number;
+  out: string;
+  err: string;
+}
+
+export type OnToolArrival = (arrival: ToolArrival) => Promise<ToolReply>;
+
+export type OnTool = (
+  token: string,
+  arrival: ToolArrival,
+) => Promise<ToolReply | null>;
 
 export interface ChannelArrivals {
   onOutput: OnOutputArrival;
   onAnswer: OnAnswerArrival | null;
   onCommand: RunCommand | null;
+  onTool: OnToolArrival | null;
 }
 
 export interface OutputArrival {
@@ -90,6 +108,7 @@ export interface HookHandlers {
   onOutput: OnOutput;
   onFlowCheck: OnFlowCheck;
   commandOf: (token: string) => RunCommand | null;
+  onTool: OnTool;
 }
 
 export interface HookReceiverPort {

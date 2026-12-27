@@ -13,7 +13,9 @@ import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalo
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
+import { FlowToolTrustService } from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
 import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-script/launch-script.service";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
 
@@ -32,6 +34,8 @@ export class FlowLaunchService {
     private readonly serverApprovals: FlowServerApprovalService,
     private readonly scripts: FlowScriptReadService,
     private readonly launchScripts: LaunchScriptService,
+    private readonly launchTools: LaunchToolsService,
+    private readonly toolTrusts: FlowToolTrustService,
   ) {}
 
   public addition(): StepAddition {
@@ -66,7 +70,7 @@ export class FlowLaunchService {
       prompt,
       filled: inputs,
     });
-    const { steps, unread, brought, skills, keepsTaskChange } =
+    const { steps, unread, brought, skills, keepsTaskChange, tools } =
       await this.freeze.frozenOf({
         ...listed,
         flow,
@@ -85,7 +89,7 @@ export class FlowLaunchService {
     if (launch === null) {
       return this.refuseFilledInputs(inputs);
     }
-    const [servers, launchScript] = await Promise.all([
+    const [servers, launchScript, used] = await Promise.all([
       this.serverApprovals.launched({
         steps: launch.flow.steps,
         repoId,
@@ -95,12 +99,28 @@ export class FlowLaunchService {
       launch.onCheckout
         ? null
         : this.launchScripts.of({ repoId, startRef, taskId }),
+      this.launchTools.of({
+        repoId,
+        startRef: listed.startRef,
+        taskId,
+        steps: launch.flow.steps,
+        onCheckout: launch.onCheckout,
+        tools,
+      }),
     ]);
+    const trusts = await this.toolTrusts.launched({
+      flow: played.flow,
+      listed,
+      launch,
+      used: used.tools,
+      repoId,
+      taskId,
+    });
     return {
       ...launch,
       flow: {
         ...launch.flow,
-        brought,
+        brought: [...brought, ...used.brought],
         skillVersions: skills.versions,
         launch:
           launch.flow.launch === null
@@ -118,7 +138,9 @@ export class FlowLaunchService {
       launchScript,
       serverScripts: servers.scripts,
       suggestScripts: await this.scripts.suggesting({ flow, origin }),
-      unread: [...unread, ...servers.unread],
+      unread: [...unread, ...servers.unread, ...used.unread],
+      tools: used.tools,
+      trusts,
     };
   }
 

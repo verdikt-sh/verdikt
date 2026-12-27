@@ -287,6 +287,7 @@ describe("FlowStepToolsService", () => {
       name: "SENTRY_TOKEN",
       value: "sntrys_planted-token-81",
       flows: null,
+      tools: [],
     });
     const { questions } = await flows.prepare(watched);
     await flows.trust({ ...watched, questions });
@@ -336,6 +337,7 @@ describe("FlowStepToolsService", () => {
       name: "SENTRY_TOKEN",
       value: "sntrys_planted-token-81",
       flows: null,
+      tools: [],
     });
     await signedIn();
     const refused = await created("/watched").catch((error: unknown) => error);

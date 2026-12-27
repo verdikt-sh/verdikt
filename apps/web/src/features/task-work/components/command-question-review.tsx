@@ -26,6 +26,8 @@ const NOTHING_ELSE = {
   missing: [],
   secrets: [],
   signIns: [],
+  tools: null,
+  flowTrusts: [],
 } satisfies Omit<StartCheck, "questions">;
 
 const ABOUT = {
@@ -76,6 +78,25 @@ function withNote(text: string, note: string | undefined): string {
   return note === undefined ? text : `${text} ${note}`;
 }
 
+function trustedCheckOf({
+  questions,
+  tools,
+  covered,
+  flowTrusts,
+}: Extract<CommandQuestionShown, { kind: "scripts" }>): StartCheck {
+  return {
+    ...NOTHING_ELSE,
+    questions,
+    flowTrusts,
+    tools: {
+      branch: null,
+      questions: [...tools, ...covered],
+      canLeaveOut: false,
+      secrets: [],
+    },
+  };
+}
+
 export function CommandQuestionReview({
   shown,
   hidden,
@@ -92,7 +113,7 @@ export function CommandQuestionReview({
     case "scripts":
       return (
         <FlowScriptsTrustDialog
-          check={{ ...NOTHING_ELSE, questions: shown.questions }}
+          check={trustedCheckOf(shown)}
           about={shown.test ? "test" : "trust"}
           onTrust={answers.onAllow}
           onCancel={answers.onClose}

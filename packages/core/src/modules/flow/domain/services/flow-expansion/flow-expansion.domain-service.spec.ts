@@ -18,9 +18,11 @@ import { SnapshotStepsDomainService } from "@repo/core/modules/flow/domain/servi
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import type { McpServer } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.types";
+import { offeredTool } from "@repo/core/test-utils/tool-step-testing";
 import { describe, expect, it } from "vitest";
 
 const TOOLBAR: FlowChoices = {
@@ -40,6 +42,7 @@ const SHIP: FlowDefinition = {
   permissions: null,
   keep: null,
   onCheckout: false,
+  trustTools: null,
   requires: [],
   places: { steps: null, ids: [], references: [] },
   steps: [
@@ -48,6 +51,7 @@ const SHIP: FlowDefinition = {
       notify: null,
       confirm: false,
       mcp: [],
+      tools: [],
       agent: null,
       foreach: null,
       keep: null,
@@ -70,6 +74,7 @@ const SHIP: FlowDefinition = {
       notify: null,
       confirm: false,
       mcp: [],
+      tools: [],
       agent: null,
       foreach: null,
       keep: null,
@@ -135,6 +140,10 @@ const expansion = new FlowExpansionDomainService(
       new StepAgentDomainService(),
       new FrozenStepDomainService(),
     ),
+    new ToolStepDomainService(
+      new FlowReferenceDomainService(),
+      new FrozenStepDomainService(),
+    ),
   ),
   new ItemOverrideDomainService(
     new FlowReferenceDomainService(),
@@ -144,6 +153,10 @@ const expansion = new FlowExpansionDomainService(
   new StepAgentDomainService(),
   new WorkflowStepDomainService(
     new StepAgentDomainService(),
+    new FrozenStepDomainService(),
+  ),
+  new ToolStepDomainService(
+    new FlowReferenceDomainService(),
     new FrozenStepDomainService(),
   ),
 );
@@ -157,6 +170,7 @@ function variantStepOf(definition: FlowDefinition) {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     })
@@ -186,6 +200,7 @@ function promptOf(args: string | null, argument: string): string {
         notify: null,
         confirm: false,
         mcp: [],
+        tools: [],
         agent: null,
         foreach: null,
         variantStep: null,
@@ -204,6 +219,7 @@ function promptOf(args: string | null, argument: string): string {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   }).prompt;
 }
 
@@ -283,6 +299,7 @@ function launchOf({
     scripts: NO_SCRIPTS,
     subFlows: new Map(),
     servers: NO_SERVERS,
+    tools: [],
     filled,
     skills: ["implement"],
   });
@@ -376,6 +393,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: [],
     });
@@ -693,6 +711,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: new Map([["linear", linear]]),
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -798,6 +817,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: new Map([[CHECK.path, CHECK]]),
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -827,6 +847,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -845,6 +866,7 @@ describe("FlowExpansionDomainService", () => {
           skills: null,
           brought: [],
           skillVersions: [],
+          toolTrust: null,
         },
         {
           variants: {},
@@ -896,6 +918,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: new Map([[WORKFLOW.path, WORKFLOW]]),
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -933,6 +956,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -981,6 +1005,7 @@ describe("FlowExpansionDomainService", () => {
           scripts: NO_SCRIPTS,
           subFlows: new Map(),
           servers: NO_SERVERS,
+          tools: [],
           filled: { note: "one\n  two" },
           skills: ["implement"],
         }),
@@ -1023,6 +1048,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: new Map([[CHECK.path, CHECK]]),
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1039,6 +1065,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1057,6 +1084,7 @@ describe("FlowExpansionDomainService", () => {
         skills: ["implement"],
         brought: [],
         skillVersions: [],
+        toolTrust: null,
         argument: "add a button\nto the toolbar",
         argumentSecret: false,
         inputs: [],
@@ -1066,6 +1094,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            tools: [],
             agent: null,
             foreach: null,
             variantStep: null,
@@ -1084,6 +1113,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            tools: [],
             agent: null,
             foreach: null,
             variantStep: null,
@@ -1128,6 +1158,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1147,6 +1178,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1181,6 +1213,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       skills: ["plan", "implement"],
       filled: null,
     });
@@ -1209,6 +1242,7 @@ describe("FlowExpansionDomainService", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            tools: [],
             agent: null,
             foreach: null,
             variantStep: null,
@@ -1227,6 +1261,7 @@ describe("FlowExpansionDomainService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       }),
     ).toEqual({
       seq: 0,
@@ -1241,7 +1276,7 @@ describe("FlowExpansionDomainService", () => {
     });
   });
 
-  it("names the outputs a step declares in its instruction, the required ones apart", () => {
+  it("names the tools a step is told to use, then the outputs it declares, the required ones apart", () => {
     const start = expansion.firstStart({
       name: "ship",
       argument: "x",
@@ -1253,6 +1288,7 @@ describe("FlowExpansionDomainService", () => {
           notify: null,
           confirm: false,
           mcp: [],
+          tools: [{ name: "stats", versions: [] }],
           agent: null,
           foreach: null,
           variantStep: null,
@@ -1288,12 +1324,43 @@ describe("FlowExpansionDomainService", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     });
 
     expect(start.instruction).toBe(
-      'This step of a Verdikt flow returns values to the steps after it: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',
+      'For this step, use the tools stats/.\n\nThis step of a Verdikt flow returns values to the steps after it: record each one with `"$VERDIKT_COMMAND" output <name>=<value>`. It returns pr_url (url, required) and notes (text). The step does not end while a required one is missing.',
     );
   });
+
+  it.each([
+    { agent: null, permissions: "ask", isTold: true },
+    { agent: "codex", permissions: "full-access", isTold: true },
+    { agent: "codex", permissions: "auto", isTold: false },
+  ] as const)(
+    "tells a step of agent $agent under $permissions its tools only when its sandbox lets it run them",
+    ({ agent, permissions, isTold }) => {
+      const steps = SHIP.steps.map((step) =>
+        step.kind === "skill"
+          ? { ...step, agent, tools: ["stats"], transition: "waits" as const }
+          : step,
+      );
+      const launch = expansion.expanded({
+        prompt: "/ship",
+        flows: [flow("ship", { definition: { ...SHIP, permissions, steps } })],
+        choices: TOOLBAR,
+        scripts: NO_SCRIPTS,
+        subFlows: new Map(),
+        servers: NO_SERVERS,
+        tools: [offeredTool("stats")],
+        filled: null,
+        skills: ["research", "implement"],
+      });
+
+      expect(startOf(launch).instruction).toBe(
+        isTold ? "For this step, use the tools stats." : null,
+      );
+    },
+  );
 
   it("maps the flow's default permissions to the session's own mode, and keeps the others", () => {
     const own = expansion.expanded({
@@ -1305,6 +1372,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1315,6 +1383,7 @@ describe("FlowExpansionDomainService", () => {
       scripts: NO_SCRIPTS,
       subFlows: new Map(),
       servers: NO_SERVERS,
+      tools: [],
       filled: null,
       skills: ["implement"],
     });
@@ -1334,6 +1403,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -1346,6 +1416,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -1358,6 +1429,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -1379,6 +1451,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       }),
@@ -1473,6 +1546,7 @@ describe("FlowExpansionDomainService", () => {
         scripts: NO_SCRIPTS,
         subFlows: new Map(),
         servers: NO_SERVERS,
+        tools: [],
         filled: null,
         skills: ["implement"],
       });
@@ -1498,6 +1572,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
     steps: [
       {
         kind: "ask",
@@ -1595,6 +1670,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
             notify: null,
             confirm: false,
             mcp: [],
+            tools: [],
             agent: null,
             foreach: null,
             id,
@@ -1626,6 +1702,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
           notify: null,
           confirm: true,
           mcp: [],
+          tools: [],
           agent: null,
           foreach: null,
           id: "announce",
@@ -1699,6 +1776,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
     steps: [
       {
         kind: "flow",
@@ -1709,6 +1787,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
           source: null,
           inputs: [],
           skillVersions: [],
+          toolTrust: null,
           requires: [],
           steps: [
             {
@@ -1781,6 +1860,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
       steps: [
         {
           kind: "skill",
@@ -1788,6 +1868,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
           notify: null,
           confirm: false,
           mcp: [],
+          tools: [],
           agent: null,
           foreach: null,
           id: "rpi",
