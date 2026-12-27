@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import {
   LABEL_SET_REPOSITORY,
   type LabelSetRepositoryPort,
@@ -8,14 +9,12 @@ import {
   type LabelDb,
 } from "@repo/core/modules/label/database/label.tables";
 import type {
-  LabelledTask,
   UsedLabel,
   WrittenLabel,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { UsedLabelsDomainService } from "@repo/core/modules/label/domain/services/used-labels/used-labels.domain-service";
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
-import { TaskService } from "@repo/core/modules/task/task.service";
-import { TeamService } from "@repo/core/modules/team/team.service";
+import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
 import type { Label, LabelOrigin } from "@repo/sdk/label";
 
 export interface TaskLabelView extends Label {
@@ -51,13 +50,12 @@ export class LabelReadService {
     @Inject(LABEL_DB) private readonly db: LabelDb,
     private readonly access: LabelAccessService,
     private readonly used: UsedLabelsDomainService,
-    private readonly tasks: TaskService,
-    private readonly team: TeamService,
+    private readonly tasks: LabelTaskService,
   ) {}
 
   public async tasksIn(orgId: string | null): Promise<LabelledTaskView[]> {
     const { me, attached, edits } = await this.access.rightsIn(orgId);
-    const tasks = await this.ownersIn(orgId, attached);
+    const tasks = await this.tasks.tasksIn({ orgId, attached });
     const [sets, names] = await Promise.all([
       this.sets.findByIds([...tasks.keys()]),
       orgId === null ? new Map() : this.access.memberNames(orgId),
@@ -73,7 +71,23 @@ export class LabelReadService {
   }
 
   public async usedIn(orgId: string | null): Promise<UsedLabel[]> {
-    const { attached } = await this.access.rightsIn(orgId);
+    return this.used.ranked(
+      orgId === null
+        ? await this.spellingsInPersonal()
+        : await this.spellings("org_id", [orgId]),
+    );
+  }
+
+  private async spellingsInPersonal(): Promise<UsedLabel[]> {
+    const attached = await this.access.attached();
+    const tasks = await this.tasks.tasksIn({ orgId: null, attached });
+    return readList(tasks.keys(), (asked) => this.spellings("task_id", asked));
+  }
+
+  private async spellings(
+    column: "org_id" | "task_id",
+    ids: readonly string[],
+  ): Promise<UsedLabel[]> {
     const spellings = await this.db
       .selectFrom("task_label")
       .select(({ fn }) => [
@@ -81,35 +95,12 @@ export class LabelReadService {
         "value",
         fn.countAll<number | string>().as("tasks"),
       ])
-      .$if(orgId !== null, (query) => query.where("org_id", "=", orgId ?? ""))
-      .$if(orgId === null && attached.size > 0, (query) =>
-        query.where("org_id", "not in", [...attached]),
-      )
+      .where(column, "in", ids)
       .groupBy(["key", "value"])
       .execute();
-    return this.used.ranked(
-      spellings.map(({ key, value, tasks }) => ({
-        label: { key, value },
-        tasks: Number(tasks),
-      })),
-    );
-  }
-
-  private async ownersIn(
-    orgId: string | null,
-    attached: ReadonlySet<string>,
-  ): Promise<Map<string, LabelledTask>> {
-    const [mine, theirs] = await Promise.all([
-      this.tasks.factsOf(null),
-      orgId === null ? null : this.team.factsIn(orgId),
-    ]);
-    return new Map([
-      ...[...(theirs ?? [])].map(
-        ([taskId, task]) => [taskId, { ...task, mine: false }] as const,
-      ),
-      ...[...mine].filter(([, task]) =>
-        orgId === null ? !attached.has(task.orgId) : task.orgId === orgId,
-      ),
-    ]);
+    return spellings.map(({ key, value, tasks }) => ({
+      label: { key, value },
+      tasks: Number(tasks),
+    }));
   }
 }

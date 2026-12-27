@@ -20,6 +20,7 @@ export interface LabelWriter {
 
 export interface LabelledTask extends LabelWriter {
   mine: boolean;
+  takenBack: boolean;
 }
 
 export interface UsedLabel {

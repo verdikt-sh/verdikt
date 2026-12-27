@@ -19,7 +19,7 @@ export class LabelAccessService {
   ) {}
 
   public async rightsIn(orgId: string | null): Promise<LabelRights> {
-    const attached = await this.preferences.attachedOrganisations();
+    const attached = await this.attached();
     const shared = orgId !== null && attached.has(orgId) ? orgId : null;
     const { owner: me } = await this.preferences.writeIdentity(
       this.clock.now(),
@@ -29,9 +29,13 @@ export class LabelAccessService {
     return {
       me,
       attached,
-      edits: ({ owner, mine }) =>
-        everyTask || (shared === null ? mine : owner === me),
+      edits: ({ owner, mine, takenBack }) =>
+        !takenBack && (everyTask || (shared === null ? mine : owner === me)),
     };
+  }
+
+  public attached(): Promise<ReadonlySet<string>> {
+    return this.preferences.attachedOrganisations();
   }
 
   public memberNames(orgId: string): Promise<ReadonlyMap<string, string>> {

@@ -31,6 +31,12 @@ describe("UsedLabelsDomainService", () => {
     ]);
   });
 
+  it("adds up a spelling counted in several parts before it picks the one written most", () => {
+    expect(ranked(["Acme", 3], ["ACME", 4], ["Acme", 3])).toEqual([
+      "client=Acme 10",
+    ]);
+  });
+
   it("keeps a key without a value apart from the same key with one", () => {
     expect(ranked([null, 1], ["Acme", 2])).toEqual([
       "client=Acme 2",

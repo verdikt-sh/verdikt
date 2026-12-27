@@ -273,6 +273,55 @@ describe("the labels of the tasks", () => {
 
       await expect(used(bed.orgId)).resolves.toEqual(["client=Acme 1"]);
     });
+
+    it("takes no label any more once its member takes it back, though I picked it up", async () => {
+      await holdPickedUpTask(bed, THEIR_TASK);
+      await set(THEIR_TASK, "client=Globex");
+
+      await pullFromAColleague(bed, {
+        id: THEIR_TASK,
+        deletedAt: bed.core.clock.now().toISOString(),
+      });
+
+      await expect(set(THEIR_TASK, "client=Ghost")).rejects.toMatchObject({
+        code: "LABEL.NOT_YOURS",
+      });
+      await expect(taskIn(bed.orgId, THEIR_TASK)).resolves.toMatchObject({
+        editable: false,
+        labels: [],
+      });
+      await expect(used(bed.orgId)).resolves.toEqual(["client=Acme 1"]);
+    });
+
+    it("still takes labels once picked up, when it only left the sync window", async () => {
+      await holdPickedUpTask(bed, THEIR_TASK);
+      await pullFromAColleague(bed, {
+        id: THEIR_TASK,
+        archivedAt: "2020-01-01T00:00:00.000Z",
+      });
+
+      await set(THEIR_TASK, "client=Nova");
+
+      await expect(taskIn(bed.orgId, THEIR_TASK)).resolves.toMatchObject({
+        editable: true,
+        labels: [labelOf("client=Nova")],
+      });
+    });
+
+    it("counts in Personal only the tasks listed there once my session of the organisation ended", async () => {
+      await bed.createTask(3, "Ship the export");
+      await set(MY_SHARED_TASK, "client=Nova");
+      await set(TASK, "client=Nova");
+      await holdPickedUpTask(bed, OTHER_TASK);
+
+      await bed.endSession();
+
+      await expect(taskIn(null, THEIR_TASK)).resolves.toBeNull();
+      await expect(used(null)).resolves.toEqual([
+        "client=Nova 2",
+        "client=Acme 1",
+      ]);
+    });
   });
 
   it("keeps the labels of my own task when another member's row with its id is deleted", async () => {

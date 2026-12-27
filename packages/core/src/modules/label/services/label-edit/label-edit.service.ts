@@ -8,14 +8,11 @@ import {
 } from "@repo/core/modules/label/database/label-set/label-set.repository.port";
 import { LabelSetAggregate } from "@repo/core/modules/label/domain/label-set/label-set.aggregate";
 import { LabelNotYoursException } from "@repo/core/modules/label/domain/label-set/label-set.exceptions";
-import type {
-  LabelChange,
-  LabelledTask,
-} from "@repo/core/modules/label/domain/label-set/label-set.types";
+import type { LabelChange } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { LabelAccessService } from "@repo/core/modules/label/services/label-access/label-access.service";
+import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
 import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
-import { TeamService } from "@repo/core/modules/team/team.service";
 
 export interface MemberTasksForgotten {
   orgId: string;
@@ -35,14 +32,17 @@ export class LabelEditService {
     private readonly sets: LabelSetRepositoryPort,
     private readonly access: LabelAccessService,
     private readonly tasks: TaskService,
-    private readonly team: TeamService,
+    private readonly labelled: LabelTaskService,
     private readonly watch: LabelWatchService,
     private readonly clock: ClockService,
   ) {}
 
   public set({ taskId, ...change }: SetLabelsInput): Promise<void> {
     return this.turns.run(taskId, async () => {
-      const task = await this.taskOf(taskId);
+      const task = await this.labelled.taskOf(taskId);
+      if (task === null) {
+        throw new ArgumentInvalidException("no task has this id");
+      }
       const { me, edits } = await this.access.rightsIn(task.orgId);
       if (!edits(task)) {
         throw new LabelNotYoursException("this task is not yours to label");
@@ -111,17 +111,5 @@ export class LabelEditService {
         this.watch.changed();
       }
     });
-  }
-
-  private async taskOf(taskId: string): Promise<LabelledTask> {
-    const known = (await this.tasks.factsOf([taskId])).get(taskId);
-    if (known !== undefined) {
-      return known;
-    }
-    const theirs = (await this.team.factsOf([taskId])).get(taskId);
-    if (theirs === undefined) {
-      throw new ArgumentInvalidException("no task has this id");
-    }
-    return { ...theirs, mine: false };
   }
 }

@@ -12,6 +12,7 @@ import { LabelAccessService } from "@repo/core/modules/label/services/label-acce
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
 import { LabelOwnerService } from "@repo/core/modules/label/services/label-owner/label-owner.service";
 import { LabelReadService } from "@repo/core/modules/label/services/label-read/label-read.service";
+import { LabelTaskService } from "@repo/core/modules/label/services/label-task/label-task.service";
 import { LabelWatchService } from "@repo/core/modules/label/services/label-watch/label-watch.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
@@ -24,6 +25,7 @@ import { CoreTeamModule } from "@repo/core/modules/team/team.module";
     { provide: LABEL_SET_REPOSITORY, useClass: LabelSetRepository },
     UsedLabelsDomainService,
     LabelAccessService,
+    LabelTaskService,
     LabelWatchService,
     LabelEditService,
     LabelOwnerService,
