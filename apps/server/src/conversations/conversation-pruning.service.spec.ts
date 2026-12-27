@@ -168,6 +168,7 @@ async function pruningOf(
     { organizationId: () => ORGANIZATION } as AccountsService,
     new ClockService({
       now: () => NOW,
+      timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),
   );

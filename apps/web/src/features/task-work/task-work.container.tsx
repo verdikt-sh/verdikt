@@ -32,7 +32,7 @@ export function TaskWorkContainer({ shell }: { shell: React.ReactNode }) {
   return (
     <>
       <HeaderPortal slot="title">
-        <WorkTitle taskId={task.id} title={task.title} />
+        <WorkTitle taskId={task.id} title={task.title} last />
       </HeaderPortal>
       <WorkSwitch task={task} off={<OffWork task={task} />} ready={shell} />
     </>

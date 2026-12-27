@@ -51,6 +51,11 @@ import {
   type CommandChannelInput,
   SessionCommandChannelService,
 } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
+import {
+  type ConversationBroughtBack,
+  type DownloadedConversations,
+  SessionConversationBringBackService,
+} from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import {
   SessionEnvironmentService,
@@ -63,6 +68,11 @@ import {
 } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
+import {
+  type SessionConversationView,
+  SessionRecordService,
+  type SessionRecordView,
+} from "@repo/core/modules/session/services/session-record/session-record.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
@@ -88,8 +98,12 @@ import {
 } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export type {
+  ConversationBroughtBack,
+  DownloadedConversations,
+  SessionConversationView,
   SessionExit,
   SessionPlace,
+  SessionRecordView,
   SessionState,
   SessionStatus,
   SessionStatusChanges,
@@ -149,11 +163,13 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly hookAnswers: SessionHookAnswersService,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
+    private readonly broughtBack: SessionConversationBringBackService,
     private readonly programs: SessionProgramService,
     private readonly titles: SessionTitleService,
     private readonly prompts: SessionPromptService,
     private readonly reports: SessionStatusReportService,
     private readonly screens: SessionScreenService,
+    private readonly records: SessionRecordService,
     private readonly views: SessionViewService,
     private readonly agents: SessionAgentService,
     private readonly environments: SessionEnvironmentService,
@@ -251,18 +267,8 @@ export class SessionService implements OnApplicationBootstrap {
     return sessions.find(({ status }) => isBusy(status)) ?? null;
   }
 
-  public async busyAmong(
-    places: readonly SessionPlace[],
-  ): Promise<Set<string>> {
-    const held = await this.forTasks([
-      ...new Set(places.map(({ taskId }) => taskId)),
-    ]);
-    return new Set(
-      [...held.values()]
-        .flat()
-        .filter(({ status }) => isBusy(status))
-        .map(({ id }) => id),
-    );
+  public busyAmong(places: readonly SessionPlace[]): Promise<Set<string>> {
+    return this.views.busyAmong(places);
   }
 
   public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {
@@ -271,6 +277,11 @@ export class SessionService implements OnApplicationBootstrap {
 
   public conversationsOf(taskId: string): Promise<SessionConversation[]> {
     return this.conversations.conversationsOf(taskId);
+  }
+
+  public showDownloadsOf(downloads: DownloadedConversations): void {
+    this.screens.showDownloadsOf(downloads);
+    this.broughtBack.bringBackFrom(downloads);
   }
 
   public firstPromptOf(taskId: string): Promise<string | null> {
@@ -376,6 +387,10 @@ export class SessionService implements OnApplicationBootstrap {
     });
   }
 
+  public bringConversationBack(sessionId: string): Promise<void> {
+    return this.broughtBack.bringBack(sessionId);
+  }
+
   public canContinue(sessionId: string): Promise<boolean> {
     return this.conversations.continuable(sessionId);
   }
@@ -417,6 +432,29 @@ export class SessionService implements OnApplicationBootstrap {
 
   public lastScreen(sessionId: string): Promise<string | null> {
     return this.screens.last(sessionId);
+  }
+
+  public recordsOf(taskId: string): Promise<SessionRecordView[]> {
+    return this.records.ofTask(taskId);
+  }
+
+  public archivedRecords(
+    alsoOf: readonly string[],
+  ): Promise<SessionRecordView[]> {
+    return this.records.archivedOrOf(alsoOf);
+  }
+
+  public conversationOf(
+    sessionId: string,
+  ): Promise<SessionConversationView | null> {
+    return this.records.conversationOf(sessionId);
+  }
+
+  public conversationIn(
+    sessionId: string,
+    file: string,
+  ): Promise<SessionConversationView | null> {
+    return this.records.conversationIn(sessionId, file);
   }
 
   public forgetScreens(taskId: string): Promise<void> {

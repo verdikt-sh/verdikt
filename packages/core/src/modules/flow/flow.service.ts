@@ -11,6 +11,7 @@ import {
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
 import type {
   FlowLaunch,
+  FlowRef,
   FrozenScript,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
@@ -173,11 +174,17 @@ import type {
   LaunchableFlows,
   LaunchableInput,
 } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
+import {
+  type NamedFlow,
+  type NamedFlowAsk,
+  type NamedFlowPlace,
+  NamedFlowService,
+} from "@repo/core/modules/flow/services/named-flow/named-flow.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
-  type NewSession,
+  type NewSessionInput,
   SessionService,
 } from "@repo/core/modules/session/session.service";
 import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
@@ -199,6 +206,12 @@ export type {
   FlowCopySource,
   FlowTarget,
 } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+export type {
+  NamedFlow,
+  NamedFlowAsk,
+  NamedFlowPlace,
+} from "@repo/core/modules/flow/services/named-flow/named-flow.service";
+export type { InputFault } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 export type { FlowConversationView } from "@repo/core/modules/flow/services/flow-conversations/flow-conversations.service";
 export type { OpenVersionChoice } from "@repo/core/modules/flow/domain/flow/merge.types";
 export type {
@@ -214,7 +227,9 @@ export type {
   FlowChoices,
   FlowLaunch,
   FlowLaunchFrom,
+  FlowInput,
   FlowLevel,
+  FlowRef,
   FrozenScript,
   InputValue,
   ItemValue,
@@ -254,11 +269,15 @@ export type {
   StepTestTarget,
 } from "@repo/core/modules/flow/services/flow-step-test/flow-step-test.service";
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
+export type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export type {
   McpSignInStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
+export type { StartFlowTrust } from "@repo/core/modules/flow/services/flow-tool-trust/flow-tool-trust.service";
+export type { StartTools } from "@repo/core/modules/flow/services/start-tools/start-tools.service";
+export type { ShownFlowTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 export type {
   ExpandInput,
   FlowStart,
@@ -308,6 +327,7 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly archives: FlowRunArchiveService,
     private readonly toolTrusts: FlowToolTrustDomainService,
     private readonly toolChecks: FlowToolCheckService,
+    private readonly namedFlows: NamedFlowService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -373,6 +393,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public conversationOf(taskId: string): Promise<FlowConversationView | null> {
     return this.flowConversations.of(taskId);
+  }
+
+  public withoutStepMarker(message: string): string {
+    return new StepDoneMarkerVO({ message }).withoutMarker();
   }
 
   public stepAddition(): StepAddition {
@@ -498,7 +522,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public createSession(
-    session: NewSession,
+    session: NewSessionInput,
     started: StartedLaunch,
   ): Promise<FlowStart> {
     return this.sessionStarts.created(session, started);
@@ -530,6 +554,23 @@ export class FlowService implements OnApplicationBootstrap {
 
   public openAsks(taskId: string): Promise<OpenAskView[]> {
     return this.reads.openAsks(taskId);
+  }
+
+  public openQuestionsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    return this.reads.openQuestionsOf(taskIds);
+  }
+
+  public idOf(ref: FlowRef): string {
+    return this.catalog.idOf(ref);
+  }
+
+  public named(
+    place: NamedFlowPlace,
+    asks: readonly NamedFlowAsk[],
+  ): Promise<NamedFlow[]> {
+    return this.namedFlows.of(place, asks);
   }
 
   public stepsOfRun(runId: string): Promise<StepsOfRunView | null> {

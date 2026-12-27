@@ -22,6 +22,8 @@ import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/sessio
 import {
   SessionAlreadyRunningException,
   SessionConversationNotFoundException,
+  SessionConversationOutdatedException,
+  SessionConversationUnreachableException,
   SessionLockNotReadyException,
   SessionMemberTaskGoneException,
   SessionOffException,
@@ -34,6 +36,7 @@ import {
   type NewSession,
   SessionService,
   type TaskLock,
+  type ConversationBroughtBack,
 } from "@repo/core/modules/session/session.service";
 import { archiveSession } from "@repo/core/test-utils/archive-testing";
 import {
@@ -122,6 +125,12 @@ describe("SessionService", () => {
       return Promise.resolve(null);
     });
     return args;
+  }
+
+  async function broughtBackThenResumed(): Promise<string[]> {
+    await sessions.ended(FIRST, CLEAN);
+    await sessions.bringConversationBack(FIRST);
+    return resumed();
   }
 
   async function firstListed() {
@@ -1994,6 +2003,126 @@ describe("SessionService", () => {
       expect(await firstListed()).toMatchObject({
         state: "on",
         conversationMissing: false,
+      });
+    });
+
+    describe("that only a server still has", () => {
+      const DOWNLOAD = "/downloads/copy.jsonl";
+      const asked: { taskId: string; sessionId: string }[] = [];
+      let answer: ConversationBroughtBack | Error;
+
+      beforeEach(async () => {
+        asked.length = 0;
+        answer = "put-back";
+        store.write(DOWNLOAD, "from the server\n");
+        sessions.showDownloadsOf({
+          fileOf: () => Promise.resolve(null),
+          bringBack: async (session, putBack) => {
+            asked.push(session);
+            if (answer instanceof Error) throw answer;
+            if (answer === "put-back") await putBack(DOWNLOAD);
+            return answer;
+          },
+        });
+        await reported("Stop");
+      });
+
+      it("puts it back, then resumes it", async () => {
+        const args = await broughtBackThenResumed();
+
+        expect(args.slice(0, 2)).toEqual(["--resume", conversation]);
+        expect(store.read(file)).toBe("from the server\n");
+        expect(asked).toEqual([{ taskId: TASK, sessionId: FIRST }]);
+        expect(await firstListed()).toMatchObject({
+          state: "on",
+          conversationMissing: false,
+        });
+      });
+
+      it("asks no server for a conversation that is here, or for a session that is on", async () => {
+        store.write(file, "said here\n");
+        await sessions.bringConversationBack(FIRST);
+        await broughtBackThenResumed();
+        await vi.waitFor(() => {
+          expect(store.kept).toContain(FIRST);
+        });
+        store.remove(file);
+        await sessions.bringConversationBack(FIRST);
+        await broughtBackThenResumed();
+
+        expect(store.read(file)).toBe("said here\n");
+        expect(asked).toEqual([]);
+      });
+
+      it.each([
+        ["unreachable" as const, SessionConversationUnreachableException],
+        ["outdated" as const, SessionConversationOutdatedException],
+        [new Error("the disk is full"), Error],
+      ])(
+        "refuses the resume without calling the conversation lost when it cannot come now, and goes on once it can (%s)",
+        async (cause, refusal) => {
+          answer = cause;
+          await sessions.ended(FIRST, CLEAN);
+
+          await expect(
+            sessions.bringConversationBack(FIRST),
+          ).rejects.toBeInstanceOf(refusal);
+          expect(await firstListed()).toMatchObject({
+            state: "off",
+            conversationMissing: false,
+          });
+
+          answer = "put-back";
+          await expect(broughtBackThenResumed()).resolves.toContain("--resume");
+        },
+      );
+
+      it("no longer calls lost a conversation the server may have once it is out of reach", async () => {
+        answer = "gone";
+        await expect(broughtBackThenResumed()).rejects.toBeInstanceOf(
+          SessionConversationNotFoundException,
+        );
+        answer = "unreachable";
+        await expect(
+          sessions.bringConversationBack(FIRST),
+        ).rejects.toBeInstanceOf(SessionConversationUnreachableException);
+
+        expect(await firstListed()).toMatchObject({
+          conversationMissing: false,
+        });
+      });
+
+      it("does not call it lost for having looked whether it can go on", async () => {
+        await sessions.ended(FIRST, CLEAN);
+
+        await expect(sessions.canContinue(FIRST)).resolves.toBe(false);
+
+        expect(await firstListed()).toMatchObject({
+          conversationMissing: false,
+        });
+      });
+
+      it("brings it back once for two resumes at the same time", async () => {
+        await sessions.ended(FIRST, CLEAN);
+
+        await Promise.all([
+          sessions.bringConversationBack(FIRST),
+          sessions.bringConversationBack(FIRST),
+        ]);
+
+        expect(asked).toHaveLength(1);
+      });
+
+      it("says the conversation is lost when the server has none either", async () => {
+        answer = "gone";
+
+        await expect(broughtBackThenResumed()).rejects.toBeInstanceOf(
+          SessionConversationNotFoundException,
+        );
+        expect(await firstListed()).toMatchObject({
+          state: "off",
+          conversationMissing: true,
+        });
       });
     });
 

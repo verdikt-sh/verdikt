@@ -70,6 +70,7 @@ const MUTATION_NAMES: readonly SyncMutationName[] = [
   "comment.save",
   "document.save",
   "taskActivity.save",
+  "automation.save",
 ];
 
 function mutationNameOf(name: string): SyncMutationName {

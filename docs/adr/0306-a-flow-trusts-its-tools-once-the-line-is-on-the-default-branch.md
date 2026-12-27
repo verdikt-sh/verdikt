@@ -4,7 +4,7 @@ status: accepted
 
 # 0306 — A flow trusts its tools once the line is on the default branch
 
-A flow that improves tools, or writes some, stops at every change: each version is new, so each is asked about ([ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md), [ADR-0308](0308-a-flow-asks-about-the-tools-of-its-branch-once-and-runs-the-file-of-the-worktree.md)). `trust-tools: true`, at the top of the flow file, lets its new and changed tools run without that question. This completes [ADR-0250](0250-the-start-question-covers-the-whole-flow-and-is-answered-where-it-is-asked.md) and ADR-0308, which stay accepted.
+A flow that improves tools, or writes some, stops at every change: each version is new, so each is asked about ([ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md), [ADR-0304](0304-a-flow-asks-about-the-tools-of-its-branch-once-and-runs-the-file-of-the-worktree.md)). `trust-tools: true`, at the top of the flow file, lets its new and changed tools run without that question. This completes [ADR-0250](0250-the-start-question-covers-the-whole-flow-and-is-answered-where-it-is-asked.md) and ADR-0304, which stay accepted.
 
 **The line counts by itself only on the default branch.** An agent can write it in its worktree, and a colleague on a branch. So the file launched must have the line, and so must the file of the same name at the commit of the default branch of the remote, `origin/HEAD`, as last fetched, read again at each launch. Verdikt asks whenever that is not certain: no remote, no such file there, a file it cannot read or that has a problem, a local copy, a task's worktree or another branch whose line is not there yet, and a personal flow, which has no default branch.
 
@@ -19,6 +19,8 @@ A flow that improves tools, or writes some, stops at every change: each version 
 **A revoked yes stops counting at once.** The run keeps which answers its trust rests on, and reads them again before each call: once one is revoked in Settings, its tools ask as usual, and a new yes to the same versions brings the trust back. A run whose line is on the default branch, with no tool that differs, rests on no yes and has nothing to revoke. A tool already running goes on.
 
 **The trust covers one question of the tool gate, the trust in the version.** The `confirm:` of a tool still asks when an agent calls the tool, and the run keeps the `confirm:` each tool had when it started: the stricter of the two wins, so an agent cannot remove the line and publish. A step of a flow does not ask for the `confirm:` of its tool: it asks only when the step says `confirm: true`, since the flow file already says what the step runs. A missing key still asks. The `run:` scripts, `launch.sh` and MCP servers ask as before, and a flow called by this one follows its own line.
+
+**An automation waits for that yes.** It starts a flow with nobody looking, so a run whose flow has a line not approved yet is held, and shows the flow file. Approving it is the same yes as at a start by hand.
 
 **A personal tool still asks.** It is never on a default branch, and an agent can write in the folder it is kept in.
 

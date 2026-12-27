@@ -12,8 +12,10 @@ import { lastPid, pidsSaying } from "./log-files.js";
 import {
   addGitRepository,
   openNewTask,
+  openTaskWork,
   prompt,
   startQuestion,
+  submitSession,
   submitTask,
   trustAndStart,
 } from "./new-task-screen.js";
@@ -300,30 +302,28 @@ test("what a passed launch leaves running is stopped with the app, and nothing s
   }
 });
 
-test("a launch that writes 20,000 lines is read once, followed by one stream, and keeps only its last lines on screen", async () => {
+test("a launch that writes 20,000 lines is read once by each page, followed by one stream, and keeps only its last lines on screen", async () => {
   const platform = repoAskingLate(FLOODS);
   await withApp(test.info().outputPath("user-data"), async (app) => {
     const page = await watchHostCalls(app);
     const home = await homeOf(app);
     await openNewTask(app, page);
     await addGitRepository(app, page, platform.root);
-    await submitTask(page, "Fix the login");
+    const callsTo = async (procedure: string): Promise<number> =>
+      (await hostCalls(page)).filter((call) => call.procedure === procedure)
+        .length;
+    const { taskId } = await submitSession(page, "Fix the login");
     await expect(trustDialog(page)).toBeVisible();
-    const before = (await hostCalls(page)).filter(
-      (call) => call.procedure === "script.watchRun",
-    ).length;
+    await openTaskWork(page, taskId);
+    await expect.poll(() => callsTo("script.get")).toBe(2);
+    await expect(trustDialog(page)).toBeVisible();
+    const before = await callsTo("script.watchRun");
     await page.getByRole("button", { name: /Trust and run/u }).click();
 
     const log = launchLog(page);
     await expect(log.getByText("line 19999", { exact: true })).toBeVisible();
-    const calls = await hostCalls(page);
-    expect(
-      calls.filter((call) => call.procedure === "script.get"),
-    ).toHaveLength(1);
-    expect(
-      calls.filter((call) => call.procedure === "script.watchRun").length -
-        before,
-    ).toBe(1);
+    expect(await callsTo("script.get")).toBe(2);
+    expect((await callsTo("script.watchRun")) - before).toBe(1);
     expect(await log.locator(".whitespace-pre").count()).toBeLessThan(80);
     await log.evaluate((element) => {
       element.scrollTop = 0;

@@ -2,6 +2,7 @@ import type { Skill } from "@repo/sdk";
 import { ArrowUp } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { PromptField } from "~/components/flow-fields/prompt-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";
@@ -10,9 +11,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { PromptField } from "~/features/new-task/components/prompt-field";
-import type { MenuFlow } from "~/features/new-task/lib/skill-tokens";
 import type { PathOfFile } from "~/lib/dropped-file";
+import type { MenuFlow } from "~/lib/skill-tokens";
 
 type PromptBlockProps = {
   prompt: string;

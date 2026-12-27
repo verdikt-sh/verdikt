@@ -9,9 +9,11 @@ const coreMessage =
   /^@repo\/core\/modules\/[^/]+\/(queries|commands)\/([^/]+)\/\2\.(query|command)$/;
 const sdkContract = /^@repo\/sdk(\/[a-z-]+)?$/;
 const sdkHelpers = new Set([
+  "@repo/sdk/automation-title",
   "@repo/sdk/electron-bridge",
   "@repo/sdk/electron-client",
   "@repo/sdk/exception-codes",
+  "@repo/sdk/start-choice",
   "@repo/sdk/task-title",
   "@repo/sdk/terminal-channel",
   "@repo/sdk/uuid-v7",

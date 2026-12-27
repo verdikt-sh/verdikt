@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { withApp } from "./launch-app.js";
 import { addGitRepository, openNewTask, prompt } from "./new-task-screen.js";
 import { homeOf, repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const ARGUMENT = "add a button";
 
@@ -84,10 +85,7 @@ test("a flow: step runs its sub-flow to the end, the sidebar unfolds it into its
     const taskView = new RegExp(`/tasks/${taskId}$`, "u");
     await expect(async () => {
       if (!taskView.test(page.url())) {
-        await tasksTree(page)
-          .getByRole("treeitem", { level: 1 })
-          .getByRole("link")
-          .click();
+        await taskRows(page).getByRole("link").click();
       }
       await expect(
         page

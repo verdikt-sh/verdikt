@@ -1,9 +1,9 @@
 import type { FlowRun, FlowRunStep, StepScriptRun, Task } from "@repo/sdk";
 
 import { useStepsOfRun, useTaskRuns } from "~/api/flow.queries";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
+import { WorkHere } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
@@ -71,9 +71,9 @@ export function StepScriptWork({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>
+        <WorkHere taskId={taskId}>
           {stepTitleOf(step.id, { round: run.round, ofRun })}
-        </HeaderTitle>
+        </WorkHere>
         <StatusGlyph
           status={
             run.stop?.kind === "limit" && attempt === null

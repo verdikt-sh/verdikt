@@ -85,6 +85,69 @@ describe("the SQLite migrations, for several organisations (ADR-0183)", () => {
     ).resolves.toEqual([{ leaving_at: AT }]);
   });
 
+  it("queues the automations of every organisation joined for its server, signed out ones included, leaves the others here, and pulls every organisation again (ADR-0293)", async () => {
+    await new DatabaseMigrator(db, migrationsBefore("0081")).migrateToLatest();
+    await db
+      .insertInto("sync_organisation")
+      .values([
+        { ...organisation(NORTHWIND, true), cursor: 12 },
+        organisation(CONTOSO, false),
+      ])
+      .execute();
+    await db
+      .insertInto("task_activity_outbox_target")
+      .values({ org_id: NORTHWIND })
+      .execute();
+    const automation = (
+      id: string,
+      orgId: string,
+      deletedAt: string | null,
+    ) => ({
+      id,
+      org_id: orgId,
+      owner: organisation(orgId, true).owner,
+      name: id,
+      flow_level: "project",
+      flow_name: "report",
+      repo_name: "platform",
+      inputs: "{}",
+      cron: "0 8 * * *",
+      enabled: 1,
+      checked_until: AT,
+      created_at: AT,
+      updated_at: AT,
+      deleted_at: deletedAt,
+    });
+    await db
+      .insertInto("automation")
+      .values([
+        automation("shared", NORTHWIND, null),
+        automation("removed", NORTHWIND, AT),
+        automation("signed-out", CONTOSO, null),
+        automation("personal", "personal-space", null),
+      ])
+      .execute();
+
+    await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+    await expect(
+      db
+        .selectFrom("automation_outbox")
+        .selectAll()
+        .orderBy("automation_id")
+        .execute(),
+    ).resolves.toEqual([
+      { org_id: NORTHWIND, automation_id: "shared", revision: 1 },
+      { org_id: CONTOSO, automation_id: "signed-out", revision: 1 },
+    ]);
+    await expect(
+      db.selectFrom("automation").select("device_id").distinct().execute(),
+    ).resolves.toEqual([{ device_id: null }]);
+    await expect(
+      db.selectFrom("sync_organisation").select("cursor").distinct().execute(),
+    ).resolves.toEqual([{ cursor: 0 }]);
+  });
+
   it("pulls every organisation again from the start, so the documents of every kind an older app was not handed come down (ADR-0191)", async () => {
     await new DatabaseMigrator(db, migrationsBefore("0059")).migrateToLatest();
     await db

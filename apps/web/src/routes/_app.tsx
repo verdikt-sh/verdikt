@@ -20,6 +20,7 @@ import { ToolQuestionContainer } from "~/features/tools/tool-question.container"
 import { ToolsUsedContainer } from "~/features/tools/tools-used.container";
 import { useRememberAppScreen } from "~/hooks/use-remember-app-screen";
 import { useRememberLastPlace } from "~/hooks/use-remember-last-place";
+import { automationListQuery } from "~/lib/automation-queries";
 import { chosenRepoOf } from "~/lib/chosen-repo";
 import { guardFirstLaunch } from "~/lib/first-launch";
 import {
@@ -30,6 +31,7 @@ import {
   launchScriptQuery,
   preferencesQuery,
   repoListQuery,
+  serverQuery,
   skillListQuery,
   taskListQuery,
   taskPanelsQuery,
@@ -123,6 +125,12 @@ export const Route = createFileRoute("/_app")({
   loader: ({ context }) => {
     void context.queryClient
       .query({ ...taskListQuery(), staleTime: Infinity })
+      .catch(() => null);
+    void context.queryClient
+      .query({ ...serverQuery(), staleTime: Infinity })
+      .then(({ shown }) =>
+        context.queryClient.query(automationListQuery(shown)),
+      )
       .catch(() => null);
     void context.queryClient.query(claudeModelsQuery()).catch(() => null);
     void context.queryClient.query(flowGroupsQuery()).catch(() => null);

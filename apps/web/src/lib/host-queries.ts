@@ -58,12 +58,6 @@ export function archivedQuery() {
   });
 }
 
-export async function invalidateArchived(
-  queryClient: QueryClient,
-): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: archivedQuery().queryKey });
-}
-
 export async function cancelRestoreReads(
   queryClient: QueryClient,
 ): Promise<void> {

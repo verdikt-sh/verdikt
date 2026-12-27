@@ -162,6 +162,9 @@ function Tree({
       onRunOpen={onRunOpen}
       onStepOpen={onStepOpen}
       onPhaseOpen={onPhaseOpen}
+      onFold={vi.fn()}
+      onAutomationOpen={vi.fn()}
+      onHeldRunOpen={vi.fn()}
       onNavigate={(move) => {
         setSelected(move.selected);
         setExpanded((current) => {

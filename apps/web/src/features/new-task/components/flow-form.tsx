@@ -11,14 +11,11 @@ import {
 
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
+import { FlowFields } from "~/components/flow-fields/flow-fields";
+import { LaunchTextField } from "~/components/flow-fields/launch-text-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import { FlowNotLoaded } from "~/features/new-task/components/flow-asks";
-import {
-  FlowFields,
-  LaunchTextField,
-  NothingToFill,
-} from "~/features/new-task/components/flow-fields";
 import type { ShownView } from "~/features/new-task/components/flow-pane-header";
 import { FormRepository } from "~/features/new-task/components/form-repository";
 import {
@@ -27,23 +24,13 @@ import {
 } from "~/features/new-task/components/launch-breadcrumb";
 import { LaunchPane } from "~/features/new-task/components/launch-frame";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
+import { NothingToFill } from "~/features/new-task/components/nothing-to-fill";
 import { StepsPane } from "~/features/new-task/components/steps-pane";
 import { useFlowStart } from "~/features/new-task/hooks/use-flow-start";
 import { useHeldPress } from "~/features/new-task/hooks/use-held-press";
 import type { LaunchedFlow } from "~/features/new-task/hooks/use-launched-flow";
 import { useSingleEnter } from "~/features/new-task/hooks/use-single-enter";
 import type { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
-import { isTooLong, PROMPT_LIMIT } from "~/features/new-task/lib/composer";
-import {
-  type FlowFill,
-  type FormValues,
-  initialValuesOf,
-  unmetOf,
-  refusedOf,
-  offersSkills,
-  waitsForSource,
-} from "~/features/new-task/lib/flow-form";
-import { goneSkillsOf } from "~/features/new-task/lib/skill-picks";
 import {
   branchGoneOf,
   flowMissingOf,
@@ -54,12 +41,23 @@ import {
 } from "~/features/new-task/stores/flow-fills";
 import { useConfirm } from "~/hooks/use-confirm";
 import {
+  type FlowFill,
+  type FormValues,
+  initialValuesOf,
+  unmetOf,
+  refusedOf,
+  offersSkills,
+  waitsForSource,
+} from "~/lib/flow-form";
+import {
   hasLocalCopy,
   launchFromOf,
   launchProblemOf,
   LOCAL_COPY,
 } from "~/lib/flow-launch-from";
+import { launchTextErrorOf } from "~/lib/launch-ask";
 import { messageOf } from "~/lib/messages";
+import { goneSkillsOf } from "~/lib/skill-picks";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -97,18 +95,6 @@ function repoProblemOf(
     ? null
     : messageOf("FLOW_FORM.OTHER_REPO", { flow: flow.token, repo: repo.name })
         .text;
-}
-
-function textErrorOf(
-  flow: Pick<FlowSummary, "token">,
-  text: string,
-): string | null {
-  if (text.trim() === "") {
-    return messageOf("FLOW_FORM.TEXT_MISSING", { flow: flow.token }).text;
-  }
-  return isTooLong(`${flow.token} ${text}`)
-    ? messageOf("FLOW_FORM.TOO_LONG", { limit: PROMPT_LIMIT }).text
-    : null;
 }
 
 function firstControlIn(
@@ -272,7 +258,7 @@ function FormBody({
       return <NothingToFill token={known.token} />;
     }
     case "text": {
-      const error = tried ? textErrorOf(known, kept.text) : null;
+      const error = tried ? launchTextErrorOf(known.token, kept.text) : null;
       return (
         <LaunchTextField
           steps={flow?.steps ?? []}
@@ -386,7 +372,10 @@ export function FlowForm({
       focusField(idOf(wrong));
       return true;
     }
-    if (known.launchAsk === "text" && textErrorOf(known, given.text) !== null) {
+    if (
+      known.launchAsk === "text" &&
+      launchTextErrorOf(known.token, given.text) !== null
+    ) {
       focusField(textId);
       return true;
     }

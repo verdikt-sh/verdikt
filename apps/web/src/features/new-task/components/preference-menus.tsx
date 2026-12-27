@@ -4,6 +4,7 @@ import type {
   Preferences,
   SetPreferenceInput,
 } from "@repo/sdk";
+import { effortUsedOf } from "@repo/sdk/start-choice";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -13,7 +14,6 @@ import { SettingRow } from "~/features/new-task/components/setting-row";
 import type { MenuExtra } from "~/features/new-task/lib/composer";
 import {
   effortChoicesOf,
-  effortUsedOf,
   FAST_MODE,
   modelChoicesOf,
   modelOf,
