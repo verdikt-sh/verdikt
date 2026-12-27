@@ -95,6 +95,18 @@ it("shows the account of each space, and none preselected where none is chosen",
   ).toHaveTextContent("Choose an account…");
 });
 
+it("says in the name of the control that the account of a space is signed out", async () => {
+  show(
+    overviewOf({ accounts: [HOME_ACCOUNT, account({ state: "signed-out" })] }),
+  );
+
+  expect(
+    await screen.findByRole("combobox", {
+      name: "Claude account of Northwind: robin@acme.example.com, signed out",
+    }),
+  ).toBeVisible();
+});
+
 it("changes at once when nothing runs", async () => {
   show(overviewOf());
 

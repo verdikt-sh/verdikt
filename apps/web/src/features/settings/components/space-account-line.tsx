@@ -26,6 +26,15 @@ function detailOf(account: AgentAccount): string {
     .join(" · ");
 }
 
+function shownText(shown: AgentAccount | null): string {
+  if (shown === null) {
+    return "none yet";
+  }
+  return shown.state === "signed-out"
+    ? `${accountName(shown)}, signed out`
+    : accountName(shown);
+}
+
 export function SpaceAccountLine({
   named: { space, name },
   accounts,
@@ -54,7 +63,7 @@ export function SpaceAccountLine({
           id={id}
           size="sm"
           className="w-58 max-w-full"
-          aria-label={`Claude account of ${name}: ${shown === null ? "none yet" : accountName(shown)}`}
+          aria-label={`Claude account of ${name}: ${shownText(shown)}`}
         >
           <span className="min-w-0 flex-1 truncate text-left text-row">
             {shown === null ? (
@@ -67,9 +76,7 @@ export function SpaceAccountLine({
             <span
               title="Signed out"
               className="size-1.5 shrink-0 rounded-full bg-warning"
-            >
-              <span className="sr-only">Signed out</span>
-            </span>
+            />
           )}
         </SelectTrigger>
         <SelectContent position="popper" align="end" className="w-72">
