@@ -6,9 +6,9 @@ import { APP_URL, sidebar } from "./server-screen.js";
 export const WORK_ACCOUNT = "robin@northwind.example.com";
 
 export type RunningChoice =
-  | "Keep them running"
-  | "Restart them now"
-  | "Decide in each session";
+  | "Keep it running"
+  | "Restart it now"
+  | "Decide in the session";
 
 type SpaceAccount = { space: string; email: string };
 

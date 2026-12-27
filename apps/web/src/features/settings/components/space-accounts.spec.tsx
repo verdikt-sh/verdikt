@@ -164,6 +164,27 @@ it("asks what the running sessions do, with what it would interrupt and what it 
   });
 });
 
+it("speaks of one session when a single one runs", async () => {
+  host.facts.mockResolvedValue({ running: 1, interrupted: 1, inFlowRuns: 0 });
+  show(overviewOf());
+
+  await pickForNorthwind();
+
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent(
+    "1 session is running on the previous account.",
+  );
+  expect(
+    within(dialog)
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([
+    "Keep it runningIt switches at its next start.",
+    "Restart it nowIt resumes its conversation. 1 reply is interrupted.",
+    "Decide in the sessionIt asks when you open it.",
+  ]);
+});
+
 it("keeps the previous account when the question is cancelled", async () => {
   const user = userEvent.setup();
   host.facts.mockResolvedValue({ running: 1, interrupted: 0, inFlowRuns: 0 });

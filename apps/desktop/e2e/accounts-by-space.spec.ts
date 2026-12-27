@@ -219,7 +219,7 @@ test.describe("against a real server", () => {
 
           await changeAccount(page, {
             ...toTerminal,
-            running: "Keep them running",
+            running: "Keep it running",
           });
           await startsNothingMore(page, claude, 2);
           await pickAccount(page, toWork);
@@ -229,7 +229,7 @@ test.describe("against a real server", () => {
 
           await changeAccount(page, {
             ...toTerminal,
-            running: "Restart them now",
+            running: "Restart it now",
           });
           const restarted = await nextStart(claude, 2);
           expect(restarted).toEqual({
@@ -251,7 +251,7 @@ test.describe("against a real server", () => {
           await openAgents(page);
           await changeAccount(page, {
             ...toWork,
-            running: "Decide in each session",
+            running: "Decide in the session",
           });
           await closeSettings(page);
           await openSession(page, shared, IN_NORTHWIND);
@@ -268,7 +268,7 @@ test.describe("against a real server", () => {
           );
           await changeAccount(page, {
             ...toWork,
-            running: "Decide in each session",
+            running: "Decide in the session",
           });
           await closeSettings(page);
           await openSession(page, shared, IN_NORTHWIND);

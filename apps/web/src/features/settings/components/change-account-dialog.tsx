@@ -24,34 +24,57 @@ type ChangeAccountDialogProps = {
 
 type Choice = { value: RunningChoice; title: string; detail: string };
 
+const OF_ONE: Choice[] = [
+  {
+    value: "keep",
+    title: "Keep it running",
+    detail: "It switches at its next start.",
+  },
+  {
+    value: "restart",
+    title: "Restart it now",
+    detail: "It resumes its conversation.",
+  },
+  {
+    value: "each",
+    title: "Decide in the session",
+    detail: "It asks when you open it.",
+  },
+];
+
+const OF_SEVERAL: Choice[] = [
+  {
+    value: "keep",
+    title: "Keep them running",
+    detail: "They switch at their next start.",
+  },
+  {
+    value: "restart",
+    title: "Restart them now",
+    detail: "They resume their conversation.",
+  },
+  {
+    value: "each",
+    title: "Decide in each session",
+    detail: "Each one asks when you open it.",
+  },
+];
+
 function interruptedText(interrupted: number): string {
-  const base = "They resume their conversation.";
-  if (interrupted === 0) {
-    return base;
-  }
   return interrupted === 1
-    ? `${base} 1 reply is interrupted.`
-    : `${base} ${formatCount(interrupted)} replies are interrupted.`;
+    ? "1 reply is interrupted."
+    : `${formatCount(interrupted)} replies are interrupted.`;
 }
 
-function choicesOf(interrupted: number): Choice[] {
-  return [
-    {
-      value: "keep",
-      title: "Keep them running",
-      detail: "They switch at their next start.",
-    },
-    {
-      value: "restart",
-      title: "Restart them now",
-      detail: interruptedText(interrupted),
-    },
-    {
-      value: "each",
-      title: "Decide in each session",
-      detail: "Each one asks when you open it.",
-    },
-  ];
+function choicesOf(asked: number, interrupted: number): Choice[] {
+  return (asked === 1 ? OF_ONE : OF_SEVERAL).map((choice) =>
+    choice.value === "restart" && interrupted > 0
+      ? {
+          ...choice,
+          detail: `${choice.detail} ${interruptedText(interrupted)}`,
+        }
+      : choice,
+  );
 }
 
 function inFlowsText(inFlowRuns: number): string {
@@ -71,6 +94,7 @@ export function ChangeAccountDialog({
   const [picked, setPicked] = useState<RunningChoice>("keep");
   const id = useId();
   const asked = running - inFlowRuns;
+  const choices = choicesOf(asked, interrupted);
   const sessions =
     asked === 1
       ? "1 session is running"
@@ -92,15 +116,13 @@ export function ChangeAccountDialog({
         layout="list"
         value={picked}
         onValueChange={(value) => {
-          const choice = choicesOf(interrupted).find(
-            (one) => one.value === value,
-          );
+          const choice = choices.find((one) => one.value === value);
           if (choice !== undefined) {
             setPicked(choice.value);
           }
         }}
       >
-        {choicesOf(interrupted).map(({ value, title, detail }) => (
+        {choices.map(({ value, title, detail }) => (
           <RadioGroupItem
             key={value}
             variant="row"
