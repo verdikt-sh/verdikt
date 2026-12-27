@@ -1,7 +1,9 @@
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { renderAt } from "~/__tests__/render-at";
 import {
   HeaderPortal,
   HeaderSlotProvider,
@@ -20,18 +22,19 @@ beforeEach(() => {
 
 type Folds = { sidebar: boolean; right: boolean };
 
-function renderHeader(folded: Folds, title?: string) {
+async function renderHeader(folded: Folds, title?: string) {
   const onShow = vi.fn();
-  render(
-    <TooltipProvider>
-      <MainHeader title={title} folded={folded} onShow={onShow} />
-    </TooltipProvider>,
-  );
+  renderAt({
+    path: "/",
+    queryClient: new QueryClient(),
+    screen: <MainHeader title={title} folded={folded} onShow={onShow} />,
+  });
+  await screen.findByRole("banner");
   return { onShow };
 }
 
-it("names the screen it heads when the screen has a title", () => {
-  renderHeader({ sidebar: false, right: false }, "New task");
+it("names the screen it heads when the screen has a title", async () => {
+  await renderHeader({ sidebar: false, right: false }, "New task");
 
   expect(screen.getByRole("banner")).toHaveTextContent("New task");
 });
@@ -63,14 +66,14 @@ it("holds what a screen puts in its title and actions slots", async () => {
   ).toBeVisible();
 });
 
-it("shows no panel button while both panels are open", () => {
-  renderHeader({ sidebar: false, right: false });
+it("shows no panel button while both panels are open", async () => {
+  await renderHeader({ sidebar: false, right: false });
 
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("shows the sidebar back from its button once the sidebar is folded", () => {
-  const { onShow } = renderHeader({ sidebar: true, right: false });
+it("shows the sidebar back from its button once the sidebar is folded", async () => {
+  const { onShow } = await renderHeader({ sidebar: true, right: false });
 
   fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
 
@@ -80,8 +83,18 @@ it("shows the sidebar back from its button once the sidebar is folded", () => {
   ).not.toBeInTheDocument();
 });
 
-it("shows the right panel back from its button once the right panel is folded", () => {
-  const { onShow } = renderHeader({ sidebar: false, right: true });
+it("holds Back, Forward and Show sidebar, in that order, once the sidebar is folded", async () => {
+  await renderHeader({ sidebar: true, right: false });
+
+  expect(
+    screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual(["Back", "Forward", "Show sidebar"]);
+});
+
+it("shows the right panel back from its button once the right panel is folded", async () => {
+  const { onShow } = await renderHeader({ sidebar: false, right: true });
 
   fireEvent.click(screen.getByRole("button", { name: "Show right panel" }));
 
@@ -92,7 +105,7 @@ it("shows the right panel back from its button once the right panel is folded", 
 });
 
 it("names the shortcut of a panel button in its tooltip, one key per key cap", async () => {
-  renderHeader({ sidebar: true, right: false });
+  await renderHeader({ sidebar: true, right: false });
 
   act(() => {
     screen.getByRole("button", { name: "Show sidebar" }).focus();

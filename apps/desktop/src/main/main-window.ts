@@ -1,6 +1,6 @@
 import { BrowserWindow } from "electron";
 
-const TRAFFIC_LIGHT_POSITION = { x: 16, y: 18 };
+const TRAFFIC_LIGHT_POSITION = { x: 16, y: 15 };
 const SHOW_FALLBACK_MS = 2000;
 const OFF_SCREEN_POSITION = -30_000;
 

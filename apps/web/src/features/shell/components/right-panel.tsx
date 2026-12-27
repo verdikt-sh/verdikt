@@ -1,3 +1,4 @@
+import { HistoryButtons } from "~/components/app-shell/history-buttons";
 import {
   PanelSlot,
   PanelSlotProvider,
@@ -8,6 +9,7 @@ import { cn } from "~/lib/cn";
 type RightPanelProps = {
   reading: boolean;
   fullPage: boolean;
+  sidebarFolded: boolean;
   folded: boolean;
   onHide: () => void;
   children: React.ReactNode;
@@ -16,6 +18,7 @@ type RightPanelProps = {
 export function RightPanel({
   reading,
   fullPage,
+  sidebarFolded,
   folded,
   onHide,
   children,
@@ -42,6 +45,7 @@ export function RightPanel({
               (reading ? "pl-beside-lights-1.5" : "pl-beside-lights-3"),
           )}
         >
+          {fullPage && sidebarFolded && <HistoryButtons />}
           <PanelSlot />
           <PanelButton side="right" action="hide" onClick={onHide} />
         </div>
