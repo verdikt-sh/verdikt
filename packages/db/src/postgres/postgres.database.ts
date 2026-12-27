@@ -23,6 +23,18 @@ import {
   type ConversationCopyTable,
 } from "@repo/db/postgres/tables/conversation-copy.table";
 import {
+  COST_FORGOTTEN_COLUMNS,
+  type CostForgottenTable,
+} from "@repo/db/postgres/tables/cost-forgotten.table";
+import {
+  COST_SESSION_COLUMNS,
+  type CostSessionTable,
+} from "@repo/db/postgres/tables/cost-session.table";
+import {
+  COST_SLOT_COLUMNS,
+  type CostSlotTable,
+} from "@repo/db/postgres/tables/cost-slot.table";
+import {
   FLOW_STEP_START_COLUMNS,
   type FlowStepStartTable,
 } from "@repo/db/postgres/tables/flow-step-start.table";
@@ -130,6 +142,9 @@ export interface ServerTables {
   storage_snapshot: StorageSnapshotTable;
   task_label: TaskLabelTable;
   label_name: LabelNameTable;
+  cost_slot: CostSlotTable;
+  cost_session: CostSessionTable;
+  cost_forgotten: CostForgottenTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -159,4 +174,7 @@ export const POSTGRES_COLUMNS = {
   storage_snapshot: STORAGE_SNAPSHOT_COLUMNS,
   task_label: TASK_LABEL_COLUMNS,
   label_name: LABEL_NAME_COLUMNS,
+  cost_slot: COST_SLOT_COLUMNS,
+  cost_session: COST_SESSION_COLUMNS,
+  cost_forgotten: COST_FORGOTTEN_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;
