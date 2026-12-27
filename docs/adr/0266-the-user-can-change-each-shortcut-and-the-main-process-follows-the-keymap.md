@@ -25,3 +25,5 @@ A command left without a chord stays in the command menu, which lists there thos
 Set aside: recording in the page, which loses the chords the main process or the menu takes first; storing the whole keymap, which would freeze today's defaults for everyone who changed one chord; letting the user take a chord from the menu or the system, which macOS answers before the app or which would cost them Copy or Quit.
 
 We accept that the user who clears the command menu's own chord gets it back from Settings only, and that a stored preference whose shape is broken falls back to the defaults as a whole.
+
+[ADR-0305](0305-a-user-can-give-a-control-chord-to-a-shortcut-on-macos.md) says which ⌃ chords a user can record on macOS.
