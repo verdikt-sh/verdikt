@@ -25,6 +25,7 @@
     "./repo": "./src/repo.contract.ts",
     "./server": "./src/server.contract.ts",
     "./session": "./src/session.contract.ts",
+    "./start-choice": "./src/start-choice.ts",
     "./storage-alert-words": "./src/storage-alert-words.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
     "./task": "./src/task.contract.ts",
