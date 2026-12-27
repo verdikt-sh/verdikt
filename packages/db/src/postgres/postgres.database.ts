@@ -31,6 +31,10 @@ import {
   type FrictionTable,
 } from "@repo/db/postgres/tables/friction.table";
 import {
+  LABEL_NAME_COLUMNS,
+  type LabelNameTable,
+} from "@repo/db/postgres/tables/label-name.table";
+import {
   LINK_COLUMNS,
   type LinkTable,
 } from "@repo/db/postgres/tables/link.table";
@@ -74,6 +78,10 @@ import {
   SYNC_REFUSED_MUTATION_COLUMNS,
   type SyncRefusedMutationTable,
 } from "@repo/db/postgres/tables/sync-refused-mutation.table";
+import {
+  TASK_LABEL_COLUMNS,
+  type TaskLabelTable,
+} from "@repo/db/postgres/tables/task-label.table";
 import {
   SYNCED_COLUMNS,
   type SyncedDatabase,
@@ -120,6 +128,8 @@ export interface ServerTables {
   storage_alert: StorageAlertTable;
   storage_policy: StoragePolicyTable;
   storage_snapshot: StorageSnapshotTable;
+  task_label: TaskLabelTable;
+  label_name: LabelNameTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -147,4 +157,6 @@ export const POSTGRES_COLUMNS = {
   storage_alert: STORAGE_ALERT_COLUMNS,
   storage_policy: STORAGE_POLICY_COLUMNS,
   storage_snapshot: STORAGE_SNAPSHOT_COLUMNS,
+  task_label: TASK_LABEL_COLUMNS,
+  label_name: LABEL_NAME_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;
