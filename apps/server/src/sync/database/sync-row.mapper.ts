@@ -1,4 +1,5 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import { VISIBILITY } from "@repo/db/synced-table/synced-table";
 import {
   SYNC_MUTATION_NAMES,
   type SyncedChange,
@@ -6,11 +7,19 @@ import {
   commentAnchorSchema,
 } from "@repo/server-contract/sync.contract";
 import type { Insertable, Selectable } from "kysely";
+import { z } from "zod";
 
 import type { SyncTables } from "~/sync/database/sync.tables";
 import type { Mutation } from "~/sync/domain/mutation/mutation";
 
 const ANCHOR = versionedJson(commentAnchorSchema);
+
+const AUTOMATION_INPUTS = versionedJson(
+  z.object({
+    values: z.record(z.string(), z.string()),
+    secrets: z.array(z.string()),
+  }),
+);
 
 export const PRUNED_ANCHOR = ANCHOR.stringify({
   unit: "block",
@@ -48,6 +57,11 @@ export type SyncedUpsert =
       table: "task_activity";
       key: RowKey;
       fields: RowFields<"task_activity">;
+    }
+  | {
+      table: "automation_copy";
+      key: RowKey;
+      fields: RowFields<"automation_copy">;
     };
 
 export interface SyncedResolution {
@@ -69,7 +83,11 @@ export type SyncedRow =
   | { table: "comment_thread"; row: Selectable<SyncTables["comment_thread"]> }
   | { table: "comment"; row: Selectable<SyncTables["comment"]> }
   | { table: "document"; row: Selectable<SyncTables["document"]> }
-  | { table: "task_activity"; row: Selectable<SyncTables["task_activity"]> };
+  | { table: "task_activity"; row: Selectable<SyncTables["task_activity"]> }
+  | {
+      table: "automation_copy";
+      row: Selectable<SyncTables["automation_copy"]>;
+    };
 
 function instant(text: string): Date {
   return new Date(text);
@@ -204,6 +222,29 @@ export class SyncRowMapper {
           },
         };
       }
+      case "automation_copy": {
+        const { row } = synced;
+        const { values, secrets } = AUTOMATION_INPUTS.parse(row.inputs);
+        return {
+          seq,
+          table: "automation_copy",
+          row: {
+            ...syncedArgs(row),
+            name: row.name,
+            flowLevel: row.flow_level,
+            flowName: row.flow_name,
+            repoName: row.repo_name,
+            repoRemote: row.repo_remote,
+            launchText: row.launch_text,
+            inputs: values,
+            secretInputs: secrets,
+            cron: row.cron,
+            enabled: row.enabled,
+            deviceId: row.device_id,
+            takeOvers: row.take_overs,
+          },
+        };
+      }
       default:
         throw new TypeError("No change for a row of an unknown table", {
           cause: synced satisfies never,
@@ -219,12 +260,36 @@ export class SyncRowMapper {
     key: RowKey,
   ): SyncedUpsert {
     const { args } = mutation;
-    const synced = {
-      visibility: args.visibility,
+    const stamps = {
       created_at: instant(args.createdAt),
       updated_at: instant(args.updatedAt),
       deleted_at: instantOrNull(args.deletedAt),
     };
+    if (mutation.name === SYNC_MUTATION_NAMES.AUTOMATION_SAVE) {
+      return {
+        table: "automation_copy",
+        key,
+        fields: {
+          ...stamps,
+          visibility: VISIBILITY.PRIVATE,
+          name: mutation.args.name,
+          flow_level: mutation.args.flowLevel,
+          flow_name: mutation.args.flowName,
+          repo_name: mutation.args.repoName,
+          repo_remote: mutation.args.repoRemote,
+          launch_text: mutation.args.launchText,
+          inputs: AUTOMATION_INPUTS.stringify({
+            values: mutation.args.inputs,
+            secrets: mutation.args.secretInputs,
+          }),
+          cron: mutation.args.cron,
+          enabled: mutation.args.enabled,
+          device_id: mutation.args.deviceId,
+          take_overs: mutation.args.takeOvers,
+        },
+      };
+    }
+    const synced = { ...stamps, visibility: mutation.args.visibility };
     if (mutation.name === SYNC_MUTATION_NAMES.TASK_SAVE) {
       return {
         table: "task",

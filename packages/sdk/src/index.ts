@@ -1,4 +1,6 @@
 import { agentAccountContract } from "./agent-account.contract.js";
+import { archiveContract } from "./archive.contract.js";
+import { automationContract } from "./automation.contract.js";
 import { checkpointContract } from "./checkpoint.contract.js";
 import { claudeCodeContract } from "./claude-code.contract.js";
 import { commentContract } from "./comment.contract.js";
@@ -57,6 +59,8 @@ export const hostContract = {
   checkpoint: checkpointContract,
   tool: toolContract,
   agentAccount: agentAccountContract,
+  archive: archiveContract,
+  automation: automationContract,
 };
 
 export type HostContract = typeof hostContract;
@@ -429,6 +433,7 @@ export * from "./comment.contract.js";
 
 export * from "./problem-report.contract.js";
 
+export type * from "./automation.contract.js";
 export type * from "./flow-secret.contract.js";
 export type * from "./flow.contract.js";
 

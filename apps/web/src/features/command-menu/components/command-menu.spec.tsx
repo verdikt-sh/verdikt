@@ -444,7 +444,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived, Flows and Settings under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Settings, Flows, Tools and Automations under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -457,6 +457,7 @@ it("offers Archived, Flows and Settings under Go to before anything is typed, th
     "Settings",
     "Flows",
     "Tools",
+    "Automations",
     "New task",
   ]);
   expect(selected()).toBe("Archived");
@@ -561,6 +562,7 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Settings",
     "Flows",
     "Tools",
+    "Automations",
   ]);
 });
 
@@ -575,6 +577,7 @@ it("leaves Recent out before any visit", async () => {
     "Settings",
     "Flows",
     "Tools",
+    "Automations",
     "New task",
   ]);
 });

@@ -58,6 +58,9 @@ export async function writeSynced(
   if (upsert.table === "task_activity") {
     return writtenIf(await saveTaskActivity(trx, upsert));
   }
+  if (upsert.table === "automation_copy") {
+    return writtenIf(await saveAutomation(trx, upsert));
+  }
   const { staysDeleted, prunedThrough } = await standingOf(trx, upsert);
   if (!toApply.keep || staysDeleted) {
     const pruned = upsertPruned(upsert, { now: toApply.at, prunedThrough });
@@ -229,6 +232,47 @@ async function saveTaskActivity(
         .doUpdateSet(fields)
         .whereRef("task_activity.owner", "=", "excluded.owner")
         .whereRef("task_activity.org_id", "=", "excluded.org_id"),
+    )
+    .returning("id")
+    .execute();
+  return saved.length > 0;
+}
+
+async function saveAutomation(
+  trx: SyncTransaction,
+  { key, fields }: Extract<SyncedUpsert, { table: "automation_copy" }>,
+): Promise<boolean> {
+  const saved = await trx
+    .insertInto("automation_copy")
+    .values({ ...key, ...fields, sync_seq: UNNUMBERED })
+    .onConflict((conflict) =>
+      conflict
+        .column("id")
+        .doUpdateSet((update) => {
+          const ofLastTakeOver = <
+            Column extends "device_id" | "enabled" | "take_overs",
+          >(
+            column: Column,
+          ) =>
+            update
+              .case()
+              .when(
+                "excluded.take_overs",
+                ">=",
+                update.ref("automation_copy.take_overs"),
+              )
+              .then(update.ref(`excluded.${column}`))
+              .else(update.ref(`automation_copy.${column}`))
+              .end();
+          return {
+            ...fields,
+            device_id: ofLastTakeOver("device_id"),
+            enabled: ofLastTakeOver("enabled"),
+            take_overs: ofLastTakeOver("take_overs"),
+          };
+        })
+        .whereRef("automation_copy.owner", "=", "excluded.owner")
+        .whereRef("automation_copy.org_id", "=", "excluded.org_id"),
     )
     .returning("id")
     .execute();

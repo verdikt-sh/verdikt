@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import type { RestoredSessionResponseDto } from "@repo/core/modules/archive/commands/restore-session/restore-session.response.dto";
@@ -26,7 +27,12 @@ import {
   RestoreService,
   type StartWorktreeInput,
 } from "@repo/core/modules/archive/services/restore-run/restore.service";
+import { UnattendedArchiveService } from "@repo/core/modules/archive/services/unattended-archive/unattended-archive.service";
 import { WorktreePresenceService } from "@repo/core/modules/archive/services/worktree-presence/worktree-presence.service";
+import {
+  AutomationService,
+  type UnattendedArchiver,
+} from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -48,7 +54,9 @@ type ArchivedTask = "archived" | "refused" | "sessions-on";
 const PRESENT: WorktreePresenceResponseDto = { kind: "present" };
 
 @Injectable()
-export class ArchiveService implements OnApplicationBootstrap {
+export class ArchiveService
+  implements OnModuleInit, OnApplicationBootstrap, UnattendedArchiver
+{
   readonly #queue = new KeyedQueue();
   private readonly logger: LoggerPort;
   private readonly cleaning = new Map<string, Promise<ArchiveOutcome>>();
@@ -60,15 +68,21 @@ export class ArchiveService implements OnApplicationBootstrap {
     private readonly runner: ArchiveRunService,
     private readonly restores: RestoreService,
     private readonly presence: WorktreePresenceService,
+    private readonly unattended: UnattendedArchiveService,
     private readonly tasks: TaskService,
     private readonly sessions: SessionService,
     private readonly documents: DocumentService,
     private readonly worktrees: WorktreeService,
     private readonly repos: RepoService,
+    private readonly automations: AutomationService,
     private readonly clock: ClockService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "archive" });
+  }
+
+  public onModuleInit(): void {
+    this.automations.archiveRunsWith(this);
   }
 
   public onApplicationBootstrap(): void {
@@ -87,28 +101,24 @@ export class ArchiveService implements OnApplicationBootstrap {
     await this.ready;
     return this.#queue.run(taskId, async () => {
       await this.restores.stop(taskId);
-      const previous = this.cleaning.get(taskId) ?? null;
-      if (await this.tasks.isArchived(taskId)) {
-        return;
+      await this.putAway(taskId);
+    });
+  }
+
+  public async archiveUnattended(
+    taskId: string,
+    isStillWanted: () => Promise<boolean>,
+  ): Promise<boolean> {
+    await this.ready;
+    return this.#queue.run(taskId, async () => {
+      if (
+        (await this.restores.isLive(taskId)) ||
+        !(await this.unattended.needsNobody(taskId)) ||
+        !(await isStillWanted())
+      ) {
+        return false;
       }
-      const documentCount = await this.documents.archivableCount(taskId);
-      const run = ArchiveRunAggregate.start({
-        taskId,
-        repoRoot: await this.repoRootOf(taskId),
-        at: this.clock.now(),
-      });
-      await this.runs.save(run);
-      const archived = await this.archiveTask(run, documentCount);
-      if (archived === "refused") {
-        await this.runs.delete(run);
-        return;
-      }
-      void this.track(
-        taskId,
-        archived === "sessions-on"
-          ? this.failOnSessionsAfter(previous, run)
-          : this.cleanAfter(previous, run),
-      );
+      return this.putAway(taskId);
     });
   }
 
@@ -195,6 +205,32 @@ export class ArchiveService implements OnApplicationBootstrap {
     await this.ready;
     await this.#queue.run(taskId, () => Promise.resolve());
     return this.restores.settled(taskId);
+  }
+
+  private async putAway(taskId: string): Promise<boolean> {
+    const previous = this.cleaning.get(taskId) ?? null;
+    if (await this.tasks.isArchived(taskId)) {
+      return false;
+    }
+    const documentCount = await this.documents.archivableCount(taskId);
+    const run = ArchiveRunAggregate.start({
+      taskId,
+      repoRoot: await this.repoRootOf(taskId),
+      at: this.clock.now(),
+    });
+    await this.runs.save(run);
+    const archived = await this.archiveTask(run, documentCount);
+    if (archived === "refused") {
+      await this.runs.delete(run);
+      return false;
+    }
+    void this.track(
+      taskId,
+      archived === "sessions-on"
+        ? this.failOnSessionsAfter(previous, run)
+        : this.cleanAfter(previous, run),
+    );
+    return true;
   }
 
   private async archiveTask(

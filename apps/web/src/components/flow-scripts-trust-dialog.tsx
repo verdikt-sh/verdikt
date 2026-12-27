@@ -24,7 +24,13 @@ import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
 import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
 
-type About = "start" | "test";
+type About = "start" | "test" | "automation";
+
+const GO_VERBS = {
+  start: "start",
+  test: "run",
+  automation: "save",
+} as const satisfies Record<About, string>;
 
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
@@ -278,7 +284,7 @@ function goLabelOf({
   questions: number;
   about: About;
 }): string {
-  const verb = about === "test" ? "run" : "start";
+  const verb = GO_VERBS[about];
   if (secrets === 0) {
     return `Trust and ${verb}`;
   }

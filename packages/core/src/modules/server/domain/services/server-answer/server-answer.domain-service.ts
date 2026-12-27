@@ -7,6 +7,8 @@ import type {
   ConversationCopiesDeletion,
   DeleteConversationCopiesRefusal,
   PutConversationChunkRefusal,
+  ReadConversationChunk,
+  ReadConversationChunkRefusal,
   PutDocumentRefusal,
   PutFrictionsRefusal,
   ReadDocumentRefusal,
@@ -50,6 +52,14 @@ export const CONVERSATION_DELETION_REFUSALS: Refusals<
   ConversationCopiesDeletion,
   DeleteConversationCopiesRefusal
 > = { unfinished: () => ({ value: "unfinished" }) };
+
+export const READ_CONVERSATION_CHUNK_REFUSALS: Refusals<
+  ReadConversationChunk,
+  ReadConversationChunkRefusal
+> = {
+  "copy-gone": () => ({ value: "copy-gone" }),
+  "chunk-gone": () => ({ value: "chunk-gone" }),
+};
 
 export const APPEND_SKILL_USES_REFUSALS: Refusals<
   AppendedSkillUses,

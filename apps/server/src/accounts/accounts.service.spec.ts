@@ -200,6 +200,7 @@ function linksOf(members: MemberEntity[] = []) {
   );
   const clockService = new ClockService({
     now: () => clock.at,
+    timeZone: () => "UTC",
     timer: () => ({ cancel: () => undefined }),
   });
   const rows = {

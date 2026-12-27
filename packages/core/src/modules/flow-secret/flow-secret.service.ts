@@ -18,6 +18,10 @@ import {
   type RunSecrets,
 } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import {
+  type KeptInputs,
+  KeptInputsService,
+} from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
+import {
   type ResolvedSecret,
   type SecretLookup,
   SecretLookupService,
@@ -34,6 +38,7 @@ export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-
 export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 export type { SecretPlace } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export type { RunSecrets } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
+export type { KeptInputs } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
@@ -144,6 +149,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly masks: SecretMaskService,
     private readonly runInputs: FlowRunInputsService,
     private readonly lookups: SecretLookupService,
+    private readonly kept: KeptInputsService,
   ) {}
 
   public onApplicationBootstrap(): void {
@@ -166,6 +172,21 @@ export class FlowSecretService implements OnApplicationBootstrap {
 
   public forgetRunInputs(runId: string): Promise<void> {
     return this.runInputs.forget(runId);
+  }
+
+  public keepInputs(
+    holderId: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<boolean> {
+    return this.kept.keep(holderId, values);
+  }
+
+  public keptInputs(holderId: string): Promise<KeptInputs> {
+    return this.kept.of(holderId);
+  }
+
+  public forgetKeptInputs(holderId: string): Promise<void> {
+    return this.kept.forget(holderId);
   }
 
   public maskText(text: string): string {

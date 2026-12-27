@@ -1,6 +1,9 @@
 import { createHash, randomUUIDv7 } from "node:crypto";
 
-import type { PushedMutation } from "@repo/server-contract/sync.contract";
+import type {
+  PushedMutation,
+  SyncedTableName,
+} from "@repo/server-contract/sync.contract";
 import { Client } from "pg";
 
 import type { AccountsFixtures } from "./accounts-fixtures";
@@ -69,6 +72,34 @@ export function taskActivitySave(
       working: 1,
       needsInput: 0,
       failed: 0,
+      ...overrides,
+    },
+  };
+}
+
+export function automationSave(
+  id: string = randomUUIDv7(),
+  overrides: Record<string, unknown> = {},
+): UnnumberedMutation {
+  return {
+    name: "automation.save",
+    args: {
+      id,
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      deletedAt: null,
+      name: "Client report",
+      flowLevel: "project",
+      flowName: "report",
+      repoName: "website",
+      repoRemote: "github.com/acme/website",
+      launchText: null,
+      inputs: { client: "acme" },
+      secretInputs: ["token"],
+      cron: "0 8 * * *",
+      enabled: true,
+      deviceId: "device-1",
+      takeOvers: 0,
       ...overrides,
     },
   };
@@ -256,10 +287,7 @@ export class SyncFixtures {
     return this.hold(`lock table ${table} in access exclusive mode`);
   }
 
-  public rows(
-    table: "task" | "comment_thread" | "comment" | "document" | "task_activity",
-    ids: string[],
-  ): Promise<SyncedRow[]> {
+  public rows(table: SyncedTableName, ids: string[]): Promise<SyncedRow[]> {
     return this.accounts.query<SyncedRow>(
       `select id, org_id, owner, sync_seq, updated_at from ${table} where id = any($1) order by sync_seq`,
       [ids],

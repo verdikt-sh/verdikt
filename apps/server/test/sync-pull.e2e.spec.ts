@@ -23,6 +23,7 @@ import {
 } from "./server-under-test";
 import {
   SyncFixtures,
+  automationSave,
   type UnnumberedMutation,
   commentSave,
   commentThreadSave,
@@ -62,6 +63,7 @@ const SAVE_OF: Record<SyncedTableName, SyncMutationName> = {
   comment: SYNC_MUTATION_NAMES.COMMENT_SAVE,
   document: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
   task_activity: SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
+  automation_copy: SYNC_MUTATION_NAMES.AUTOMATION_SAVE,
 };
 
 function saveOf(table: string): SyncMutationName {
@@ -416,6 +418,39 @@ describe("the changes an app pulls after a number", () => {
           taskActivitySave(sharedTask, { stepIndex: 6, working: 0 }),
           alex.memberId,
         ),
+      },
+    ]);
+  });
+
+  it("gives an automation back to its owner alone, whoever asks, whatever its save claims", async () => {
+    const [mine, theirs] = [randomUUIDv7(), randomUUIDv7()];
+    const before = await sync.reached();
+    await push(owner, [automationSave(mine, { visibility: "organization" })]);
+    await push(alex.client, [
+      automationSave(theirs, { visibility: "organization" }),
+    ]);
+
+    const pulledBy = async (client: ServerClient) =>
+      (await client.sync.pull({ after: before })).changes;
+
+    await expect(pulledBy(owner)).resolves.toEqual([
+      {
+        seq: before + 1,
+        table: "automation_copy",
+        row: {
+          ...pulledRow(automationSave(mine), ownerId),
+          visibility: "private",
+        },
+      },
+    ]);
+    await expect(pulledBy(alex.client)).resolves.toEqual([
+      {
+        seq: before + 2,
+        table: "automation_copy",
+        row: {
+          ...pulledRow(automationSave(theirs), alex.memberId),
+          visibility: "private",
+        },
       },
     ]);
   });

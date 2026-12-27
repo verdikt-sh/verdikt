@@ -1,9 +1,16 @@
-import type { MoveTaskInput, RenameTaskInput, TaskRun } from "@repo/sdk";
+import type {
+  MoveTaskInput,
+  Occurrence,
+  RenameTaskInput,
+  TaskRun,
+} from "@repo/sdk";
 import { Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { SessionRename } from "~/api/session-title.mutations";
 import { VirtualList } from "~/components/virtual-list";
+import { AutomationsRow } from "~/features/sidebar/components/automations-row";
+import { GroupRow } from "~/features/sidebar/components/group-row";
 import { NewSessionRow } from "~/features/sidebar/components/new-session-row";
 import { PhaseRow } from "~/features/sidebar/components/phase-row";
 import { RunRow } from "~/features/sidebar/components/run-row";
@@ -20,11 +27,13 @@ import {
   foldable,
   isArrowKey,
   moveSelection,
-  rowHeight,
   toggleTask,
   type TreeMove,
-  type TreeRow,
-} from "~/features/sidebar/lib/tree-rows";
+  inAutomations,
+  opensRowMenu,
+  playsSession,
+} from "~/features/sidebar/lib/tree-moves";
+import { rowHeight, type TreeRow } from "~/features/sidebar/lib/tree-rows";
 import type { RowMenuPoint } from "~/features/sidebar/stores/sidebar";
 
 type TaskTreeProps = {
@@ -34,6 +43,9 @@ type TaskTreeProps = {
   renaming: string | null;
   menu: string | null;
   onNavigate: (move: TreeMove) => void;
+  onFold: (row: GroupFold) => void;
+  onAutomationOpen: (automationId: string) => void;
+  onHeldRunOpen: (run: Occurrence) => void;
   onRenameStart: (key: string) => void;
   onRenameEnd: (key: string) => void;
   onRename: (rename: SessionRename) => void;
@@ -51,6 +63,8 @@ type TaskTreeProps = {
   onOpen: (taskId: string) => void;
   onMove: (move: MoveTaskInput) => void;
 };
+
+export type GroupFold = { key: string; expanded: boolean };
 
 type SessionPlace = { taskId: string; sessionId: string };
 
@@ -89,24 +103,27 @@ function keepFocusOnMenuPress(event: React.MouseEvent<HTMLDivElement>): void {
 function folds(
   row: TreeRow,
 ): row is Extract<TreeRow, { kind: "run" | "variants" | "step" | "session" }> {
-  return row.kind !== "task" && foldable(row);
-}
-
-function playsSession(row: TreeRow): boolean {
   return (
-    row.kind === "session" ||
-    (row.kind === "variant" && row.open?.kind === "session")
+    row.kind !== "task" &&
+    row.kind !== "group" &&
+    row.kind !== "automation" &&
+    foldable(row)
   );
-}
-
-function opensRowMenu(
-  row: TreeRow,
-): row is Extract<TreeRow, { kind: "task" | "run" | "session" | "variant" }> {
-  return row.kind === "task" || row.kind === "run" || playsSession(row);
 }
 
 function onChevron(target: EventTarget): boolean {
   return target instanceof Element && target.closest("[data-chevron]") !== null;
+}
+
+function groupFoldAt(row: TreeRow, target: EventTarget): GroupFold | null {
+  if (row.kind === "group") return row;
+  return row.kind === "automation" && row.expanded !== null && onChevron(target)
+    ? { key: row.key, expanded: row.expanded }
+    : null;
+}
+
+function onlySelects(row: TreeRow): boolean {
+  return row.kind !== "task" && row.kind !== "run" && row.kind !== "variants";
 }
 
 export function TaskTree({
@@ -116,6 +133,9 @@ export function TaskTree({
   renaming,
   menu,
   onNavigate,
+  onFold,
+  onAutomationOpen,
+  onHeldRunOpen,
   onRenameStart,
   onRenameEnd,
   onRename,
@@ -167,6 +187,13 @@ export function TaskTree({
   const onClick = (event: React.MouseEvent<HTMLDivElement>): void => {
     const row = rowAt(event.target);
     if (row === null || row.kind === "label") return;
+    const fold = groupFoldAt(row, event.target);
+    if (fold !== null) {
+      event.currentTarget.focus({ preventScroll: true });
+      cancelWake();
+      onFold(fold);
+      return;
+    }
     if (row.kind === "variants" || (folds(row) && onChevron(event.target))) {
       event.currentTarget.focus({ preventScroll: true });
       cancelWake();
@@ -186,13 +213,7 @@ export function TaskTree({
       waking.current = { key: row.key, timer };
     }
     if (row.kind === "session") onSessionOpenAgain(row.session.id);
-    if (
-      row.kind === "session" ||
-      row.kind === "step" ||
-      row.kind === "variant" ||
-      row.kind === "phase" ||
-      row.kind === "new-session"
-    ) {
+    if (onlySelects(row)) {
       onNavigate({ selected: row.key, expand: null, collapse: null });
     } else if (row.kind === "task" && onChevron(event.target)) {
       onNavigate(toggleTask(row, { selected: active, rows }));
@@ -227,6 +248,24 @@ export function TaskTree({
     }
   };
 
+  const openTop = (row: TreeRow): boolean => {
+    if (row.kind === "task") {
+      onOpen(row.task.id);
+    } else if (row.kind === "group") {
+      onFold(row);
+    } else if (row.kind === "automation") {
+      if (row.saved) onAutomationOpen(row.automation.id);
+    } else if (row.kind === "more-runs") {
+      onAutomationOpen(row.automationId);
+    } else if (row.kind === "occurrence") {
+      if (row.task === null) onHeldRunOpen(row.occurrence);
+      else onOpen(row.task.id);
+    } else {
+      return false;
+    }
+    return true;
+  };
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const { key } = event;
     if (pressesRowShortcut(event, "mark-unread")) {
@@ -238,10 +277,7 @@ export function TaskTree({
     }
     if (key === "Enter") {
       const row = rows.find((candidate) => candidate.key === active);
-      if (row?.kind === "task") {
-        onOpen(row.task.id);
-        return;
-      }
+      if (row !== undefined && openTop(row)) return;
       if (row?.kind === "run") {
         onRunOpen(row.run);
         return;
@@ -322,7 +358,18 @@ export function TaskTree({
 
   const renderRow = (row: TreeRow): React.ReactNode => {
     const edge = line?.key === row.key ? line.edge : null;
+    if (inAutomations(row)) {
+      return (
+        <AutomationsRow
+          row={row}
+          selected={row.key === active}
+          menu={row.key === menu}
+        />
+      );
+    }
     switch (row.kind) {
+      case "group":
+        return <GroupRow row={row} selected={row.key === active} />;
       case "label":
         return (
           <div

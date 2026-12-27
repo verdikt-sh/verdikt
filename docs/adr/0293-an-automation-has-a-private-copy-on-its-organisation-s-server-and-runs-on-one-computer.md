@@ -1,0 +1,23 @@
+---
+status: accepted
+---
+
+# 0293 — An automation has a private copy on its organisation's server and runs on one computer
+
+An automation is a row of one device ([ADR-0308](0308-an-automation-lives-on-this-device-and-reserves-the-task-of-each-start.md)), so a new computer starts with none. The organisation already has a server that keeps the tasks of its members. A copy there brings automations back, but two computers that both hold one would both start it every morning, and what a person automates is their own business. This ADR changes one section of ADR-0308, "An automation is a row of this device's database": the row of an organisation's automation is also copied to its server. The device still starts it, and the rest of ADR-0308 stays. An automation of Personal stays on its device.
+
+**The copy is a synced row that only its owner receives.** It goes through the outbox, the push and the pull of [ADR-0118](0118-every-upload-phase-sends-through-one-outbox-contract.md), as `automation.save` and the `automation_copy` table. The pull filters that table on the owner, not on a visibility a client could set: the server writes every row as private, and the database refuses any other value. A member who writes over the row of another is refused. A poke tells other members only that a number moved.
+
+**What goes up is what another computer needs, and no secret.** The name, the flow, the name and the cleaned remote of the repo, the launch text, the inputs that are not secret, the cron, whether it is on, which device runs it and how many times it was taken over. Secret inputs go as names, so the other computer can ask for them, never as a value or a hint of one; the server refuses a write whose values hold a name listed as secret. An input its flow declares secret later leaves the server at the next start, when it leaves the row. The history, the reason of a pause, "checked until" and local paths stay on the device.
+
+**One device runs it, named by the local identity.** Each installation already mints one id, the owner its Personal rows are written under, and sends that. A null device on the local row means this one, so rows written before belong here. The schedule reads only those. A database copied to another computer carries the id along, and both then run the automation.
+
+**Turning it on elsewhere takes it over.** A received automation is off, whatever the row says, until the user turns it on there. This needs its repo, found by its remote and linked when the user adds it. The device then writes itself as the one that runs it, and starts from now: nothing of the past is due. The former device sees it at its next sync, starts nothing more and sets a held run aside; a run under way goes on. A former device that is offline keeps starting it until it connects again. Preventing that needs the server's leave before each start, which would stop every automation when the server is out of reach.
+
+**The last write the server receives wins, but not over a later take-over.** Each take-over adds one to a count the row carries. The server takes the device and the on or off of a write only when its count is not below the one it keeps; the rest of the write is applied as for a task. So what a computer changed offline, or wrote by itself when an input became secret, is kept, and never brings back an automation another one took over since. A count rather than a date, because the clocks of two computers disagree. Of two take-overs with the same count, made without hearing of each other, the last received wins. A row that waits in the outbox is not overwritten by a pull. A removal is a row with a date: as for a task, an edit received after it brings the automation back.
+
+**Leaving the organisation gives its automations back to Personal**, on each device that leaves. Those it runs stay on, the others come off. The copy on the server is not deleted, as for a task, and coming back never writes over a row that became Personal.
+
+**A server that does not name the `automations` feature is sent nothing.** What waits is held, not dropped, does not count as waiting, and goes up once the server is updated. An older app does not know the table and skips it; the migrations that add the copy queue what every organisation joined holds, signed out ones included, and set the cursor back to zero, so an updated app reads again what it skipped.
+
+Set aside: a route of its own with a list to fetch, which would need its own retry and its own conflicts; a new id for each installation, when one exists; sending secrets encrypted, which needs a key to carry between computers; asking the server for a lease before each start.

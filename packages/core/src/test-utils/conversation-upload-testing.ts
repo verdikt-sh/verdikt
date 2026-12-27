@@ -268,6 +268,7 @@ function quietSyncUnlessGiven(imports: BedImports): BedImports {
   const quiet = {
     returnedTasksInOrganisationAgain: () => Promise.resolve([]),
     tasksWithCopiesToDelete: () => Promise.resolve([]),
+    isAttached: () => Promise.resolve(false),
   };
   return given
     ? []

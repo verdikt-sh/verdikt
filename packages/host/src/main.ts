@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -273,6 +274,7 @@ async function main({
     tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
+    automations: app.get(AutomationService),
   };
   const rpc = new HostRpcServer(
     hostRouter,
@@ -295,6 +297,7 @@ async function main({
       .catch((error: unknown) => {
         logger.error("the sync engine could not be woken", { err: error });
       });
+    void context.automations.woke();
   };
   connectPage = (port) => {
     rpc.connect(port, context);
@@ -304,6 +307,11 @@ async function main({
   }
   const bootMs = app.get(SystemService).markReady();
   channel.send({ type: HOST_READY, bootMs, pid: process.pid });
+  context.automations.recovered().catch((error: unknown) => {
+    logger.error("the runs of automations could not be taken up again", {
+      err: error,
+    });
+  });
   const preferences = app.get(PreferenceService);
   const announceTheme = (): void => {
     Promise.all([

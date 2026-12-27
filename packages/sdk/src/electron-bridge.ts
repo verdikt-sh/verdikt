@@ -101,6 +101,32 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
 
+function isSeq(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isFlag(value: unknown): boolean {
+  return typeof value === "boolean";
+}
+
+const NOTIFICATION_TARGET_FIELDS: Record<
+  NotificationTarget["kind"],
+  Record<string, (value: unknown) => boolean>
+> = {
+  session: { taskId: isText, sessionId: isText },
+  step: { taskId: isText, runId: isText, seq: isSeq },
+  thread: {
+    orgId: isText,
+    taskId: isText,
+    memberTask: isFlag,
+    path: isText,
+    threadId: isText,
+  },
+  storage: { orgId: isText },
+  automation: { automationId: isText },
+  "held-run": { automationId: isText, occurrenceId: isText },
+};
+
 export function isNotificationTarget(
   value: unknown,
 ): value is NotificationTarget {
@@ -108,36 +134,16 @@ export function isNotificationTarget(
     return false;
   }
   const kind: unknown = Reflect.get(value, "kind");
-  const keys = Object.keys(value).length;
-  if (kind === "session") {
-    return (
-      keys === 3 &&
-      isText(Reflect.get(value, "taskId")) &&
-      isText(Reflect.get(value, "sessionId"))
-    );
+  const known = Object.entries(NOTIFICATION_TARGET_FIELDS).find(
+    ([name]) => name === kind,
+  );
+  if (known === undefined) {
+    return false;
   }
-  if (kind === "step") {
-    const seq: unknown = Reflect.get(value, "seq");
-    return (
-      keys === 4 &&
-      isText(Reflect.get(value, "taskId")) &&
-      isText(Reflect.get(value, "runId")) &&
-      typeof seq === "number" &&
-      Number.isInteger(seq) &&
-      seq >= 0
-    );
-  }
-  if (kind === "storage") {
-    return keys === 2 && isText(Reflect.get(value, "orgId"));
-  }
+  const fields = Object.entries(known[1]);
   return (
-    kind === "thread" &&
-    keys === 6 &&
-    isText(Reflect.get(value, "orgId")) &&
-    isText(Reflect.get(value, "taskId")) &&
-    typeof Reflect.get(value, "memberTask") === "boolean" &&
-    isText(Reflect.get(value, "path")) &&
-    isText(Reflect.get(value, "threadId"))
+    Object.keys(value).length === fields.length + 1 &&
+    fields.every(([field, fits]) => fits(Reflect.get(value, field)))
   );
 }
 

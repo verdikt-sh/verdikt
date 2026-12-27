@@ -2,10 +2,9 @@ import type { FlowRunStep } from "@repo/sdk";
 import type { ReactNode } from "react";
 
 import { HeaderPortal } from "~/components/app-shell/header-slot";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
 import { StatusGlyph } from "~/components/status-glyph";
-import { WorkTitle } from "~/components/work-title";
+import { WorkHere, WorkTitle } from "~/components/work-title";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { runStepTitleOf } from "~/lib/flow-step";
@@ -61,7 +60,7 @@ export function StepNotice({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>{runStepTitleOf(step)}</HeaderTitle>
+        <WorkHere taskId={taskId}>{runStepTitleOf(step)}</WorkHere>
         <StatusGlyph status={statusLook(step.status).glyph} />
       </StepHeader>
       <FlowStrip

@@ -90,6 +90,7 @@ catalog:
   "@xterm/xterm": 6.0.0
   better-auth: ^1.7.16
   better-sqlite3: ^13.0.3
+  croner: 11.2.0
   electron: 45.2.1
   koffi: 3.3.6
   kysely: 0.29.7
