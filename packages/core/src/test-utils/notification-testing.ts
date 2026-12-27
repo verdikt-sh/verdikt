@@ -6,17 +6,9 @@ import type { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
 import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
-import type { NotifierDelegates } from "@repo/core/modules/notification/notification.service";
 import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
+import { SILENT_DELEGATES } from "@repo/core/test-utils/silent-notifications";
 import { bootTeam, type TeamBed } from "@repo/core/test-utils/team-testing";
-
-export const SILENT_DELEGATES: NotifierDelegates = {
-  notify: () => Promise.resolve(),
-  test: () => Promise.resolve("unknown" as const),
-  openSystemSettings: () => Promise.resolve(),
-  clear: () => Promise.resolve(),
-  permission: () => "unknown" as const,
-};
 
 export interface NotificationBed extends TeamBed {
   notifier: FakeNotifierAdapter;

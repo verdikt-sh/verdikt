@@ -1,20 +1,9 @@
 import type { Occurrence } from "@repo/sdk";
-import { automationRunTitle } from "@repo/sdk/automation-title";
 import { linkOptions } from "@tanstack/react-router";
 
-type Run = Pick<
-  Occurrence,
-  "id" | "automationId" | "status" | "task" | "automationName" | "namedAt"
->;
+type Run = Pick<Occurrence, "id" | "automationId" | "status" | "task">;
 
-export function runDestination({
-  id,
-  automationId,
-  status,
-  task,
-  automationName,
-  namedAt,
-}: Run) {
+export function runDestination({ id, automationId, status, task }: Run) {
   if (task === null) {
     return status === "held" || status === "starting"
       ? linkOptions({
@@ -26,10 +15,8 @@ export function runDestination({
   return task.place === "live"
     ? linkOptions({ to: "/tasks/$taskId", params: { taskId: task.id } })
     : linkOptions({
-        to: "/archived",
-        search: {
-          aq: automationRunTitle(automationName, new Date(namedAt)),
-          show: "runs",
-        },
+        to: "/archived/tasks/$archivedTaskId",
+        params: { archivedTaskId: task.id },
+        search: { from: "automation" },
       });
 }

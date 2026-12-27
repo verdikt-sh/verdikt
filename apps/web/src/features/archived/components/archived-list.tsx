@@ -1,8 +1,10 @@
 import { VirtualList } from "~/components/virtual-list";
+import { ArchivedAutomationRow } from "~/features/archived/components/archived-automation-row";
 import {
   ArchivedRow,
   type RowRestore,
 } from "~/features/archived/components/archived-row";
+import { ArchivedRunRow } from "~/features/archived/components/archived-run-row";
 import {
   archivedRowHeight,
   type ArchivedRow as ListRow,
@@ -10,8 +12,18 @@ import {
 import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/number-format";
 
+type ArchivedListProps = {
+  rows: readonly ListRow[];
+  here: ReadonlySet<string> | null;
+  restore: RowRestore;
+  openAt: number;
+  onScrolled: (offset: number) => void;
+  onFold: (automationId: string, folded: boolean) => void;
+};
+
 const SECTIONS = {
   tasks: { text: "Tasks", name: "Archived tasks" },
+  automations: { text: "Automations", name: "Archived automations" },
   runs: { text: "Flow runs", name: "Archived flow runs" },
   conversations: {
     text: "Flow conversations",
@@ -28,6 +40,10 @@ function rowKey(row: ListRow): string {
       return `label-${row.section}`;
     case "task":
       return `task-${row.task.id}`;
+    case "automation":
+      return `automation-${row.automation.automationId}`;
+    case "run":
+      return `run-${row.automation.automationId}-${String(row.index)}`;
     case "conversation":
       return `conversation-${row.conversation.id}`;
     case "session":
@@ -37,8 +53,18 @@ function rowKey(row: ListRow): string {
 
 function renderRow(
   row: ListRow,
-  { here, restore }: { here: ReadonlySet<string> | null; restore: RowRestore },
+  {
+    here,
+    restore,
+    onFold,
+  }: Pick<ArchivedListProps, "here" | "restore" | "onFold">,
 ): React.ReactNode {
+  if (row.kind === "automation") {
+    return <ArchivedAutomationRow row={row} onFold={onFold} />;
+  }
+  if (row.kind === "run") {
+    return <ArchivedRunRow row={row} restore={restore} />;
+  }
   if (row.kind !== "label") {
     return <ArchivedRow row={row} here={here} restore={restore} />;
   }
@@ -69,13 +95,8 @@ export function ArchivedList({
   restore,
   openAt,
   onScrolled,
-}: {
-  rows: readonly ListRow[];
-  here: ReadonlySet<string> | null;
-  restore: RowRestore;
-  openAt: number;
-  onScrolled: (offset: number) => void;
-}) {
+  onFold,
+}: ArchivedListProps) {
   return (
     <VirtualList
       rows={rows}
@@ -83,7 +104,7 @@ export function ArchivedList({
       rowHeight={archivedRowHeight}
       keepMounted={NOTHING_KEPT}
       keepVisible={null}
-      renderRow={(row) => renderRow(row, { here, restore })}
+      renderRow={(row) => renderRow(row, { here, restore, onFold })}
       openAt={openAt}
       onScroll={(event) => {
         onScrolled(event.currentTarget.scrollTop);

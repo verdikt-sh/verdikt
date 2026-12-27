@@ -13,6 +13,10 @@ import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/
 import { GetFlowAsksQuery } from "@repo/core/modules/automation/queries/get-flow-asks/get-flow-asks.query";
 import { GetOccurrenceQuery } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.query";
 import type { OccurrenceDetailResponseDto } from "@repo/core/modules/automation/queries/get-occurrence/get-occurrence.response.dto";
+import { ListArchivedAutomationsQuery } from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.query";
+import type { ListArchivedAutomationsResponseDto } from "@repo/core/modules/automation/queries/list-archived-automations/list-archived-automations.response.dto";
+import { ListArchivedRunsQuery } from "@repo/core/modules/automation/queries/list-archived-runs/list-archived-runs.query";
+import type { ArchivedRunResponseDto } from "@repo/core/modules/automation/queries/list-archived-runs/list-archived-runs.response.dto";
 import { ListAutomationsQuery } from "@repo/core/modules/automation/queries/list-automations/list-automations.query";
 import type { AutomationResponseDto } from "@repo/core/modules/automation/queries/list-automations/list-automations.response.dto";
 import { ListOccurrencesQuery } from "@repo/core/modules/automation/queries/list-occurrences/list-occurrences.query";
@@ -26,6 +30,10 @@ import { PreviewScheduleQuery } from "@repo/core/modules/automation/queries/prev
 import { toStartQuestion } from "@repo/host/rpc/mappers/start-check.mapper";
 import type {
   ApproveOccurrenceInput,
+  ArchivedAutomations,
+  ArchivedAutomationsInput,
+  ArchivedRunPage,
+  ArchivedRunsInput,
   Automation,
   AutomationDetail,
   AutomationInput,
@@ -153,6 +161,23 @@ export function toSkipOccurrenceCommand(
   return new SkipOccurrenceCommand({ id: input.id });
 }
 
+export function toListArchivedAutomationsQuery(
+  input: ArchivedAutomationsInput,
+): ListArchivedAutomationsQuery {
+  return new ListArchivedAutomationsQuery({ search: input.search });
+}
+
+export function toListArchivedRunsQuery(
+  input: ArchivedRunsInput,
+): ListArchivedRunsQuery {
+  return new ListArchivedRunsQuery({
+    automationId: input.automationId,
+    search: input.search,
+    skip: input.skip,
+    limit: input.limit,
+  });
+}
+
 export function toListRunsOfTasksQuery(
   input: RunsOfTasksInput,
 ): ListRunsOfTasksQuery {
@@ -240,6 +265,35 @@ export function toOccurrencePage(
       page.next === null
         ? null
         : { namedAt: page.next.namedAt.toISOString(), id: page.next.id },
+  };
+}
+
+export function toArchivedAutomations(
+  archived: ListArchivedAutomationsResponseDto,
+): ArchivedAutomations {
+  return {
+    search: archived.search,
+    automations: archived.automations.map((automation) => ({
+      automationId: automation.automationId,
+      name: automation.name,
+      flowName: automation.flowName,
+      repoName: automation.repoName,
+      removed: automation.removed,
+      runs: automation.runs,
+      runsFound: automation.runsFound,
+      lastRunAt: automation.lastRunAt.toISOString(),
+    })),
+  };
+}
+
+export function toArchivedRunPage(
+  runs: ArchivedRunResponseDto[],
+): ArchivedRunPage {
+  return {
+    runs: runs.map(({ occurrence, documentCount }) => ({
+      occurrence: toOccurrence(occurrence),
+      documentCount,
+    })),
   };
 }
 

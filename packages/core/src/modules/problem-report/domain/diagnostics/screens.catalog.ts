@@ -5,6 +5,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/archived/",
   "/archived/flow-conversations/$archivedTaskId",
   "/archived/sessions/$archivedSessionId",
+  "/archived/tasks/$archivedTaskId",
   "/archived/tasks/$archivedTaskId/",
   "/archived/tasks/$archivedTaskId/documents/$",
   "/archived/tasks/$archivedTaskId/runs/$runId/steps/$seq",

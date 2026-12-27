@@ -65,10 +65,10 @@ describe("the archived conversations over the host router", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      automations: app.get(AutomationService),
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
-      automations: app.get(AutomationService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
     });

@@ -1,4 +1,9 @@
-import type { StepScriptRuns, StepsOfRunRead, TaskRuns } from "@repo/sdk";
+import type {
+  RunsOfTasks,
+  StepScriptRuns,
+  StepsOfRunRead,
+  TaskRuns,
+} from "@repo/sdk";
 import type {
   ArchivedDocuments,
   ArchivedTaskRead,
@@ -28,6 +33,7 @@ const host = vi.hoisted(() => ({
   taskRuns: vi.fn<(input: unknown) => Promise<TaskRuns>>(),
   stepsOfRun: vi.fn<(input: unknown) => Promise<StepsOfRunRead>>(),
   scriptRuns: vi.fn<(input: unknown) => Promise<StepScriptRuns>>(),
+  runsOfTasks: vi.fn<(input: unknown) => Promise<RunsOfTasks>>(),
   restore: vi.fn<(input: unknown) => Promise<never>>(),
 }));
 
@@ -35,6 +41,7 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
+    automation: { runsOfTasks: (input) => host.runsOfTasks(input) },
     archive: {
       task: (input) => host.task(input),
       serverConversations: (input) => host.serverConversations(input),
@@ -192,10 +199,10 @@ function flowRun(): TaskRuns {
   };
 }
 
-function openTask() {
+function openTask(search = "") {
   return openArchivedPage({
     at: "/archived/tasks/$archivedTaskId/",
-    path: `/archived/tasks/${ARCHIVED_TASK_ID}`,
+    path: `/archived/tasks/${ARCHIVED_TASK_ID}${search}`,
     screen: <ArchivedTaskContainer />,
   });
 }
@@ -220,6 +227,7 @@ beforeEach(() => {
   host.taskRuns.mockReset().mockResolvedValue({ runs: [] });
   host.stepsOfRun.mockReset().mockResolvedValue(null);
   host.scriptRuns.mockReset().mockResolvedValue({ runs: [] });
+  host.runsOfTasks.mockReset().mockResolvedValue({ runs: [] });
   host.restore.mockReset().mockReturnValue(new Promise(() => undefined));
 });
 
@@ -242,7 +250,9 @@ it("shows what the task was, that its files are gone, and its way back to Archiv
   expect(page).toHaveTextContent("website");
   expect(page).toHaveTextContent("verdikt/rename-the-export-button");
   expect(page).toHaveTextContent("Archived, its files are off this Mac");
-  const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+  const breadcrumb = await screen.findByRole("navigation", {
+    name: "Breadcrumb",
+  });
   expect(
     within(breadcrumb).getByRole("link", { name: "Archived" }),
   ).toHaveAttribute("href", "/archived");
@@ -547,4 +557,63 @@ it("says once in a run that the organisation no longer has some of its conversat
   ).toBeVisible();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(within(steps).queryByRole("link")).not.toBeInTheDocument();
+});
+
+const AUTOMATION_ID = "00000000-0000-4000-8000-000000000001";
+
+function startedByAutomation({ removed = false } = {}): RunsOfTasks {
+  return {
+    runs: [
+      {
+        taskId: ARCHIVED_TASK_ID,
+        occurrenceId: "00000000-0000-4000-8000-0000000000a1",
+        automationId: AUTOMATION_ID,
+        automationName: "Client report",
+        automationRemoved: removed,
+        namedAt: new Date(2026, 11, 24, 8, 0).toISOString(),
+      },
+    ],
+  };
+}
+
+it("names the run of an automation by its date, and leads back to Archived", async () => {
+  host.runsOfTasks.mockResolvedValue(startedByAutomation());
+  openTask();
+
+  const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+  expect(crumbs).toHaveTextContent("Archived/Client report/2026-12-24 08h00m");
+  expect(
+    within(crumbs).getByRole("link", { name: "Client report" }),
+  ).toHaveAttribute("href", `/automations/${AUTOMATION_ID}`);
+  expect(
+    await screen.findByRole("link", {
+      name: "Started by the Client report automation",
+    }),
+  ).toHaveAttribute("href", `/automations/${AUTOMATION_ID}`);
+});
+
+it("leads back to the automations when the run was opened from its history", async () => {
+  host.runsOfTasks.mockResolvedValue(startedByAutomation());
+  openTask("?from=automation");
+
+  const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+  expect(crumbs).toHaveTextContent(
+    "Automations/Client report/2026-12-24 08h00m",
+  );
+  expect(
+    within(crumbs).getByRole("link", { name: "Automations" }),
+  ).toHaveAttribute("href", "/automations");
+});
+
+it("names a removed automation without a link", async () => {
+  host.runsOfTasks.mockResolvedValue(startedByAutomation({ removed: true }));
+  openTask();
+
+  const crumbs = await screen.findByRole("navigation", { name: "Breadcrumb" });
+  expect(
+    within(crumbs).queryByRole("link", { name: "Client report" }),
+  ).not.toBeInTheDocument();
+  expect(
+    await screen.findByText("Started by the Client report automation"),
+  ).toBeInTheDocument();
 });

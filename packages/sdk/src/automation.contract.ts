@@ -256,8 +256,47 @@ export const flowAsksSchema = z.strictObject({
   step: z.number().int().nullable(),
 });
 
+export const archivedAutomationsInputSchema = z.strictObject({
+  search: z.string().max(200),
+});
+
+export const archivedAutomationSchema = z.strictObject({
+  automationId: z.uuid(),
+  name: z.string(),
+  flowName: z.string(),
+  repoName: z.string(),
+  removed: z.boolean(),
+  runs: z.number().int(),
+  runsFound: z.number().int(),
+  lastRunAt: z.string(),
+});
+
+export const archivedAutomationsSchema = z.strictObject({
+  search: z.string(),
+  automations: z.array(archivedAutomationSchema),
+});
+
+export const archivedRunsInputSchema = z.strictObject({
+  automationId: z.uuid(),
+  search: z.string().max(200),
+  skip: z.number().int().min(0),
+  limit: z.number().int().min(1).max(50),
+});
+
+export const archivedRunSchema = z.strictObject({
+  occurrence: occurrenceSchema,
+  documentCount: z.number().int().nullable(),
+});
+
+export const archivedRunPageSchema = z.strictObject({
+  runs: z.array(archivedRunSchema),
+});
+
+export const shownTaskSchema = z.strictObject({ taskId: z.uuid() });
+
 export const automationChangeSchema = z.strictObject({
   automationId: z.uuid(),
+  archivedTaskIds: z.array(z.uuid()),
 });
 
 export const automationContract = {
@@ -277,6 +316,13 @@ export const automationContract = {
   runsOfTasks: oc.input(runsOfTasksInputSchema).output(runsOfTasksSchema),
   preview: oc.input(previewScheduleInputSchema).output(schedulePreviewSchema),
   flowAsks: oc.input(flowAsksInputSchema).output(flowAsksSchema),
+  archived: oc
+    .input(archivedAutomationsInputSchema)
+    .output(archivedAutomationsSchema),
+  archivedRuns: oc.input(archivedRunsInputSchema).output(archivedRunPageSchema),
+  watchShownTask: oc
+    .input(shownTaskSchema)
+    .output(eventIterator(shownTaskSchema)),
   watchChanges: oc.output(eventIterator(automationChangeSchema)),
 };
 
@@ -310,4 +356,12 @@ export type PreviewScheduleInput = z.infer<typeof previewScheduleInputSchema>;
 export type SchedulePreview = z.infer<typeof schedulePreviewSchema>;
 export type FlowAsksInput = z.infer<typeof flowAsksInputSchema>;
 export type FlowAsks = z.infer<typeof flowAsksSchema>;
+export type ArchivedAutomationsInput = z.infer<
+  typeof archivedAutomationsInputSchema
+>;
+export type ArchivedAutomation = z.infer<typeof archivedAutomationSchema>;
+export type ArchivedAutomations = z.infer<typeof archivedAutomationsSchema>;
+export type ArchivedRunsInput = z.infer<typeof archivedRunsInputSchema>;
+export type ArchivedRun = z.infer<typeof archivedRunSchema>;
+export type ArchivedRunPage = z.infer<typeof archivedRunPageSchema>;
 export type AutomationChange = z.infer<typeof automationChangeSchema>;

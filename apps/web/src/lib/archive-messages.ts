@@ -5,6 +5,7 @@ export type ArchiveCode =
   | "ARCHIVED.FILES_HERE"
   | "ARCHIVED.FILES_IN_CHECKOUT"
   | "ARCHIVED.RUN_PARTLY_HERE"
+  | "ARCHIVED.RUN_NOT_LOADED"
   | "ARCHIVED.RUNS_NOT_LOADED"
   | "ARCHIVED.DOCUMENTS_NOT_LOADED"
   | "ARCHIVED.DOCUMENTS_UNREACHABLE"
@@ -90,6 +91,7 @@ export const ARCHIVE_MESSAGES = {
   "ARCHIVED.RUN_PARTLY_HERE": {
     text: "Some steps of this run can't be opened on {device}.",
   },
+  "ARCHIVED.RUN_NOT_LOADED": { text: "This run could not be loaded." },
   "ARCHIVED.RUNS_NOT_LOADED": {
     text: "The runs of this task could not be loaded.",
   },

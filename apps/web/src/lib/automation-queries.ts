@@ -71,6 +71,13 @@ export function runsOfTasksQuery(taskIds: readonly string[]) {
   });
 }
 
+export function runOfTaskQuery(taskId: string) {
+  return orpc.automation.runsOfTasks.queryOptions({
+    input: { taskIds: [taskId] },
+    staleTime: Infinity,
+  });
+}
+
 export function schedulePreviewQuery(cron: string) {
   return orpc.automation.preview.queryOptions({
     input: { cron },

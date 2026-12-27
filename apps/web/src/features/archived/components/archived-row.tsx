@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { FolderGit2 } from "lucide-react";
 
 import { RestoreButton, type RestoredKind } from "~/components/restore-button";
+import {
+  Marked,
+  RepoCell,
+  RowGrid,
+} from "~/features/archived/components/archived-row-cells";
 import {
   type ArchivedRow as ListRow,
   flowToName,
@@ -13,27 +17,20 @@ import {
   archivedSessionLink,
   archivedTaskLink,
 } from "~/lib/archived-link";
-import { cn } from "~/lib/cn";
-import type { Span } from "~/lib/match";
 import { messageText } from "~/lib/message-text";
 import { formatCount } from "~/lib/number-format";
 import { THIS_DEVICE } from "~/lib/secret-place";
 
-type ItemRow = Exclude<ListRow, { kind: "label" }>;
+type ItemRow = Extract<ListRow, { kind: "task" | "conversation" | "session" }>;
 
 export type RowRestore = {
   blockReason: string | null;
   underWay: readonly string[];
   onRestore: (row: ItemRow) => void;
+  onRestoreRun: (task: { id: string; title: string }) => void;
 };
 
 const PLURAL = new Intl.PluralRules("en");
-
-const GRID =
-  "relative grid h-full grid-cols-[minmax(0,1fr)_auto_84px] items-center gap-3 border-b px-4 hover:bg-accent/50 @sm:grid-cols-[minmax(0,1fr)_80px_auto_84px] @2xl:grid-cols-[minmax(0,1fr)_96px_168px_84px_84px]";
-
-const MARKS =
-  "[&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-foreground";
 
 function counted(count: number, noun: string): string {
   const word = PLURAL.select(count) === "one" ? noun : `${noun}s`;
@@ -66,20 +63,6 @@ function whereOf(row: ItemRow): { place: string; archivedAt: string } {
   }
   const { repoName, archivedAt } = row.kind === "task" ? row.task : row.session;
   return { place: repoName, archivedAt };
-}
-
-function Marked({ text, marks }: { text: string; marks: readonly Span[] }) {
-  const parts: React.ReactNode[] = [];
-  let from = 0;
-  for (const [start, end] of marks) {
-    if (start > from) {
-      parts.push(text.slice(from, start));
-    }
-    parts.push(<mark key={start}>{text.slice(start, end)}</mark>);
-    from = end;
-  }
-  parts.push(text.slice(from));
-  return parts;
 }
 
 function NameCell({ row }: { row: ItemRow }) {
@@ -163,17 +146,14 @@ export function ArchivedRow({
 
   return (
     <div role="listitem" className="@container h-full">
-      <div className={cn(GRID, MARKS, "text-item")}>
+      <RowGrid>
         <Link
           {...linkOf(row)}
           className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
         >
           <NameCell row={row} />
         </Link>
-        <span className="hidden min-w-0 items-center gap-1.5 text-note-muted @sm:flex">
-          <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{place}</span>
-        </span>
+        <RepoCell name={place} />
         <span className="hidden truncate text-note-muted @2xl:block">
           {contentsOf(row, here)}
         </span>
@@ -193,7 +173,7 @@ export function ArchivedRow({
             }}
           />
         </span>
-      </div>
+      </RowGrid>
     </div>
   );
 }

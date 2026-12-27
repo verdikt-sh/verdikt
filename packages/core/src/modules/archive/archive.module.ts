@@ -30,7 +30,9 @@ import { DeletedFlowService } from "@repo/core/modules/archive/services/deleted-
 import { RestoreRunService } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
 import { RestoreService } from "@repo/core/modules/archive/services/restore-run/restore.service";
+import { UnattendedArchiveService } from "@repo/core/modules/archive/services/unattended-archive/unattended-archive.service";
 import { WorktreePresenceService } from "@repo/core/modules/archive/services/worktree-presence/worktree-presence.service";
+import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
 import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
@@ -45,6 +47,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 
 @Module({
   imports: [
+    CoreAutomationModule,
     CoreTaskModule,
     CoreScriptModule,
     CoreDocumentModule,
@@ -63,6 +66,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ArchiveRunService,
     RestoreWatchService,
     RestoreRunService,
+    UnattendedArchiveService,
     WorktreePresenceService,
     RestoreService,
     ArchiveService,

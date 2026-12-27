@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import type { SavedAutomationResponseDto } from "@repo/core/modules/automation/commands/create-automation/create-automation.response.dto";
 import type { RemovedAutomationResponseDto } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.response.dto";
 import {
@@ -31,6 +32,10 @@ import {
 } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { AutomationViewService } from "@repo/core/modules/automation/services/automation-view/automation-view.service";
+import {
+  OccurrenceArchiveService,
+  type UnattendedArchiver,
+} from "@repo/core/modules/automation/services/occurrence-archive/occurrence-archive.service";
 import { OccurrenceCountService } from "@repo/core/modules/automation/services/occurrence-count/occurrence-count.service";
 import {
   OccurrenceLaunchService,
@@ -40,12 +45,14 @@ import { OccurrenceResultService } from "@repo/core/modules/automation/services/
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
 import { ScheduleFollowService } from "@repo/core/modules/automation/services/schedule-follow/schedule-follow.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
+import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 export type {
   AutomationChange,
   CreateAutomationInput,
   ShownScript,
+  UnattendedArchiver,
   UpdateAutomationInput,
   WatchAutomationsOptions,
 };
@@ -66,6 +73,10 @@ export interface ApproveOccurrenceInput {
 export interface TurnAutomationInput {
   id: string;
   enabled: boolean;
+}
+
+export interface ShownTaskInput {
+  taskId: string;
 }
 
 export interface FlowAsksInput {
@@ -93,12 +104,22 @@ export class AutomationService {
     private readonly counts: OccurrenceCountService,
     private readonly launches: OccurrenceLaunchService,
     private readonly results: OccurrenceResultService,
+    private readonly archives: OccurrenceArchiveService,
+    private readonly shown: ShownTaskService,
     private readonly schedule: ScheduleService,
     private readonly follow: ScheduleFollowService,
     private readonly clock: ClockService,
   ) {}
 
+  public archiveRunsWith(archiver: UnattendedArchiver): void {
+    this.archives.archiveWith(archiver);
+  }
+
   public async recovered(): Promise<void> {
+    this.shown.expectWindows(() => {
+      void this.archives.archiveFinished();
+    });
+    await this.archives.noteArchivedUnseen();
     try {
       await this.results.settleUnsettled();
     } finally {
@@ -108,6 +129,24 @@ export class AutomationService {
       );
       await this.follow.start();
       await launched;
+    }
+  }
+
+  public async *watchShownTask(
+    { taskId }: ShownTaskInput,
+    { signal }: WatchAutomationsOptions,
+  ): AsyncGenerator<ShownTaskInput> {
+    this.shown.shown(taskId);
+    try {
+      yield { taskId };
+      await leftOf(signal);
+    } finally {
+      this.shown.left(taskId, () => {
+        void this.archives.archiveFinished({
+          automationIds: [],
+          taskIds: [taskId],
+        });
+      });
     }
   }
 

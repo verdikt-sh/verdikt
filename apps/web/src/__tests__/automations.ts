@@ -1,4 +1,4 @@
-import type { Automation, Occurrence } from "@repo/sdk";
+import type { ArchivedAutomation, Automation, Occurrence } from "@repo/sdk";
 
 export function occurrence(changes: Partial<Occurrence> = {}): Occurrence {
   return {
@@ -44,6 +44,22 @@ export function automation(changes: Partial<Automation> = {}): Automation {
     nextRunAt: new Date(2026, 11, 28, 8, 0).toISOString(),
     lastRun: null,
     runs: [],
+    ...changes,
+  };
+}
+
+export function archivedAutomation(
+  changes: Partial<ArchivedAutomation> = {},
+): ArchivedAutomation {
+  return {
+    automationId: "00000000-0000-4000-8000-000000000001",
+    name: "Client report",
+    flowName: "client-report",
+    repoName: "client-reports",
+    removed: false,
+    runs: 3,
+    runsFound: 0,
+    lastRunAt: "2026-12-24T08:00:00.000Z",
     ...changes,
   };
 }

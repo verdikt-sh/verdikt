@@ -14,6 +14,7 @@ import {
   type SecretCipher,
 } from "@repo/core/modules/secret-store/adapters/secret-store/secret-store.port";
 import { CoreSecretStoreModule } from "@repo/core/modules/secret-store/secret-store.module";
+import { silentNotificationsFor } from "@repo/core/test-utils/silent-notifications";
 import { SharedDatabaseDialect } from "@repo/core/test-utils/whole-database";
 import type { Migrations } from "@repo/db/migrator/database-migrator";
 import type { ColumnsByTable } from "@repo/db/table-columns/table-columns";
@@ -73,6 +74,7 @@ export async function createCoreTestingModule(options: {
       ...(secretsInMemory
         ? [CoreSecretStoreModule.forRoot({ cipher: OPEN_CIPHER })]
         : []),
+      ...silentNotificationsFor(imports),
       ...imports,
     ],
   });

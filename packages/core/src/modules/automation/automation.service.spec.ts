@@ -699,7 +699,10 @@ describe("AutomationService", () => {
 
       await bed.automations.turn({ id, enabled: false });
 
-      expect(await next).toEqual({ done: false, value: { automationId: id } });
+      expect(await next).toEqual({
+        done: false,
+        value: { automationId: id, archivedTaskIds: [] },
+      });
       left.abort();
       expect(await changes.next()).toMatchObject({ done: true });
     });

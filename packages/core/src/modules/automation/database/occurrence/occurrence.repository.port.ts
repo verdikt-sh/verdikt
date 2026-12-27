@@ -18,6 +18,11 @@ export interface ScheduledRangeInput {
   until: Date;
 }
 
+export interface FinishedOccurrencesInput {
+  automationIds: readonly string[];
+  taskIds: readonly string[];
+}
+
 export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggregate> {
   findStarting(): Promise<OccurrenceAggregate[]>;
   findUnsettled(): Promise<OccurrenceAggregate[]>;
@@ -33,6 +38,11 @@ export interface OccurrenceRepositoryPort extends RepositoryPort<OccurrenceAggre
     before: OccurrenceAggregate,
   ): Promise<OccurrenceAggregate | null>;
   findLastOfEach(): Promise<OccurrenceAggregate[]>;
+  findToArchive(
+    input?: FinishedOccurrencesInput,
+  ): Promise<OccurrenceAggregate[]>;
+  findNeverArchived(): Promise<OccurrenceAggregate[]>;
+  markArchived(taskIds: readonly string[], at: Date): Promise<void>;
   findPage(
     automationId: string,
     input: OccurrencePageInput,

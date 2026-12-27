@@ -25,6 +25,7 @@ import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
 import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
+import { useOpenAutomationId } from "~/features/sidebar/hooks/use-open-automation-id";
 import { useTaskPlaces } from "~/features/sidebar/hooks/use-task-places";
 import {
   automationRows,
@@ -131,10 +132,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     strict: false,
     select: (search) => search.phase ?? null,
   });
-  const openAutomationId = useParams({
-    strict: false,
-    select: (params) => params.automationId ?? null,
-  });
+  const { id: openAutomationId, ofArchivedRun } = useOpenAutomationId();
   const openOccurrenceId = useParams({
     strict: false,
     select: (params) => params.occurrenceId ?? null,
@@ -302,6 +300,9 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
     openSessionId,
   );
 
+  const automationShown =
+    openAutomationId !== null && rows.some(({ key }) => key === active);
+
   return (
     <>
       <SidebarNav
@@ -309,9 +310,8 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         showBoard={space !== null}
         insights={insights}
         automationsToLookAt={automationsToLookAt}
-        automationShown={
-          openAutomationId !== null && rows.some(({ key }) => key === active)
-        }
+        automationShown={automationShown}
+        ofArchivedRun={ofArchivedRun}
       />
       {rows.length > 0 ? (
         <TaskTree

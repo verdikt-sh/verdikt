@@ -14,6 +14,10 @@ Reading what is archived, without restoring it: `ArchivedTaskService` gives the 
 
 ## Language
 
+**Unattended archive**:
+The archive of the task of a finished automation run, made with no user there to answer a question or accept a loss (ADR-0294).
+_Avoid_: auto-archive, silent archive
+
 **Archive run**:
 The record of how far the cleanup of one archived task has got, and why it failed, if it did.
 _Avoid_: archive job, removal row, archive state

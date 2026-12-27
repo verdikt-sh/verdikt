@@ -4,6 +4,7 @@ import { Archive } from "lucide-react";
 import { useState } from "react";
 
 import { useConversationPlaces } from "~/api/archive.queries";
+import { useRunOfTask } from "~/api/automation.queries";
 import { useRunsOfTask } from "~/api/flow.queries";
 import { ArchivedHeader } from "~/components/app-shell/archived-header";
 import {
@@ -84,6 +85,7 @@ function RunsAndSessions({ task }: { task: ArchivedTaskView }) {
 }
 
 function ArchivedTaskPage({ task }: { task: ArchivedTaskView }) {
+  const run = useRunOfTask(task.id);
   const [scroll, setScroll] = useState<HTMLElement | null>(null);
   return (
     <main
@@ -95,7 +97,18 @@ function ArchivedTaskPage({ task }: { task: ArchivedTaskView }) {
       <ArchivedHeader item={taskItemOf(task)} title={task.title} />
       <Page width="wide">
         <PageHeader title={task.title} scale="view" />
-        <TaskMeta repoName={task.repoName} branch={task.branch}>
+        <TaskMeta
+          repoName={task.repoName}
+          branch={task.branch}
+          startedBy={
+            run
+              ? {
+                  id: run.automationRemoved ? null : run.automationId,
+                  name: run.automationName,
+                }
+              : null
+          }
+        >
           <span className="flex items-center gap-1.5">
             <Archive aria-hidden="true" className="size-3.5 shrink-0" />
             {messageText(FILES[task.files], { device: THIS_DEVICE.device })}

@@ -30,6 +30,7 @@ interface OccurrenceProps {
   result: OccurrenceResult | null;
   endedAt: Date | null;
   failedStep: FailedStep | null;
+  archivedAt: Date | null;
 }
 
 export interface ReserveOccurrenceInput {
@@ -83,6 +84,7 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
         result: null,
         endedAt: null,
         failedStep: null,
+        archivedAt: null,
       },
       createdAt: at,
       updatedAt: at,
@@ -171,6 +173,10 @@ export class OccurrenceAggregate extends Entity<OccurrenceProps> {
 
   public get failedStep(): FailedStep | null {
     return this.props.failedStep;
+  }
+
+  public get archivedAt(): Date | null {
+    return this.props.archivedAt;
   }
 
   public started(at: Date): void {

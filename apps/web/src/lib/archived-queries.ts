@@ -1,9 +1,24 @@
-import type { DocumentPathInput } from "@repo/sdk";
+import type {
+  ArchivedAutomations,
+  ArchivedRunPage,
+  ArchivedRunsInput,
+  DocumentPathInput,
+  Occurrence,
+} from "@repo/sdk";
 import type { DownloadConversationInput } from "@repo/sdk/archive";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { isRunFound } from "@repo/sdk/automation-title";
+import {
+  keepPreviousData,
+  type QueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import { archivedQuery } from "~/lib/host-queries";
+
+export const ARCHIVED_RUNS_PER_PAGE = 50;
+
+const SCROLLED_PAST_MS = 50;
 
 const CONVERSATIONS_HERE = "conversationsHere";
 
@@ -65,12 +80,114 @@ export function downloadConversationQuery(input: DownloadConversationInput) {
   });
 }
 
+export function archivedAutomationsQuery(search: string) {
+  return orpc.automation.archived.queryOptions({
+    input: { search },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+function stillWanted(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, SCROLLED_PAST_MS);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    });
+  });
+}
+
+export function archivedRunsQuery({
+  page,
+  ...input
+}: Pick<ArchivedRunsInput, "automationId" | "search"> & { page: number }) {
+  const paged = {
+    ...input,
+    skip: page * ARCHIVED_RUNS_PER_PAGE,
+    limit: ARCHIVED_RUNS_PER_PAGE,
+  };
+  return queryOptions({
+    queryKey: orpc.automation.archivedRuns.queryKey({ input: paged }),
+    queryFn: async ({ signal }) => {
+      if (paged.skip > 0) {
+        await stillWanted(signal);
+      }
+      return orpc.automation.archivedRuns.call(paged, { signal });
+    },
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+function withoutRunIn(
+  archived: ArchivedAutomations,
+  { automationId: id, namedAt }: Occurrence,
+): ArchivedAutomations {
+  return {
+    ...archived,
+    automations: archived.automations.flatMap((automation) => {
+      if (automation.automationId !== id) {
+        return [automation];
+      }
+      return automation.runs <= 1
+        ? []
+        : [
+            {
+              ...automation,
+              runs: automation.runs - 1,
+              runsFound:
+                automation.runsFound -
+                (isRunFound(new Date(namedAt), archived.search) ? 1 : 0),
+            },
+          ];
+    }),
+  };
+}
+
+export async function takeOutArchivedRun(
+  queryClient: QueryClient,
+  taskId: string,
+): Promise<void> {
+  const pages = { queryKey: orpc.automation.archivedRuns.key() };
+  const groups = { queryKey: orpc.automation.archived.key() };
+  await Promise.all([
+    queryClient.cancelQueries(pages),
+    queryClient.cancelQueries(groups),
+  ]);
+  const run = queryClient
+    .getQueriesData<ArchivedRunPage>(pages)
+    .flatMap(([, page]) => page?.runs ?? [])
+    .find(({ occurrence }) => occurrence.task?.id === taskId);
+  if (run === undefined) {
+    return;
+  }
+  const { occurrence: taken } = run;
+  queryClient.setQueriesData<ArchivedRunPage>(pages, (page) =>
+    page === undefined
+      ? page
+      : {
+          runs: page.runs.filter(
+            ({ occurrence }) => occurrence.id !== taken.id,
+          ),
+        },
+  );
+  queryClient.setQueriesData<ArchivedAutomations>(groups, (archived) =>
+    archived === undefined ? archived : withoutRunIn(archived, taken),
+  );
+}
+
 export async function invalidateArchived(
   queryClient: QueryClient,
 ): Promise<void> {
   queryClient.removeQueries({ queryKey: orpc.archive.key(), type: "inactive" });
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: archivedQuery().queryKey }),
+    queryClient.invalidateQueries({ queryKey: orpc.automation.archived.key() }),
+    queryClient.invalidateQueries({
+      queryKey: orpc.automation.archivedRuns.key(),
+    }),
     queryClient.invalidateQueries({
       predicate: ({ meta }) => meta?.reads === CONVERSATIONS_HERE,
     }),
