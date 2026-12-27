@@ -3,6 +3,7 @@ import { leftOf } from "@repo/core/libs/async/versioned-stream";
 
 export interface AutomationChange {
   automationId: string;
+  archivedTaskIds: string[];
 }
 
 export interface WatchAutomationsOptions {
@@ -10,7 +11,7 @@ export interface WatchAutomationsOptions {
 }
 
 interface Reader {
-  changed: Set<string>;
+  changed: Map<string, Set<string>>;
   wake: PromiseWithResolvers<void>;
 }
 
@@ -19,10 +20,11 @@ export class AutomationNoticeService {
   readonly #readers = new Set<Reader>();
 
   public changed(automationId: string): void {
-    for (const reader of this.#readers) {
-      reader.changed.add(automationId);
-      reader.wake.resolve();
-    }
+    this.tell(automationId, []);
+  }
+
+  public archived(automationId: string, taskId: string): void {
+    this.tell(automationId, [taskId]);
   }
 
   public async *watch({
@@ -30,7 +32,7 @@ export class AutomationNoticeService {
   }: WatchAutomationsOptions): AsyncGenerator<AutomationChange> {
     const left = leftOf(signal);
     const reader: Reader = {
-      changed: new Set(),
+      changed: new Map(),
       wake: Promise.withResolvers<void>(),
     };
     this.#readers.add(reader);
@@ -39,8 +41,8 @@ export class AutomationNoticeService {
         const changed = [...reader.changed];
         reader.changed.clear();
         reader.wake = Promise.withResolvers<void>();
-        for (const automationId of changed) {
-          yield { automationId };
+        for (const [automationId, taskIds] of changed) {
+          yield { automationId, archivedTaskIds: [...taskIds] };
         }
         await Promise.race([reader.wake.promise, left]);
         if (signal?.aborted === true) {
@@ -49,6 +51,17 @@ export class AutomationNoticeService {
       }
     } finally {
       this.#readers.delete(reader);
+    }
+  }
+
+  private tell(automationId: string, archivedTaskIds: readonly string[]): void {
+    for (const { changed, wake } of this.#readers) {
+      const known = changed.get(automationId) ?? new Set();
+      changed.set(automationId, known);
+      for (const taskId of archivedTaskIds) {
+        known.add(taskId);
+      }
+      wake.resolve();
     }
   }
 }

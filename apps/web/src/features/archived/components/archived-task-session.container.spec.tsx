@@ -41,6 +41,7 @@ vi.mock("~/lib/host", async () => {
   const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
     server: { get: () => Promise.resolve(CONNECTED_TO_NORTHWIND) },
+    automation: { runsOfTasks: () => Promise.resolve({ runs: [] }) },
     archive: {
       serverConversations: (input) => host.serverConversations(input),
       downloadConversation: async (input) => ({

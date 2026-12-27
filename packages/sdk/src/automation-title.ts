@@ -27,3 +27,10 @@ export function automationRunTitle(name: string, at: Date): string {
 export function readsAsAutomationRun(title: string): boolean {
   return RUN_TITLE.test(title);
 }
+
+export function isRunFound(at: Date, search: string): boolean {
+  const words = search.trim().toLowerCase();
+  return (
+    words === "" || (/\d/u.test(words) && automationStampOf(at).includes(words))
+  );
+}

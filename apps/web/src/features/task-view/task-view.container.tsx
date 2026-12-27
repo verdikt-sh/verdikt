@@ -15,7 +15,6 @@ import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
-import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -28,6 +27,7 @@ import {
 } from "~/features/task-view/components/flow-run-line";
 import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
+import { MissingTask } from "~/features/task-view/components/missing-task";
 import {
   PickedUpActivity,
   PickedUpDocuments,
@@ -158,7 +158,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     );
   }
   if (task === null) {
-    return <NotFound />;
+    return <MissingTask taskId={taskId} />;
   }
   const onTurn = (state: TaskState) => {
     turnTask({ taskId: task.id, state });

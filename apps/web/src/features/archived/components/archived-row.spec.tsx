@@ -41,6 +41,7 @@ const RESTORE: RowRestore = {
   blockReason: null,
   underWay: [],
   onRestore: () => undefined,
+  onRestoreRun: () => undefined,
 };
 
 const HERE = new Set([SESSION.id]);
@@ -212,7 +213,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         here={HERE}
-        restore={{ blockReason: null, underWay: [], onRestore }}
+        restore={{
+          blockReason: null,
+          underWay: [],
+          onRestore,
+          onRestoreRun: () => undefined,
+        }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
@@ -239,7 +245,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         here={HERE}
-        restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
+        restore={{
+          blockReason: NO_CLAUDE,
+          underWay: [],
+          onRestore,
+          onRestoreRun: () => undefined,
+        }}
         row={{ kind: "task", task: TASK, nameMarks: [], contextMarks: [] }}
       />,
     );
@@ -268,7 +279,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         here={HERE}
-        restore={{ blockReason: null, underWay: [], onRestore }}
+        restore={{
+          blockReason: null,
+          underWay: [],
+          onRestore,
+          onRestoreRun: () => undefined,
+        }}
         row={row}
       />,
     );
@@ -290,7 +306,12 @@ describe("ArchivedRow", () => {
     show(
       <ArchivedRow
         here={HERE}
-        restore={{ blockReason: NO_CLAUDE, underWay: [], onRestore }}
+        restore={{
+          blockReason: NO_CLAUDE,
+          underWay: [],
+          onRestore,
+          onRestoreRun: () => undefined,
+        }}
         row={{
           kind: "session",
           session: SESSION,

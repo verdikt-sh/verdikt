@@ -1,4 +1,9 @@
-import type { ArchivedList } from "@repo/sdk";
+import type {
+  ArchivedAutomation,
+  ArchivedList,
+  ArchivedRunPage,
+  ArchivedRunsInput,
+} from "@repo/sdk";
 import type { ConversationsHere } from "@repo/sdk/archive";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -19,6 +24,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { archivedAutomation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   HeaderSlot,
@@ -26,6 +32,8 @@ import {
 } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { ArchivedContainer } from "~/features/archived/archived.container";
+import { ALL_FOLDED } from "~/lib/archived-folds";
+import { rememberArchivedFolds } from "~/lib/archived-place";
 import {
   archivedSearchMiddlewares,
   validateArchivedSearch,
@@ -34,6 +42,8 @@ import { archivedQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   archived: vi.fn<() => Promise<unknown>>(),
+  automations: vi.fn<(input: { search: string }) => Promise<unknown>>(),
+  runs: vi.fn<(input: ArchivedRunsInput) => Promise<ArchivedRunPage>>(),
   conversationsHere: vi.fn<() => Promise<ConversationsHere>>(),
   find: vi.fn<() => Promise<unknown>>(),
   restore: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
@@ -60,6 +70,10 @@ vi.mock("~/lib/host", async () => {
       session: {
         restore: (input: { taskId: string; sessionId: string }) =>
           host.restoreSession(input),
+      },
+      automation: {
+        archived: (input: { search: string }) => host.automations(input),
+        archivedRuns: (input: ArchivedRunsInput) => host.runs(input),
       },
       archive: { conversationsHere: () => host.conversationsHere() },
       claudeCode: { find: () => host.find() },
@@ -103,6 +117,36 @@ const ARCHIVED: ArchivedList = {
   flowConversations: [],
 };
 
+function withAutomations(automations: ArchivedAutomation[]): void {
+  host.automations
+    .mockReset()
+    .mockImplementation(({ search }) =>
+      Promise.resolve({ search, automations }),
+    );
+}
+
+function taskIdOf(index: number): string {
+  return `0190a4c0-0000-7000-8000-${String(index).padStart(12, "0")}`;
+}
+
+function runsPage({
+  automationId,
+  skip,
+  limit,
+}: ArchivedRunsInput): Promise<ArchivedRunPage> {
+  return Promise.resolve({
+    runs: Array.from({ length: limit }, (_, at) => ({
+      documentCount: 1,
+      occurrence: occurrence({
+        id: `00000000-0000-4000-8000-${String(skip + at).padStart(12, "0")}`,
+        automationId,
+        namedAt: new Date(2026, 11, 24 - skip - at, 8, 0).toISOString(),
+        task: { id: taskIdOf(skip + at), place: "archived" },
+      }),
+    })),
+  });
+}
+
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const size of ["clientHeight", "clientWidth"] as const) {
@@ -110,6 +154,9 @@ beforeEach(() => {
   }
   host.archived.mockReset();
   host.archived.mockResolvedValue(ARCHIVED);
+  withAutomations([]);
+  host.runs.mockReset().mockImplementation(runsPage);
+  rememberArchivedFolds(ALL_FOLDED);
   host.conversationsHere
     .mockReset()
     .mockReturnValue(new Promise(() => undefined));
@@ -467,5 +514,102 @@ describe("ArchivedContainer", () => {
         taskId: "0190a4c0-0000-7000-8000-000000000031",
       });
     });
+  });
+
+  it("unfolds the runs of an automation in place, by date, and folds them again", async () => {
+    withAutomations([archivedAutomation({ runs: 2 })]);
+    renderAt("/archived");
+    const row = await screen.findByRole("button", { name: /Client report/ });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("banner")).toHaveTextContent("Archived5");
+
+    fireEvent.click(row);
+
+    const run = await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+    expect(run).toHaveAttribute("href", `/archived/tasks/${taskIdOf(0)}`);
+    expect(
+      screen.getByRole("link", { name: /2026-12-23 08h00m/ }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Done · 1 document")).toHaveLength(2);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(row, { key: "ArrowLeft" });
+    await waitFor(() => {
+      expect(run).not.toBeInTheDocument();
+    });
+  });
+
+  it("reads only the page of runs on screen, whatever the number of runs", async () => {
+    withAutomations([archivedAutomation({ runs: 1200 })]);
+    renderAt("/archived?show=automations");
+
+    await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+
+    expect(host.runs.mock.calls).toEqual([
+      [expect.objectContaining({ skip: 0, limit: 50 })],
+    ]);
+    expect(screen.getAllByRole("listitem").length).toBeLessThan(60);
+  });
+
+  it("says which runs could not be loaded", async () => {
+    withAutomations([archivedAutomation({ runs: 1 })]);
+    host.runs.mockRejectedValue(new Error("down"));
+    renderAt("/archived?show=automations");
+
+    expect(
+      await screen.findByText("This run could not be loaded."),
+    ).toBeInTheDocument();
+  });
+
+  it("reads the page the user stops on, not the pages scrolled past", async () => {
+    withAutomations([archivedAutomation({ runs: 1200 })]);
+    renderAt("/archived?show=automations");
+    await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+    const list = screen.getByRole("list", { name: "Archived" });
+
+    for (const top of [10_000, 20_000, 40_400]) {
+      list.scrollTop = top;
+      fireEvent.scroll(list);
+    }
+
+    await waitFor(() => {
+      expect(host.runs).toHaveBeenCalledTimes(2);
+    });
+    expect(host.runs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ skip: 900 }),
+    );
+  });
+
+  it("asks the host for the runs of a date, and shows them unfolded", async () => {
+    withAutomations([archivedAutomation({ runs: 185, runsFound: 1 })]);
+    renderAt("/archived?aq=2026-12-24");
+
+    await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+
+    expect(host.automations).toHaveBeenLastCalledWith({
+      search: "2026-12-24",
+    });
+    expect(host.runs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "2026-12-24" }),
+    );
+    expect(names()).toHaveLength(3);
+  });
+
+  it("takes a run out as soon as its Restore is clicked", async () => {
+    withAutomations([archivedAutomation({ runs: 2 })]);
+    renderAt("/archived?show=automations");
+    await screen.findByRole("link", { name: /2026-12-24 08h00m/ });
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Restore" })[0] as HTMLElement,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("link", { name: /2026-12-24 08h00m/ }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("banner")).toHaveTextContent("Archived4");
+    expect(host.restore).toHaveBeenCalledWith({ taskId: taskIdOf(0) });
   });
 });

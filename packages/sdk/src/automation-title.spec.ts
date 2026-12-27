@@ -4,6 +4,7 @@ import {
   automationRunTitle,
   automationStampOf,
   readsAsAutomationRun,
+  isRunFound,
 } from "./automation-title.js";
 import { TASK_TITLE_LENGTH } from "./task-title.js";
 
@@ -43,5 +44,19 @@ describe("readsAsAutomationRun", () => {
     );
     expect(readsAsAutomationRun("Report 2026-12-05 08h03m")).toBe(false);
     expect(readsAsAutomationRun("Fix the export")).toBe(false);
+  });
+});
+
+describe("the search of a run by its date", () => {
+  it("finds a run by a part of its date or its time", () => {
+    expect(isRunFound(MORNING, "")).toBe(true);
+    expect(isRunFound(MORNING, " 2026-12 ")).toBe(true);
+    expect(isRunFound(MORNING, "08H03")).toBe(true);
+    expect(isRunFound(MORNING, "2026-11")).toBe(false);
+  });
+
+  it("finds none by the letters every date has", () => {
+    expect(isRunFound(MORNING, "h")).toBe(false);
+    expect(isRunFound(MORNING, "m")).toBe(false);
   });
 });

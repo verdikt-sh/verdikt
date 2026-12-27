@@ -688,7 +688,7 @@ it("says each run, and opens the task of a run, live or archived", async () => {
   );
   expect(within(archived ?? document.body).getByRole("link")).toHaveAttribute(
     "href",
-    expect.stringMatching(/^\/archived\?/u),
+    "/archived/tasks/00000000-0000-4000-8000-0000000000d2?from=automation",
   );
   expect(
     within(missed ?? document.body).queryByRole("link"),

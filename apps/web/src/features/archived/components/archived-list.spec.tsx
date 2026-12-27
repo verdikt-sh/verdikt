@@ -12,6 +12,12 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { ArchivedList } from "~/features/archived/components/archived-list";
 import type { RowRestore } from "~/features/archived/components/archived-row";
 import { archivedRows } from "~/features/archived/lib/archived-rows";
+import { ALL_FOLDED } from "~/lib/archived-folds";
+
+const NO_AUTOMATION = {
+  automations: { search: "", automations: [] },
+  folds: ALL_FOLDED,
+};
 
 const ARCHIVED: Archived = {
   tasks: [
@@ -47,10 +53,15 @@ function show(restore: RowRestore) {
       <TooltipProvider>
         <ArchivedList
           here={null}
-          rows={archivedRows(ARCHIVED, { query: "", show: "all" })}
+          rows={archivedRows(ARCHIVED, {
+            query: "",
+            show: "all",
+            ...NO_AUTOMATION,
+          })}
           restore={restore}
           openAt={0}
           onScrolled={() => undefined}
+          onFold={() => undefined}
         />
       </TooltipProvider>
     </RouterContextProvider>,
@@ -65,7 +76,12 @@ beforeEach(() => {
 });
 
 it("lists the tasks then the sessions, each under a labelled heading with its count", () => {
-  show({ blockReason: null, underWay: [], onRestore: () => undefined });
+  show({
+    blockReason: null,
+    underWay: [],
+    onRestore: () => undefined,
+    onRestoreRun: () => undefined,
+  });
 
   const list = screen.getByRole("list", { name: "Archived" });
   expect(
@@ -84,7 +100,12 @@ it("lists the tasks then the sessions, each under a labelled heading with its co
 });
 
 it("opens each row where it is, and keeps Restore out of the link", () => {
-  show({ blockReason: null, underWay: [], onRestore: () => undefined });
+  show({
+    blockReason: null,
+    underWay: [],
+    onRestore: () => undefined,
+    onRestoreRun: () => undefined,
+  });
 
   const task = screen.getByRole("link", { name: /Rate card export/ });
   const session = screen.getByRole("link", {
@@ -105,7 +126,12 @@ it("opens each row where it is, and keeps Restore out of the link", () => {
 
 it("restores the row whose Restore is clicked", () => {
   const onRestore = vi.fn<RowRestore["onRestore"]>();
-  show({ blockReason: null, underWay: [], onRestore });
+  show({
+    blockReason: null,
+    underWay: [],
+    onRestore,
+    onRestoreRun: () => undefined,
+  });
 
   const [task, session] = screen.getAllByRole("button", { name: "Restore" });
   if (task === undefined || session === undefined) {

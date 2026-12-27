@@ -7,6 +7,7 @@ import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 const FILTERS: readonly { show: Filter; label: string }[] = [
   { show: "all", label: "All" },
   { show: "tasks", label: "Tasks" },
+  { show: "automations", label: "Automations" },
   { show: "runs", label: "Flow runs" },
   { show: "conversations", label: "Flow conversations" },
   { show: "sessions", label: "Sessions" },

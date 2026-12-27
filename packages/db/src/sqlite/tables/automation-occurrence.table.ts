@@ -20,6 +20,7 @@ export interface AutomationOccurrenceTable {
   ended_at: Date | null;
   failed_step: number | null;
   failed_step_name: string | null;
+  archived_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -44,6 +45,7 @@ export const AUTOMATION_OCCURRENCE_COLUMNS = {
   ended_at: { kind: "timestamp", nullable: true, optional: true },
   failed_step: { kind: "number", nullable: true, optional: true },
   failed_step_name: { kind: "text", nullable: true, optional: true },
+  archived_at: { kind: "timestamp", nullable: true, optional: true },
   created_at: { kind: "timestamp", nullable: false, optional: false },
   updated_at: { kind: "timestamp", nullable: false, optional: false },
 } as const satisfies TableColumns<AutomationOccurrenceTable>;

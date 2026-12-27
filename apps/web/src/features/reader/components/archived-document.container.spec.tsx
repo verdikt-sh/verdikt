@@ -23,6 +23,7 @@ vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
+    automation: { runsOfTasks: () => Promise.resolve({ runs: [] }) },
     archive: {
       task: () => Promise.resolve({ ...ARCHIVED_TASK, orgId: NORTHWIND_ID }),
       documents: (input) => host.documents(input),

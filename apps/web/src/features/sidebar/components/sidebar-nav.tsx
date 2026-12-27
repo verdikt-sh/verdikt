@@ -27,6 +27,7 @@ type SidebarNavProps = {
   insights: InsightsEntry | null;
   automationsToLookAt: number;
   automationShown?: boolean;
+  ofArchivedRun?: boolean;
 };
 
 type NavRowProps = {
@@ -114,6 +115,7 @@ export function SidebarNav({
   insights,
   automationsToLookAt,
   automationShown = false,
+  ofArchivedRun = false,
 }: SidebarNavProps) {
   return (
     <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1">
@@ -137,7 +139,7 @@ export function SidebarNav({
         label="Archived"
         disabledReason={null}
         to="/archived"
-        exact={false}
+        exact={automationShown && ofArchivedRun}
       />
       <NavRow
         icon={<Workflow aria-hidden="true" />}

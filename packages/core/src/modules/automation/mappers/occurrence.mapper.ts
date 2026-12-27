@@ -81,6 +81,7 @@ export class OccurrenceMapper implements PersistenceMapper<
           row.failed_step === null
             ? null
             : { number: row.failed_step, name: row.failed_step_name },
+        archivedAt: row.archived_at,
       },
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -109,6 +110,7 @@ export class OccurrenceMapper implements PersistenceMapper<
       ended_at: occurrence.endedAt,
       failed_step: occurrence.failedStep?.number ?? null,
       failed_step_name: occurrence.failedStep?.name ?? null,
+      archived_at: occurrence.archivedAt,
       created_at: occurrence.createdAt,
       updated_at: occurrence.updatedAt,
     };

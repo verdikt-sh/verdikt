@@ -111,6 +111,7 @@ async function renderSidebar(path = "/") {
     routeTree: rootRoute.addChildren(
       [
         "/",
+        "/archived/tasks/$archivedTaskId",
         "/automations",
         "/automations/$automationId",
         "/automations/$automationId/runs/$occurrenceId",
@@ -259,6 +260,36 @@ it("opens the history from an automation without changing its fold, and the page
     "aria-selected",
     "true",
   );
+});
+
+it("selects the automation, and not Archived, for an archived run opened from its history", async () => {
+  host.runsOfTasks.mockResolvedValue({
+    runs: [
+      {
+        taskId: PLAIN_TASK,
+        occurrenceId: HELD,
+        automationId: REPORT,
+        automationName: "Client report",
+        namedAt: ran().namedAt,
+        automationRemoved: false,
+      },
+    ],
+  });
+  const { router } = await renderSidebar(
+    `/archived/tasks/${PLAIN_TASK}?from=automation`,
+  );
+
+  await vi.waitFor(() => {
+    expect(row(/^Client report/)).toHaveAttribute("aria-selected", "true");
+  });
+  const archived = screen.getByRole("link", { name: "Archived" });
+  expect(archived).not.toHaveAttribute("aria-current");
+
+  router.history.push(`/archived/tasks/${PLAIN_TASK}`);
+  await vi.waitFor(() => {
+    expect(archived).toHaveAttribute("aria-current", "page");
+  });
+  expect(row(/^Client report/)).toHaveAttribute("aria-selected", "false");
 });
 
 it("opens the task of a run on Enter, and selects the run for its sessions", async () => {

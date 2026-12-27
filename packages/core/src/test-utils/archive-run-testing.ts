@@ -96,7 +96,7 @@ export interface RealArchiveBedOptions {
   keptDocuments: string;
 }
 
-const ARCHIVE_IMPORTS = [
+export const ARCHIVE_IMPORTS = [
   CoreDocumentModule,
   ...soloServerModules(),
   CoreSyncModule.forRoot({ scriptFile: null }),

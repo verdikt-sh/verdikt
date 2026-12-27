@@ -16,6 +16,7 @@ export type AutomationCode =
   | "RUN.FAILED_AT"
   | "RUN.FAILED_AT_NAMED"
   | "RUN.CANCELED"
+  | "RUN.NOT_FINISHED"
   | "RUN.MISSED"
   | "RUN.MISSED_ASLEEP"
   | "RUN.MISSED_CLOSED"
@@ -116,6 +117,7 @@ export const AUTOMATION_MESSAGES = {
   "RUN.FAILED_AT": { text: "Failed at step {step}" },
   "RUN.FAILED_AT_NAMED": { text: "Failed at step {step}, {name}" },
   "RUN.CANCELED": { text: "Canceled" },
+  "RUN.NOT_FINISHED": { text: "Not finished" },
   "RUN.MISSED": { text: "Missed" },
   "RUN.MISSED_ASLEEP": { text: "Missed: {device} was asleep" },
   "RUN.MISSED_CLOSED": { text: "Missed: Verdikt was closed" },

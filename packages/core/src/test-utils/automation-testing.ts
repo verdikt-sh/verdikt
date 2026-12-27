@@ -9,14 +9,15 @@ import { AutomationTurnService } from "@repo/core/modules/automation/services/au
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { FakeNotifierAdapter } from "@repo/core/modules/notification/adapters/notifier/fake-notifier.adapter";
 import { NOTIFIER_PORT } from "@repo/core/modules/notification/adapters/notifier/notifier.port";
-import { CoreNotificationModule } from "@repo/core/modules/notification/notification.module";
+import { CoreScriptModule } from "@repo/core/modules/script/script.module";
+import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
+import { ARCHIVE_IMPORTS } from "@repo/core/test-utils/archive-run-testing";
 import {
   bootFlows,
   FLOW_BED_ROOT,
   type FlowBed,
   type FlowBedOptions,
 } from "@repo/core/test-utils/flow-testing";
-import { SILENT_DELEGATES } from "@repo/core/test-utils/notification-testing";
 import { vi } from "vitest";
 
 export const REPORT = `
@@ -40,20 +41,24 @@ export interface AutomationBed extends FlowBed {
   putScript: (text: string) => void;
 }
 
+function leaveStepScriptsToTheSpec({ module }: FlowBed): void {
+  module.get(StepScriptService, { strict: false }).handle = () =>
+    Promise.resolve();
+}
+
 export async function bootAutomations(
   options: FlowBedOptions = {},
 ): Promise<AutomationBed> {
   const bed = await bootFlows({
     ...options,
     imports: [
-      CoreNotificationModule.forRoot({
-        notifier: SILENT_DELEGATES,
-        sayStorageAlert: () => ({ title: "", deadline: null, consequence: "" }),
-      }),
+      CoreScriptModule,
+      ...ARCHIVE_IMPORTS,
       CoreAutomationModule,
       ...(options.imports ?? []),
     ],
   });
+  leaveStepScriptsToTheSpec(bed);
   const files = new Map<string, string>();
   const putFlow = (name: string, text: string) => {
     files.set(name, text);

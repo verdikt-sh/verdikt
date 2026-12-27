@@ -12,12 +12,13 @@ describe("where a click on a run leads", () => {
     ).toEqual({ to: "/tasks/$taskId", params: { taskId: TASK_ID } });
   });
 
-  it("finds an archived run among the archived ones, without restoring it", () => {
+  it("opens an archived run where it is, without restoring it", () => {
     expect(
       runDestination(occurrence({ task: { id: TASK_ID, place: "archived" } })),
     ).toEqual({
-      to: "/archived",
-      search: { aq: "Client report · 2026-12-25 08h00m", show: "runs" },
+      to: "/archived/tasks/$archivedTaskId",
+      params: { archivedTaskId: TASK_ID },
+      search: { from: "automation" },
     });
   });
 

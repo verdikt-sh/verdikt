@@ -2,6 +2,10 @@ import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toApproveOccurrenceCommand,
+  toArchivedAutomations,
+  toArchivedRunPage,
+  toListArchivedAutomationsQuery,
+  toListArchivedRunsQuery,
   toFoundAutomation,
   toAutomationList,
   toAutomationRemoved,
@@ -98,6 +102,20 @@ export const automationRouter = {
     toAutomationRemoved(
       await context.commandBus.execute(toRemoveAutomationCommand(input)),
     ),
+  ),
+  archived: os.automation.archived.handler(async ({ context, input }) =>
+    toArchivedAutomations(
+      await context.queryBus.execute(toListArchivedAutomationsQuery(input)),
+    ),
+  ),
+  archivedRuns: os.automation.archivedRuns.handler(async ({ context, input }) =>
+    toArchivedRunPage(
+      await context.queryBus.execute(toListArchivedRunsQuery(input)),
+    ),
+  ),
+  watchShownTask: os.automation.watchShownTask.handler(
+    ({ context, input, signal }) =>
+      context.automations.watchShownTask(input, { signal }),
   ),
   watchChanges: os.automation.watchChanges.handler(({ context, signal }) =>
     context.automations.watch({ signal }),

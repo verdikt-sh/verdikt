@@ -1,3 +1,4 @@
+import type { ArchivedAutomations, ArchivedRun } from "@repo/sdk";
 import type {
   ArchivedTaskView,
   ConversationDownload,
@@ -7,9 +8,12 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 
 import {
+  ARCHIVED_RUNS_PER_PAGE,
+  archivedAutomationsQuery,
   archivedDocumentBytesQuery,
   archivedDocumentQuery,
   archivedDocumentsQuery,
+  archivedRunsQuery,
   archivedTaskQuery,
   conversationsHereQuery,
   downloadConversationQuery,
@@ -152,4 +156,29 @@ export function useOpenedConversation(
       void server.refetch();
     },
   };
+}
+
+export function useArchivedAutomations(search: string): {
+  automations: ArchivedAutomations | null;
+  failed: boolean;
+} {
+  const query = useQuery(archivedAutomationsQuery(search));
+  return { automations: query.data ?? null, failed: query.isError };
+}
+
+export function useArchivedRun({
+  automationId,
+  search,
+  index,
+}: {
+  automationId: string;
+  search: string;
+  index: number;
+}): { run: ArchivedRun | null; failed: boolean } {
+  const page = Math.floor(index / ARCHIVED_RUNS_PER_PAGE);
+  const { data, isError } = useQuery({
+    ...archivedRunsQuery({ automationId, search, page }),
+    select: ({ runs }) => runs[index % ARCHIVED_RUNS_PER_PAGE] ?? null,
+  });
+  return { run: data ?? null, failed: isError && data === undefined };
 }

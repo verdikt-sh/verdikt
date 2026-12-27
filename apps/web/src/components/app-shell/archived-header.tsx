@@ -1,6 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import type { RunsOfTasks } from "@repo/sdk";
+import { automationStampOf } from "@repo/sdk/automation-title";
+import { Link, useSearch } from "@tanstack/react-router";
 import { Fragment } from "react";
 
+import { useRunOfTask } from "~/api/automation.queries";
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
@@ -35,6 +38,31 @@ type ArchivedHeaderProps = {
 
 const CRUMB =
   "rounded-sm text-intro-muted outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50";
+
+const SHORT_CRUMB = cn(CRUMB, "shrink-0");
+
+function taskIdOf(item: ArchivedItem): string {
+  return item.kind === "conversation" ? item.conversation.id : item.task.id;
+}
+
+function AutomationCrumb({ run }: { run: RunsOfTasks["runs"][number] }) {
+  if (run.automationRemoved) {
+    return (
+      <span className="min-w-6 shrink-8 truncate text-intro-muted">
+        {run.automationName}
+      </span>
+    );
+  }
+  return (
+    <Link
+      to="/automations/$automationId"
+      params={{ automationId: run.automationId }}
+      className={cn(CRUMB, "min-w-6 shrink-8 truncate")}
+    >
+      {run.automationName}
+    </Link>
+  );
+}
 
 function Separator() {
   return (
@@ -95,15 +123,28 @@ export function ArchivedHeader({
   title,
   mono = false,
 }: ArchivedHeaderProps) {
+  const run = useRunOfTask(taskIdOf(item));
+  const fromHistory = useSearch({
+    strict: false,
+    select: ({ from }) => from === "automation",
+  });
+  const stamp = run ? automationStampOf(new Date(run.namedAt)) : null;
   const crumbs = [
-    <Link
-      key="archived"
-      to="/archived"
-      search={keptArchivedSearch()}
-      className={cn(CRUMB, "shrink-0")}
-    >
-      Archived
-    </Link>,
+    fromHistory && run ? (
+      <Link key="automations" to="/automations" className={SHORT_CRUMB}>
+        Automations
+      </Link>
+    ) : (
+      <Link
+        key="archived"
+        to="/archived"
+        search={keptArchivedSearch()}
+        className={SHORT_CRUMB}
+      >
+        Archived
+      </Link>
+    ),
+    ...(run ? [<AutomationCrumb key="automation" run={run} />] : []),
     ...(within === undefined
       ? []
       : [
@@ -112,33 +153,35 @@ export function ArchivedHeader({
             {...archivedTaskLink(within.id)}
             className={cn(CRUMB, "min-w-6 shrink-8 truncate")}
           >
-            {within.title}
+            {stamp ?? within.title}
           </Link>,
         ]),
   ];
   return (
     <>
       <HeaderPortal slot="title">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5"
-        >
-          {crumbs.map((crumb) => (
-            <Fragment key={crumb.key}>
-              {crumb}
-              <Separator />
-            </Fragment>
-          ))}
-          <span
-            aria-current="page"
-            className={cn(
-              "min-w-0 truncate text-item-title",
-              mono && "font-mono",
-            )}
+        {run !== undefined && (
+          <nav
+            aria-label="Breadcrumb"
+            className="flex min-w-0 items-center gap-1.5"
           >
-            {title}
-          </span>
-        </nav>
+            {crumbs.map((crumb) => (
+              <Fragment key={crumb.key}>
+                {crumb}
+                <Separator />
+              </Fragment>
+            ))}
+            <span
+              aria-current="page"
+              className={cn(
+                "min-w-0 truncate text-item-title",
+                mono && "font-mono",
+              )}
+            >
+              {within === undefined ? (stamp ?? title) : title}
+            </span>
+          </nav>
+        )}
       </HeaderPortal>
       <HeaderPortal slot="actions">
         <ItemRestore item={item} />

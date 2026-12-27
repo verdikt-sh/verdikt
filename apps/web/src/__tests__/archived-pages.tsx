@@ -9,6 +9,7 @@ import {
   Outlet,
   RouterProvider,
   type RouterHistory,
+  type SearchSchemaInput,
 } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -19,10 +20,14 @@ import {
 } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import {
+  type ArchivedOrigin,
+  validateArchivedOrigin,
+} from "~/lib/archived-origin";
+import {
   archivedSearchMiddlewares,
   validateArchivedSearch,
 } from "~/lib/archived-search";
-import { validateStepSearch } from "~/lib/step-link";
+import { type StepSearch, validateStepSearch } from "~/lib/step-link";
 
 export const ARCHIVED_TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 
@@ -82,7 +87,12 @@ export function openArchivedPage({
         createRoute({
           getParentRoute: () => app,
           path: at,
-          validateSearch: validateStepSearch,
+          validateSearch: (
+            search: StepSearch & ArchivedOrigin & SearchSchemaInput,
+          ) => ({
+            ...validateStepSearch(search),
+            ...validateArchivedOrigin(search),
+          }),
           component: () => screen,
         }),
         createRoute({
@@ -91,6 +101,16 @@ export function openArchivedPage({
           validateSearch: validateArchivedSearch,
           search: { middlewares: archivedSearchMiddlewares },
           component: () => <p>Archived list</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/automations/",
+          component: () => <p>Automations</p>,
+        }),
+        createRoute({
+          getParentRoute: () => app,
+          path: "/automations/$automationId",
+          component: () => <p>Automation</p>,
         }),
         createRoute({
           getParentRoute: () => app,

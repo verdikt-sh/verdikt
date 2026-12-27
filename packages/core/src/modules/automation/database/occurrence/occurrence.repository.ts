@@ -6,6 +6,7 @@ import {
   type AutomationDb,
 } from "@repo/core/modules/automation/database/automation.tables";
 import type {
+  FinishedOccurrencesInput,
   OccurrencePageInput,
   OccurrenceRepositoryPort,
   ScheduledRangeInput,
@@ -168,6 +169,54 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 
+  public async findToArchive(
+    asked?: FinishedOccurrencesInput,
+  ): Promise<OccurrenceAggregate[]> {
+    if (asked === undefined) {
+      const rows = await this.finished().execute();
+      return rows.map((row) => this.#mapper.toDomain(row));
+    }
+    const rows = [
+      ...(await readList(asked.automationIds, (ids) =>
+        this.finished()
+          .where("automation_occurrence.automation_id", "in", ids)
+          .execute(),
+      )),
+      ...(await readList(asked.taskIds, (ids) =>
+        this.finished()
+          .where("automation_occurrence.task_id", "in", ids)
+          .execute(),
+      )),
+    ];
+    const found = new Map(rows.map((row) => [row.id, row]));
+    return [...found.values()].map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findNeverArchived(): Promise<OccurrenceAggregate[]> {
+    const rows = await this.db
+      .selectFrom("automation_occurrence")
+      .selectAll()
+      .where("archived_at", "is", null)
+      .where("state", "=", "started")
+      .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async markArchived(
+    taskIds: readonly string[],
+    at: Date,
+  ): Promise<void> {
+    await readList(taskIds, (ids) =>
+      this.db
+        .updateTable("automation_occurrence")
+        .set({ archived_at: at })
+        .where("task_id", "in", ids)
+        .where("archived_at", "is", null)
+        .returning("id")
+        .execute(),
+    );
+  }
+
   public async findPage(
     automationId: string,
     { after, limit }: OccurrencePageInput,
@@ -241,5 +290,48 @@ export class OccurrenceRepository implements OccurrenceRepositoryPort {
           .executeTakeFirst(),
       );
     return result.numDeletedRows > 0n;
+  }
+
+  private finished() {
+    return this.db
+      .selectFrom("automation_occurrence")
+      .innerJoin(
+        "automation",
+        "automation.id",
+        "automation_occurrence.automation_id",
+      )
+      .selectAll("automation_occurrence")
+      .where("automation.deleted_at", "is", null)
+      .where("automation_occurrence.archived_at", "is", null)
+      .where("automation_occurrence.state", "=", "started")
+      .where((where) =>
+        where.or([
+          where("automation_occurrence.result", "=", "success"),
+          where.and([
+            where("automation_occurrence.result", "=", "failed"),
+            where.exists(
+              where
+                .selectFrom("automation_occurrence as later")
+                .select("later.id")
+                .whereRef(
+                  "later.automation_id",
+                  "=",
+                  "automation_occurrence.automation_id",
+                )
+                .where("later.result", "=", "success")
+                .whereRef(
+                  "later.named_at",
+                  ">",
+                  "automation_occurrence.named_at",
+                )
+                .whereRef(
+                  "later.ended_at",
+                  ">",
+                  "automation_occurrence.ended_at",
+                ),
+            ),
+          ]),
+        ]),
+      );
   }
 }

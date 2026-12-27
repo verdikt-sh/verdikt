@@ -27,6 +27,7 @@ import {
   TaskCreationService,
 } from "@repo/core/modules/task/services/task-creation/task-creation.service";
 import {
+  type ArchivedRunSource,
   TASK_LIST,
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
@@ -120,6 +121,8 @@ function summaryOf(task: TaskAggregate): TaskSummary {
     updatedAt: task.updatedAt,
   };
 }
+
+export type { ArchivedRunSource };
 
 @Injectable()
 export class TaskService implements OnApplicationBootstrap {
@@ -220,6 +223,17 @@ export class TaskService implements OnApplicationBootstrap {
 
   public archive(taskId: string, archive: TaskArchive): Promise<boolean> {
     return this.list.archive(taskId, archive);
+  }
+
+  public async archivedDocumentCounts(): Promise<Map<string, number | null>> {
+    const archived = await this.tasks.findArchived();
+    return new Map(
+      archived.map(({ id, archivedDocuments }) => [id, archivedDocuments]),
+    );
+  }
+
+  public listRunsApartWith(source: ArchivedRunSource): void {
+    this.list.listRunsApartWith(source);
   }
 
   public isArchived(taskId: string): Promise<boolean> {
