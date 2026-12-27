@@ -14,7 +14,7 @@ import { questionText } from "@repo/host/command/question-text";
 function mustBeRead({ shown, cannotUndo }: AskedQuestion): boolean {
   return (
     cannotUndo ||
-    (shown !== null && (shown.kind !== "text" || shown.about === "step"))
+    (shown !== null && (shown.kind !== "text" || shown.about !== "details"))
   );
 }
 

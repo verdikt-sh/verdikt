@@ -35,6 +35,10 @@ const ABOUT = {
     description: MESSAGES["COMMAND_QUESTION.STEP"].text,
     label: "What it goes on with",
   },
+  scripts: {
+    description: MESSAGES["COMMAND_QUESTION.DETAILS"].text,
+    label: "What you allow",
+  },
   details: {
     description: MESSAGES["COMMAND_QUESTION.DETAILS"].text,
     label: "Details",
@@ -64,7 +68,7 @@ type ScriptReviewProps = Answers & {
 type TextReviewProps = Answers & {
   note: string | undefined;
   text: string;
-  about: "step" | "details";
+  about: "step" | "scripts" | "details";
   title: string;
 };
 

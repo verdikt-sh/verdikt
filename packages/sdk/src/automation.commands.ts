@@ -135,6 +135,7 @@ export const automationCommands = {
     also: ["trust the scripts of an automation", "start a held run"],
     effect: "ask",
     asks: "widens-rights",
+    asksWhen: ["leaves-sandbox", "wider-rights"],
     question: "trust the scripts and start the held run of the automation",
     review: "scripts",
     done: "Approved the held run of",

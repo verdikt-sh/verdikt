@@ -64,7 +64,7 @@ interface AsksAlwaysInput {
   readonly question: string;
   readonly lasting?: string;
   readonly review?: CommandReview;
-  readonly asksWhen?: never;
+  readonly asksWhen?: readonly [AskRule, ...AskRule[]];
 }
 
 export type ReadEffect = { readonly effect: "read" } & NeverAsksInput;

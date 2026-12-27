@@ -36,7 +36,7 @@ export const commandQuestionShownSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("text"),
     text: z.string(),
-    about: z.enum(["step", "details"]),
+    about: z.enum(["step", "scripts", "details"]),
   }),
 ]);
 

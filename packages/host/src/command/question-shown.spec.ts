@@ -49,6 +49,15 @@ describe("questionShown", () => {
     });
   });
 
+  it("has its text read when no script of it waits any more", () => {
+    const input = { questions: [], tools: [], covered: [], flowTrusts: [] };
+    for (const calls of [[], [{ procedure: "automation.approve", input }]]) {
+      expect(
+        questionShown({ review: "scripts", calls, details: ["No script"] }),
+      ).toEqual({ kind: "text", text: "No script", about: "scripts" });
+    }
+  });
+
   it("says a script is trusted for a step test", () => {
     expect(
       questionShown({

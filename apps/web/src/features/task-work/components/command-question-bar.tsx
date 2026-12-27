@@ -65,7 +65,7 @@ function AskedQuestion({
   const title = commandQuestionTitle(question);
   const plain = shown === null && hidden === null;
   const note = commandQuestionNote(question, {
-    detailed: shown === null,
+    detailed: shown === null || shown.kind === "scripts",
   });
   const close = (): void => {
     setReviewing(false);

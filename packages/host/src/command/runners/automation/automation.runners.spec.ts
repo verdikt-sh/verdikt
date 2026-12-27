@@ -202,7 +202,11 @@ describe("the automation commands", () => {
     });
     expect(asked.exit).toBe(3);
     const [question] = bed.questions.open();
-    expect(question?.details.join("\n")).toContain("echo changed");
+    await expect(
+      bed.run(["question", "show", question?.id ?? ""]),
+    ).resolves.toMatchObject({
+      out: expect.stringContaining("echo changed"),
+    });
 
     const approved = await bed.run(["automation", "approve", "Fetch"]);
     expect(approved.exit).toBe(0);
@@ -221,6 +225,80 @@ describe("the automation commands", () => {
     await expect(bed.run(["task", "show", taskId])).resolves.toMatchObject({
       out: expect.stringMatching(/^automation +Fetch$/mu),
     });
+  });
+
+  async function heldByScript(): Promise<void> {
+    await fetchEveryHour();
+    fakeFlowDiskOf(bed.app).putScripts(COMMAND_ROOT, {
+      "scripts/fetch.sh": "#!/bin/sh\necho changed\n",
+    });
+    await bed.run(["automation", "run", "Fetch"]);
+  }
+
+  async function approvalAsked(): Promise<string> {
+    await bed.run(["automation", "approve", "Fetch"], { actor: AGENT });
+    return bed.questions.open()[0]?.id ?? "";
+  }
+
+  async function lastStatus(): Promise<string | undefined> {
+    const { out } = await bed.run(["automation", "runs", "Fetch", "--json"]);
+    const { occurrences }: { occurrences: { status: string }[] } =
+      JSON.parse(out);
+    return occurrences[0]?.status;
+  }
+
+  it("says the permission of the run it approves, and refuses the yes once it changed", async () => {
+    await bed.run(["preference", "set", "permissionMode", "auto"]);
+    await heldByScript();
+    const id = await approvalAsked();
+    expect(bed.questions.open()[0]?.details).toContain("Permission: auto");
+
+    await bed.run(["preference", "set", "permissionMode", "full-access"]);
+    await expect(
+      bed.run(["question", "answer", id, "yes", "--yes"]),
+    ).resolves.toMatchObject({
+      exit: 1,
+      out: expect.stringContaining("changed since. Nothing was done."),
+    });
+    await expect(lastStatus()).resolves.toBe("held");
+  });
+
+  it("says that the run it approves leaves the sandbox, and refuses the yes once that changed", async () => {
+    await heldByScript();
+    const { sessions } = bed.services;
+    const rights = await sessions.rightsOf(SESSION);
+    if (rights === null) {
+      throw new Error("the session has no rights");
+    }
+    const read = vi
+      .spyOn(sessions, "rightsOf")
+      .mockResolvedValue({ ...rights, sandboxed: true });
+    const id = await approvalAsked();
+    expect(bed.questions.open()[0]?.details).toContain(
+      "Runs outside the sandbox",
+    );
+
+    read.mockResolvedValue({ ...rights, sandboxed: false });
+    await expect(
+      bed.run(["question", "answer", id, "yes", "--yes"]),
+    ).resolves.toMatchObject({
+      exit: 1,
+      out: expect.stringContaining("changed since. Nothing was done."),
+    });
+    await expect(lastStatus()).resolves.toBe("held");
+  });
+
+  it("prints the scripts of a held run before the user says yes", async () => {
+    await heldByScript();
+    const id = await approvalAsked();
+    const read = await bed.run(["question", "answer", id, "yes"]);
+    expect(read.exit).toBe(2);
+    expect(read.err).toContain("echo changed");
+    await expect(lastStatus()).resolves.toBe("held");
+    await expect(
+      bed.run(["question", "answer", id, "yes", "--yes"]),
+    ).resolves.toMatchObject({ exit: 0 });
+    await expect(lastStatus()).resolves.not.toBe("held");
   });
 
   it("skips a held run, and says when none is held", async () => {

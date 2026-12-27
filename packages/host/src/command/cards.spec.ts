@@ -38,6 +38,7 @@ const ASKS_WHEN = {
   "leaves-sandbox": [
     "account add",
     "account sign-in",
+    "automation approve",
     "automation change",
     "automation create",
     "automation on",
@@ -75,6 +76,7 @@ const ASKS_WHEN = {
     "tool write",
   ],
   "wider-rights": [
+    "automation approve",
     "automation change",
     "automation create",
     "automation on",

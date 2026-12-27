@@ -10,7 +10,7 @@ import {
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import {
   reviewScripts,
-  scriptText,
+  trustDetail,
   trustGiven,
   trustIn,
   trustNames,
@@ -36,35 +36,37 @@ export class AutomationApproveRunner implements CommandRunner<"automation approv
         secrets: [],
       },
     });
-    const scripts = trustReviewed(asked);
     const given = trustGiven(asked);
-    reviewScripts(at, scripts);
+    reviewScripts(at, trustReviewed(asked));
     const word = shellWord(automation.name);
+    const input = {
+      id: held.id,
+      shown: questions.map(({ root, script, fingerprint }) => ({
+        root,
+        script,
+        fingerprint,
+      })),
+      shownTools: given.tools,
+      shownFlowTrusts: given.flowTrusts,
+    };
+    const grants = await new AutomationLaunch(at).grantsOf(
+      await names.detail(automation.id),
+    );
     return {
       kind: "do",
       lookAgain: `verdikt automation runs ${word}`,
       calls: [
         planned("automation.approve", {
-          input: {
-            id: held.id,
-            shown: questions.map(({ root, script, fingerprint }) => ({
-              root,
-              script,
-              fingerprint,
-            })),
-            shownTools: given.tools,
-            shownFlowTrusts: given.flowTrusts,
-          },
+          input,
           about: {
             title: automation.name,
             id: automation.id,
             detail:
-              scripts.length > 0
-                ? scripts.map(scriptText).join("\n")
-                : `No script or tool waits to be trusted. It was held for: ${held.hold === null ? "an error" : holdText(held.hold)}`,
-            grants: await new AutomationLaunch(at).grantsOf(
-              await names.detail(automation.id),
-            ),
+              trustDetail(asked) ??
+              `No script or tool waits to be trusted. It was held for: ${held.hold === null ? "an error" : holdText(held.hold)}`,
+            grants,
+            judged: { input, grants },
+            reviewed: asked,
           },
         }),
       ],

@@ -45,6 +45,10 @@ function screenOf({ review, calls }: Asked): CommandQuestionShown | null {
   );
 }
 
+function aboutOf({ review }: Asked): "step" | "scripts" | "details" {
+  return review === "step" || review === "scripts" ? review : "details";
+}
+
 export function questionShown(asked: Asked): CommandQuestionShown | null {
   const text = asked.details.join("\n\n");
   const tooLong = text.length > NOTE_AT_MOST || text.includes("\n");
@@ -54,7 +58,7 @@ export function questionShown(asked: Asked): CommandQuestionShown | null {
       ? {
           kind: "text",
           text,
-          about: asked.review === "step" ? "step" : "details",
+          about: aboutOf(asked),
         }
       : null)
   );

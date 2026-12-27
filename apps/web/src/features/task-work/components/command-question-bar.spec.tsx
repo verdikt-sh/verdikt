@@ -215,6 +215,37 @@ it("shows the scripts before they are trusted", async () => {
   );
 });
 
+it("says what the scripts run with, and shows what was held by none", async () => {
+  open(
+    question({
+      cannotUndo: false,
+      details: ["Permission: full-access", "Scripts: test.sh"],
+      shown: {
+        kind: "scripts",
+        questions: [SCRIPT],
+        tools: [],
+        covered: [],
+        flowTrusts: [],
+        test: false,
+      },
+    }),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Permission: full-access. Scripts: test.sh.",
+  );
+
+  asked(
+    question({
+      id: SECOND,
+      shown: { kind: "text", text: "It was held for: model", about: "scripts" },
+    }),
+  );
+  await press("Review");
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "It was held for: model",
+  );
+});
+
 it("shows what a step goes on with, and keeps the question when it is closed", async () => {
   open(
     question({
