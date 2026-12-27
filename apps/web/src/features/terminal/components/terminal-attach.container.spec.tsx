@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -36,7 +37,9 @@ async function renderNewPage(
     await import("~/features/terminal/terminal-attach.container");
   render(
     <StrictMode>
-      <TerminalAttachContainer />
+      <QueryClientProvider client={new QueryClient()}>
+        <TerminalAttachContainer />
+      </QueryClientProvider>
     </StrictMode>,
   );
 }

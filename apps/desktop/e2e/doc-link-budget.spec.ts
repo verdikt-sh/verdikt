@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { breadcrumb, memberTask, openColleagueTask } from "./board-screen.js";
-import { hostCalls, watchHostCalls } from "./host-calls.js";
+import { awaitedProcedures, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
 import { tab } from "./reader-screen.js";
 import {
@@ -19,14 +19,9 @@ const WAITS_FOR_THE_END = /\.watch/u;
 const TASK_ID = /\/board\/tasks\/([0-9a-f-]{36})/u;
 
 async function waitingCalls(page: Page): Promise<string[]> {
-  return (await hostCalls(page))
-    .filter(
-      (call) =>
-        call.answeredAt === null &&
-        call.procedure !== HELD &&
-        !WAITS_FOR_THE_END.test(call.procedure),
-    )
-    .map((call) => call.procedure);
+  return (await awaitedProcedures(page)).filter(
+    (procedure) => procedure !== HELD && !WAITS_FOR_THE_END.test(procedure),
+  );
 }
 
 test(

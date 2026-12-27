@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import {
   CLAUDE_SONNET,
   ClaudeCodeService,
@@ -63,6 +64,7 @@ export class WriteReportService {
 
   public constructor(
     private readonly claudeCode: ClaudeCodeService,
+    private readonly accounts: AgentAccountService,
     private readonly cleaners: CleanerService,
     @Inject(ISSUE_TRACKER_PORT) private readonly tracker: IssueTrackerPort,
     logging: LoggingService,
@@ -178,10 +180,14 @@ export class WriteReportService {
     return numbers === null ? null : [...new Set(numbers)];
   }
 
-  private ask(
+  private async ask(
     { system, prompt, timeoutMs }: Question,
     signal: AbortSignal | null,
   ): Promise<string | null> {
+    const env = await this.accounts.environmentShown();
+    if (env === null) {
+      return null;
+    }
     return this.claudeCode.print({
       model: CLAUDE_SONNET,
       system,
@@ -189,6 +195,7 @@ export class WriteReportService {
       answerLanguage: REPORT_LANGUAGE,
       timeoutMs,
       queue: "report",
+      env,
       maxBytes: ANSWER_LIMIT_BYTES,
       isolated: true,
       signal,

@@ -181,6 +181,15 @@ export function withTask(list: TaskList, task: Task): TaskList {
   return withEveryTask(list, (known) => (known.id === task.id ? task : known));
 }
 
+export function withWorktreeMade(
+  list: TaskList,
+  { id, branch, worktree }: Task,
+): TaskList {
+  return withEveryTask(list, (known) =>
+    known.id === id ? { ...known, branch, worktree } : known,
+  );
+}
+
 export function withoutArchivedTask(
   list: ArchivedList,
   taskId: string,

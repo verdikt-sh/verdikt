@@ -1,7 +1,6 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
-import { validateServerEnvironment } from "@repo/core/modules/config/config.config";
 import { CoreConfigModule } from "@repo/core/modules/config/config.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreHealthModule } from "@repo/core/modules/health/health.module";
@@ -21,6 +20,7 @@ import { InsightsModule } from "~/insights/insights.module";
 import { LinkPageModule } from "~/link-page/link-page.module";
 import { LoadModule } from "~/load/load.module";
 import { RpcModule } from "~/rpc/rpc.module";
+import { validateEnvironment } from "~/server-environment";
 import { SkillUsesModule } from "~/skill-uses/skill-uses.module";
 import { StartupModule } from "~/startup/startup.module";
 import { StorageModule } from "~/storage/storage.module";
@@ -41,7 +41,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         CoreConfigModule.forRoot({
-          configOptions: { validate: validateServerEnvironment },
+          configOptions: { validate: validateEnvironment },
         }),
         CoreLoggingModule.forRoot({
           service: "server",
