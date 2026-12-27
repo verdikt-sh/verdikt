@@ -333,7 +333,11 @@ it("brings back the shell the last page left, rather than opening another", asyn
   const { TerminalAttachContainer } =
     await import("~/features/terminal/terminal-attach.container");
 
-  render(<TerminalAttachContainer />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TerminalAttachContainer />
+    </QueryClientProvider>,
+  );
   openShellRoute(newPage.TaskShellContainer);
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();
