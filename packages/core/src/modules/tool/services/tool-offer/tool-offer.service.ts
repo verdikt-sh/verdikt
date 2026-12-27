@@ -10,6 +10,7 @@ import type {
   OfferedTool,
   ReadTool,
   ToolLevel,
+  ToolsCommittedAt,
   ToolsReadAt,
 } from "@repo/core/modules/tool/domain/tool/tool.types";
 import {
@@ -32,16 +33,31 @@ export class ToolOfferService {
       return [];
     }
     const committed =
-      commit === null
-        ? null
-        : await this.folders.readAt({ root, commit, folder: TOOLS_FOLDER });
-    return this.offered(
-      committed ?? (await this.folders.read(join(root, TOOLS_FOLDER))),
-      {
+      commit === null ? null : await this.committedAt({ root, commit });
+    return (
+      committed ??
+      this.offered(await this.folders.read(join(root, TOOLS_FOLDER)), {
         level: "project",
-        at: { root, commit: committed === null ? null : commit },
-      },
+        at: { root, commit: null },
+      })
     );
+  }
+
+  public async committedAt({
+    root,
+    commit,
+  }: ToolsCommittedAt): Promise<OfferedTool[] | null> {
+    if (root === this.disk.home()) {
+      return [];
+    }
+    const read = await this.folders.readAt({
+      root,
+      commit,
+      folder: TOOLS_FOLDER,
+    });
+    return read === null
+      ? null
+      : this.offered(read, { level: "project", at: { root, commit } });
   }
 
   public async personal(): Promise<OfferedTool[]> {

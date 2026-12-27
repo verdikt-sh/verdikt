@@ -90,7 +90,14 @@ export function ScriptQuestionDialog({
             {safe.label}
           </Button>
           {other === undefined ? null : (
-            <Button variant="outline" size="sm" onClick={other.onClick}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                safeButton.current?.focus();
+                other.onClick();
+              }}
+            >
               {other.label}
             </Button>
           )}

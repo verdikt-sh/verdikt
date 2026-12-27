@@ -8,6 +8,7 @@ export function toFlowDefaults(
     model: defaults.model,
     effort: defaults.effort,
     permissions: defaults.permissions,
+    trustTools: defaults.trustTools,
   };
 }
 

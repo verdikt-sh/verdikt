@@ -244,6 +244,7 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
       bed.commands.execute(
         new RunFlowAgainCommand({
           withoutTools: [],
+          askToolsOf: [],
           runId,
           from: "base",
           ab: null,

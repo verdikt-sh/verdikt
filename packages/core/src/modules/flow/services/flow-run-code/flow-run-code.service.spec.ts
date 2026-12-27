@@ -113,6 +113,7 @@ describe("the code of a flow run, on this device's git and disk", () => {
     return bed.commands.execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId: run.id,
         from,
         ab: null,

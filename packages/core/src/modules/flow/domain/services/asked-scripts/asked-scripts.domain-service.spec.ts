@@ -104,6 +104,7 @@ describe("AskedScriptsDomainService", () => {
           source: { kind: "working-tree" },
           inputs: [],
           skillVersions: [],
+          toolTrust: null,
           requires: [],
           steps: [
             scriptStep({

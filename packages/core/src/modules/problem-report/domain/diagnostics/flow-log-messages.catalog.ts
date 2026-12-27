@@ -110,4 +110,5 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the launch of a task that goes on could not be asked for",
   "the tool of a step could not run",
   "the question of a tool step could not be shown",
+  "the tools of a worktree were not compared: its run asks about each",
 ]);

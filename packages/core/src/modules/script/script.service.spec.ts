@@ -830,6 +830,7 @@ describe("ScriptService", () => {
         repoId: expect.any(String),
         name: "platform",
         scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
+        flows: [],
         flowScripts: [],
         tools: [],
         mcpServers: [],
@@ -849,6 +850,9 @@ describe("ScriptService", () => {
       "tool:videos/search",
       ".verdikt/mcp.yaml#issues",
       "tool:notify",
+      "flow:project/videos",
+      "flow:project/videos/tool:videos/search",
+      "flow:personal/improve/tool:notify",
       ".verdikt/scripts/notes#1.sh",
     ]) {
       await approvals.approve({
@@ -876,6 +880,7 @@ describe("ScriptService", () => {
         repoId: expect.any(String),
         name: "platform",
         scripts: [],
+        flows: ["improve", "videos"],
         flowScripts: [
           ".verdikt/scripts/context.sh",
           ".verdikt/scripts/notes#1.sh",
@@ -970,6 +975,7 @@ describe("ScriptService", () => {
       [home, "tool:notify"],
       [home, "tool:audio/mix"],
       [home, "~/.verdikt/mcp.yaml#notes"],
+      [home, "flow:personal/improve"],
       [home, ".verdikt/scripts/mine.sh"],
       [SCRIPT_TEST_ROOT, "tool:notify"],
     ] as const) {
@@ -987,17 +993,23 @@ describe("ScriptService", () => {
     const after = await trust.trusted();
 
     expect(before.personalTools).toEqual(["audio/mix", "notify"]);
+    expect(before.personalFlows).toEqual(["improve"]);
     expect(before.repos).toHaveLength(2);
     expect(before.repos).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ flowScripts: [], tools: ["notify"] }),
         expect.objectContaining({
+          flows: [],
           flowScripts: [".verdikt/scripts/mine.sh"],
           tools: [],
         }),
       ]),
     );
-    expect(after).toMatchObject({ personalTools: [], personalMcpServers: [] });
+    expect(after).toMatchObject({
+      personalFlows: [],
+      personalTools: [],
+      personalMcpServers: [],
+    });
     expect(after.repos).toEqual(before.repos);
   });
 

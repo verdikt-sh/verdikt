@@ -151,6 +151,7 @@ it("does not read the tasks again while the page itself is creating one", async 
       from: "base",
       startRef: null,
       withoutTools: [],
+      askToolsOf: [],
       session: {
         id: "0190a4c0-0000-7000-9000-000000000001",
         model: "opus",

@@ -45,6 +45,7 @@ vi.mock("~/lib/host", async () => {
           secrets: [],
           tools: null,
           signIns: [],
+          flowTrusts: [],
           questions: [],
         }),
     },

@@ -134,6 +134,7 @@ describe("LaunchScriptService, through FlowService", () => {
       questions: [launchQuestion()],
       secrets: [],
       tools: null,
+      flowTrusts: [],
       signIns: [],
     });
   });

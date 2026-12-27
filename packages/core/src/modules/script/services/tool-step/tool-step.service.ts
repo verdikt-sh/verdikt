@@ -18,7 +18,6 @@ import { ToolNotFoundException } from "@repo/core/modules/tool/domain/tool/tool.
 import {
   type ToolCallDetailResponseDto,
   ToolService,
-  USUAL_RULES,
 } from "@repo/core/modules/tool/tool.service";
 import { VariantService } from "@repo/core/modules/variant/variant.service";
 import type { WorktreePlace } from "@repo/core/modules/worktree/worktree.service";
@@ -202,6 +201,7 @@ export class ToolStepService
     if (place === null) {
       return failedStep(LANE_GONE);
     }
+    const trust = await this.flows.stepToolRulesOf(step.runId, step.tool.name);
     if (play.isStopped || this.isQuitting()) {
       return STOPPED_STEP;
     }
@@ -222,7 +222,7 @@ export class ToolStepService
         attempt: step.attempt,
         flow: step.flow,
       },
-      rules: { ...USUAL_RULES, stepConfirms: step.confirm },
+      rules: { ...trust, stepConfirms: step.confirm },
     });
     if (started.kind === "changed") {
       return failedStep(NOTHING_RAN);

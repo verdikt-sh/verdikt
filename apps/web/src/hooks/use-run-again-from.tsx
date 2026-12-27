@@ -14,10 +14,15 @@ import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
 import {
+  askedAfter,
+  askToolsNow,
+  NO_ANSWERS,
+  type StartAnswers,
   startsWithQuestion,
-  toolsAskedOf,
+  trustedBy,
+  trustedCountOf,
   unsignedServersOf,
-  withoutTheTools,
+  withoutToolsNow,
 } from "~/lib/start-check";
 
 export type RunAgain = {
@@ -30,7 +35,7 @@ type Again = {
   input: RunAgainInput;
   onStarted: () => void;
   goOnTo: (target: StepTarget | null) => void;
-  leftOut: string[];
+  answers: StartAnswers;
 };
 
 type Check = { stillAsked: () => boolean; changedMeanwhile: boolean };
@@ -39,6 +44,14 @@ type Asked = { again: Again; check: StartCheck; changedMeanwhile: boolean };
 
 function notStarted(error: unknown): void {
   notifyFailure(error, "FLOW.RUN_NOT_STARTED_AGAIN");
+}
+
+function answeredWith(asked: Asked, answers: StartAnswers): Asked {
+  return {
+    ...asked,
+    again: { ...asked.again, answers },
+    check: askedAfter(asked.check, answers),
+  };
 }
 
 export function useRunAgainFrom(taskId: string): RunAgain {
@@ -72,15 +85,15 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       });
   };
 
-  const read = async ({ input, leftOut }: Again): Promise<StartCheck> =>
-    withoutTheTools(await prepare.mutateAsync(input), leftOut);
+  const read = async ({ input, answers }: Again): Promise<StartCheck> =>
+    askedAfter(await prepare.mutateAsync(input), answers);
 
   const go = async (again: Again): Promise<void> => {
-    const { input, onStarted, goOnTo, leftOut } = again;
+    const { input, onStarted, goOnTo, answers } = again;
     try {
       const { target } = await runAgain.mutateAsync({
         ...input,
-        withoutTools: leftOut,
+        ...answers,
       });
       onStarted();
       goOnTo(target);
@@ -113,21 +126,13 @@ export function useRunAgainFrom(taskId: string): RunAgain {
   };
 
   const trusted = async ({ check, again }: Asked): Promise<void> => {
-    const { questions } = check;
-    const tools = toolsAskedOf(check);
-    const sent = questions.length + tools.length;
+    const sent = trustedBy(check);
+    const count = trustedCountOf(sent);
     const { trusted: approved } =
-      sent === 0
+      count === 0
         ? { trusted: 0 }
-        : await trust.mutateAsync({
-            ...again.input,
-            questions,
-            tools: tools.map(({ name, fingerprint }) => ({
-              name,
-              fingerprint,
-            })),
-          });
-    const changedMeanwhile = approved < sent;
+        : await trust.mutateAsync({ ...again.input, ...sent });
+    const changedMeanwhile = approved < count;
     await (changedMeanwhile || unsignedServersOf(check).length > 0
       ? checked(again, { stillAsked: () => true, changedMeanwhile })
       : go(again));
@@ -190,7 +195,7 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       const goOnTo = goOnFromHere(taskId);
       alone(() =>
         checked(
-          { input, onStarted, goOnTo, leftOut: [] },
+          { input, onStarted, goOnTo, answers: NO_ANSWERS },
           { stillAsked: () => true, changedMeanwhile: false },
         ),
       );
@@ -204,15 +209,23 @@ export function useRunAgainFrom(taskId: string): RunAgain {
             answered(asked);
           }}
           onStartWithoutTools={() => {
-            const leftOut = [
-              ...asked.again.leftOut,
-              ...toolsAskedOf(asked.check).map(({ name }) => name),
-            ];
-            answered({
-              ...asked,
-              again: { ...asked.again, leftOut },
-              check: withoutTheTools(asked.check, leftOut),
-            });
+            answered(
+              answeredWith(
+                asked,
+                withoutToolsNow(asked.again.answers, asked.check),
+              ),
+            );
+          }}
+          onAskForTools={() => {
+            const next = answeredWith(
+              asked,
+              askToolsNow(asked.again.answers, asked.check),
+            );
+            if (startsWithQuestion(next.check)) {
+              setAsked(next);
+            } else {
+              answered(next);
+            }
           }}
           onCancel={closed}
           signingIn={signingIn}

@@ -180,7 +180,7 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -215,6 +215,7 @@ function preparedWith(questions: StartQuestion[]): StepTestPrepared {
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions,
   };
   return {
@@ -541,6 +542,7 @@ it("tests a script step from the right panel of Edit this flow, never a removed 
   host.changes.mockResolvedValue({
     baseRef: "origin/main",
     base: {
+      trustTools: null,
       steps: [
         changedOf(plan, "same"),
         changedOf(notify, "changed"),

@@ -3,7 +3,7 @@ import type {
   FlowDefaults as Defaults,
   FlowPermission,
 } from "@repo/sdk";
-import { Sparkles } from "lucide-react";
+import { ShieldCheck, Sparkles } from "lucide-react";
 
 import { PageSection } from "~/components/app-shell/page";
 import { type Choice, modelOf, PERMISSION_CHOICES } from "~/lib/choices";
@@ -50,6 +50,15 @@ export function FlowDefaults({ defaults, models }: FlowDefaultsProps) {
         <Sparkles aria-hidden="true" className="size-3.5" />
         {summaryOf(defaults, models)}
       </p>
+      {defaults.trustTools && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-item">
+          <ShieldCheck aria-hidden="true" className="size-3.5" />
+          Trusts its tools
+          <span className="text-note-muted">
+            New and changed ones run without asking you
+          </span>
+        </p>
+      )}
     </PageSection>
   );
 }

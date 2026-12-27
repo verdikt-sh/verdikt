@@ -1,4 +1,5 @@
 import type {
+  StartFlowTrust,
   StartTool,
   StartTools,
   ToolCallDetail,
@@ -139,6 +140,34 @@ export function startTools(
     questions,
     canLeaveOut: true,
     secrets: [],
+    ...more,
+  };
+}
+
+export function flowTrust(
+  more: Partial<StartFlowTrust> & { flow: string },
+): StartFlowTrust {
+  const before = "version: 2\nsteps:\n  - tool: videos/fetch\n";
+  return {
+    level: "project",
+    path: `.verdikt/flows/${more.flow}.yaml`,
+    reason: "branch",
+    branch: "sam/fetch-videos",
+    base: "origin/main",
+    content: before.replace("steps:", "trust-tools: true\nsteps:"),
+    diff: {
+      added: 1,
+      removed: 0,
+      lines: [
+        { change: "same", before: 1, after: 1, text: "version: 2" },
+        { change: "added", before: null, after: 2, text: "trust-tools: true" },
+        { change: "same", before: 2, after: 3, text: "steps:" },
+      ],
+    },
+    changedBy: "Sam",
+    changedAt: "2026-09-14T10:00:00.000Z",
+    tools: [],
+    fingerprint: `${more.flow}-one`,
     ...more,
   };
 }

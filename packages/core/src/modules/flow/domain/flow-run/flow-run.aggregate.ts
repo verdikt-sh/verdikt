@@ -324,6 +324,14 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     };
   }
 
+  public bringsEarlierWork(): boolean {
+    const request = this.variantRequest();
+    return request?.kind === "keeping"
+      ? request.keptResult
+      : (request?.kind === "merging" || request?.kind === "checking") &&
+          request.laneSeqs.some((seq) => this.stepAt(seq)?.isKept() === true);
+  }
+
   private mergingOf(
     joined: StepRunEntity,
     request: Omit<LanesRequest, "kind" | "lanes">,
@@ -1347,6 +1355,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
 
   public get source(): FlowSource | null {
     return this.props.source;
+  }
+
+  public toolsCompared(snapshot: FlowSnapshot): void {
+    this.props.snapshot = snapshot;
   }
 
   public get snapshot(): FlowSnapshot {

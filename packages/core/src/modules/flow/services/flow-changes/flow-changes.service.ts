@@ -21,6 +21,7 @@ import type {
   ChangedStepResponseDto,
   FlowChangesResponseDto,
   FlowComparisonResponseDto,
+  ToolTrustChange,
 } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import {
@@ -226,6 +227,7 @@ export class FlowChangesService {
       after: after.definition.steps,
     });
     return {
+      trustTools: this.trustChangeOf(before.definition, after.definition),
       count,
       steps: steps.flatMap((compared): ChangedStepResponseDto[] => {
         const shown =
@@ -253,5 +255,15 @@ export class FlowChangesService {
         ];
       }),
     };
+  }
+
+  private trustChangeOf(
+    before: FlowDefinition,
+    after: FlowDefinition,
+  ): ToolTrustChange | null {
+    if ((before.trustTools === null) === (after.trustTools === null)) {
+      return null;
+    }
+    return after.trustTools === null ? "removed" : "added";
   }
 }

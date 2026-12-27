@@ -141,6 +141,7 @@ function looped(source: FlowSource): FlowRunAggregate {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     },
     at: LAUNCHED,
   });
@@ -190,6 +191,7 @@ function launchedWith(
       skills: null,
       brought: [],
       skillVersions,
+      toolTrust: null,
     },
     at: LAUNCHED,
   });
@@ -361,6 +363,7 @@ describe("FlowRunViewService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
         steps: [
           skill("build", "new"),
           { ...skill("review", "new"), agent: "codex" },
@@ -452,6 +455,7 @@ describe("FlowRunViewService", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       },
       at: LAUNCHED,
     });
@@ -530,6 +534,7 @@ describe("FlowRunViewService", () => {
           skills: null,
           brought: [],
           skillVersions: [],
+          toolTrust: null,
         },
         at: LAUNCHED,
       });
@@ -749,6 +754,7 @@ describe("FlowRunViewService, a suspended step", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       },
       at: LAUNCHED,
     });
@@ -819,6 +825,7 @@ function launched(
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
     },
     at: LAUNCHED,
   });
@@ -1132,6 +1139,7 @@ describe("FlowRunViewService, a flow: step", () => {
       source: { kind: "working-tree" },
       inputs: [],
       skillVersions: [],
+      toolTrust: null,
       requires: [],
       steps: [skill("open-pr", "new"), skill("tell", "new")],
     },
@@ -1170,6 +1178,7 @@ describe("FlowRunViewService, a flow: step", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       },
       at: LAUNCHED,
     });
@@ -1200,6 +1209,7 @@ describe("FlowRunViewService, a flow: step", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       },
       at,
     });

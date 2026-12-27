@@ -934,6 +934,7 @@ function snapshotOf(steps: readonly Step[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 

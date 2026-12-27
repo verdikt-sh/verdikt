@@ -64,6 +64,7 @@ const flowSchema = z.strictObject({
   permissions: z.enum(FLOW_PERMISSIONS).nullable().default(null),
   keep: keepSchema,
   task: z.boolean().default(true),
+  "trust-tools": z.boolean().default(false),
   requires: z
     .array(z.string().trim().min(1, "a command of requires: is not empty"))
     .default([]),
@@ -154,7 +155,7 @@ interface Placing {
 }
 
 function definitionOf(
-  { task, ...parsed }: z.infer<typeof flowSchema>,
+  { task, "trust-tools": trusts, ...parsed }: z.infer<typeof flowSchema>,
   { document, source }: Placing,
 ): FlowDefinition {
   const steps = (parsed.steps ?? []).map((step, index) =>
@@ -168,6 +169,7 @@ function definitionOf(
   return {
     ...parsed,
     onCheckout: !task,
+    trustTools: trusts ? { text: source.text } : null,
     steps,
     places: {
       steps: placeAt(["steps"]),

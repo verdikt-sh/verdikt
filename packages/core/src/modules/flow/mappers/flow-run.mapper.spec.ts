@@ -159,6 +159,7 @@ function savedWith(
       skills: null,
       brought,
       skillVersions: [],
+      toolTrust: null,
       steps,
     },
   });
@@ -259,6 +260,7 @@ describe("FlowRunMapper", () => {
       skills: null,
       brought: [],
       skillVersions: [],
+      toolTrust: null,
       steps: [
         { ...BUILD, id: "implement", args: "scope $ARGUMENTS" },
         { ...BUILD, skill: "implement-2", id: "implement-2" },
@@ -266,6 +268,33 @@ describe("FlowRunMapper", () => {
       ],
     });
   });
+
+  it("reads a run saved before a flow could trust its tools as one that trusts none, and keeps a trust through a save and a read", () => {
+    const before = SAVED.replace(',"toolTrust":null', "");
+    const trust = {
+      root: "/code/platform",
+      confirms: { "clients/find": "once" },
+      checked: ["clients/find a"],
+      yeses: [
+        { root: "/code/platform", script: "flow:project/x", fingerprint: "b" },
+      ],
+      asks: null,
+    };
+    const trusting = SAVED.replace(
+      '"toolTrust":null',
+      `"toolTrust":${JSON.stringify(trust)}`,
+    );
+    const run = mapper.toDomain(storedWith(trusting));
+
+    expect(before).not.toContain("toolTrust");
+    expect(mapper.toDomain(storedWith(before)).snapshot.toolTrust).toBeNull();
+    expect(run.snapshot.toolTrust).toEqual(trust);
+    expect(
+      mapper.toDomain(storedWith(mapper.toPersistence(run).run.flow_snapshot))
+        .snapshot.toolTrust,
+    ).toEqual(trust);
+  });
+
   it("reads a skill step saved before tools: as one that names none", () => {
     const { tools: _tools, ...before } = BUILD;
 
@@ -672,6 +701,7 @@ describe("FlowRunMapper", () => {
         skills: null,
         brought: [],
         skillVersions: [],
+        toolTrust: null,
       },
       at: AT,
     });
@@ -878,6 +908,7 @@ describe("FlowRunMapper", () => {
         source: { kind: "working-tree" },
         inputs: [],
         skillVersions: [],
+        toolTrust: null,
         requires: ["gh"],
         steps: frozen === undefined || frozen.kind === "flow" ? [] : [frozen],
       },

@@ -60,8 +60,8 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("keeps an approved version with its content, newest first", async () => {
-      await versions.approve(version(1), 20);
-      await versions.approve(version(2), 20);
+      await versions.approve([version(1)], 20);
+      await versions.approve([version(2)], 20);
 
       const found = await versions.findByRoot(ROOT);
 
@@ -73,9 +73,9 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     });
 
     it("drops the oldest versions of the same script past the count it keeps, and leaves other scripts alone", async () => {
-      await versions.approve(version(1, "teardown"), 2);
+      await versions.approve([version(1, "teardown")], 2);
       for (const index of [2, 3, 4]) {
-        await versions.approve(version(index), 2);
+        await versions.approve([version(index)], 2);
       }
 
       const found = await versions.findByRoot(ROOT);
@@ -87,8 +87,24 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       ]);
     });
 
+    it("keeps several versions at once, each script with its own count", async () => {
+      await versions.approve(
+        [version(1), version(2), version(3), version(1, "teardown")],
+        2,
+      );
+      await versions.approve([], 2);
+
+      const found = await versions.findByRoot(ROOT);
+
+      expect(found.map((kept) => [kept.script, kept.content])).toEqual([
+        ["launch", "echo 3\n"],
+        ["launch", "echo 2\n"],
+        ["teardown", "echo 1\n"],
+      ]);
+    });
+
     it("refreshes the date of bytes approved again, under their first id", async () => {
-      await versions.approve(version(1), 20);
+      await versions.approve([version(1)], 20);
       const again = TrustedScriptAggregate.approve({
         id: "0190a3c2-7b1e-7c00-8000-0000000000ff",
         root: ROOT,
@@ -98,7 +114,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         at: new Date(Date.UTC(2026, 10, 15, 11)),
       });
 
-      await versions.approve(again, 20);
+      await versions.approve([again], 20);
 
       const found = await versions.findAll();
       expect(found.map((kept) => [kept.id, kept.updatedAt])).toEqual([

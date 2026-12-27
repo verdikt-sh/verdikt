@@ -33,7 +33,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
-import { startTool, startTools, toolCall } from "~/__tests__/tools";
+import { flowTrust, startTool, startTools, toolCall } from "~/__tests__/tools";
 import { useFlowRunAt } from "~/api/flow.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
@@ -49,6 +49,7 @@ const NOTHING_ASKED: StartCheck = {
   secrets: [],
   tools: null,
   signIns: [],
+  flowTrusts: [],
   questions: [],
 };
 
@@ -3047,6 +3048,7 @@ it("shows which steps a run again keeps and runs again, and starts the version o
       from: "worktree",
       ab: null,
       withoutTools: [],
+      askToolsOf: [],
     });
   });
   await vi.waitFor(() => {
@@ -3098,7 +3100,7 @@ async function startsAgain(
   );
   fireEvent.click(await screen.findByRole("button", { name: "Start run 2" }));
   return screen.findByRole("dialog", {
-    name: /^(?:Run the script of this flow|Trust 1 tool|\/ship needs you to sign in)/u,
+    name: /^(?:Run the script of this flow|Trust 1 tool|Let \/ship trust|\/ship needs you to sign in)/u,
   });
 }
 
@@ -3117,12 +3119,14 @@ it("asks before a run again about a script that changed, with its diff, then tru
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
       ...again,
       withoutTools: [],
+      askToolsOf: [],
     });
   });
   expect(host.prepare).toHaveBeenCalledExactlyOnceWith(again);
   expect(host.trust).toHaveBeenCalledExactlyOnceWith({
     ...again,
     tools: [],
+    flowTrusts: [],
     questions: [CHANGED_SCRIPT],
   });
 });
@@ -3146,6 +3150,7 @@ it("signs in to a server from the question of a run again, then starts it", asyn
     expect(host.runAgain).toHaveBeenCalledExactlyOnceWith({
       ...again,
       withoutTools: [],
+      askToolsOf: [],
     });
   });
   expect(host.signIn).toHaveBeenCalledExactlyOnceWith({
@@ -3251,6 +3256,33 @@ it("runs again without the tools that are not trusted", async () => {
   expect(host.trust).not.toHaveBeenCalled();
 });
 
+it.each([
+  { answer: /^Trust and start/u, askToolsOf: [], trusts: 1 },
+  { answer: "Ask me for its tools", askToolsOf: ["ship"], trusts: 0 },
+])(
+  "runs again with the answer about a flow that wants to trust its tools: $answer",
+  async ({ answer, askToolsOf, trusts }) => {
+    host.trust.mockResolvedValue({ trusted: 1 });
+    await startsAgain({
+      questions: [],
+      flowTrusts: [flowTrust({ flow: "ship" })],
+    });
+    const openedAt = performance.now();
+    vi.spyOn(performance, "now").mockReturnValue(openedAt + 1000);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    fireEvent.click(screen.getByRole("button", { name: answer }));
+
+    await vi.waitFor(() => {
+      expect(host.runAgain).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ withoutTools: [], askToolsOf }),
+      );
+    });
+    expect(host.trust).toHaveBeenCalledTimes(trusts);
+  },
+);
+
 it("asks again before a run again when a tool changed while the question was read", async () => {
   await startsAgainWithTools();
   host.trust.mockResolvedValue({ trusted: 0 });
@@ -3333,6 +3365,7 @@ it("runs another A/B with only the checked variants and the one typed but not ad
       runId: "run-1",
       from: "base",
       withoutTools: [],
+      askToolsOf: [],
       ab: {
         from: "implement",
         goal: "add billing",

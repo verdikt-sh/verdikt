@@ -41,6 +41,7 @@ export class FlowStepTrustService {
       secrets: [],
       signIns: [],
       tools: null,
+      flowTrusts: [],
     };
   }
 

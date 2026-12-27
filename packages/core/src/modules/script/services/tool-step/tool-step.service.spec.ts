@@ -16,6 +16,7 @@ import { StepPlaceService } from "@repo/core/modules/script/services/step-place/
 import { StepScriptService } from "@repo/core/modules/script/services/step-script/step-script.service";
 import { ToolStepService } from "@repo/core/modules/script/services/tool-step/tool-step.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
+import type { ToolCallRules } from "@repo/core/modules/tool/tool.service";
 import { VariantService } from "@repo/core/modules/variant/variant.service";
 import {
   type AskedToolQuestion,
@@ -32,6 +33,7 @@ import {
   expect,
   it,
   type Mock,
+  type MockInstance,
   vi,
 } from "vitest";
 
@@ -65,6 +67,7 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
   let tree: string;
   let bed: RealToolBed;
   let isOpen: boolean;
+  let rulesOf: MockInstance<FlowService["stepToolRulesOf"]>;
   let ended: Mock<(input: ScriptStepEndInput) => Promise<void>>;
 
   beforeEach(async () => {
@@ -77,6 +80,9 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
     const flows = bed.module.get(FlowService, { strict: false });
     vi.spyOn(flows, "scriptStepEnded").mockImplementation(ended);
     vi.spyOn(flows, "codeKept").mockResolvedValue();
+    rulesOf = vi
+      .spyOn(flows, "stepToolRulesOf")
+      .mockResolvedValue({ flowTrusts: false, confirmAtStart: "none" });
     vi.spyOn(
       bed.module.get(StepPlaceService, { strict: false }),
       "placeAfterLaunch",
@@ -288,6 +294,103 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
       attempt: 1,
       status: "error",
       failure: "go was left out at launch.",
+    });
+  });
+
+  async function callsFromSession(
+    rules: Pick<ToolCallRules, "flowTrusts" | "confirmAtStart">,
+    name = "go",
+  ): Promise<void> {
+    await bed.tools.run({
+      repoId: bed.repoId,
+      name,
+      worktree: tree,
+      given: { values: {}, arguments: [] },
+      shown: null,
+      trusts: false,
+      caller: {
+        kind: "agent",
+        taskId: TASK,
+        sessionId: "session-1",
+        agent: "claude",
+      },
+      rules: { ...rules, stepConfirms: false },
+    });
+  }
+
+  describe("in a flow that trusts its tools", () => {
+    const TRUSTED = { flowTrusts: true, confirmAtStart: "none" } as const;
+
+    beforeEach(() => {
+      rulesOf.mockResolvedValue(TRUSTED);
+    });
+
+    it("runs a new tool and a changed one without asking, and both stay new out of the flow", async () => {
+      await put("go.sh", "echo one");
+      start();
+      expect(await ends()).toMatchObject({ status: "success" });
+
+      await put("go.sh", "echo two");
+      start({ seq: SEQ + 1 });
+      expect(await ends(2)).toMatchObject({ status: "success" });
+      expect(await questions()).toEqual([]);
+      expect(rulesOf).toHaveBeenCalledWith(RUN, "go");
+
+      rulesOf.mockResolvedValue({ flowTrusts: false, confirmAtStart: "none" });
+      start({ seq: SEQ + 2 });
+      await reply("trust");
+      expect(await ends(3)).toMatchObject({ status: "success" });
+    });
+
+    it("still asks for the confirm: of the step", async () => {
+      await put("go.sh", "touch started");
+      start({ confirm: true });
+      await asked("confirm");
+      expect(existsSync(join(tree, "started"))).toBe(false);
+      await reply("confirm");
+
+      expect(await ends()).toMatchObject({ status: "success" });
+    });
+
+    it("still asks for a key that is missing", async () => {
+      await put("go.sh", "# Go.", "# secrets: [CRM_KEY]", "touch started");
+      start();
+
+      await reply("secret", { answer: "no" });
+
+      expect(await ends()).toMatchObject({ failure: "CRM_KEY is missing." });
+      expect(existsSync(join(tree, "started"))).toBe(false);
+    });
+
+    it("still asks about a personal tool, which is never on main", async () => {
+      await bed.put("home/.verdikt/tools/mine.sh", "touch started\n");
+      start({
+        tool: { name: "mine", level: "personal", fingerprint: "f" },
+      });
+      await reply("trust", { answer: "no" });
+      expect(await ends()).toMatchObject({ status: "error" });
+
+      await callsFromSession(TRUSTED, "mine");
+      await asked("trust");
+      expect(existsSync(join(tree, "started"))).toBe(false);
+    });
+
+    it("asks a session again to confirm a tool that lost its confirm: during the run", async () => {
+      await put("go.sh", "touch started");
+
+      await callsFromSession({ flowTrusts: true, confirmAtStart: "always" });
+
+      await asked("confirm");
+      expect(existsSync(join(tree, "started"))).toBe(false);
+    });
+
+    it("asks a session about a new tool as soon as the flow does not trust it", async () => {
+      await put("go.sh", "touch started");
+
+      await callsFromSession({ flowTrusts: false, confirmAtStart: "none" });
+
+      await asked("trust");
+      expect(existsSync(join(tree, "started"))).toBe(false);
     });
   });
 

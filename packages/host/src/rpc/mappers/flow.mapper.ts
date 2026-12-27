@@ -389,6 +389,7 @@ export function toTrustFlowScriptsCommand(
     },
     questions: input.questions,
     tools: input.tools,
+    flowTrusts: input.flowTrusts,
   });
 }
 

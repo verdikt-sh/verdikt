@@ -80,6 +80,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   const run = FlowRunAggregate.start({
     id: "run-1",
@@ -257,6 +258,7 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
         source: { kind: "working-tree" },
         inputs: [],
         skillVersions: [],
+        toolTrust: null,
         requires: [],
         steps: [
           script("research", []) as FrozenStep,

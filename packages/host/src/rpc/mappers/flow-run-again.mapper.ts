@@ -84,6 +84,7 @@ export function toRunFlowAgainCommand(
             })),
           },
     withoutTools: input.withoutTools,
+    askToolsOf: input.askToolsOf,
   });
 }
 
@@ -102,5 +103,6 @@ export function toTrustRunAgainCommand(
     start: { runId: input.runId, from: input.from, ab: input.ab },
     questions: input.questions,
     tools: input.tools,
+    flowTrusts: input.flowTrusts,
   });
 }

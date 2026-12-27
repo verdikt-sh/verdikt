@@ -7,6 +7,7 @@ import type {
   StepRoute,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import type { ToolTrust } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { VariantStep } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { SkillVersion } from "@repo/core/modules/skill/domain/skill/skill-version.types";
 
@@ -29,6 +30,7 @@ export interface FrozenFlow {
   requires: string[];
   steps: FrozenStep[];
   skillVersions: SkillVersion[];
+  toolTrust: ToolTrust | null;
 }
 
 export interface SnapshotFlowStep {

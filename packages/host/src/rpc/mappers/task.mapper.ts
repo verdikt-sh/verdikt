@@ -267,6 +267,7 @@ export function toCreateTaskCommand(input: CreateTaskInput): CreateTaskCommand {
     repoId: input.repoId,
     startRef: input.startRef,
     withoutTools: input.withoutTools,
+    askToolsOf: input.askToolsOf,
     session: {
       id: input.session.id,
       model: input.session.model,

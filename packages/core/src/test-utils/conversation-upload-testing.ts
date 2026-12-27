@@ -351,6 +351,7 @@ export async function bootUploads({
     await commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "base",

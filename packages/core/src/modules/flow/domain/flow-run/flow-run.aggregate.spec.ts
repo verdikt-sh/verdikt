@@ -39,6 +39,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 

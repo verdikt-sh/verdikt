@@ -181,18 +181,38 @@ export class TrustService {
     }
     const at = this.clock.now();
     await this.versions.approve(
-      TrustedScriptAggregate.approve({
-        id: uuidV7(at),
-        ...input,
-        fingerprint,
-        at,
-      }),
+      [
+        TrustedScriptAggregate.approve({
+          id: uuidV7(at),
+          ...input,
+          fingerprint,
+          at,
+        }),
+      ],
       KEPT_VERSIONS,
     );
     return {
       trusted: new TrustedWorkspaceVO({ ...input, fingerprint }),
       question: null,
     };
+  }
+
+  public async approveAll(shown: readonly ApproveTrustInput[]): Promise<void> {
+    const at = this.clock.now();
+    const versions = shown
+      .filter(
+        ({ content, fingerprint }) =>
+          this.fingerprints.of(content) === fingerprint,
+      )
+      .map(({ script, ...version }) =>
+        TrustedScriptAggregate.approve({
+          id: uuidV7(at),
+          ...version,
+          script: trustedNameOf(script),
+          at,
+        }),
+      );
+    await this.versions.approve(versions, KEPT_VERSIONS);
   }
 
   public async trusted(): Promise<TrustedRoot[]> {

@@ -136,6 +136,7 @@ describe("the code a flow run comes back to, on this device's git and disk", () 
     await open.bed.commands.execute(
       new RunFlowAgainCommand({
         withoutTools: [],
+        askToolsOf: [],
         runId: first.id,
         from: "worktree",
         ab: null,

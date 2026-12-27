@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import {
   RepoService,
   type RepoView,
@@ -59,6 +60,7 @@ export class TaskPickUpService implements OnModuleInit {
     @Inject(TASK_REPOSITORY) private readonly tasks: TaskRepositoryPort,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
+    private readonly flows: FlowService,
     private readonly sessions: SessionService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
@@ -150,6 +152,7 @@ export class TaskPickUpService implements OnModuleInit {
       taskId,
       repoRoot: root,
       branch: "kept",
+      codeComes: () => this.flows.codeComes(taskId),
     });
     if (replaceable.includes(kind)) {
       return null;

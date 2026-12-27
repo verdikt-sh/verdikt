@@ -46,6 +46,7 @@ import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-scr
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import { FlowToolCheckService } from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
 import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
@@ -106,6 +107,7 @@ export class FlowRunAgainService {
     private readonly skills: SkillService,
     private readonly tasks: FlowTaskTurnService,
     private readonly code: FlowRunCodeService,
+    private readonly toolChecks: FlowToolCheckService,
   ) {}
 
   public async earlier(runId: string): Promise<FlowRunAggregate> {
@@ -244,14 +246,18 @@ export class FlowRunAgainService {
 
   public async started(
     run: FlowRunAggregate,
-    { launch, ab, withoutTools }: AgainLaunch,
+    { launch: asked, ab, withoutTools, askToolsOf }: AgainLaunch,
   ): Promise<StepTarget | null> {
-    if (launch === null) {
+    if (asked === null) {
       throw new FlowNotFoundException(
         "the flow of this run cannot be launched in this repository",
       );
     }
-    await this.startCheck.check({ launch, withoutTools });
+    const launch = await this.startCheck.check({
+      launch: asked,
+      withoutTools,
+      askToolsOf,
+    });
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
     await this.skills.keepVersions(launch.skills);
     const at = run.startsAgainAt(this.clock.now());
@@ -271,7 +277,7 @@ export class FlowRunAgainService {
       const inWorktree = this.readsWorktree(launch);
       await this.queue.queued(again.id, async () => {
         await this.launchTools.leaveOut(run.taskId, {
-          tools: launch.tools,
+          tools: launch.trusts.offered,
           withoutTools,
         });
         await this.savedInItsCode(run, { again, start, launch, inWorktree });
@@ -303,6 +309,7 @@ export class FlowRunAgainService {
     await this.code.savedWith(run.taskId, async () => {
       await this.code.leaves(run, leaving);
       await this.taskScripts.bring(run.taskId, again.snapshot);
+      await this.toolChecks.beforeSave(again);
       await this.runs.save(again);
     });
   }

@@ -12,6 +12,7 @@ A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digit
 - \`requires: [jq, gh]\`: the commands the flow's scripts call.
 - \`keep:\` (artifacts, the default, or none): what stays of the variants not kept. A step may set its own.
 - \`task: false\`: runs the flow in the user's checkout. Without it, each task the flow starts gets a worktree and a branch of its own. Write it only when the user asks for it.
+- \`trust-tools: true\`: the flow runs its new and changed tools without asking. It counts once it is on the repository's default branch; before that, the launch asks once. Write it only when the user asks for it.
 - \`steps:\`: the list of steps, played from top to bottom.
 
 ## Inputs

@@ -184,12 +184,19 @@ export class TaskCreationService {
         : await this.flows.createSession(newSession, {
             launch,
             withoutTools: props.withoutTools,
+            askToolsOf: props.askToolsOf,
           });
     const keepTask = async () => {
       await this.organisations.saveNew(task, props.orgId);
       saved();
     };
-    const place = { taskId: task.id, repoId: repo.id, startRef };
+    const place = {
+      taskId: task.id,
+      repoId: repo.id,
+      startRef,
+      beforeUse: (folder: string) =>
+        this.flows.toolsCompared({ taskId: task.id, folder }),
+    };
     const worktree =
       launch?.onCheckout === true
         ? await this.worktrees.onCheckout(
@@ -388,6 +395,7 @@ export class TaskCreationService {
             ? repo.startRef
             : await this.repos.startRefOf(repo, { startRef: null, taskId }),
         brought: await this.flows.broughtOf(taskId),
+        beforeUse: (folder) => this.flows.toolsCompared({ taskId, folder }),
       },
     };
   }

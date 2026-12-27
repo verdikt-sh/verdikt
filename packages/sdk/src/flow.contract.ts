@@ -26,6 +26,9 @@ import {
   runAgainPreviewSchema,
   runAgainViewSchema,
   withoutToolsSchema,
+  askToolsOfSchema,
+  shownFlowTrustsSchema,
+  startFlowTrustSchema,
   launchFromSchema,
   inputTypeSchema,
 } from "./flow-local.js";
@@ -281,6 +284,7 @@ export const flowDefaultsSchema = z.strictObject({
   model: z.string().nullable(),
   effort: effortSchema.nullable(),
   permissions: flowPermissionSchema.nullable(),
+  trustTools: z.boolean(),
 });
 
 export const flowDetailSchema = flowSummarySchema.extend({
@@ -316,20 +320,24 @@ export const startCheckSchema = z.strictObject({
   signIns: z.array(startSignInSchema),
   questions: z.array(startQuestionSchema),
   tools: startToolsSchema.nullable(),
+  flowTrusts: z.array(startFlowTrustSchema),
 });
 
 export const trustFlowInputSchema = prepareFlowInputSchema.extend({
   questions: z.array(startQuestionSchema),
   tools: shownToolsSchema,
+  flowTrusts: shownFlowTrustsSchema,
 });
 
 export const trustRunAgainInputSchema = runAgainInputSchema.extend({
   questions: z.array(startQuestionSchema),
   tools: shownToolsSchema,
+  flowTrusts: shownFlowTrustsSchema,
 });
 
 export const startRunAgainInputSchema = runAgainInputSchema.extend({
   withoutTools: withoutToolsSchema,
+  askToolsOf: askToolsOfSchema,
 });
 
 export const trustStepInputSchema = flowRunInputSchema.extend({

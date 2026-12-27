@@ -149,7 +149,7 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
-  defaults: { model: null, effort: null, permissions: null },
+  defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   deletable: false,
   notReadyIn: [],
@@ -213,6 +213,7 @@ function stepOf({
 }
 
 const LAST: FlowComparison = {
+  trustTools: null,
   steps: [
     stepOf({
       id: "research",
@@ -247,6 +248,7 @@ const LAST: FlowComparison = {
 };
 
 const BASE: FlowComparison = {
+  trustTools: null,
   steps: [
     stepOf({ id: "research", change: "same" }),
     stepOf({ id: "review", change: "changed" }),
@@ -937,6 +939,7 @@ it("dims every step of the local changes when only a script of the flow changed"
   host.changes.mockResolvedValue({
     ...CHANGES,
     base: {
+      trustTools: null,
       steps: [stepOf({ id: "research", change: "same" })],
       count: { added: 0, changed: 0, removed: 0, linksChanged: 0 },
     },

@@ -59,5 +59,19 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
       diff: question.diff === null ? null : toScriptDiff(question.diff),
     })),
     tools: check.tools === null ? null : toStartTools(check.tools),
+    flowTrusts: check.flowTrusts.map((question) => ({
+      flow: question.flow,
+      level: question.level,
+      path: question.path,
+      reason: question.reason,
+      branch: question.branch,
+      base: question.base,
+      content: question.content,
+      diff: question.diff === null ? null : toScriptDiff(question.diff),
+      changedBy: question.changedBy,
+      changedAt: question.changedAt?.toISOString() ?? null,
+      tools: [...question.tools],
+      fingerprint: question.fingerprint,
+    })),
   };
 }

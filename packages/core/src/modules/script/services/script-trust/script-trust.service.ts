@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import { PortService } from "@repo/core/modules/port/port.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -20,6 +21,7 @@ export class ScriptTrustService {
     private readonly interpreters: ScriptInterpreterDomainService,
     private readonly servers: McpServerService,
     private readonly tools: ToolService,
+    private readonly flows: FlowService,
   ) {}
 
   public async trusted(): Promise<TrustedReposResponseDto> {
@@ -37,6 +39,7 @@ export class ScriptTrustService {
     const personal = trusted.get(this.servers.personalRoot()) ?? [];
     return {
       repos: listed,
+      personalFlows: this.flowsIn(personal.filter(this.isPersonal)),
       personalTools: this.toolsIn(personal),
       personalMcpServers: personal
         .filter((script) => this.servers.isPersonalServer(script))
@@ -60,7 +63,9 @@ export class ScriptTrustService {
   }
 
   private readonly isPersonal = (script: string): boolean =>
-    this.servers.isPersonalServer(script) || this.isTool(script);
+    this.servers.isPersonalServer(script) ||
+    this.isTool(script) ||
+    this.flows.trustedFlowOf(script)?.level === "personal";
 
   private isOfRepo(root: string): (script: string) => boolean {
     return root === this.servers.personalRoot()
@@ -79,19 +84,33 @@ export class ScriptTrustService {
       .toSorted();
   }
 
+  private flowsIn(names: readonly string[]): string[] {
+    return [
+      ...new Set(
+        names.flatMap((name) => this.flows.trustedFlowOf(name)?.name ?? []),
+      ),
+    ].toSorted();
+  }
+
   private byKind(
     names: readonly string[],
   ): Omit<TrustedRepoResponseDto, "repoId" | "name"> {
     const isServer = (name: string): boolean =>
       this.servers.isProjectServer(name);
     const others = names
-      .filter((name) => !isScriptName(name) && !this.isTool(name))
+      .filter(
+        (name) =>
+          !isScriptName(name) &&
+          !this.isTool(name) &&
+          this.flows.trustedFlowOf(name) === null,
+      )
       .toSorted();
     return {
       scripts: names
         .filter(isScriptName)
         .map((script) => ({ script, file: this.interpreters.pathOf(script) })),
       flowScripts: others.filter((name) => !isServer(name)),
+      flows: this.flowsIn(names),
       tools: this.toolsIn(names),
       mcpServers: others.filter(isServer),
     };

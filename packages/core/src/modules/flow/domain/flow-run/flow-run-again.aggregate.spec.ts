@@ -38,6 +38,24 @@ const PLAN = {
   foreach: "${{ inputs.variants }}",
 } as SnapshotStep;
 
+const OWN_PLAN = {
+  ...PLAN,
+  variantStep: {
+    keep: "artifacts",
+    state: [],
+    budget: null,
+    workspace: "shared",
+  },
+} as SnapshotStep;
+
+const PERSON = {
+  kind: "person" as const,
+  by: null,
+  via: null,
+  note: null,
+  script: null,
+};
+
 const PICK: SnapshotChooseStep = {
   kind: "choose",
   id: "pick",
@@ -65,6 +83,7 @@ function snapshotOf(variants: string, steps: SnapshotStep[]): FlowSnapshot {
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
 }
 
@@ -228,6 +247,66 @@ describe("FlowRunAggregate, a run started again from an earlier run", () => {
       { label: "C", outputs: { done: "plan-c" } },
     ]);
   });
+
+  it.each([
+    { answer: "A", brings: true },
+    { answer: "C", brings: false },
+  ])(
+    "brings earlier work into the worktree only with a kept variant: $answer",
+    ({ answer, brings }) => {
+      const previous = ranThrough(snapshotOf('["A","B"]', [PLAN, PICK]));
+      const kept = previous.steps.find(({ item }) => item?.value === "A");
+      const run = again(snapshotOf('["A","C"]', [OWN_PLAN, PICK]), {
+        kept: [],
+        keptResults: {
+          stepId: "plan",
+          items: [
+            {
+              index: 0,
+              value: "A",
+              from: kept?.id ?? "",
+              outputs: kept?.outputs ?? {},
+              startedAt: LAUNCHED,
+              endedAt: ENDED,
+            },
+          ],
+        },
+        index: 0,
+      });
+      run.variantsReady({
+        seq: 0,
+        outcome: { kind: "start", commit: "c0" },
+        nextSessionId: null,
+        at: AGAIN,
+      });
+      run.scriptEnded({
+        seq: 2,
+        status: "success",
+        outputs: {},
+        nextSessionId: null,
+        at: AGAIN,
+      });
+      run.variantSetAside({
+        seq: 2,
+        outcome: { kind: "set-aside" },
+        nextSessionId: null,
+        at: AGAIN,
+      });
+      expect(run.bringsEarlierWork()).toBe(false);
+
+      run.answered({
+        seq: run.currentStep()?.seq ?? 0,
+        answer,
+        fields: {},
+        answerer: PERSON,
+        nextSessionId: null,
+        at: AGAIN,
+      });
+
+      expect(run.variantPhase()?.kind).toBe("keeping");
+      expect(run.bringsEarlierWork()).toBe(brings);
+    },
+  );
 
   it("numbers each run of a flow in its task, in the order they started", () => {
     const first = ranThrough(FIRST);

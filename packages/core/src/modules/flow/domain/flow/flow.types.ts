@@ -22,6 +22,10 @@ import type {
   SnapshotToolStep,
   ToolStep,
 } from "@repo/core/modules/flow/domain/flow/tool-step.types";
+import type {
+  LaunchTrusts,
+  ToolTrust,
+} from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
 import type {
   KeepRule,
@@ -301,6 +305,7 @@ export interface FlowDefinition extends FlowDefaults {
   version: FlowVersion;
   keep: KeepRule | null;
   onCheckout: boolean;
+  trustTools: { text: string } | null;
   description: string | null;
   title: string | null;
   inputs: FlowInput[];
@@ -457,6 +462,7 @@ export interface FlowSnapshot {
   skills: string[] | null;
   brought: (BroughtScript | BroughtToolFile)[];
   skillVersions: SkillVersion[];
+  toolTrust: ToolTrust | null;
 }
 
 export interface StepStart {
@@ -488,8 +494,7 @@ export interface FlowLaunch {
   skills: FrozenSkill[];
   unread: UnreadScript[];
   tools: LaunchTools | null;
+  trusts: LaunchTrusts;
 }
 
-export type StepTarget =
-  | { kind: "session"; sessionId: string }
-  | { kind: "step"; runId: string; seq: number };
+export type { StepTarget } from "@repo/core/modules/flow/domain/flow/step-target.types";

@@ -41,6 +41,7 @@ describe("CreateTaskCommand, for a flow that says task: false", () => {
     return bed.commands.execute(
       new CreateTaskCommand({
         withoutTools: [],
+        askToolsOf: [],
         startRef: null,
         inputs: null,
         from: "local",

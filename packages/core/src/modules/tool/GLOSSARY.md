@@ -77,7 +77,7 @@ Who asks for a tool call: a person, an agent in its session or a step of a flow.
 _Avoid_: author, requester, source
 
 **Tool gate**:
-What says, before a tool call starts, whether it runs, is refused or must first ask the user something.
+What says, before a tool call starts, whether it runs, is refused or must first ask the user something. In a flow with a [Tool trust](../flow/GLOSSARY.md), it does not ask about the trust of a project tool; an agent still confirms with the stricter of the **Confirm** at launch and the one now, a step only when it says `confirm: true` (ADR-0306).
 _Avoid_: guard, policy, permission check
 
 **Tool question**:

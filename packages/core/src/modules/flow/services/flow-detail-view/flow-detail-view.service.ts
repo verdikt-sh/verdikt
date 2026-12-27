@@ -102,6 +102,7 @@ export class FlowDetailViewService {
         model: definition?.model ?? null,
         effort: definition?.effort ?? null,
         permissions: definition?.permissions ?? null,
+        trustTools: (definition?.trustTools ?? null) !== null,
       },
       inputs: this.details.inputsOf(
         definition?.inputs ?? [],

@@ -15,5 +15,6 @@ export interface FlowRunRepositoryPort extends RepositoryPort<FlowRunAggregate> 
     id: string;
     count: number;
   }): Promise<FlowRunAggregate[]>;
+  saveSnapshot(run: FlowRunAggregate): Promise<void>;
   hideStoredSecrets(): Promise<void>;
 }

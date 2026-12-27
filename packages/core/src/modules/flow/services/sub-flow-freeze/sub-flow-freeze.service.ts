@@ -174,6 +174,7 @@ export class SubFlowFreezeService {
         requires: definition?.requires ?? [],
         steps,
         skillVersions: skills.versions,
+        toolTrust: null,
       },
       skills,
       unread,

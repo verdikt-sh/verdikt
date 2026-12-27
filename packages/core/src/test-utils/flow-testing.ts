@@ -68,6 +68,7 @@ import {
   NewFlowCommand,
   type NewFlowProps,
 } from "@repo/core/modules/task/commands/new-flow/new-flow.command";
+import { RetryWorktreeCommand } from "@repo/core/modules/task/commands/retry-worktree/retry-worktree.command";
 import { ListArchivedQuery } from "@repo/core/modules/task/queries/list-archived/list-archived.query";
 import type {
   ArchivedTask,
@@ -76,6 +77,7 @@ import type {
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import { InMemoryToolDiskAdapter } from "@repo/core/modules/tool/adapters/tool-disk/in-memory-tool-disk.adapter";
+import { NodeToolDiskAdapter } from "@repo/core/modules/tool/adapters/tool-disk/node-tool-disk.adapter";
 import { TOOL_DISK_PORT } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -166,6 +168,22 @@ export function realFlowDisks(): NonNullable<FlowBedOptions["overrides"]> {
   ];
 }
 
+export function realToolDisk(): NonNullable<FlowBedOptions["overrides"]> {
+  return [
+    {
+      provide: TOOL_DISK_PORT,
+      useValue: new NodeToolDiskAdapter(new FakeLoggerAdapter()),
+    },
+  ];
+}
+
+export function retryTaskWorktree(
+  { commands }: Pick<FlowBed, "commands">,
+  taskId: string,
+): Promise<void> {
+  return commands.execute(new RetryWorktreeCommand({ taskId }));
+}
+
 export function fakeFlowDiskOf(
   app: INestApplicationContext,
 ): FakeFlowDiskAdapter {
@@ -180,13 +198,20 @@ export function createFlowTask(
   bed: Pick<FlowBed, "commands" | "repoId">,
   {
     withoutTools = [],
+    askToolsOf = [],
     ...props
-  }: Omit<CreateTaskProps, "repoId" | "withoutTools"> & {
+  }: Omit<CreateTaskProps, "repoId" | "withoutTools" | "askToolsOf"> & {
     withoutTools?: CreateTaskProps["withoutTools"];
+    askToolsOf?: CreateTaskProps["askToolsOf"];
   },
 ): Promise<CreateTaskResponseDto> {
   return bed.commands.execute(
-    new CreateTaskCommand({ ...props, withoutTools, repoId: bed.repoId }),
+    new CreateTaskCommand({
+      ...props,
+      withoutTools,
+      askToolsOf,
+      repoId: bed.repoId,
+    }),
   );
 }
 
@@ -293,14 +318,16 @@ export function addFlowSession(
   {
     from = "base",
     withoutTools = [],
+    askToolsOf = [],
     ...props
-  }: Omit<AddSessionProps, "from" | "withoutTools"> & {
+  }: Omit<AddSessionProps, "from" | "withoutTools" | "askToolsOf"> & {
     from?: AddSessionProps["from"];
     withoutTools?: AddSessionProps["withoutTools"];
+    askToolsOf?: AddSessionProps["askToolsOf"];
   },
 ): Promise<FlowStart> {
   return bed.commands.execute(
-    new AddSessionCommand({ from, withoutTools, ...props }),
+    new AddSessionCommand({ from, withoutTools, askToolsOf, ...props }),
   );
 }
 

@@ -67,7 +67,12 @@ describe("GetFlowQuery", () => {
       label: "platform",
       source: { kind: "working-tree" },
       description: null,
-      defaults: { model: null, effort: null, permissions: null },
+      defaults: {
+        model: null,
+        effort: null,
+        permissions: null,
+        trustTools: false,
+      },
     });
     await expect(detailOf("personal::solo")).resolves.toMatchObject({
       label: "Personal",

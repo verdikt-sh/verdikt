@@ -246,6 +246,7 @@ beforeEach(() => {
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   localStorage.clear();
@@ -482,6 +483,7 @@ it("launches with ⌘↵: the session is first under its task at once, the draft
   expect(input).toEqual({
     id: expect.stringMatching(UUID_V7),
     withoutTools: [],
+    askToolsOf: [],
     taskId: TASK_ID,
     prompt: "Add a test\nfor the expiry",
     from: "base",
@@ -816,6 +818,7 @@ it("asks the host about a flow before it adds it, and opens its first script ste
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [],
   });
   const { promise, resolve } = Promise.withResolvers<unknown>();
@@ -871,6 +874,7 @@ it.each([
       secrets: [],
       tools: null,
       signIns: [],
+      flowTrusts: [],
       questions: [CHECK_QUESTION],
     });
     const { prompt } = await openNewSession({ flows: null });
@@ -933,7 +937,12 @@ const CHECKED_DETAIL: FlowDetail = {
   localChanges: null,
   label: "widget",
   path: ".verdikt/flows/checked.yaml",
-  defaults: { model: null, effort: null, permissions: "default" },
+  defaults: {
+    model: null,
+    effort: null,
+    permissions: "default",
+    trustTools: false,
+  },
   inputs: [],
   steps: [],
   problemDetail: null,
@@ -1124,6 +1133,7 @@ it("asks about launch.sh before it makes a worktree for the task of a member, an
     secrets: [],
     tools: null,
     signIns: [],
+    flowTrusts: [],
     questions: [
       { ...CHECK_QUESTION, role: "launch", script: ".verdikt/launch.sh" },
     ],

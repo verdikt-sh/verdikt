@@ -151,6 +151,7 @@ export function launchedFork(
     skills: null,
     brought: [],
     skillVersions: [],
+    toolTrust: null,
   };
   return FlowRunAggregate.start({
     id: "run-1",

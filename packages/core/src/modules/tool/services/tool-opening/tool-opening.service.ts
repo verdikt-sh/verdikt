@@ -274,7 +274,11 @@ export class ToolOpeningService {
     const taskId = caller.kind === "person" ? null : caller.taskId;
     return this.gate.verdictOf({
       caller,
-      rules,
+      rules: {
+        ...rules,
+        flowTrusts:
+          rules.flowTrusts && this.catalog.levelOf(placed.root) === "project",
+      },
       fingerprint: placed.tool.fingerprint,
       confirm: placed.tool.header.confirm,
       isTrusted:

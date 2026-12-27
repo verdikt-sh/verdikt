@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- the flow facade crossed 500 lines when the beta bundle joined openAsks (#497) to the lifecycle stack (#512); splitting the facade waits for its own design */
 import {
   Inject,
   Injectable,
@@ -19,12 +18,18 @@ import type {
   MergeReport,
   OpenVersionChoice,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type { ToolTrustRules } from "@repo/core/modules/flow/domain/flow/tool-trust.types";
 import type {
   VariantKept,
   VariantSetAside,
   VariantsReady,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { StepAddition } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+/* oxlint-disable max-lines -- the flow facade crossed 500 lines when the beta bundle joined openAsks (#497) to the lifecycle stack (#512); splitting the facade waits for its own design */
+import {
+  FlowToolTrustDomainService,
+  type TrustedFlowName,
+} from "@repo/core/modules/flow/domain/services/flow-tool-trust/flow-tool-trust.domain-service";
 import {
   LaunchNoteDomainService,
   type LaunchNoteInput,
@@ -150,6 +155,11 @@ import {
   type FlowTasks,
   FlowTaskTurnService,
 } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import {
+  FlowToolCheckService,
+  type CodeCame,
+  type TaskFolder,
+} from "@repo/core/modules/flow/services/flow-tool-check/flow-tool-check.service";
 import {
   FlowVariantStepService,
   type VariantOutcomeInput,
@@ -296,6 +306,8 @@ export class FlowService implements OnApplicationBootstrap {
     private readonly mergeChoices: FlowMergeChoiceService,
     private readonly code: FlowRunCodeService,
     private readonly archives: FlowRunArchiveService,
+    private readonly toolTrusts: FlowToolTrustDomainService,
+    private readonly toolChecks: FlowToolCheckService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -414,6 +426,7 @@ export class FlowService implements OnApplicationBootstrap {
   public async trust({
     questions,
     tools = [],
+    flowTrusts = [],
     ...input
   }: TrustFlowInput): Promise<number> {
     const launch = await this.expand(input);
@@ -423,7 +436,7 @@ export class FlowService implements OnApplicationBootstrap {
           questions,
           shown: tools,
         })
-      : this.startCheck.trust({ launch, questions, tools });
+      : this.startCheck.trust({ launch, questions, tools, flowTrusts });
   }
 
   private async byHand(input: ExpandInput): Promise<TaskStartInput> {
@@ -432,6 +445,34 @@ export class FlowService implements OnApplicationBootstrap {
       this.launchTools.byHand(input),
     ]);
     return { launchScript, tools };
+  }
+
+  public async toolRulesOf(
+    sessionId: string,
+    tool: string,
+  ): Promise<ToolTrustRules> {
+    const run = await this.runs.bySessionId(sessionId);
+    const isPlaying = (run?.playedBy(sessionId) ?? null) !== null;
+    return this.toolChecks.rulesOf(isPlaying ? run : null, tool);
+  }
+
+  public async stepToolRulesOf(
+    runId: string,
+    tool: string,
+  ): Promise<ToolTrustRules> {
+    return this.toolChecks.rulesOf(await this.runs.getById(runId), tool);
+  }
+
+  public codeComes(taskId: string): Promise<CodeCame> {
+    return this.toolChecks.codeComes(taskId);
+  }
+
+  public toolsCompared(place: TaskFolder): Promise<void> {
+    return this.toolChecks.beforeUse(place);
+  }
+
+  public trustedFlowOf(script: string): TrustedFlowName | null {
+    return this.toolTrusts.flowOf(script);
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
