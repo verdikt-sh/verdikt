@@ -14,6 +14,7 @@ export const commandQuestionCommands = {
     command: "question answer <question> <answer>",
     help: "Answer yes or no to what an agent asked, for a person only",
     also: ["allow", "deny"],
+    takes: ["yes"],
     effect: "ask",
     asks: "answers-for-person",
     question: "answer in your place the question",

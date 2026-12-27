@@ -51,6 +51,13 @@ describe("CommandHelp", () => {
     expect(page).toContain("Undo: verdikt task restore <task>");
   });
 
+  it.each(["question answer", "tool answer"])(
+    "names --yes in the help of %s",
+    (name) => {
+      expect(shown(name.split(" "))).toContain("--yes");
+    },
+  );
+
   it.each([
     ["answer a comment", "comment reply"],
     ["delete a document", "document delete"],

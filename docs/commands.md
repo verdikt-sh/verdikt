@@ -445,6 +445,7 @@ Options:
   - `--watch`: Keep printing as it changes
 - `verdikt tool answer <question> <answer>`
   - `--keep`: Keep trusting it while the agent of the task changes it
+  - `--yes`: Say yes to what was shown, without the y/N question
 - `verdikt tool check [tool]`
   - `--repo <repo>`: The repo the tool is of
   - `--personal`: Your personal tools only
@@ -1214,6 +1215,8 @@ Options:
 
 - `verdikt question list`
   - `--watch`: Keep printing as it changes
+- `verdikt question answer <question> <answer>`
+  - `--yes`: Say yes to what was shown, without the y/N question
 - `verdikt question show <question>`
   - `--wait`: Wait for the end, up to --timeout <90s, 30m>
 

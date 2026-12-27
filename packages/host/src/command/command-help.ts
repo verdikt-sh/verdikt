@@ -141,6 +141,7 @@ const SHARED_HELP: ReadonlyMap<string, readonly [string, string]> = new Map([
   ],
   ["watch", ["--watch", "Keep printing as it changes"]],
   ["wait", ["--wait", "Wait for the end, up to --timeout <90s, 30m>"]],
+  ["yes", ["--yes", "Say yes to what was shown, without the y/N question"]],
   ["dry-run", ["--dry-run", "Say what would happen, do nothing"]],
 ]);
 

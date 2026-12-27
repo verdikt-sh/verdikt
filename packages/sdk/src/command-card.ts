@@ -20,6 +20,7 @@ export type SharedOption =
   | "organization"
   | "watch"
   | "wait"
+  | "yes"
   | "dry-run";
 
 export interface CommandOptionInput {

@@ -279,6 +279,15 @@ describe("the commands of flows", () => {
     });
   });
 
+  it("shows the lines around a mistake as they are written", async () => {
+    fakeFlowDiskOf(bed.app).put(`${COMMAND_ROOT}/.verdikt/flows`, [
+      { name: "torn", text: "version: 2\nsteps:\n  - run: nowhere\n" },
+    ]);
+    const { out } = await bed.run(["flow", "show", "torn"]);
+    expect(out).toMatch(/^ {2}2 {2}steps:$/mu);
+    expect(out).toMatch(/^ {2}3 {4}- run: nowhere$/mu);
+  });
+
   it("starts no plain session when the flow it names is broken", async () => {
     fakeFlowDiskOf(bed.app).put(`${COMMAND_ROOT}/.verdikt/flows`, [
       { name: "torn", text: "version: 2\nsteps:\n  - run: nowhere\n" },

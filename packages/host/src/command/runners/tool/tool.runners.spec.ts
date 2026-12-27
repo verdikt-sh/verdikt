@@ -37,6 +37,35 @@ describe("the commands of the tools", () => {
     }
   });
 
+  function agentRuns(name: string): void {
+    const { tools } = bed.services;
+    void tools
+      .run({
+        repoId: null,
+        name,
+        given: { values: {}, arguments: [] },
+        shown: null,
+        trusts: false,
+        worktree: null,
+        caller: {
+          kind: "agent",
+          taskId: TASK,
+          sessionId: SESSION,
+          agent: "Claude",
+        },
+        rules: USUAL_RULES,
+      })
+      .catch(() => null);
+  }
+
+  async function questionOn(name: string): Promise<string> {
+    return vi.waitFor(async () => {
+      const { out } = await bed.run(["tool", "questions", "--json"]);
+      expect(out).toContain(`"name":"${name}"`);
+      return /"id":"([^"]+)"/u.exec(out)?.[1] ?? "";
+    });
+  }
+
   it("lists the tools of the repo and the personal ones, in a folder or not", async () => {
     const { out, exit } = await bed.run(["tool", "list"]);
     expect(exit).toBe(0);
@@ -54,9 +83,10 @@ describe("the commands of the tools", () => {
       exit: 0,
       out: expect.stringContaining("--query"),
     });
-    await expect(bed.run(["tool", "guide"])).resolves.toMatchObject({
-      exit: 0,
-    });
+    const guide = await bed.run(["tool", "guide"]);
+    expect(guide).toMatchObject({ exit: 0 });
+    expect(guide.out).toContain("Run verdikt tool list.");
+    expect(guide.out).not.toContain("VERDIKT_COMMAND");
     await expect(bed.run(["tool", "check"])).resolves.toMatchObject({
       exit: 0,
     });
@@ -170,39 +200,61 @@ describe("the commands of the tools", () => {
   });
 
   describe("a tool that an agent runs", () => {
-    beforeEach(() => {
-      const { tools } = bed.services;
-      void tools
-        .run({
-          repoId: null,
-          name: "notes",
-          given: { values: {}, arguments: [] },
-          shown: null,
-          trusts: false,
-          worktree: null,
-          caller: {
-            kind: "agent",
-            taskId: TASK,
-            sessionId: SESSION,
-            agent: "Claude",
-          },
-          rules: USUAL_RULES,
-        })
-        .catch(() => null);
+    it("is named by the list of questions, for a person only", async () => {
+      await expect(bed.run(["question", "list"])).resolves.toMatchObject({
+        out: "No question waits for an answer.",
+      });
+      agentRuns("notes");
+      await questionOn("notes");
+      await expect(bed.run(["question", "list"])).resolves.toMatchObject({
+        exit: 0,
+        out: "1 tool waits for an answer: verdikt tool questions",
+      });
+      await expect(
+        bed.run(["question", "list", "--watch"], {
+          signal: AbortSignal.timeout(500),
+        }),
+      ).resolves.toMatchObject({
+        out: "1 tool waits for an answer: verdikt tool questions",
+      });
+      await expect(
+        bed.run(["question", "list"], { actor: AGENT }),
+      ).resolves.toMatchObject({ out: "No question waits for an answer." });
+    });
+
+    it("runs on a plain yes when it only asks before each run", async () => {
+      fakeToolDiskOf(bed.app).put(
+        `${PERSONAL_TOOLS}/send.py`,
+        "# Send it.\n# confirm: true\n",
+      );
+      agentRuns("send");
+      const trust = await questionOn("send");
+      await expect(
+        bed.run(["tool", "answer", trust, "yes", "--yes"]),
+      ).resolves.toMatchObject({ exit: 0 });
+      const confirm = await vi.waitFor(async () => {
+        const id = await questionOn("send");
+        expect(id).not.toBe(trust);
+        return id;
+      });
+      await expect(
+        bed.run(["tool", "answer", confirm, "yes"]),
+      ).resolves.toMatchObject({
+        exit: 0,
+        out: expect.stringContaining("wants to run send"),
+      });
     });
 
     it("is trusted by a person who read it, and never by an agent", async () => {
-      await vi.waitFor(async () => {
-        expect((await bed.run(["tool", "questions"])).out).toContain("notes");
-      });
-      const { out } = await bed.run(["tool", "questions", "--json"]);
-      const id = /"id":"([^"]+)"/u.exec(out)?.[1] ?? "";
+      agentRuns("notes");
+      const id = await questionOn("notes");
       await expect(
         bed.run(["tool", "answer", id, "yes"], { actor: AGENT }),
       ).resolves.toMatchObject({ exit: 3 });
       const unread = await bed.run(["tool", "answer", id, "yes"]);
       expect(unread.exit).toBe(2);
       expect(unread.err).toContain("# Search videos.");
+      expect(unread.err).toContain("Try: verdikt help tool answer");
       await expect(
         bed.run(["tool", "answer", id, "no"]),
       ).resolves.toMatchObject({ exit: 0 });

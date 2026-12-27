@@ -148,6 +148,7 @@ export const toolCommands = {
     options: {
       keep: { help: "Keep trusting it while the agent of the task changes it" },
     },
+    takes: ["yes"],
     effect: "ask",
     asks: "answers-for-person",
     question: "answer the question of the tool",

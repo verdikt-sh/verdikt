@@ -55,6 +55,10 @@ export function oneLine(text: string): string {
   return printable(text.replaceAll(LINE_BREAKERS, " ")).trim();
 }
 
+export function sourceLine(text: string): string {
+  return printable(text.replaceAll(LINE_BREAKERS, " ")).trimEnd();
+}
+
 export function cut(text: string, length: number = TITLE_SHOWN): string {
   const line = oneLine(text);
   return fitted(line, length);

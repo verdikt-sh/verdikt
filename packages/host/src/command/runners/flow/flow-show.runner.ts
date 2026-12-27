@@ -4,7 +4,12 @@ import {
   type RunnerInput,
   show,
 } from "@repo/host/command/command-plan";
-import { details, oneLine, table } from "@repo/host/command/command-text";
+import {
+  details,
+  oneLine,
+  sourceLine,
+  table,
+} from "@repo/host/command/command-text";
 import { FlowNames, startLine } from "@repo/host/command/flow-names";
 import { flowGone } from "@repo/host/command/flow-text";
 import type { FlowDetail } from "@repo/sdk";
@@ -39,7 +44,7 @@ function flowText(flow: FlowDetail): string {
           [
             `${oneLine(problemDetail.reason)} (${problemDetail.files.map(oneLine).join(", ")}${problemDetail.place === null ? "" : `, line ${String(problemDetail.place.line)}`})`,
             ...(problemDetail.place?.excerpt ?? []).map(
-              ({ number, text }) => `  ${String(number)}  ${oneLine(text)}`,
+              ({ number, text }) => `  ${String(number)}  ${sourceLine(text)}`,
             ),
           ].join("\n"),
         ]),

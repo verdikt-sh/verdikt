@@ -53,8 +53,8 @@ export class ToolAnswerRunner implements CommandRunner<"tool answer"> {
         HELP,
       );
     }
-    const isReviewed = isYes && ask.kind !== "secret";
-    if (isReviewed) {
+    const isReviewed = isYes && ask.kind === "trust";
+    if (isYes && ask.kind !== "secret") {
       at.say(`${toolQuestionText(question)}\n`);
     }
     return {
@@ -70,7 +70,7 @@ export class ToolAnswerRunner implements CommandRunner<"tool answer"> {
           about: {
             title: question.name,
             id,
-            ...(isReviewed ? { reviewedWith: LIST } : {}),
+            ...(isReviewed ? { reviewedWith: HELP } : {}),
             ...(isYes && ask.kind === "secret"
               ? {
                   hidden: {
