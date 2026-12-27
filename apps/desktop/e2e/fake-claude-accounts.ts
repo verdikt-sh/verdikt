@@ -29,6 +29,7 @@ export function fakeClaudeAccounts(): AccountClaude {
     session,
     [
       "#!/bin/sh",
+      'if [ "$1" = "--settings" ]; then shift 2; fi',
       'signed_in="$CLAUDE_CONFIG_DIR/signed-in-as"',
       `if [ -z "$CLAUDE_CONFIG_DIR" ]; then email=${quoted(TERMINAL_ACCOUNT)}`,
       'elif [ -f "$signed_in" ]; then email=$(cat "$signed_in")',

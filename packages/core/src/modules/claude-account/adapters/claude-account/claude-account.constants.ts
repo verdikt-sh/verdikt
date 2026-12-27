@@ -1,8 +1,7 @@
-const OUTSIDE_SIGN_INS = {
-  ANTHROPIC_API_KEY: "",
-  ANTHROPIC_AUTH_TOKEN: "",
-  CLAUDE_CODE_OAUTH_TOKEN: "",
-} as const;
+import {
+  OUTSIDE_SIGN_INS,
+  signInSettingsOf,
+} from "@repo/core/modules/claude-code/claude-code.service";
 
 export function accountEnvironment({
   folder,
@@ -12,6 +11,16 @@ export function accountEnvironment({
   own: boolean;
 }): Record<string, string> {
   return own ? {} : { CLAUDE_CONFIG_DIR: folder, ...OUTSIDE_SIGN_INS };
+}
+
+export function accountArgs(
+  env: Readonly<Record<string, string>>,
+  args: readonly string[],
+): string[] {
+  const settings = signInSettingsOf(env);
+  return Object.keys(settings).length === 0
+    ? [...args]
+    : ["--settings", JSON.stringify(settings), ...args];
 }
 
 export const CLAUDE_ACCOUNT_TIMEOUT_MS = 5000;

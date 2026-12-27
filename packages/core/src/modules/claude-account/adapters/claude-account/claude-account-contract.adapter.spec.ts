@@ -35,7 +35,10 @@ const BROWSER_URL =
 const MANUAL_URL = "https://claude.ai/oauth/authorize?spec";
 const CODE = "spec-code";
 
+const SKIPS_SETTINGS = `if [ "$1" = "--settings" ]; then shift 2; fi`;
+
 const FAKE_CLAUDE = `#!/bin/sh
+${SKIPS_SETTINGS}
 if [ "$1 $2" = "auth login" ]; then
   printf '%s\\n%s\\n%s\\n' "$CLAUDE_CONFIG_DIR" "$BROWSER" "$VERDIKT_SIGN_IN_LINK_FILE" > "$CLAUDE_CONFIG_DIR/login-env"
   echo $$ > "$CLAUDE_CONFIG_DIR/login-pid"
@@ -481,6 +484,91 @@ describe("NodeClaudeAccountAdapter", () => {
     await expect(
       port.status({ accountId: "own", executable, folder: base, own: true }),
     ).resolves.toMatchObject({ email: own });
+  });
+
+  it.each([
+    { method: "api_key_helper", source: "", by: "api_key_helper" },
+    { method: "third_party", source: "", by: "third_party" },
+    { method: "oauth_token", source: "", by: "oauth_token" },
+    {
+      method: "api_key",
+      source: "ANTHROPIC_API_KEY",
+      by: "ANTHROPIC_API_KEY",
+    },
+  ])(
+    "tells an added account Claude Code would bypass through $method, never the terminal's own",
+    async ({ method, source, by }) => {
+      base = await mkdtemp(join(tmpdir(), "verdikt auth "));
+      const executable = join(base, "claude");
+      await writeFile(
+        executable,
+        `#!/bin/sh
+printf '%s' '{"loggedIn":true,"authMethod":"${method}","apiKeySource":"${source}"}'
+`,
+      );
+      await chmod(executable, 0o755);
+      bed = await bootRealProcessService({
+        launchEnv: { PATH: "/usr/bin:/bin" },
+      });
+      const port = new NodeClaudeAccountAdapter(bed.service, {
+        signInFolder: join(base, ".sign-in"),
+        timeoutMs: 2000,
+        signInTimeoutMs: LONG_SIGN_IN_MS,
+        linkWaitMs: LINK_WAIT_MS,
+      });
+      const input = { accountId: ACCOUNT, executable, folder: base };
+
+      await expect(
+        port.status({ ...input, own: false }),
+      ).resolves.toStrictEqual({ kind: "overridden", by });
+      await expect(port.status({ ...input, own: true })).resolves.toMatchObject(
+        { kind: "read", loggedIn: true },
+      );
+    },
+  );
+
+  it("cancels what the shared settings sign in with for an added account, and passes nothing for the terminal's own", async () => {
+    base = await mkdtemp(join(tmpdir(), "verdikt auth "));
+    const executable = join(base, "claude");
+    await writeFile(
+      executable,
+      `#!/bin/sh
+printf '%s\\n' "$@" > "$PWD/args"
+printf '{"loggedIn":false}'
+`,
+    );
+    await chmod(executable, 0o755);
+    bed = await bootRealProcessService({
+      launchEnv: { PATH: "/usr/bin:/bin" },
+    });
+    const port = new NodeClaudeAccountAdapter(bed.service, {
+      signInFolder: join(base, ".sign-in"),
+      timeoutMs: 2000,
+      signInTimeoutMs: LONG_SIGN_IN_MS,
+      linkWaitMs: LINK_WAIT_MS,
+    });
+    const input = { accountId: ACCOUNT, executable, folder: base };
+
+    await port.status({ ...input, own: false });
+    const [flag, settings, ...rest] = (
+      await readFile(join(base, "args"), "utf8")
+    ).split("\n");
+    await port.status({ ...input, own: true });
+
+    expect(flag).toBe("--settings");
+    expect(JSON.parse(settings ?? "")).toMatchObject({
+      apiKeyHelper: "",
+      env: {
+        ANTHROPIC_API_KEY: "",
+        ANTHROPIC_BASE_URL: "",
+        CLAUDE_CODE_USE_BEDROCK: "",
+        CLAUDE_CODE_USE_VERTEX: "",
+      },
+    });
+    expect(rest).toStrictEqual(["auth", "status", "--json", ""]);
+    await expect(readFile(join(base, "args"), "utf8")).resolves.toBe(
+      "auth\nstatus\n--json\n",
+    );
   });
 
   it("hides the sign-ins of the terminal's environment from an added account", async () => {

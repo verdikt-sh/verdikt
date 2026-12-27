@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
+  accountArgs,
   accountEnvironment,
   LINK_RECORDER_FILE,
   LINK_RECORDER_SCRIPT,
@@ -19,7 +20,10 @@ import type {
   SignInRun,
   SignOutEnd,
 } from "@repo/core/modules/claude-account/adapters/claude-account/claude-account.port";
-import { authStatusSchema } from "@repo/core/modules/claude-account/adapters/claude-account/claude-account.schema";
+import {
+  authStatusSchema,
+  type PrintedStatus,
+} from "@repo/core/modules/claude-account/adapters/claude-account/claude-account.schema";
 import type {
   Dialogue,
   OutputPiece,
@@ -30,6 +34,11 @@ const STATUS_ARGS = ["auth", "status", "--json"];
 const SIGN_IN_ARGS = ["auth", "login"];
 const SIGN_OUT_ARGS = ["auth", "logout"];
 const UNREADABLE: AuthStatus = { kind: "unreadable" };
+const OUTSIDE_METHODS: ReadonlySet<string> = new Set([
+  "api_key_helper",
+  "oauth_token",
+  "third_party",
+]);
 const PRIVATE_MODE = 0o700;
 
 export interface NodeClaudeAccountOptions {
@@ -123,7 +132,17 @@ function watchLinks(
   };
 }
 
-function statusIn(printed: string): AuthStatus {
+function outsideSignInOf({
+  authMethod,
+  apiKeySource,
+}: PrintedStatus): string | null {
+  if (OUTSIDE_METHODS.has(authMethod ?? "")) {
+    return authMethod ?? null;
+  }
+  return apiKeySource === "ANTHROPIC_API_KEY" ? apiKeySource : null;
+}
+
+function statusIn(printed: string, { own }: { own: boolean }): AuthStatus {
   let parsed: unknown;
   try {
     parsed = JSON.parse(printed);
@@ -133,6 +152,10 @@ function statusIn(printed: string): AuthStatus {
   const read = authStatusSchema.safeParse(parsed);
   if (!read.success) {
     return UNREADABLE;
+  }
+  const outside = own ? null : outsideSignInOf(read.data);
+  if (outside !== null) {
+    return { kind: "overridden", by: outside };
   }
   return {
     kind: "read",
@@ -156,6 +179,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     folder,
     own,
   }: ClaudeAccountInput): Promise<AuthStatus> {
+    const env = accountEnvironment({ folder, own });
     const decoder = new TextDecoder();
     const read = { out: "" };
     const take = (piece: OutputPiece): void => {
@@ -168,9 +192,9 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
       dialogue = await this.processes.openDialogue({
         owner: { kind: "claude-account", id: accountId },
         command: executable,
-        args: [...STATUS_ARGS],
+        args: accountArgs(env, STATUS_ARGS),
         cwd: folder,
-        env: accountEnvironment({ folder, own }),
+        env,
         timeoutMs: this.options.timeoutMs,
         onOutput: take,
       });
@@ -180,7 +204,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     dialogue.end();
     const exit = await dialogue.exited;
     return exit.signal === null && exit.error === null
-      ? statusIn(read.out)
+      ? statusIn(read.out, { own })
       : UNREADABLE;
   }
 
@@ -188,6 +212,7 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     { accountId, executable, folder, own }: ClaudeAccountInput,
     listener: SignInListener,
   ): Promise<SignInRun> {
+    const env = accountEnvironment({ folder, own });
     const recorder = await this.recorderPath();
     const linkFile = join(this.options.signInFolder, `${randomUUID()}.link`);
     const links = watchLinks(listener, {
@@ -199,10 +224,10 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
       dialogue = await this.processes.openDialogue({
         owner: { kind: "claude-account", id: accountId },
         command: executable,
-        args: [...SIGN_IN_ARGS],
+        args: accountArgs(env, SIGN_IN_ARGS),
         cwd: folder,
         env: {
-          ...accountEnvironment({ folder, own }),
+          ...env,
           BROWSER: recorder,
           [SIGN_IN_LINK_FILE_ENV]: linkFile,
         },
@@ -243,12 +268,13 @@ export class NodeClaudeAccountAdapter implements ClaudeAccountPort {
     folder,
     own,
   }: ClaudeAccountInput): Promise<SignOutEnd> {
+    const env = accountEnvironment({ folder, own });
     const dialogue = await this.processes.openDialogue({
       owner: { kind: "claude-account", id: accountId },
       command: executable,
-      args: [...SIGN_OUT_ARGS],
+      args: accountArgs(env, SIGN_OUT_ARGS),
       cwd: folder,
-      env: accountEnvironment({ folder, own }),
+      env,
       timeoutMs: this.options.timeoutMs,
       onOutput: () => undefined,
     });

@@ -30,6 +30,7 @@ export interface ClaudeAccountDisk {
 }
 
 const FAKE_CLAUDE = `#!/bin/sh
+if [ "$1" = "--settings" ]; then shift 2; fi
 config="\${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 case "$1 $2" in
   "auth login")
@@ -40,7 +41,9 @@ case "$1 $2" in
     printf '%s' "$FAKE_EMAIL" > "$config/signed-in" ;;
   "auth logout") /bin/rm -f "$config/signed-in" ;;
   "auth status")
-    if [ -f "$config/signed-in" ]; then
+    if [ -f "$config/managed" ]; then
+      printf '{"loggedIn":true,"authMethod":"api_key_helper"}'
+    elif [ -f "$config/signed-in" ]; then
       printf '{"loggedIn":true,"email":"%s","subscriptionType":"max"}' "$(/bin/cat "$config/signed-in")"
     else
       printf '{"loggedIn":false}'
