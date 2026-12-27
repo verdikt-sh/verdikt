@@ -21,9 +21,18 @@ export const FLOWS = [
   "new-task-flow",
   "archive-flow-run",
   "trust-before-launch",
+  "tool-steps",
+  "trust-tools",
   "mcp-servers",
   ...RUNS,
   ...VARIANTS,
+];
+export const TOOLS = [
+  "tools",
+  "tool-*",
+  "agent-tools",
+  "automation-tools",
+  "trust-tools",
 ];
 export const REAL_SERVER = [
   "server-live-*",
