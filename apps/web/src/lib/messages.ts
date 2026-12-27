@@ -7,6 +7,10 @@ import {
   type AgentAccountCode,
 } from "~/lib/agent-account-messages";
 import {
+  AUTOMATION_MESSAGES,
+  type AutomationCode,
+} from "~/lib/automation-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -122,6 +126,7 @@ const DIAGNOSTICS_MESSAGES = {
 export type MessageCode =
   | ExceptionCode
   | AgentAccountCode
+  | AutomationCode
   | OtherMemberCode
   | PageCode
   | PickedUpCode
@@ -319,6 +324,11 @@ const EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready.",
     detail: "Start the session again once it is.",
   },
+  "AUTOMATION.NOT_FOUND": { text: "This automation is no longer there." },
+  "AUTOMATION.REPO_NOT_CONNECTED": {
+    text: "{name} was not turned on",
+    detail: "Add its repository first.",
+  },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {
     text: "A script of this flow is not approved",
@@ -427,6 +437,7 @@ const EXCEPTION_MESSAGES = {
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...AGENT_ACCOUNT_MESSAGES,
+  ...AUTOMATION_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_FORM_MESSAGES,

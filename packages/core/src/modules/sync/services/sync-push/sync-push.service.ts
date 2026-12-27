@@ -40,6 +40,7 @@ const TABLES: Record<SyncMutationName, SyncTable> = {
   "comment.save": "comment",
   "document.save": "document",
   "taskActivity.save": "task_activity",
+  "automation.save": "automation_copy",
 };
 
 function seenBefore({ mutations }: PushBatch, pushed: Pushed): number {

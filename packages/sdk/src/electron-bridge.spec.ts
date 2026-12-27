@@ -53,6 +53,11 @@ describe("isAppLink for the target of a notification", () => {
     ],
     ["a thread", THREAD],
     ["the storage of an organisation", { kind: "storage", orgId: ORG }],
+    ["an automation", { kind: "automation", automationId: ORG }],
+    [
+      "a held run",
+      { kind: "held-run", automationId: ORG, occurrenceId: DOC.taskId },
+    ],
   ])("accepts %s", (_case, target) => {
     expect(isAppLink({ kind: "notification", target })).toBe(true);
   });
@@ -64,6 +69,7 @@ describe("isAppLink for the target of a notification", () => {
       "the storage with a field too many",
       { kind: "storage", orgId: ORG, tab: "storage" },
     ],
+    ["a held run of no automation", { kind: "held-run", occurrenceId: ORG }],
     ["a target it does not know", { kind: "later" }],
   ])("refuses %s", (_case, target) => {
     expect(isAppLink({ kind: "notification", target })).toBe(false);

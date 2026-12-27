@@ -19,7 +19,7 @@ import {
   startHookedSession,
   typeHook,
 } from "./session-status-screen.js";
-import { onOrOff, withoutWaiting } from "./sidebar-screen.js";
+import { onOrOff, withoutWaiting, taskRows } from "./sidebar-screen.js";
 
 const MOCKUP_TASKS = mockupTasks(60);
 
@@ -91,16 +91,12 @@ async function activeRow(page: Page): Promise<string | null> {
 }
 
 async function sectionOrder(page: Page): Promise<string[]> {
-  const order = await tree(page)
-    .getByRole("treeitem")
-    .evaluateAll((rows) =>
-      rows
-        .filter((row) => row.getAttribute("aria-level") === "1")
-        .map(
-          (row) =>
-            `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
-        ),
-    );
+  const order = await taskRows(page).evaluateAll((rows) =>
+    rows.map(
+      (row) =>
+        `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
+    ),
+  );
   return order.map((name) => withoutWaiting(name));
 }
 
@@ -378,7 +374,7 @@ test("solo mode leaves Board and Copy link out of the page", async () => {
     await expect(page.getByText("Copy link", { exact: true })).toHaveCount(0);
     expect(await page.content()).not.toMatch(/\bBoard\b|Copy link/);
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveText(
-      "New taskArchivedFlows",
+      "New taskArchivedFlowsAutomations",
     );
   });
 });

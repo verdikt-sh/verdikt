@@ -2,6 +2,7 @@ import { basename } from "node:path";
 
 import { Injectable } from "@nestjs/common";
 import type { DocumentReading } from "@repo/core/modules/document/domain/document/document.types";
+import type { ListDocumentsResponseDto } from "@repo/core/modules/document/queries/list-documents/list-documents.response.dto";
 import type { WorktreeFileListResponseDto } from "@repo/core/modules/document/queries/list-worktree-files/list-worktree-files.response.dto";
 import type { DocumentBytesResponseDto } from "@repo/core/modules/document/queries/read-document-bytes/read-document-bytes.response.dto";
 import type { FileContentResponseDto } from "@repo/core/modules/document/queries/read-document/read-document.response.dto";
@@ -18,6 +19,7 @@ import {
 import {
   type FileBytes,
   FileContentService,
+  type UndatedFileContent,
 } from "@repo/core/modules/document/services/file-content/file-content.service";
 import {
   type TaskFolderSignalHandler,
@@ -44,7 +46,7 @@ export type {
 
 export type { DocumentReading } from "@repo/core/modules/document/domain/document/document.types";
 
-export type { FileBytes, TaskFolderSignalHandler };
+export type { FileBytes, TaskFolderSignalHandler, UndatedFileContent };
 
 export type FileContent = FileContentResponseDto;
 
@@ -93,6 +95,16 @@ export class DocumentService {
 
   public fileOf(file: FileBytes): Promise<FileContent> {
     return this.contents.fileOf(file);
+  }
+
+  public undatedOf(
+    file: Omit<FileBytes, "modifiedAt">,
+  ): Promise<UndatedFileContent> {
+    return this.contents.undatedOf(file);
+  }
+
+  public listOf(taskId: string): Promise<ListDocumentsResponseDto> {
+    return this.list.read(taskId);
   }
 
   public isCommandAlone(file: NamedBytes): boolean {

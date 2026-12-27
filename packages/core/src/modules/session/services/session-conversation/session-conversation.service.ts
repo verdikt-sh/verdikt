@@ -188,14 +188,9 @@ export class SessionConversationService {
 
   public async requireKept(sessionId: string): Promise<void> {
     const session = await this.writer.found(sessionId);
-    if (
-      session.isOn() ||
-      session.isArchived() ||
-      this.processes.isOwnerLive({ kind: "session", id: sessionId })
-    ) {
-      return;
+    if (this.isToResume(session)) {
+      await this.requireReady(session);
     }
-    await this.requireReady(session);
   }
 
   public async prepareStep(
@@ -244,6 +239,7 @@ export class SessionConversationService {
 
   public async requireReady(session: SessionAggregate): Promise<void> {
     if (session.started && !(await this.ready(session))) {
+      this.missing.add(session.id);
       throw new SessionConversationNotFoundException(
         "the conversation of this session is gone and no copy of it is kept",
         { metadata: { sessionId: session.id } },
@@ -262,7 +258,6 @@ export class SessionConversationService {
       file,
     });
     if (verdict === "no-copy") {
-      this.missing.add(session.id);
       return false;
     }
     this.missing.delete(session.id);
@@ -280,6 +275,28 @@ export class SessionConversationService {
 
   public isMissing(sessionId: string): boolean {
     return this.missing.has(sessionId);
+  }
+
+  public forgetMissing(sessionId: string): void {
+    this.missing.delete(sessionId);
+  }
+
+  public async isHere(
+    sessionId: string,
+    place: ConversationPlace,
+  ): Promise<boolean> {
+    await this.copying.get(sessionId)?.done;
+    return (await this.store.held(new Map([[sessionId, place]]))).has(
+      sessionId,
+    );
+  }
+
+  public isToResume(session: SessionAggregate): boolean {
+    return !(
+      session.isOn() ||
+      session.isArchived() ||
+      this.processes.isOwnerLive({ kind: "session", id: session.id })
+    );
   }
 
   public async quit(timeoutMs: number): Promise<void> {

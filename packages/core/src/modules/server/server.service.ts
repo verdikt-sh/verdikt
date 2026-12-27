@@ -35,6 +35,10 @@ import {
   type SessionKey,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import { ServerOriginVO } from "@repo/core/modules/server/domain/server-origin/server-origin.vo";
+import type {
+  ReadConversationChunk,
+  ServerConversationCopy,
+} from "@repo/core/modules/server/domain/server/server-answer.types";
 import {
   type ConnectInput,
   keyOf,
@@ -60,6 +64,11 @@ import {
   ServerAnswerDomainService,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
+import {
+  type ConversationCopiesOf,
+  ConversationCopiesService,
+  type ServerChunkOf,
+} from "@repo/core/modules/server/services/conversation-copies/conversation-copies.service";
 import { MemberDirectoryService } from "@repo/core/modules/server/services/member-directory/member-directory.service";
 import {
   type InsightsCall,
@@ -80,6 +89,7 @@ export type {
   Device,
   HolderSource,
   ServerConnection,
+  ServerConversationCopy,
   ServerIncompatibility,
   ServerLink,
   ServerSession,
@@ -105,6 +115,7 @@ export class ServerService {
     private readonly directory: MemberDirectoryService,
     private readonly features: ServerFeaturesService,
     private readonly preferences: PreferenceService,
+    private readonly copies: ConversationCopiesService,
   ) {}
 
   public async connections(): Promise<ServerConnection[]> {
@@ -323,6 +334,18 @@ export class ServerService {
       },
       refusals: CONVERSATION_DELETION_REFUSALS,
     });
+  }
+
+  public conversationCopies(
+    of: ConversationCopiesOf,
+  ): Promise<readonly ServerConversationCopy[] | "not-offered"> {
+    return this.copies.list(of);
+  }
+
+  public readConversationChunk(
+    chunk: ServerChunkOf,
+  ): Promise<ReadConversationChunk> {
+    return this.copies.readChunk(chunk);
   }
 
   public callLoad<Value>({

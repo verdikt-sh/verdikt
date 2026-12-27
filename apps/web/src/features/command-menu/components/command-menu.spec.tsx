@@ -443,7 +443,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived, Flows and Settings under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Settings, Flows and Automations under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -451,7 +451,13 @@ it("offers Archived, Flows and Settings under Go to before anything is typed, th
     "Go to a task, a session, a document, or run a command…",
   );
   expect(screen.getByRole("group", { name: "Go to" })).toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
+  expect(rows()).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Automations",
+    "New task",
+  ]);
   expect(selected()).toBe("Archived");
   expect(screen.getByText("Navigate")).toBeInTheDocument();
   expect(screen.getByText("Close")).toBeInTheDocument();
@@ -549,7 +555,12 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Rate limit optionsRate limiting on the public API",
     "Rate limiting on the public APIplatform",
   ]);
-  expect(groupRows("Go to")).toEqual(["Archived", "Settings", "Flows"]);
+  expect(groupRows("Go to")).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Automations",
+  ]);
 });
 
 it("leaves Recent out before any visit", async () => {
@@ -558,7 +569,13 @@ it("leaves Recent out before any visit", async () => {
   expect(
     screen.queryByRole("group", { name: "Recent" }),
   ).not.toBeInTheDocument();
-  expect(rows()).toEqual(["Archived", "Settings", "Flows", "New task"]);
+  expect(rows()).toEqual([
+    "Archived",
+    "Settings",
+    "Flows",
+    "Automations",
+    "New task",
+  ]);
 });
 
 it("searches tasks then sessions, five and four at most, the found letters in bold", async () => {

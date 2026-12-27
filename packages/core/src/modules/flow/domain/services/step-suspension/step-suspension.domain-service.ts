@@ -4,6 +4,7 @@ import {
   OUTCOME_OUTPUT,
   type SnapshotAskStep,
   type SnapshotStep,
+  type Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 
 export interface StepAnswer {
@@ -13,7 +14,7 @@ export interface StepAnswer {
 
 @Injectable()
 export class StepSuspensionDomainService {
-  public suspends(step: SnapshotStep): boolean {
+  public suspends(step: SnapshotStep | Step): boolean {
     return (
       step.kind === "ask" ||
       (step.kind === "choose" && !step.decides) ||
@@ -21,7 +22,7 @@ export class StepSuspensionDomainService {
     );
   }
 
-  public asksApproval(step: SnapshotStep | null): boolean {
+  public asksApproval(step: SnapshotStep | Step | null): boolean {
     return (
       step !== null &&
       (step.kind === "skill" || step.kind === "script") &&

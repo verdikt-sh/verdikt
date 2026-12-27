@@ -1,7 +1,7 @@
 import { startPostgres } from "@repo/core/test-utils/postgres.container";
 import { DatabaseMigrator } from "@repo/db/migrator/database-migrator";
 import { postgresMigrations } from "@repo/db/postgres/postgres.migrations";
-import { SYNCED_COLUMNS } from "@repo/db/synced/synced.database";
+import { SYNCED_TABLE_NAMES } from "@repo/server-contract/sync.contract";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
@@ -32,9 +32,7 @@ describe("the synced tables of the server's database", () => {
     await container?.stop();
   });
 
-  const tables = Object.keys(SYNCED_COLUMNS);
-
-  it.each(tables)(
+  it.each(SYNCED_TABLE_NAMES)(
     "number every row of %s with a sync_seq that is never null",
     async (table) => {
       const { rows } = await sql<SyncSeqColumn>`
@@ -49,7 +47,7 @@ describe("the synced tables of the server's database", () => {
     },
   );
 
-  it.each(tables)(
+  it.each(SYNCED_TABLE_NAMES)(
     "read the rows of %s after a number through an index on (org_id, sync_seq)",
     async (table) => {
       const { rows } = await sql<{ columns: string[] }>`

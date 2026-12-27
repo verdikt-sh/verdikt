@@ -807,6 +807,62 @@ describe("ArchiveService.restore", () => {
     expect(turn).not.toHaveBeenCalled();
   });
 
+  it("brings the conversation back before it looks whether the session can go on, and restores the task even when it cannot", async () => {
+    await boot();
+    await readyTask();
+    await archived();
+    const sessions = bed.module.get(SessionService);
+    const steps: string[] = [];
+    vi.spyOn(sessions, "bringConversationBack").mockImplementation(() => {
+      steps.push("brought back");
+      return Promise.resolve();
+    });
+    vi.spyOn(bed.module.get(FlowService), "reopensSession").mockImplementation(
+      () => {
+        steps.push("reopens");
+        return Promise.resolve(true);
+      },
+    );
+    await bed.restore(1);
+    await bed.restoreSettled(1);
+    expect(steps).toEqual(["brought back", "reopens"]);
+
+    await bed.archive(1);
+    await bed.settled(1);
+    vi.spyOn(sessions, "bringConversationBack").mockRejectedValue(
+      new Error("the server is away"),
+    );
+    const turn = vi.spyOn(sessions, "turn");
+    turn.mockClear();
+    await bed.restore(1);
+
+    await expect(bed.restoreSettled(1)).resolves.toMatchObject({
+      outcome: "done",
+    });
+    expect(turn).not.toHaveBeenCalled();
+  });
+
+  it("does not hold an archive back while a conversation is on its way, and leaves its session off", async () => {
+    await boot();
+    await readyTask();
+    await archived();
+    const sessions = bed.module.get(SessionService);
+    const asked = Promise.withResolvers<undefined>();
+    const onItsWay = Promise.withResolvers<undefined>();
+    vi.spyOn(sessions, "bringConversationBack").mockImplementation(() => {
+      asked.resolve(undefined);
+      return onItsWay.promise;
+    });
+    const turn = vi.spyOn(sessions, "turn");
+    await bed.restore(1);
+    await asked.promise;
+
+    await archived();
+
+    expect(turn).not.toHaveBeenCalled();
+    onItsWay.resolve(undefined);
+  });
+
   it("answers the run it has from the stream, then from the table after it forgot it", async () => {
     await boot();
     await readyTask();

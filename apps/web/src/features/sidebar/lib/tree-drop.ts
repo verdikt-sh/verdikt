@@ -32,7 +32,8 @@ function sectionOf(
   const start = placed.findIndex(({ row }) => row.key === label);
   if (start === -1) return [];
   const end = placed.findIndex(
-    ({ row }, index) => index > start && row.kind === "label",
+    ({ row }, index) =>
+      index > start && (row.kind === "label" || row.kind === "group"),
   );
   return placed.slice(start, end === -1 ? placed.length : end);
 }

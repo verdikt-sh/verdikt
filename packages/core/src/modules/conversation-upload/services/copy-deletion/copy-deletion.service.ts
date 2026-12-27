@@ -4,9 +4,9 @@ import {
   type ConversationUploadRepositoryPort,
 } from "@repo/core/modules/conversation-upload/database/conversation-upload/conversation-upload.repository.port";
 import type { ConversationUploadOwner } from "@repo/core/modules/conversation-upload/domain/conversation-upload/conversation-upload.types";
-import { SERVER_WIDE } from "@repo/core/modules/conversation-upload/domain/conversation-upload/server-wide.catalog";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { isServerWide } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
@@ -54,7 +54,7 @@ export class CopyDeletionService {
       }
       return "go-on";
     } catch (error) {
-      if (SERVER_WIDE.some((exception) => error instanceof exception)) {
+      if (isServerWide(error)) {
         this.logger.info(
           "a deletion of conversation copies waits for the server",
           {

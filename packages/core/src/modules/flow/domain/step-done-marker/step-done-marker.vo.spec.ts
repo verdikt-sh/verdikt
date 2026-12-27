@@ -227,4 +227,20 @@ describe("StepDoneMarkerVO", () => {
     expect(signalled("")).toBe(false);
     expect(signalled("<verdikt-step-done>")).toBe(false);
   });
+
+  it.each([
+    ["Research written.\n\n<verdikt-step-done/>", "Research written."],
+    ["Done.\r\n  <verdikt-step-done/>  \r\n", "Done."],
+    ["<verdikt-step-done/>", ""],
+  ])("is taken out of a reply it ends: %j", (message, text) => {
+    expect(new StepDoneMarkerVO({ message }).withoutMarker()).toBe(text);
+  });
+
+  it.each([
+    "I end with <verdikt-step-done/>",
+    "Example:\n```text\n<verdikt-step-done/>",
+    "<verdikt-step-done/>\nThen I will go on.",
+  ])("stays in a reply that quotes it: %j", (message) => {
+    expect(new StepDoneMarkerVO({ message }).withoutMarker()).toBe(message);
+  });
 });

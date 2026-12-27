@@ -15,7 +15,6 @@ import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
-import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
 import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -28,6 +27,7 @@ import {
 } from "~/features/task-view/components/flow-run-line";
 import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
 import { MemberOwner } from "~/features/task-view/components/member-owner";
+import { MissingTask } from "~/features/task-view/components/missing-task";
 import {
   PickedUpActivity,
   PickedUpDocuments,
@@ -50,6 +50,7 @@ import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { useShortcut } from "~/hooks/use-shortcut";
+import { useTaskAutomation } from "~/hooks/use-task-automation";
 import { useTaskMoves } from "~/hooks/use-task-moves";
 import { useTaskRunning } from "~/hooks/use-task-running";
 import { useTurnTaskWithNotice } from "~/hooks/use-turn-task";
@@ -122,6 +123,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   useShortcut("next-flow-step", () => {
     flowEntries.run("next-step");
   });
+  const startedBy = useTaskAutomation(taskId);
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
@@ -156,7 +158,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     );
   }
   if (task === null) {
-    return <NotFound />;
+    return <MissingTask taskId={taskId} />;
   }
   const onTurn = (state: TaskState) => {
     turnTask({ taskId: task.id, state });
@@ -164,7 +166,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   return (
     <>
       <HeaderPortal slot="title">
-        <TaskBreadcrumb repoName={task.repoName} title={task.title} />
+        <TaskBreadcrumb
+          repoName={task.repoName}
+          title={task.title}
+          startedBy={startedBy}
+        />
       </HeaderPortal>
       <HeaderPortal slot="actions">
         <TaskOpenIn taskId={taskId} />
@@ -204,7 +210,11 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             renaming={renaming}
             onRenamingChange={setRenaming}
           />
-          <TaskMeta repoName={task.repoName} branch={task.branch}>
+          <TaskMeta
+            repoName={task.repoName}
+            branch={task.branch}
+            startedBy={startedBy}
+          >
             <ReadyState
               task={task}
               presence={presence}

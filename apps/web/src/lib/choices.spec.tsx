@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   effortChoicesOf,
-  effortUsedOf,
   startChoiceOf,
   modelChoicesOf,
   modelOf,
@@ -199,24 +198,6 @@ describe("withEffort", () => {
 
     expect(withEffort(kept, null)).toBe(kept);
     expect(withEffort(undefined, "max")).toBeUndefined();
-  });
-});
-
-describe("effortUsedOf", () => {
-  it.each([
-    { effort: "high", used: "high" },
-    { effort: "max", used: "high" },
-    { effort: "low", used: "medium" },
-  ] as const)(
-    "uses $used for a kept $effort on a model with Medium and High",
-    ({ effort, used }) => {
-      expect(effortUsedOf(effort, SONNET)).toBe(used);
-    },
-  );
-
-  it("keeps the preference for a model with no levels, or no row", () => {
-    expect(effortUsedOf("max", HAIKU)).toBe("max");
-    expect(effortUsedOf("xhigh", null)).toBe("xhigh");
   });
 });
 

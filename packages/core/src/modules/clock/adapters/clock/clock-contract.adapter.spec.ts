@@ -1,7 +1,7 @@
 import type { ClockPort } from "@repo/core/modules/clock/adapters/clock/clock.port";
 import { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
 import { SystemClockAdapter } from "@repo/core/modules/clock/adapters/clock/system-clock.adapter";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe.each([
   {
@@ -29,6 +29,12 @@ describe.each([
     expect(clock.now().getTime()).not.toBe(0);
   });
 
+  it("answers the time zone of the computer", () => {
+    expect(create().timeZone()).toBe(
+      new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
   it("fires a timer whose instant has passed, once", async () => {
     const clock = create();
     const fire = vi.fn();
@@ -52,7 +58,27 @@ describe.each([
   });
 });
 
+describe("SystemClockAdapter", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("keeps the time zone the process was given", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+
+    expect(new SystemClockAdapter().timeZone()).toBe("Asia/Tokyo");
+    expect(process.env.TZ).toBe("Asia/Tokyo");
+  });
+});
+
 describe("FakeClockAdapter", () => {
+  it("answers the time zone it was moved to", () => {
+    const clock = new FakeClockAdapter();
+    clock.moveTo("Asia/Tokyo");
+
+    expect(clock.timeZone()).toBe("Asia/Tokyo");
+  });
+
   it("stands still until it is set or advanced", () => {
     const clock = new FakeClockAdapter(new Date("2026-03-01T08:00:00Z"));
 

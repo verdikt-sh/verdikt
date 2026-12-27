@@ -41,6 +41,7 @@ import {
 } from "./session-screen.js";
 import { comeBackToTheApp, typeHook } from "./session-status-screen.js";
 import { resize, shots } from "./shots.js";
+import { taskRows } from "./sidebar-screen.js";
 import { expectTerminalText } from "./terminal-screen.js";
 
 const FLOWS = {
@@ -191,12 +192,6 @@ function lanesOf({ root }: Place): string[] {
     .map((line) => line.split(" ")[0] ?? "");
 }
 
-function taskRow(page: Page): Locator {
-  return page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 });
-}
-
 function stepRow(page: Page, name: RegExp): Locator {
   return page
     .getByRole("tree", { name: "Tasks" })
@@ -250,7 +245,7 @@ async function started(
 }
 
 async function archiveAsked(page: Page): Promise<Locator> {
-  await taskRow(page).click({ button: "right" });
+  await taskRows(page).click({ button: "right" });
   await page
     .getByRole("menu")
     .getByRole("menuitem", { name: "Archive" })
@@ -261,7 +256,7 @@ async function archiveAsked(page: Page): Promise<Locator> {
 async function archived(page: Page): Promise<void> {
   const dialog = await archiveAsked(page);
   await dialog.getByRole("button", { name: /^Archive/u }).click();
-  await expect(taskRow(page)).toHaveCount(0);
+  await expect(taskRows(page)).toHaveCount(0);
 }
 
 async function undone(page: Page): Promise<void> {
@@ -337,7 +332,7 @@ async function closedInBetween<T>(
     async (app) => {
       const page = await reopenApp(app);
       await resize(app, 1280);
-      await expect(taskRow(page)).toHaveCount(0);
+      await expect(taskRows(page)).toHaveCount(0);
       await after(made, page, app);
     },
     { home, env },
@@ -379,7 +374,7 @@ test("a choice between variants comes back with its variants and what they wrote
       );
       await shots(app, page, "02-archive-dialog");
       await dialog.getByRole("button", { name: /^Archive/u }).click();
-      await expect(taskRow(page)).toHaveCount(0);
+      await expect(taskRows(page)).toHaveCount(0);
 
       await undone(page);
       await openStep(page, /^pick/u);

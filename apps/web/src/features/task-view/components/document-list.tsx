@@ -61,7 +61,11 @@ const LAYOUTS = [
   { view: "list", label: "List", Icon: List },
 ] as const;
 
-function rowKey(row: DocumentLayoutRow): string {
+function pathOf({ front }: VersionedDocument): string {
+  return front.path;
+}
+
+function rowKey(row: DocumentLayoutRow<VersionedDocument>): string {
   return row.key;
 }
 
@@ -135,7 +139,7 @@ export function DocumentList({
     0,
   );
 
-  const renderRow = (row: DocumentLayoutRow) =>
+  const renderRow = (row: DocumentLayoutRow<VersionedDocument>) =>
     view === "list" ? (
       row.documents.map(({ document, position }) => (
         <DocumentRow
@@ -177,7 +181,7 @@ export function DocumentList({
   const list =
     documents === null || documents.length === 0 ? null : (
       <VirtualList
-        rows={toDocumentRows(documents, { view, columns })}
+        rows={toDocumentRows(documents, { view, columns, pathOf })}
         rowKey={rowKey}
         rowHeight={() => (view === "list" ? LIST_ROW_HEIGHT : GRID_ROW_HEIGHT)}
         keepMounted={[]}

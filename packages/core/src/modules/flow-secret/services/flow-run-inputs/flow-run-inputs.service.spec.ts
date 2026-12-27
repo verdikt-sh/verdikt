@@ -2,6 +2,7 @@ import type { TestingModule } from "@nestjs/testing";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import type { SecretFilePort } from "@repo/core/modules/flow-secret/adapters/secret-file/secret-file.port";
 import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   FLOW_RUN_INPUTS,
   FlowRunInputsService,
@@ -133,5 +134,71 @@ describe("FlowRunInputsService", () => {
     expect(write).not.toHaveBeenCalled();
     await expect(inputs.valuesOf(RUN)).resolves.toEqual(KEPT);
     await expect(inputs.place()).resolves.toBe("unreadable");
+  });
+
+  it("keeps the inputs of a holder beside those of the runs, until it is asked to forget them", async () => {
+    const store = keyring();
+    const first = (await boot(store)).get(FlowSecretService);
+    await first.keepRunInputs(RUN, KEPT);
+
+    await expect(first.keepInputs(RUN, { token: "second" })).resolves.toBe(
+      true,
+    );
+
+    const next = (await boot(store)).get(FlowSecretService);
+    await expect(next.keptInputs(RUN)).resolves.toEqual({
+      state: "kept",
+      values: { token: "second" },
+    });
+    await next.forgetKeptInputs(RUN);
+    await expect(next.keptInputs(RUN)).resolves.toEqual({
+      state: "kept",
+      values: {},
+    });
+    await expect(next.runInputsOf(RUN)).resolves.toEqual(KEPT);
+  });
+
+  it("says a value the keychain refused is not kept, and writes it at the next try", async () => {
+    const store = keyring();
+    const inputs = (await boot(store)).get(FlowRunInputsService);
+    vi.spyOn(store, "write").mockRejectedValueOnce(new Error("locked"));
+
+    await expect(inputs.keep(RUN, KEPT)).resolves.toBe(false);
+    await expect(inputs.valuesOf(RUN)).resolves.toEqual(KEPT);
+    await expect(inputs.keep(RUN, KEPT)).resolves.toBe(true);
+
+    const next = (await boot(store)).get(FlowRunInputsService);
+    await expect(next.valuesOf(RUN)).resolves.toEqual(KEPT);
+  });
+
+  it("gives back the inputs of a holder that new ones could not replace", async () => {
+    const store = keyring();
+    const secrets = (await boot(store)).get(FlowSecretService);
+    await secrets.keepInputs(RUN, { token: "first" });
+    vi.spyOn(store, "write").mockRejectedValueOnce(new Error("locked"));
+
+    await expect(secrets.keepInputs(RUN, { token: "second" })).resolves.toBe(
+      false,
+    );
+    await expect(secrets.keptInputs(RUN)).resolves.toEqual({
+      state: "kept",
+      values: { token: "first" },
+    });
+  });
+
+  it("tells inputs it cannot read from inputs that are not there, and keeps none it could lose", async () => {
+    const store = keyring();
+    vi.spyOn(store, "read").mockResolvedValue({ state: "unreadable" });
+    const secrets = (await boot(store)).get(FlowSecretService);
+
+    await expect(secrets.keptInputs(RUN)).resolves.toEqual({
+      state: "unreadable",
+    });
+    await expect(secrets.keepInputs(RUN, { token: TOKEN })).resolves.toBe(
+      false,
+    );
+    await expect(secrets.keptInputs(RUN)).resolves.toEqual({
+      state: "unreadable",
+    });
   });
 });

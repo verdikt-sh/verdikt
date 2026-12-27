@@ -71,6 +71,7 @@ import {
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
+import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
@@ -89,6 +90,7 @@ import { SessionLaunchService } from "@repo/core/modules/session/services/sessio
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
+import { SessionRecordService } from "@repo/core/modules/session/services/session-record/session-record.service";
 import {
   DEFAULT_REPLY_FINISH_TIMINGS,
   REPLY_FINISH_TIMINGS,
@@ -206,6 +208,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionWriteService,
     SessionEventLogService,
     SessionStatusService,
+    SessionConversationBringBackService,
     SessionConversationService,
     ConversationQueueService,
     SessionTitleService,
@@ -220,6 +223,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionWorkflowRunService,
     SessionCommandChannelService,
     SessionScreenService,
+    SessionRecordService,
     SessionProgramService,
     SessionService,
     CreateSessionCommandHandler,

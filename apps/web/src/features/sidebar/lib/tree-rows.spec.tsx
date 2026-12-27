@@ -17,9 +17,11 @@ import {
 import {
   isArrowKey,
   moveSelection,
+  toggleTask,
+} from "~/features/sidebar/lib/tree-moves";
+import {
   rowHeight,
   targetOf,
-  toggleTask,
   toTreeRows,
   type TreeRow,
 } from "~/features/sidebar/lib/tree-rows";
@@ -175,7 +177,9 @@ describe("toTreeRows", () => {
   it("counts tasks within their section and sessions within their task", () => {
     const rows = toTreeRows(TASKS, { expanded: new Set(["task:p"]) });
     const places = rows.flatMap((row) =>
-      row.kind === "label" ? [] : [[row.key, row.setSize, row.posInSet]],
+      row.kind === "label" || row.kind === "group"
+        ? []
+        : [[row.key, row.setSize, row.posInSet]],
     );
 
     expect(places).toEqual([
@@ -1142,9 +1146,12 @@ describe("moveSelection", () => {
     });
   });
 
-  it("moves down and up over the labels, without expanding, and stops at the ends", () => {
+  it("moves down and up over the labels, through the groups, without expanding, and stops at the ends", () => {
     expect(
       moveSelection(rows, { selected: "task:q", key: "ArrowDown" }),
+    ).toEqual({ selected: "label:tasks", expand: null, collapse: null });
+    expect(
+      moveSelection(rows, { selected: "label:tasks", key: "ArrowDown" }),
     ).toEqual({ selected: "task:a", expand: null, collapse: null });
     expect(
       moveSelection(rows, { selected: "task:a", key: "ArrowDown" }),

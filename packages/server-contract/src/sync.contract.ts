@@ -18,6 +18,7 @@ export const SYNC_MUTATION_NAMES = {
   COMMENT_SAVE: "comment.save",
   DOCUMENT_SAVE: "document.save",
   TASK_ACTIVITY_SAVE: "taskActivity.save",
+  AUTOMATION_SAVE: "automation.save",
 } as const;
 
 export type SyncMutationName =
@@ -41,12 +42,16 @@ const instantSchema = z.iso.datetime();
 
 const visibilitySchema = z.enum(["private", "organization"]).catch("private");
 
-const syncedRowSchema = {
+const ownerRowSchema = {
   id: syncedIdSchema,
-  visibility: visibilitySchema,
   createdAt: instantSchema,
   updatedAt: instantSchema,
   deletedAt: instantSchema.nullable(),
+};
+
+const syncedRowSchema = {
+  ...ownerRowSchema,
+  visibility: visibilitySchema,
 };
 
 export const taskSaveArgsSchema = z.object({
@@ -134,6 +139,35 @@ export const taskActivitySaveArgsSchema = z.object({
   failed: activityCountSchema,
 });
 
+export const SYNC_FLOW_LEVEL_MAX = 32;
+
+export const SYNC_TAKE_OVERS_MAX = 1_000_000;
+
+export const SYNC_LAUNCH_TEXT_MAX = 100_000;
+
+export const SYNC_AUTOMATION_INPUT_MAX = 100_000;
+
+const automationInputNameSchema = z.string().min(1).max(SYNC_NAME_MAX);
+
+export const automationSaveArgsSchema = z.object({
+  ...ownerRowSchema,
+  name: z.string().min(1).max(SYNC_NAME_MAX),
+  flowLevel: z.string().min(1).max(SYNC_FLOW_LEVEL_MAX),
+  flowName: z.string().min(1).max(SYNC_NAME_MAX),
+  repoName: z.string().min(1).max(SYNC_NAME_MAX),
+  repoRemote: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
+  launchText: z.string().max(SYNC_LAUNCH_TEXT_MAX).nullable(),
+  inputs: z.record(
+    automationInputNameSchema,
+    z.string().max(SYNC_AUTOMATION_INPUT_MAX),
+  ),
+  secretInputs: z.array(automationInputNameSchema),
+  cron: z.string().min(1).max(SYNC_NAME_MAX),
+  enabled: z.boolean(),
+  deviceId: z.string().min(1).max(SYNC_NAME_MAX),
+  takeOvers: z.number().int().min(0).max(SYNC_TAKE_OVERS_MAX),
+});
+
 export const syncMutationArgs = {
   [SYNC_MUTATION_NAMES.TASK_SAVE]: taskSaveArgsSchema,
   [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE]: commentThreadSaveArgsSchema,
@@ -141,6 +175,7 @@ export const syncMutationArgs = {
   [SYNC_MUTATION_NAMES.COMMENT_SAVE]: commentSaveArgsSchema,
   [SYNC_MUTATION_NAMES.DOCUMENT_SAVE]: documentSaveArgsSchema,
   [SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE]: taskActivitySaveArgsSchema,
+  [SYNC_MUTATION_NAMES.AUTOMATION_SAVE]: automationSaveArgsSchema,
 } as const;
 
 export const pushedMutationSchema = z.object({
@@ -176,6 +211,7 @@ export const SYNCED_TABLE_NAMES = [
   "comment",
   "document",
   "task_activity",
+  "automation_copy",
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLE_NAMES)[number];
@@ -233,6 +269,8 @@ export type CommentSaveArgs = z.infer<typeof commentSaveArgsSchema>;
 export type DocumentSaveArgs = z.infer<typeof documentSaveArgsSchema>;
 
 export type TaskActivitySaveArgs = z.infer<typeof taskActivitySaveArgsSchema>;
+
+export type AutomationSaveArgs = z.infer<typeof automationSaveArgsSchema>;
 
 export type PushedMutation = z.infer<typeof pushedMutationSchema>;
 

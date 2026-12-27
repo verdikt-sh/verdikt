@@ -116,9 +116,16 @@ export function useLaunchScript(at: FindLaunchScriptInput | null): {
 export function useFlowGroups(): {
   groups: FlowGroup[] | null;
   failed: boolean;
+  reread: () => void;
 } {
   const query = useQuery(flowGroupsQuery());
-  return { groups: query.data?.groups ?? null, failed: query.isError };
+  return {
+    groups: query.data?.groups ?? null,
+    failed: query.isError,
+    reread: () => {
+      void query.refetch();
+    },
+  };
 }
 
 export function useFlow(
@@ -251,6 +258,14 @@ export function useRunAgainView(
     placeholderData: keepPreviousData,
   });
   return { view: query.data ?? null, failed: query.isError };
+}
+
+export function useRunsOfTask(taskId: string): {
+  runs: readonly TaskRun[] | null;
+  failed: boolean;
+} {
+  const query = useQuery(taskRunsQuery([taskId]));
+  return { runs: query.data?.runs ?? null, failed: query.isError };
 }
 
 export function useTaskRunsRead(

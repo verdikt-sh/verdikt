@@ -13,6 +13,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent-account": "./src/agent-account.contract.ts",
+    "./archive": "./src/archive.contract.ts",
+    "./automation": "./src/automation.contract.ts",
+    "./automation-title": "./src/automation-title.ts",
     "./checkpoint": "./src/checkpoint.contract.ts",
     "./electron-bridge": "./src/electron-bridge.ts",
     "./electron-client": "./src/electron-client.ts",
@@ -24,6 +27,7 @@
     "./repo": "./src/repo.contract.ts",
     "./server": "./src/server.contract.ts",
     "./session": "./src/session.contract.ts",
+    "./start-choice": "./src/start-choice.ts",
     "./storage-alert-words": "./src/storage-alert-words.ts",
     "./terminal-channel": "./src/terminal-channel.ts",
     "./task": "./src/task.contract.ts",

@@ -1,3 +1,4 @@
+import { EFFORTS } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
 
 import { useClaudeCode } from "~/api/claude-code.queries";
@@ -18,7 +19,7 @@ import {
 import { SettingChoice } from "~/features/settings/components/setting-line";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
-import { EFFORT_LABELS, EFFORTS } from "~/lib/effort";
+import { EFFORT_LABELS } from "~/lib/effort";
 import {
   agentInstructionQuery,
   sessionAdditionsQuery,

@@ -7,6 +7,22 @@ import {
   type ArchiveRunTable,
 } from "@repo/db/sqlite/tables/archive-run.table";
 import {
+  AUTOMATION_OCCURRENCE_COLUMNS,
+  type AutomationOccurrenceTable,
+} from "@repo/db/sqlite/tables/automation-occurrence.table";
+import {
+  AUTOMATION_OUTBOX_TARGET_COLUMNS,
+  type AutomationOutboxTargetTable,
+} from "@repo/db/sqlite/tables/automation-outbox-target.table";
+import {
+  AUTOMATION_OUTBOX_COLUMNS,
+  type AutomationOutboxTable,
+} from "@repo/db/sqlite/tables/automation-outbox.table";
+import {
+  AUTOMATION_COLUMNS,
+  type AutomationTable,
+} from "@repo/db/sqlite/tables/automation.table";
+import {
   CODE_SWITCH_COLUMNS,
   type CodeSwitchTable,
 } from "@repo/db/sqlite/tables/code-switch.table";
@@ -257,6 +273,10 @@ export interface HostTables {
   agent_account: AgentAccountTable;
   space_account: SpaceAccountTable;
   session_account_choice: SessionAccountChoiceTable;
+  automation: AutomationTable;
+  automation_occurrence: AutomationOccurrenceTable;
+  automation_outbox: AutomationOutboxTable;
+  automation_outbox_target: AutomationOutboxTargetTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -320,6 +340,10 @@ export const SQLITE_COLUMNS = {
   agent_account: AGENT_ACCOUNT_COLUMNS,
   space_account: SPACE_ACCOUNT_COLUMNS,
   session_account_choice: SESSION_ACCOUNT_COLUMNS,
+  automation: AUTOMATION_COLUMNS,
+  automation_occurrence: AUTOMATION_OCCURRENCE_COLUMNS,
+  automation_outbox: AUTOMATION_OUTBOX_COLUMNS,
+  automation_outbox_target: AUTOMATION_OUTBOX_TARGET_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,
