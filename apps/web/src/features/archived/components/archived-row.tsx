@@ -1,53 +1,55 @@
-import { FolderGit2, RotateCcw } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
-import { Button } from "~/components/ui/button";
+import { RestoreButton, type RestoredKind } from "~/components/restore-button";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
-import { UploadingSpinner } from "~/components/uploading-spinner";
+  Marked,
+  RepoCell,
+  RowGrid,
+} from "~/features/archived/components/archived-row-cells";
 import {
   type ArchivedRow as ListRow,
   flowToName,
 } from "~/features/archived/lib/archived-rows";
 import { useNow } from "~/hooks/use-now";
 import { formatAge } from "~/lib/age";
-import { cn } from "~/lib/cn";
-import type { Span } from "~/lib/match";
+import {
+  archivedFlowConversationLink,
+  archivedSessionLink,
+  archivedTaskLink,
+} from "~/lib/archived-link";
+import { messageText } from "~/lib/message-text";
 import { formatCount } from "~/lib/number-format";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
-type ItemRow = Exclude<ListRow, { kind: "label" }>;
+type ItemRow = Extract<ListRow, { kind: "task" | "conversation" | "session" }>;
 
 export type RowRestore = {
   blockReason: string | null;
   underWay: readonly string[];
   onRestore: (row: ItemRow) => void;
+  onRestoreRun: (task: { id: string; title: string }) => void;
 };
 
-const RESTORE_HINTS = {
-  task: "Recreate the worktree, run launch and resume",
-  checkout: "Go back to your checkout and resume",
-  conversation: "Put it back in the menu and open it",
-  session: "Put it back under its task and open it",
-} as const;
-
 const PLURAL = new Intl.PluralRules("en");
-
-const GRID =
-  "grid h-full grid-cols-[minmax(0,1fr)_auto_84px] items-center gap-3 border-b px-4 hover:bg-accent/50 @sm:grid-cols-[minmax(0,1fr)_80px_auto_84px] @2xl:grid-cols-[minmax(0,1fr)_96px_168px_84px_84px]";
-
-const MARKS =
-  "[&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-foreground";
 
 function counted(count: number, noun: string): string {
   const word = PLURAL.select(count) === "one" ? noun : `${noun}s`;
   return `${formatCount(count)} ${word}`;
 }
 
-function contentsOf(row: ItemRow): string {
+function contentsOf(
+  row: ItemRow,
+  here: ReadonlySet<string> | null,
+): string | null {
   if (row.kind !== "task") {
-    return "Conversation kept";
+    return here === null
+      ? null
+      : messageText(
+          here.has(idOf(row))
+            ? "ARCHIVED.CONVERSATION_KEPT"
+            : "ARCHIVED.CONVERSATION_ELSEWHERE",
+          { device: THIS_DEVICE.device },
+        );
   }
   const sessions = counted(row.task.sessionCount, "session");
   return row.task.documentCount === null
@@ -61,20 +63,6 @@ function whereOf(row: ItemRow): { place: string; archivedAt: string } {
   }
   const { repoName, archivedAt } = row.kind === "task" ? row.task : row.session;
   return { place: repoName, archivedAt };
-}
-
-function Marked({ text, marks }: { text: string; marks: readonly Span[] }) {
-  const parts: React.ReactNode[] = [];
-  let from = 0;
-  for (const [start, end] of marks) {
-    if (start > from) {
-      parts.push(text.slice(from, start));
-    }
-    parts.push(<mark key={start}>{text.slice(start, end)}</mark>);
-    from = end;
-  }
-  parts.push(text.slice(from));
-  return parts;
 }
 
 function NameCell({ row }: { row: ItemRow }) {
@@ -118,10 +106,8 @@ function NameCell({ row }: { row: ItemRow }) {
   );
 }
 
-function hintOf(row: ItemRow): string {
-  return row.kind === "task" && row.task.onCheckout
-    ? RESTORE_HINTS.checkout
-    : RESTORE_HINTS[row.kind];
+function kindOf(row: ItemRow): RestoredKind {
+  return row.kind === "task" && row.task.onCheckout ? "checkout" : row.kind;
 }
 
 function idOf(row: ItemRow): string {
@@ -135,43 +121,24 @@ function idOf(row: ItemRow): string {
   }
 }
 
-function RestoreButton({
-  row,
-  restore,
-}: {
-  row: ItemRow;
-  restore: RowRestore;
-}) {
-  const blocked = restore.blockReason !== null;
-  const underWay = restore.underWay.includes(idOf(row));
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          size="xs"
-          variant="outline"
-          aria-disabled={blocked || underWay || undefined}
-          aria-busy={underWay || undefined}
-          onClick={() => {
-            if (!blocked && !underWay) {
-              restore.onRestore(row);
-            }
-          }}
-        >
-          {underWay ? <UploadingSpinner /> : <RotateCcw aria-hidden="true" />}
-          Restore
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{restore.blockReason ?? hintOf(row)}</TooltipContent>
-    </Tooltip>
-  );
+function linkOf(row: ItemRow) {
+  switch (row.kind) {
+    case "task":
+      return archivedTaskLink(row.task.id);
+    case "conversation":
+      return archivedFlowConversationLink(row.conversation.id);
+    case "session":
+      return archivedSessionLink(row.session.id);
+  }
 }
 
 export function ArchivedRow({
   row,
+  here,
   restore,
 }: {
   row: ItemRow;
+  here: ReadonlySet<string> | null;
   restore: RowRestore;
 }) {
   const now = useNow();
@@ -179,14 +146,16 @@ export function ArchivedRow({
 
   return (
     <div role="listitem" className="@container h-full">
-      <div className={cn(GRID, MARKS, "text-item")}>
-        <NameCell row={row} />
-        <span className="hidden min-w-0 items-center gap-1.5 text-note-muted @sm:flex">
-          <FolderGit2 aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{place}</span>
-        </span>
+      <RowGrid>
+        <Link
+          {...linkOf(row)}
+          className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+        >
+          <NameCell row={row} />
+        </Link>
+        <RepoCell name={place} />
         <span className="hidden truncate text-note-muted @2xl:block">
-          {contentsOf(row)}
+          {contentsOf(row, here)}
         </span>
         <span
           title="Archived"
@@ -194,10 +163,17 @@ export function ArchivedRow({
         >
           {formatAge(new Date(archivedAt), now)}
         </span>
-        <span className="flex justify-end">
-          <RestoreButton row={row} restore={restore} />
+        <span className="relative flex justify-end">
+          <RestoreButton
+            kind={kindOf(row)}
+            blockReason={restore.blockReason}
+            underWay={restore.underWay.includes(idOf(row))}
+            onRestore={() => {
+              restore.onRestore(row);
+            }}
+          />
         </span>
-      </div>
+      </RowGrid>
     </div>
   );
 }

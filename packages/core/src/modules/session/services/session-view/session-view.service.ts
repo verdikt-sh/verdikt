@@ -4,12 +4,14 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
-import type {
-  SessionState,
-  SessionStatus,
+import {
+  isBusy,
+  type SessionState,
+  type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
+import type { SessionPlace } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export interface ArchivedSessionView {
   id: string;
@@ -47,6 +49,20 @@ export class SessionViewService {
       byTask.set(session.taskId, views);
     }
     return byTask;
+  }
+
+  public async busyAmong(
+    places: readonly SessionPlace[],
+  ): Promise<Set<string>> {
+    const held = await this.forTasks([
+      ...new Set(places.map(({ taskId }) => taskId)),
+    ]);
+    return new Set(
+      [...held.values()]
+        .flat()
+        .filter(({ status }) => isBusy(status))
+        .map(({ id }) => id),
+    );
   }
 
   public async countsFor(

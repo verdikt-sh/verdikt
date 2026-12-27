@@ -1,5 +1,8 @@
-import type { StartCheck as StartCheckDto } from "@repo/core/modules/flow/flow.service";
-import type { StartCheck } from "@repo/sdk";
+import type {
+  StartCheck as StartCheckDto,
+  StartQuestion as StartQuestionDto,
+} from "@repo/core/modules/flow/flow.service";
+import type { StartCheck, StartQuestion } from "@repo/sdk";
 
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
@@ -16,27 +19,31 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
       url,
       signedIn,
     })),
-    questions: check.questions.map((question) => ({
-      role: question.role,
-      level: question.level,
-      root: question.root,
-      script: question.script,
-      reason: question.reason,
-      fingerprint: question.fingerprint,
-      content: question.content,
-      diff:
-        question.diff === null
-          ? null
-          : {
-              added: question.diff.added,
-              removed: question.diff.removed,
-              lines: question.diff.lines.map((line) => ({
-                change: line.change,
-                before: line.before,
-                after: line.after,
-                text: line.text,
-              })),
-            },
-    })),
+    questions: check.questions.map(toStartQuestion),
+  };
+}
+
+export function toStartQuestion(question: StartQuestionDto): StartQuestion {
+  return {
+    role: question.role,
+    level: question.level,
+    root: question.root,
+    script: question.script,
+    reason: question.reason,
+    fingerprint: question.fingerprint,
+    content: question.content,
+    diff:
+      question.diff === null
+        ? null
+        : {
+            added: question.diff.added,
+            removed: question.diff.removed,
+            lines: question.diff.lines.map((line) => ({
+              change: line.change,
+              before: line.before,
+              after: line.after,
+              text: line.text,
+            })),
+          },
   };
 }

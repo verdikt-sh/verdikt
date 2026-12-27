@@ -6,6 +6,7 @@ import type {
   SyncUploadScope,
   SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import {
@@ -54,6 +55,7 @@ export class SyncOutboxesService {
     private readonly documents: ShareableDocumentService,
     private readonly carrier: SyncDocumentCarryService,
     activities: TaskActivityService,
+    automations: AutomationService,
     private readonly withdrawals: SyncWithdrawalOutboxService,
   ) {
     const outboxes = [
@@ -61,6 +63,7 @@ export class SyncOutboxesService {
       ...comments.syncOutboxes(),
       ...documents.syncOutboxes(),
       ...activities.syncOutboxes(),
+      ...automations.syncOutboxes(),
     ];
     this.outboxes = outboxes.map((outbox, index) =>
       outboxes.findIndex(({ name }) => name === outbox.name) === index

@@ -8,6 +8,7 @@ import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
@@ -71,6 +72,7 @@ describe("the archives over the host router", () => {
       tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
+      automations: app.get(AutomationService),
     });
     channel.port1.start();
     client = createORPCClient(new RPCLink({ port: channel.port1 }));
@@ -137,5 +139,40 @@ describe("the archives over the host router", () => {
     });
     const { tasks } = await client.task.list();
     expect(tasks.map((task) => task.id)).toEqual([TASK]);
+  });
+
+  it("answers one archived task to read, its documents and the conversation of its session", async () => {
+    await start({});
+    await createTask(TASK, "Fix the login");
+    await expect(client.archive.task({ taskId: TASK })).resolves.toBeNull();
+
+    await archiveTask(app, { taskId: TASK, at: ARCHIVED_AT });
+
+    const view = await client.archive.task({ taskId: TASK });
+    expect(view).toMatchObject({
+      id: TASK,
+      title: "Fix the login",
+      repoName: "platform",
+      orgId: null,
+      archivedAt: "2026-11-14T10:00:00.000Z",
+      flowConversation: null,
+    });
+    const [session] = view?.sessions ?? [];
+    expect(session).toMatchObject({ agent: "claude", hasConversation: false });
+    await expect(
+      client.archive.conversation({ sessionId: session?.id ?? "" }),
+    ).resolves.toBeNull();
+    const { documents } = await client.archive.documents({ taskId: TASK });
+    const [prompt] = documents;
+    expect(prompt).toMatchObject({ kind: "markdown", initialPrompt: true });
+    await expect(
+      client.archive.readDocument({ taskId: TASK, path: prompt?.path ?? "" }),
+    ).resolves.toMatchObject({
+      kind: "read",
+      file: { kind: "markdown", content: "Fix the login" },
+    });
+    await expect(
+      client.archive.readDocument({ taskId: TASK, path: "nowhere.md" }),
+    ).resolves.toEqual({ kind: "missing", file: null });
   });
 });

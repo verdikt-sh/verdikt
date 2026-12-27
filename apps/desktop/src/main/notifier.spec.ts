@@ -543,6 +543,36 @@ describe("Notifier", () => {
     });
   });
 
+  it("clears what an automation shows, its held runs included, and shows a held run again once it was cleared", () => {
+    const { notifier, shown } = setup();
+    const automationId = TASK_ID;
+    const held = notification({
+      id: "held",
+      kind: "needs-you",
+      target: { kind: "held-run", automationId, occurrenceId: SESSION_ID },
+    });
+    notifier.notify(
+      notification({
+        id: "paused",
+        target: { kind: "automation", automationId },
+      }),
+    );
+    notifier.notify(held);
+    notifier.notify(
+      notification({
+        id: "other",
+        target: { kind: "automation", automationId: OTHER_SESSION_ID },
+      }),
+    );
+
+    notifier.clear({ kind: "notification", id: "held" });
+    notifier.notify(held);
+    expect(closed(shown)).toEqual([0, 1, 0, 0]);
+
+    notifier.clear({ kind: "automation", automationId });
+    expect(closed(shown)).toEqual([1, 1, 0, 1]);
+  });
+
   it("learns that macOS allows notifications once one shows", () => {
     const { notifier, shown, permissions } = setup();
 

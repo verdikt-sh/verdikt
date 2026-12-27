@@ -326,6 +326,7 @@ test("⌘K goes to the Archived page, and finds an archived session, greyed out,
         /^Settings/u,
         "Flows",
         "Tools",
+        "Automations",
       ]);
       await expect(
         commandMenu(page).getByRole("group", { name: "Archived" }),

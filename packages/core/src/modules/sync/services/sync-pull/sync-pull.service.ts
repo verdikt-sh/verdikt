@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -58,6 +59,7 @@ export class SyncPullService {
     private readonly comments: CommentService,
     private readonly team: TeamService,
     private readonly activities: TaskActivityService,
+    private readonly automations: AutomationService,
     private readonly server: ServerService,
     private readonly clock: ClockService,
     private readonly statuses: SyncStatusService,
@@ -219,6 +221,10 @@ export class SyncPullService {
           ),
         };
       },
+    });
+    await this.automations.receive({
+      orgId: identity.orgId,
+      rows: rowsOf(mine, "automation_copy"),
     });
     this.team.touched([
       ...new Set([

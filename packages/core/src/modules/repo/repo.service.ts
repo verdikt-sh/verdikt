@@ -377,6 +377,25 @@ export class RepoService implements OnApplicationBootstrap {
     return urls.map((url) => this.remotes.of(url) ?? url);
   }
 
+  private originsOf(repos: readonly RepoView[]): Promise<(string | null)[]> {
+    return Promise.all(
+      repos.map((repo) => this.remoteOf(repo).catch(() => null)),
+    );
+  }
+
+  public async idsByRemote(): Promise<Map<string, string>> {
+    const repos = await this.connected();
+    const remotes = await this.originsOf(repos);
+    const ids = new Map<string, string>();
+    for (const [index, { id }] of repos.entries()) {
+      const remote = remotes[index] ?? null;
+      if (remote !== null && !ids.has(remote)) {
+        ids.set(remote, id);
+      }
+    }
+    return ids;
+  }
+
   public async get(id: string): Promise<RepoView> {
     const repo = await this.repos.getById(id);
     if (repo === null) {
@@ -402,9 +421,7 @@ export class RepoService implements OnApplicationBootstrap {
   }: RepoIdentity): Promise<RepoView[]> {
     const repos = await this.connected();
     if (remote !== null) {
-      const remotes = await Promise.all(
-        repos.map((repo) => this.remoteOf(repo).catch(() => null)),
-      );
+      const remotes = await this.originsOf(repos);
       const byRemote = repos.filter(
         (_repo, index) => remotes[index] === remote,
       );

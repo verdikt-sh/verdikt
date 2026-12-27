@@ -7,6 +7,7 @@ import { useArchiveSession } from "~/api/session.mutations";
 import { useArchiveSettled, useArchiveTask } from "~/api/task.mutations";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
+import { knownRunTaskIds } from "~/lib/automation-runs";
 import { taskListQuery } from "~/lib/host-queries";
 import { type Message, messageOf } from "~/lib/messages";
 import {
@@ -57,6 +58,7 @@ export function useArchive(): (target: RowTarget) => void {
     const list = queryClient.getQueryData<TaskList>(taskListQuery().queryKey);
     const next = firstInSidebar(
       (list?.tasks ?? []).filter((task) => task.id !== taskId),
+      knownRunTaskIds(queryClient),
     );
     void (next === undefined
       ? navigate({ to: "/new-task", replace: true })

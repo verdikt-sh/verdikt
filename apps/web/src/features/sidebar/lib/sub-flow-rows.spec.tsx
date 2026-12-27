@@ -18,12 +18,8 @@ import {
   stepRowKey,
   taskRowKey,
 } from "~/features/sidebar/lib/row-keys";
-import {
-  moveSelection,
-  toggleTask,
-  toTreeRows,
-  type TreeRow,
-} from "~/features/sidebar/lib/tree-rows";
+import { moveSelection, toggleTask } from "~/features/sidebar/lib/tree-moves";
+import { toTreeRows, type TreeRow } from "~/features/sidebar/lib/tree-rows";
 
 const expanded = new Set([taskRowKey("f")]);
 const RUN = runRowKey("f", "r");

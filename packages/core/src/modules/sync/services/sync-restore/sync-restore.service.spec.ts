@@ -5,6 +5,10 @@ import type {
   ServerDocument,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
+  type SyncDocumentContents,
+  SyncDocumentService,
+} from "@repo/core/modules/sync/services/sync-document/sync-document.service";
+import {
   type RestoreDocuments,
   type RestoreWorktrees,
   SyncRestoreService,
@@ -140,7 +144,7 @@ const worktrees: RestoreWorktrees = {
   },
 };
 
-const documents: RestoreDocuments = {
+const documents: RestoreDocuments & SyncDocumentContents = {
   restorable: (taskId, listed) =>
     Promise.resolve(
       taskId === TASK_ID
@@ -157,13 +161,14 @@ function restores(): SyncRestoreService {
     warn: (message: string) => bed.warnings.push(message),
     error: (message: string) => bed.warnings.push(message),
   };
-  return new SyncRestoreService(
+  const logging = { child: () => logger };
+  const server = new SyncDocumentService(
     sessionOf(),
     documents,
-    worktrees,
     { ownerOf: () => Promise.resolve(MEMBER) },
-    { child: () => logger },
+    logging,
   );
+  return new SyncRestoreService(server, documents, worktrees, logging);
 }
 
 function givenPaths(): string[] {

@@ -13,6 +13,7 @@ import {
   type StepFailedText,
 } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
 import { NotificationDeliveryService } from "@repo/core/modules/notification/services/notification-delivery/notification-delivery.service";
+import { QuietTaskService } from "@repo/core/modules/notification/services/quiet-task/quiet-task.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 
@@ -38,6 +39,7 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
     private readonly flows: FlowService,
     private readonly texts: NotificationTextDomainService,
     private readonly delivery: NotificationDeliveryService,
+    private readonly quietTasks: QuietTaskService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "notification" });
@@ -53,7 +55,10 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
       await this.delivery.clear({ kind: "failed-steps", runId: props.runId });
     }
     try {
-      if (!(await this.preferences.get(preferenceOf(event)))) {
+      if (
+        !(await this.preferences.get(preferenceOf(event))) ||
+        (await this.endsQuietly(event))
+      ) {
         return;
       }
       const [task, trail, item, sound] = await Promise.all([
@@ -74,6 +79,14 @@ export class StepNotificationService implements IEventHandler<StepEvent> {
         err: error,
       });
     }
+  }
+
+  private async endsQuietly(event: StepEvent): Promise<boolean> {
+    return (
+      event instanceof FlowRunEndedEvent &&
+      event.props.status === "success" &&
+      (await this.quietTasks.isQuiet(event.props))
+    );
   }
 
   private textOf(

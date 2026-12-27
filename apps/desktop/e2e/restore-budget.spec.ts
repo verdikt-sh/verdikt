@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { hardKill } from "@repo/host/test/process-probe";
 
 import { cleanCreatedTasks, createTask } from "./created-task.js";
@@ -8,6 +8,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { installSlowGit, type SlowGit } from "./git-repo.js";
 import { hostCalls, watchHostCalls } from "./host-calls.js";
 import { TIMING_TAG, withApp } from "./launch-app.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const TITLE = "Fix the login";
 const OTHER = "Write the docs";
@@ -26,12 +27,6 @@ test.afterEach(() => {
   }
   cleanCreatedTasks();
 });
-
-function taskRows(page: Page): Locator {
-  return page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 });
-}
 
 async function waitingCallsSince(page: Page, since: number) {
   return (await hostCalls(page))

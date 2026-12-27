@@ -25,6 +25,8 @@ export const SERVER_ERROR_CODES = {
   CONVERSATIONS_TOO_LARGE: "CONVERSATIONS.TOO_LARGE",
   CONVERSATIONS_CONFLICT: "CONVERSATIONS.CONFLICT",
   CONVERSATIONS_STORE_FULL: "CONVERSATIONS.STORE_FULL",
+  CONVERSATIONS_NOT_FOUND: "CONVERSATIONS.NOT_FOUND",
+  CONVERSATIONS_CHUNK_GONE: "CONVERSATIONS.CHUNK_GONE",
   STORAGE_CONFIRMATION_NEEDED: "STORAGE.CONFIRMATION_NEEDED",
   STORAGE_POLICY_CHANGED: "STORAGE.POLICY_CHANGED",
   SKILL_USES_PERSONAL: "SKILL_USES.PERSONAL",
@@ -173,6 +175,17 @@ export const conversationChunkErrors = {
   [SERVER_ERROR_CODES.CONVERSATIONS_STORE_FULL]: {
     status: 507,
     message: "The server keeps no more conversations: its disk is full.",
+  },
+} as const;
+
+export const conversationReadErrors = {
+  [SERVER_ERROR_CODES.CONVERSATIONS_NOT_FOUND]: {
+    status: 404,
+    message: "This conversation copy does not exist or you cannot read it.",
+  },
+  [SERVER_ERROR_CODES.CONVERSATIONS_CHUNK_GONE]: {
+    status: 410,
+    message: "The server no longer keeps this chunk of the conversation.",
   },
 } as const;
 

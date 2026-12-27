@@ -4,10 +4,12 @@ How the organisation's server receives the writes of each device and hands them 
 `StoredContentService` registers the documents and the comments with the server storage, and prunes them by writing **Tombstones** that reach every device as changes; a write on a pruned row is accepted and stays a tombstone, and only a new content brings a document back (ADR-0194). `DocumentBlobsService` then erases each content no live document has.
 `DirectoryChangedEventHandler` moves the **Directory number** and pokes the organisation when a member renames themself (ADR-0134), and `StorageChangedEventHandler` the **Storage number** when a **Storage alert** of the server storage opens, closes or fills further, when the deletion that follows a change of policy ends, and when an hourly measure finds that a size changed.
 
+An automation is private to the member who wrote it: a pull gives its row to that member alone, never to an admin, and an `automation.save` on another member's is refused (ADR-0293).
+
 ## Language
 
 **Mutation**:
-One write of a task, a comment thread, a comment or a document row, as the organisation's server receives it.
+One write of a row a member keeps in sync, such as a task, a comment, a document row or an automation, as the organisation's server receives it.
 _Avoid_: operation, command, write
 
 **Client**:

@@ -13,6 +13,7 @@ import type {
 } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import type { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskRelaunchAskedEvent } from "@repo/core/modules/task/domain/task/task-relaunch-asked.event";
+import { TaskRestoredEvent } from "@repo/core/modules/task/domain/task/task-restored.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import {
   TaskAggregate,
@@ -34,6 +35,7 @@ import type {
   ListTasksResponseDto,
 } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
 import type {
+  ArchivedRunSource,
   TaskListPort,
   TaskMove,
   TaskRename,
@@ -52,6 +54,7 @@ export class StoredTaskListService implements TaskListPort {
   readonly #turns = new KeyedQueue();
   readonly #writes = new KeyedQueue();
   readonly #unfinished = new Set<string>();
+  #runsApart: ArchivedRunSource | null = null;
 
   public constructor(
     private readonly tasks: TaskRepositoryPort,
@@ -149,13 +152,21 @@ export class StoredTaskListService implements TaskListPort {
     return views;
   }
 
+  public listRunsApartWith(source: ArchivedRunSource): void {
+    this.#runsApart = source;
+  }
+
   public async archived(): Promise<ListArchivedResponseDto> {
-    const [archived, live, sessions, conversations] = await Promise.all([
+    const [everyArchived, live, sessions, conversations] = await Promise.all([
       this.tasks.findArchived(),
       this.tasks.findAll(),
       this.sessions.archived(),
       this.flows.conversations(),
     ]);
+    const apart = await this.#runsApart?.runsAmong(
+      everyArchived.map(({ id }) => id),
+    );
+    const archived = everyArchived.filter(({ id }) => apart?.has(id) !== true);
     const archivedIds = archived.map((task) => task.id);
     const [counts, worktrees, flowNames] = await Promise.all([
       this.sessions.countsFor(archivedIds),
@@ -310,6 +321,7 @@ export class StoredTaskListService implements TaskListPort {
             at,
           );
           await this.tasks.save(task);
+          this.events.publish(new TaskRestoredEvent(taskId));
         }
         return task;
       });

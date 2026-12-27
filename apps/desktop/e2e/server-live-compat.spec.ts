@@ -28,7 +28,7 @@ import {
   reopenApp,
   sidebar,
 } from "./server-screen.js";
-import { sidebarTaskRow } from "./sidebar-screen.js";
+import { sidebarTaskRow, taskRows } from "./sidebar-screen.js";
 
 const OWNER = { email: "marie@northwind.dev", password: "owner-password-1" };
 
@@ -84,14 +84,9 @@ async function connectedToTheFront(
 }
 
 function taskOrder(page: Page): Promise<string[]> {
-  return page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem")
-    .evaluateAll((rows) =>
-      rows
-        .filter((row) => row.getAttribute("aria-level") === "1")
-        .map((row) => row.querySelector("a")?.textContent ?? ""),
-    );
+  return taskRows(page).evaluateAll((rows) =>
+    rows.map((row) => row.querySelector("a")?.textContent ?? ""),
+  );
 }
 
 async function expectLocalWorkGoesOn(

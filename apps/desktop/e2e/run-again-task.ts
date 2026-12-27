@@ -12,6 +12,7 @@ import {
 import { worktreeOnceAdded } from "./created-task.js";
 import { git } from "./git-repo.js";
 import { addGitRepository, openNewTask, prompt } from "./new-task-screen.js";
+import { taskRows } from "./sidebar-screen.js";
 
 const TASK_PAGE = /\/tasks\/([\w-]+)$/u;
 
@@ -170,11 +171,7 @@ export async function startedAgain(
 }
 
 export async function openTaskPage(page: Page, taskId: string): Promise<void> {
-  await page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 })
-    .first()
-    .click();
+  await taskRows(page).first().click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}`, "u"));
   if (!TASK_PAGE.test(page.url())) {
     await page.goto(page.url().replace(/(\/tasks\/[\w-]+).*$/u, "$1"));
@@ -182,11 +179,7 @@ export async function openTaskPage(page: Page, taskId: string): Promise<void> {
 }
 
 export async function archiveTask(page: Page): Promise<void> {
-  await page
-    .getByRole("tree", { name: "Tasks" })
-    .getByRole("treeitem", { level: 1 })
-    .first()
-    .click({ button: "right" });
+  await taskRows(page).first().click({ button: "right" });
   await page
     .getByRole("menu")
     .getByRole("menuitem", { name: "Archive" })

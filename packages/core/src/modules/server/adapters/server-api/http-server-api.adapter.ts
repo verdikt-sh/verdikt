@@ -18,6 +18,7 @@ import {
   SIGN_IN_REFUSALS,
   SIGN_OUT_DEVICE_REFUSALS,
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
+import { HttpServerConversationCopiesClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversation-copies.client";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
@@ -56,6 +57,7 @@ import type {
   RevokeAccessLinkRefusal,
   ServerAnswer,
   ServerApiPort,
+  ServerConversationCopiesPort,
   ServerDocument,
   ServerInsightsPort,
   ServerLoadPort,
@@ -99,6 +101,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   public readonly insights: ServerInsightsPort;
   public readonly load: ServerLoadPort;
   public readonly skillUses: ServerSkillUsesPort;
+  public readonly conversationCopies: ServerConversationCopiesPort;
 
   public constructor(private readonly options: HttpServerApiOptions) {
     const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
@@ -107,6 +110,10 @@ export class HttpServerApiAdapter implements ServerApiPort {
     this.conversations = new HttpServerConversationsClient(this.http);
     this.load = new HttpServerLoadClient(this.http, options.logger);
     this.skillUses = new HttpServerSkillUsesClient(this.http, options.logger);
+    this.conversationCopies = new HttpServerConversationCopiesClient(
+      this.http,
+      options.logger,
+    );
     this.frictions = new HttpServerFrictionsClient(this.http);
     this.insights = new HttpServerInsightsClient(this.http, options.logger);
     this.pokes = new WsPokeClient({
