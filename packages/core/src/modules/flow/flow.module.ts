@@ -10,6 +10,7 @@ import {
   type FlowDiskPort,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
+import { AddFlowExampleCommandHandler } from "@repo/core/modules/flow/commands/add-flow-example/add-flow-example.command-handler";
 import { AnswerStepCommandHandler } from "@repo/core/modules/flow/commands/answer-step/answer-step.command-handler";
 import { ApproveStepCommandHandler } from "@repo/core/modules/flow/commands/approve-step/approve-step.command-handler";
 import { ContinueStepCommandHandler } from "@repo/core/modules/flow/commands/continue-step/continue-step.command-handler";
@@ -84,6 +85,7 @@ import { GetRunCodeQueryHandler } from "@repo/core/modules/flow/queries/get-run-
 import { GetStepsOfRunQueryHandler } from "@repo/core/modules/flow/queries/get-steps-of-run/get-steps-of-run.query-handler";
 import { GetWorkFromQueryHandler } from "@repo/core/modules/flow/queries/get-work-from/get-work-from.query-handler";
 import { GetWorkflowPhasesQueryHandler } from "@repo/core/modules/flow/queries/get-workflow-phases/get-workflow-phases.query-handler";
+import { ListFlowExamplesQueryHandler } from "@repo/core/modules/flow/queries/list-flow-examples/list-flow-examples.query-handler";
 import { ListFlowGroupsQueryHandler } from "@repo/core/modules/flow/queries/list-flow-groups/list-flow-groups.query-handler";
 import { ListFlowsQueryHandler } from "@repo/core/modules/flow/queries/list-flows/list-flows.query-handler";
 import { ListRunCodesQueryHandler } from "@repo/core/modules/flow/queries/list-run-codes/list-run-codes.query-handler";
@@ -103,6 +105,7 @@ import { FlowDeletionService } from "@repo/core/modules/flow/services/flow-delet
 import { FlowDetailViewService } from "@repo/core/modules/flow/services/flow-detail-view/flow-detail-view.service";
 import { FlowDetailService } from "@repo/core/modules/flow/services/flow-detail/flow-detail.service";
 import { FlowEntryService } from "@repo/core/modules/flow/services/flow-entry/flow-entry.service";
+import { FlowExampleService } from "@repo/core/modules/flow/services/flow-example/flow-example.service";
 import { FlowFolderReadService } from "@repo/core/modules/flow/services/flow-folder-read/flow-folder-read.service";
 import { FlowFolderWatchService } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
@@ -315,6 +318,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowLocalChangesService,
     FlowLocalFilesService,
     FlowNewService,
+    FlowExampleService,
     FlowNewPlaceService,
     FlowConversationsService,
     FlowCommitService,
@@ -361,11 +365,13 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     OpenFlowCommandHandler,
     DiscardLocalCommandHandler,
     CreateFlowFileCommandHandler,
+    AddFlowExampleCommandHandler,
     DeleteFlowCommandHandler,
     ListFlowGroupsQueryHandler,
     GetFlowQueryHandler,
     GetFlowChangesQueryHandler,
     GetFlowDeletionQueryHandler,
+    ListFlowExamplesQueryHandler,
     PrepareFlowQueryHandler,
     FindLaunchScriptQueryHandler,
     PrepareStepTestQueryHandler,

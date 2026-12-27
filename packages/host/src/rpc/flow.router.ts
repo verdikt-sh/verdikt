@@ -17,6 +17,10 @@ import {
   toApproveStepCommand,
   toRejectStepCommand,
   toCreateFlowFileCommand,
+  toAddFlowExampleCommand,
+  toFlowExampleAdded,
+  toFlowExampleList,
+  toListFlowExamplesQuery,
   toDiscardLocalCommand,
   toDeleteFlowCommand,
   toFlowDeletionRead,
@@ -199,6 +203,16 @@ export const flowRouter = {
   createFile: os.flow.createFile.handler(async ({ context, input }) =>
     toFlowFileCreated(
       await context.commandBus.execute(toCreateFlowFileCommand(input)),
+    ),
+  ),
+  examples: os.flow.examples.handler(async ({ context, input }) =>
+    toFlowExampleList(
+      await context.queryBus.execute(toListFlowExamplesQuery(input)),
+    ),
+  ),
+  addExample: os.flow.addExample.handler(async ({ context, input }) =>
+    toFlowExampleAdded(
+      await context.commandBus.execute(toAddFlowExampleCommand(input)),
     ),
   ),
   changes: os.flow.changes.handler(async ({ context, input }) =>

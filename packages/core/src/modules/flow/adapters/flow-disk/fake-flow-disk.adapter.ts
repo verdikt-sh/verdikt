@@ -6,6 +6,7 @@ import {
   ABSENT_DIGEST,
   type FlowDiskPort,
   type FlowText,
+  type NewFileInput,
   type ScriptAtInput,
   type ScriptBytes,
   type ScriptFound,
@@ -142,7 +143,7 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     return Promise.resolve(true);
   }
 
-  public createFile(input: ScriptAtInput): Promise<boolean> {
+  public createFile({ text = "", ...input }: NewFileInput): Promise<boolean> {
     if (this.entryAt(input) !== null) {
       return Promise.resolve(false);
     }
@@ -151,12 +152,12 @@ export class FakeFlowDiskAdapter implements FlowDiskPort {
     const name = fileName.flowName();
     const extension = fileName.extension();
     if (name === null || extension === null) {
-      this.scripts.set(at, "");
+      this.scripts.set(at, text);
       return Promise.resolve(true);
     }
     const folder =
       this.folders.get(dirname(at)) ?? new Map<string, FlowTextInput>();
-    folder.set(basename(at), { name, text: "", extension });
+    folder.set(basename(at), { name, text, extension });
     this.folders.set(dirname(at), folder);
     return Promise.resolve(true);
   }

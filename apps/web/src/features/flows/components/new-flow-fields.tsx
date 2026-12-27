@@ -23,7 +23,7 @@ import {
 import { MESSAGES } from "~/lib/messages";
 import type { NewFlowNameProblem } from "~/lib/new-flow-name";
 
-export type StartFrom = "empty" | "copy";
+export type StartFrom = "empty" | "copy" | "example";
 
 const PLACES: readonly {
   level: NewFlowLevel;
@@ -37,6 +37,7 @@ const PLACES: readonly {
 const STARTS: readonly { start: StartFrom; label: string }[] = [
   { start: "empty", label: "Empty" },
   { start: "copy", label: "Copy of a flow" },
+  { start: "example", label: "Example" },
 ];
 
 export function PlaceField({
@@ -143,25 +144,27 @@ function CopyPicker({
 
 export function StartField({
   start,
+  offered,
   onStart,
   flows,
   from,
   onFrom,
 }: {
   start: StartFrom;
+  offered: readonly StartFrom[];
   onStart: (start: StartFrom) => void;
   flows: readonly Pick<FlowSummary, "id" | "token">[];
   from: string | null;
   onFrom: (id: string) => void;
 }) {
   const id = useId();
-  if (flows.length === 0) {
+  if (offered.length === 1) {
     return null;
   }
   return (
     <FieldRow label="Start from" labelId={id}>
       <SegmentedControl size="label" aria-labelledby={id}>
-        {STARTS.map((each) => (
+        {STARTS.filter((each) => offered.includes(each.start)).map((each) => (
           <SegmentedControlItem
             key={each.start}
             type="button"

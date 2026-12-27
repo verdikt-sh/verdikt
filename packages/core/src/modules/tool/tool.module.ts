@@ -35,6 +35,7 @@ import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/t
 import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/services/tool-neighbour/tool-neighbour.domain-service";
 import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
 import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
+import { ToolTroubleDomainService } from "@repo/core/modules/tool/domain/services/tool-trouble/tool-trouble.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
 import { GetToolGuideQueryHandler } from "@repo/core/modules/tool/queries/get-tool-guide/get-tool-guide.query-handler";
 import { GetToolQueryHandler } from "@repo/core/modules/tool/queries/get-tool/get-tool.query-handler";
@@ -63,6 +64,7 @@ import { ToolQuestionViewService } from "@repo/core/modules/tool/services/tool-q
 import { ToolStandingService } from "@repo/core/modules/tool/services/tool-standing/tool-standing.service";
 import { ToolStartService } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
 import { ToolTaskService } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
+import { ToolTroubleService } from "@repo/core/modules/tool/services/tool-trouble/tool-trouble.service";
 import { ToolTrustService } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
@@ -104,6 +106,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolGateDomainService,
     ToolEndingDomainService,
     ToolResultDomainService,
+    ToolTroubleDomainService,
     ToolFolderReadService,
     ToolCatalogService,
     ToolOfferService,
@@ -124,6 +127,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolCallService,
     ToolCallTurnService,
     ToolCallListService,
+    ToolTroubleService,
     ToolCommandDomainService,
     ToolTellingDomainService,
     ToolCommandService,

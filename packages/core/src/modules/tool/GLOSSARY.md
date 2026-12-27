@@ -87,7 +87,7 @@ Who asks for a tool call: a person, an agent in its session or a step of a flow,
 _Avoid_: author, requester, source
 
 **Tool command**:
-What an agent or a script of a flow types to find, read and run tools: `"$VERDIKT_COMMAND" tool` and its words. Its **Caller** comes from the token of the session or of the step, never from a word, and it answers no **Tool question** (ADR-0307).
+What an agent or a script of a flow types to find, read and run tools, and to list the failed runs: `"$VERDIKT_COMMAND" tool` and its words. Its **Caller** comes from the token of the session or of the step, never from a word, and it answers no **Tool question** (ADR-0307).
 _Avoid_: tool CLI, tool API
 
 **Tool gate**:
@@ -105,3 +105,7 @@ _Avoid_: payload, params
 **Tool ending**:
 How a tool call ended: its exit code, a signal, its time limit, a stop, Verdikt closing, a script that never started or a refusal.
 _Avoid_: outcome, exit reason
+
+**Tool trouble**:
+What went wrong in a repo since a date, read to improve its tools: the failed **Tool calls** of its **Project tools**, and what agents reported as a [Friction](../friction/GLOSSARY.md) there, 50 of each at most, the latest first, with the secrets Verdikt knows masked.
+_Avoid_: error report, incident, weekly review

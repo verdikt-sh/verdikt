@@ -132,6 +132,36 @@ export const createFlowFileInputSchema = z.object({
   name: flowNameSchema,
 });
 
+export const listFlowExamplesInputSchema = z.strictObject({
+  repoId: z.uuid(),
+});
+
+export const flowExampleSchema = z.strictObject({
+  name: z.string(),
+  description: z.string(),
+  taken: z.boolean(),
+  files: z.array(z.strictObject({ path: z.string(), exists: z.boolean() })),
+});
+
+export const flowExampleListSchema = z.strictObject({
+  examples: z.array(flowExampleSchema),
+});
+
+export const addFlowExampleInputSchema = z.strictObject({
+  repoId: z.uuid(),
+  name: z.string().min(1).max(64),
+});
+
+export const flowExampleAddedSchema = z.strictObject({ id: z.string() });
+
+export const flowPermissionSchema = z.enum([
+  "default",
+  "ask",
+  "accept-edits",
+  "auto",
+  "full-access",
+]);
+
 export const toolNameSchema = z.string().min(1).max(1024);
 
 export const withoutToolsSchema = z.array(toolNameSchema).default([]);
@@ -328,3 +358,8 @@ export const flowTrustedSchema = z.strictObject({
 
 export type FlowTrusted = z.infer<typeof flowTrustedSchema>;
 export type InputType = z.infer<typeof inputTypeSchema>;
+export type ListFlowExamplesInput = z.infer<typeof listFlowExamplesInputSchema>;
+export type FlowExample = z.infer<typeof flowExampleSchema>;
+export type FlowExampleList = z.infer<typeof flowExampleListSchema>;
+export type AddFlowExampleInput = z.infer<typeof addFlowExampleInputSchema>;
+export type FlowExampleAdded = z.infer<typeof flowExampleAddedSchema>;

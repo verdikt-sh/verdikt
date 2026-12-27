@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FRICTION_LOG_PORT } from "@repo/core/modules/friction/adapters/friction-log/friction-log.port";
 import type { InMemoryFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/in-memory-friction-log.adapter";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
@@ -13,6 +14,7 @@ import {
   type ReportedFriction,
 } from "@repo/core/modules/session/domain/session/friction-reported.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { envFileOf } from "@repo/core/test-utils/env-file-testing";
 import {
   bootFrictionUploads,
   frictionOf,
@@ -134,6 +136,30 @@ describe("FrictionService", () => {
         owner: OWNER,
         repo: { name: "other", remote: REMOTE },
       }),
+    ]);
+  });
+
+  it("masks in the file what a tool read in the .env, so a restart does not show it", async () => {
+    const value = "nw-planted-key-0042";
+    await created();
+    envFileOf(bed.module).put("/code/platform", { NORTHWIND_KEY: value });
+    await bed.module
+      .get(FlowSecretService, { strict: false })
+      .environmentForTool({
+        tool: "clients/find",
+        repoRoot: "/code/platform",
+        names: ["NORTHWIND_KEY"],
+      });
+
+    await frictions.handle(
+      new FrictionReportedEvent({
+        ...REPORTED,
+        sentence: `clients/find refuses ${value} with no reason`,
+      }),
+    );
+
+    expect(log.frictions().map(({ sentence }) => sentence)).toEqual([
+      "clients/find refuses •••• NORTHWIND_KEY with no reason",
     ]);
   });
 

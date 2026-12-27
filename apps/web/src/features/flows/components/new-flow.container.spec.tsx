@@ -1,6 +1,9 @@
 import type {
   AddedRepo,
   ClaudeModels,
+  AddFlowExampleInput,
+  FlowExampleAdded,
+  FlowExampleList,
   FlowFileCreated,
   FlowGroups,
   OpenInList,
@@ -39,6 +42,9 @@ const host = vi.hoisted(() => ({
         name: string;
       }) => Promise<FlowFileCreated>
     >(),
+  examples: vi.fn<() => Promise<FlowExampleList>>(),
+  addExample:
+    vi.fn<(input: AddFlowExampleInput) => Promise<FlowExampleAdded>>(),
   groups: vi.fn<() => Promise<FlowGroups>>(),
   repos: vi.fn<() => Promise<RepoList>>(),
   addRepo: vi.fn<() => Promise<AddedRepo>>(),
@@ -50,6 +56,8 @@ vi.mock("~/lib/host", async () => {
     flow: {
       groups: () => host.groups(),
       createFile: (input) => host.createFile(input),
+      examples: () => host.examples(),
+      addExample: (input) => host.addExample(input),
     },
     task: {
       newFlow: (input) => host.newFlowTask(input),
@@ -167,6 +175,7 @@ beforeEach(() => {
   Element.prototype.hasPointerCapture = () => false;
   for (const call of Object.values(host)) call.mockReset();
   host.groups.mockResolvedValue({ groups: [] });
+  host.examples.mockResolvedValue({ examples: [] });
   host.repos.mockResolvedValue({ repos: [PLATFORM] });
 });
 
@@ -636,4 +645,72 @@ it("keeps the name and the request typed while the user goes through a place wit
   expect(
     screen.getByRole("textbox", { name: "What the flow should do" }),
   ).toHaveValue("Draft release notes.");
+});
+
+const IMPROVE_TOOLS: FlowExampleList["examples"][number] = {
+  name: "improve-tools",
+  description: "Improve our tools from what went wrong this week",
+  taken: false,
+  files: [
+    { path: ".claude/skills/open-pr/SKILL.md", exists: true },
+    { path: ".verdikt/flows/improve-tools.yaml", exists: false },
+  ],
+};
+
+it("adds an example to the repository as files of its own, then opens the flow", async () => {
+  const user = userEvent.setup();
+  const id = "project:/code/platform:improve-tools";
+  host.examples.mockResolvedValue({ examples: [IMPROVE_TOOLS] });
+  host.addExample.mockResolvedValue({ id });
+  const view = renderAt("/flows/new");
+
+  await user.click(await screen.findByRole("button", { name: "Example" }));
+
+  const card = screen.getByRole("region", { name: "/improve-tools" });
+  expect(
+    within(card)
+      .getAllByRole("listitem")
+      .map((file) => file.textContent),
+  ).toEqual([
+    ".claude/skills/open-pr/SKILL.mdalready there, left as it is",
+    ".verdikt/flows/improve-tools.yaml",
+  ]);
+  expect(
+    screen.queryByRole("textbox", { name: "Name" }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(card).getByRole("button", { name: "Add to platform" }),
+  );
+
+  await vi.waitFor(() => {
+    expect(view.pathname()).toBe(`/flows/${encodeURIComponent(id)}`);
+  });
+  expect(host.addExample).toHaveBeenCalledExactlyOnceWith({
+    repoId: PLATFORM.id,
+    name: "improve-tools",
+  });
+});
+
+it("does not add an example the repository has already, nor offers one in Personal", async () => {
+  const user = userEvent.setup();
+  host.examples.mockResolvedValue({
+    examples: [{ ...IMPROVE_TOOLS, taken: true }],
+  });
+  renderAt("/flows/new");
+
+  await user.click(await screen.findByRole("button", { name: "Example" }));
+
+  expect(
+    screen.getByText("platform already has a flow named /improve-tools."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Add to platform" }),
+  ).toBeDisabled();
+
+  await user.click(screen.getByRole("button", { name: /^Personal/u }));
+
+  expect(
+    screen.queryByRole("button", { name: "Example" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Name" })).toBeVisible();
 });

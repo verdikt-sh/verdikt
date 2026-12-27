@@ -9,6 +9,7 @@ export type AskedToolCommand =
   | { kind: "run"; name: string; words: string[] }
   | { kind: "wait"; callId: string }
   | { kind: "check"; name: string | null }
+  | { kind: "failed-runs"; since: string }
   | { kind: "guide" }
   | { kind: "unreadable" };
 
@@ -25,6 +26,11 @@ const OPTION = /^--(?<name>[^=]+)(?:=(?<value>[\s\S]*))?$/u;
 const OPTION_START = "--";
 const ON = "true";
 const SWITCH_VALUES: ReadonlySet<string> = new Set([ON, "false"]);
+const RUNS_SINCE = "7d";
+const RUNS_OPTIONS = [
+  { name: "failed", type: "switch" },
+  { name: "since", type: "text" },
+] as const;
 const HELP: ReadonlySet<string> = new Set(["help", "--help", "-h"]);
 
 @Injectable()
@@ -42,6 +48,9 @@ export class ToolCommandDomainService {
     }
     if (verb === "run" && name !== null) {
       return { kind: "run", name, words: rest.slice(1) };
+    }
+    if (verb === "runs") {
+      return this.runsOf(rest);
     }
     if (verb === "guide" && name === null) {
       return { kind: "guide" };
@@ -61,7 +70,7 @@ export class ToolCommandDomainService {
   }
 
   public givenOf(
-    inputs: readonly ToolInput[],
+    inputs: readonly Pick<ToolInput, "name" | "type">[],
     words: readonly string[],
   ): ReadToolWords {
     if (inputs.length === 0) {
@@ -94,6 +103,16 @@ export class ToolCommandDomainService {
       given: { values: Object.fromEntries(values), arguments: loose },
       problem: null,
     };
+  }
+
+  private runsOf(words: readonly string[]): AskedToolCommand {
+    const { given } = this.givenOf(RUNS_OPTIONS, words);
+    const { failed, since, ...others } = given?.values ?? {};
+    const isKnown =
+      given?.arguments.length === 0 && Object.keys(others).length === 0;
+    return isKnown && failed?.at(-1) === ON
+      ? { kind: "failed-runs", since: since?.at(-1) ?? RUNS_SINCE }
+      : { kind: "unreadable" };
   }
 
   private optionOf(word: string): Option | null {

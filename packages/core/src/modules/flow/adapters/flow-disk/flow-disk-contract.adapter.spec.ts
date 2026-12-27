@@ -1779,6 +1779,22 @@ describe.each([
     ).toEqual(["solo"]);
   });
 
+  it("creates a file with its text", async () => {
+    const place = join(disk.root, "repo");
+    const text = "#!/bin/sh\nexit 0\n";
+
+    await expect(
+      disk.port.createFile({ place, path: "scripts/check.sh", text }),
+    ).resolves.toBe(true);
+    await expect(
+      disk.port.createFile({ place, path: "scripts/check.sh", text: "other" }),
+    ).resolves.toBe(false);
+
+    await expect(
+      disk.port.readScript({ place, path: "scripts/check.sh" }),
+    ).resolves.toEqual({ kind: "file", bytes: new TextEncoder().encode(text) });
+  });
+
   it("reads a version 2 flow's next: tables, jumps, answer:, max: and on_fail:, the route placed at its key", async () => {
     const text = [
       "version: 2",

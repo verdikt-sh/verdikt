@@ -12,6 +12,10 @@ export interface ScriptAtInput {
   path: string;
 }
 
+export interface NewFileInput extends ScriptAtInput {
+  text?: string;
+}
+
 export interface ScriptFound {
   kind: ScriptPresence;
 }
@@ -38,5 +42,5 @@ export interface FlowDiskPort {
   canReplace(input: ScriptAtInput): Promise<boolean>;
   removeFile(input: ScriptAtInput): Promise<boolean>;
   makeFolder(path: string): Promise<boolean>;
-  createFile(input: ScriptAtInput): Promise<boolean>;
+  createFile(input: NewFileInput): Promise<boolean>;
 }

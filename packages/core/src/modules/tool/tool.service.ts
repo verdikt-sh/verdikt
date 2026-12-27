@@ -78,6 +78,10 @@ import {
   ToolTaskService,
 } from "@repo/core/modules/tool/services/tool-task/tool-task.service";
 import {
+  type FrictionTeller,
+  ToolTroubleService,
+} from "@repo/core/modules/tool/services/tool-trouble/tool-trouble.service";
+import {
   type OfferedToolsIn,
   ToolTrustService,
 } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
@@ -130,6 +134,7 @@ export class ToolService {
     private readonly tasks: ToolTaskService,
     private readonly conversations: ToolConversationService,
     private readonly trusted: ToolTrustService,
+    private readonly troubles: ToolTroubleService,
     private readonly commands: ToolCommandService,
   ) {}
 
@@ -248,6 +253,10 @@ export class ToolService {
 
   public tellTasksWith(teller: TaskTeller): void {
     this.tasks.tellTasksWith(teller);
+  }
+
+  public tellFrictionsWith(teller: FrictionTeller): void {
+    this.troubles.tellFrictionsWith(teller);
   }
 
   public tellConversationsWith(toolOf: ToolOfConversation): void {

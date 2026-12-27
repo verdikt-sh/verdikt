@@ -523,6 +523,35 @@ describe("the tool command", { timeout: SLOW_MS }, () => {
       expect(await openToolQuestions(bed.tools)).toEqual([]);
     });
 
+    it("lists the runs that failed since a date, whoever ran them", async () => {
+      await put("go.sh", "echo no such client >&2", "exit 4");
+      await trusted(["run", "go"]);
+
+      const said = await ask(["runs", "--failed", "--since", "7d"], {
+        caller: SCRIPT,
+      });
+
+      expect(said).toMatchObject({ code: 0, err: "" });
+      expect(said.out).toMatch(/^1 failed run since /u);
+      expect(said.out).toMatch(/go {2}\S+ {2}by an agent {2}exit code 4/u);
+      expect(said.out).toContain("No friction noted since then.");
+    });
+
+    it.each([
+      { since: "yesterday", hasRepo: true, code: 2, says: "7d" },
+      { since: "7d", hasRepo: false, code: 1, says: "repository" },
+    ])(
+      "says why it lists no run since $since, with a repository: $hasRepo",
+      async ({ since, hasRepo, code, says }) => {
+        const said = await ask(["runs", "--failed", "--since", since], {
+          place: { repoId: hasRepo ? bed.repoId : null, worktree: tree },
+        });
+
+        expect(said).toMatchObject({ code, out: "" });
+        expect(said.err).toContain(says);
+      },
+    );
+
     it("gives the end of a call to its own caller only", async () => {
       await put("go.sh", "echo private");
       await trusted(["run", "go"]);

@@ -26,6 +26,8 @@ Keep one file per name: when both `<name>.yaml` and `<name>.yml` exist, the flow
 
 **New flow**, on the Flows page, starts a flow from nothing. Choose where it is saved: **A repository** (its `.verdikt/flows/`, and which repository when you have several) or **Personal** (your `~/.verdikt/flows/`, offered in all your repositories, with no repository needed). Give it a name, start it empty or, when that place has flows, from a copy of one, and say what it should do. **Ask Claude** opens the flow's **Edit with Claude** page. **Or write it yourself**: **Open an empty file** creates the empty file and opens it in your editor.
 
+**Example**, in **Start from**, adds a flow that is ready to use to a repository, as files of your checkout: the flow, its skills and its scripts, listed before you add them. A file that is already there stays as it is. The first one, [`/improve-tools`](improve-tools.md), improves the tools of the repository from the runs that failed.
+
 **Edit with Claude**, on the page of a project or a personal flow, asks what should change. The page then keeps the conversation with Claude on the left, its questions and permission requests included, and the graph of the flow on the right, with the steps added, changed and removed since your request. Claude works in your checkout, on the branch it is on, or in `~/.verdikt` for a personal flow, and checks its file with `"$VERDIKT_COMMAND" flow check <name>` until it passes. Nothing is pushed. When Verdikt cannot read a flow, its page shows the line at fault with **Fix with Claude**.
 
 Each request opens a conversation of its own, listed under **Flow conversations** at the bottom of the sidebar, never among your tasks. Archive one when you are done with it, and bring it back from **Archived**. A flow conversation never goes to your organisation's server.
@@ -477,10 +479,13 @@ An agent in its session, and a `run:` script, find and run the tools of the work
 "$VERDIKT_COMMAND" tool show clients/find    # its inputs, its outputs and an example
 "$VERDIKT_COMMAND" tool run clients/find --name nova
 "$VERDIKT_COMMAND" tool check clients/find   # whether it is written well; runs nothing
+"$VERDIKT_COMMAND" tool runs --failed --since 7d
 "$VERDIKT_COMMAND" tool guide                # how to write a tool
 ```
 
 `run` prints the result on stdout, as JSON when the tool gives several outputs, and its log on stderr. In the JSON, a text stays a text even when it reads as a number, and a whole number of more than 15 digits is written as a text, so that none is lost. **Copy the command** on the page of a tool gives this line.
+
+`runs --failed` lists the failed runs of the tools of the repository on this computer, whoever ran them, with why, then the frictions agents noted there. `--since` takes hours, days or weeks, `12h`, `7d` or `2w`, or a day, `2026-12-01`; without it, the last 7 days. It gives the 50 latest of each at most. A secret Verdikt knew when it kept the line is masked, as for [what a script prints](#secrets); one it had not read since it started, such as a key of the `.env` that no tool had asked for yet, shows as the agent or the tool wrote it. [`/improve-tools`](improve-tools.md) starts from it.
 
 Verdikt asks the user what it asks for any call of an agent: to trust a tool that is new or changed, its `confirm:`, a missing secret. A script follows the same rules. The command cannot answer these questions.
 

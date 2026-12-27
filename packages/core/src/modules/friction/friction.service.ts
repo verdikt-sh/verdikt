@@ -3,6 +3,7 @@ import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import {
   FRICTION_LOG_PORT,
   type FrictionLogPage,
@@ -74,6 +75,7 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
     private readonly tasks: TaskService,
     private readonly server: ServerService,
     private readonly clock: ClockService,
+    private readonly secrets: FlowSecretService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "friction" });
@@ -110,6 +112,7 @@ export class FrictionService implements IEventHandler<FrictionEvent> {
       const kept = await this.log.append({
         ...friction,
         ...origin,
+        sentence: this.secrets.maskText(friction.sentence),
         id: uuidV7(friction.reportedAt),
       });
       if (kept === "full") {

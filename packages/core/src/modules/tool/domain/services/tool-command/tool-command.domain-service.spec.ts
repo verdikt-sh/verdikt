@@ -44,6 +44,26 @@ describe("ToolCommandDomainService", () => {
       words: ["run", "a/b", "--x", "1"],
       asked: { kind: "run", name: "a/b", words: ["--x", "1"] },
     },
+    {
+      words: ["runs", "--failed", "--since", "12h"],
+      asked: { kind: "failed-runs", since: "12h" },
+    },
+    {
+      words: ["runs", "--since=2026-12-20", "--failed"],
+      asked: { kind: "failed-runs", since: "2026-12-20" },
+    },
+    {
+      words: ["runs", "--failed"],
+      asked: { kind: "failed-runs", since: "7d" },
+    },
+    { words: ["runs"], asked: { kind: "unreadable" } },
+    { words: ["runs", "--since", "7d"], asked: { kind: "unreadable" } },
+    { words: ["runs", "--failed", "a/b"], asked: { kind: "unreadable" } },
+    {
+      words: ["runs", "--failed", "--tool", "a/b"],
+      asked: { kind: "unreadable" },
+    },
+    { words: ["runs", "--failed", "--since"], asked: { kind: "unreadable" } },
     { words: ["guide"], asked: { kind: "guide" } },
     { words: ["guide", "a/b"], asked: { kind: "unreadable" } },
     { words: ["run"], asked: { kind: "unreadable" } },

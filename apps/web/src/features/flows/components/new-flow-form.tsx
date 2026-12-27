@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useFlowExamples } from "~/api/flow-example.queries";
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
@@ -10,6 +11,7 @@ import { AskClaudeButton } from "~/components/ask-claude-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
+import { NewFlowExample } from "~/features/flows/components/new-flow-example";
 import {
   NameField,
   type StartFrom,
@@ -37,6 +39,19 @@ export const EMPTY_DRAFT: NewFlowDraft = {
   picked: null,
   request: "",
 };
+
+function startsOffered({
+  canCopy,
+  hasExample,
+}: {
+  canCopy: boolean;
+  hasExample: boolean;
+}): StartFrom[] {
+  const starts: StartFrom[] = ["empty"];
+  if (canCopy) starts.push("copy");
+  if (hasExample) starts.push("example");
+  return starts;
+}
 
 function whereWritten(repo: Repo | null): string {
   return repo === null
@@ -113,12 +128,18 @@ export function NewFlowForm({
   const { typed, wanted, picked, request } = draft;
   const { groups } = useFlowGroups();
   const here = flowsOfPlace(groups, { level, root: repo?.root ?? null });
-  const start = here.length === 0 ? "empty" : wanted;
+  const examples = useFlowExamples(repo?.id ?? null);
+  const offered = startsOffered({
+    canCopy: here.length > 0,
+    hasExample: repo !== null,
+  });
+  const start = offered.includes(wanted) ? wanted : "empty";
   const copied =
     start === "copy" && here.some(({ id }) => id === picked) ? picked : null;
   const problem = newFlowNameProblem(typed, here);
   const name = typed.trim() === "" || problem !== null ? null : typed.trim();
   const ready =
+    start !== "example" &&
     name !== null &&
     request.trim() !== "" &&
     (start === "empty" || copied !== null) &&
@@ -140,10 +161,10 @@ export function NewFlowForm({
   };
   useConfirm(askClaude, true);
 
-  return (
-    <>
-      <div className="flex flex-col gap-3">
-        {children}
+  const fields = (
+    <div className="flex flex-col gap-3">
+      {children}
+      {start !== "example" && (
         <NameField
           name={typed}
           problem={problem}
@@ -151,18 +172,34 @@ export function NewFlowForm({
             onDraft({ typed: next });
           }}
         />
-        <StartField
-          start={start}
-          onStart={(next) => {
-            onDraft({ wanted: next });
-          }}
-          flows={here}
-          from={copied}
-          onFrom={(id) => {
-            onDraft({ picked: id });
-          }}
-        />
-      </div>
+      )}
+      <StartField
+        start={start}
+        offered={offered}
+        onStart={(next) => {
+          onDraft({ wanted: next });
+        }}
+        flows={here}
+        from={copied}
+        onFrom={(id) => {
+          onDraft({ picked: id });
+        }}
+      />
+    </div>
+  );
+  if (start === "example" && repo !== null) {
+    return (
+      <>
+        {fields}
+        {examples.map((example) => (
+          <NewFlowExample key={example.name} example={example} repo={repo} />
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {fields}
       <Card edge="border" size="sm">
         <form
           aria-label="Describe this flow"

@@ -14,6 +14,7 @@ import {
   FLOW_FILE_MAX_BYTES,
   type FlowDiskPort,
   type FlowText,
+  type NewFileInput,
   type ScriptAtInput,
   type ScriptBytes,
   type ScriptFound,
@@ -25,6 +26,10 @@ import {
 import { FlowFileNameVO } from "@repo/core/modules/flow/domain/flow-file-name/flow-file-name.vo";
 import type { FlowFile } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+
+const SHEBANG = "#!";
+const FILE_MODE = 0o666;
+const PROGRAM_MODE = 0o777;
 
 function codeOf(error: unknown): string | null {
   const code: unknown =
@@ -134,11 +139,18 @@ export class FsFlowDiskAdapter implements FlowDiskPort {
     }
   }
 
-  public async createFile({ place, path }: ScriptAtInput): Promise<boolean> {
+  public async createFile({
+    place,
+    path,
+    text = "",
+  }: NewFileInput): Promise<boolean> {
     const at = join(place, path);
     try {
       await mkdir(dirname(at), { recursive: true });
-      await writeFile(at, "", { flag: "wx" });
+      await writeFile(at, text, {
+        flag: "wx",
+        mode: text.startsWith(SHEBANG) ? PROGRAM_MODE : FILE_MODE,
+      });
       return true;
     } catch (error) {
       if (codeOf(error) !== "EEXIST") {

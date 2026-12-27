@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreFlowSecretModule } from "@repo/core/modules/flow-secret/flow-secret.module";
 import { FileFrictionLogAdapter } from "@repo/core/modules/friction/adapters/friction-log/file-friction-log.adapter";
 import {
   FRICTION_LOG_PORT,
@@ -15,10 +16,18 @@ import { FRICTION_UPLOAD_REPOSITORY } from "@repo/core/modules/friction/database
 import { FRICTION_DB } from "@repo/core/modules/friction/database/friction.tables";
 import { FrictionBatchDomainService } from "@repo/core/modules/friction/domain/services/friction-batch/friction-batch.domain-service";
 import { FrictionService } from "@repo/core/modules/friction/friction.service";
+import { FrictionToolService } from "@repo/core/modules/friction/services/friction-tool/friction-tool.service";
+import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 
 @Module({
-  imports: [CoreTaskModule],
+  imports: [
+    CoreFlowSecretModule,
+    CoreRepoModule,
+    CoreTaskModule,
+    CoreToolModule,
+  ],
   providers: [
     CoreDatabaseModule.provideTables(FRICTION_DB),
     { provide: FRICTION_UPLOAD_REPOSITORY, useClass: FrictionUploadRepository },
@@ -35,6 +44,7 @@ import { CoreTaskModule } from "@repo/core/modules/task/task.module";
     FrictionBatchDomainService,
     FrictionReportMapper,
     FrictionService,
+    FrictionToolService,
   ],
   exports: [FrictionService],
 })

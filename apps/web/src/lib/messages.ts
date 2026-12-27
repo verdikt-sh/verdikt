@@ -388,6 +388,11 @@ const EXCEPTION_MESSAGES = {
     text: "This flow could not be deleted",
     detail: "Its file is still there. Try again in a moment.",
   },
+  "FLOW.FILE_NOT_CREATED": {
+    text: "This example could not be added",
+    detail:
+      "Verdikt could not write one of its files. Check the folder of the repository, then try again.",
+  },
   "FLOW.FOLDER_NOT_MADE": {
     text: "Your flows folder could not be made",
     detail: "Verdikt writes your flows in ~/.verdikt/flows/.",

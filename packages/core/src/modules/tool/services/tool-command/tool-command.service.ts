@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { LogLine } from "@repo/core/libs/process/output-log";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { ToolCommandDomainService } from "@repo/core/modules/tool/domain/services/tool-command/tool-command.domain-service";
 import {
@@ -11,10 +12,12 @@ import {
   TOOL_COMMAND_HELP,
   ToolTellingDomainService,
 } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
+import { ToolTroubleDomainService } from "@repo/core/modules/tool/domain/services/tool-trouble/tool-trouble.domain-service";
 import type {
   ToolAsker,
   ToolCallRules,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import { ToolSinceVO } from "@repo/core/modules/tool/domain/tool-since/tool-since.vo";
 import { TOOL_GUIDE } from "@repo/core/modules/tool/domain/tool/tool-guide.catalog";
 import {
   ToolCallNotFoundException,
@@ -28,6 +31,7 @@ import { ToolCatalogService } from "@repo/core/modules/tool/services/tool-catalo
 import { ToolLeftOutService } from "@repo/core/modules/tool/services/tool-left-out/tool-left-out.service";
 import { ToolOfferService } from "@repo/core/modules/tool/services/tool-offer/tool-offer.service";
 import { ToolQuestionDeskService } from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
+import { ToolTroubleService } from "@repo/core/modules/tool/services/tool-trouble/tool-trouble.service";
 
 export interface ToolCommandPlace {
   repoId: string | null;
@@ -60,6 +64,7 @@ export const TOOL_COMMAND_CODES = {
 } as const;
 
 const NOT_YOURS = "This call is not one of yours, or it is no longer kept.";
+const NO_REPOSITORY = "This task has no repository: there is no run to list.";
 
 function printed(out: string): ToolCommandAnswer {
   return { code: TOOL_COMMAND_CODES.done, out, err: "" };
@@ -100,6 +105,9 @@ export class ToolCommandService {
     private readonly watch: ToolCallWatchService,
     private readonly desk: ToolQuestionDeskService,
     private readonly secrets: FlowSecretService,
+    private readonly troubles: ToolTroubleService,
+    private readonly troubleTexts: ToolTroubleDomainService,
+    private readonly clock: ClockService,
   ) {}
 
   public async answer(input: ToolCommandInput): Promise<ToolCommandAnswer> {
@@ -130,6 +138,9 @@ export class ToolCommandService {
     }
     if (asked.kind === "wait") {
       return this.awaited(input, asked.callId);
+    }
+    if (asked.kind === "failed-runs") {
+      return this.failedRuns(input.place, asked.since);
     }
     return asked.kind === "help"
       ? printed(TOOL_COMMAND_HELP)
@@ -181,6 +192,23 @@ export class ToolCommandService {
     }
     const said = this.telling.checked(tool);
     return tool.problem === null ? printed(said) : failed(said);
+  }
+
+  private async failedRuns(
+    { repoId }: ToolCommandPlace,
+    text: string,
+  ): Promise<ToolCommandAnswer> {
+    const since = new ToolSinceVO({ text }).startAt(this.clock.now());
+    if (since === null) {
+      return unreadable(this.troubleTexts.unreadSince(text));
+    }
+    return repoId === null
+      ? failed(NO_REPOSITORY)
+      : printed(
+          this.troubleTexts.textOf(
+            await this.troubles.troubles({ repoId, since }),
+          ),
+        );
   }
 
   private async run(

@@ -53,6 +53,8 @@ export const TOOL_COMMAND_HELP = [
   "    The end of a call that takes long.",
   `${TOOL_COMMAND} check [<tool>]`,
   "    Whether a tool is written well. It runs nothing.",
+  `${TOOL_COMMAND} runs --failed --since 7d`,
+  "    What went wrong lately: failed runs, and noted frictions.",
   `${TOOL_COMMAND} guide`,
   "    How to write a tool.",
   "",

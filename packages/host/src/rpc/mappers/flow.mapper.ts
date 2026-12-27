@@ -398,6 +398,12 @@ export function toFlowTrusted(trusted: number): FlowTrusted {
 }
 
 export {
+  toAddFlowExampleCommand,
+  toFlowExampleAdded,
+  toFlowExampleList,
+  toListFlowExamplesQuery,
+} from "@repo/host/rpc/mappers/flow-example.mapper";
+export {
   toFlowSuggested,
   toSuggestFlowInputCommand,
 } from "@repo/host/rpc/mappers/flow-suggest.mapper";

@@ -10,7 +10,7 @@ export const AGENT_COMMAND_USAGE = [
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
   '       "$VERDIKT_COMMAND" flow check <flow name>',
   '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
-  '       "$VERDIKT_COMMAND" tool list|show|run|wait|check|guide',
+  '       "$VERDIKT_COMMAND" tool list|show|run|runs|wait|check|guide',
 ].join("\n");
 
 export const AGENT_COMMAND_HELP = [

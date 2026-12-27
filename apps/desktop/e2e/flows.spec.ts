@@ -390,7 +390,7 @@ test("a repo on trunk says its base ref is missing, in Flows and in New task, un
   });
 });
 
-test("New flow asks what to start from only where there is a flow to copy", async () => {
+test("New flow offers to copy a flow only where there is one", async () => {
   const platform = repoWithoutLaunch();
   scratch.push(platform);
   await withApp(test.info().outputPath("user-data"), async (app) => {
@@ -402,8 +402,10 @@ test("New flow asks what to start from only where there is a flow to copy", asyn
     await page.getByRole("link", { name: "Write the first one" }).click();
     const form = page.getByRole("main", { name: "New flow" });
     await expect(form.getByRole("textbox", { name: "Name" })).toBeVisible();
-    await expect(form.getByText("Start from")).toHaveCount(0);
-    await expect(form.getByRole("button", { name: "Empty" })).toHaveCount(0);
+    await expect(form.getByRole("button", { name: "Example" })).toBeVisible();
+    await expect(
+      form.getByRole("button", { name: "Copy of a flow" }),
+    ).toHaveCount(0);
 
     const flows = join(platform.root, ".verdikt", "flows");
     mkdirSync(flows, { recursive: true });

@@ -2,9 +2,14 @@ import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  addFlowExampleInputSchema,
   createFlowFileInputSchema,
   flowCatalogChangeSchema,
+  flowExampleAddedSchema,
+  flowExampleListSchema,
   flowFileCreatedSchema,
+  flowPermissionSchema,
+  listFlowExamplesInputSchema,
   flowIdInputSchema,
   flowOpenedSchema,
   flowProblemDetailSchema,
@@ -92,14 +97,6 @@ import {
   taskOutputSchema,
 } from "./script.contract.js";
 import { shownToolsSchema, startToolsSchema } from "./tool.contract.js";
-
-export const flowPermissionSchema = z.enum([
-  "default",
-  "ask",
-  "accept-edits",
-  "auto",
-  "full-access",
-]);
 
 export const flowInputSchema = z.strictObject({
   name: z.string(),
@@ -410,6 +407,10 @@ export const flowContract = {
     .input(discardFlowFilesInputSchema)
     .output(localDiscardedSchema),
   createFile: oc.input(createFlowFileInputSchema).output(flowFileCreatedSchema),
+  examples: oc.input(listFlowExamplesInputSchema).output(flowExampleListSchema),
+  addExample: oc
+    .input(addFlowExampleInputSchema)
+    .output(flowExampleAddedSchema),
   changes: oc.input(flowChangesInputSchema).output(flowChangesReadSchema),
   deletion: oc.input(flowIdInputSchema).output(flowDeletionReadSchema),
   delete: oc.input(discardFlowFilesInputSchema).output(localDiscardedSchema),
