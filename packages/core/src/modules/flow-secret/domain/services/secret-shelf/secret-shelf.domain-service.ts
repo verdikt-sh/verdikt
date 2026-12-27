@@ -4,6 +4,7 @@ import {
   MAX_RETIRED_VALUES,
   MIN_SECRET_LENGTH,
   SECRET_NAME_PATTERN,
+  type SecretReader,
   type SecretShelf,
 } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 
@@ -11,6 +12,7 @@ export interface SecretChange {
   name: string;
   value: string;
   flows: string[] | null;
+  tools: string[];
   at: Date;
 }
 
@@ -27,6 +29,10 @@ function retiring(retired: readonly string[], value: string): string[] {
   return [value, ...kept].slice(0, MAX_RETIRED_VALUES);
 }
 
+function named(names: readonly string[]): string[] {
+  return [...new Set(names)].toSorted();
+}
+
 @Injectable()
 export class SecretShelfDomainService {
   public set(shelf: SecretShelf, change: SecretChange): ShelfChange {
@@ -34,13 +40,14 @@ export class SecretShelfDomainService {
     if (refused !== null) {
       return { refused, shelf: null };
     }
-    const { name, value, flows, at } = change;
+    const { name, value, flows, tools, at } = change;
     const before = this.find(shelf, name);
     const replaced = before !== null && before.value !== value;
     const secret: FlowSecret = {
       name,
       value,
-      flows: flows === null ? null : [...new Set(flows)].toSorted(),
+      flows: flows === null ? null : named(flows),
+      tools: named(tools),
       setAt: before?.setAt ?? at,
       replacedAt: replaced ? at : (before?.replacedAt ?? null),
       usedAt: before?.usedAt ?? null,
@@ -87,15 +94,17 @@ export class SecretShelfDomainService {
 
   public accessOf(
     shelf: SecretShelf,
-    { name, flow }: { name: string; flow: string },
+    { name, reader }: { name: string; reader: SecretReader },
   ): SecretAccess {
     const secret = this.find(shelf, name);
     if (secret === null) {
       return "not-kept";
     }
-    return secret.flows === null || secret.flows.includes(flow)
-      ? "kept"
-      : "limited";
+    if (secret.flows === null) {
+      return "kept";
+    }
+    const allowed = reader.kind === "flow" ? secret.flows : secret.tools;
+    return allowed.includes(reader.name) ? "kept" : "limited";
   }
 
   public find(shelf: SecretShelf, name: string): FlowSecret | null {
@@ -106,6 +115,7 @@ export class SecretShelfDomainService {
     name,
     value,
     flows,
+    tools,
   }: SecretChange): SecretRefusal | null {
     if (!SECRET_NAME_PATTERN.test(name)) {
       return "name";
@@ -113,7 +123,7 @@ export class SecretShelfDomainService {
     if (value.length < MIN_SECRET_LENGTH) {
       return "short";
     }
-    if (flows?.length === 0) {
+    if (flows === null ? tools.length > 0 : flows.length + tools.length === 0) {
       return "flows";
     }
     return null;

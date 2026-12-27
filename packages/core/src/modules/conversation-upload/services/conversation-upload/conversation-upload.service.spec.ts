@@ -156,6 +156,7 @@ describe("ConversationUploadService", () => {
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
+        tools: [],
       });
       expect(set).toEqual({ state: "set" });
       const forms = [
@@ -204,11 +205,13 @@ describe("ConversationUploadService", () => {
         name: "SLACK_BOT_TOKEN",
         value: replaced,
         flows: null,
+        tools: [],
       });
       await secrets.set({
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
+        tools: [],
       });
       bed.files.write(
         UPLOAD_FILE,
@@ -231,6 +234,7 @@ describe("ConversationUploadService", () => {
         name: "SLACK_BOT_TOKEN",
         value: PLANTED,
         flows: null,
+        tools: [],
       });
       await first.module.close();
       beds = beds.filter((bed) => bed !== first);
@@ -255,6 +259,7 @@ describe("ConversationUploadService", () => {
           name: NEW_SHELF,
           value: PLANTED,
           flows: null,
+          tools: [],
         });
         await first.module.close();
         beds = beds.filter((bed) => bed !== first);
@@ -270,6 +275,7 @@ describe("ConversationUploadService", () => {
             name: NEW_SHELF,
             value: `${PLANTED}-new`,
             flows: null,
+            tools: [],
           }),
         ).resolves.toEqual({ state: "set" });
         bed.clock.advance(1000);

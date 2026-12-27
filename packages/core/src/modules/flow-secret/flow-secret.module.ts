@@ -2,6 +2,12 @@ import { join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import {
+  ENV_FILE_PORT,
+  type EnvFilePort,
+} from "@repo/core/modules/flow-secret/adapters/env-file/env-file.port";
+import { InMemoryEnvFileAdapter } from "@repo/core/modules/flow-secret/adapters/env-file/in-memory-env-file.adapter";
+import { NodeEnvFileAdapter } from "@repo/core/modules/flow-secret/adapters/env-file/node-env-file.adapter";
 import { InMemorySecretFileAdapter } from "@repo/core/modules/flow-secret/adapters/secret-file/in-memory-secret-file.adapter";
 import { NodeSecretFileAdapter } from "@repo/core/modules/flow-secret/adapters/secret-file/node-secret-file.adapter";
 import {
@@ -19,6 +25,7 @@ import {
   RUN_INPUTS_FILE_PORT,
 } from "@repo/core/modules/flow-secret/services/flow-run-inputs/flow-run-inputs.service";
 import { KeptInputsService } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
+import { SecretLookupService } from "@repo/core/modules/flow-secret/services/secret-lookup/secret-lookup.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
 import { SecretShelfKeepService } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
 import { SecretShelfTextService } from "@repo/core/modules/flow-secret/services/secret-shelf-text/secret-shelf-text.service";
@@ -50,11 +57,20 @@ const RUN_INPUTS_FILE = ["verdikt", "flow-run-inputs.json"] as const;
             ),
       inject: [CoreConfigService],
     },
+    {
+      provide: ENV_FILE_PORT,
+      useFactory: (config: CoreConfigService): EnvFilePort =>
+        config.getAdapterMode() === "fake"
+          ? new InMemoryEnvFileAdapter()
+          : new NodeEnvFileAdapter(),
+      inject: [CoreConfigService],
+    },
     SecretMaskDomainService,
     SecretShelfDomainService,
     SecretShelfTextService,
     SecretShelfKeepService,
     SecretMaskService,
+    SecretLookupService,
     FlowSecretService,
     FlowRunInputsService,
     KeptInputsService,

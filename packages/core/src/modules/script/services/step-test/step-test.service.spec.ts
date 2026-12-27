@@ -84,6 +84,7 @@ describe("StepTestService", () => {
         name: "SLACK_BOT_TOKEN",
         value: TOKEN,
         flows: null,
+        tools: [],
       }),
     ).resolves.toEqual({ state: "set" });
   }

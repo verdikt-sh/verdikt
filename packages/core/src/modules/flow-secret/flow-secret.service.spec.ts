@@ -1,6 +1,8 @@
 import type { TestingModule } from "@nestjs/testing";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { ENV_FILE_PORT } from "@repo/core/modules/flow-secret/adapters/env-file/env-file.port";
+import type { InMemoryEnvFileAdapter } from "@repo/core/modules/flow-secret/adapters/env-file/in-memory-env-file.adapter";
 import {
   SECRET_FILE_PORT,
   type SecretFilePort,
@@ -86,11 +88,22 @@ describe("FlowSecretService", () => {
     port.launchEnv = { ...port.launchEnv, ...env };
   }
 
+  function envFile(): InMemoryEnvFileAdapter {
+    return module.get<symbol, InMemoryEnvFileAdapter>(ENV_FILE_PORT, {
+      strict: false,
+    });
+  }
+
   it("keeps a secret in the keychain and shows only its name and a hidden preview", async () => {
     const secrets = await boot();
 
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "set" });
 
     const overview = await secrets.overview();
@@ -103,11 +116,17 @@ describe("FlowSecretService", () => {
 
   it("gives a step only the secrets it names, looked up on this device then in the shell", async () => {
     const secrets = await boot();
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
     await secrets.set({
       name: "OTHER_TOKEN",
       value: "other-token-1",
       flows: null,
+      tools: [],
     });
     shell({ LINEAR_TOKEN: "lin_from_the_shell" });
 
@@ -125,7 +144,12 @@ describe("FlowSecretService", () => {
 
   it("never puts a secret it keeps in the environment an agent starts with", async () => {
     const secrets = await boot();
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
     await secrets.environmentFor({ flow: "ship", names: ["SLACK_BOT_TOKEN"] });
 
     const agent = module.get(ShellEnvironmentService).agentEnvironment({});
@@ -140,6 +164,7 @@ describe("FlowSecretService", () => {
       name: "SLACK_BOT_TOKEN",
       value: TOKEN,
       flows: ["deploy"],
+      tools: [],
     });
     shell({ LINEAR_TOKEN: "lin_from_the_shell" });
 
@@ -161,8 +186,14 @@ describe("FlowSecretService", () => {
       name: "SLACK_BOT_TOKEN",
       value: "xoxb-the-old-one",
       flows: null,
+      tools: [],
     });
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
     shell({ LINEAR_TOKEN: "lin_from_the_shell" });
     await secrets.environmentFor({ flow: "ship", names: ["LINEAR_TOKEN"] });
     const masks = module.get(SecretMaskService);
@@ -170,6 +201,22 @@ describe("FlowSecretService", () => {
     expect(masks.text(`${TOKEN} xoxb-the-old-one lin_from_the_shell`)).toBe(
       "•••• SLACK_BOT_TOKEN •••• •••• LINEAR_TOKEN",
     );
+  });
+
+  it("masks each line of a secret it keeps on several lines, replaced or not, as a log is masked by line", async () => {
+    const secrets = await boot();
+    for (const value of [
+      "old-first-line\nold-second-line",
+      "first-line-1\r\nsecond-line-2",
+    ]) {
+      await secrets.set({ name: "SIGNING_KEY", value, flows: null, tools: [] });
+    }
+
+    expect(
+      ["got second-line-2", "got old-second-line"].map((line) =>
+        secrets.maskText(line),
+      ),
+    ).toEqual(["got •••• SIGNING_KEY", "got ••••"]);
   });
 
   it("stores nothing on Linux without a keyring until the user agrees to the file", async () => {
@@ -186,12 +233,22 @@ describe("FlowSecretService", () => {
       fileOffered: true,
     });
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "no-place" });
     await expect(file.read()).resolves.toBeNull();
 
     await expect(secrets.keepInFile()).resolves.toBe(true);
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
 
     await expect(secrets.overview()).resolves.toMatchObject({ place: "file" });
     await expect(file.read()).resolves.toContain(`SLACK_BOT_TOKEN="${TOKEN}"`);
@@ -211,7 +268,12 @@ describe("FlowSecretService", () => {
 
   it("forgets a secret, and a step that names it then misses it", async () => {
     const secrets = await boot();
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
 
     await secrets.forget("SLACK_BOT_TOKEN");
 
@@ -249,7 +311,12 @@ describe("FlowSecretService", () => {
     ]);
     await expect(secrets.byteMask()).resolves.toBeNull();
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "unreadable" });
     await expect(secrets.overview()).resolves.toMatchObject({
       unreadable: true,
@@ -267,11 +334,16 @@ describe("FlowSecretService", () => {
       secrets: [],
     });
     await expect(
-      secrets.set({ name: "slack", value: TOKEN, flows: null }),
+      secrets.set({ name: "slack", value: TOKEN, flows: null, tools: [] }),
     ).resolves.toEqual({ state: "refused", reason: "name" });
     expect(replaced).not.toHaveBeenCalled();
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "set" });
 
     expect(replaced).toHaveBeenCalledTimes(1);
@@ -293,8 +365,18 @@ describe("FlowSecretService", () => {
     const secrets = await boot({ store: rekeyed().store });
     const at = module.get(ClockService).now();
 
-    await secrets.set({ name: "FIRST_TOKEN", value: TOKEN, flows: null });
-    await secrets.set({ name: "OTHER_TOKEN", value: `${TOKEN}2`, flows: null });
+    await secrets.set({
+      name: "FIRST_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
+    await secrets.set({
+      name: "OTHER_TOKEN",
+      value: `${TOKEN}2`,
+      flows: null,
+      tools: [],
+    });
     await secrets.forget("FIRST_TOKEN");
 
     await expect(secrets.byteMask()).resolves.toMatchObject({ since: at });
@@ -306,7 +388,12 @@ describe("FlowSecretService", () => {
     const secrets = await boot({ store });
 
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "unwritable" });
 
     await expect(secrets.byteMask()).resolves.toBeNull();
@@ -326,7 +413,12 @@ describe("FlowSecretService", () => {
       return Promise.resolve(true);
     });
 
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
     slow.resolve({ state: "absent" });
     await Promise.all(early);
 
@@ -383,7 +475,12 @@ describe("FlowSecretService", () => {
       place: "file",
     });
     await expect(
-      secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null }),
+      secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      }),
     ).resolves.toEqual({ state: "set" });
 
     expect(replaced).toHaveBeenCalledTimes(1);
@@ -397,7 +494,12 @@ describe("FlowSecretService", () => {
       decrypt: (value) => Promise.resolve(unlocked ? value : null),
     });
     const secrets = await boot({ store: keychain });
-    await secrets.set({ name: "SLACK_BOT_TOKEN", value: TOKEN, flows: null });
+    await secrets.set({
+      name: "SLACK_BOT_TOKEN",
+      value: TOKEN,
+      flows: null,
+      tools: [],
+    });
     await module.close();
     unlocked = false;
     const again = await boot({ store: keychain });
@@ -411,6 +513,193 @@ describe("FlowSecretService", () => {
     await expect(again.overview()).resolves.toMatchObject({
       unreadable: false,
       secrets: [{ name: "SLACK_BOT_TOKEN" }],
+    });
+  });
+
+  describe("for a tool", () => {
+    const ROOT = "/repo";
+    const FROM_FILE = "env-file-planted-value";
+
+    function asked(...names: string[]) {
+      return { tool: "videos/search", repoRoot: ROOT, names };
+    }
+
+    it("looks on this device, then in the .env of the project, never in the shell", async () => {
+      const secrets = await boot();
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      });
+      envFile().put(ROOT, {
+        SLACK_BOT_TOKEN: "not-this-one",
+        API_KEY: FROM_FILE,
+        BLANK: "",
+      });
+      shell({ LINEAR_TOKEN: "lin_from_the_shell" });
+      const request = asked(
+        "SLACK_BOT_TOKEN",
+        "API_KEY",
+        "BLANK",
+        "LINEAR_TOKEN",
+      );
+
+      await expect(secrets.lookupForTool(request)).resolves.toEqual({
+        secrets: [
+          { name: "SLACK_BOT_TOKEN", found: "device", ready: true },
+          { name: "API_KEY", found: "env-file", ready: true },
+          { name: "BLANK", found: "missing", ready: false },
+          { name: "LINEAR_TOKEN", found: "missing", ready: false },
+        ],
+        envFileUnreadable: false,
+      });
+      await expect(secrets.environmentForTool(request)).resolves.toEqual({
+        env: { SLACK_BOT_TOKEN: TOKEN, API_KEY: FROM_FILE },
+        missing: ["BLANK", "LINEAR_TOKEN"],
+        unreadable: false,
+        envFileUnreadable: false,
+      });
+      await vi.waitFor(async () => {
+        const { secrets: kept } = await secrets.overview();
+        expect(kept[0]?.usedAt).toEqual(module.get(ClockService).now());
+      });
+    });
+
+    it("hides a secret limited to flows from a tool it does not name", async () => {
+      const secrets = await boot();
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: ["ship"],
+        tools: [],
+      });
+      const request = asked("SLACK_BOT_TOKEN");
+
+      await expect(secrets.lookupForTool(request)).resolves.toMatchObject({
+        secrets: [{ found: "limited", ready: false }],
+      });
+      await expect(secrets.environmentForTool(request)).resolves.toMatchObject({
+        env: {},
+        missing: ["SLACK_BOT_TOKEN"],
+      });
+      envFile().put(ROOT, { SLACK_BOT_TOKEN: FROM_FILE });
+      await expect(secrets.environmentForTool(request)).resolves.toMatchObject({
+        env: { SLACK_BOT_TOKEN: FROM_FILE },
+      });
+
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: ["ship"],
+        tools: ["videos/search"],
+      });
+      await expect(secrets.environmentForTool(request)).resolves.toMatchObject({
+        env: { SLACK_BOT_TOKEN: TOKEN },
+      });
+    });
+
+    it("finds nothing in a .env without a project, and says when the file cannot be read", async () => {
+      const secrets = await boot();
+      envFile().breakAt(ROOT);
+      const missing = [{ name: "API_KEY", found: "missing", ready: false }];
+
+      await expect(secrets.lookupForTool(asked("API_KEY"))).resolves.toEqual({
+        secrets: missing,
+        envFileUnreadable: true,
+      });
+      await expect(
+        secrets.lookupForTool({ ...asked("API_KEY"), repoRoot: null }),
+      ).resolves.toEqual({ secrets: missing, envFileUnreadable: false });
+    });
+
+    it("does not fall back on the .env while the secrets of this device cannot be read", async () => {
+      const locked = new InMemorySecretStoreAdapter();
+      vi.spyOn(locked, "read").mockResolvedValue({ state: "unreadable" });
+      const secrets = await boot({ store: locked });
+      envFile().put(ROOT, { API_KEY: FROM_FILE });
+
+      await expect(
+        secrets.lookupForTool(asked("API_KEY")),
+      ).resolves.toMatchObject({
+        secrets: [{ name: "API_KEY", found: "unreadable", ready: false }],
+      });
+      await expect(
+        secrets.environmentForTool(asked("API_KEY")),
+      ).resolves.toMatchObject({ env: {}, unreadable: true });
+    });
+
+    it("never gives a flow step a value of the .env", async () => {
+      const secrets = await boot();
+      envFile().put(ROOT, { API_KEY: FROM_FILE });
+      await secrets.environmentForTool(asked("API_KEY"));
+
+      await expect(
+        secrets.environmentFor({ flow: "ship", names: ["API_KEY"] }),
+      ).resolves.toMatchObject({ env: {}, missing: ["API_KEY"] });
+    });
+
+    it("masks every value a tool got from a .env, in text and bytes, after the file changed and across projects", async () => {
+      const secrets = await boot();
+      const values = [FROM_FILE, "env-file-second-value", "env-file-elsewhere"];
+      envFile().put(ROOT, { API_KEY: FROM_FILE, NODE_ENV: "production" });
+      await secrets.environmentForTool(asked("API_KEY"));
+      envFile().put(ROOT, { API_KEY: "env-file-second-value" });
+      await secrets.environmentForTool(asked("API_KEY"));
+      envFile().put("/other", { API_KEY: "env-file-elsewhere" });
+      await secrets.environmentForTool({
+        ...asked("API_KEY"),
+        repoRoot: "/other",
+      });
+      const encoded = Buffer.from(FROM_FILE).toString("base64");
+
+      expect(
+        secrets.maskText(`${values.join(" ")} ${encoded} production`),
+      ).toBe("•••• API_KEY •••• API_KEY •••• API_KEY •••• API_KEY production");
+      const mask = await secrets.byteMask();
+      const sent = Buffer.from(
+        mask?.bytes(Buffer.from(values.join(" "))) ?? [],
+      ).toString("utf8");
+      expect(sent).toBe(
+        values.map((value) => "*".repeat(value.length)).join(" "),
+      );
+    });
+
+    it("masks a value of several lines printed one line at a time", async () => {
+      const secrets = await boot();
+      envFile().put(ROOT, {
+        SIGNING_KEY: "first-line-of-key\nsecond-line-of-key",
+      });
+      await secrets.environmentForTool(asked("SIGNING_KEY"));
+
+      expect(secrets.maskText("got second-line-of-key")).toBe(
+        "got •••• SIGNING_KEY",
+      );
+    });
+
+    it("keeps no value of the .env in what it stores or shows", async () => {
+      const store = new InMemorySecretStoreAdapter();
+      const write = vi.spyOn(store, "write");
+      const secrets = await boot({ store });
+      await secrets.set({
+        name: "SLACK_BOT_TOKEN",
+        value: TOKEN,
+        flows: null,
+        tools: [],
+      });
+      envFile().put(ROOT, { API_KEY: FROM_FILE });
+      const request = asked("SLACK_BOT_TOKEN", "API_KEY");
+      await secrets.environmentForTool(request);
+
+      const shown = [
+        await secrets.lookupForTool(request),
+        await secrets.overview(),
+      ];
+
+      expect(write).toHaveBeenCalled();
+      expect(JSON.stringify([write.mock.calls, shown])).not.toContain(
+        FROM_FILE,
+      );
     });
   });
 });

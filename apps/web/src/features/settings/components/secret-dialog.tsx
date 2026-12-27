@@ -92,10 +92,12 @@ export function SecretDialog({
     if (!ready) {
       return;
     }
+    const chosen = scopes.find(({ key }) => key === scope)?.flows ?? null;
     onSave({
       name: name.trim(),
       value,
-      flows: scopes.find(({ key }) => key === scope)?.flows ?? null,
+      flows: chosen,
+      tools: chosen === null ? [] : (replacing?.tools ?? []),
     }).then(
       (result) => {
         const notSet = notSetOf(result);

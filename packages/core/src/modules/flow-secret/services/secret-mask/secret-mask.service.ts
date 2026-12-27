@@ -10,14 +10,23 @@ import {
   SecretMaskDomainService,
 } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
 
+function partsOf(value: string): string[] {
+  return [value, ...value.split(/\r?\n/u).map((line) => line.trim())];
+}
+
 function maskable(values: readonly MaskedValue[]): MaskedValue[] {
-  return values.filter(({ value }) => value.length >= MIN_SECRET_LENGTH);
+  return values
+    .flatMap(({ name, value }) =>
+      partsOf(value).map((part) => ({ name, value: part })),
+    )
+    .filter(({ value }) => value.length >= MIN_SECRET_LENGTH);
 }
 
 @Injectable()
 export class SecretMaskService {
   private shelf: SecretShelf = EMPTY_SHELF;
   private readonly shell = new Map<string, string>();
+  private readonly envFiles = new Map<string, Set<string>>();
   private readonly runs = new Map<string, readonly MaskedValue[]>();
   private mask: SecretMask;
 
@@ -50,6 +59,18 @@ export class SecretMaskService {
     this.rebuild();
   }
 
+  public keepEnvFile(found: ReadonlyMap<string, string>): void {
+    if (found.size === 0) {
+      return;
+    }
+    for (const [name, value] of found) {
+      const known = this.envFiles.get(name) ?? new Set<string>();
+      known.add(value);
+      this.envFiles.set(name, known);
+    }
+    this.rebuild();
+  }
+
   public keepRun(runId: string, values: readonly MaskedValue[]): void {
     this.runs.set(runId, values);
     this.rebuild();
@@ -73,6 +94,9 @@ export class SecretMaskService {
     return [
       ...this.shelf.retired.map((value) => ({ name: null, value })),
       ...[...this.runs.values()].flat(),
+      ...[...this.envFiles].flatMap(([name, values]) =>
+        [...values].map((value) => ({ name, value })),
+      ),
       ...[...this.shell].map(([name, value]) => ({ name, value })),
       ...this.shelf.secrets.map(({ name, value }) => ({ name, value })),
     ];

@@ -21,12 +21,18 @@ import {
   type KeptInputs,
   KeptInputsService,
 } from "@repo/core/modules/flow-secret/services/kept-inputs/kept-inputs.service";
+import {
+  type ResolvedSecret,
+  type SecretLookup,
+  SecretLookupService,
+  type SecretRequest,
+  type ToolSecretRequest,
+} from "@repo/core/modules/flow-secret/services/secret-lookup/secret-lookup.service";
 import { SecretMaskService } from "@repo/core/modules/flow-secret/services/secret-mask/secret-mask.service";
 import {
   SecretShelfKeepService,
   type Shelved,
 } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 export { SECRET_NAME_PATTERN } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
 export { FLOW_SECRETS } from "@repo/core/modules/flow-secret/services/secret-shelf-keep/secret-shelf-keep.service";
@@ -36,16 +42,11 @@ export type { KeptInputs } from "@repo/core/modules/flow-secret/services/kept-in
 
 const SHOWN_START = 4;
 const SHOWN_START_FROM = 16;
-export type SecretLookup =
-  | "device"
-  | "shell"
-  | "limited"
-  | "missing"
-  | "unreadable";
 
 const FOUND_FOR_A_RUN: Record<SecretLookup, boolean> = {
   device: true,
   shell: true,
+  "env-file": true,
   limited: false,
   missing: false,
   unreadable: false,
@@ -61,6 +62,7 @@ export interface SecretSummary {
   name: string;
   preview: string;
   flows: string[] | null;
+  tools: string[];
   setAt: Date;
   replacedAt: Date | null;
   usedAt: Date | null;
@@ -79,6 +81,7 @@ export interface SecretInput {
   name: string;
   value: string;
   flows: string[] | null;
+  tools: string[];
 }
 
 export type SecretSetResult =
@@ -87,11 +90,6 @@ export type SecretSetResult =
   | { state: "no-place" }
   | { state: "unreadable" }
   | { state: "unwritable" };
-
-export interface SecretRequest {
-  flow: string;
-  names: readonly string[];
-}
 
 export interface FoundSecret {
   name: string;
@@ -105,9 +103,13 @@ export interface SecretEnvironment {
   unreadable: boolean;
 }
 
-interface Resolved {
-  found: SecretLookup;
-  value: string | null;
+export interface ToolSecretLookup {
+  secrets: FoundSecret[];
+  envFileUnreadable: boolean;
+}
+
+export interface ToolSecretEnvironment extends SecretEnvironment {
+  envFileUnreadable: boolean;
 }
 
 type Decide = (
@@ -133,10 +135,6 @@ function notKept(
     : { state: "unreadable" };
 }
 
-function shelfOf(shelved: Shelved): SecretShelf {
-  return shelved.state === "kept" ? shelved.shelf : EMPTY_SHELF;
-}
-
 @Injectable()
 export class FlowSecretService implements OnApplicationBootstrap {
   private shelved: Promise<Shelved> | null = null;
@@ -145,12 +143,12 @@ export class FlowSecretService implements OnApplicationBootstrap {
 
   public constructor(
     private readonly keeper: SecretShelfKeepService,
-    private readonly shell: ShellEnvironmentService,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
     private readonly shelves: SecretShelfDomainService,
     private readonly masks: SecretMaskService,
     private readonly runInputs: FlowRunInputsService,
+    private readonly lookups: SecretLookupService,
     private readonly kept: KeptInputsService,
   ) {}
 
@@ -208,13 +206,13 @@ export class FlowSecretService implements OnApplicationBootstrap {
     return {
       reach: mask.longestForm,
       bytes: mask.bytes,
-      since: shelfOf(shelved).startedAgainAt,
+      since: this.keeper.shelfOf(shelved).startedAgainAt,
     };
   }
 
   public async overview(): Promise<SecretOverview> {
     const shelved = await this.read();
-    const kept = shelfOf(shelved).secrets;
+    const kept = this.keeper.shelfOf(shelved).secrets;
     const place = await this.keeper.placeFor(shelved);
     return {
       place,
@@ -223,10 +221,11 @@ export class FlowSecretService implements OnApplicationBootstrap {
       unreadable: shelved.state === "unreadable",
       shortest: MIN_SECRET_LENGTH,
       secrets: kept.map(
-        ({ name, value, flows, setAt, replacedAt, usedAt }) => ({
+        ({ name, value, flows, tools, setAt, replacedAt, usedAt }) => ({
           name,
           preview: previewOf(value),
           flows,
+          tools,
           setAt,
           replacedAt,
           usedAt,
@@ -308,23 +307,19 @@ export class FlowSecretService implements OnApplicationBootstrap {
     this.masks.keep(shelved.shelf);
   }
 
-  public async lookup({ flow, names }: SecretRequest): Promise<FoundSecret[]> {
-    const shelved = await this.read();
-    const shell = this.shell.agentEnvironment({});
-    return names.map((name) => {
-      const { found } = this.resolve(shelved, { shell, name, flow });
-      return { name, found, ready: FOUND_FOR_A_RUN[found] };
-    });
+  public async lookup(request: SecretRequest): Promise<FoundSecret[]> {
+    return this.foundIn(this.lookups.forFlow(await this.read(), request));
   }
 
   public async fromShell(names: readonly string[]): Promise<string[]> {
-    const shelf = shelfOf(await this.read());
-    const shell = this.shell.agentEnvironment({});
-    return names.filter(
-      (name) =>
-        this.shelves.find(shelf, name) === null &&
-        this.maskedShellValue(shell, name) !== null,
-    );
+    const shelf = this.keeper.shelfOf(await this.read());
+    return [
+      ...this.lookups
+        .fromShell(
+          names.filter((name) => this.shelves.find(shelf, name) === null),
+        )
+        .keys(),
+    ];
   }
 
   public async environmentFor(
@@ -334,16 +329,46 @@ export class FlowSecretService implements OnApplicationBootstrap {
       return { env: {}, missing: [], unreadable: false };
     }
     const shelved = await this.read();
-    const shell = this.shell.agentEnvironment({});
+    return this.handedOver(shelved, this.lookups.forFlow(shelved, request));
+  }
+
+  public async lookupForTool(
+    request: ToolSecretRequest,
+  ): Promise<ToolSecretLookup> {
+    const { resolved, envFileUnreadable } = await this.lookups.forTool(
+      await this.read(),
+      request,
+    );
+    return { secrets: this.foundIn(resolved), envFileUnreadable };
+  }
+
+  public async environmentForTool(
+    request: ToolSecretRequest,
+  ): Promise<ToolSecretEnvironment> {
+    const shelved = await this.read();
+    const { resolved, envFileUnreadable } = await this.lookups.forTool(
+      shelved,
+      request,
+    );
+    return { ...this.handedOver(shelved, resolved), envFileUnreadable };
+  }
+
+  private foundIn(resolved: readonly ResolvedSecret[]): FoundSecret[] {
+    return resolved.map(({ name, found }) => ({
+      name,
+      found,
+      ready: FOUND_FOR_A_RUN[found],
+    }));
+  }
+
+  private handedOver(
+    shelved: Shelved,
+    resolved: readonly ResolvedSecret[],
+  ): SecretEnvironment {
     const env: Record<string, string> = {};
     const missing: string[] = [];
     const fromDevice: string[] = [];
-    for (const name of request.names) {
-      const { found, value } = this.resolve(shelved, {
-        shell,
-        name,
-        flow: request.flow,
-      });
+    for (const { name, found, value } of resolved) {
       if (value === null) {
         missing.push(name);
         continue;
@@ -354,67 +379,21 @@ export class FlowSecretService implements OnApplicationBootstrap {
       }
     }
     if (fromDevice.length > 0) {
-      void this.change(async (now) =>
-        Promise.resolve({
-          result: { state: "set" },
-          next:
-            now.state === "kept"
-              ? this.shelves.used(now.shelf, {
-                  names: fromDevice,
-                  at: this.clock.now(),
-                })
-              : null,
-        }),
-      );
+      this.markUsed(fromDevice);
     }
     return { env, missing, unreadable: shelved.state === "unreadable" };
   }
 
-  private resolve(
-    shelved: Shelved,
-    {
-      shell,
-      name,
-      flow,
-    }: {
-      shell: Record<string, string | undefined>;
-      name: string;
-      flow: string;
-    },
-  ): Resolved {
-    const shelf = shelfOf(shelved);
-    if (this.shelves.accessOf(shelf, { name, flow }) === "kept") {
-      return {
-        found: "device",
-        value: this.shelves.find(shelf, name)?.value ?? null,
-      };
-    }
-    if (shelved.state === "unreadable") {
-      return { found: "unreadable", value: null };
-    }
-    const fromShell = this.maskedShellValue(shell, name);
-    if (fromShell !== null) {
-      return { found: "shell", value: fromShell };
-    }
-    return {
-      found:
-        this.shelves.accessOf(shelf, { name, flow }) === "limited"
-          ? "limited"
-          : "missing",
-      value: null,
-    };
-  }
-
-  private maskedShellValue(
-    shell: Record<string, string | undefined>,
-    name: string,
-  ): string | null {
-    const value = shell[name];
-    if (value === undefined || value === "") {
-      return null;
-    }
-    this.masks.keepShell(name, value);
-    return value;
+  private markUsed(names: readonly string[]): void {
+    void this.change(async (now) =>
+      Promise.resolve({
+        result: { state: "set" },
+        next:
+          now.state === "kept"
+            ? this.shelves.used(now.shelf, { names, at: this.clock.now() })
+            : null,
+      }),
+    );
   }
 
   private async settable(): Promise<Settable> {
@@ -484,7 +463,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
       return this.read();
     }
     if (shelved.state !== "unreadable") {
-      this.masks.keep(shelfOf(shelved));
+      this.masks.keep(this.keeper.shelfOf(shelved));
     }
     if (shelved.state !== "kept") {
       this.shelved = null;

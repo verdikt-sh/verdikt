@@ -76,6 +76,7 @@ describe("StepScriptService", () => {
       name: "SLACK_BOT_TOKEN",
       value: TOKEN,
       flows: null,
+      tools: [],
     });
     expect(set).toEqual({ state: "set" });
   }
@@ -1371,6 +1372,7 @@ describe("StepScriptService", () => {
         name: "NPM_TOKEN",
         value: "npm-planted-unnamed-8812",
         flows: null,
+        tools: [],
       });
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
@@ -1486,6 +1488,7 @@ describe("StepScriptService", () => {
         name: "SLACK_BOT_TOKEN",
         value: replacing,
         flows: null,
+        tools: [],
       });
       const script = frozen();
       bed.scripts.write(`${WORKTREE}/scripts/check.sh`, CHECK);
