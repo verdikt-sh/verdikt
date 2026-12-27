@@ -10,6 +10,7 @@ import { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -162,6 +163,7 @@ async function startHost(): Promise<Host> {
     flows: app.get(FlowService),
     tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
+    agentAccounts: app.get(AgentAccountService),
   });
   channel.port1.start();
   const host = {

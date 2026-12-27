@@ -478,6 +478,7 @@ describe.each(ADAPTERS)(
         timeoutMs: 5000,
         queue: "title",
         maxBytes: 4096,
+        env: {},
         isolated: false,
         signal: null,
       });
@@ -524,6 +525,7 @@ describe.each(ADAPTERS)(
           timeoutMs: 5000,
           queue: "title",
           maxBytes: 4096,
+          env: {},
           isolated: false,
           signal: null,
         }),

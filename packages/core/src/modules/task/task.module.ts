@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
@@ -57,6 +58,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 @Module({
   imports: [
+    CoreAgentAccountModule,
     CoreWorktreeModule,
     CorePreferenceModule,
     CoreSessionModule,

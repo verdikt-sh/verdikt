@@ -4,7 +4,7 @@ status: accepted
 
 # 0306 — A flow trusts its tools once the line is on the default branch
 
-A flow that improves tools, or writes some, stops at every change: each version is new, so each is asked about ([ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md), [ADR-0298](0298-a-flow-asks-about-the-tools-of-its-branch-once-and-runs-the-file-of-the-worktree.md)). `trust-tools: true`, at the top of the flow file, lets its new and changed tools run without that question. This completes [ADR-0250](0250-the-start-question-covers-the-whole-flow-and-is-answered-where-it-is-asked.md) and ADR-0298, which stay accepted.
+A flow that improves tools, or writes some, stops at every change: each version is new, so each is asked about ([ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md), [ADR-0308](0308-a-flow-asks-about-the-tools-of-its-branch-once-and-runs-the-file-of-the-worktree.md)). `trust-tools: true`, at the top of the flow file, lets its new and changed tools run without that question. This completes [ADR-0250](0250-the-start-question-covers-the-whole-flow-and-is-answered-where-it-is-asked.md) and ADR-0308, which stay accepted.
 
 **The line counts by itself only on the default branch.** An agent can write it in its worktree, and a colleague on a branch. So the file launched must have the line, and so must the file of the same name at the commit of the default branch of the remote, `origin/HEAD`, as last fetched, read again at each launch. Verdikt asks whenever that is not certain: no remote, no such file there, a file it cannot read or that has a problem, a local copy, a task's worktree or another branch whose line is not there yet, and a personal flow, which has no default branch.
 

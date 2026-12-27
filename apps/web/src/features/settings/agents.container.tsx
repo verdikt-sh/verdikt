@@ -5,6 +5,7 @@ import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { ClaudeAccounts } from "~/features/settings/components/claude-accounts";
 import { ClaudeCodeLine } from "~/features/settings/components/claude-code-line";
 import {
   AdditionLines,
@@ -15,6 +16,7 @@ import {
   SettingNote,
 } from "~/features/settings/components/setting-group";
 import { SettingChoice } from "~/features/settings/components/setting-line";
+import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
 import { EFFORT_LABELS, EFFORTS } from "~/lib/effort";
 import {
@@ -91,6 +93,8 @@ export function AgentsContainer() {
           onCheckAgain={claudeCode.checkAgain}
         />
       </SettingGroup>
+      <ClaudeAccounts />
+      <SpaceAccounts />
       <SettingGroup
         title="Instructions"
         note="what Verdikt tells every agent it starts"

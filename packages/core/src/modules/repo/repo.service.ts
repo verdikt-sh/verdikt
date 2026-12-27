@@ -3,9 +3,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { EventBus } from "@nestjs/cqrs";
 import { GitMissingException } from "@repo/core/libs/exceptions/exception";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitCommitFileInput,
   type GitFileCommit,
@@ -23,7 +21,6 @@ import {
   REPO_REPOSITORY,
   type RepoRepositoryPort,
 } from "@repo/core/modules/repo/database/repo/repo.repository.port";
-import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
 import type { RepoAggregate } from "@repo/core/modules/repo/domain/repo/repo.aggregate";
 import {
   BranchGoneException,
@@ -43,6 +40,7 @@ import type {
   RepoFork,
 } from "@repo/core/modules/repo/domain/repo/repo.types";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
+import { RepoBaseService } from "@repo/core/modules/repo/services/repo-base/repo-base.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export type {
@@ -66,15 +64,12 @@ const ORIGIN_BRANCHES = "refs/remotes/origin/";
 
 const UNREAD: GitTreeBlob = { mode: "unread", bytes: null };
 
-export const BASE_FETCH_INTERVAL_MS = 5 * 60 * 1000;
-
 function viewOf({ id, root, name, startRef }: RepoAggregate): RepoView {
   return { id, root, name, startRef };
 }
 
 @Injectable()
 export class RepoService implements OnApplicationBootstrap {
-  private readonly fetchedAt = new Map<string, number>();
   private readonly logger: LoggerPort;
 
   public constructor(
@@ -82,23 +77,14 @@ export class RepoService implements OnApplicationBootstrap {
     private readonly git: GitService,
     private readonly remotes: RepoRemoteDomainService,
     private readonly worktrees: WorktreeService,
-    private readonly clock: ClockService,
-    private readonly events: EventBus,
+    private readonly bases: RepoBaseService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "repo" });
   }
 
-  public async base({
-    root,
-  }: Pick<RepoView, "root">): Promise<RepoBase | null> {
-    const found = await this.unlessGitFails(
-      "the base ref of a repo could not be read",
-      () => this.git.baseRef(root),
-    );
-    return found === null
-      ? null
-      : { ref: found.name, commit: found.commit, refFile: found.refFile };
+  public base(repo: Pick<RepoView, "root">): Promise<RepoBase | null> {
+    return this.bases.read(repo);
   }
 
   public async isBaseMissing({
@@ -375,17 +361,11 @@ export class RepoService implements OnApplicationBootstrap {
   }
 
   public fetchBase(repo: RepoView): void {
-    const now = this.clock.now().getTime();
-    const last = this.fetchedAt.get(repo.id) ?? null;
-    if (last !== null && now - last < BASE_FETCH_INTERVAL_MS) {
-      return;
-    }
-    this.fetchedAt.set(repo.id, now);
-    void this.fetched(repo).catch((error: unknown) => {
-      this.logger.warn("the base ref of a repo could not be fetched", {
-        err: error,
-      });
-    });
+    this.bases.fetch(repo);
+  }
+
+  public freshStart(repo: RepoView, startRef: string | null): Promise<void> {
+    return this.bases.freshStart(repo, startRef);
   }
 
   public async remoteOf({
@@ -480,21 +460,6 @@ export class RepoService implements OnApplicationBootstrap {
         this.logger.warn(message, { err: error });
       }
       return null;
-    }
-  }
-
-  private async fetched(repo: RepoView): Promise<void> {
-    const before = await this.base(repo);
-    if (before === null) {
-      this.fetchedAt.delete(repo.id);
-      return;
-    }
-    if (!(await this.git.fetch(repo.root))) {
-      return;
-    }
-    const after = await this.base(repo);
-    if (after?.commit !== before.commit) {
-      this.events.publish(new RepoBaseMovedEvent(repo.id));
     }
   }
 }

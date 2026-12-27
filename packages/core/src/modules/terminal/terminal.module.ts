@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from "@nestjs/common";
+import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { ProcessService } from "@repo/core/modules/process/process.service";
@@ -18,6 +19,7 @@ import { ResizeTerminalCommandHandler } from "@repo/core/modules/terminal/comman
 import { ListForegroundCommandsQueryHandler } from "@repo/core/modules/terminal/queries/list-foreground-commands/list-foreground-commands.query-handler";
 import { OfferedTerminalPortsService } from "@repo/core/modules/terminal/services/offered-terminal-ports/offered-terminal-ports.service";
 import { OpenTerminalsService } from "@repo/core/modules/terminal/services/open-terminals/open-terminals.service";
+import { SessionRestartService } from "@repo/core/modules/terminal/services/session-restart/session-restart.service";
 import { StepTerminalService } from "@repo/core/modules/terminal/services/step-terminal/step-terminal.service";
 import { TaskCommandService } from "@repo/core/modules/terminal/services/task-command/task-command.service";
 import { TerminalPlaceService } from "@repo/core/modules/terminal/services/terminal-place/terminal-place.service";
@@ -41,6 +43,7 @@ export class CoreTerminalModule {
     return {
       module: CoreTerminalModule,
       imports: [
+        CoreAgentAccountModule,
         CoreFlowModule,
         CoreScriptModule,
         CoreSessionModule,
@@ -68,6 +71,7 @@ export class CoreTerminalModule {
         TerminalPlaceService,
         TerminalService,
         StepTerminalService,
+        SessionRestartService,
         OpenTerminalCommandHandler,
         ResizeTerminalCommandHandler,
         AttachTerminalCommandHandler,

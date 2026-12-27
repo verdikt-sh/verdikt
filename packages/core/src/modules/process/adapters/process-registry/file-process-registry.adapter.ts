@@ -37,6 +37,7 @@ const ownerSchema = z.object({
     "mcp-server",
     "variant-clone",
     "lane-worktree",
+    "claude-account",
   ]),
   id: z.string(),
 });
