@@ -18,6 +18,7 @@ import {
   withRestored,
   withSaved,
   withTurned,
+  withTurnUndone,
 } from "~/lib/automation-cache";
 import {
   automationListQuery,
@@ -86,8 +87,7 @@ export function useTurnAutomation() {
       call: (input: Parameters<typeof orpc.automation.turn.call>[0]) =>
         orpc.automation.turn.call(input),
       apply: withTurned,
-      revert: (list, { input: { id, enabled } }) =>
-        withTurned(list, { id, enabled: !enabled }),
+      revert: withTurnUndone,
     }),
   );
 }

@@ -3,6 +3,7 @@ import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
 import {
+  type AutomationCopy,
   type AutomationFlowLevel,
   type AutomationInputFault,
   type AutomationInputs,
@@ -16,7 +17,7 @@ import { z } from "zod";
 
 type StoredAutomation = Selectable<AutomationTable>;
 
-const LEVELS: readonly AutomationFlowLevel[] = ["project", "personal"];
+const FLOW_LEVELS: readonly AutomationFlowLevel[] = ["project", "personal"];
 
 const INPUTS_JSON = versionedJson<AutomationInputs>(
   z.object({
@@ -35,8 +36,78 @@ const FAULTS_JSON = versionedJson<readonly AutomationInputFault[]>(
   ),
 );
 
+export type AutomationSaveArgs = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  name: string;
+  flowLevel: string;
+  flowName: string;
+  repoName: string;
+  repoRemote: string | null;
+  launchText: string | null;
+  inputs: Record<string, string>;
+  secretInputs: string[];
+  cron: string;
+  enabled: boolean;
+  deviceId: string;
+  takeOvers: number;
+};
+
+export const COPIED_KEYS = [
+  "id",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "name",
+  "flow_level",
+  "flow_name",
+  "repo_name",
+  "repo_remote",
+  "launch_text",
+  "inputs",
+  "cron",
+  "enabled",
+  "device_id",
+  "take_overs",
+] as const satisfies readonly (keyof AutomationTable)[];
+
+type CopiedRow = Pick<
+  Selectable<AutomationTable>,
+  (typeof COPIED_KEYS)[number]
+>;
+
+export interface ReceivedRow {
+  orgId: string;
+  deviceId: string;
+  row: Readonly<Record<string, unknown>>;
+}
+
+const instant = z.iso.datetime().transform((value) => new Date(value));
+
+const RECEIVED = z.object({
+  id: z.uuid(),
+  owner: z.string().min(1),
+  createdAt: instant,
+  updatedAt: instant,
+  deletedAt: instant.nullable(),
+  name: z.string().min(1),
+  flowLevel: z.enum(FLOW_LEVELS),
+  flowName: z.string().min(1),
+  repoName: z.string().min(1),
+  repoRemote: z.string().min(1).nullable(),
+  launchText: z.string().nullable(),
+  inputs: z.record(z.string(), z.string()),
+  secretInputs: z.array(z.string()),
+  cron: z.string().min(1),
+  enabled: z.boolean(),
+  deviceId: z.string().min(1),
+  takeOvers: z.number().int().min(0),
+});
+
 function levelOf(stored: string): AutomationFlowLevel {
-  const level = LEVELS.find((each) => each === stored);
+  const level = FLOW_LEVELS.find((each) => each === stored);
   if (level === undefined) {
     throw new ArgumentInvalidException(`no flow level is called ${stored}`);
   }
@@ -78,6 +149,8 @@ export class AutomationMapper implements PersistenceMapper<
         inputs: INPUTS_JSON.parse(row.inputs),
         cron: row.cron,
         enabled: row.enabled,
+        deviceId: row.device_id,
+        takeOvers: row.take_overs,
         checkedUntil: row.checked_until,
         pause: pauseOf(row),
         deletedAt: row.deleted_at,
@@ -103,6 +176,8 @@ export class AutomationMapper implements PersistenceMapper<
       inputs: INPUTS_JSON.stringify(automation.inputs),
       cron: automation.cron,
       enabled: automation.enabled,
+      device_id: automation.deviceId,
+      take_overs: automation.takeOvers,
       checked_until: automation.checkedUntil,
       paused_reason: pause?.reason ?? null,
       paused_inputs:
@@ -113,6 +188,55 @@ export class AutomationMapper implements PersistenceMapper<
       created_at: automation.createdAt,
       updated_at: automation.updatedAt,
       deleted_at: automation.deletedAt,
+    };
+  }
+
+  public toArgs(row: CopiedRow, deviceId: string): AutomationSaveArgs {
+    const { values, secrets } = INPUTS_JSON.parse(row.inputs);
+    return {
+      id: row.id,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+      deletedAt: row.deleted_at?.toISOString() ?? null,
+      name: row.name,
+      flowLevel: row.flow_level,
+      flowName: row.flow_name,
+      repoName: row.repo_name,
+      repoRemote: row.repo_remote,
+      launchText: row.launch_text,
+      inputs: Object.fromEntries(
+        Object.entries(values).filter(([name]) => !secrets.includes(name)),
+      ),
+      secretInputs: [...secrets],
+      cron: row.cron,
+      enabled: row.enabled,
+      deviceId: row.device_id ?? deviceId,
+      takeOvers: row.take_overs,
+    };
+  }
+
+  public toCopy({ orgId, deviceId, row }: ReceivedRow): AutomationCopy | null {
+    const parsed = RECEIVED.safeParse(row);
+    if (!parsed.success) {
+      return null;
+    }
+    const { data } = parsed;
+    return {
+      id: data.id,
+      orgId,
+      owner: data.owner,
+      name: data.name,
+      flow: { level: data.flowLevel, name: data.flowName },
+      repo: { name: data.repoName, remote: data.repoRemote },
+      launchText: data.launchText,
+      inputs: { values: data.inputs, secrets: data.secretInputs },
+      cron: data.cron,
+      enabled: data.enabled,
+      deviceId: data.deviceId === deviceId ? null : data.deviceId,
+      takeOvers: data.takeOvers,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      deletedAt: data.deletedAt,
     };
   }
 }

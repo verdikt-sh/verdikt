@@ -27,7 +27,9 @@ import { PreviewScheduleQueryHandler } from "@repo/core/modules/automation/queri
 import { ArchivedOccurrenceService } from "@repo/core/modules/automation/services/archived-occurrence/archived-occurrence.service";
 import { AutomationChangeService } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
+import { AutomationCopyService } from "@repo/core/modules/automation/services/automation-copy/automation-copy.service";
 import { AutomationNoticeService } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationOutboxService } from "@repo/core/modules/automation/services/automation-outbox/automation-outbox.service";
 import { AutomationProblemService } from "@repo/core/modules/automation/services/automation-problem/automation-problem.service";
 import { AutomationRecheckService } from "@repo/core/modules/automation/services/automation-recheck/automation-recheck.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
@@ -70,7 +72,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     AutomationService,
     AutomationChangeService,
     AutomationCheckService,
+    AutomationCopyService,
     AutomationNoticeService,
+    AutomationOutboxService,
     AutomationProblemDomainService,
     AutomationProblemService,
     AutomationRecheckService,

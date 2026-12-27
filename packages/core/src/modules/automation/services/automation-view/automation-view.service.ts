@@ -15,11 +15,20 @@ import type { RunOfTaskResponseDto } from "@repo/core/modules/automation/queries
 import { OccurrenceViewService } from "@repo/core/modules/automation/services/occurrence-view/occurrence-view.service";
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
+import {
+  FlowSecretService,
+  type KeptInputs,
+} from "@repo/core/modules/flow-secret/flow-secret.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+
+interface Surroundings {
+  runs: Runs | null;
+  roots: ReadonlyMap<string, string>;
+  kept: KeptInputs | null;
+}
 
 interface Runs {
   last: OccurrenceResponseDto | null;
@@ -58,11 +67,14 @@ export class AutomationViewService {
       this.runsOf(new Set(shown.map(({ id }) => id))),
       this.rootsOfRepos(),
     ]);
-    return shown.map((automation) =>
-      this.viewOf(automation, {
-        runs: runs.get(automation.id) ?? null,
-        roots,
-      }),
+    return Promise.all(
+      shown.map(async (automation) =>
+        this.viewOf(automation, {
+          runs: runs.get(automation.id) ?? null,
+          roots,
+          kept: await this.keptOf(automation),
+        }),
+      ),
     );
   }
 
@@ -75,10 +87,10 @@ export class AutomationViewService {
     const [runs, roots, kept] = await Promise.all([
       this.runsOf(new Set([id])),
       this.rootsOfRepos(),
-      inputs.secrets.length === 0 ? null : this.flowSecrets.keptInputs(id),
+      this.keptOf(automation),
     ]);
     return {
-      ...this.viewOf(automation, { runs: runs.get(id) ?? null, roots }),
+      ...this.viewOf(automation, { runs: runs.get(id) ?? null, roots, kept }),
       launchText: automation.launchText,
       inputs: inputs.values,
       secretInputs: inputs.secrets.map((name) => ({
@@ -105,6 +117,13 @@ export class AutomationViewService {
       namedAt: occurrence.namedAt,
       automationRemoved: !names.has(occurrence.automationId),
     }));
+  }
+
+  private async keptOf({
+    id,
+    inputs,
+  }: AutomationAggregate): Promise<KeptInputs | null> {
+    return inputs.secrets.length === 0 ? null : this.flowSecrets.keptInputs(id);
   }
 
   private async rootsOfRepos(): Promise<Map<string, string>> {
@@ -147,9 +166,10 @@ export class AutomationViewService {
 
   private viewOf(
     automation: AutomationAggregate,
-    { runs, roots }: { runs: Runs | null; roots: ReadonlyMap<string, string> },
+    { runs, roots, kept }: Surroundings,
   ): AutomationResponseDto {
-    const { flow, repo, cron, enabled, pause } = automation;
+    const { flow, repo, cron, pause, runsHere } = automation;
+    const enabled = runsHere && automation.enabled;
     const repoPath = repo.id === null ? null : (roots.get(repo.id) ?? null);
     const [next = null] =
       enabled && pause === null
@@ -174,6 +194,12 @@ export class AutomationViewService {
       enabled,
       pause,
       nextRunAt: next,
+      runsHere,
+      repoMissing: repoPath === null,
+      missingSecrets:
+        kept?.state === "kept"
+          ? automation.inputs.secrets.filter((name) => !(name in kept.values))
+          : [],
       lastRun: runs?.last ?? null,
       runs: runs?.visible ?? [],
     };

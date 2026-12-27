@@ -4,3 +4,7 @@ import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 export class AutomationNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.AUTOMATION_NOT_FOUND;
 }
+
+export class AutomationRepoNotConnectedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.AUTOMATION_REPO_NOT_CONNECTED;
+}

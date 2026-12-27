@@ -98,8 +98,10 @@ export class ScheduleFollowService implements OnModuleDestroy {
     const look: Look = { at, lateReasonOf: this.lateReasons(at) };
     let next = new Date(at.getTime() + LONGEST_WAIT_MS);
     try {
-      const enabled = await this.automations.findEnabled();
-      const automations = enabled.filter(({ id }) => !this.#rechecking.has(id));
+      const followed = await this.automations.findFollowed();
+      const automations = followed.filter(
+        ({ id }) => !this.#rechecking.has(id),
+      );
       this.tellsNewTimeZone(automations);
       const checked: AutomationAggregate[] = [];
       const starts: StartInTurn[] = [];

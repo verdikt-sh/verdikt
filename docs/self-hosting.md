@@ -265,6 +265,10 @@ Each conversation is kept as numbered chunks of at most 1 MiB, one gzip file per
 
 A member can have the server delete its copies of their own conversations of one task, chunks, files and rows, through `POST /api/v1/conversations/delete`; no version of the app asks for it yet. The deletion does not reach your backups: they hold those conversations until they expire, and restoring one brings them back. Nor does it reach what a bucket keeps of deleted objects, with soft delete or object versioning on: set how long it does so accordingly.
 
+### Automations
+
+The server keeps a private copy of each member's automations, so that they come back on another computer: the name, the flow, the repository, the launch text, the inputs and the schedule. Only their owner receives them through the app. An input the flow declares secret goes up as a name, never as a value, and the history of the runs stays on the member's computer. A removed automation stays in the database with the date of its removal.
+
 ### What the server keeps
 
 An owner or an admin sets what the server keeps of the conversations, documents, comments, frictions, skill uses and load history, in the app, on the **Storage** tab of **Insights**: whether to keep them, for how long, and up to what size. The app shows how much a change deletes and asks before it applies it. What the server deletes is gone for every member: only a backup brings it back.

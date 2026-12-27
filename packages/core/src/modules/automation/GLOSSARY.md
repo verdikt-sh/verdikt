@@ -2,10 +2,12 @@
 
 The flows the user has this device start with inputs given once, and the history of what each start became (ADR-0308). A **Schedule** starts one by itself while Verdikt is open, and **Run now** at any time. `AutomationService` creates, changes, turns on or off and removes them, and tells the page which one changed through `watch`. `AutomationCheckService` reads the flow as it is now and decides whether an occurrence starts, is **Held** or finds its automation **Paused**; `OccurrenceLaunchService` starts it, one occurrence of an automation at a time, and `AutomationService.recovered` gives it, when the app starts, what a stop left starting; `OccurrenceResultService` writes its **Result** from the events of its run. `ScheduleService` reads schedules through `SchedulePort`, which croner implements. `ScheduleFollowService` looks at the schedules when the app starts, when the computer wakes, after a change and on a timer, one look at a time; `ScheduleDueService` writes the run that is **Due** and the **Missed** ones before it, together with **Checked until** (ADR-0309). `OccurrenceArchiveService` archives the task of a **Finished occurrence** nobody is needed for, `ShownTaskService` says which tasks a window shows, and `ArchivedOccurrenceService` lists the archived runs of each automation, apart from the other archived tasks (ADR-0294). The secret inputs are kept where those of runs are, through `FlowSecretService`: the keychain, or its file on a Linux without a keyring. An input its flow declares secret later leaves the row at the next start. `AutomationProblemService` has the notification module tell the user of each **Automation problem** once, compared with what the last occurrence that was tried waited for, and take it back once it is settled; it also tells that module which tasks are **Quiet tasks**.
 
+An automation of an organisation has a **Private copy** on its server (ADR-0293). `AutomationOutboxService` keeps what waits for that server and holds it while the server does not take automations; `AutomationCopyService` writes what comes back, and gives the automations back to Personal when the device leaves the organisation. One that **Runs elsewhere** starts nothing here until the user turns it on, which is a **Take-over**.
+
 ## Language
 
 **Automation**:
-A flow, the inputs or the launch text it is given and a **Schedule**, which one person has this device start on one repo. Its flow is known by its level and its name, and is read again at each start.
+A flow, the inputs or the launch text it is given and a **Schedule**, which one person has one of their computers start on one repo. Its flow is known by its level and its name, and is read again at each start.
 _Avoid_: routine, scheduled task, recurring task, cron job
 
 **Schedule**:
@@ -49,7 +51,7 @@ An occurrence that did not start and waits for the user, on a script nobody appr
 _Avoid_: blocked, pending, awaiting approval
 
 **Skipped**:
-An occurrence that will never start: the previous one was still working, the user or a newer one set it aside, or the automation was **Paused**.
+An occurrence that will never start: the previous one was still working, the user, a newer one or a **Take-over** set it aside, or the automation was **Paused**.
 _Avoid_: ignored, dropped
 
 **Missed**:
@@ -65,8 +67,20 @@ What keeps an automation or one occurrence from starting until the user acts: a 
 _Avoid_: automation alert, incident, blocker
 
 **Off**:
-An automation the user turned off: its schedule starts nothing, and what already runs goes on.
+An automation the user turned off, or one that **Runs elsewhere**: its schedule starts nothing here, and what already runs goes on.
 _Avoid_: disabled, stopped, inactive
+
+**Private copy**:
+What the organisation's server keeps of an automation, for its owner alone.
+_Avoid_: shared automation, backup, server automation
+
+**Runs elsewhere**:
+Said of an automation whose schedule belongs to another computer of its owner.
+_Avoid_: remote automation, foreign, synced automation
+
+**Take-over**:
+Turning on here an automation that **Runs elsewhere**, which makes this device the one that starts it. Each one is counted, so that the latest wins.
+_Avoid_: transfer, claim, handover
 
 **Result**:
 How the flow run of an occurrence ended, kept so that the history still tells it once the task is archived; a failed run that starts again takes it back.

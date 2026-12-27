@@ -274,7 +274,9 @@ export async function recordFlowConversation(
     );
 }
 
-export async function disconnectBedRepo(bed: FlowBed): Promise<void> {
+export async function disconnectBedRepo(
+  bed: Pick<FlowBed, "commands" | "repoId">,
+): Promise<void> {
   await bed.commands.execute(new DisconnectRepoCommand({ repoId: bed.repoId }));
 }
 

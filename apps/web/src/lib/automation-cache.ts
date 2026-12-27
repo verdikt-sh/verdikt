@@ -58,6 +58,9 @@ export function withCreated(
         enabled: true,
         pause: null,
         nextRunAt: null,
+        runsHere: true,
+        repoMissing: false,
+        missingSecrets: [],
         lastRun: null,
         runs: [],
       },
@@ -101,7 +104,30 @@ export function withTurned(
 ): AutomationList {
   return {
     automations: automations.map((one) =>
-      one.id === id ? { ...one, enabled } : one,
+      one.id === id
+        ? { ...one, enabled, runsHere: one.runsHere || enabled }
+        : one,
+    ),
+  };
+}
+
+export function withTurnUndone(
+  { automations }: AutomationList,
+  {
+    input: { id, enabled },
+    before,
+  }: { input: TurnAutomationInput; before: AutomationList },
+): AutomationList {
+  const was = before.automations.find((one) => one.id === id);
+  return {
+    automations: automations.map((one) =>
+      one.id === id
+        ? {
+            ...one,
+            enabled: !enabled,
+            runsHere: was?.runsHere ?? one.runsHere,
+          }
+        : one,
     ),
   };
 }

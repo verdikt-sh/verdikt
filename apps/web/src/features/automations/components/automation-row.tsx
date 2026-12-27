@@ -6,21 +6,28 @@ import { OccurrenceMark } from "~/components/occurrence-mark";
 import { AutomationSwitch } from "~/features/automations/components/automation-switch";
 import { useNow } from "~/hooks/use-now";
 import { isSaved } from "~/lib/automation-cache";
-import { flowTokenOf, pauseNeed, shownPauseOf } from "~/lib/automation-state";
+import { flowTokenOf, needOf } from "~/lib/automation-state";
 import { cn } from "~/lib/cn";
 import { momentWords } from "~/lib/moment";
 import { lastRunText, occurrenceMark } from "~/lib/occurrence-words";
 import { scheduleWords } from "~/lib/schedule";
+import { THIS_DEVICE } from "~/lib/secret-place";
 
 type AutomationRowProps = { automation: Automation };
 
 export const AUTOMATION_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)_32px] items-center gap-x-3 px-3 @3xl:grid-cols-[minmax(0,1fr)_176px_208px_136px_32px]";
 
-function LastRun({ automation: { lastRun, enabled } }: AutomationRowProps) {
+function LastRun({
+  automation: { lastRun, enabled, runsHere },
+}: AutomationRowProps) {
   const now = useNow();
   if (lastRun === null) {
-    return <span className="block truncate text-intro-muted">No run yet</span>;
+    return (
+      <span className="block truncate text-intro-muted">
+        {runsHere ? "No run yet" : `None on ${THIS_DEVICE.device}`}
+      </span>
+    );
   }
   return (
     <span
@@ -41,15 +48,15 @@ function LastRun({ automation: { lastRun, enabled } }: AutomationRowProps) {
 function NextRun({ automation }: AutomationRowProps) {
   const now = useNow();
   const { enabled, nextRunAt } = automation;
-  const pause = shownPauseOf(automation);
-  if (pause !== null) {
+  const need = needOf(automation);
+  if (need !== null) {
     return (
       <span className="flex min-w-0 items-center gap-2 text-item">
         <TriangleAlert
           aria-hidden="true"
           className="size-3.5 shrink-0 text-warning"
         />
-        <span className="truncate">{pauseNeed({ ...automation, pause })}</span>
+        <span className="truncate">{need}</span>
       </span>
     );
   }
@@ -63,7 +70,7 @@ function NextRun({ automation }: AutomationRowProps) {
 }
 
 export function AutomationRow({ automation }: AutomationRowProps) {
-  const { id, name, flow, cron, enabled, pause } = automation;
+  const { id, name, flow, cron, enabled, repoMissing } = automation;
   const saved = isSaved(automation);
   return (
     <div
@@ -92,7 +99,7 @@ export function AutomationRow({ automation }: AutomationRowProps) {
         </span>
         <span className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 @3xl:hidden">
           <LastRun automation={automation} />
-          {(enabled || shownPauseOf(automation) !== null) && (
+          {(enabled || needOf(automation) !== null) && (
             <NextRun automation={automation} />
           )}
           <span className="truncate text-intro-muted">
@@ -110,9 +117,7 @@ export function AutomationRow({ automation }: AutomationRowProps) {
         <NextRun automation={automation} />
       </span>
       <span className="relative flex">
-        {pause?.reason !== "repo-missing" && (
-          <AutomationSwitch automation={automation} />
-        )}
+        {!repoMissing && <AutomationSwitch automation={automation} />}
       </span>
     </div>
   );

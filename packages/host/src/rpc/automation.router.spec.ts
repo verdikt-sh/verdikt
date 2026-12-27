@@ -134,7 +134,13 @@ describe("the automation routes", () => {
     const id = await created();
     const { automation: read } = await client.automation.get({ id });
     expect(read).toMatchObject({
-      automation: { flow: { id: `project:${ROOT}:report` }, enabled: true },
+      automation: {
+        flow: { id: `project:${ROOT}:report` },
+        enabled: true,
+        runsHere: true,
+        repoMissing: false,
+        missingSecrets: [],
+      },
       launchText: null,
       inputs: { client: "acme" },
       secretInputs: [{ name: "token", kept: true }],

@@ -14,6 +14,7 @@ import {
 import { NotLoaded } from "~/features/automations/components/not-loaded";
 import { useAutomationForm } from "~/features/automations/hooks/use-automation-form";
 import { useLeft } from "~/features/automations/hooks/use-left";
+import { useTurn } from "~/features/automations/hooks/use-turn";
 import {
   type AutomationDraft,
   LAUNCH_TEXT,
@@ -57,17 +58,21 @@ function EditForm({
 }) {
   const { automation, secretInputs } = detail;
   const { id, flow } = automation;
-  const { fill } = useSearch({ from: "/_app/automations/$automationId_/edit" });
+  const { fill, turnOn = false } = useSearch({
+    from: "/_app/automations/$automationId_/edit",
+  });
   const token = flowTokenOf(flow);
   const form = useAutomationForm(id, {
     start: startOf(detail),
     edited: {
       token,
       secrets: secretInputs.flatMap(({ name, kept }) => (kept ? [name] : [])),
+      lost: turnOn ? automation.missingSecrets : [],
     },
   });
   const { keep, clear } = useDraftActions();
   const update = useUpdateAutomation();
+  const turn = useTurn();
   const left = useLeft();
 
   const save = (fields: AutomationFields): void => {
@@ -79,6 +84,9 @@ function EditForm({
     update.mutateAsync({ id, ...fields }).then(
       () => {
         clear(id);
+        if (turnOn) {
+          turn({ id, name: fields.name }, true);
+        }
         if (!left.current) {
           onLeave();
         }
@@ -102,7 +110,7 @@ function EditForm({
   return (
     <AutomationForm
       title="Edit automation"
-      submitLabel="Save"
+      submitLabel={turnOn ? "Save and turn on" : "Save"}
       form={form}
       fill={fill ?? null}
       goneFlow={form.draft.flowId === flow.id ? token : null}
@@ -121,6 +129,7 @@ export function EditAutomationContainer() {
     from: "/_app/automations/$automationId_/edit",
     select: (params) => params.automationId,
   });
+  const search = useSearch({ from: "/_app/automations/$automationId_/edit" });
   const { detail, loading, failed, reread } = useAutomation(automationId);
   const navigate = useNavigate();
   const leave = (): void => {
@@ -133,6 +142,7 @@ export function EditAutomationContainer() {
     void navigate({
       to: "/automations/$automationId/edit",
       params: { automationId },
+      search,
     });
   };
   useClose(leave);

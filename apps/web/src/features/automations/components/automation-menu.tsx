@@ -2,16 +2,15 @@ import type { Automation } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
-import {
-  useRemoveAutomation,
-  useTurnAutomation,
-} from "~/api/automation.mutations";
+import { useRemoveAutomation } from "~/api/automation.mutations";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { EllipsisMenu } from "~/components/ellipsis-menu";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu";
+import { useTurn } from "~/features/automations/hooks/use-turn";
+import { shownPauseOf } from "~/lib/automation-state";
 import { notifyFailure } from "~/lib/notify";
 
 type AutomationMenuProps = {
@@ -20,14 +19,13 @@ type AutomationMenuProps = {
 };
 
 export function AutomationMenu({ automation, edit }: AutomationMenuProps) {
-  const { id, name, enabled, pause } = automation;
+  const { id, name, enabled } = automation;
   const navigate = useNavigate();
   const remove = useRemoveAutomation();
-  const turn = useTurnAutomation();
+  const turn = useTurn();
   const trigger = useRef<HTMLButtonElement>(null);
   const [asked, setAsked] = useState<HTMLButtonElement | null>(null);
-  const turnsOff = enabled && pause !== null;
-  const values = { name };
+  const turnsOff = enabled && shownPauseOf(automation) !== null;
   return (
     <>
       <EllipsisMenu label="More" triggerRef={trigger}>
@@ -45,17 +43,7 @@ export function AutomationMenu({ automation, edit }: AutomationMenuProps) {
         {turnsOff && (
           <DropdownMenuItem
             onSelect={() => {
-              turn.mutate(
-                { id, enabled: false },
-                {
-                  onError: (error) => {
-                    notifyFailure(error, {
-                      code: "AUTOMATION.NOT_TURNED_OFF",
-                      values,
-                    });
-                  },
-                },
-              );
+              turn(automation, false);
             }}
           >
             Turn off
@@ -83,7 +71,10 @@ export function AutomationMenu({ automation, edit }: AutomationMenuProps) {
           }}
           onConfirm={() => {
             remove.mutateAsync({ id }).catch((error: unknown) => {
-              notifyFailure(error, { code: "AUTOMATION.NOT_DELETED", values });
+              notifyFailure(error, {
+                code: "AUTOMATION.NOT_DELETED",
+                values: { name },
+              });
             });
             void navigate({ to: "/automations" });
           }}

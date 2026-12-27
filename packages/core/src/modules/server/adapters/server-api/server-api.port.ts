@@ -170,7 +170,8 @@ export type SyncMutationName =
   | "commentThread.resolve"
   | "comment.save"
   | "document.save"
-  | "taskActivity.save";
+  | "taskActivity.save"
+  | "automation.save";
 
 export type SyncMutation = {
   id: number;
@@ -205,7 +206,8 @@ export type SyncTable =
   | "comment_thread"
   | "comment"
   | "document"
-  | "task_activity";
+  | "task_activity"
+  | "automation_copy";
 
 export type SyncChange = {
   seq: number;

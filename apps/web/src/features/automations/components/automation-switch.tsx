@@ -1,20 +1,21 @@
 import type { Automation } from "@repo/sdk";
+import { useNavigate } from "@tanstack/react-router";
 
-import { useTurnAutomation } from "~/api/automation.mutations";
 import { Switch } from "~/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useTurn } from "~/features/automations/hooks/use-turn";
 import { isSaved } from "~/lib/automation-cache";
-import { pauseNeed } from "~/lib/automation-state";
-import { notifyFailure } from "~/lib/notify";
+import { needOf, pauseNeed, secretsToType } from "~/lib/automation-state";
 
 type AutomationSwitchProps = { automation: Automation };
 
 export function AutomationSwitch({ automation }: AutomationSwitchProps) {
-  const turn = useTurnAutomation();
+  const turn = useTurn();
+  const navigate = useNavigate();
   const { id, name, enabled, pause } = automation;
   if (enabled && pause !== null) {
     const need = pauseNeed({ ...automation, pause });
@@ -34,25 +35,23 @@ export function AutomationSwitch({ automation }: AutomationSwitchProps) {
       </Tooltip>
     );
   }
+  const [secret] = secretsToType(automation);
   return (
     <Switch
       aria-label={name}
+      aria-description={needOf(automation) ?? undefined}
       checked={enabled}
       disabled={!isSaved(automation)}
       onCheckedChange={(on) => {
-        turn.mutate(
-          { id, enabled: on },
-          {
-            onError: (error) => {
-              notifyFailure(error, {
-                code: on
-                  ? "AUTOMATION.NOT_TURNED_ON"
-                  : "AUTOMATION.NOT_TURNED_OFF",
-                values: { name },
-              });
-            },
-          },
-        );
+        if (secret === undefined) {
+          turn(automation, on);
+          return;
+        }
+        void navigate({
+          to: "/automations/$automationId/edit",
+          params: { automationId: id },
+          search: { fill: secret, turnOn: true },
+        });
       }}
     />
   );

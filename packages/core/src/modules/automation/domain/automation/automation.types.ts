@@ -23,6 +23,22 @@ export interface AutomationInputs {
   secrets: readonly string[];
 }
 
+export interface AutomationCopy extends AutomationOwner {
+  id: string;
+  name: string;
+  flow: AutomationFlow;
+  repo: Omit<AutomationRepo, "id">;
+  launchText: string | null;
+  inputs: AutomationInputs;
+  cron: string;
+  enabled: boolean;
+  deviceId: string | null;
+  takeOvers: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
 export const PAUSE_REASONS = [
   "flow-missing",
   "flow-broken",

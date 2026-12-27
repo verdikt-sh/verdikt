@@ -1,4 +1,5 @@
 import type { TableColumns } from "@repo/db/table-columns/table-columns";
+import type { Generated } from "kysely";
 
 export interface AutomationTable {
   id: string;
@@ -14,6 +15,8 @@ export interface AutomationTable {
   inputs: string;
   cron: string;
   enabled: boolean;
+  device_id: string | null;
+  take_overs: Generated<number>;
   checked_until: Date;
   paused_reason: string | null;
   paused_inputs: string | null;
@@ -37,6 +40,8 @@ export const AUTOMATION_COLUMNS = {
   inputs: { kind: "text", nullable: false, optional: false },
   cron: { kind: "text", nullable: false, optional: false },
   enabled: { kind: "boolean", nullable: false, optional: false },
+  device_id: { kind: "text", nullable: true, optional: true },
+  take_overs: { kind: "number", nullable: false, optional: true },
   checked_until: { kind: "timestamp", nullable: false, optional: false },
   paused_reason: { kind: "text", nullable: true, optional: true },
   paused_inputs: { kind: "text", nullable: true, optional: true },

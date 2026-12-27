@@ -194,7 +194,7 @@ export class OccurrenceLaunchService {
       return;
     }
     const automation = await this.present(occurrence.automationId);
-    if (automation === null) {
+    if (automation === null || this.isLeftElsewhere(occurrence, automation)) {
       await this.skipped(occurrence, "by-you");
       return;
     }
@@ -311,7 +311,7 @@ export class OccurrenceLaunchService {
         ),
       );
       if (kept) {
-        now.hidden(nowSecret);
+        now.hidden(nowSecret, this.clock.now());
       }
       return kept;
     });
@@ -320,6 +320,13 @@ export class OccurrenceLaunchService {
   private async present(id: string): Promise<AutomationAggregate | null> {
     const automation = await this.automations.getById(id);
     return automation === null || automation.isDeleted() ? null : automation;
+  }
+
+  private isLeftElsewhere(
+    { trigger }: OccurrenceAggregate,
+    { runsHere }: AutomationAggregate,
+  ): boolean {
+    return !runsHere && trigger !== "manual";
   }
 
   private async changedSince(read: AutomationAggregate): Promise<boolean> {
@@ -369,7 +376,8 @@ export class OccurrenceLaunchService {
       const at = this.clock.now();
       now.reservedAgain(occurrence.taskId);
       now.held(hold, at);
-      if ((await this.present(now.automationId)) === null) {
+      const automation = await this.present(now.automationId);
+      if (automation === null || this.isLeftElsewhere(now, automation)) {
         now.setAside(at);
       } else if (others.some((other) => other.isNewerThan(now))) {
         now.skipped("replaced", at);

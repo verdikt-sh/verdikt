@@ -116,6 +116,9 @@ export const automationSchema = z.strictObject({
   enabled: z.boolean(),
   pause: automationPauseSchema.nullable(),
   nextRunAt: z.string().nullable(),
+  runsHere: z.boolean(),
+  repoMissing: z.boolean(),
+  missingSecrets: z.array(z.string()),
   lastRun: occurrenceSchema.nullable(),
   runs: z.array(occurrenceSchema),
 });

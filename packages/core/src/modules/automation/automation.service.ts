@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { leftOf } from "@repo/core/libs/async/versioned-stream";
+import type { SyncOutbox } from "@repo/core/libs/sync/sync-outbox";
 import type { SavedAutomationResponseDto } from "@repo/core/modules/automation/commands/create-automation/create-automation.response.dto";
 import type { RemovedAutomationResponseDto } from "@repo/core/modules/automation/commands/remove-automation/remove-automation.response.dto";
 import {
@@ -7,7 +8,10 @@ import {
   type OccurrencePlace,
   type OccurrenceRepositoryPort,
 } from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
-import type { AutomationFlowLevel } from "@repo/core/modules/automation/domain/automation/automation.types";
+import type {
+  AutomationFlowLevel,
+  AutomationOwner,
+} from "@repo/core/modules/automation/domain/automation/automation.types";
 import type { ScheduleProblem } from "@repo/core/modules/automation/domain/automation/schedule.types";
 import type { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
 import type { AutomationDetailResponseDto } from "@repo/core/modules/automation/queries/get-automation/get-automation.response.dto";
@@ -26,10 +30,15 @@ import {
 } from "@repo/core/modules/automation/services/automation-change/automation-change.service";
 import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
 import {
+  AutomationCopyService,
+  type ReceivedAutomations,
+} from "@repo/core/modules/automation/services/automation-copy/automation-copy.service";
+import {
   type AutomationChange,
   AutomationNoticeService,
   type WatchAutomationsOptions,
 } from "@repo/core/modules/automation/services/automation-notice/automation-notice.service";
+import { AutomationOutboxService } from "@repo/core/modules/automation/services/automation-outbox/automation-outbox.service";
 import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
 import { AutomationViewService } from "@repo/core/modules/automation/services/automation-view/automation-view.service";
 import {
@@ -47,6 +56,8 @@ import { ScheduleFollowService } from "@repo/core/modules/automation/services/sc
 import { ScheduleService } from "@repo/core/modules/automation/services/schedule/schedule.service";
 import { ShownTaskService } from "@repo/core/modules/automation/services/shown-task/shown-task.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
+
+export { AutomationSavedEvent } from "@repo/core/modules/automation/domain/automation/automation-saved.event";
 
 export type {
   AutomationChange,
@@ -108,6 +119,8 @@ export class AutomationService {
     private readonly shown: ShownTaskService,
     private readonly schedule: ScheduleService,
     private readonly follow: ScheduleFollowService,
+    private readonly outbox: AutomationOutboxService,
+    private readonly copies: AutomationCopyService,
     private readonly clock: ClockService,
   ) {}
 
@@ -158,6 +171,23 @@ export class AutomationService {
     options: WatchAutomationsOptions,
   ): AsyncGenerator<AutomationChange> {
     return this.notice.watch(options);
+  }
+
+  public syncOutboxes(): readonly SyncOutbox[] {
+    return [this.outbox];
+  }
+
+  public async receive(received: ReceivedAutomations): Promise<void> {
+    await this.copies.receive(received);
+    void this.follow.look();
+  }
+
+  public async leaveOrganisation(
+    orgId: string,
+    personal: AutomationOwner,
+  ): Promise<void> {
+    await this.copies.leaveOrganisation(orgId, personal);
+    void this.follow.look();
   }
 
   public list(orgId: string | null): Promise<AutomationResponseDto[]> {

@@ -2,7 +2,12 @@ import type { Automation, AutomationPause } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import { automation, occurrence } from "~/__tests__/automations";
-import { needsUser, pauseNeed, pauseWords } from "~/lib/automation-state";
+import {
+  needOf,
+  needsUser,
+  pauseNeed,
+  pauseWords,
+} from "~/lib/automation-state";
 
 const WEEK = { name: "week", label: "Week", kind: "missing" as const };
 
@@ -66,6 +71,31 @@ describe("what a paused automation needs", () => {
     ).toBe(
       "/client-report cannot run: Step 2 is odd. Runs are paused until it is fixed.",
     );
+  });
+});
+
+describe("what an automation needs before it can run", () => {
+  it.each<[string, Partial<Automation>, string | null]>([
+    ["nothing", {}, null],
+    ["its repository", { repoMissing: true }, "Needs client-reports"],
+    [
+      "its repository before its secrets",
+      { enabled: false, repoMissing: true, missingSecrets: ["token"] },
+      "Needs client-reports",
+    ],
+    ["a secret", { enabled: false, missingSecrets: ["a"] }, "Needs a secret"],
+    [
+      "secrets",
+      { enabled: false, missingSecrets: ["a", "b"] },
+      "Needs 2 secrets",
+    ],
+  ])("%s", (_name, changes, need) => {
+    expect(needOf(automation(changes))).toBe(need);
+  });
+
+  it("nothing for a pause of an automation that is off", () => {
+    expect(needOf(paused({ inputs: [WEEK] }, { enabled: false }))).toBeNull();
+    expect(needOf(paused({ inputs: [WEEK] }))).toBe("Needs Week");
   });
 });
 

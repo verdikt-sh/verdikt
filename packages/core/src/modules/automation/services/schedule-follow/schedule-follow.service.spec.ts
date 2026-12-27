@@ -79,11 +79,11 @@ describe("ScheduleFollowService", () => {
 
   async function looked(): Promise<void> {
     await bed.automations.turn({
-      id: (await automations.findEnabled())[0]?.id ?? "",
+      id: (await automations.findFollowed())[0]?.id ?? "",
       enabled: true,
     });
     await vi.waitFor(async () => {
-      for (const { checkedUntil } of await automations.findEnabled()) {
+      for (const { checkedUntil } of await automations.findFollowed()) {
         expect(checkedUntil).toEqual(bed.clock.now());
       }
     });
@@ -164,7 +164,7 @@ describe("ScheduleFollowService", () => {
         stopped.module.get<symbol, AutomationRepositoryPort>(
           AUTOMATION_REPOSITORY,
         ),
-        "findEnabled",
+        "findFollowed",
       );
       await stopped.module.close();
       stopped.clock.advance(DAY);
@@ -357,7 +357,7 @@ describe("ScheduleFollowService", () => {
     it("writes one run when two looks read the same automation", async () => {
       await createAutomation(bed);
       bed.clock.advance(2 * HOUR);
-      const [automation] = await automations.findEnabled();
+      const [automation] = await automations.findFollowed();
       if (automation === undefined) {
         throw new Error("the automation is gone");
       }

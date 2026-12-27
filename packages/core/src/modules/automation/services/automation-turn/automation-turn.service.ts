@@ -62,6 +62,35 @@ export class AutomationTurnService {
     });
   }
 
+  public receive(
+    id: string,
+    receive: (
+      local: AutomationAggregate | null,
+    ) => Promise<AutomationAggregate | null>,
+  ): Promise<AutomationAggregate | null> {
+    return this.#turns.run(id, async () => {
+      const local = await this.automations.getById(id);
+      const before = local?.enabled === true ? local.pause : null;
+      const received = await receive(local);
+      if (received !== null) {
+        await this.automations.saveReceived(received);
+        this.notice.changed(id);
+        await this.problems.automationChanged(received, before);
+      }
+      return received;
+    });
+  }
+
+  public async setHeldAside(id: string, at: Date): Promise<void> {
+    const held = await this.occurrences.findHeldOf(id);
+    const heldBefore = new Map(held.map((one) => [one.id, one.hold]));
+    for (const occurrence of held) {
+      occurrence.setAside(at);
+    }
+    await this.occurrences.save(held);
+    await this.problems.occurrencesChanged({ occurrences: held, heldBefore });
+  }
+
   public changeOccurrence(
     { id, automationId }: Pick<OccurrenceAggregate, "id" | "automationId">,
     change: OccurrenceChange,

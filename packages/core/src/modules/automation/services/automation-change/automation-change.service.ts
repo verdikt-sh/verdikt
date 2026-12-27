@@ -4,11 +4,8 @@ import {
   AUTOMATION_REPOSITORY,
   type AutomationRepositoryPort,
 } from "@repo/core/modules/automation/database/automation/automation.repository.port";
-import {
-  OCCURRENCE_REPOSITORY,
-  type OccurrenceRepositoryPort,
-} from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
 import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import { AutomationRepoNotConnectedException } from "@repo/core/modules/automation/domain/automation/automation.exceptions";
 import {
   type AutomationDraft,
   type AutomationErrors,
@@ -98,6 +95,23 @@ function withoutDropped(
     : flow;
 }
 
+function withSecretsOfElsewhere(
+  draft: AutomationDraft,
+  { flow, inputs }: AutomationAggregate,
+): AutomationDraft {
+  if (flow.level !== draft.flow.level || flow.name !== draft.flow.name) {
+    return draft;
+  }
+  const { values, secrets } = draft.inputs;
+  const elsewhere = inputs.secrets.filter(
+    (name) => !secrets.includes(name) && !Object.hasOwn(values, name),
+  );
+  return {
+    ...draft,
+    inputs: { values, secrets: [...secrets, ...elsewhere] },
+  };
+}
+
 function takesLaunchText(flow: NamedFlow | null): boolean {
   return flow?.kind === "found" && flow.launchAsk === "text";
 }
@@ -119,8 +133,6 @@ export class AutomationChangeService {
   public constructor(
     @Inject(AUTOMATION_REPOSITORY)
     private readonly automations: AutomationRepositoryPort,
-    @Inject(OCCURRENCE_REPOSITORY)
-    private readonly occurrences: OccurrenceRepositoryPort,
     private readonly turns: AutomationTurnService,
     private readonly notice: AutomationNoticeService,
     private readonly checks: AutomationCheckService,
@@ -190,7 +202,12 @@ export class AutomationChangeService {
           return false;
         }
         outcome.replaced = before;
-        automation.change(draft, this.clock.now());
+        automation.change(
+          automation.runsHere
+            ? draft
+            : withSecretsOfElsewhere(draft, automation),
+          this.clock.now(),
+        );
         return true;
       });
     } catch (error) {
@@ -205,9 +222,19 @@ export class AutomationChangeService {
   }
 
   public async turn(id: string, enabled: boolean): Promise<void> {
-    await this.turns.change(id, (automation) =>
-      automation.turn(enabled, this.clock.now()),
-    );
+    await this.turns.change(id, async (automation) => {
+      const takesOver = enabled && !automation.runsHere;
+      if (
+        takesOver &&
+        (await this.checks.repoOf(automation.repo.id)) === null
+      ) {
+        throw new AutomationRepoNotConnectedException(
+          "the repo of this automation is not connected",
+          { metadata: { id } },
+        );
+      }
+      return automation.turn(enabled, this.clock.now());
+    });
     if (enabled) {
       void this.rechecks.recheckOne(id);
     }
@@ -216,11 +243,7 @@ export class AutomationChangeService {
   public async remove(id: string): Promise<void> {
     await this.turns.change(id, async (automation) => {
       const at = this.clock.now();
-      const held = await this.occurrences.findHeldOf(id);
-      for (const occurrence of held) {
-        occurrence.setAside(at);
-      }
-      await this.occurrences.save(held);
+      await this.turns.setHeldAside(id, at);
       await this.flowSecrets.forgetKeptInputs(id);
       automation.remove(at);
       return true;

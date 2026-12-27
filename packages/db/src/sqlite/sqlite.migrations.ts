@@ -80,6 +80,8 @@ import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-retu
 import * as createAgentAccount from "@repo/db/sqlite/migrations/0079-create-agent-account";
 import * as createAutomation from "@repo/db/sqlite/migrations/0080-create-automation";
 import * as addAutomationOccurrenceArchivedAt from "@repo/db/sqlite/migrations/0081-add-automation-occurrence-archived-at";
+import * as createAutomationOutbox from "@repo/db/sqlite/migrations/0082-create-automation-outbox";
+import * as queueAutomations from "@repo/db/sqlite/migrations/0083-queue-automations";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -168,4 +170,6 @@ export const sqliteMigrations: Migrations = {
   "0080-create-automation": createAutomation,
   "0081-add-automation-occurrence-archived-at":
     addAutomationOccurrenceArchivedAt,
+  "0082-create-automation-outbox": createAutomationOutbox,
+  "0083-queue-automations": queueAutomations,
 };

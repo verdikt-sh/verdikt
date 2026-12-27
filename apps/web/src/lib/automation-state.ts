@@ -11,6 +11,14 @@ type PausedAutomation = Pick<Automation, "flow" | "repo" | "enabled"> & {
   pause: AutomationPause;
 };
 
+const NO_SECRETS: readonly string[] = [];
+
+const REPO_MISSING: AutomationPause = {
+  reason: "repo-missing",
+  inputs: [],
+  problem: null,
+};
+
 export function flowTokenOf({ name }: { name: string }): string {
   return `/${name}`;
 }
@@ -84,18 +92,46 @@ export function pauseWords(automation: PausedAutomation): PauseWords {
 export function shownPauseOf({
   enabled,
   pause,
-}: Pick<Automation, "enabled" | "pause">): AutomationPause | null {
-  return enabled || pause?.reason === "repo-missing" ? pause : null;
+  repoMissing,
+}: Pick<
+  Automation,
+  "enabled" | "pause" | "repoMissing"
+>): AutomationPause | null {
+  if (repoMissing) {
+    return REPO_MISSING;
+  }
+  return enabled ? pause : null;
 }
 
-export function needsUser({
+export function secretsToType({
   enabled,
-  pause,
-  runs,
-}: Pick<Automation, "enabled" | "pause" | "runs">): boolean {
+  repoMissing,
+  missingSecrets,
+}: Pick<
+  Automation,
+  "enabled" | "repoMissing" | "missingSecrets"
+>): readonly string[] {
+  return enabled || repoMissing ? NO_SECRETS : missingSecrets;
+}
+
+export function needOf(automation: Automation): string | null {
+  const pause = shownPauseOf(automation);
+  if (pause !== null) {
+    return pauseNeed({ ...automation, pause });
+  }
+  const { length } = secretsToType(automation);
+  if (length === 0) {
+    return null;
+  }
+  return length === 1 ? "Needs a secret" : `Needs ${length} secrets`;
+}
+
+export function needsUser(
+  automation: Pick<Automation, "enabled" | "pause" | "repoMissing" | "runs">,
+): boolean {
   return (
-    (enabled && pause !== null) ||
-    runs.some((run) => {
+    (automation.enabled && shownPauseOf(automation) !== null) ||
+    automation.runs.some((run) => {
       const mark = occurrenceMark(run);
       return mark === "asks" || mark === "failed";
     })

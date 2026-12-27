@@ -326,6 +326,9 @@ export function toAutomation(automation: AutomationResponseDto): Automation {
             problem: automation.pause.problem,
           },
     nextRunAt: automation.nextRunAt?.toISOString() ?? null,
+    runsHere: automation.runsHere,
+    repoMissing: automation.repoMissing,
+    missingSecrets: [...automation.missingSecrets],
     lastRun:
       automation.lastRun === null ? null : toOccurrence(automation.lastRun),
     runs: automation.runs.map(toOccurrence),

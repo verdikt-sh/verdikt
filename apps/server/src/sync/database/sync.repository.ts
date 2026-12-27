@@ -74,7 +74,7 @@ type Counted = Pick<ChangePage, "reached" | "directory" | "storage">;
 
 type Bounded = ChangeWindow & { reached: number };
 
-function visibleIn(
+function changedIn(
   eb: ExpressionBuilder<SyncTables, SyncedTableName>,
   window: Bounded,
 ): Expression<SqlBool> {
@@ -82,6 +82,15 @@ function visibleIn(
     eb("org_id", "=", window.organizationId),
     eb("sync_seq", ">", String(window.after)),
     eb("sync_seq", "<=", String(window.reached)),
+  ]);
+}
+
+function visibleIn(
+  eb: ExpressionBuilder<SyncTables, SyncedTableName>,
+  window: Bounded,
+): Expression<SqlBool> {
+  return eb.and([
+    changedIn(eb, window),
     eb.or([
       eb("owner", "=", window.memberId),
       eb("visibility", "=", "organization"),
@@ -254,12 +263,21 @@ export class SyncRepository {
       .orderBy("sync_seq")
       .limit(window.limit)
       .execute();
+    const automations = await trx
+      .selectFrom("automation_copy")
+      .selectAll()
+      .where((eb) => changedIn(eb, window))
+      .where("owner", "=", window.memberId)
+      .orderBy("sync_seq")
+      .limit(window.limit)
+      .execute();
     return [
       ...tasks.map((row) => ({ table: "task" as const, row })),
       ...activities.map((row) => ({ table: "task_activity" as const, row })),
       ...threads.map((row) => ({ table: "comment_thread" as const, row })),
       ...comments.map((row) => ({ table: "comment" as const, row })),
       ...documents.map((row) => ({ table: "document" as const, row })),
+      ...automations.map((row) => ({ table: "automation_copy" as const, row })),
     ];
   }
 
