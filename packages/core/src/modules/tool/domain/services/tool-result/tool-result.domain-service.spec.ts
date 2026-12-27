@@ -44,6 +44,16 @@ describe("ToolResultDomainService", () => {
     });
   });
 
+  it("tells a text from what only reads like a number or a list", () => {
+    const { outputs } = read('{"a": "1.10", "b": 1.1, "c": "[1]", "d": [1]}');
+    expect(outputs?.map(({ isText }) => isText)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it("keeps every digit of a long id", () => {
     expect(given('{"id": 12345678901234567890}')).toEqual({
       id: "12345678901234567890",
@@ -117,7 +127,7 @@ describe("ToolResultDomainService", () => {
       "It printed more than 1 MiB on stdout, so its JSON cannot be read.",
     );
     expect(read({ text: "xxx", isCut: true }).outputs).toEqual([
-      { name: "result", value: "xxx", isCut: false },
+      { name: "result", value: "xxx", isText: true, isCut: false },
     ]);
   });
 });

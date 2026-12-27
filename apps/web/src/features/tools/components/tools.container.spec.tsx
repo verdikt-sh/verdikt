@@ -441,7 +441,7 @@ it("says what is wrong with a tool and where, in place of its form", async () =>
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
 
-it("copies what a tool is called and its step from More actions", async () => {
+it("copies what a tool is called, its command and its step from More actions", async () => {
   const { user } = renderAt("/flows/tools/clients/add");
   const more = await screen.findByRole("button", { name: "More actions" });
   const choose = async (label: string): Promise<void> => {
@@ -450,10 +450,12 @@ it("copies what a tool is called and its step from More actions", async () => {
   };
 
   await choose("Copy name");
+  await choose("Copy the command");
   await choose("Copy for a flow");
 
   expect(host.copy.mock.calls.flat()).toEqual([
     "clients/add",
+    '"$VERDIKT_COMMAND" tool run clients/add --name <name>',
     "- tool: clients/add\n  with:\n    name: ${{ inputs.name }}\n",
   ]);
   await waitFor(() => {

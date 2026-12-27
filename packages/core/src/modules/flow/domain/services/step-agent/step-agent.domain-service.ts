@@ -1,4 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import type {
+  FlowSnapshot,
+  SnapshotSkillStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
   type AgentCapability,
   type AgentName,
@@ -22,6 +26,17 @@ export class StepAgentDomainService {
 
   public has(agent: AgentName, capability: AgentCapability): boolean {
     return AGENTS[agent].capabilities.includes(capability);
+  }
+
+  public reachedTools(
+    { agent, tools }: Pick<SnapshotSkillStep, "agent" | "tools">,
+    launch: FlowSnapshot["launch"],
+  ): SnapshotSkillStep["tools"] {
+    const { runsCommandUnder } = AGENTS[this.agentOf(agent)];
+    return runsCommandUnder === null ||
+      runsCommandUnder === launch?.permissionMode
+      ? tools
+      : [];
   }
 
   public labelOf(agent: AgentName): string {

@@ -291,9 +291,9 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
         exitCode: 0,
         failure: null,
         outputs: [
-          { name: "said", value: "hi Ada", isCut: false },
-          { name: "cwd", value: bed.root, isCut: false },
-          { name: "input", value: "", isCut: false },
+          { name: "said", value: "hi Ada", isText: true, isCut: false },
+          { name: "cwd", value: bed.root, isText: true, isCut: false },
+          { name: "input", value: "", isText: true, isCut: false },
         ],
       });
       expect(seen.text).toBe("looking");

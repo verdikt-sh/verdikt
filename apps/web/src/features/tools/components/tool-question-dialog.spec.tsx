@@ -189,6 +189,7 @@ it("shows the values of a call that asks each time", async () => {
       {
         kind: "confirm",
         confirm: "always",
+        by: "step",
         given: {
           values: { name: ["Vega"], env: ["production"], tag: ["a", "b"] },
           arguments: [],
@@ -216,6 +217,7 @@ it("allows a tool that asks once for the whole task, and Escape says no", async 
       {
         kind: "confirm",
         confirm: "once",
+        by: "tool",
         given: { values: {}, arguments: ["out/nova.json"] },
         defaults: [],
       },

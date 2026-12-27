@@ -24,6 +24,7 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
+import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   type FirstStart,
@@ -112,7 +113,12 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-export type { FlowCheckVerdict } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+export type {
+  FlowCheckVerdict,
+  OnToolArrival,
+  ToolArrival,
+  ToolReply,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
   AGENT_DEFAULT_MODEL,
@@ -121,6 +127,12 @@ export {
   TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
+
+export interface SessionCaller {
+  taskId: string;
+  laneId: string | null;
+  agent: string;
+}
 
 @Injectable()
 export class SessionService implements OnApplicationBootstrap {
@@ -272,6 +284,17 @@ export class SessionService implements OnApplicationBootstrap {
     return (await this.sessions.findAll()).map((session) => session.wording);
   }
 
+  public async callerOf(sessionId: string): Promise<SessionCaller | null> {
+    const session = await this.sessions.getById(sessionId);
+    return session === null
+      ? null
+      : {
+          taskId: session.taskId,
+          laneId: session.laneId,
+          agent: AGENTS[session.agent].label,
+        };
+  }
+
   public eventsOf(sessionId: string): Promise<SessionEventMoment[]> {
     return this.log.momentsOf(sessionId);
   }
@@ -349,6 +372,10 @@ export class SessionService implements OnApplicationBootstrap {
       return "none";
     }
     return session.isOn() ? "awaited" : "turned-off";
+  }
+
+  public isLeaving(sessionId: string): boolean {
+    return this.programs.isLeaving(sessionId);
   }
 
   public isLive(sessionId: string): boolean {

@@ -73,13 +73,11 @@ export function whyTrustAsked(
 }
 
 export function whyConfirmAsked(
-  caller: ToolQuestion["caller"]["kind"],
+  by: "step" | "tool",
   confirm: "once" | "always",
 ): string {
   if (confirm === "once") return "This tool asks once per task.";
-  return caller === "agent"
-    ? "This tool asks before each run."
-    : "This step asks before each run.";
+  return `This ${by} asks before each run.`;
 }
 
 export function whySecretAsked(

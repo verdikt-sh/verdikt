@@ -446,7 +446,7 @@ describe("a tool step", { timeout: SLOW_MS }, () => {
       expect(await ends()).toMatchObject({ status: "success" });
 
       start({ seq: SEQ + 1, confirm: true });
-      await asked("confirm");
+      expect((await asked("confirm")).ask).toMatchObject({ by: "step" });
       expect(ended).toHaveBeenCalledTimes(1);
       await reply("confirm");
 

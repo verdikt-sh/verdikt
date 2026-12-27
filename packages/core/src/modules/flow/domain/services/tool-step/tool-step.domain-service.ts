@@ -163,6 +163,24 @@ export class ToolStepDomainService {
     }));
   }
 
+  public namedLine(named: readonly NamedTools[]): string | null {
+    const names = named.map(({ name, versions }) =>
+      versions.some((tool) => tool.name === name) ? name : `${name}/`,
+    );
+    const last = names.at(-1);
+    return last === undefined
+      ? null
+      : this.toolsLine(
+          names.length === 1
+            ? last
+            : `${names.slice(0, -1).join(", ")} and ${last}`,
+        );
+  }
+
+  public toolsLine(tools: string): string {
+    return `For this step, use the tools ${tools}.`;
+  }
+
   public usedBy(
     steps: readonly SnapshotStep[],
     offered: readonly OfferedTool[],

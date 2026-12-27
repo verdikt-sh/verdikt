@@ -14,6 +14,16 @@ import {
   type OnOutputArrival,
   type OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import {
+  jsonOf,
+  textOf,
+} from "@repo/core/modules/session/adapters/hook-receiver/request-body.mapper";
+import {
+  type OnToolRoute,
+  receiveTool,
+  STILL_THERE_MS,
+  TOOL_PATH,
+} from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   STEP_OUTPUT_KEY_LONGEST,
@@ -63,6 +73,7 @@ const OUTPUT_REFUSAL_STATUS: Record<StepOutputRefusalReason, number> = {
 
 export interface NodeHttpHookReceiverOptions {
   maxBodyBytes?: number;
+  stillThereMs?: number;
 }
 
 interface AdmittedToken {
@@ -83,39 +94,10 @@ function digestOf(token: string): Buffer {
   return createHash("sha256").update(token).digest();
 }
 
-function bodyOf(chunks: readonly Buffer[]): unknown {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function textOf(
-  request: IncomingMessage,
-  limitBytes: number,
-): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  request.on("data", (chunk: Buffer) => {
-    bytes += chunk.length;
-    if (bytes <= limitBytes) {
-      chunks.push(chunk);
-    }
-  });
-  return new Promise((resolve) => {
-    request.on("end", () => {
-      resolve(
-        bytes > limitBytes ? null : Buffer.concat(chunks).toString("utf8"),
-      );
-    });
-  });
-}
-
 export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   private readonly tokens = new Map<string, AdmittedToken>();
   private readonly maxBodyBytes: number;
+  private readonly stillThereMs: number;
   private listening: Promise<string> | null = null;
   private server: Server | null = null;
   private host: string | null = null;
@@ -123,6 +105,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
 
   public constructor(options: NodeHttpHookReceiverOptions = {}) {
     this.maxBodyBytes = options.maxBodyBytes ?? HOOK_BODY_LIMIT_BYTES;
+    this.stillThereMs = options.stillThereMs ?? STILL_THERE_MS;
   }
 
   public listen(handlers: HookHandlers): Promise<string> {
@@ -209,6 +192,17 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       this.receiveAnswer(request, response);
       return;
     }
+    if (request.url === TOOL_PATH) {
+      const token = this.admittedOf(request, JSON_TYPE);
+      void receiveTool(
+        { request, response },
+        {
+          onTool: typeof token === "number" ? token : this.toolOf(token),
+          stillThereMs: this.stillThereMs,
+        },
+      );
+      return;
+    }
     const arrival = this.arrivalOf(request);
     if (typeof arrival === "number") {
       response.writeHead(arrival, { "content-length": "0" }).end();
@@ -231,7 +225,7 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       response.writeHead(200, { "content-length": "0" }).end();
       this.handlers?.onReport({
         ...arrival,
-        body: kept ? bodyOf(chunks) : null,
+        body: kept ? jsonOf(Buffer.concat(chunks).toString("utf8")) : null,
         bytes,
       });
     });
@@ -397,6 +391,13 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         },
       );
     });
+  }
+
+  private toolOf(token: string): OnToolRoute | null {
+    const channel = this.tokens.get(token)?.channel ?? null;
+    return channel === null
+      ? async (arrival) => (await this.handlers?.onTool(token, arrival)) ?? null
+      : channel.onTool;
   }
 
   private async verdictOf(

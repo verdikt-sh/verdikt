@@ -2,6 +2,7 @@ import type { ToolInput } from "@repo/sdk";
 import { expect, it } from "vitest";
 
 import {
+  commandOf,
   flowStepOf,
   folderOf,
   ownNameOf,
@@ -29,6 +30,27 @@ it("splits the name of a tool into its folder and its own name, and tells a tool
   expect(folderOf("search")).toBeNull();
   expect(ownNameOf("videos/public/search")).toBe("search");
   expect(ownNameOf("search")).toBe("search");
+});
+
+it("writes the command of a tool with the inputs it needs, and a switch without a value", () => {
+  expect(
+    commandOf({
+      name: "reports/publish",
+      inputs: [
+        input("report", { type: "file" }),
+        input("notify", { type: "switch" }),
+        input("title", { required: false }),
+      ],
+    }),
+  ).toBe(
+    '"$VERDIKT_COMMAND" tool run reports/publish --report <report> --notify',
+  );
+});
+
+it("quotes a name the shell would cut, in the command of a tool", () => {
+  expect(commandOf({ name: "my videos/it's $new", inputs: [] })).toBe(
+    String.raw`"$VERDIKT_COMMAND" tool run 'my videos/it'\''s $new'`,
+  );
 });
 
 it("writes the step of a flow that runs a tool, with a value for each input it needs", () => {

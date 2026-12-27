@@ -90,7 +90,11 @@ export class ToolResultDomainService {
     }
     return {
       outputs: Object.entries(given).map(([name, value]) =>
-        this.outputOf(mask(name), this.shown(value, mask)),
+        this.outputOf({
+          name: mask(name),
+          value: this.shown(value, mask),
+          isText: typeof value === "string",
+        }),
       ),
       problem: null,
     };
@@ -122,10 +126,14 @@ export class ToolResultDomainService {
     );
   }
 
-  private outputOf(name: string, value: string | null): ToolCallOutput {
+  private outputOf({
+    name,
+    value,
+    isText,
+  }: Omit<ToolCallOutput, "isCut">): ToolCallOutput {
     const bytes = value === null ? null : UTF8.encode(value);
     if (bytes === null || bytes.length <= VALUE_MOST_BYTES) {
-      return { name, value, isCut: false };
+      return { name, value, isText, isCut: false };
     }
     const start = new TextDecoder().decode(
       bytes.subarray(0, VALUE_MOST_BYTES),
@@ -133,6 +141,6 @@ export class ToolResultDomainService {
         stream: true,
       },
     );
-    return { name, value: start, isCut: true };
+    return { name, value: start, isText, isCut: true };
   }
 }

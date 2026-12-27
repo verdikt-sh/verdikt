@@ -30,6 +30,7 @@ export type ToolAskResponseDto =
   | {
       kind: "confirm";
       confirm: Exclude<ToolConfirm, "none">;
+      by: "step" | "tool";
       given: ToolGiven;
       defaults: string[];
     }

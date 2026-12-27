@@ -116,7 +116,13 @@ export class ToolQuestionViewService {
   ): Promise<ToolAskResponseDto | null> {
     const { question, given, defaults, envFileUnreadable } = input;
     if (question.kind === "confirm") {
-      return { kind: "confirm", confirm: question.confirm, given, defaults };
+      return {
+        kind: "confirm",
+        confirm: question.confirm,
+        by: input.stepConfirms ? "step" : "tool",
+        given,
+        defaults,
+      };
     }
     if (question.kind === "secret") {
       return {

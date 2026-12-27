@@ -1,4 +1,5 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   chmod,
   mkdir,
@@ -8,16 +9,19 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 import {
+  AGENT_COMMAND_HELP,
   AGENT_COMMAND_USAGE,
   ANSWERED_MESSAGE,
   ENDED_SESSION_MESSAGE,
   OUTSIDE_SESSION_MESSAGE,
   REPORTED_MESSAGE,
+  SANDBOXED_MESSAGE,
   UNREACHABLE_MESSAGE,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-command-script.template";
 import {
@@ -28,9 +32,18 @@ import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agen
 import type {
   FrictionArrival,
   OnAnswerArrival,
+  ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { NodeHttpHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 const TOKEN = "f1e2d3c4-b5a6-4789-9abc-def012345678";
 
@@ -111,10 +124,16 @@ describe("FileAgentPluginAdapter", () => {
     let frictions: FrictionArrival[];
     let command: string;
     let fails: boolean;
+    let reply: ToolReply;
+    let told: (readonly string[])[];
+    let leaves: AbortSignal[];
 
     beforeEach(async () => {
       frictions = [];
       fails = false;
+      reply = { code: 0, out: "", err: "" };
+      told = [];
+      leaves = [];
       receiver = new NodeHttpHookReceiverAdapter();
       url = await receiver.listen({
         onReport: () => undefined,
@@ -133,6 +152,17 @@ describe("FileAgentPluginAdapter", () => {
           fails
             ? Promise.reject(new Error("no diagnostics"))
             : Promise.resolve("## Versions\né"),
+        onTool: async (_token, { words, left }) => {
+          told.push(words);
+          leaves.push(left);
+          if (fails) {
+            throw new Error("no tool");
+          }
+          if (words[0] === "wait") {
+            await once(left, "abort");
+          }
+          return reply;
+        },
         onFlowCheck: ({ name }) =>
           fails
             ? Promise.reject(new Error("no flow"))
@@ -269,6 +299,10 @@ describe("FileAgentPluginAdapter", () => {
       });
     });
 
+    function tool(...args: string[]) {
+      return run(command, { args: ["tool", ...args], env: session() });
+    }
+
     function check(name: string) {
       return run(command, { args: ["flow", "check", name], env: session() });
     }
@@ -322,6 +356,115 @@ describe("FileAgentPluginAdapter", () => {
       },
     );
 
+    it("prints its help without Verdikt, with the line about the tools", async () => {
+      await receiver.close();
+
+      await expect(run(command, { args: ["help"], env: {} })).resolves.toEqual({
+        code: 0,
+        stdout: `${AGENT_COMMAND_HELP}\n`,
+        stderr: "",
+      });
+      expect(AGENT_COMMAND_HELP).toMatch(
+        /^tool +Scripts of this project you can run: find, read, run\.$/mu,
+      );
+    });
+
+    describe("tool", () => {
+      it("sends its words as they are, then prints the result, the log and the code of the reply", async () => {
+        reply = { code: 5, out: '{"a": 1}', err: "go still runs." };
+
+        await expect(
+          tool("run", "go", "--said", 'a "b"', "--", "é"),
+        ).resolves.toEqual({
+          code: 5,
+          stdout: '{"a": 1}\n',
+          stderr: "go still runs.\n",
+        });
+        expect(told).toEqual([["run", "go", "--said", 'a "b"', "--", "é"]]);
+      });
+
+      it("fails when Verdikt breaks, and once its session has ended", async () => {
+        fails = true;
+        await expect(tool("list")).resolves.toEqual({
+          code: 1,
+          stdout: "",
+          stderr: "Verdikt could not answer (HTTP 500).\n",
+        });
+        receiver.revoke(TOKEN);
+        await expect(tool("list")).resolves.toEqual({
+          code: 1,
+          stdout: "",
+          stderr: `${ENDED_SESSION_MESSAGE}\n`,
+        });
+      });
+
+      it("ends with 4 when Verdikt cannot be reached, and says when a sandbox is why", async () => {
+        await receiver.close();
+
+        await expect(tool("list")).resolves.toEqual({
+          code: 4,
+          stdout: "",
+          stderr: `${UNREACHABLE_MESSAGE}\n`,
+        });
+        await expect(
+          run(command, {
+            args: ["tool", "list"],
+            env: { ...session(), CODEX_SANDBOX_NETWORK_DISABLED: "1" },
+          }),
+        ).resolves.toEqual({
+          code: 4,
+          stdout: "",
+          stderr: `${SANDBOXED_MESSAGE}\n`,
+        });
+      });
+
+      it("ends with 4 when Verdikt stops in the middle of its answer", async () => {
+        const stopping = createServer((_request, response) => {
+          response.write(" ", () => response.destroy());
+        });
+        stopping.listen(0, "127.0.0.1");
+        await once(stopping, "listening");
+        onTestFinished(() => {
+          stopping.close();
+        });
+        const address = stopping.address();
+        const port = typeof address === "object" ? address?.port : null;
+
+        await expect(
+          run(command, {
+            args: ["tool", "run", "go"],
+            env: {
+              ...session(),
+              VERDIKT_HOOK_URL: `http://127.0.0.1:${String(port)}`,
+            },
+          }),
+        ).resolves.toEqual({
+          code: 4,
+          stdout: "",
+          stderr: `${UNREACHABLE_MESSAGE}\n`,
+        });
+      });
+
+      it("lets Verdikt know when the agent interrupts it", async () => {
+        const running = spawn(command, ["tool", "wait", "a-call"], {
+          env: { PATH: process.env.PATH ?? "", ...session() },
+          stdio: "ignore",
+        });
+        const exited = once(running, "exit");
+        await vi.waitFor(() => {
+          expect(leaves).toHaveLength(1);
+        });
+        expect(leaves[0]?.aborted).toBe(false);
+
+        running.kill("SIGINT");
+        await exited;
+
+        await vi.waitFor(() => {
+          expect(leaves[0]?.aborted).toBe(true);
+        });
+      });
+    });
+
     describe("output", () => {
       const CHANNEL = "a-token-of-a-script-step";
       const REFUSAL = "Write an output as key=value.";
@@ -354,6 +497,7 @@ describe("FileAgentPluginAdapter", () => {
             return { accepted: true, refusal: null };
           },
           onAnswer: answers,
+          onTool: null,
         });
       });
 

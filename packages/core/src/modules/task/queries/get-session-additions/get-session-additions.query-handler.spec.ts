@@ -49,6 +49,9 @@ describe("GetSessionAdditionsQuery", () => {
       },
     ]);
     expect(addition?.parts[0]?.text).toContain(
+      "{only when the step names tools}\nFor this step, use the tools {tools}.\n\n",
+    );
+    expect(addition?.parts[0]?.text).toContain(
       "\n\n{only when the step returns values}\n",
     );
     expect(addition?.parts[0]?.text).toContain(

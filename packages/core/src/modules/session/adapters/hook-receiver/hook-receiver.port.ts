@@ -34,9 +34,28 @@ export type AnswerAcceptance =
 
 export type OnAnswerArrival = (text: string) => Promise<AnswerAcceptance>;
 
+export interface ToolArrival {
+  words: readonly string[];
+  left: AbortSignal;
+}
+
+export interface ToolReply {
+  code: number;
+  out: string;
+  err: string;
+}
+
+export type OnToolArrival = (arrival: ToolArrival) => Promise<ToolReply>;
+
+export type OnTool = (
+  token: string,
+  arrival: ToolArrival,
+) => Promise<ToolReply | null>;
+
 export interface ChannelArrivals {
   onOutput: OnOutputArrival;
   onAnswer: OnAnswerArrival | null;
+  onTool: OnToolArrival | null;
 }
 
 export interface OutputArrival {
@@ -79,6 +98,7 @@ export interface HookHandlers {
   onDiagnostics: OnDiagnostics;
   onOutput: OnOutput;
   onFlowCheck: OnFlowCheck;
+  onTool: OnTool;
 }
 
 export interface HookReceiverPort {

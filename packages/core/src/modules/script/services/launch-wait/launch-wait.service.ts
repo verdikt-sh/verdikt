@@ -29,6 +29,12 @@ function abortion(signal: AbortSignal): Promise<never> {
   });
 }
 
+const UNSETTLED: ReadonlySet<ScriptRunStateResponseDto["status"]> = new Set([
+  "running",
+  "starting",
+  "waiting",
+]);
+
 @Injectable()
 export class LaunchWaitService {
   public constructor(
@@ -86,6 +92,20 @@ export class LaunchWaitService {
       if (end !== null) {
         return end;
       }
+    }
+  }
+
+  public async settledInWorktree(
+    taskId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
+    let end: LaunchEnd | null = null;
+    while (end === null) {
+      signal.throwIfAborted();
+      end = await this.nextEnd<LaunchEnd>(taskId, {
+        signal,
+        endOf: (status) => (UNSETTLED.has(status) ? null : "passed"),
+      });
     }
   }
 

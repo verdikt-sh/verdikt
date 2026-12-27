@@ -494,7 +494,7 @@ describe("a flow that trusts its tools, at the launch", () => {
     });
   });
 
-  it("gives the trust to the session of a step while the step plays, and not to another session", async () => {
+  it("gives the trust to the scripts of its run, and to the session of a step while the step plays, and not to another session", async () => {
     await start();
     const { id } = firstSessionOf(TASK_ID);
 
@@ -502,6 +502,14 @@ describe("a flow that trusts its tools, at the launch", () => {
       flowTrusts: true,
       confirmAtStart: "once",
     });
+    const { runId = "" } = (await flows.run(id)) ?? {};
+    await expect(flows.stepToolRulesOf(runId, "fetch")).resolves.toEqual({
+      flowTrusts: true,
+      confirmAtStart: "once",
+    });
+    await expect(
+      flows.stepToolRulesOf("another run", "fetch"),
+    ).resolves.toEqual({ flowTrusts: false, confirmAtStart: "none" });
     await expect(flows.toolRulesOf(id, "constructor")).resolves.toEqual({
       flowTrusts: true,
       confirmAtStart: "none",

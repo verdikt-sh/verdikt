@@ -115,7 +115,7 @@ What a flow whose file says `trust-tools: true` gives its new and changed projec
 _Avoid_: auto-approve, skip permissions, trusted flow
 
 **Named tools**:
-The tools and folders of tools a skill step lists in its `tools:`, which the start question covers.
+The tools and folders of tools a skill step lists in its `tools:`, which its agent is told to use and the start question covers.
 _Avoid_: allowed tools, tool list, toolset
 
 **Flow step**:

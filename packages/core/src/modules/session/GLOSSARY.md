@@ -111,7 +111,7 @@ What Claude Code does between a prompt and the moment it hands back to the user.
 _Avoid_: turn, answer
 
 **Hook receiver**:
-The host's loopback endpoint that Claude Code sends a session's hook reports to, and the **Agent command** its frictions, its requests for diagnostics and the step outputs of a skill step.
+The host's loopback endpoint that Claude Code sends a session's hook reports to, and the **Agent command** its frictions, its requests for diagnostics, the step outputs of a skill step and the words of a **Tool command**.
 _Avoid_: webhook server, listener
 
 **Hook report**:
@@ -127,11 +127,11 @@ The Claude Code plugin the host writes on this device and hands every session, w
 _Avoid_: Verdikt plugin, built-in plugin
 
 **Agent command**:
-The `verdikt` command an agent runs in its shell to report a friction to Verdikt, to print the diagnostics of its session or, in a skill step, to record a step output; a script step runs it to record one too, and a notify script to answer its ask (ADR-0217).
+The `verdikt` command an agent runs in its shell to report a friction to Verdikt, to print the diagnostics of its session or, in a skill step, to record a step output; a script step runs it to record one too, and a notify script to answer its ask (ADR-0217). It also carries the [Tool command](../tool/GLOSSARY.md) of a session, Claude or Codex, and of a script step (ADR-0307).
 _Avoid_: Verdikt CLI, friction tool
 
 **Hook token**:
-The secret that proves a hook report comes from one start of a session.
+The secret that proves a hook report or an **Agent command** comes from one start of a session.
 _Avoid_: session key, password
 
 **Command channel**:

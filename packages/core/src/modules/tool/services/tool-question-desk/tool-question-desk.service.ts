@@ -126,6 +126,10 @@ export class ToolQuestionDeskService implements ToolAskPort {
     }
   }
 
+  public isAskingFor(callId: string): boolean {
+    return [...this.open.values()].some(({ shown }) => shown.callId === callId);
+  }
+
   public tasksAskedByAFlow(): Set<string> {
     return new Set(this.flowQuestions().map(({ caller }) => caller.taskId));
   }

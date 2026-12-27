@@ -31,7 +31,7 @@ function shown(value: string): string {
 export function toolCommand(name: string, given: ToolGiven): string {
   return [
     "verdikt tool run",
-    name,
+    shown(name),
     ...Object.entries(given.values).flatMap(([input, values]) =>
       values.map((value) => `--${input} ${shown(value)}`),
     ),

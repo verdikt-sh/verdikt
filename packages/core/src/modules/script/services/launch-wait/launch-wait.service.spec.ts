@@ -135,6 +135,28 @@ describe("LaunchWaitService", () => {
     });
   });
 
+  it("settles in a worktree once the user declines launch.sh, and stops waiting on its signal", async () => {
+    await askingTask();
+    const waits = bed.module.get(LaunchWaitService);
+    const settles = () =>
+      track(
+        waits
+          .settledInWorktree(TASK, new AbortController().signal)
+          .then(() => "settled"),
+      );
+    const declined = settles();
+    await pause(30);
+    expect(declined.value).toBeNull();
+
+    await bed.service.decline({ taskId: TASK, script: "launch" });
+    await vi.waitFor(() => {
+      expect(declined.value).toBe("settled");
+    });
+    await expect(
+      waits.settledInWorktree(TASK, AbortSignal.abort(new Error("gone"))),
+    ).rejects.toThrow("gone");
+  });
+
   it("answers off when the task turns off while launch asks", async () => {
     await askingTask();
     const seen = track(ended());
