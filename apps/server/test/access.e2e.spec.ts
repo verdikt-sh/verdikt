@@ -124,6 +124,10 @@ describe("who may call what on the server", () => {
       anonymous.conversations.deleteCopies({ taskId: SOMEONE }),
     "load.putHours": () => anonymous.load.putHours({ rows: [] }),
     "load.share": () => anonymous.load.share({ shares: true }),
+    "costs.append": () => anonymous.costs.append({ slots: [], sessions: [] }),
+    "costs.forget": () => anonymous.costs.forget({ taskIds: [SOMEONE] }),
+    "costs.pull": () =>
+      anonymous.costs.pull({ after: 0, limit: 1, who: "everyone" }),
     "skillUses.append": () => anonymous.skillUses.append({ uses: [] }),
     "flowStepStarts.append": () =>
       anonymous.flowStepStarts.append({ starts: [] }),

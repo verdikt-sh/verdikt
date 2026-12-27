@@ -295,7 +295,7 @@ export class SyncFixtures {
   }
 
   public lockTable(
-    table: "task" | "comment_thread" | "comment",
+    table: "task" | "comment_thread" | "comment" | "cost_session",
   ): Promise<HeldLock> {
     return this.hold(`lock table ${table} in access exclusive mode`);
   }

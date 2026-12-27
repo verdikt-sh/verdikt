@@ -3,6 +3,7 @@ import { serverContract } from "@repo/server-contract/index";
 
 import { accessMiddleware, signedInMiddleware } from "~/rpc/access.middleware";
 import { conversationsRouter } from "~/rpc/conversations.router";
+import { costsRouter } from "~/rpc/costs.router";
 import { documentsRouter } from "~/rpc/documents.router";
 import { exceptionMiddleware } from "~/rpc/exception.middleware";
 import { flowStepStartsRouter } from "~/rpc/flow-step-starts.router";
@@ -198,6 +199,7 @@ export const serverRouter = os.router({
   skillUses: skillUsesRouter,
   flowStepStarts: flowStepStartsRouter,
   frictions: frictionsRouter,
+  costs: costsRouter,
   insights: insightsRouter,
   storage: storageRouter,
 });

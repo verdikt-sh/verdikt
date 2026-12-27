@@ -22,6 +22,7 @@ import {
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import { conversationsRouterOf } from "@repo/core/test-utils/contract-server-conversations";
+import { costsRouterOf } from "@repo/core/test-utils/contract-server-costs";
 import {
   changesReadBy,
   documentsRouterOf,
@@ -83,6 +84,7 @@ function mutationNameOf(name: string): SyncMutationName {
 function routerOf(api: ServerApiPort) {
   const os = implement(serverContract).$context<StubContext>();
   return os.router({
+    costs: costsRouterOf(),
     compatibility: {
       get: os.compatibility.get.handler(async ({ context }) => {
         const compatibility = valueOf(await api.compatibility(context.origin));

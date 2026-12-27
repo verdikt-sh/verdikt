@@ -19,6 +19,11 @@ import {
 } from "~/sync/database/shared-content.repository";
 import { type PokeAttachOptions, PokeGateway } from "~/sync/poke/poke.gateway";
 
+export {
+  notifyReached,
+  reachedSequence,
+  takeSequence,
+} from "~/sync/database/sync-sequence.repository";
 export type {
   SharedTask,
   StartedThreads,
