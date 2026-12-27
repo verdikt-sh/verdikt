@@ -33,6 +33,7 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TERMINAL_PROGRAMS } from "@repo/core/modules/terminal/terminal.config";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import { HostModule } from "@repo/host/host.module";
 import { type HostContext, hostRouter } from "@repo/host/rpc/host.router";
@@ -106,6 +107,7 @@ function contextOf(app: INestApplicationContext): HostContext {
     insights: app.get(InsightsService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
+    tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),

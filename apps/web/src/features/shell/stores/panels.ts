@@ -5,6 +5,7 @@ import {
   type PanelLayout,
   type PanelSide,
   type ReadingLayout,
+  SCRIPT_BOUNDS,
 } from "~/features/shell/lib/panel-layout";
 import {
   readPanels,
@@ -20,10 +21,13 @@ type PanelsActions = {
   resized(side: PanelSide, width: number): void;
   readingResized(width: number): void;
   readingReset(): void;
+  scriptResized(width: number): void;
+  scriptReset(): void;
 };
 
 type PanelsState = StoredPanels & {
   kept: PanelSide;
+  scriptWidth: number;
   actions: PanelsActions;
 };
 
@@ -63,6 +67,7 @@ const usePanelsStore = create<PanelsState>()((set, get) => {
   return {
     ...readPanels(),
     kept: "right",
+    scriptWidth: SCRIPT_BOUNDS.defaultWidth,
     actions: {
       fold: (side) => {
         change(side, { layout: { folded: true }, kept: false });
@@ -91,6 +96,12 @@ const usePanelsStore = create<PanelsState>()((set, get) => {
       readingReset: () => {
         read({ width: READING_BOUNDS.defaultWidth });
       },
+      scriptResized: (width) => {
+        set({ scriptWidth: boundWidth(SCRIPT_BOUNDS, width) });
+      },
+      scriptReset: () => {
+        set({ scriptWidth: SCRIPT_BOUNDS.defaultWidth });
+      },
     },
   };
 });
@@ -101,6 +112,10 @@ export function usePanel(side: PanelSide): PanelLayout {
 
 export function useReadingWidth(): number {
   return usePanelsStore((state) => state.reading.width);
+}
+
+export function useScriptWidth(): number {
+  return usePanelsStore((state) => state.scriptWidth);
 }
 
 export function useKeptPanel(): PanelSide {

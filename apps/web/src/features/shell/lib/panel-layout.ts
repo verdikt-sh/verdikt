@@ -10,7 +10,7 @@ export type PanelWidths = Record<PanelSide, number>;
 
 export type GroupLayout = Record<string, number>;
 
-export type RightPanelMode = "none" | "list" | "reading";
+export type RightPanelMode = "none" | "list" | "reading" | "script";
 
 export type ReadingLayout = { width: number };
 
@@ -19,6 +19,11 @@ export const PANEL_SIDES: readonly PanelSide[] = ["sidebar", "right"];
 export const PANEL_BOUNDS: Record<PanelSide, PanelBounds> = {
   sidebar: { defaultWidth: 260, min: 200, max: 420 },
   right: { defaultWidth: 300, min: 240, max: 520 },
+};
+
+export const SCRIPT_BOUNDS: PanelBounds = {
+  defaultWidth: 440,
+  min: PANEL_BOUNDS.right.min,
 };
 
 export const MAIN_MIN_WIDTH = 440;
@@ -42,7 +47,9 @@ export function rightPanelMode(screen: {
   taskId: string | null;
   tabs: number;
   list: boolean;
+  script?: boolean;
 }): RightPanelMode {
+  if (screen.script === true) return "script";
   if (screen.tabs > 0 && screen.taskId !== null) return "reading";
   return screen.list ? "list" : "none";
 }

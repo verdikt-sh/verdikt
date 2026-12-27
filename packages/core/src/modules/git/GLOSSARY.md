@@ -2,7 +2,7 @@
 
 Capability: runs git on a repository of this device.
 
-`GitService` is the only way into git: it finds the `git` of the agent environment once, refuses one that is missing or older than 2.38, and runs each command through `ProcessService.run()` in one of two modes. `GitPort` has a CLI adapter and an in-memory fake.
+`GitService` is the only way into git: it finds the `git` of the agent environment once, refuses one that is missing or older than 2.38, and runs each command through `ProcessService.run()` in one of two modes. `GitPort` has a CLI adapter and an in-memory fake, and so has `GitHistoryPort`, which tells who last committed a file and when.
 
 ## Language
 

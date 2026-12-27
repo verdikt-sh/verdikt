@@ -1,6 +1,8 @@
-import { FileWatcherService } from "@repo/core/modules/file-watcher/file-watcher.service";
 import {
   ABSENT_FOLDER_RETRY_MS,
+  FileWatcherService,
+} from "@repo/core/modules/file-watcher/file-watcher.service";
+import {
   FlowFolderWatchService,
   type FlowWatchTarget,
 } from "@repo/core/modules/flow/services/flow-folder-watch/flow-folder-watch.service";

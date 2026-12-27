@@ -2,6 +2,7 @@ import type { ArchivedList, FlowSummary, Session, Task } from "@repo/sdk";
 import { Copy, Link2 } from "lucide-react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
 import {
   menuGroups,
   prepareWhenIdle,
@@ -114,6 +115,7 @@ const TASKS_ONLY: MenuContext = {
   flow: null,
   keymap: null,
   flows: [],
+  tools: null,
 };
 
 const WITH_ARCHIVED: MenuContext = { ...TASKS_ONLY, archived: ARCHIVED };
@@ -176,7 +178,7 @@ function rowsFor(query: string, context = TASKS_ONLY): [string, string[]][] {
   ]);
 }
 
-it("offers Archived, Settings, Flows and Automations under Go to and New task under Create while nothing is typed and nothing was visited", () => {
+it("offers Archived, Settings, Flows, Tools and Automations under Go to and New task under Create while nothing is typed and nothing was visited", () => {
   expect(rowsFor(" ")).toEqual([
     [
       "Go to",
@@ -184,6 +186,7 @@ it("offers Archived, Settings, Flows and Automations under Go to and New task un
         "Archived → /archived",
         "Settings → /settings",
         "Flows → /flows",
+        "Tools → /flows/tools",
         "Automations → /automations",
       ],
     ],
@@ -253,6 +256,7 @@ it("lists the places visited last under Recent, without the one on screen nor th
         "Archived → /archived",
         "Settings → /settings",
         "Flows → /flows",
+        "Tools → /flows/tools",
         "Automations → /automations",
       ],
     ],
@@ -338,6 +342,7 @@ it("ends a row with its shortcut, its repository, its status or Off", () => {
   expect(ends("")).toEqual([
     null,
     { kind: "shortcut", shortcut: "settings" },
+    null,
     null,
     null,
     { kind: "shortcut", shortcut: "new-task" },
@@ -849,6 +854,69 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     deletedLocally: false,
   };
 }
+
+it("finds a tool by its name or its description once something is typed, and opens the page of the one chosen", async () => {
+  const went: unknown[] = [];
+  const find = toolSummary({
+    name: "clients/find",
+    description: "Find a client by name.",
+  });
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    tools: toolGroups({ platform: [find] }),
+  };
+
+  expect(menuGroups("", context).map(({ heading }) => heading)).not.toContain(
+    "Tools",
+  );
+  expect(namesFound("by name", context)).toEqual([["Tools", ["clients/find"]]]);
+  const [group] = menuGroups("clients/find", context);
+  expect(group?.items[0]?.end).toBeNull();
+
+  await group?.items[0]?.run({
+    go: (destination) => {
+      went.push(destination);
+      return Promise.resolve("navigated");
+    },
+    runRowAction: () => ({ kind: "refused" }),
+    fireShortcut: () => Promise.resolve("stayed"),
+    switchTo: () => Promise.resolve("stayed"),
+    opener: null,
+  });
+  expect(went).toEqual([
+    {
+      to: "/flows/tools/$",
+      params: { _splat: "clients/find" },
+      search: { repo: toolRepoId("platform") },
+    },
+  ]);
+});
+
+it("names the repository of a tool only when several are connected", () => {
+  const context: MenuContext = {
+    ...TASKS_ONLY,
+    tools: toolGroups({
+      platform: [toolSummary({ name: "clients/find" })],
+      website: [toolSummary({ name: "clients/find" })],
+    }),
+  };
+
+  expect(
+    menuGroups("clients/find", context)[0]?.items.map(({ id, end }) => [
+      id,
+      end,
+    ]),
+  ).toEqual([
+    [
+      `tool:${toolRepoId("platform")}:clients/find`,
+      { kind: "note", text: "platform" },
+    ],
+    [
+      `tool:${toolRepoId("website")}:clients/find`,
+      { kind: "note", text: "website" },
+    ],
+  ]);
+});
 
 it("lists the repository's flows only once something is typed, first, and opens the chosen one's form", async () => {
   const went: unknown[] = [];

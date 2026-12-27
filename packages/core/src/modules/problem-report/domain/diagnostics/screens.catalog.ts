@@ -27,6 +27,8 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/flows/new",
   "/flows/new/",
   "/flows/new/$flowId",
+  "/flows/tools/",
+  "/flows/tools/$",
   "/insights",
   "/join",
   "/new-task",

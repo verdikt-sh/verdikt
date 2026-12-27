@@ -1,6 +1,12 @@
 import { Module } from "@nestjs/common";
 import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { CliGitHistoryAdapter } from "@repo/core/modules/git/adapters/git-history/cli-git-history.adapter";
+import { FakeGitHistoryAdapter } from "@repo/core/modules/git/adapters/git-history/fake-git-history.adapter";
+import {
+  GIT_HISTORY_PORT,
+  type GitHistoryPort,
+} from "@repo/core/modules/git/adapters/git-history/git-history.port";
 import { CliGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/cli-git-switch.adapter";
 import { FakeGitSwitchAdapter } from "@repo/core/modules/git/adapters/git-switch/fake-git-switch.adapter";
 import {
@@ -69,6 +75,30 @@ const NEEDS_DEVELOPER_TOOLS: Record<HostPlatform, boolean> = {
             }),
       inject: [
         GIT_PORT,
+        CoreConfigService,
+        ProcessService,
+        ShellEnvironmentService,
+        LoggingService,
+      ],
+    },
+    {
+      provide: GIT_HISTORY_PORT,
+      useFactory: (
+        config: CoreConfigService,
+        processes: ProcessService,
+        shell: ShellEnvironmentService,
+        logging: LoggingService,
+      ): GitHistoryPort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeGitHistoryAdapter()
+          : new CliGitHistoryAdapter({
+              processes,
+              shell,
+              logger: logging.child({ context: "git" }),
+              needsDeveloperTools:
+                NEEDS_DEVELOPER_TOOLS[config.getHostPlatform()],
+            }),
+      inject: [
         CoreConfigService,
         ProcessService,
         ShellEnvironmentService,

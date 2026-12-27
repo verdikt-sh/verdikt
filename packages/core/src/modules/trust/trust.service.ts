@@ -13,6 +13,10 @@ import {
 import { TrustedScriptAggregate } from "@repo/core/modules/trust/domain/trusted-script/trusted-script.aggregate";
 import { trustedNameOf } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
 import { TrustedWorkspaceVO } from "@repo/core/modules/trust/domain/trusted-workspace/trusted-workspace.vo";
+import {
+  type TrustedFingerprint,
+  TrustedFingerprintService,
+} from "@repo/core/modules/trust/services/trusted-fingerprint/trusted-fingerprint.service";
 
 export type { TrustedWorkspaceVO as TrustedWorkspace };
 export { LAUNCH_SCRIPT_PATH } from "@repo/core/modules/trust/domain/trusted-script/worktree-script.catalog";
@@ -62,6 +66,13 @@ export type TrustAnswer =
   | { trusted: TrustedWorkspaceVO; question: null }
   | { trusted: null; question: TrustQuestion };
 
+export type TrustState = "trusted" | "new" | "changed";
+
+export interface TrustStatesInput {
+  root: string;
+  scripts: readonly TrustedFingerprint[];
+}
+
 const KEPT_VERSIONS = 20;
 
 @Injectable()
@@ -71,6 +82,7 @@ export class TrustService {
     private readonly versions: TrustedScriptRepositoryPort,
     private readonly fingerprints: FingerprintDomainService,
     private readonly diffs: ScriptDiffDomainService,
+    private readonly approved: TrustedFingerprintService,
     private readonly clock: ClockService,
   ) {}
 
@@ -114,6 +126,29 @@ export class TrustService {
             : this.diffs.between(latest.content, content),
       },
     };
+  }
+
+  public async statesOf({
+    root,
+    scripts,
+  }: TrustStatesInput): Promise<Map<string, TrustState>> {
+    const known = Map.groupBy(await this.approved.ofRoot(root), ({ script }) =>
+      trustedNameOf(script),
+    );
+    return new Map(
+      scripts.map(({ script, fingerprint }) => {
+        const versions = known.get(trustedNameOf(script)) ?? [];
+        if (versions.length === 0) {
+          return [script, "new"];
+        }
+        return [
+          script,
+          versions.some((version) => version.fingerprint === fingerprint)
+            ? "trusted"
+            : "changed",
+        ];
+      }),
+    );
   }
 
   public async frozenVerdict({

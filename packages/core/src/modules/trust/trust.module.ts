@@ -5,6 +5,7 @@ import { TrustedScriptRepository } from "@repo/core/modules/trust/database/trust
 import { TRUSTED_SCRIPT_REPOSITORY } from "@repo/core/modules/trust/database/trusted-script/trusted-script.repository.port";
 import { FingerprintDomainService } from "@repo/core/modules/trust/domain/services/fingerprint/fingerprint.domain-service";
 import { ScriptDiffDomainService } from "@repo/core/modules/trust/domain/services/script-diff/script-diff.domain-service";
+import { TrustedFingerprintService } from "@repo/core/modules/trust/services/trusted-fingerprint/trusted-fingerprint.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
 @Module({
@@ -13,6 +14,7 @@ import { TrustService } from "@repo/core/modules/trust/trust.service";
     { provide: TRUSTED_SCRIPT_REPOSITORY, useClass: TrustedScriptRepository },
     FingerprintDomainService,
     ScriptDiffDomainService,
+    TrustedFingerprintService,
     TrustService,
   ],
   exports: [TrustService],

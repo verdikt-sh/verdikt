@@ -38,6 +38,7 @@ import {
   type SpaceChoices,
   switchSource,
 } from "~/features/command-menu/lib/switch-source";
+import { toolsSource } from "~/features/command-menu/lib/tools-source";
 import type { CopyChoice } from "~/hooks/use-document-copy";
 import type { FlowEntry } from "~/lib/flow-entries";
 import { taskListQuery } from "~/lib/host-queries";
@@ -122,6 +123,7 @@ const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
 
 const LISTINGS: readonly Listing[] = [
   listingOf(flowsSource),
+  listingOf(toolsSource),
   listingOf(recentSource),
   listingOf(flowSource),
   listingOf(tasksSource),
@@ -218,6 +220,7 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     spaces: NO_SPACES,
     flow: null,
     flows: [],
+    tools: null,
     keymap: null,
   };
 }

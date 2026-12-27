@@ -39,6 +39,7 @@ import {
   STEP_TEST_MESSAGES,
   type StepTestCode,
 } from "~/lib/step-test-messages";
+import { TOOL_MESSAGES, type ToolCode } from "~/lib/tool-messages";
 
 export type { Message };
 
@@ -140,7 +141,8 @@ export type MessageCode =
   | StorageCode
   | InsightsCode
   | DiagnosticsCode
-  | SecretCode;
+  | SecretCode
+  | ToolCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -432,6 +434,9 @@ const EXCEPTION_MESSAGES = {
     text: "The GitHub CLI is not signed in",
     detail: "Run gh auth login in a terminal, or finish in the browser.",
   },
+  "TOOL.NOT_FOUND": TOOL_MESSAGES["TOOL.NOT_FOUND"],
+  "TOOL.IN_LINKED_FOLDER": TOOL_MESSAGES["TOOL.IN_LINKED_FOLDER"],
+  "TOOL.NOT_DELETED": TOOL_MESSAGES["TOOL.NOT_DELETED"],
 } as const satisfies Record<ExceptionCode, Message>;
 
 export const MESSAGES = {
@@ -450,6 +455,7 @@ export const MESSAGES = {
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...TOOL_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;

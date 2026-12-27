@@ -106,6 +106,7 @@ function listed(tasks: readonly Task[]): MenuContext {
     flow: null,
     keymap: null,
     flows: [],
+    tools: null,
   };
 }
 

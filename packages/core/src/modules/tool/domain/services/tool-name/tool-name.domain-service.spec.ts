@@ -1,0 +1,50 @@
+import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/tool-name/tool-name.domain-service";
+import { describe, expect, it } from "vitest";
+
+const names = new ToolNameDomainService();
+
+describe("ToolNameDomainService", () => {
+  it.each([
+    ["videos/search.py", "videos/search"],
+    ["stats.sh", "stats"],
+    ["Reports/Publish_All.mjs", "Reports/Publish_All"],
+    ["videos/v1.2.ts", "videos/v1.2"],
+    ["clients/find", "clients/find"],
+  ])("names %s by its path", (path, name) => {
+    expect(names.nameOf(path)).toBe(name);
+  });
+
+  it.each([
+    ["videos/search.py", "script"],
+    ["videos/search.mjs", "script"],
+    ["videos/search.PY", "script"],
+    ["videos/search", "maybe-script"],
+    ["README.md", "maybe-script"],
+    ["videos/_client.py", "helper"],
+    ["_lib/http.py", "helper"],
+    ["_lib/deep/data.json", "helper"],
+    ["_lib/.settings", "helper"],
+    [".git/hook.sh", "ignored"],
+    ["videos/.draft.py", "ignored"],
+    ["node_modules/left-pad/index.js", "ignored"],
+    ["_lib/__pycache__/http.cpython-313.pyc", "ignored"],
+    ["_lib/.DS_Store", "ignored"],
+  ])("reads %s as %s", (path, kind) => {
+    expect(names.kindOf(path)).toBe(kind);
+  });
+
+  it("finds the names two files share", () => {
+    expect(
+      names.sharedNames(["a/x.py", "a/x.sh", "a/y.py", "b/x.py", "a/x"]),
+    ).toEqual(new Map([["a/x", ["a/x", "a/x.py", "a/x.sh"]]]));
+  });
+
+  it.each([
+    ["new/client", true],
+    ["edit", true],
+    ["news/today", false],
+    ["clients/new", false],
+  ])("tells whether %s takes the address of a page", (name, reserved) => {
+    expect(names.isReserved(name)).toBe(reserved);
+  });
+});

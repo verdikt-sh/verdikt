@@ -12,6 +12,7 @@ import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useTaskRunningFeed } from "~/api/task-running.queries";
+import { useToolCatalogFeed } from "~/api/tool.queries";
 import { BannerSlotProvider } from "~/components/app-shell/banner-slot";
 import { KeymapProvider } from "~/components/app-shell/keymap-provider";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -56,6 +57,7 @@ function OpenAppFeeds() {
   useLiveScriptsFeed();
   useFlowRunFeed();
   useFlowCatalogFeed();
+  useToolCatalogFeed();
   useAgentAccountsFeed(useResumeSignIns());
   useAutomationFeed();
   useShownTaskFeed(useOwnTaskId());

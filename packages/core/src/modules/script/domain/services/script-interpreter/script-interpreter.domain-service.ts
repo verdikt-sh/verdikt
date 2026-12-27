@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { shebangOf } from "@repo/core/libs/text/shebang";
 import type { ScriptName } from "@repo/core/modules/script/domain/script-run/script-run.types";
 
 export interface ScriptInterpreter {
@@ -6,7 +7,6 @@ export interface ScriptInterpreter {
   args: string[];
 }
 
-const SHEBANG = "#!";
 const DEFAULT_SHELL = "/bin/sh";
 
 @Injectable()
@@ -22,20 +22,9 @@ export class ScriptInterpreterDomainService {
     content: string;
     path: string;
   }): ScriptInterpreter {
-    const [interpreter, ...args] = this.shebangOf(content);
+    const [interpreter, ...args] = shebangOf(content);
     return interpreter === undefined
       ? { command: DEFAULT_SHELL, args: [path] }
       : { command: interpreter, args: [...args, path] };
-  }
-
-  private shebangOf(content: string): string[] {
-    const firstLine = content.split("\n", 1)[0] ?? "";
-    if (!firstLine.startsWith(SHEBANG)) {
-      return [];
-    }
-    return firstLine
-      .slice(SHEBANG.length)
-      .split(/[ \t\r]+/u)
-      .filter((word) => word !== "");
   }
 }

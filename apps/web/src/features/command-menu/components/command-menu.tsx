@@ -11,6 +11,7 @@ import { useTaskRuns } from "~/api/flow.queries";
 import { useCachedOpenIn } from "~/api/open-in.queries";
 import { useServer } from "~/api/server.queries";
 import { useCachedTasksIn } from "~/api/task-list.queries";
+import { useToolGroups } from "~/api/tool.queries";
 import { useKeymap } from "~/components/app-shell/keymap-provider";
 import {
   CommandDialog,
@@ -323,6 +324,7 @@ function CommandMenuBody({
   const keymap = useKeymap();
   const tasks = useCachedTasksIn(spaces.current);
   const { flows } = useChosenRepo();
+  const { groups: tools } = useToolGroups();
   const listed = useDeferredValue(true, false);
   const pasted = parseDocUrl(query);
   const target = useDocLinkTarget(pasted);
@@ -340,6 +342,7 @@ function CommandMenuBody({
     spaces,
     flow,
     flows: flows.flows,
+    tools,
     keymap,
   };
   const shown = listed && link === null && indexed;

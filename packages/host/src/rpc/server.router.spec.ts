@@ -22,6 +22,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { CONNECTED_ORGANISATION_ID } from "@repo/core/test-utils/server-testing";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
@@ -162,6 +163,7 @@ describe("server access link procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),
@@ -406,6 +408,7 @@ describe("server member procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),
@@ -824,6 +827,7 @@ describe("server procedures over a message port", () => {
       insights: app.get(InsightsService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
+      tools: app.get(ToolService),
       problemReports: app.get(ProblemReportService),
       agentAccounts: app.get(AgentAccountService),
       automations: app.get(AutomationService),

@@ -47,6 +47,7 @@ import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.mo
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreTeamModule } from "@repo/core/modules/team/team.module";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -164,6 +165,7 @@ export class HostModule {
         CoreShareableDocumentModule,
         CoreSkillModule,
         CoreFlowModule,
+        CoreToolModule,
         CoreTaskActivityModule,
         CoreSkillUseModule,
         CoreCommentModule,

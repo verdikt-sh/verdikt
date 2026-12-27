@@ -35,6 +35,8 @@ import { Route as AppAutomationsAutomationIdEditRouteImport } from './routes/_ap
 import { Route as AppBoardTasksTaskIdRouteImport } from './routes/_app/board/tasks/$taskId'
 import { Route as AppFlowsFlowIdEditRouteImport } from './routes/_app/flows/$flowId_.edit'
 import { Route as AppFlowsNewIndexRouteImport } from './routes/_app/flows/new/index'
+import { Route as AppFlowsToolsIndexRouteImport } from './routes/_app/flows/tools/index'
+import { Route as AppFlowsToolsSplatRouteImport } from './routes/_app/flows/tools/$'
 import { Route as AppTasksTaskIdIndexRouteImport } from './routes/_app/tasks/$taskId/index'
 import { Route as AppTasksTaskIdNewSessionRouteImport } from './routes/_app/tasks/$taskId/new-session'
 import { Route as AppTasksTaskIdWorkRouteImport } from './routes/_app/tasks/$taskId/work'
@@ -296,6 +298,20 @@ const AppFlowsNewIndexRoute = AppFlowsNewIndexRouteImport.update({
 } as any).lazy(() =>
   import('./routes/_app/flows/new/index.lazy').then((d) => d.Route),
 )
+const AppFlowsToolsIndexRoute = AppFlowsToolsIndexRouteImport.update({
+  id: '/flows/tools/',
+  path: '/flows/tools/',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/index.lazy').then((d) => d.Route),
+)
+const AppFlowsToolsSplatRoute = AppFlowsToolsSplatRouteImport.update({
+  id: '/flows/tools/$',
+  path: '/flows/tools/$',
+  getParentRoute: () => AppRoute,
+} as any).lazy(() =>
+  import('./routes/_app/flows/tools/$.lazy').then((d) => d.Route),
+)
 const AppTasksTaskIdIndexRoute = AppTasksTaskIdIndexRouteImport.update({
   id: '/tasks/$taskId/',
   path: '/tasks/$taskId/',
@@ -422,9 +438,11 @@ export interface FileRoutesByFullPath {
   '/automations/$automationId/edit': typeof AppAutomationsAutomationIdEditRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
+  '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/flows/new/': typeof AppFlowsNewIndexRoute
+  '/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -465,9 +483,11 @@ export interface FileRoutesByTo {
   '/automations/$automationId/edit': typeof AppAutomationsAutomationIdEditRoute
   '/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/flows/$flowId/edit': typeof AppFlowsFlowIdEditRoute
+  '/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/flows/new': typeof AppFlowsNewIndexRoute
+  '/flows/tools': typeof AppFlowsToolsIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdIndexRoute
   '/automations/$automationId/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -512,9 +532,11 @@ export interface FileRoutesById {
   '/_app/automations/$automationId_/edit': typeof AppAutomationsAutomationIdEditRoute
   '/_app/board/tasks/$taskId': typeof AppBoardTasksTaskIdRoute
   '/_app/flows/$flowId_/edit': typeof AppFlowsFlowIdEditRoute
+  '/_app/flows/tools/$': typeof AppFlowsToolsSplatRoute
   '/_app/tasks/$taskId/new-session': typeof AppTasksTaskIdNewSessionRoute
   '/_app/tasks/$taskId/work': typeof AppTasksTaskIdWorkRoute
   '/_app/flows/new/': typeof AppFlowsNewIndexRoute
+  '/_app/flows/tools/': typeof AppFlowsToolsIndexRoute
   '/_app/tasks/$taskId/': typeof AppTasksTaskIdIndexRoute
   '/_app/automations/$automationId_/runs/$occurrenceId': typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   '/_app/tasks/$taskId/sessions/$sessionId': typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -559,9 +581,11 @@ export interface FileRouteTypes {
     | '/automations/$automationId/edit'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
+    | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/flows/new/'
+    | '/flows/tools/'
     | '/tasks/$taskId/'
     | '/automations/$automationId/runs/$occurrenceId'
     | '/tasks/$taskId/sessions/$sessionId'
@@ -602,9 +626,11 @@ export interface FileRouteTypes {
     | '/automations/$automationId/edit'
     | '/board/tasks/$taskId'
     | '/flows/$flowId/edit'
+    | '/flows/tools/$'
     | '/tasks/$taskId/new-session'
     | '/tasks/$taskId/work'
     | '/flows/new'
+    | '/flows/tools'
     | '/tasks/$taskId'
     | '/automations/$automationId/runs/$occurrenceId'
     | '/tasks/$taskId/sessions/$sessionId'
@@ -648,9 +674,11 @@ export interface FileRouteTypes {
     | '/_app/automations/$automationId_/edit'
     | '/_app/board/tasks/$taskId'
     | '/_app/flows/$flowId_/edit'
+    | '/_app/flows/tools/$'
     | '/_app/tasks/$taskId/new-session'
     | '/_app/tasks/$taskId/work'
     | '/_app/flows/new/'
+    | '/_app/flows/tools/'
     | '/_app/tasks/$taskId/'
     | '/_app/automations/$automationId_/runs/$occurrenceId'
     | '/_app/tasks/$taskId/sessions/$sessionId'
@@ -908,6 +936,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFlowsNewIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/flows/tools/': {
+      id: '/_app/flows/tools/'
+      path: '/flows/tools'
+      fullPath: '/flows/tools/'
+      preLoaderRoute: typeof AppFlowsToolsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flows/tools/$': {
+      id: '/_app/flows/tools/$'
+      path: '/flows/tools/$'
+      fullPath: '/flows/tools/$'
+      preLoaderRoute: typeof AppFlowsToolsSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/$taskId/': {
       id: '/_app/tasks/$taskId/'
       path: '/tasks/$taskId'
@@ -1023,9 +1065,11 @@ interface AppRouteChildren {
   AppAutomationsAutomationIdEditRoute: typeof AppAutomationsAutomationIdEditRoute
   AppBoardTasksTaskIdRoute: typeof AppBoardTasksTaskIdRoute
   AppFlowsFlowIdEditRoute: typeof AppFlowsFlowIdEditRoute
+  AppFlowsToolsSplatRoute: typeof AppFlowsToolsSplatRoute
   AppTasksTaskIdNewSessionRoute: typeof AppTasksTaskIdNewSessionRoute
   AppTasksTaskIdWorkRoute: typeof AppTasksTaskIdWorkRoute
   AppFlowsNewIndexRoute: typeof AppFlowsNewIndexRoute
+  AppFlowsToolsIndexRoute: typeof AppFlowsToolsIndexRoute
   AppTasksTaskIdIndexRoute: typeof AppTasksTaskIdIndexRoute
   AppAutomationsAutomationIdRunsOccurrenceIdRoute: typeof AppAutomationsAutomationIdRunsOccurrenceIdRoute
   AppTasksTaskIdSessionsSessionIdRoute: typeof AppTasksTaskIdSessionsSessionIdRoute
@@ -1053,9 +1097,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAutomationsAutomationIdEditRoute: AppAutomationsAutomationIdEditRoute,
   AppBoardTasksTaskIdRoute: AppBoardTasksTaskIdRoute,
   AppFlowsFlowIdEditRoute: AppFlowsFlowIdEditRoute,
+  AppFlowsToolsSplatRoute: AppFlowsToolsSplatRoute,
   AppTasksTaskIdNewSessionRoute: AppTasksTaskIdNewSessionRoute,
   AppTasksTaskIdWorkRoute: AppTasksTaskIdWorkRoute,
   AppFlowsNewIndexRoute: AppFlowsNewIndexRoute,
+  AppFlowsToolsIndexRoute: AppFlowsToolsIndexRoute,
   AppTasksTaskIdIndexRoute: AppTasksTaskIdIndexRoute,
   AppAutomationsAutomationIdRunsOccurrenceIdRoute:
     AppAutomationsAutomationIdRunsOccurrenceIdRoute,

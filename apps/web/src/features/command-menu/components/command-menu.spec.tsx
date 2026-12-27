@@ -105,6 +105,7 @@ vi.mock("~/lib/host", async () => {
       pickUp: () => new Promise(() => undefined),
       putDown: () => new Promise(() => undefined),
     },
+    tool: { groups: () => new Promise(() => undefined) },
     flow: {
       list: () => new Promise(() => undefined),
       taskRuns: () => host.taskRuns(),
@@ -443,7 +444,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived, Settings, Flows and Automations under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Settings, Flows, Tools and Automations under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -455,6 +456,7 @@ it("offers Archived, Settings, Flows and Automations under Go to before anything
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
     "New task",
   ]);
@@ -559,6 +561,7 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
   ]);
 });
@@ -573,6 +576,7 @@ it("leaves Recent out before any visit", async () => {
     "Archived",
     "Settings",
     "Flows",
+    "Tools",
     "Automations",
     "New task",
   ]);

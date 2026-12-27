@@ -45,6 +45,7 @@ function contextIn(current: string | null): MenuContext {
     flow: null,
     keymap: null,
     flows: [],
+    tools: null,
   };
 }
 

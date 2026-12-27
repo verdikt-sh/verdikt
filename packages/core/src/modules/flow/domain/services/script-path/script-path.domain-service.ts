@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 
 import { Injectable } from "@nestjs/common";
+import { writtenDurationMs } from "@repo/core/libs/text/written-duration";
 
 export interface NormalisedScriptPath {
   path: string;
@@ -9,14 +10,6 @@ export interface NormalisedScriptPath {
 
 export const DEFAULT_SCRIPT_TIMEOUT_MS = 10 * 60 * 1000;
 
-const SECOND_MS = 1000;
-const UNIT_MS: Readonly<Record<string, number>> = {
-  s: SECOND_MS,
-  m: 60 * SECOND_MS,
-  h: 60 * 60 * SECOND_MS,
-};
-const MAX_TIMEOUT_MS = 24 * 60 * 60 * SECOND_MS;
-const TIMEOUT = /^(?<amount>\d+)(?<unit>[smh])$/u;
 const RELATIVE_START = "./";
 
 @Injectable()
@@ -48,13 +41,7 @@ export class ScriptPathDomainService {
   }
 
   public timeoutMs(written: string): number | null {
-    const groups = TIMEOUT.exec(written)?.groups ?? null;
-    const unit = UNIT_MS[groups?.unit ?? ""] ?? null;
-    if (groups === null || unit === null) {
-      return null;
-    }
-    const timeout = Number(groups.amount) * unit;
-    return timeout >= SECOND_MS && timeout <= MAX_TIMEOUT_MS ? timeout : null;
+    return writtenDurationMs(written);
   }
 
   private refused(path: string, problem: string): NormalisedScriptPath {

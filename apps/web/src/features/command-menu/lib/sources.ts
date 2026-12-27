@@ -3,6 +3,7 @@ import type {
   ArchivedSession,
   ArchivedTask,
   FlowSummary,
+  ToolGroups,
   Session,
   Task,
 } from "@repo/sdk";
@@ -90,6 +91,7 @@ export type MenuContext = {
   spaces: SpaceChoices;
   flow: FlowEntries | null;
   flows: readonly FlowSummary[];
+  tools: ToolGroups | null;
   keymap: Keymap | null;
 };
 

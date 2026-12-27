@@ -134,6 +134,7 @@ function workOn(tasks: readonly Task[]): number {
     flow: null,
     keymap: null,
     flows: [],
+    tools: null,
     flowConversations: [],
   };
   return (

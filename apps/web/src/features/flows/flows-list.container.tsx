@@ -3,17 +3,17 @@ import { FolderPlus, Plus } from "lucide-react";
 
 import { useFlowGroups } from "~/api/flow.queries";
 import { useRepos } from "~/api/repo.queries";
+import { FlowsTabs } from "~/components/app-shell/flows-tabs";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { NoRepository } from "~/components/no-repository";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
 import { FlowGroup } from "~/features/flows/components/flow-group";
-import { NoRepository } from "~/features/flows/components/no-repository";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
 import { MESSAGES } from "~/lib/messages";
-import { formatCount } from "~/lib/number-format";
 
 function FlowGroups() {
   const { groups, failed } = useFlowGroups();
@@ -30,7 +30,7 @@ function FlowGroups() {
   if (groups.length === 0) {
     return (
       <Stage>
-        <NoRepository />
+        <NoRepository what="Flows" />
       </Stage>
     );
   }
@@ -47,17 +47,6 @@ function FlowGroups() {
   );
 }
 
-function FlowCount() {
-  const { groups } = useFlowGroups();
-  if (groups === null) {
-    return null;
-  }
-  const count = groups.reduce((total, group) => total + group.flows.length, 0);
-  return (
-    <span className="text-count-muted tabular-nums">{formatCount(count)}</span>
-  );
-}
-
 export function FlowsListContainer() {
   const connect = useConnectRepo();
   return (
@@ -67,7 +56,6 @@ export function FlowsListContainer() {
     >
       <HeaderPortal slot="title">
         <HeaderTitle tone="current">Flows</HeaderTitle>
-        <FlowCount />
       </HeaderPortal>
       <HeaderPortal slot="actions">
         <Button variant="ghost" size="sm" onClick={connect}>
@@ -82,7 +70,9 @@ export function FlowsListContainer() {
           New flow
         </Link>
       </HeaderPortal>
-      <FlowGroups />
+      <FlowsTabs shown="flows">
+        <FlowGroups />
+      </FlowsTabs>
     </main>
   );
 }

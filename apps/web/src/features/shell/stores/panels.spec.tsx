@@ -17,6 +17,7 @@ function panels() {
     sidebar: store.usePanel("sidebar"),
     right: store.usePanel("right"),
     reading: store.useReadingWidth(),
+    script: store.useScriptWidth(),
     kept: store.useKeptPanel(),
     actions: store.usePanelsActions(),
   }));
@@ -207,4 +208,20 @@ it("keeps any reading width above its minimum and resets it to 620", () => {
     result.current.actions.readingReset();
   });
   expect(result.current.reading).toBe(620);
+});
+
+it("keeps the width of a tool's script apart from the reading width, and resets it to 440", () => {
+  const { result } = panels();
+  expect(result.current.script).toBe(440);
+
+  act(() => {
+    result.current.actions.scriptResized(560.4);
+  });
+  expect(result.current.script).toBe(560);
+  expect(result.current.reading).toBe(620);
+
+  act(() => {
+    result.current.actions.scriptReset();
+  });
+  expect(result.current.script).toBe(440);
 });
