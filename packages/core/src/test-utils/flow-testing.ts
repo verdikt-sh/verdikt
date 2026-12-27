@@ -104,6 +104,7 @@ export interface FlowBedOptions {
   dialect?: DatabaseDialectPort;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
+  models?: NonNullable<TaskCreationBedOptions["models"]>;
 }
 
 function forgetsRemovedFiles({ git }: Pick<TaskCreationBed, "git">): void {

@@ -21,7 +21,7 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
-  type NewSession,
+  type NewSessionInput,
   SessionService,
   type SessionView,
 } from "@repo/core/modules/session/session.service";
@@ -51,7 +51,7 @@ export class FlowSessionStartService {
   }
 
   public async created(
-    session: NewSession,
+    session: NewSessionInput,
     launch: FlowLaunch,
   ): Promise<FlowStart> {
     await this.startCheck.check(launch);
@@ -74,7 +74,7 @@ export class FlowSessionStartService {
   }
 
   private async prepared(
-    session: NewSession,
+    session: NewSessionInput,
     launch: FlowLaunch,
   ): Promise<FlowRunAggregate> {
     const at = this.clock.now();
@@ -104,7 +104,7 @@ export class FlowSessionStartService {
 
   private async headStarted(
     run: FlowRunAggregate,
-    { session, launch }: { session: NewSession; launch: FlowLaunch },
+    { session, launch }: { session: NewSessionInput; launch: FlowLaunch },
   ): Promise<FlowStart> {
     const at = run.startedAt;
     await this.newFlows.forget(this.catalog.idOf(launch.ref));
@@ -125,7 +125,7 @@ export class FlowSessionStartService {
         {
           ...session,
           prompt: launch.title,
-          taskTitled: launch.taskTitle !== null,
+          taskTitled: session.taskTitled === true || launch.taskTitle !== null,
           permissionMode: launch.permissionMode,
         },
         first,

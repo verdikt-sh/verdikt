@@ -164,7 +164,7 @@ import { TaskScriptsService } from "@repo/core/modules/flow/services/task-script
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
-  type NewSession,
+  type NewSessionInput,
   SessionService,
 } from "@repo/core/modules/session/session.service";
 import type { BroughtFile } from "@repo/core/modules/worktree/worktree.service";
@@ -444,7 +444,7 @@ export class FlowService implements OnApplicationBootstrap {
   }
 
   public createSession(
-    session: NewSession,
+    session: NewSessionInput,
     launch: FlowLaunch,
   ): Promise<FlowStart> {
     return this.sessionStarts.created(session, launch);

@@ -7,6 +7,7 @@ import type {
 import { CommandBus, CqrsModule, EventBus, QueryBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CLAUDE_CODE_PORT } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
+import type { ProbeAnswer } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 import {
   FakeClaudeCodeAdapter,
   type FakeClaudeCodeFile,
@@ -118,6 +119,7 @@ export interface TaskCreationBedOptions {
   init?: boolean;
   beforeInit?: (app: Pick<CoreTestingModule, "module" | "clock">) => void;
   imports?: (Type | DynamicModule)[];
+  models?: ProbeAnswer;
   overrides?: { provide: InjectionToken; useValue: unknown }[];
 }
 
@@ -203,7 +205,7 @@ export async function bootTaskCreation(
   const watcher = new FakeFileWatcherAdapter();
   const files = new FakeWorktreeFilesAdapter();
   const picker = new FakeFolderPickerAdapter();
-  const claudeCode = new FakeClaudeCodeAdapter([FAKE_CLAUDE]);
+  const claudeCode = new FakeClaudeCodeAdapter([FAKE_CLAUDE], options.models);
   const { module, clock, logger } = await createCoreTestingModule({
     dialect: options.dialect ?? new InMemoryDatabaseDialectAdapter(),
     migrations: sqliteMigrations,
