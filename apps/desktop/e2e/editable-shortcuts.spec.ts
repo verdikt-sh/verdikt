@@ -21,11 +21,18 @@ import {
 } from "./key-events.js";
 import { LINUX_TAG, MACOS_TAG, withApp } from "./launch-app.js";
 import { heading } from "./new-task-screen.js";
-import { tab, taskDocumentRow, writeTaskDocument } from "./reader-screen.js";
+import {
+  htmlFrame,
+  tab,
+  taskDocumentRow,
+  writeTaskDocument,
+} from "./reader-screen.js";
 
 const ON_MAC = process.platform === "darwin";
 const MAIN: Modifier[] = ON_MAC ? ["meta"] : ["control", "shift"];
 const ESCAPE = chord("Escape", []);
+const CONTROL_MINUS = chord("-", ["control"]);
+const CONTROL_SHIFT_MINUS = chord("_", ["control", "shift"]);
 const SHORTCUTS_PAGE = /\/settings\/shortcuts$/u;
 
 test.afterEach(() => {
@@ -175,6 +182,62 @@ test(
 );
 
 test(
+  "a ⌃ chord the user chose acts with the terminal or an HTML document focused, and neither sees it",
+  { tag: MACOS_TAG },
+  async () => {
+    test.skip(!ON_MAC, "on Linux ⌃ is already the main modifier");
+    await withApp(
+      test.info().outputPath("user-data"),
+      async (app) => {
+        const page = await openApp(app);
+        const { taskFolder } = await openTaskShell(app, page);
+        writeTaskDocument(taskFolder, "report.html", "<h1>The report</h1>");
+        const work = page.url();
+        await openShortcuts(app, page);
+        await startRecording(app, page, "Show or hide the sidebar");
+        await sendKeys(app, CONTROL_MINUS);
+        await expect(shortcutOf(page, "Show or hide the sidebar")).toHaveText(
+          "⌃-",
+        );
+        await startRecording(app, page, "Command menu");
+        await sendKeys(app, CONTROL_SHIFT_MINUS);
+        await expect(shortcutOf(page, "Command menu")).toHaveText("⌃⇧-");
+        await goBackTo(page, work);
+        const sidebar = page.locator("#sidebar");
+        const width = () =>
+          sidebar.evaluate((element) => element.getBoundingClientRect().width);
+        const bothAct = async () => {
+          await countPageKeys(page);
+          await sendKeys(app, CONTROL_MINUS);
+          await expect.poll(width).toBe(0);
+          await sendKeys(app, CONTROL_MINUS);
+          await expect.poll(width).toBeGreaterThan(0);
+          await sendKeys(app, CONTROL_SHIFT_MINUS);
+          await expect(commandMenu(page)).toBeVisible();
+          await sendKeys(app, CONTROL_SHIFT_MINUS);
+          await expect(commandMenu(page)).toHaveCount(0);
+          expect(await pageKeys(page)).not.toContainEqual(
+            expect.stringContaining("Minus"),
+          );
+        };
+
+        const terminal = page.locator(".xterm-helper-textarea");
+        await terminal.focus();
+        await bothAct();
+
+        await taskDocumentRow(page, "report.html").getByRole("link").click();
+        await htmlFrame(page, "report.html")
+          .getByRole("heading", { name: "The report" })
+          .click();
+        await expect(page.locator("iframe")).toBeFocused();
+        await bothAct();
+      },
+      { env: fakeShell() },
+    );
+  },
+);
+
+test(
   "while a shortcut is recorded no key reaches a command, the page or Settings, and a held Esc only cancels",
   { tag: LINUX_TAG },
   async () => {
@@ -192,7 +255,7 @@ test(
       ).toBeVisible();
       await sendKeys(app, chord("a", []));
       await expect(
-        page.getByText(ON_MAC ? "Add ⌘" : "Add Ctrl", { exact: true }),
+        page.getByText(ON_MAC ? "Add ⌘ or ⌃" : "Add Ctrl", { exact: true }),
       ).toBeVisible();
       await sendKeys(app, held(ESCAPE));
 

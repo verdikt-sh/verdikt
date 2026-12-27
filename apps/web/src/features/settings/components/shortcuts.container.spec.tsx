@@ -209,7 +209,7 @@ it("says which command has the chord, and gives it over on Replace or on Enter",
   await shows("Back", "Not set");
 });
 
-it("refuses a chord another command keeps for good, one the system keeps and one with no ⌘, and goes on recording", async () => {
+it("refuses a chord another command keeps for good, one the system keeps and one with neither ⌘ nor ⌃, and goes on recording", async () => {
   const { user } = await openShortcuts();
   await user.click(chordButton("Back"));
 
@@ -218,12 +218,12 @@ it("refuses a chord another command keeps for good, one the system keeps and one
   pressCommand("q");
   expect(screen.getByText("macOS keeps this one")).toBeVisible();
   press({ key: "a", code: "KeyA" });
-  expect(screen.getByText("Add ⌘")).toBeVisible();
+  expect(screen.getByText("Add ⌘ or ⌃")).toBeVisible();
   await shows("Back", "Press keys…");
 
   pressCommand("j");
   await shows("Back", "⌘J");
-  expect(screen.queryByText("Add ⌘")).not.toBeInTheDocument();
+  expect(screen.queryByText("Add ⌘ or ⌃")).not.toBeInTheDocument();
 });
 
 it("resets one shortcut, and asks first when its default chord now belongs to another", async () => {
