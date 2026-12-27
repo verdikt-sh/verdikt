@@ -1,7 +1,10 @@
 import type { Task } from "@repo/sdk";
+import { readsAsAutomationRun } from "@repo/sdk/automation-title";
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
+import { automationListQuery } from "~/lib/automation-queries";
+import { runTaskIdsOf } from "~/lib/automation-runs";
 import { serverQuery, taskListQuery } from "~/lib/host-queries";
 import { inSpace, type Space } from "~/lib/in-space";
 import { loadQuery } from "~/lib/load-query";
@@ -39,12 +42,25 @@ export function rememberLastPlace(place: Place, space: Space): void {
   }
 }
 
-function landingTaskOf(
-  tasks: readonly Task[] | null,
-  taskId: string | null,
-): Task | null {
+async function landingTaskOf(
+  queryClient: QueryClient,
+  {
+    tasks,
+    taskId,
+    space,
+  }: { tasks: readonly Task[] | null; taskId: string | null; space: Space },
+): Promise<Task | null> {
   const kept = tasks?.find((task) => task.id === taskId);
-  return kept ?? firstInSidebar(tasks ?? []) ?? null;
+  if (kept !== undefined || tasks === null) {
+    return kept ?? null;
+  }
+  const runTaskIds = tasks.some(({ title }) => readsAsAutomationRun(title))
+    ? await loadQuery(queryClient, automationListQuery(space)).then(
+        ({ automations }) => runTaskIdsOf(automations),
+        () => [],
+      )
+    : [];
+  return firstInSidebar(tasks, runTaskIds) ?? null;
 }
 
 async function tasksToLandOn(
@@ -76,7 +92,11 @@ export async function landOnLastTask({
   const space = await spaceToLandIn(context.queryClient);
   const tasks = await tasksToLandOn(context.queryClient, space);
   const lastTaskId = remembered(taskKey(space));
-  const task = landingTaskOf(tasks, lastTaskId);
+  const task = await landingTaskOf(context.queryClient, {
+    tasks,
+    taskId: lastTaskId,
+    space,
+  });
   const taskId = tasks === null ? lastTaskId : (task?.id ?? null);
   if (taskId === null) {
     throw redirect({ to: "/new-task", replace: true });

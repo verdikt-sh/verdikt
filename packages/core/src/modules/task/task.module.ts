@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
+import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
@@ -50,6 +51,7 @@ import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/
 import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import { TaskSessionTitleService } from "@repo/core/modules/task/services/task-session-title/task-session-title.service";
 import { TaskSessionTurnService } from "@repo/core/modules/task/services/task-session-turn/task-session-turn.service";
+import { TaskStartChoiceService } from "@repo/core/modules/task/services/task-start-choice/task-start-choice.service";
 import { TaskToolService } from "@repo/core/modules/task/services/task-tool/task-tool.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
@@ -59,6 +61,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 @Module({
   imports: [
     CoreAgentAccountModule,
+    CoreClaudeCodeModule,
     CoreWorktreeModule,
     CorePreferenceModule,
     CoreSessionModule,
@@ -112,6 +115,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskTitleDomainService,
     TaskOutboxService,
     TaskCreationService,
+    TaskStartChoiceService,
     TaskOriginService,
     TaskPickUpService,
     TaskOrganisationService,

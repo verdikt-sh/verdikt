@@ -1,7 +1,5 @@
-import { PROMPT_MAX_LENGTH } from "@repo/sdk/task-title";
-
-import { formatCount } from "~/lib/format";
 import { messageOf, MESSAGES } from "~/lib/messages";
+import { PROMPT_LIMIT } from "~/lib/prompt-limit";
 
 export type Loaded = {
   data: unknown;
@@ -34,13 +32,7 @@ export const PREFERENCES_LOAD: LoadCodes = {
 export const PROMPT_PLACEHOLDER =
   "Describe the task. Type / for skills, drop a file to insert its path.";
 
-export const PROMPT_LIMIT = formatCount(PROMPT_MAX_LENGTH);
-
 export const TOO_LONG = messageOf("PROMPT.TOO_LONG", { limit: PROMPT_LIMIT });
-
-export function isTooLong(prompt: string): boolean {
-  return prompt.trim().length > PROMPT_MAX_LENGTH;
-}
 
 export function typedIn(event: KeyboardEvent): boolean {
   return (

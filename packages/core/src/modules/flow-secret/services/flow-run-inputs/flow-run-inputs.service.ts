@@ -46,6 +46,7 @@ export class FlowRunInputsService implements OnApplicationBootstrap {
   private kept: Promise<Kept> | null = null;
   private readonly session = new Map<string, RunSecrets>();
   private writing: Promise<unknown> = Promise.resolve();
+  private unwritten = false;
 
   public constructor(
     private readonly store: SecretStoreService,
@@ -114,7 +115,7 @@ export class FlowRunInputsService implements OnApplicationBootstrap {
   ): Promise<boolean> {
     const kept = await this.read();
     const durable = this.writable(kept.place);
-    if (!decide(kept.runs)) {
+    if (!decide(kept.runs) && !this.unwritten) {
       return durable;
     }
     if (!durable) {
@@ -123,17 +124,18 @@ export class FlowRunInputsService implements OnApplicationBootstrap {
       }
       return false;
     }
-    await this.write(kept);
-    return true;
+    this.unwritten = true;
+    this.unwritten = !(await this.write(kept));
+    return !this.unwritten;
   }
 
-  private async write(kept: Kept): Promise<void> {
+  private async write(kept: Kept): Promise<boolean> {
     const text = RUN_SECRETS_JSON.stringify(Object.fromEntries(kept.runs));
     if (kept.place === "keychain") {
-      await this.store.set(FLOW_RUN_INPUTS, text);
-      return;
+      return this.store.set(FLOW_RUN_INPUTS, text);
     }
     await this.file.write(text);
+    return true;
   }
 
   private read(): Promise<Kept> {

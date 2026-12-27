@@ -29,12 +29,17 @@ export interface FileBytes {
   modifiedAt: Date;
 }
 
-interface ReadFile {
+export type UndatedFileContent = Omit<FileContentResponseDto, "modifiedAt">;
+
+interface SizedFile {
   path: string;
   size: number;
-  modifiedAt: Date;
   bytes: Uint8Array;
   complete: boolean;
+}
+
+interface ReadFile extends SizedFile {
+  modifiedAt: Date;
 }
 
 @Injectable()
@@ -125,14 +130,23 @@ export class FileContentService {
     bytes,
     modifiedAt,
   }: FileBytes): Promise<FileContentResponseDto> {
+    return this.contentOf({ ...this.sized({ path, bytes }), modifiedAt });
+  }
+
+  public undatedOf(
+    file: Omit<FileBytes, "modifiedAt">,
+  ): Promise<UndatedFileContent> {
+    return this.textOf(this.sized(file));
+  }
+
+  private sized({ path, bytes }: Omit<FileBytes, "modifiedAt">): SizedFile {
     const complete = bytes.length <= MAX_BYTES;
-    return this.contentOf({
+    return {
       path,
       size: bytes.length,
-      modifiedAt,
       bytes: complete ? bytes : bytes.subarray(0, this.kinds.sniffBytes),
       complete,
-    });
+    };
   }
 
   private kindOf(path: string, head: Uint8Array): FileKind {
@@ -142,14 +156,18 @@ export class FileContentService {
   }
 
   private async contentOf(file: ReadFile): Promise<FileContentResponseDto> {
+    return {
+      ...(await this.textOf(file)),
+      modifiedAt: file.modifiedAt.toISOString(),
+    };
+  }
+
+  private async textOf(file: SizedFile): Promise<UndatedFileContent> {
     const kind = this.kindOf(
       file.path,
       file.bytes.subarray(0, this.kinds.sniffBytes),
     );
-    const known = {
-      size: file.size,
-      modifiedAt: file.modifiedAt.toISOString(),
-    };
+    const known = { size: file.size };
     if (!file.complete) {
       return { kind, ...known, ...this.unread(), tooLarge: true };
     }

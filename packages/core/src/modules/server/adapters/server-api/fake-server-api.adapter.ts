@@ -1,5 +1,6 @@
 import { FakeAccessLinks } from "@repo/core/modules/server/adapters/server-api/fake-access-links.fixture";
 import { FakeAccounts } from "@repo/core/modules/server/adapters/server-api/fake-accounts.fixture";
+import { FakeConversationCopies } from "@repo/core/modules/server/adapters/server-api/fake-conversation-copies.fixture";
 import { FakeConversationShelf } from "@repo/core/modules/server/adapters/server-api/fake-conversation-shelf.fixture";
 import { FakeDocumentShelf } from "@repo/core/modules/server/adapters/server-api/fake-document-shelf.fixture";
 import { FakeFrictionShelf } from "@repo/core/modules/server/adapters/server-api/fake-friction-shelf.fixture";
@@ -91,6 +92,10 @@ export class FakeServerApiAdapter implements ServerApiPort {
   private readonly frictions = new FakeFrictionShelf();
   public readonly load = new FakeLoadShelf((key) => this.member(key));
   public readonly skillUses = new FakeSkillUseShelf((key) => this.member(key));
+  public readonly conversationCopies = new FakeConversationCopies(
+    this.conversations,
+    (key) => this.member(key),
+  );
   public readonly insights = new FakeInsightsShelf({
     actor: (key) => this.actor(key),
     member: (key) => this.member(key),

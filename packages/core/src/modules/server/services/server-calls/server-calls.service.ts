@@ -50,6 +50,8 @@ export interface InsightsCall<Value, Refusal extends string> {
   refusals: Refusals<Value, Refusal>;
 }
 
+export type FeatureOffer = "not-offered" | "offered" | "unreachable";
+
 @Injectable()
 export class ServerCallsService {
   public constructor(
@@ -235,6 +237,18 @@ export class ServerCallsService {
     throw new ServerSessionEndedException("The server ended the session");
   }
 
+  public async offer(orgId: string, feature: string): Promise<FeatureOffer> {
+    if (!this.features.offers(orgId, feature)) {
+      await this.check(orgId);
+    }
+    if (this.features.offers(orgId, feature)) {
+      return "offered";
+    }
+    return this.registry.peek(orgId)?.link === "reachable"
+      ? "not-offered"
+      : "unreachable";
+  }
+
   public callInsights<Value, Refusal extends string = never>({
     orgId,
     send,
@@ -243,13 +257,11 @@ export class ServerCallsService {
     return this.call({
       orgId,
       send: async (session) => {
-        if (!this.features.offers(orgId, INSIGHTS_FEATURE)) {
-          await this.check(orgId);
-        }
-        if (this.features.offers(orgId, INSIGHTS_FEATURE)) {
+        const offer = await this.offer(orgId, INSIGHTS_FEATURE);
+        if (offer === "offered") {
           return send(this.api.insights, session);
         }
-        if (this.registry.peek(orgId)?.link === "reachable") {
+        if (offer === "not-offered") {
           throw new ServerTooOldException("The server does not offer Insights");
         }
         return { ok: false, failure: "unreachable" };

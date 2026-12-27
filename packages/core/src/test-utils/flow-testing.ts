@@ -107,6 +107,7 @@ export interface FlowBedOptions {
   dialect?: DatabaseDialectPort;
   imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
+  models?: NonNullable<TaskCreationBedOptions["models"]>;
 }
 
 function forgetsRemovedFiles({ git }: Pick<TaskCreationBed, "git">): void {
@@ -284,7 +285,9 @@ export async function recordFlowConversation(
     );
 }
 
-export async function disconnectBedRepo(bed: FlowBed): Promise<void> {
+export async function disconnectBedRepo(
+  bed: Pick<FlowBed, "commands" | "repoId">,
+): Promise<void> {
   await bed.commands.execute(new DisconnectRepoCommand({ repoId: bed.repoId }));
 }
 

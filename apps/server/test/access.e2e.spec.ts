@@ -122,6 +122,13 @@ describe("who may call what on the server", () => {
       }),
     "conversations.deleteCopies": () =>
       anonymous.conversations.deleteCopies({ taskId: SOMEONE }),
+    "conversations.listCopies": () =>
+      anonymous.conversations.listCopies({
+        sessions: [SOMEONE],
+        limit: 1,
+      }),
+    "conversations.readChunk": () =>
+      anonymous.conversations.readChunk({ copy: SOMEONE, seq: 0 }),
     "load.putHours": () => anonymous.load.putHours({ rows: [] }),
     "load.share": () => anonymous.load.share({ shares: true }),
     "skillUses.append": () => anonymous.skillUses.append({ uses: [] }),

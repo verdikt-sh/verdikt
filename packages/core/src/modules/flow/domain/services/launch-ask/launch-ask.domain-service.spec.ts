@@ -1,9 +1,11 @@
+import type { AskStep } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import type { FlowWorkflowStep } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
+import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
 import { describe, expect, it } from "vitest";
 
-const asks = new LaunchAskDomainService();
+const asks = new LaunchAskDomainService(new StepSuspensionDomainService());
 
 function workflow(args: string | null): FlowWorkflowStep {
   return {
@@ -27,6 +29,18 @@ function subFlow(argument: string | null): FlowStep {
     flow: "check",
     argument,
     foreach: null,
+    place: null,
+    route: null,
+  };
+}
+
+function question(): AskStep {
+  return {
+    kind: "ask",
+    id: null,
+    question: "Send it?",
+    fields: [],
+    notify: null,
     place: null,
     route: null,
   };
@@ -69,5 +83,12 @@ describe("LaunchAskDomainService", () => {
     expect(asks.askOf({ inputs: [issue], steps: [subFlow(null)] })).toBe(
       "inputs",
     );
+  });
+
+  it("gives the first step that waits for the user, counted from one", () => {
+    expect(
+      asks.firstAskIn({ steps: [workflow(null), subFlow(null)] }),
+    ).toBeNull();
+    expect(asks.firstAskIn({ steps: [workflow(null), question()] })).toBe(2);
   });
 });

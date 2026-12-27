@@ -1,7 +1,7 @@
 import type { FlowDetail, Repo } from "@repo/sdk";
+import type { StartChoice } from "@repo/sdk/start-choice";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
-import type { StartChoice } from "~/lib/choices";
 import { startRefOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 

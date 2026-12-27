@@ -1,14 +1,18 @@
 import type { FlowRun, FlowRunStep, Task, ToolGiven } from "@repo/sdk";
 
 import { useTaskRuns } from "~/api/flow.queries";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
+import { WorkHere } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import {
   type StepCall,
   useStepToolCall,
 } from "~/features/task-work/api/tool-step.queries";
+import {
+  CalledTool,
+  NO_LOG,
+} from "~/features/task-work/components/called-tool";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { ScriptLog } from "~/features/task-work/components/script-log";
 import { StepLaunch } from "~/features/task-work/components/step-launch";
@@ -16,11 +20,7 @@ import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepHeader } from "~/features/task-work/components/step-notice";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { stepTitleOf } from "~/features/task-work/lib/step-title";
-import {
-  toolCommand,
-  toolStepEnding,
-  toolStepWord,
-} from "~/features/task-work/lib/tool-step";
+import { toolCommand } from "~/features/task-work/lib/tool-step";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
 import { MESSAGES } from "~/lib/messages";
 import { flowRunSuffix } from "~/lib/run-title";
@@ -29,8 +29,6 @@ type ToolStep = Extract<FlowRunStep, { kind: "tool" }>;
 type NeverRan = "FLOW_STEP.STOPPED" | "FLOW_STEP.NEVER_RAN";
 type Played = { step: ToolStep; attempt: number | null };
 type Glyph = "needs-input" | "working" | "failed" | "idle";
-
-const NO_LOG = { lines: [], dropped: 0, next: 0 };
 
 const CALL_GLYPHS = {
   waiting: "working",
@@ -106,9 +104,9 @@ export function StepToolWork({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>
+        <WorkHere taskId={taskId}>
           {stepTitleOf(step.id, { round: run.round, ofRun })}
-        </HeaderTitle>
+        </WorkHere>
         <StatusGlyph status={limited ? "needs-input" : glyphOf(read, played)} />
       </StepHeader>
       <FlowStrip
@@ -189,47 +187,6 @@ function ToolNotCalled({
         ended={running ? null : "did not start"}
         startedAt={null}
         endedAt={null}
-      />
-    </>
-  );
-}
-
-function CalledTool({
-  read: { followed, failed, failure },
-  call,
-}: {
-  read: StepCall;
-  call: NonNullable<StepCall["call"]>;
-}) {
-  if (failed && followed === null) {
-    return <WorkLine>{MESSAGES["TOOL.RUN_NOT_READ"].text}</WorkLine>;
-  }
-  const detail = followed?.call ?? null;
-  const log = followed ?? NO_LOG;
-  const running = call.status === "running" || call.status === "waiting";
-  const startedAt = call.startedAt ?? call.createdAt;
-  return (
-    <>
-      <ScriptLog
-        source={{
-          name: call.name,
-          command: toolCommand(call.name, call.given),
-          log,
-          head: detail?.runsIn ?? null,
-          ending:
-            detail === null
-              ? null
-              : toolStepEnding(detail, {
-                  lines: log.lines,
-                  stepFailure: failure,
-                }),
-          running,
-        }}
-      />
-      <StepLogBar
-        ended={running ? null : toolStepWord(call)}
-        startedAt={call.status === "refused" ? null : startedAt}
-        endedAt={call.endedAt}
       />
     </>
   );

@@ -36,6 +36,7 @@ import {
   type LiveScripts,
   type WatchLiveOptions,
 } from "@repo/core/modules/script/services/live-script/live-script.service";
+import { ScriptFileService } from "@repo/core/modules/script/services/script-file/script-file.service";
 import { ScriptRunnerService } from "@repo/core/modules/script/services/script-runner/script-runner.service";
 import {
   ScriptRunningService,
@@ -141,6 +142,7 @@ export class ScriptService implements IEventHandler<
     private readonly steps: StepScriptViewService,
     private readonly tests: StepTestService,
     private readonly shells: ShellPlaceService,
+    private readonly files: ScriptFileService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "script" });
@@ -259,16 +261,12 @@ export class ScriptService implements IEventHandler<
     return this.teardowns.ended(taskId, wait);
   }
 
-  public async isThere({ taskId, script }: ScriptInput): Promise<boolean> {
-    const place = await this.worktrees.placeOf(taskId);
-    if (place === null || !(await this.worktrees.ownsFolder(taskId))) {
-      return false;
-    }
-    const file = await this.disk.read({
-      worktree: place.path,
-      path: this.interpreters.pathOf(script),
-    });
-    return file.kind !== "absent";
+  public isThere(input: ScriptInput): Promise<boolean> {
+    return this.files.isThere(input);
+  }
+
+  public runsUnasked(input: ScriptInput): Promise<boolean> {
+    return this.files.runsUnasked(input);
   }
 
   public shellPlace(input: ShellPlaceInput): Promise<ShellPlace> {
@@ -474,17 +472,7 @@ export class ScriptService implements IEventHandler<
 
   private async read({ taskId, script }: ScriptInput): Promise<ScriptPlace> {
     const place = await this.views.placeOf(taskId);
-    const root =
-      place.repoId === null
-        ? place.path
-        : (await this.repos.get(place.repoId)).root;
-    const file: ScriptFile = (await this.worktrees.ownsFolder(taskId))
-      ? await this.disk.read({
-          worktree: place.path,
-          path: this.interpreters.pathOf(script),
-        })
-      : { kind: "absent" };
-    return { place, root, file };
+    return { place, ...(await this.files.read(place, { taskId, script })) };
   }
 
   private async runOf({

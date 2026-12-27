@@ -1,3 +1,7 @@
+export type AutomationNotificationTarget =
+  | { kind: "automation"; automationId: string }
+  | { kind: "held-run"; automationId: string; occurrenceId: string };
+
 export type NotificationTarget =
   | { kind: "session"; taskId: string; sessionId: string }
   | {
@@ -9,7 +13,8 @@ export type NotificationTarget =
       threadId: string;
     }
   | { kind: "step"; taskId: string; runId: string; seq: number }
-  | { kind: "storage"; orgId: string };
+  | { kind: "storage"; orgId: string }
+  | AutomationNotificationTarget;
 
 export interface Notification {
   id: string;
@@ -26,4 +31,5 @@ export type NotificationScope =
   | { kind: "session"; sessionId: string }
   | { kind: "failed-steps"; runId: string }
   | { kind: "run"; runId: string }
-  | { kind: "task"; taskId: string };
+  | { kind: "task"; taskId: string }
+  | { kind: "automation"; automationId: string };

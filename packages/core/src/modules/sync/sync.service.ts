@@ -4,6 +4,12 @@ import {
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
+import {
+  type ServerDocumentList,
+  type ServerDocumentRead,
+  type ServerDocumentReadInput,
+  SyncDocumentService,
+} from "@repo/core/modules/sync/services/sync-document/sync-document.service";
 import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import type {
   RefusalNotice,
@@ -20,6 +26,7 @@ import {
 
 export type {
   RefusalNotice,
+  ServerDocumentList,
   WatchRefusalNoticesOptions,
   WatchSyncStatusInput,
   WatchSyncStatusOptions,
@@ -29,6 +36,7 @@ export type {
 export class SyncService {
   public constructor(
     private readonly statuses: SyncStatusService,
+    private readonly documents: SyncDocumentService,
     private readonly restores: SyncRestoreService,
     private readonly refusals: SyncRefusalService,
     private readonly returns: SyncReturnService,
@@ -75,5 +83,15 @@ export class SyncService {
 
   public putBackDocuments(taskId: string): Promise<string[] | null> {
     return this.restores.putBack(taskId);
+  }
+
+  public documentsOf(taskId: string): Promise<ServerDocumentList> {
+    return this.documents.list(taskId);
+  }
+
+  public readDocument(
+    input: ServerDocumentReadInput,
+  ): Promise<ServerDocumentRead> {
+    return this.documents.read(input);
   }
 }

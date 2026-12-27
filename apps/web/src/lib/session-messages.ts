@@ -36,6 +36,12 @@ export const SESSION_EXCEPTION_MESSAGES = {
     detail:
       "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
   },
+  "SESSION.CONVERSATION_OUTDATED": {
+    text: "Only your organisation's server can still have this conversation. Update Verdikt and that server to continue it.",
+  },
+  "SESSION.CONVERSATION_UNREACHABLE": {
+    text: "Connect to your organisation to continue this conversation: only its server has it.",
+  },
   "SESSION.TASK_ARCHIVED": {
     text: "This session's task is archived. Restore the task first.",
   },

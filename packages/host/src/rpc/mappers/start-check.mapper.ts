@@ -1,7 +1,16 @@
-import type { StartCheck as StartCheckDto } from "@repo/core/modules/flow/flow.service";
+import type {
+  StartCheck as StartCheckDto,
+  StartQuestion as StartQuestionDto,
+} from "@repo/core/modules/flow/flow.service";
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
-import type { StartCheck, StartSecret, StartTools } from "@repo/sdk";
+import type {
+  StartCheck,
+  StartQuestion,
+  StartSecret,
+  StartTool,
+  StartTools,
+} from "@repo/sdk";
 
 type CheckedTools = NonNullable<StartCheckDto["tools"]>;
 
@@ -13,27 +22,33 @@ function toSecret({
   return { name, found, ready };
 }
 
+export function toStartTool(
+  question: CheckedTools["questions"][number],
+): StartTool {
+  return {
+    name: question.name,
+    script: question.script,
+    language: question.language,
+    description: question.description,
+    secrets: [...question.secrets],
+    confirm: question.confirm,
+    helpers: [...question.helpers],
+    loadsOutside: question.loadsOutside,
+    reason: question.reason,
+    fingerprint: question.fingerprint,
+    content: question.content,
+    diff: question.diff === null ? null : toToolDiff(question.diff),
+    changedBy: question.changedBy,
+    changedAt: question.changedAt?.toISOString() ?? null,
+  };
+}
+
 function toStartTools(tools: CheckedTools): StartTools {
   return {
     branch: tools.branch,
     canLeaveOut: tools.canLeaveOut,
     secrets: tools.secrets.map(toSecret),
-    questions: tools.questions.map((question) => ({
-      name: question.name,
-      script: question.script,
-      language: question.language,
-      description: question.description,
-      secrets: [...question.secrets],
-      confirm: question.confirm,
-      helpers: [...question.helpers],
-      loadsOutside: question.loadsOutside,
-      reason: question.reason,
-      fingerprint: question.fingerprint,
-      content: question.content,
-      diff: question.diff === null ? null : toToolDiff(question.diff),
-      changedBy: question.changedBy,
-      changedAt: question.changedAt?.toISOString() ?? null,
-    })),
+    questions: tools.questions.map(toStartTool),
   };
 }
 
@@ -48,16 +63,20 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
       url,
       signedIn,
     })),
-    questions: check.questions.map((question) => ({
-      role: question.role,
-      level: question.level,
-      root: question.root,
-      script: question.script,
-      reason: question.reason,
-      fingerprint: question.fingerprint,
-      content: question.content,
-      diff: question.diff === null ? null : toScriptDiff(question.diff),
-    })),
+    questions: check.questions.map(toStartQuestion),
     tools: check.tools === null ? null : toStartTools(check.tools),
+  };
+}
+
+export function toStartQuestion(question: StartQuestionDto): StartQuestion {
+  return {
+    role: question.role,
+    level: question.level,
+    root: question.root,
+    script: question.script,
+    reason: question.reason,
+    fingerprint: question.fingerprint,
+    content: question.content,
+    diff: question.diff === null ? null : toScriptDiff(question.diff),
   };
 }

@@ -30,6 +30,12 @@ export interface InputSources {
   filled: Readonly<Record<string, string>> | null;
 }
 
+export interface InputFault {
+  name: string;
+  label: string | null;
+  kind: "missing" | "invalid" | "unknown";
+}
+
 function oneLine(value: string): boolean {
   return !value.includes("\n");
 }
@@ -85,6 +91,26 @@ export class FlowInputDomainService {
       values.push(value);
     }
     return { kind: "bound", values, argumentSecret: secret };
+  }
+
+  public faultsOf(
+    inputs: readonly FlowInput[],
+    filled: Readonly<Record<string, string>>,
+  ): InputFault[] {
+    const unknown = Object.keys(filled)
+      .filter((name) => !inputs.some((input) => input.name === name))
+      .map((name): InputFault => ({ name, label: null, kind: "unknown" }));
+    const declared = inputs.flatMap((input, index): InputFault[] => {
+      const { name, label } = input;
+      const given = this.givenOf(input, { index, argument: "", filled });
+      if (given === null || given === "") {
+        return input.required ? [{ name, label, kind: "missing" }] : [];
+      }
+      return this.recognised(input, given) === null
+        ? [{ name, label, kind: "invalid" }]
+        : [];
+    });
+    return [...unknown, ...declared];
   }
 
   public skillPicksOf(

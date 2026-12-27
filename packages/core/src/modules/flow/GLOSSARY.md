@@ -295,7 +295,7 @@ The run status of a flow run, and of its step run, stopped on an ask step, on a 
 _Avoid_: blocked, on hold
 
 **Interrupted**:
-The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off or archived (ADR-0247, ADR-0271, ADR-0284); such a run is not over, and waits until the user continues, reruns or skips the step, while a step that never began in a run that kept a variant starts at the next launch instead (ADR-0271, ADR-0308). The page words it "was stopped".
+The run status of a flow run whose current step was cut off when its claude or its script went away with the app, found at start-up, or when its task was turned off or archived (ADR-0247, ADR-0271, ADR-0284); such a run is not over, and waits until the user continues, reruns or skips the step, while a step that never began in a run that kept a variant starts at the next launch instead (ADR-0271, ADR-0304). The page words it "was stopped".
 _Avoid_: crashed, stale, orphaned
 
 **Put away**:

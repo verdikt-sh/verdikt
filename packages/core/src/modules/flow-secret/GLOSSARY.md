@@ -1,6 +1,6 @@
 # Flow secret
 
-The values the scripts of flows and tools read as environment variables, kept on this device only, and masked wherever a script's text leaves it. `FlowSecretService` sets, lists and forgets them on the secret shelf, which `SecretShelfDomainService` checks and `SecretShelfKeepService` keeps under one keychain entry through `SecretStoreService`, or, on a Linux without a keyring and once the user agreed, in `secrets.env` through `SecretFilePort`. Through `SecretLookupService`, it looks a step secret up on this device, then in the shell environment, and hands only the ones a script step names to that step's script. For a tool, it looks a key up on this device, then in the env file `EnvFilePort` reads at each launch, never in the shell environment (ADR-0288). `SecretMaskService` builds, with `SecretMaskDomainService`, the masked forms of every secret it knows, and the script log, the step outputs and the conversation upload pass their text through it. `FlowRunInputsService` keeps the run secret inputs of each flow run under one keychain entry, or in `flow-run-inputs.json` on a Linux without a keyring, and adds them to the masks while their run exists.
+The values the scripts of flows and tools read as environment variables, kept on this device only, and masked wherever a script's text leaves it. `FlowSecretService` sets, lists and forgets them on the secret shelf, which `SecretShelfDomainService` checks and `SecretShelfKeepService` keeps under one keychain entry through `SecretStoreService`, or, on a Linux without a keyring and once the user agreed, in `secrets.env` through `SecretFilePort`. Through `SecretLookupService`, it looks a step secret up on this device, then in the shell environment, and hands only the ones a script step names to that step's script. For a tool, it looks a key up on this device, then in the env file `EnvFilePort` reads at each launch, never in the shell environment (ADR-0288). `SecretMaskService` builds, with `SecretMaskDomainService`, the masked forms of every secret it knows, and the script log, the step outputs and the conversation upload pass their text through it. `FlowRunInputsService` keeps the run secret inputs of each flow run under one keychain entry, or in `flow-run-inputs.json` on a Linux without a keyring, and adds them to the masks while their run exists; `KeptInputsService` keeps the **Kept secret inputs** in the same place.
 
 ## Language
 
@@ -51,6 +51,10 @@ _Avoid_: unset secret, absent secret
 **Run secret input**:
 The value given at a flow's start for an input the flow declares `secret: true`, kept apart from its run, and only as long as that run.
 _Avoid_: secret argument, hidden input
+
+**Kept secret input**:
+The value of a `secret: true` input kept for a holder that starts the flow again later, such as an automation, under the holder's id beside the **Run secret inputs**, until the holder forgets it.
+_Avoid_: saved answer, stored input
 
 **Unreadable secrets**:
 The flow secrets of a device whose **Secret shelf** cannot be read now, or is a **Lost shelf**.
