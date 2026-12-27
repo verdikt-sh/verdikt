@@ -142,7 +142,7 @@ function renderAt(path: string) {
   });
   const archivedRoute = createRoute({
     getParentRoute: () => appRoute,
-    path: "/archived",
+    path: "/archived/",
     validateSearch: validateArchivedSearch,
     search: { middlewares: archivedSearchMiddlewares },
     component: ArchivedContainer,

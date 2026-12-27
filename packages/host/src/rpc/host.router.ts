@@ -11,6 +11,7 @@ import type { SessionService } from "@repo/core/modules/session/session.service"
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import { agentAccountRouter } from "@repo/host/rpc/agent-account.router";
+import { archiveRouter } from "@repo/host/rpc/archive.router";
 import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
@@ -458,6 +459,7 @@ export const hostRouter = os.router({
   team: teamRouter,
   taskPanel: taskPanelRouter,
   variant: variantRouter,
+  archive: archiveRouter,
   checkpoint: checkpointRouter,
   problemReport: problemReportRouter,
   agentAccount: agentAccountRouter,

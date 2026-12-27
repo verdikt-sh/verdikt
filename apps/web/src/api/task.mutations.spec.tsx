@@ -38,6 +38,7 @@ vi.mock("~/lib/host", async () => {
       archived: () => new Promise(() => undefined),
       restoreRun: () => new Promise(() => undefined),
     },
+    archive: {},
     script: { get: () => new Promise(() => undefined) },
     comment: { countOpen: () => new Promise(() => undefined) },
   };

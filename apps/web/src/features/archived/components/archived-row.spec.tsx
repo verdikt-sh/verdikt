@@ -1,4 +1,9 @@
 import type { ArchivedSession, ArchivedTask } from "@repo/sdk";
+import {
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,7 +45,12 @@ const RESTORE: RowRestore = {
 const NO_CLAUDE = "Needs Claude Code, which is not installed on this device.";
 
 function show(row: React.ReactElement) {
-  return render(<TooltipProvider>{row}</TooltipProvider>);
+  const router = createRouter({ routeTree: createRootRoute() });
+  return render(
+    <RouterContextProvider router={router}>
+      <TooltipProvider>{row}</TooltipProvider>
+    </RouterContextProvider>,
+  );
 }
 
 beforeEach(() => {

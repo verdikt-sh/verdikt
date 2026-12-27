@@ -358,6 +358,10 @@ export class FlowService implements OnApplicationBootstrap {
     return this.flowConversations.of(taskId);
   }
 
+  public withoutStepMarker(message: string): string {
+    return new StepDoneMarkerVO({ message }).withoutMarker();
+  }
+
   public stepAddition(): StepAddition {
     return this.launches.addition();
   }

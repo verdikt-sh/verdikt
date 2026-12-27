@@ -413,4 +413,61 @@ describe.each<[string, OpenStore]>([
       await expect(store.read(to.file)).resolves.toBeNull();
     });
   });
+
+  it("reads the end of a conversation where it is, and says whether that is all of it", async () => {
+    await openWith();
+    await seed("first\nsecond\nthird\n");
+
+    await expect(store.port.held(new Map([[SESSION, place]]))).resolves.toEqual(
+      new Set([SESSION]),
+    );
+    await expect(
+      store.port.lastLines(SESSION, { place, maxBytes: 100 }),
+    ).resolves.toEqual({ lines: ["first", "second", "third"], whole: true });
+    await expect(
+      store.port.lastLines(SESSION, { place, maxBytes: 13 }),
+    ).resolves.toEqual({ lines: ["second", "third"], whole: false });
+  });
+
+  it("reads the copy it keeps of a conversation that is gone, and puts nothing back", async () => {
+    await openWith();
+    await seed("first\nsecond\nthird\n");
+    await store.port.keep(SESSION, { place, at: AT });
+    await lose();
+
+    await expect(store.port.held(new Map([[SESSION, place]]))).resolves.toEqual(
+      new Set([SESSION]),
+    );
+    await expect(
+      store.port.lastLines(SESSION, { place, maxBytes: 100 }),
+    ).resolves.toEqual({ lines: ["first", "second", "third"], whole: true });
+    await expect(
+      store.port.lastLines(SESSION, { place, maxBytes: 13 }),
+    ).resolves.toEqual({ lines: ["second", "third"], whole: false });
+    await expect(store.read(place.file)).resolves.toBeNull();
+    await expect(store.read(toolResult)).resolves.toBeNull();
+  });
+
+  it("holds nothing of a conversation it never kept, nor of another one than it kept", async () => {
+    await openWith();
+    const read = { place, maxBytes: 100 };
+
+    await expect(store.port.held(new Map([[SESSION, place]]))).resolves.toEqual(
+      new Set([]),
+    );
+    await expect(store.port.lastLines(SESSION, read)).resolves.toBeNull();
+    await seed();
+    await store.port.keep(SESSION, { place, at: AT });
+    await lose();
+    const other = {
+      conversationId: OTHER_CONVERSATION,
+      file: join(dirname(place.file), `${OTHER_CONVERSATION}.jsonl`),
+    };
+    await expect(store.port.held(new Map([[SESSION, other]]))).resolves.toEqual(
+      new Set([]),
+    );
+    await expect(
+      store.port.lastLines(SESSION, { place: other, maxBytes: 100 }),
+    ).resolves.toBeNull();
+  });
 });

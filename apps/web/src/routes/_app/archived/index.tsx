@@ -5,7 +5,7 @@ import {
   validateArchivedSearch,
 } from "~/lib/archived-search";
 
-export const Route = createFileRoute("/_app/archived")({
+export const Route = createFileRoute("/_app/archived/")({
   validateSearch: validateArchivedSearch,
   search: { middlewares: archivedSearchMiddlewares },
   staticData: { rightPanel: false },

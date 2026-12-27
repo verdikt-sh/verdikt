@@ -11,10 +11,18 @@ import { RestoreRunRepository } from "@repo/core/modules/archive/database/restor
 import { RESTORE_RUN_REPOSITORY } from "@repo/core/modules/archive/database/restore-run/restore-run.repository.port";
 import { AwaitArchiveQueryHandler } from "@repo/core/modules/archive/queries/await-archive/await-archive.query-handler";
 import { AwaitRestoreQueryHandler } from "@repo/core/modules/archive/queries/await-restore/await-restore.query-handler";
+import { GetArchivedTaskQueryHandler } from "@repo/core/modules/archive/queries/get-archived-task/get-archived-task.query-handler";
 import { GetRestoreRunQueryHandler } from "@repo/core/modules/archive/queries/get-restore-run/get-restore-run.query-handler";
 import { GetWorktreePresenceQueryHandler } from "@repo/core/modules/archive/queries/get-worktree-presence/get-worktree-presence.query-handler";
+import { ListArchivedDocumentsQueryHandler } from "@repo/core/modules/archive/queries/list-archived-documents/list-archived-documents.query-handler";
 import { ListUncommittedQueryHandler } from "@repo/core/modules/archive/queries/list-uncommitted/list-uncommitted.query-handler";
+import { ReadArchivedConversationQueryHandler } from "@repo/core/modules/archive/queries/read-archived-conversation/read-archived-conversation.query-handler";
+import { ReadArchivedDocumentBytesQueryHandler } from "@repo/core/modules/archive/queries/read-archived-document-bytes/read-archived-document-bytes.query-handler";
+import { ReadArchivedDocumentQueryHandler } from "@repo/core/modules/archive/queries/read-archived-document/read-archived-document.query-handler";
 import { ArchiveRunService } from "@repo/core/modules/archive/services/archive-run/archive-run.service";
+import { ArchivedConversationService } from "@repo/core/modules/archive/services/archived-conversation/archived-conversation.service";
+import { ArchivedDocumentService } from "@repo/core/modules/archive/services/archived-document/archived-document.service";
+import { ArchivedTaskService } from "@repo/core/modules/archive/services/archived-task/archived-task.service";
 import { DeletedFlowService } from "@repo/core/modules/archive/services/deleted-flow/deleted-flow.service";
 import { RestoreRunService } from "@repo/core/modules/archive/services/restore-run/restore-run.service";
 import { RestoreWatchService } from "@repo/core/modules/archive/services/restore-run/restore-watch.service";
@@ -26,6 +34,7 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
+import { CoreShareableDocumentModule } from "@repo/core/modules/shareable-document/shareable-document.module";
 import { CoreTaskPanelModule } from "@repo/core/modules/task-panel/task-panel.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -40,6 +49,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreSessionModule,
     CoreTaskPanelModule,
     CoreFlowModule,
+    CoreShareableDocumentModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(ARCHIVE_DB),
@@ -52,6 +62,14 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     RestoreService,
     ArchiveService,
     DeletedFlowService,
+    ArchivedTaskService,
+    ArchivedDocumentService,
+    ArchivedConversationService,
+    ReadArchivedConversationQueryHandler,
+    GetArchivedTaskQueryHandler,
+    ListArchivedDocumentsQueryHandler,
+    ReadArchivedDocumentQueryHandler,
+    ReadArchivedDocumentBytesQueryHandler,
     ArchiveTaskCommandHandler,
     AwaitArchiveQueryHandler,
     ListUncommittedQueryHandler,

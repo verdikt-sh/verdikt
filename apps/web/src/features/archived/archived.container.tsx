@@ -1,7 +1,7 @@
 import type { ArchivedList as Archived } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useDeferredValue, useEffect } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
@@ -22,6 +22,10 @@ import {
 } from "~/features/archived/lib/archived-rows";
 import { sessionRestoreTarget, useRestore } from "~/hooks/use-restore";
 import { useRestoreFlowConversation } from "~/hooks/use-restore-flow-conversation";
+import {
+  keptArchivedOffset,
+  rememberArchivedPlace,
+} from "~/lib/archived-place";
 import type { ArchivedFilter as Filter } from "~/lib/archived-search";
 import { archivedQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
@@ -62,6 +66,7 @@ function ArchivedBody({
     },
   };
   const rows = archivedRows(archived, { query, show });
+  const [openAt] = useState(() => keptArchivedOffset({ aq: query, show }));
   return (
     <>
       {archivedCount(archived) > 0 && (
@@ -70,18 +75,30 @@ function ArchivedBody({
       {rows.length === 0 ? (
         <ArchivedEmpty query={query} filtered={show !== "all"} />
       ) : (
-        <ArchivedList rows={rows} restore={rowRestore} />
+        <ArchivedList
+          rows={rows}
+          restore={rowRestore}
+          openAt={openAt}
+          onScrolled={(offset) => {
+            rememberArchivedPlace({ search: { aq: query, show }, offset });
+          }}
+        />
       )}
     </>
   );
 }
 
 export function ArchivedContainer() {
-  const { aq: query, show } = useSearch({ from: "/_app/archived" });
+  const { aq: query, show } = useSearch({ from: "/_app/archived/" });
   const deferredQuery = useDeferredValue(query);
   const navigate = useNavigate();
   const archived = useQuery(archivedQuery());
   const data = archived.data ?? null;
+
+  useEffect(() => {
+    const search = { aq: query, show };
+    rememberArchivedPlace({ search, offset: keptArchivedOffset(search) });
+  }, [query, show]);
 
   useEffect(() => (data === null ? undefined : prepareWhenIdle(data)), [data]);
 

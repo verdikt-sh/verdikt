@@ -10,6 +10,8 @@ Restoring a session: `ArchiveService.restoreSession` runs on the queue of the se
 
 Putting back a missing worktree: `ArchiveService.worktreePresence` reads whether a ready task's worktree folder is still on the disk, and, when it is not, the branch it was on, kept or gone, and the base a new branch would start from; nothing of it is stored. `ArchiveService.restoreWorktree` runs on the task's queue, writes a restore run of the kind the user picked, has the task module turn the task off, and replays the same four steps as the restore of an archived task: the worktree comes back on its kept branch, or on a new one started from the base, and `task.md` is written back, with the text its worktree keeps (ADR-0277) or else the task's first prompt, when neither the kept copy nor the server had one. The documents step counts the distinct paths it put back or found there. An archived task is refused, and a task whose folder is there starts nothing (ADR-0092).
 
+Reading what is archived, without restoring it: `ArchivedTaskService` gives the facts of an archived task, the state of its files, and its sessions with whether their conversation can be read here, and `ArchivedDocumentService` lists and reads its documents from the task folder, else from the kept copy, else from the organisation's server. `ArchivedConversationService` gives what was said in a session, without the [Step-done marker](../flow/GLOSSARY.md) that ends a step's reply. None of them starts, writes or recreates anything (ADR-0291).
+
 ## Language
 
 **Archive run**:

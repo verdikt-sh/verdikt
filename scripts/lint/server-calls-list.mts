@@ -19,6 +19,10 @@ export const SERVER_CALLS: ServerCalls = {
     sync: "carries every synced write and brings back those of others",
   },
   waits: {
+    "ArchivedDocumentService.serverList > SyncService.documentsOf":
+      "the documents of an archived task this machine kept no copy of, listed from the server the archive sent them to",
+    "ArchivedDocumentService.serverBytes > SyncService.readDocument":
+      "a document of an archived task, read from the server when this machine kept no copy",
     "CleanerService.membersOf > ServerService.namesToHide":
       "a problem report must hide the members' names, so it asks the server for them when this machine holds none",
     "RestoreRunService.putBackDocuments > SyncService.putBackDocuments":

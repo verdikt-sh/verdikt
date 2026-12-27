@@ -13,6 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent-account": "./src/agent-account.contract.ts",
+    "./archive": "./src/archive.contract.ts",
     "./checkpoint": "./src/checkpoint.contract.ts",
     "./electron-bridge": "./src/electron-bridge.ts",
     "./electron-client": "./src/electron-client.ts",

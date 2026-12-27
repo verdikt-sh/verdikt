@@ -78,6 +78,7 @@ vi.mock("~/lib/host", async () => {
       archive: (input: ArchiveSessionInput) => host.archiveSession(input),
       restore: (input: RestoreSessionInput) => host.restoreSession(input),
     },
+    archive: {},
     script: { get: () => new Promise(() => undefined) },
   };
   return { orpc: createTanstackQueryUtils(client as never) };

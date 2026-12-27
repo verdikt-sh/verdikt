@@ -4,6 +4,8 @@ A session is one exchange with a coding agent inside a task, kept as a row of th
 
 A session that plays a workflow step of the flow module runs one **Workflow** with Claude Code's Workflow tool: `SessionEnvironmentService` puts the step's **Workflow copy** where its session reads it, at each start, and its start allows that tool and the reading of that copy alone, without asking. `SessionWorkflowRunService` hears each **Workflow call** in the hook reports and publishes `WorkflowRunStartedEvent` with the **Workflow run** it started, for the flow module; while a workflow run goes on, a reply that ends publishes no `SessionReplyEndedEvent`. Through `WorkflowRunPort`, which Claude Code's files answer, `SessionService.workflowEndOf` gives the **Workflow end** of a workflow run, read from Claude Code's summary of it, and the copy of a step's workflow sits where `SessionService.workflowScriptPathOf` says, and `SessionService.workflowPhasesOf` gives its **Workflow phases**, which `WorkflowJournalDomainService` reads from its **Workflow journal**; a Retry or a Restart of the step resumes the workflow run in the conversation of the step's earlier session (ADR-0229), and `workflowEndOf` reads only the summaries written since the session first started; `SessionWorkflowRunService` removes a workflow copy when the session that runs it ends, and those left when the app starts (ADR-0243).
 
+`SessionRecordService` reads what a session leaves behind without turning it on: its row, whether its conversation can be read on this computer, and the messages of that conversation, from the conversation file or else the conversation copy (ADR-0291).
+
 ## Language
 
 **Session**:
@@ -79,7 +81,7 @@ The most tokens a step session may spend before it is stopped, which a flow sets
 _Avoid_: token quota, usage cap, token budget
 
 **Conversation copy**:
-What the host keeps of a conversation file and its tool results, to put them back before a resume.
+What the host keeps of a conversation file and its tool results, to put them back before a resume, or to read them once Claude Code no longer has them (ADR-0291).
 _Avoid_: backup, mirror
 
 **Start**:

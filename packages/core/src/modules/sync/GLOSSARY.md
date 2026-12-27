@@ -8,6 +8,8 @@ Sync is how this device shares its tasks, documents and comments with the organi
 
 `MoveTaskToPersonalCommand` runs the **Return** of one task through `SyncReturnService`, without waiting for the server (ADR-0286): `SyncReturnedTaskService` keeps it in the `returned_task` table, then the task, its comments and its documents go back to Personal in that order, each with its **Withdrawal**, and the engine is woken. The row then says the server's copies of the conversations of the task are still to be deleted, and `ReturnEndedEvent` tells the conversation upload module, which reads those rows through `SyncService.tasksWithCopiesToDelete` and answers through `markCopiesDeleted` (ADR-0267). `SyncLeaveService.resume` ends at start each one a cut left halfway, before any **Follow**; one whose task folder disappeared meanwhile is undone instead, since the server may hold the only copy of its documents. `SyncMoveService` takes the same turn, one per task, and first ends a **Return** left halfway. `SyncPullService` skips every thread on a task that has one and is not in the organisation again, and takes a pulled deletion of a task of its member as a **Return** made on another copy of this database. A **Leave** waits for a **Return** under way, then deletes the rows of its organisation.
 
+`SyncDocumentService` lists and reads the documents the organisation's server holds of a task, for a restore that puts them back and for an archived task that shows them without keeping them (ADR-0291).
+
 ## Language
 
 **Sync status**:
