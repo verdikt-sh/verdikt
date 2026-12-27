@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type { MoveToPersonalFacts, Server } from "@repo/sdk";
+import type { AgentAccountOverviewSnapshot } from "@repo/sdk/agent-account";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -19,6 +20,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import {
+  HOME_ACCOUNT,
+  overviewOf,
+  WORK_ACCOUNT,
+} from "~/__tests__/agent-accounts";
 import { NORTHWIND_ID, serverWith } from "~/__tests__/server-state";
 import { Button } from "~/components/ui/button";
 import { MoveConfirmContainer } from "~/features/move-task/move-confirm.container";
@@ -42,11 +48,13 @@ const host = vi.hoisted(() => ({
   moveToPersonal: vi.fn<(input: unknown) => Promise<null>>(),
   facts: vi.fn<(input: unknown) => Promise<MoveToPersonalFacts>>(),
   setPreference: vi.fn<(input: unknown) => Promise<null>>(),
+  accounts: vi.fn<() => Promise<AgentAccountOverviewSnapshot>>(),
   never: () => new Promise<never>(() => undefined),
 }));
 
 vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost({
+    agentAccount: { overview: host.accounts },
     server: { get: host.get, check: host.check },
     preference: { set: host.setPreference },
     task: {
@@ -91,6 +99,8 @@ function answerCopies(
 }
 
 beforeEach(() => {
+  host.accounts.mockReset();
+  host.accounts.mockReturnValue(host.never());
   host.get.mockReset();
   answerCopies(true);
   host.check.mockReset();
@@ -409,4 +419,58 @@ it("says the folder is missing when the host refuses the move for it", async () 
     expect(notify).toHaveBeenCalledWith("TASK.FOLDER_MISSING");
   });
   expect(notifyWithAction).not.toHaveBeenCalled();
+});
+
+it.each([
+  [
+    NORTHWIND,
+    WORK_ACCOUNT.id,
+    "From their next start, its sessions use robin@acme.example.com, the account of Northwind. Their conversations come along.",
+  ],
+  [
+    PERSONAL,
+    WORK_ACCOUNT.id,
+    "From their next start, its sessions use robin@example.com, the account of Personal. Their conversations come along.",
+  ],
+  [
+    NORTHWIND,
+    null,
+    "At the next start, Verdikt asks which account Northwind uses. The conversations come along.",
+  ],
+])(
+  "says which account the sessions take in %o when it uses %s",
+  async (target, accountId, text) => {
+    host.accounts.mockResolvedValue({
+      overview: overviewOf({
+        spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: accountId },
+      }),
+      next: 1,
+    });
+
+    const dialog = await openQuestion(target);
+
+    await waitFor(() => {
+      expect(dialog).toHaveTextContent(text);
+    });
+  },
+);
+
+it.each([
+  ["both spaces use the same one", [HOME_ACCOUNT, WORK_ACCOUNT]],
+  ["there is a single one", [HOME_ACCOUNT]],
+])("says nothing about accounts when %s", async (_, accounts) => {
+  host.accounts.mockResolvedValue({
+    overview: overviewOf({
+      accounts,
+      spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: HOME_ACCOUNT.id },
+    }),
+    next: 1,
+  });
+
+  const dialog = await openQuestion();
+  await waitFor(() => {
+    expect(descriptionOf(dialog)).toContain("Its conversations are copied");
+  });
+
+  expect(dialog).not.toHaveTextContent(/account/u);
 });

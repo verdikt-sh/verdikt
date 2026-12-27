@@ -1,7 +1,10 @@
 import type { ServerConnection } from "@repo/sdk";
+import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 import { useNavigate } from "@tanstack/react-router";
+import { CircleUser } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 
+import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useCheckServer } from "~/api/server.mutations";
 import { useServer } from "~/api/server.queries";
 import {
@@ -9,6 +12,7 @@ import {
   useMoveTaskToPersonal,
 } from "~/api/task.mutations";
 import { useMembersCommented } from "~/api/task.queries";
+import type { DialogPoint } from "~/components/dialog-points";
 import { connectionOf } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import {
@@ -17,6 +21,13 @@ import {
   useMoveRequestActions,
 } from "~/hooks/use-move-request";
 import { noticeSessionEnded } from "~/hooks/use-server-check";
+import {
+  accountName,
+  accountOfSpace,
+  hasSeveralAccounts,
+  PERSONAL_NAME,
+} from "~/lib/agent-accounts";
+import type { Space } from "~/lib/in-space";
 import { loadedCode, loadedComponent } from "~/lib/loaded-code";
 import { notifyFailure, notifyWithAction } from "~/lib/notify";
 import { type SharingHold, sharingHoldOf } from "~/lib/sharing-hold";
@@ -56,10 +67,16 @@ export function MoveConfirmContainer() {
   const membersCommented = useMembersCommented(
     request?.target.orgId === null ? request.taskId : null,
   );
+  const { overview } = useAgentAccounts();
   if (request === null) {
     return null;
   }
   const { taskId, target, opener } = request;
+  const accountPoint = accountPointOf(overview, {
+    from: target.orgId === null ? target.from.orgId : null,
+    to: target.orgId,
+    name: target.orgId === null ? PERSONAL_NAME : target.name,
+  });
   if (target.orgId === null) {
     return (
       <MoveToPersonalDialog
@@ -67,6 +84,7 @@ export function MoveConfirmContainer() {
         organisation={target.from.name}
         connection={connection}
         membersCommented={membersCommented}
+        accountPoint={accountPoint}
         opener={opener}
         onClose={close}
         onConfirm={() => {
@@ -80,6 +98,7 @@ export function MoveConfirmContainer() {
       key={`${taskId} ${target.orgId}`}
       organisation={target.name}
       copiesConversations={connection?.copiesConversations ?? null}
+      accountPoint={accountPoint}
       opener={opener}
       onClose={close}
       onConfirm={() => {
@@ -87,6 +106,28 @@ export function MoveConfirmContainer() {
       }}
     />
   );
+}
+
+function accountPointOf(
+  overview: AgentAccountOverview | null,
+  { from, to, name }: { from: Space; to: Space; name: string },
+): DialogPoint | null {
+  if (!hasSeveralAccounts(overview)) {
+    return null;
+  }
+  const next = accountOfSpace(overview, to);
+  if (next === null) {
+    return {
+      icon: CircleUser,
+      text: `At the next start, Verdikt asks which account ${name} uses. The conversations come along.`,
+    };
+  }
+  return next.id === accountOfSpace(overview, from)?.id
+    ? null
+    : {
+        icon: CircleUser,
+        text: `From their next start, its sessions use ${accountName(next)}, the account of ${name}. Their conversations come along.`,
+      };
 }
 
 function useAskedConnection(

@@ -2,6 +2,11 @@ import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { ExceptionCode } from "@repo/sdk/exception-codes";
 
 import {
+  AGENT_ACCOUNT_EXCEPTION_MESSAGES,
+  AGENT_ACCOUNT_MESSAGES,
+  type AgentAccountCode,
+} from "~/lib/agent-account-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -117,6 +122,7 @@ const DIAGNOSTICS_MESSAGES = {
 
 export type MessageCode =
   | ExceptionCode
+  | AgentAccountCode
   | OtherMemberCode
   | PageCode
   | PickedUpCode
@@ -139,6 +145,7 @@ type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
   ...SESSION_EXCEPTION_MESSAGES,
+  ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -425,6 +432,7 @@ const EXCEPTION_MESSAGES = {
 
 export const MESSAGES = {
   ...PAGE_MESSAGES,
+  ...AGENT_ACCOUNT_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_FORM_MESSAGES,

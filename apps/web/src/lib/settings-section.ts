@@ -37,6 +37,8 @@ export const SETTINGS_SECTION_WORDS: Record<SettingsSection, string> = {
     "members invite join devices server sync connect disconnect export account",
 };
 
+export const SPACE_ACCOUNTS_ID = "space-accounts";
+
 const MOVED_SECTIONS: ReadonlyMap<string, SettingsSection> = new Map([
   ["about", "general"],
   ["reports", "general"],

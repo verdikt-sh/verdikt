@@ -239,6 +239,20 @@ export class SessionService implements OnApplicationBootstrap {
     return sessions.find(({ status }) => isBusy(status)) ?? null;
   }
 
+  public async busyAmong(
+    places: readonly SessionPlace[],
+  ): Promise<Set<string>> {
+    const held = await this.forTasks([
+      ...new Set(places.map(({ taskId }) => taskId)),
+    ]);
+    return new Set(
+      [...held.values()]
+        .flat()
+        .filter(({ status }) => isBusy(status))
+        .map(({ id }) => id),
+    );
+  }
+
   public countsFor(taskIds: readonly string[]): Promise<Map<string, number>> {
     return this.views.countsFor(taskIds);
   }
@@ -294,6 +308,10 @@ export class SessionService implements OnApplicationBootstrap {
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
     return { taskId: session.taskId, gone: false };
+  }
+
+  public stop(id: string): Promise<{ stillOn: boolean }> {
+    return this.programs.stop(id);
   }
 
   public async startStep(

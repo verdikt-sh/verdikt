@@ -18,6 +18,7 @@ import {
   TaskSessionNote,
 } from "~/features/new-task/components/session-note";
 import { useMemberRepository } from "~/features/new-task/hooks/use-member-repository";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { memberTaskQuery } from "~/lib/host-queries";
 import { MESSAGES } from "~/lib/messages";
 import { startsStandalone } from "~/lib/new-session-label";
@@ -82,6 +83,7 @@ function TaskSession({ task }: { task: Task }) {
   return (
     <SessionComposer
       taskId={task.id}
+      space={task.orgId}
       title={task.title}
       standalone={standalone}
       repo={repo}
@@ -97,10 +99,12 @@ function MemberTaskSession({ view: { task, member } }: { view: MemberTask }) {
   const { repo, unknown, newWorktree, ask, menu } = useMemberRepository(
     task.taskId,
   );
+  const { current: space } = useShownSpace();
   const startSession = useStartMemberSession();
   return (
     <SessionComposer
       taskId={task.taskId}
+      space={space}
       title={task.title}
       standalone
       repo={repo}

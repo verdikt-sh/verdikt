@@ -36,9 +36,9 @@ interface StartingTerminal {
   runId: string | null;
 }
 
-export interface StepTerminalInput {
+export interface UnwatchedTerminalInput {
   sessionId: string;
-  runId: string;
+  runId: string | null;
   signal: AbortSignal;
 }
 
@@ -112,11 +112,11 @@ export class TerminalService {
     });
   }
 
-  public async startStep({
+  public async startUnwatched({
     sessionId,
     runId,
     signal,
-  }: StepTerminalInput): Promise<void> {
+  }: UnwatchedTerminalInput): Promise<void> {
     const held = this.terminals.ofSession(sessionId).at(-1) ?? null;
     if (held?.closing === null && (await this.terminals.arrives(held))) {
       return;

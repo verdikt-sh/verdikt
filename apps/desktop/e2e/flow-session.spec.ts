@@ -970,9 +970,11 @@ test("the variants checked at launch each run from the same start, the card show
         includeHidden: true,
       })
       .click();
-    await expect(taskDocumentRow(page, "summary.md")).toContainText(
-      "3 variants",
-    );
+    await expect(
+      taskDocumentRow(page, "summary.md").getByRole("img", {
+        name: "3 versions",
+      }),
+    ).toBeVisible();
     await expect(taskDocumentRow(page, "task.md")).toHaveCount(1);
 
     await choiceCard(page).getByRole("radio", { name: "terse" }).check();
@@ -986,9 +988,13 @@ test("the variants checked at launch each run from the same start, the card show
     await expect(stepArea(page)).not.toContainText("variant-careful.txt");
     await expect(stepArea(page)).not.toContainText("variant-quick.txt");
 
-    await expect(taskDocumentRow(page, "summary.md")).toHaveText(
-      /^summary\.mdRun 1 · terse3/u,
-    );
+    await taskDocumentRow(page, "summary.md").getByRole("link").click();
+    await taskPanel(page).getByRole("combobox", { name: "Version" }).click();
+    await expect(page.getByRole("option")).toHaveText([
+      /^Run 1 · terse\s*in the worktree · kept$/u,
+      /^Run 1 · careful\s*not kept$/u,
+      /^Run 1 · quick\s*not kept$/u,
+    ]);
   });
 });
 

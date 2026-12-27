@@ -191,7 +191,7 @@ export class NodeClaudeCodeAdapter implements ClaudeCodePort {
         command: executable,
         args: [...args],
         cwd: "/",
-        env: { ...PRINT_ENV },
+        env: { ...PRINT_ENV, ...request.env },
         timeoutMs: request.timeoutMs,
         onOutput: reading.take,
       });

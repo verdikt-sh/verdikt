@@ -1,6 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { ofType } from "@nestjs/cqrs";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import type { PrintAnswer } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.port";
 import {
   SESSION_REPOSITORY,
@@ -297,6 +298,29 @@ describe("SessionTitleService", () => {
 
     expect((await stored()).title).toBe(FIRST_LINE);
     expect(titled).toEqual([]);
+  });
+
+  it("asks its title with the environment of the account of its space, and asks none while that account cannot be used", async () => {
+    const environment = vi
+      .spyOn(bed.module.get(AgentAccountService), "environmentOfTask")
+      .mockResolvedValueOnce({ CLAUDE_CONFIG_DIR: "/accounts/work" })
+      .mockResolvedValue(null);
+    await create();
+    await vi.waitFor(() => {
+      expect(claudeCode.asked).toHaveLength(1);
+    });
+    expect(environment).toHaveBeenCalledWith(TASK);
+    expect(claudeCode.asked[0]?.env).toEqual({
+      CLAUDE_CONFIG_DIR: "/accounts/work",
+    });
+
+    await create({ ...NEW_SESSION, id: OTHER });
+    await vi.waitFor(() => {
+      expect(environment).toHaveBeenCalledTimes(2);
+    });
+    await setImmediate();
+
+    expect(claudeCode.asked).toHaveLength(1);
   });
 
   it("keeps the first line and logs when the title cannot be written", async () => {

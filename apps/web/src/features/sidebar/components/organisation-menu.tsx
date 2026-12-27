@@ -14,6 +14,7 @@ import { loadedCode, useLoadedCode } from "~/lib/loaded-code";
 export type MenuOrganisation = {
   orgId: string;
   name: string;
+  account?: string | null;
   unread: boolean;
   leaving: boolean;
 };
@@ -22,6 +23,7 @@ export type OrganisationMenuProps = {
   organisations: readonly MenuOrganisation[];
   current: string | null;
   personalUnread: boolean;
+  personalAccount?: string | null | undefined;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };
