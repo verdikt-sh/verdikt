@@ -244,9 +244,7 @@ function out(...tokens: string[]): Piece {
 
 const ORACLE: Oracle<History> = {
   name: "script log",
-  owns: [
-    "packages/core/src/modules/script/domain/services/script-log/script-log.domain-service.ts",
-  ],
+  owns: ["packages/core/src/libs/process/output-log.ts"],
   laws: LAWS,
   limits:
     "Escape sequences are whole on their line, and only the limit on a line's length is played with pieces that cut no character. What a broken sequence shows is not observed.",

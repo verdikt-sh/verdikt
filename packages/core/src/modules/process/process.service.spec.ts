@@ -147,6 +147,37 @@ describe("ProcessService", () => {
       expect(port.spawned).toEqual([]);
     });
 
+    it("lets the caller look a last time once all it waits for is there, and start nothing", async () => {
+      const answer = Promise.withResolvers<ShellReadResult>();
+      await bootReadingShell([answer.promise]);
+      const looked = vi.fn(() => Promise.reject(new Error("it changed")));
+
+      const starting = service.start({ ...INPUT, beforeSpawn: looked });
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(looked).not.toHaveBeenCalled();
+      answer.resolve({ ok: true, env: { PATH: "/shell/bin" } });
+
+      await expect(starting).rejects.toThrow("it changed");
+      expect(port.spawned).toEqual([]);
+    });
+
+    it("starts nothing when the app stops while the caller looks a last time", async () => {
+      await boot();
+      const look = Promise.withResolvers<void>();
+      const looked = vi.fn(() => look.promise);
+
+      const starting = service.start({ ...INPUT, beforeSpawn: looked });
+      await vi.waitFor(() => {
+        expect(looked).toHaveBeenCalledOnce();
+      });
+      const stopping = service.stopAll();
+      look.resolve();
+
+      await expect(starting).rejects.toThrow("the process module is stopping");
+      await stopping;
+      expect(port.spawned).toEqual([]);
+    });
+
     it("still starts when the shell could not be read", async () => {
       const failed = Promise.resolve<ShellReadResult>({
         ok: false,

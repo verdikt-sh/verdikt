@@ -2,15 +2,15 @@ import { useDeferredValue, useState } from "react";
 
 import type { FileIconKind } from "~/components/ui/document-thumbnail";
 import { useSearchedWorktreeFiles } from "~/features/reader/api/file.queries";
-import {
-  createFileSearch,
-  type FileSearch,
-  fuzzyMatch,
-} from "~/features/reader/lib/fuzzy-match";
 import { opensWhere } from "~/features/reader/lib/opens-where";
 import type { PathTarget } from "~/features/reader/lib/reader-document";
 import { formatAge } from "~/lib/age";
 import { filesOf, type VersionedDocument } from "~/lib/document-versions";
+import {
+  createFileSearch,
+  type FileSearch,
+  fuzzyMatch,
+} from "~/lib/fuzzy-match";
 import { iconKindOf } from "~/lib/icon-kind";
 import { keptFileSearch, rememberFileSearch } from "~/lib/task-panels";
 

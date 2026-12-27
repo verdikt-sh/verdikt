@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -29,6 +30,7 @@ interface Disk {
 }
 
 const everything = () => true;
+const nothing = () => false;
 
 async function realDisk(): Promise<Disk> {
   const top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-tools-")));
@@ -88,7 +90,11 @@ describe.each([
   });
 
   async function paths(keep: (path: string) => boolean = everything) {
-    const entries = await disk.port.scan({ folder: disk.folder, keep });
+    const entries = await disk.port.scan({
+      folder: disk.folder,
+      keep,
+      isClosed: nothing,
+    });
     return entries.map(({ path }) => path).toSorted();
   }
 
@@ -110,20 +116,41 @@ describe.each([
     ).resolves.toEqual(["a.py", "b/c/d.py"]);
   });
 
+  it("lists a closed folder by its name alone, with a version its content does not change", async () => {
+    const scan = () =>
+      disk.port.scan({
+        folder: disk.folder,
+        keep: everything,
+        isClosed: (path) => path.endsWith("node_modules"),
+      });
+    await disk.write("b/node_modules/e/index.js", "one");
+    await disk.write("node_modules", "a file, not a folder");
+    const before = await scan();
+    await disk.write("b/node_modules/f/index.js", "two");
+
+    expect(before).toMatchObject([
+      { path: "b/node_modules", real: "b/node_modules", isOutside: false },
+    ]);
+    await expect(scan()).resolves.toEqual(before);
+  });
+
   it("gives a file another version once it is written again", async () => {
     await disk.write("a.py", "one");
     const [before] = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
     const [same] = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
     await disk.write("a.py", "two");
     const [after] = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
 
     expect(same?.version).toBe(before?.version);
@@ -138,6 +165,7 @@ describe.each([
     const entries = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
 
     expect(
@@ -149,6 +177,8 @@ describe.each([
 
   it("reads text up to 256 KiB, and only what starts as a script when it is unsure", async () => {
     const largest = "a".repeat(SCRIPT_MAX_BYTES);
+    const binary =
+      "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138";
     await disk.write("a.py", "print('é')\n");
     await disk.write("largest.py", largest);
     await disk.write("too-big.py", `${largest}a`);
@@ -174,15 +204,18 @@ describe.each([
     expect(Object.fromEntries(read)).toEqual({
       "a.py": { kind: "text", content: "print('é')\n" },
       "largest.py": { kind: "text", content: largest },
-      "too-big.py": { kind: "hidden", why: "too-big", sha256: null },
-      "binary.py": { kind: "hidden", why: "not-text", sha256: null },
+      "too-big.py": {
+        kind: "hidden",
+        why: "too-big",
+        sha256: createHash("sha256").update(`${largest}a`).digest("hex"),
+      },
+      "binary.py": { kind: "hidden", why: "not-text", sha256: binary },
       "gone.py": { kind: "hidden", why: "unreadable", sha256: null },
       run: { kind: "text", content: "#!/bin/sh\n" },
       "_data.bin": {
         kind: "hidden",
         why: "not-text",
-        sha256:
-          "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138",
+        sha256: binary,
       },
     });
   });
@@ -221,13 +254,16 @@ describe("NodeToolDiskAdapter, with links that stay inside", () => {
     const entries = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
 
-    expect(entries.map(({ path }) => path).toSorted()).toEqual([
-      "clips/search.py",
-      "find.py",
-      "videos/search.py",
-    ]);
+    expect(
+      Object.fromEntries(entries.map(({ path, real }) => [path, real])),
+    ).toEqual({
+      "clips/search.py": "videos/search.py",
+      "find.py": "videos/search.py",
+      "videos/search.py": "videos/search.py",
+    });
   });
 
   it("leaves a file reached through a linked folder where it is, and deletes it from its own folder", async () => {
@@ -238,7 +274,11 @@ describe("NodeToolDiskAdapter, with links that stay inside", () => {
       disk.port.remove({ folder: disk.folder, path: "clips/search.py" }),
     ).resolves.toBe("linked");
     const scan = () =>
-      disk.port.scan({ folder: disk.folder, keep: everything });
+      disk.port.scan({
+        folder: disk.folder,
+        keep: everything,
+        isClosed: nothing,
+      });
     await expect(scan()).resolves.toHaveLength(2);
 
     await expect(
@@ -266,6 +306,7 @@ describe("NodeToolDiskAdapter, with links that stay inside", () => {
     const entries = await disk.port.scan({
       folder: disk.folder,
       keep: everything,
+      isClosed: nothing,
     });
     expect(entries.map(({ path }) => path)).toEqual(["a.py"]);
   });

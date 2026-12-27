@@ -77,6 +77,7 @@ import * as addStartRef from "@repo/db/sqlite/migrations/0075-add-start-ref";
 import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-worktree-launch-note";
 import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-returned-task";
+import * as createToolCall from "@repo/db/sqlite/migrations/0079-create-tool-call";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -161,4 +162,5 @@ export const sqliteMigrations: Migrations = {
   "0076-add-worktree-launch-note": addWorktreeLaunchNote,
   "0077-create-run-code": createRunCode,
   "0078-create-returned-task": createReturnedTask,
+  "0079-create-tool-call": createToolCall,
 };

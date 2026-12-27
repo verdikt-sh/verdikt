@@ -32,12 +32,14 @@ export function toSecretOverview(secrets: SecretsResponseDto): SecretOverview {
       replacedAt: secret.replacedAt?.toISOString() ?? null,
       usedAt: secret.usedAt?.toISOString() ?? null,
       usedBy: [...secret.usedBy],
+      usedByTools: [...secret.usedByTools],
     })),
     shell: secrets.shell.map(({ name, usedBy }) => ({
       name,
       usedBy: [...usedBy],
     })),
     flows: [...secrets.flows],
+    tools: [...secrets.tools],
     shortest: secrets.shortest,
   };
 }

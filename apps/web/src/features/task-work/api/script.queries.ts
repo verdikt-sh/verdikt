@@ -13,10 +13,9 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { followedLog } from "~/lib/followed-log";
 import { orpc } from "~/lib/host";
 import { scriptRunQuery, stepScriptRunQuery } from "~/lib/host-queries";
-
-const KEPT_LINES = 5000;
 
 type Follow = {
   queryClient: QueryClient;
@@ -30,17 +29,11 @@ function isLive(run: ScriptRun | undefined): boolean {
 }
 
 function applied(run: ScriptRun, change: ScriptRunChange): ScriptRun {
-  const fresh = change.lines.filter((line) => line.n >= run.next);
-  const joined = fresh.length === 0 ? run.lines : [...run.lines, ...fresh];
-  const lines = joined.length > KEPT_LINES ? joined.slice(-KEPT_LINES) : joined;
-  const next = Math.max(run.next, change.next);
   return {
     ...run,
     state: change.state ?? run.state,
     port: change.port ?? run.port,
-    lines,
-    dropped: Math.max(change.dropped, lines[0]?.n ?? next),
-    next,
+    ...followedLog(run, change),
   };
 }
 
@@ -102,18 +95,7 @@ function stepApplied(
   if (step === null || step === undefined || step.id !== change.id) {
     return change;
   }
-  const fresh = change.log.lines.filter((line) => line.n >= step.log.next);
-  const joined = [...step.log.lines, ...fresh];
-  const lines = joined.length > KEPT_LINES ? joined.slice(-KEPT_LINES) : joined;
-  const next = Math.max(step.log.next, change.log.next);
-  return {
-    ...change,
-    log: {
-      lines,
-      dropped: Math.max(change.log.dropped, lines[0]?.n ?? next),
-      next,
-    },
-  };
+  return { ...change, log: followedLog(step.log, change.log) };
 }
 
 async function followStep({

@@ -36,10 +36,10 @@ export const SECRET_MESSAGES = {
     text: "Kept on {device} only, never shown again. Agents never get it.",
   },
   "SECRET.OPENED": {
-    text: "Kept for other flows only: saving it here opens it to every flow.",
+    text: "Kept for other flows or tools only: saving it here opens it to all of them.",
   },
   "SECRET.FLOWS": {
-    text: "That flow is not one of yours anymore: pick another.",
+    text: "That flow or tool is not one of yours anymore: pick another.",
   },
   "SECRET.NOT_SAVED": { text: "Verdikt could not save it on {device}." },
   "SECRET.NOT_DELETED": {
@@ -67,13 +67,13 @@ export const SECRET_MESSAGES = {
   "SECRET.UNREADABLE": {
     text: "Verdikt could not read the secrets it keeps",
     detail:
-      "A flow that needs one says so before launch and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. Verdikt never writes over secrets it could not read. If it can read none of them once the keychain is unlocked, it lets you enter them again here.",
+      "A flow or a tool that needs one says so and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. Verdikt never writes over secrets it could not read. If it can read none of them once the keychain is unlocked, it lets you enter them again here.",
     action: "Read again",
   },
   "SECRET.UNREADABLE_LOST": {
     text: "Verdikt could not read the secrets it keeps",
     detail:
-      "A flow that needs one says so before launch and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. If they stay unreadable, enter again the ones your flows need: what could not be read is set aside, not deleted. Conversations begun before then stay on this device: their old secrets can no longer be masked.",
+      "A flow or a tool that needs one says so and does not start. Unlock your keychain, or allow Verdikt when it asks, then read them again. If they stay unreadable, enter again the ones your flows and tools need: what could not be read is set aside, not deleted. Conversations begun before then stay on this device: their old secrets can no longer be masked.",
     action: "Read again",
   },
   "SECRET.UNREADABLE_NOT_SAVED": {

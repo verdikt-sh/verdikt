@@ -64,6 +64,8 @@ export interface WorktreeProbeRequest {
   sniffBytes: number;
 }
 
+export type FilesPlace = string | { repoId: string; root: string };
+
 export interface TaskFolderWatchRequest {
   keep: TaskFolderKeep;
   onSignal: (signal: FileWatchSignal) => void;
@@ -141,13 +143,21 @@ export class WorktreeFileService {
     });
   }
 
-  public async listFiles(taskId: string): Promise<WorktreeFileListing | null> {
-    const worktree = await this.readyPath(taskId);
+  public async listFiles(of: FilesPlace): Promise<WorktreeFileListing | null> {
+    if (typeof of !== "string") {
+      return this.listing.list({
+        id: of.repoId,
+        worktree: of.root,
+        slug: null,
+        maxFiles: MAX_LISTED_FILES,
+      });
+    }
+    const worktree = await this.readyPath(of);
     if (worktree === null) {
       return null;
     }
     return this.listing.list({
-      taskId,
+      id: of,
       worktree,
       slug: basename(worktree),
       maxFiles: MAX_LISTED_FILES,

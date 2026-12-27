@@ -134,7 +134,7 @@ describe.each([
 
     await expect(
       files.port.list({
-        taskId: TASK_ID,
+        id: TASK_ID,
         worktree,
         slug: SLUG,
         maxFiles: MAX_FILES,
@@ -150,7 +150,7 @@ describe.each([
 
     await expect(
       files.port.list({
-        taskId: TASK_ID,
+        id: TASK_ID,
         worktree,
         slug: SLUG,
         maxFiles: MAX_FILES,
@@ -166,7 +166,7 @@ describe.each([
 
     await expect(
       files.port.list({
-        taskId: TASK_ID,
+        id: TASK_ID,
         worktree,
         slug: SLUG,
         maxFiles: MAX_FILES,
@@ -174,18 +174,31 @@ describe.each([
     ).resolves.toEqual({ files: [], truncated: false });
   });
 
+  it("lists a checkout that has no task folder", async () => {
+    const worktree = await files.worktree(["b.csv", "a.csv"]);
+
+    await expect(
+      files.port.list({
+        id: TASK_ID,
+        worktree,
+        slug: null,
+        maxFiles: MAX_FILES,
+      }),
+    ).resolves.toEqual({ files: ["a.csv", "b.csv"], truncated: false });
+  });
+
   it("keeps the first paths and says so when there are more than it may list", async () => {
     const worktree = await files.worktree(["c.ts", "a.ts", "b.ts"]);
 
     await expect(
-      files.port.list({ taskId: TASK_ID, worktree, slug: SLUG, maxFiles: 2 }),
+      files.port.list({ id: TASK_ID, worktree, slug: SLUG, maxFiles: 2 }),
     ).resolves.toEqual({ files: ["a.ts", "b.ts"], truncated: true });
   });
 
   it("lists nothing for a worktree that is not on the disk", async () => {
     await expect(
       files.port.list({
-        taskId: TASK_ID,
+        id: TASK_ID,
         worktree: files.missing,
         slug: SLUG,
         maxFiles: MAX_FILES,
@@ -207,7 +220,7 @@ describe("RipgrepWorktreeFilesAdapter on a real repository", () => {
 
   function list(worktree: string): ReturnType<WorktreeFilesPort["list"]> {
     return files.port.list({
-      taskId: TASK_ID,
+      id: TASK_ID,
       worktree,
       slug: SLUG,
       maxFiles: MAX_FILES,

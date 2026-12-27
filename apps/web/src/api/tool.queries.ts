@@ -1,4 +1,9 @@
-import type { ToolDetail, ToolGroups } from "@repo/sdk";
+import type {
+  LastToolCalls,
+  ToolCall,
+  ToolDetail,
+  ToolGroups,
+} from "@repo/sdk";
 import {
   type QueryClient,
   skipToken,
@@ -11,8 +16,36 @@ import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
 import { rereadEvenIfPreloading } from "~/lib/reread";
-import { toolGroupsQuery, toolQuery } from "~/lib/tool-queries";
-import type { ToolRef } from "~/lib/tool-ref";
+import {
+  type FollowedCall,
+  lastToolCallsQuery,
+  toolCallQuery,
+  toolCallsQuery,
+  toolFilesQuery,
+  toolGroupsQuery,
+  toolQuery,
+} from "~/lib/tool-queries";
+import { type ListedTool, toolKeyOf, type ToolRef } from "~/lib/tool-ref";
+
+type ToolFeed = {
+  name: string;
+  follow: (queryClient: QueryClient, signal: AbortSignal) => Promise<void>;
+};
+
+const NONE: ReadonlyMap<string, string> = new Map();
+
+const CATALOG_FEED: ToolFeed = { name: "tool catalog", follow: followCatalog };
+
+const CALLS_FEED: ToolFeed = { name: "runs of the tools", follow: followCalls };
+
+function lastRunsOf({ calls }: LastToolCalls): ReadonlyMap<string, string> {
+  return new Map(
+    calls.map(({ repoId, call }) => [
+      toolKeyOf({ repoId, name: call.name }),
+      call.startedAt ?? call.createdAt,
+    ]),
+  );
+}
 
 export function useToolGroups(): {
   groups: ToolGroups | null;
@@ -30,7 +63,7 @@ export function useToolDetail(ref: ToolRef | null): ToolDetail | null {
             queryKey: orpc.tool.get.queryKey({ input: skipToken }),
             queryFn: skipToken,
           }
-        : toolQuery(ref),
+        : { ...toolQuery(ref), staleTime: 0 },
     ).data ?? null
   );
 }
@@ -45,11 +78,55 @@ async function followCatalog(
     if (change.done === true) {
       return;
     }
-    void rereadEvenIfPreloading(queryClient, orpc.tool.key());
+    void rereadEvenIfPreloading(queryClient, orpc.tool.groups.key());
+    void rereadEvenIfPreloading(queryClient, orpc.tool.get.key());
   }
 }
 
-export function useToolCatalogFeed(): void {
+async function followCalls(
+  queryClient: QueryClient,
+  signal: AbortSignal,
+): Promise<void> {
+  const changes = await orpc.tool.watchCalls.call(undefined, { signal });
+  for (;;) {
+    const change = await changes.next();
+    if (change.done === true) {
+      return;
+    }
+    void rereadEvenIfPreloading(queryClient, orpc.tool.calls.key());
+    void rereadEvenIfPreloading(queryClient, orpc.tool.lastCalls.key());
+  }
+}
+
+export function useToolFiles(repoId: string): {
+  files: readonly string[] | null;
+  failed: boolean;
+} {
+  const query = useQuery(toolFilesQuery(repoId));
+  return { files: query.data?.files ?? null, failed: query.isError };
+}
+
+export function useToolCalls(listed: ListedTool): readonly ToolCall[] | null {
+  return useQuery(toolCallsQuery(listed)).data?.calls ?? null;
+}
+
+export function useLastToolRuns(): ReadonlyMap<string, string> {
+  return useQuery({ ...lastToolCallsQuery(), select: lastRunsOf }).data ?? NONE;
+}
+
+export function useToolCall(callId: string | null): {
+  followed: FollowedCall | null;
+  failed: boolean;
+} {
+  const query = useQuery(
+    callId === null
+      ? { queryKey: orpc.tool.watchCall.key(), queryFn: skipToken }
+      : toolCallQuery(callId),
+  );
+  return { followed: query.data ?? null, failed: query.isError };
+}
+
+function useToolFeed({ name, follow }: ToolFeed): void {
   const queryClient = useQueryClient();
   const connection = useHostConnectionStatus();
   useEffect(() => {
@@ -58,13 +135,18 @@ export function useToolCatalogFeed(): void {
     }
     const stop = new AbortController();
     void followAgainOnce(queryClient, {
-      name: "tool catalog",
+      name,
       signal: stop.signal,
-      follow: (signal) => followCatalog(queryClient, signal),
+      follow: (signal) => follow(queryClient, signal),
       rereads: orpc.tool.key(),
     });
     return () => {
       stop.abort();
     };
-  }, [connection, queryClient]);
+  }, [connection, queryClient, name, follow]);
+}
+
+export function useToolFeeds(): void {
+  useToolFeed(CATALOG_FEED);
+  useToolFeed(CALLS_FEED);
 }

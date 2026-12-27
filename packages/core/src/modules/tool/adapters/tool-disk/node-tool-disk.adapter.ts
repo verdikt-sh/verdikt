@@ -8,7 +8,7 @@ import {
   unlink,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import {
   FILE_READS_AT_ONCE,
@@ -22,14 +22,15 @@ import {
 } from "@repo/core/libs/fs/script-file";
 import { hasShebang } from "@repo/core/libs/text/shebang";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-import type {
-  ToolDiskPort,
-  ToolFileAsk,
-  ToolFileEntry,
-  ToolFileInput,
-  ToolFilesInput,
-  ToolFolderInput,
-  ToolRemoval,
+import {
+  CLOSED_FOLDER_VERSION,
+  type ToolDiskPort,
+  type ToolFileAsk,
+  type ToolFileEntry,
+  type ToolFileInput,
+  type ToolFilesInput,
+  type ToolFolderInput,
+  type ToolRemoval,
 } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
 import type { ToolFileContent } from "@repo/core/modules/tool/domain/tool/tool.types";
 
@@ -44,6 +45,11 @@ interface Visit {
   real: string;
   above: readonly string[];
   keep: (path: string) => boolean;
+  isClosed: (path: string) => boolean;
+}
+
+function below(root: string, path: string): string {
+  return relative(root, path).split(sep).join("/");
 }
 
 function isWithin(root: string, path: string): boolean {
@@ -65,12 +71,12 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
 
   public async scan({
     folder,
-    keep,
+    ...asked
   }: ToolFolderInput): Promise<ToolFileEntry[]> {
     const root = await this.realOf(folder);
     return root === null
       ? []
-      : this.visited({ root, below: "", real: root, above: [], keep });
+      : this.visited({ root, below: "", real: root, above: [], ...asked });
   }
 
   public async read({
@@ -125,6 +131,9 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
       return [];
     }
     const at = join(visit.real, entry.name);
+    if (visit.isClosed(path)) {
+      return this.closedAt(at, { path, real: below(visit.root, at) });
+    }
     const real = entry.isSymbolicLink() ? await this.realOf(at) : at;
     if (real === null) {
       return [];
@@ -133,6 +142,7 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
       return [
         {
           path,
+          real: path,
           version: `outside ${real}`,
           modifiedAt: NO_TIME,
           isOutside: true,
@@ -150,6 +160,7 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
       ? [
           {
             path,
+            real: below(visit.root, real),
             version: [
               info.dev,
               info.ino,
@@ -158,6 +169,24 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
               info.ctimeNs,
             ].join(":"),
             modifiedAt: info.mtime,
+            isOutside: false,
+          },
+        ]
+      : [];
+  }
+
+  private async closedAt(
+    at: string,
+    { path, real }: Pick<ToolFileEntry, "path" | "real">,
+  ): Promise<ToolFileEntry[]> {
+    const info = await this.statOf(at);
+    return info?.isDirectory() === true
+      ? [
+          {
+            path,
+            real,
+            version: CLOSED_FOLDER_VERSION,
+            modifiedAt: NO_TIME,
             isOutside: false,
           },
         ]
@@ -174,11 +203,11 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
         return null;
       }
       if (bytes === "too-big") {
-        return await this.hidden({ folder, path, as }, "too-big");
+        return await this.hidden({ folder, path }, "too-big");
       }
       const content = strictUtf8(bytes);
       return content === null || content.includes("\0")
-        ? await this.hidden({ folder, path, as }, "not-text")
+        ? await this.hidden({ folder, path }, "not-text")
         : { kind: "text", content };
     } catch (error) {
       if (!isNotThere(error)) {
@@ -213,12 +242,9 @@ export class NodeToolDiskAdapter implements ToolDiskPort {
   }
 
   private async hidden(
-    { folder, path, as }: ToolFileInput & ToolFileAsk,
+    { folder, path }: ToolFileInput,
     why: "not-text" | "too-big",
   ): Promise<ToolFileContent> {
-    if (as !== "helper") {
-      return { kind: "hidden", why, sha256: null };
-    }
     const read = await fileDigestAt({ root: folder, path });
     return {
       kind: "hidden",

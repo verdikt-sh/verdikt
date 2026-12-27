@@ -27,6 +27,12 @@ const INTERPRETERS: readonly { name: RegExp; language: ToolLanguage }[] = [
   { name: /^ruby[\d.]*$/u, language: "rb" },
 ];
 
+export interface ToolCommand {
+  program: string;
+  command: string;
+  args: string[];
+}
+
 const ENV = "env";
 const ENV_ARGUMENT = /^-|=/u;
 
@@ -53,16 +59,39 @@ export class ToolLanguageDomainService {
     };
   }
 
+  public commandOf({
+    extension,
+    content,
+    path,
+  }: {
+    extension: ScriptExtension | null;
+    content: string;
+    path: string;
+  }): ToolCommand {
+    const [command, ...args] = shebangOf(content);
+    if (command === undefined) {
+      const { runsWith } = RUNNERS[extension ?? ".sh"];
+      return { program: runsWith, command: runsWith, args: [path] };
+    }
+    return {
+      program: this.programOf(content) ?? command,
+      command,
+      args: [...args, path],
+    };
+  }
+
   private interpreterOf(content: string): string | null {
+    const program = this.programOf(content);
+    return program === null ? null : posix.basename(program);
+  }
+
+  private programOf(content: string): string | null {
     const [command, ...args] = shebangOf(content);
     if (command === undefined) {
       return null;
     }
-    const named = posix.basename(command);
-    if (named !== ENV) {
-      return named;
-    }
-    const word = args.find((arg) => !ENV_ARGUMENT.test(arg));
-    return word === undefined ? null : posix.basename(word);
+    return posix.basename(command) === ENV
+      ? (args.find((arg) => !ENV_ARGUMENT.test(arg)) ?? null)
+      : command;
   }
 }

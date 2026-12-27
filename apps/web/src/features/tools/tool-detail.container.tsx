@@ -1,6 +1,7 @@
 import type { ToolDetail, ToolSummary } from "@repo/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
+import { useState } from "react";
 
 import { useToolDetail } from "~/api/tool.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -9,17 +10,20 @@ import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { LongText } from "~/components/long-text";
 import { Button } from "~/components/ui/button";
+import { LastRuns } from "~/features/tools/components/last-runs";
 import { ToolBadges } from "~/features/tools/components/tool-badges";
 import { ToolForm } from "~/features/tools/components/tool-form";
 import { ToolMenu } from "~/features/tools/components/tool-menu";
 import { ToolProblem } from "~/features/tools/components/tool-problem";
-import { ToolScriptCard } from "~/features/tools/components/tool-script-card";
+import { ToolResult } from "~/features/tools/components/tool-result";
+import { ToolTrust } from "~/features/tools/components/tool-trust";
 import { ToolsBreadcrumb } from "~/features/tools/components/tools-breadcrumb";
 import { useToolFile } from "~/features/tools/hooks/use-tool-file";
+import { type ToolRun, useToolRun } from "~/features/tools/hooks/use-tool-run";
 import { useClose } from "~/hooks/use-close";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
 import { MESSAGES } from "~/lib/messages";
-import type { ListedTool } from "~/lib/tool-ref";
+import { type ListedTool, toolKeyOf } from "~/lib/tool-ref";
 
 function ToolActions({ listed }: { listed: ListedTool }) {
   const file = useToolFile(listed);
@@ -60,45 +64,131 @@ function Heading({ tool }: { tool: ToolSummary }) {
   );
 }
 
-function ToolPage({
-  tool,
+function RunSection({
+  listed,
   detail,
+  run,
+  canRun,
 }: {
-  tool: ToolSummary;
+  listed: ListedTool;
   detail: ToolDetail | null;
+  run: ToolRun;
+  canRun: boolean;
 }) {
+  const call = run.followed?.call ?? null;
+  return (
+    <>
+      <PageSection title="Run" titleRole="heading">
+        <ToolForm listed={listed} detail={detail} run={run} canRun={canRun} />
+      </PageSection>
+      {run.followed !== null && call !== null && (
+        <ToolResult followed={run.followed} call={call} />
+      )}
+      {run.failed && call === null && (
+        <ErrorLine
+          id="tool-run-error"
+          text={MESSAGES["TOOL.RUN_NOT_READ"].text}
+        />
+      )}
+      <LastRuns listed={listed} shownId={run.callId} onPick={run.pick} />
+    </>
+  );
+}
+
+function ToolPage({
+  listed,
+  sound,
+  detail,
+  run,
+  gone,
+}: {
+  listed: ListedTool;
+  sound: ListedTool | null;
+  detail: ToolDetail | null;
+  run: ToolRun;
+  gone: boolean;
+}) {
+  const { tool } = listed;
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-8 px-6 pt-10 pb-16">
       <Heading tool={tool} />
-      {tool.problem !== null && <ToolProblem problem={tool.problem} />}
-      {detail?.trust === "changed" && (
-        <PageSection
-          title="What changed"
-          titleRole="heading"
-          description="since you last trusted it"
-        >
-          <ToolScriptCard tool={detail} />
-        </PageSection>
+      {gone && (
+        <ErrorLine id="tool-gone" text={MESSAGES["TOOL.NOT_FOUND"].text} />
       )}
-      {tool.problem === null && (
-        <PageSection title="Run" titleRole="heading">
-          <ToolForm tool={tool} runsIn={detail?.runsIn ?? null} />
-        </PageSection>
+      {tool.problem !== null && <ToolProblem problem={tool.problem} />}
+      {detail !== null && <ToolTrust tool={detail} />}
+      {(sound !== null || run.callId !== null) && (
+        <RunSection
+          listed={sound ?? listed}
+          detail={detail}
+          run={run}
+          canRun={!gone && tool.problem === null}
+        />
       )}
     </div>
   );
 }
 
-function ShownTool({ listed }: { listed: ListedTool }) {
+function ShownTool({
+  listed,
+  gone,
+  children,
+}: {
+  listed: ListedTool;
+  gone: boolean;
+  children: React.ReactNode;
+}) {
+  const [sound, setSound] = useState<ListedTool | null>(null);
+  if (listed.tool.problem === null && sound !== listed) setSound(listed);
   const detail = useToolDetail({
     repoId: listed.repoId,
     name: listed.tool.name,
   });
+  const run = useToolRun(sound ?? listed, detail);
+  const [held, setHeld] = useState(false);
+  const holds = gone && (held || run.running);
+  if (held !== holds) setHeld(holds);
+  if (gone && !holds) return children;
   return (
     <>
-      <ToolActions listed={listed} />
-      <ToolPage tool={listed.tool} detail={detail} />
+      {!gone && <ToolActions listed={listed} />}
+      <ToolPage
+        listed={listed}
+        sound={sound}
+        detail={detail}
+        run={run}
+        gone={gone}
+      />
     </>
+  );
+}
+
+function keyOf({ tool, repoId }: ListedTool): string {
+  return toolKeyOf({ repoId, name: tool.name });
+}
+
+function ToolAtAddress({
+  listed,
+  children,
+}: {
+  listed: ListedTool | null;
+  children: React.ReactNode;
+}) {
+  const [opened, setOpened] = useState(listed);
+  const isOpened =
+    listed !== null && (opened === null || keyOf(opened) === keyOf(listed));
+  if (isOpened && opened !== listed) setOpened(listed);
+  if (opened === null) return children;
+  return (
+    <ShownTool listed={opened} gone={!isOpened}>
+      {listed === null ? (
+        children
+      ) : (
+        <ToolAtAddress key={keyOf(listed)} listed={listed}>
+          {children}
+        </ToolAtAddress>
+      )}
+    </ShownTool>
   );
 }
 
@@ -120,7 +210,7 @@ function NoSuchTool({ failed }: { failed: boolean }) {
 }
 
 export function ToolDetailContainer() {
-  const { name, listed, loading, failed } = useToolOnScreen();
+  const { name, address, listed, loading, failed } = useToolOnScreen();
   const navigate = useNavigate();
   useClose(() => {
     void navigate({ to: "/flows/tools" });
@@ -133,16 +223,9 @@ export function ToolDetailContainer() {
       <HeaderPortal slot="title">
         <ToolsBreadcrumb here={name} />
       </HeaderPortal>
-      {listed !== null ? (
-        <ShownTool
-          key={`${listed.repoId ?? ""}:${listed.tool.name}`}
-          listed={listed}
-        />
-      ) : loading ? (
-        <LoadingIndicator />
-      ) : (
-        <NoSuchTool failed={failed} />
-      )}
+      <ToolAtAddress key={address} listed={listed}>
+        {loading ? <LoadingIndicator /> : <NoSuchTool failed={failed} />}
+      </ToolAtAddress>
     </main>
   );
 }

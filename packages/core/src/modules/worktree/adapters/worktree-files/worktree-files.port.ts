@@ -1,9 +1,9 @@
 export const WORKTREE_FILES_PORT = Symbol("WORKTREE_FILES_PORT");
 
 export interface WorktreeFilesInput {
-  taskId: string;
+  id: string;
   worktree: string;
-  slug: string;
+  slug: string | null;
   maxFiles: number;
 }
 

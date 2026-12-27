@@ -21,7 +21,7 @@ describe("ListWorktreeFilesQueryHandler", () => {
   }
 
   function callsOf(taskId: string): number {
-    return bed.files.calls.filter((call) => call.taskId === taskId).length;
+    return bed.files.calls.filter((call) => call.id === taskId).length;
   }
 
   beforeEach(async () => {

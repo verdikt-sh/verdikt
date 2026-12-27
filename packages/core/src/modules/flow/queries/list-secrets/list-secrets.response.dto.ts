@@ -9,6 +9,7 @@ export interface KeptSecretResponseDto {
   replacedAt: Date | null;
   usedAt: Date | null;
   usedBy: string[];
+  usedByTools: string[];
 }
 
 export interface ShellSecretResponseDto {
@@ -24,5 +25,6 @@ export interface SecretsResponseDto {
   kept: KeptSecretResponseDto[];
   shell: ShellSecretResponseDto[];
   flows: string[];
+  tools: string[];
   shortest: number;
 }

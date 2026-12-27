@@ -428,9 +428,11 @@ describe("the scripts of a task over the host router", () => {
           name: "platform",
           scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
           flowScripts: [],
+          tools: [],
           mcpServers: [],
         },
       ],
+      personalTools: [],
       personalMcpServers: [],
       portRangeSize: 10,
     });

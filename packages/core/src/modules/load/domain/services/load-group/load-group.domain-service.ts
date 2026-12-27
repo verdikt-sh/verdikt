@@ -27,6 +27,7 @@ export type LoadOwnerKind =
   | "flow-refresh"
   | "flow-notify"
   | "flow-step-test"
+  | "tool-call"
   | "mcp-server"
   | "variant-clone"
   | "lane-worktree";
@@ -102,6 +103,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   "flow-refresh": "by-cwd",
   "flow-notify": "by-cwd",
   "flow-step-test": "app",
+  "tool-call": "by-cwd",
   "mcp-server": "by-cwd",
   "variant-clone": "app",
   "lane-worktree": "by-cwd",

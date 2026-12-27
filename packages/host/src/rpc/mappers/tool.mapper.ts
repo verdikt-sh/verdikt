@@ -1,8 +1,20 @@
 import { RemoveToolCommand } from "@repo/core/modules/tool/commands/remove-tool/remove-tool.command";
+import { RunToolCommand } from "@repo/core/modules/tool/commands/run-tool/run-tool.command";
+import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-tool/run-tool.response.dto";
 import { ShowToolFileCommand } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.command";
 import type { ShowToolFileResponseDto } from "@repo/core/modules/tool/commands/show-tool-file/show-tool-file.response.dto";
+import { StopToolCallCommand } from "@repo/core/modules/tool/commands/stop-tool-call/stop-tool-call.command";
 import { GetToolQuery } from "@repo/core/modules/tool/queries/get-tool/get-tool.query";
-import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
+import type {
+  GetToolResponseDto,
+  ToolDiff as ToolDiffDto,
+} from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
+import { ListLastToolCallsQuery } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.query";
+import type { ListLastToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.response.dto";
+import { ListToolCallsQuery } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.query";
+import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
+import { ListToolFilesQuery } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.query";
+import type { ListToolFilesResponseDto } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.response.dto";
 import { ListToolGroupsQuery } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.query";
 import type {
   ListToolGroupsResponseDto,
@@ -13,8 +25,20 @@ import type {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import type {
   GetToolInput,
+  LastToolCalls,
+  ListToolFilesInput,
+  RunToolInput,
   ShowToolFileInput,
+  ToolCall,
+  ToolCallInput,
+  ToolCalls,
+  ToolCallsInput,
+  ToolFiles,
+  ToolRunAnswer,
+  ToolRunChanged,
+  ToolRunStarted,
   ToolDetailRead,
+  ToolDiff,
   ToolDone,
   ToolFileInput,
   ToolFileShown,
@@ -25,6 +49,15 @@ import type {
   ToolProblem,
   ToolSummary,
 } from "@repo/sdk";
+
+export function toToolDiff(diff: ToolDiffDto): ToolDiff {
+  return {
+    added: diff.added,
+    removed: diff.removed,
+    lines: toScriptDiff(diff).lines,
+    files: diff.files,
+  };
+}
 
 export function toListToolGroupsQuery(): ListToolGroupsQuery {
   return new ListToolGroupsQuery();
@@ -146,12 +179,19 @@ export function toToolDetailRead(
     approval: {
       fingerprint: tool.approval.fingerprint,
       content: tool.approval.content,
-      diff:
-        tool.approval.diff === null ? null : toScriptDiff(tool.approval.diff),
+      diff: tool.approval.diff === null ? null : toToolDiff(tool.approval.diff),
+      holdsMore: tool.approval.holdsMore,
+      loadsOutside: tool.approval.loadsOutside,
     },
     changedBy: tool.changedBy,
     changedAt: tool.changedAt?.toISOString() ?? null,
     runsIn: tool.runsIn,
+    foundSecrets: tool.foundSecrets.map(({ name, found, ready }) => ({
+      name,
+      found,
+      ready,
+    })),
+    envFileUnreadable: tool.envFileUnreadable,
   };
 }
 
@@ -163,4 +203,94 @@ export function toToolFileShown(
 
 export function toToolDone(_done: void): ToolDone {
   return null;
+}
+
+export function toRunToolCommand(input: RunToolInput): RunToolCommand {
+  return new RunToolCommand({
+    repoId: input.repoId,
+    name: input.name,
+    given: input.given,
+    shown: { ...input.shown },
+    trusts: input.trusts,
+  });
+}
+
+export function toStopToolCallCommand(
+  input: ToolCallInput,
+): StopToolCallCommand {
+  return new StopToolCallCommand({ callId: input.callId });
+}
+
+export function toListToolCallsQuery(
+  input: ToolCallsInput,
+): ListToolCallsQuery {
+  return new ListToolCallsQuery({
+    repoId: input.repoId,
+    name: input.name,
+    level: input.level,
+    limit: input.limit,
+  });
+}
+
+export function toListLastToolCallsQuery(): ListLastToolCallsQuery {
+  return new ListLastToolCallsQuery();
+}
+
+export function toListToolFilesQuery(
+  input: ListToolFilesInput,
+): ListToolFilesQuery {
+  return new ListToolFilesQuery({ repoId: input.repoId });
+}
+
+export function toToolFiles(listing: ListToolFilesResponseDto): ToolFiles {
+  return { files: [...listing.files], truncated: listing.truncated };
+}
+
+type StartedDto = Extract<RunToolResponseDto, { kind: "started" }>;
+type ChangedDto = Extract<RunToolResponseDto, { kind: "changed" }>;
+
+function toRunStarted(answer: StartedDto): ToolRunStarted {
+  return { kind: "started", callId: answer.callId };
+}
+
+function toRunChanged(_answer: ChangedDto): ToolRunChanged {
+  return { kind: "changed" };
+}
+
+export function toToolRunAnswer(answer: RunToolResponseDto): ToolRunAnswer {
+  return {
+    answer:
+      answer.kind === "started" ? toRunStarted(answer) : toRunChanged(answer),
+  };
+}
+
+function toToolCall(call: ListToolCallsResponseDto["calls"][number]): ToolCall {
+  return {
+    id: call.id,
+    name: call.name,
+    level: call.level,
+    caller: call.caller,
+    given: call.given,
+    status: call.status,
+    ending: call.ending,
+    exitCode: call.exitCode,
+    createdAt: call.createdAt,
+    startedAt: call.startedAt,
+    endedAt: call.endedAt,
+  };
+}
+
+export function toToolCalls(list: ListToolCallsResponseDto): ToolCalls {
+  return { calls: list.calls.map(toToolCall) };
+}
+
+export function toLastToolCalls(
+  list: ListLastToolCallsResponseDto,
+): LastToolCalls {
+  return {
+    calls: list.calls.map(({ repoId, call }) => ({
+      repoId,
+      call: toToolCall(call),
+    })),
+  };
 }

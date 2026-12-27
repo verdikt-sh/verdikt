@@ -1,16 +1,28 @@
-import type { ToolGroups } from "@repo/sdk";
+import type { LastToolCalls, ToolGroups } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
+import {
+  toolCall,
+  toolGroups,
+  toolRepoId,
+  toolSummary,
+} from "~/__tests__/tools";
 import { useRemoveTool } from "~/api/tool.mutations";
-import { useToolCatalogFeed, useToolGroups } from "~/api/tool.queries";
+import {
+  useLastToolRuns,
+  useToolFeeds,
+  useToolGroups,
+} from "~/api/tool.queries";
+import { toolKeyOf } from "~/lib/tool-ref";
 
 const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<ToolGroups>>(),
   watchCatalog: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
+  lastCalls: vi.fn<() => Promise<LastToolCalls>>(),
+  watchCalls: vi.fn<() => Promise<AsyncGenerator<Record<string, never>>>>(),
   remove: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
@@ -20,6 +32,8 @@ vi.mock("~/lib/host", async () => {
     tool: {
       groups: () => host.groups(),
       watchCatalog: () => host.watchCatalog() as never,
+      lastCalls: () => host.lastCalls(),
+      watchCalls: () => host.watchCalls() as never,
       remove: (input) => host.remove(input),
     },
   });
@@ -38,6 +52,7 @@ const DELETION = {
 beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.watchCatalog.mockReturnValue(new Promise(() => undefined));
+  host.watchCalls.mockReturnValue(new Promise(() => undefined));
 });
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -63,7 +78,7 @@ it("reads the tools again when the host says their files changed", async () => {
   host.groups.mockResolvedValue(toolGroups({ platform: [NOTES] }));
   const { result } = renderHook(
     () => {
-      useToolCatalogFeed();
+      useToolFeeds();
       return useToolGroups().groups;
     },
     { wrapper },
@@ -79,6 +94,41 @@ it("reads the tools again when the host says their files changed", async () => {
 
   await waitFor(() => {
     expect(namesOf(result.current)).toEqual(["notes", "deploy"]);
+  });
+});
+
+it("reads when each tool last ran again when the host says one ran", async () => {
+  const change = Promise.withResolvers<Record<string, never>>();
+  async function* changes() {
+    yield await change.promise;
+    await new Promise(() => undefined);
+  }
+  host.watchCalls.mockResolvedValue(changes());
+  host.lastCalls.mockResolvedValue({ calls: [] });
+  const { result } = renderHook(
+    () => {
+      useToolFeeds();
+      return useLastToolRuns();
+    },
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(host.lastCalls).toHaveBeenCalledOnce();
+  });
+
+  const startedAt = "2026-12-01T10:00:00.000Z";
+  const repoId = toolRepoId("platform");
+  host.lastCalls.mockResolvedValue({
+    calls: [{ repoId, call: toolCall({ name: "notes", startedAt }) }],
+  });
+  act(() => {
+    change.resolve({});
+  });
+
+  await waitFor(() => {
+    expect(result.current.get(toolKeyOf({ repoId, name: "notes" }))).toBe(
+      startedAt,
+    );
   });
 });
 

@@ -9,7 +9,13 @@ export const SCRIPT_EXTENSIONS = [
 
 export type ScriptExtension = (typeof SCRIPT_EXTENSIONS)[number];
 
-export type ToolFileKind = "script" | "maybe-script" | "helper" | "ignored";
+export type ToolFileKind =
+  | "script"
+  | "module"
+  | "maybe-script"
+  | "helper"
+  | "packages"
+  | "ignored";
 
 export type ToolLevel = "project" | "personal";
 
@@ -88,7 +94,7 @@ export type ToolFileContent =
   | { kind: "text"; content: string }
   | {
       kind: "hidden";
-      why: "link" | "not-text" | "too-big" | "unreadable";
+      why: "link" | "not-text" | "packages" | "too-big" | "unreadable";
       sha256: string | null;
     };
 

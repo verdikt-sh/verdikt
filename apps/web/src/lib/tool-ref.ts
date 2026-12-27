@@ -15,6 +15,10 @@ const PERSONAL = "personal";
 
 const listedByGroups = new WeakMap<ToolGroups, readonly ListedTool[]>();
 
+export function toolKeyOf({ repoId, name }: ToolRef): string {
+  return `${repoId ?? ""}:${name}`;
+}
+
 export function listedToolsOf(groups: ToolGroups): readonly ListedTool[] {
   const known = listedByGroups.get(groups);
   if (known !== undefined) return known;

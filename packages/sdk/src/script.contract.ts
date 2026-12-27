@@ -128,11 +128,13 @@ export const trustedRepoSchema = z.strictObject({
   name: z.string(),
   scripts: z.array(trustedRepoScriptSchema),
   flowScripts: z.array(z.string()),
+  tools: z.array(z.string()),
   mcpServers: z.array(z.string()),
 });
 
 export const trustedReposSchema = z.strictObject({
   repos: z.array(trustedRepoSchema),
+  personalTools: z.array(z.string()),
   personalMcpServers: z.array(z.string()),
   portRangeSize: z.number().int(),
 });

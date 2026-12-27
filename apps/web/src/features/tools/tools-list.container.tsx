@@ -2,7 +2,7 @@ import type { ToolGroups } from "@repo/sdk";
 import { FileTerminal } from "lucide-react";
 import { useState } from "react";
 
-import { useToolGroups } from "~/api/tool.queries";
+import { useLastToolRuns, useToolGroups } from "~/api/tool.queries";
 import { FlowsTabs } from "~/components/app-shell/flows-tabs";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
@@ -35,7 +35,9 @@ function NoTool() {
 
 function Groups({ groups }: { groups: ToolGroups }) {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const lastRuns = useLastToolRuns();
   const listed = listedToolsOf(groups);
+  const first = listed[0]?.repoId ?? null;
   if (listed.length === 0) {
     return groups.groups.length === 0 ? (
       <Stage>
@@ -55,6 +57,8 @@ function Groups({ groups }: { groups: ToolGroups }) {
           path=".verdikt/tools"
           tools={listed.filter((tool) => tool.repoId === repoId)}
           none="No tool yet."
+          lastRuns={lastRuns}
+          hasHeader={repoId === first}
           scrollParent={scroller}
         />
       ))}
@@ -64,6 +68,8 @@ function Groups({ groups }: { groups: ToolGroups }) {
         path="~/.verdikt/tools"
         tools={listed.filter((tool) => tool.repoId === null)}
         none="No tool of your own yet. The ones you keep here run in all your repositories."
+        lastRuns={lastRuns}
+        hasHeader={first === null}
         scrollParent={scroller}
       />
     </div>

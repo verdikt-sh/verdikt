@@ -40,6 +40,7 @@ export interface StartProcessInput {
   afterExit?: AfterExit;
   timeoutMs?: number;
   signal?: AbortSignal;
+  beforeSpawn?: () => Promise<void>;
   onOutput?: (piece: OutputPiece) => void;
   input?: string;
 }

@@ -26,7 +26,7 @@ import {
 import { useConfirmDialog } from "~/hooks/use-confirm";
 import { formatCount } from "~/lib/format";
 import { messageOf } from "~/lib/messages";
-import { flowListText } from "~/lib/secret-place";
+import { secretUserText } from "~/lib/secret-place";
 import {
   notSetTextOf,
   notSetOf,
@@ -36,6 +36,7 @@ import {
 type SecretDialogProps = {
   replacing: KeptSecret | null;
   flows: string[];
+  tools: string[];
   keptWhere: string;
   shortest: number;
   opener: HTMLElement | null;
@@ -44,33 +45,48 @@ type SecretDialogProps = {
   onClose: () => void;
 };
 
-type Scope = { key: string; label: string; flows: string[] | null };
-
-const EVERY_FLOW: Scope = {
-  key: " every flow",
-  label: "Every flow",
-  flows: null,
+type Scope = {
+  key: string;
+  label: string;
+  flows: string[] | null;
+  tools: string[];
 };
 
-function onlyFor(flows: string[]): Scope {
-  return {
-    key: flows.join(" "),
-    label: `Only ${flowListText(flows)}`,
-    flows,
-  };
+const EVERYONE: Scope = {
+  key: " everyone",
+  label: "Every flow and tool",
+  flows: null,
+  tools: [],
+};
+
+function onlyFor(flows: string[], tools: string[]): Scope {
+  const users = secretUserText({ flows, tools });
+  return { key: users, label: `Only ${users}`, flows, tools };
 }
 
-function scopesOf(flows: string[], kept: string[] | null): Scope[] {
-  const scopes = [EVERY_FLOW, ...flows.map((flow) => onlyFor([flow]))];
-  if (kept === null || scopes.some(({ key }) => key === onlyFor(kept).key)) {
-    return scopes;
-  }
-  return [...scopes, onlyFor(kept)];
+function keptScopeOf(replacing: KeptSecret | null): Scope {
+  const flows = replacing?.flows ?? null;
+  return flows === null ? EVERYONE : onlyFor(flows, replacing?.tools ?? []);
+}
+
+function scopesOf(
+  { flows, tools }: { flows: string[]; tools: string[] },
+  kept: Scope,
+): Scope[] {
+  const scopes = [
+    EVERYONE,
+    ...flows.map((flow) => onlyFor([flow], [])),
+    ...tools.map((tool) => onlyFor([], [tool])),
+  ];
+  return scopes.some(({ key }) => key === kept.key)
+    ? scopes
+    : [...scopes, kept];
 }
 
 export function SecretDialog({
   replacing,
   flows,
+  tools,
   keptWhere,
   shortest,
   opener,
@@ -81,23 +97,21 @@ export function SecretDialog({
   const first = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(replacing?.name ?? "");
   const [value, setValue] = useState("");
-  const kept = replacing?.flows ?? null;
-  const scopes = scopesOf(flows, kept);
-  const [scope, setScope] = useState(
-    kept === null ? EVERY_FLOW.key : onlyFor(kept).key,
-  );
+  const kept = keptScopeOf(replacing);
+  const scopes = scopesOf({ flows, tools }, kept);
+  const [scope, setScope] = useState(kept.key);
   const [refused, setRefused] = useState<SecretNotSet | null>(null);
   const ready = name.trim().length > 0 && value.length > 0 && !pending;
   const save = (): void => {
     if (!ready) {
       return;
     }
-    const chosen = scopes.find(({ key }) => key === scope)?.flows ?? null;
+    const chosen = scopes.find(({ key }) => key === scope) ?? kept;
     onSave({
       name: name.trim(),
       value,
-      flows: chosen,
-      tools: chosen === null ? [] : (replacing?.tools ?? []),
+      flows: chosen.flows,
+      tools: chosen.tools,
     }).then(
       (result) => {
         const notSet = notSetOf(result);
@@ -136,7 +150,7 @@ export function SecretDialog({
           </DialogTitle>
           <DialogDescription scale="dialog">
             {replacing === null
-              ? "A script gets it when its step names it."
+              ? "A script gets it when its step names it, a tool when its header does."
               : "The next script that starts gets the new value."}
           </DialogDescription>
         </DialogHeader>
@@ -176,7 +190,7 @@ export function SecretDialog({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="secret-flows">Flows</FieldLabel>
+              <FieldLabel htmlFor="secret-flows">Flows and tools</FieldLabel>
               <Select
                 value={scope}
                 onValueChange={(chosen) => {

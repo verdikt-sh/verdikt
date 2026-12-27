@@ -67,6 +67,7 @@ import {
 import { TeardownWaitService } from "@repo/core/modules/script/services/teardown-wait/teardown-wait.service";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
@@ -78,6 +79,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CorePortModule,
     CoreTrustModule,
     CoreTaskModule,
+    CoreToolModule,
     CoreFlowModule,
     CoreFlowSecretModule,
     CoreSessionModule,

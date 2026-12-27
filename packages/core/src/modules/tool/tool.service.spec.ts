@@ -1,5 +1,6 @@
 import { EXCEPTION_CODES } from "@repo/core/libs/exceptions/exception.codes";
 import { ABSENT_FOLDER_RETRY_MS } from "@repo/core/modules/file-watcher/file-watcher.service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
 import { ToolHeaderDomainService } from "@repo/core/modules/tool/domain/services/tool-header/tool-header.domain-service";
@@ -76,6 +77,88 @@ describe("ToolService", () => {
       expect(bed.watcher.watched).toContain(folder);
     }, WAIT);
   }
+
+  it("asks again when a folder of packages comes beside or above a tool, not when it changes", async () => {
+    project("videos/search.ts", "run();\n");
+    await approve("videos/search");
+    project("clients/node_modules/a/index.js");
+    expect((await opened("videos/search")).trust).toBe("trusted");
+
+    project("node_modules/a/index.js");
+    const changed = await opened("videos/search");
+    expect(changed).toMatchObject({ trust: "changed", helpers: [] });
+    expect(changed.approval.content).toContain("--- node_modules\n");
+    expect(changed.approval.diff).not.toBeNull();
+
+    await approve("videos/search");
+    project("node_modules/b/index.js");
+    expect((await opened("videos/search")).trust).toBe("trusted");
+    await expect(names()).resolves.toEqual(["videos/search"]);
+  });
+
+  it("asks again when a file beside a tool that it names changes, not when another one does", async () => {
+    project("videos/search.py", "import json\nfrom common import run\n");
+    project("videos/common.py", "import deep\n");
+    project("videos/deep.py");
+    project("videos/stats.py");
+    await approve("videos/search");
+
+    project("videos/stats.py", "print(2)\n");
+    project("videos/README.md", "# json\n");
+    expect((await opened("videos/search")).trust).toBe("trusted");
+
+    project("videos/deep.py", "print(2)\n");
+    expect(await opened("videos/search")).toMatchObject({
+      trust: "changed",
+      helpers: ["videos/common.py", "videos/deep.py"],
+      approval: { holdsMore: true, loadsOutside: false },
+    });
+    await approve("videos/search");
+
+    project("videos/json.py");
+    expect((await opened("videos/search")).trust).toBe("changed");
+  });
+
+  it.each([
+    [
+      "is too big to show",
+      (at: string) => {
+        bed.toolDisk.put(at, `${"a".repeat(300_000)}b`);
+      },
+    ],
+    [
+      "leads out of the tools",
+      (at: string) => {
+        bed.toolDisk.linkOutside(at);
+      },
+    ],
+  ])(
+    "asks again when a file beside a tool that it names %s, and does not list it as a tool",
+    async (_name, change) => {
+      project("videos/search.py", "import json\n");
+      bed.toolDisk.put(`${PROJECT_TOOLS}/videos/json.py`, "a".repeat(300_001));
+      await approve("videos/search");
+
+      change(`${PROJECT_TOOLS}/videos/json.py`);
+
+      const { trust, approval } = await opened("videos/search");
+      expect(trust).toBe("changed");
+      expect(approval.content).toContain("--- videos/json.py\n--- not shown: ");
+      await expect(names()).resolves.toEqual(["videos/search"]);
+    },
+  );
+
+  it("asks again when the file of a tool takes another extension, which runs it with another program", async () => {
+    project("say.sh", "print(1)\n");
+    await approve("say");
+    bed.toolDisk.delete(`${PROJECT_TOOLS}/say.sh`);
+    project("say.py", "print(1)\n");
+
+    expect(await opened("say")).toMatchObject({
+      trust: "changed",
+      approval: { content: "--- say.py\nprint(1)\n" },
+    });
+  });
 
   async function openWatch() {
     const changes = watch();
@@ -302,7 +385,15 @@ describe("ToolService", () => {
       const after = await opened("videos/search");
       expect(after.trust).toBe("changed");
       expect(after.approval.fingerprint).not.toBe(before.approval.fingerprint);
-      expect(after.approval.diff).not.toBeNull();
+      expect(after.approval.diff).toMatchObject({
+        added: 1,
+        removed: 1,
+        files: ["_api.py"],
+      });
+      expect(after.approval.diff?.lines.map(({ text }) => text)).not.toContain(
+        "",
+      );
+      expect(after.approval.content).toContain("\n\n--- _api.py\n");
       expect(after.source).toBe(SEARCH);
     });
   });
@@ -353,23 +444,53 @@ describe("ToolService", () => {
       expect(asked).not.toHaveBeenCalled();
     });
 
-    it("says where a run starts: the main checkout of the repo, or nowhere for a personal tool with no repo", async () => {
-      const { id: repoId } = await bed.addRepo({
-        root: `${IN_MEMORY_TOOLS_HOME}/code/reports`,
-        userName: "Ada",
-      });
+    it("says where a run starts: the main checkout of the repo, or the home folder for a personal tool", async () => {
+      const root = `${IN_MEMORY_TOOLS_HOME}/code/reports`;
+      const { id: repoId } = await bed.addRepo({ root, userName: "Ada" });
       project("deploy.sh");
       personal("notes.sh");
+      bed.toolDisk.put(`${root}/.verdikt/tools/weekly.sh`, "date\n");
       const runsIn = async (ref: { repoId: string | null; name: string }) =>
         (await bed.tools.get(ref))?.runsIn;
 
       await expect(
         runsIn({ repoId: bed.repoId, name: "deploy" }),
       ).resolves.toBe(TOOL_BED_ROOT);
-      await expect(runsIn({ repoId, name: "notes" })).resolves.toBe(
+      await expect(runsIn({ repoId, name: "weekly" })).resolves.toBe(
         "~/code/reports",
       );
-      await expect(runsIn({ repoId: null, name: "notes" })).resolves.toBeNull();
+      await expect(runsIn({ repoId, name: "notes" })).resolves.toBe("~");
+      await expect(runsIn({ repoId: null, name: "notes" })).resolves.toBe("~");
+    });
+
+    it("says where each secret of a tool is found", async () => {
+      project("videos/search.py", "# Search.\n# secrets: [A_KEY, B_KEY]\n");
+      await bed.module.get(FlowSecretService, { strict: false }).set({
+        name: "A_KEY",
+        value: "kept-on-this-device",
+        flows: null,
+        tools: [],
+      });
+
+      await expect(opened("videos/search")).resolves.toMatchObject({
+        foundSecrets: [
+          { name: "A_KEY", found: "device", ready: true },
+          { name: "B_KEY", found: "missing", ready: false },
+        ],
+        envFileUnreadable: false,
+      });
+    });
+
+    it("lists the files of the main checkout, and says when it cannot", async () => {
+      await expect(bed.tools.files(bed.repoId)).rejects.toThrow(
+        "could not be listed",
+      );
+      bed.files.plant(TOOL_BED_ROOT, ["b.csv", "a.csv"]);
+
+      await expect(bed.tools.files(bed.repoId)).resolves.toEqual({
+        files: ["a.csv", "b.csv"],
+        truncated: false,
+      });
     });
 
     it("is null for a tool that does not exist", async () => {
@@ -594,7 +715,7 @@ describe("ToolService", () => {
       expect(bed.history.asked).toEqual([]);
     });
 
-    it("leave the thread to other work while they are read, and compose the text of shared helpers once a folder", async () => {
+    it("leave the thread to other work while they are read, and compose once the text of the helpers they share", async () => {
       for (let index = 0; index < COUNT; index += 1) {
         project(`group-${String(index % 20)}/tool-${String(index)}.py`, SEARCH);
       }
@@ -639,7 +760,7 @@ describe("ToolService", () => {
       expect(tools).toHaveLength(COUNT);
       expect(now - began).toBeCloseTo(2 * COUNT);
       expect(longest).toBeLessThanOrEqual(20);
-      expect(composed).toHaveBeenCalledTimes(20);
+      expect(composed).toHaveBeenCalledTimes(1);
       const { approval } = await opened("group-1/tool-1");
       expect(approval.fingerprint).toBe(print(approval.content));
     });

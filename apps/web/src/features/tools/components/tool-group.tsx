@@ -15,7 +15,7 @@ import {
 } from "~/features/tools/stores/folded-folders";
 import { cn } from "~/lib/cn";
 import { formatCount } from "~/lib/number-format";
-import type { ListedTool } from "~/lib/tool-ref";
+import { type ListedTool, toolKeyOf } from "~/lib/tool-ref";
 
 type ToolGroupProps = {
   id: string;
@@ -23,6 +23,8 @@ type ToolGroupProps = {
   path: string;
   tools: readonly ListedTool[];
   none: string;
+  lastRuns: ReadonlyMap<string, string>;
+  hasHeader: boolean;
   scrollParent: HTMLElement | null;
 };
 
@@ -69,6 +71,8 @@ export function ToolGroup({
   path,
   tools,
   none,
+  lastRuns,
+  hasHeader,
   scrollParent,
 }: ToolGroupProps) {
   const folded = useFoldedFolders();
@@ -78,6 +82,11 @@ export function ToolGroup({
       <PageSection
         title={title}
         description={<span className="font-mono">{path}</span>}
+        action={
+          hasHeader ? (
+            <span className="text-note-muted">Last run</span>
+          ) : undefined
+        }
       >
         {tools.length === 0 ? (
           <p className="-mx-4 border-b px-4 pb-3 text-note-muted">{none}</p>
@@ -94,7 +103,17 @@ export function ToolGroup({
             keepVisible={null}
             renderRow={(row) =>
               row.kind === "tool" ? (
-                <ToolRow listed={row.listed} />
+                <ToolRow
+                  listed={row.listed}
+                  lastRun={
+                    lastRuns.get(
+                      toolKeyOf({
+                        repoId: row.listed.repoId,
+                        name: row.listed.tool.name,
+                      }),
+                    ) ?? null
+                  }
+                />
               ) : (
                 <FolderRow
                   row={row}

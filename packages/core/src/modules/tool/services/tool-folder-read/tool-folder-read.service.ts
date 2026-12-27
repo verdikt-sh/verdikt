@@ -11,10 +11,14 @@ import {
   type ToolFileAsk,
   type ToolFileEntry,
 } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
-import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
+import {
+  type ShownScript,
+  ToolApprovalDomainService,
+} from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
 import { ToolHeaderDomainService } from "@repo/core/modules/tool/domain/services/tool-header/tool-header.domain-service";
 import { ToolLanguageDomainService } from "@repo/core/modules/tool/domain/services/tool-language/tool-language.domain-service";
 import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/tool-name/tool-name.domain-service";
+import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/services/tool-neighbour/tool-neighbour.domain-service";
 import type {
   ToolFileContent,
   ToolHeader,
@@ -26,6 +30,7 @@ import { TrustService } from "@repo/core/modules/trust/trust.service";
 export interface ReadTool {
   name: string;
   path: string;
+  real: string;
   files: string[];
   content: string;
   modifiedAt: Date;
@@ -60,6 +65,7 @@ interface KeptFolder {
 
 interface Script {
   path: string;
+  real: string;
   content: string;
   version: string;
   modifiedAt: Date;
@@ -69,12 +75,18 @@ interface Script {
 interface SharedHelpers {
   used: ToolHelper[];
   key: string;
-  textOf: (script: string) => string;
+  textOf: (script: ShownScript) => string;
 }
 
 const KEPT_FOLDERS = 32;
 const LONGEST_WORK_MS = 8;
 const OUTSIDE: ToolFileContent = { kind: "hidden", why: "link", sha256: null };
+
+const PACKAGES: ToolFileContent = {
+  kind: "hidden",
+  why: "packages",
+  sha256: null,
+};
 
 function isUnreadable(read: ToolFileContent | null): boolean {
   return read?.kind === "hidden" && read.why === "unreadable";
@@ -92,6 +104,7 @@ export class ToolFolderReadService {
     private readonly headers: ToolHeaderDomainService,
     private readonly languages: ToolLanguageDomainService,
     private readonly approvals: ToolApprovalDomainService,
+    private readonly neighbours: ToolNeighbourDomainService,
     private readonly trust: TrustService,
   ) {}
 
@@ -108,6 +121,7 @@ export class ToolFolderReadService {
     const entries = await this.disk.scan({
       folder,
       keep: (path) => this.keeps(path),
+      isClosed: (path) => this.names.isPackages(path),
     });
     if (before !== null && this.isSame(before, entries)) {
       return before.tools;
@@ -146,9 +160,12 @@ export class ToolFolderReadService {
       const kind = this.names.kindOf(path);
       if (known?.version === version) {
         files.set(path, known);
-      } else if (isOutside || kind === "ignored") {
-        const read = kind === "helper" ? OUTSIDE : null;
-        files.set(path, { version, read, script: null });
+      } else if (kind === "packages") {
+        files.set(path, { version, read: PACKAGES, script: null });
+      } else if (kind === "ignored") {
+        files.set(path, { version, read: null, script: null });
+      } else if (isOutside) {
+        files.set(path, { version, read: OUTSIDE, script: null });
       } else {
         files.set(path, { version, read: null, script: null });
         asked.push({ path, as: kind });
@@ -181,11 +198,8 @@ export class ToolFolderReadService {
       read: ToolFileContent | null;
     },
   ): KeptFile {
-    if (as === "helper") {
+    if (as === "helper" || as === "module" || read?.kind !== "text") {
       return { version, read, script: null };
-    }
-    if (read?.kind !== "text") {
-      return { version, read: null, script: null };
     }
     const { content } = read;
     const extension = this.names.extensionOf(path);
@@ -210,51 +224,106 @@ export class ToolFolderReadService {
   }): Promise<Pick<KeptFolder, "tools" | "fingerprints">> {
     const scripts: Script[] = [];
     const helpers: ToolHelper[] = [];
-    for (const { path, version, modifiedAt } of entries) {
+    const beside: ToolHelper[] = [];
+    for (const { path, real, version, modifiedAt } of entries) {
       const { read = null, script = null } = files.get(path) ?? {};
       if (script !== null && read?.kind === "text") {
         const { content } = read;
-        scripts.push({ path, content, version, modifiedAt, read: script });
-      } else if (read !== null) {
-        helpers.push({ path, read });
+        scripts.push({
+          path,
+          real,
+          content,
+          version,
+          modifiedAt,
+          read: script,
+        });
+      }
+      if (read !== null) {
+        (this.isHelper(path) ? helpers : beside).push({ path, read });
       }
     }
     const shared = this.names.sharedNames(scripts.map(({ path }) => path));
-    const byFolder = this.approvals.byFolder(helpers);
-    const byScriptFolder = new Map<string, SharedHelpers>();
+    const helpersOf = this.helpersAmong({
+      helpers,
+      beside,
+      reals: new Map(entries.map(({ path, real }) => [path, real])),
+    });
+    const known = new Map<string, SharedHelpers>();
     const fingerprints = new Map<string, KeptFingerprint>();
     const tools: ReadTool[] = [];
     for (const script of scripts.toSorted((a, b) =>
       comparePaths(a.path, b.path),
     )) {
-      const { path, content, modifiedAt, read } = script;
+      const { path, real, content, modifiedAt, read } = script;
       const name = this.names.nameOf(path);
       const same = shared.get(name) ?? [path];
       if (same[0] !== path) {
         continue;
       }
-      const folder = posix.dirname(path);
-      const beside =
-        byScriptFolder.get(folder) ??
-        this.sharedOf(this.approvals.helpersOf(path, byFolder), files);
-      byScriptFolder.set(folder, beside);
-      const print = this.fingerprintOf(script, { beside, before });
+      const used = helpersOf(script);
+      const paths = JSON.stringify(used.map((helper) => helper.path));
+      const shown = known.get(paths) ?? this.sharedOf(used, files);
+      known.set(paths, shown);
+      const print = this.fingerprintOf(script, { shown, before });
       fingerprints.set(path, print);
       tools.push({
         name,
         path,
+        real,
         files: same,
         content,
         modifiedAt,
         runner: read.runner,
         header: read.header,
         problem: this.problemOf(name, { files: same, header: read.header }),
-        helpers: beside.used,
+        helpers: shown.used,
         fingerprint: print.fingerprint,
       });
       await this.pace.breathe();
     }
     return { tools, fingerprints };
+  }
+
+  private isHelper(path: string): boolean {
+    const kind = this.names.kindOf(path);
+    return kind === "helper" || kind === "packages";
+  }
+
+  private helpersAmong({
+    helpers,
+    beside,
+    reals,
+  }: {
+    helpers: readonly ToolHelper[];
+    beside: readonly ToolHelper[];
+    reals: ReadonlyMap<string, string>;
+  }): (script: Script) => ToolHelper[] {
+    const byFolder = this.approvals.byFolder(helpers);
+    const mentionedBy = this.neighbours.among([...helpers, ...beside]);
+    const once = (script: Script, found: readonly ToolHelper[]) => {
+      const seen = new Set([script.real]);
+      return found.filter(({ path }) => {
+        const real = reals.get(path) ?? path;
+        const isNew = !seen.has(real);
+        seen.add(real);
+        return isNew;
+      });
+    };
+    return (script) => {
+      const { path, real } = script;
+      const own = once(script, [
+        ...this.approvals.helpersOf(path, byFolder),
+        ...(real === path ? [] : this.approvals.helpersOf(real, byFolder)),
+      ]);
+      const mentioned = mentionedBy({
+        script,
+        helpers: own,
+        folders: [...new Set([posix.dirname(path), posix.dirname(real)])],
+      });
+      return once(script, [...own, ...mentioned]).toSorted((a, b) =>
+        comparePaths(a.path, b.path),
+      );
+    };
   }
 
   private sharedOf(
@@ -272,15 +341,17 @@ export class ToolFolderReadService {
 
   private fingerprintOf(
     { path, content, version }: Script,
-    { beside, before }: { beside: SharedHelpers; before: KeptFolder | null },
+    { shown, before }: { shown: SharedHelpers; before: KeptFolder | null },
   ): KeptFingerprint {
-    const key = JSON.stringify([version, beside.key]);
+    const key = JSON.stringify([version, shown.key]);
     const known = before?.fingerprints.get(path) ?? null;
     return known?.key === key
       ? known
       : {
           key,
-          fingerprint: this.trust.fingerprintOf(beside.textOf(content)),
+          fingerprint: this.trust.fingerprintOf(
+            shown.textOf({ path, content }),
+          ),
         };
   }
 

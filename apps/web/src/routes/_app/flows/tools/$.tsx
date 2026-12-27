@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { toolGroupsQuery, toolQuery } from "~/lib/tool-queries";
+import { toolCallsQuery, toolGroupsQuery, toolQuery } from "~/lib/tool-queries";
 import { toolAt, validateToolSearch } from "~/lib/tool-ref";
 
 export const Route = createFileRoute("/_app/flows/tools/$")({
@@ -17,7 +17,10 @@ export const Route = createFileRoute("/_app/flows/tools/$")({
         const listed = toolAt(groups, { name, repo });
         return listed === null
           ? null
-          : queryClient.query(toolQuery({ repoId: listed.repoId, name }));
+          : Promise.all([
+              queryClient.query(toolQuery({ repoId: listed.repoId, name })),
+              queryClient.query(toolCallsQuery(listed)),
+            ]);
       })
       .catch(() => null);
   },

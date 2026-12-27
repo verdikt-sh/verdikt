@@ -26,7 +26,8 @@ import {
   ToolNotDeletedException,
   ToolNotFoundException,
 } from "@repo/core/modules/tool/domain/tool/tool.exceptions";
-import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
+import type { ToolLevel } from "@repo/core/modules/tool/domain/tool/tool.types";
+import type { ToolPageResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
 import type {
   ListToolGroupsResponseDto,
   ToolResponseDto,
@@ -49,6 +50,18 @@ export interface ToolRef {
 
 export interface ToolFileRef extends ToolRef {
   file: string;
+}
+
+export interface ToolPlaceRef extends ToolRef {
+  worktree: string | null;
+}
+
+export interface PlacedTool {
+  tool: ReadTool;
+  root: string;
+  repoRoot: string | null;
+  path: string;
+  runsIn: string;
 }
 
 export interface WatchToolsOptions {
@@ -148,7 +161,7 @@ export class ToolCatalogService
   public async get({
     repoId,
     name,
-  }: ToolRef): Promise<GetToolResponseDto | null> {
+  }: ToolRef): Promise<ToolPageResponseDto | null> {
     const repo = repoId === null ? null : await this.repos.get(repoId);
     const { projects, personal } = await this.stockOf(
       repo === null ? [] : [repo],
@@ -172,9 +185,71 @@ export class ToolCatalogService
           hidesPersonal: false,
           hiddenIn: this.reposByName(others.projects).get(name) ?? [],
         },
-        runsIn: repo?.root ?? null,
+        runsIn: personal.shelf.root,
       },
     );
+  }
+
+  public async every(): Promise<ReadTool[]> {
+    const { projects, personal } = await this.stockOf(
+      await this.repos.connected(),
+    );
+    return [...projects, personal].flatMap(({ tools }) => tools);
+  }
+
+  public async toRun({
+    repoId,
+    name,
+    worktree,
+  }: ToolPlaceRef): Promise<PlacedTool | null> {
+    const repo = repoId === null ? null : await this.repos.get(repoId);
+    const shelves: Shelf[] = [
+      ...this.projectShelvesOf(repo === null ? [] : [repo]).map((shelf) => ({
+        ...shelf,
+        folder: join(worktree ?? shelf.root, TOOLS_FOLDER),
+      })),
+      this.personalShelf(),
+    ];
+    for (const shelf of shelves) {
+      const [tool = null] = this.named(
+        await this.folders.read(shelf.folder),
+        name,
+      );
+      if (tool !== null) {
+        return {
+          tool,
+          root: shelf.root,
+          repoRoot: repo?.root ?? null,
+          path: join(shelf.folder, tool.path),
+          runsIn: worktree ?? shelf.root,
+        };
+      }
+    }
+    return null;
+  }
+
+  public async rootOf({
+    repoId,
+    level,
+  }: {
+    repoId: string | null;
+    level: ToolLevel;
+  }): Promise<string> {
+    return level === "personal" || repoId === null
+      ? this.disk.home()
+      : (await this.repos.get(repoId)).root;
+  }
+
+  public async repoIdsByRoot(): Promise<Map<string, string | null>> {
+    const connected = await this.repos.connected();
+    return new Map<string, string | null>([
+      ...connected.map(({ root, id }) => [root, id] as const),
+      [this.disk.home(), null],
+    ]);
+  }
+
+  public levelOf(root: string): ToolLevel {
+    return root === this.disk.home() ? "personal" : "project";
   }
 
   public async pathOf(ref: ToolFileRef): Promise<string> {
@@ -218,7 +293,7 @@ export class ToolCatalogService
     }
   }
 
-  private changed(): void {
+  public changed(): void {
     void this.followFolders();
     this.changes.publish(null);
   }
@@ -317,9 +392,9 @@ export class ToolCatalogService
 
   private async detailOf(
     { shelf, tool }: Found,
-    { place, runsIn }: { place: Beside; runsIn: string | null },
-  ): Promise<GetToolResponseDto> {
-    const content = this.approvals.textOf(tool.content, tool.helpers);
+    { place, runsIn }: { place: Beside; runsIn: string },
+  ): Promise<ToolPageResponseDto> {
+    const content = this.approvals.textOf(tool, tool.helpers);
     const { question } = await this.trust.check({
       root: shelf.root,
       script: this.approvals.scriptOf(tool.name),
@@ -345,14 +420,12 @@ export class ToolCatalogService
       approval: {
         fingerprint: tool.fingerprint,
         content,
-        diff: question?.diff ?? null,
+        ...this.approvals.reachOf(tool),
+        diff: this.approvals.closed(question?.diff ?? null),
       },
       changedBy: change?.author ?? null,
       changedAt: change?.at ?? tool.modifiedAt,
-      runsIn:
-        runsIn === null
-          ? null
-          : shownPath({ path: runsIn, home: this.disk.home() }),
+      runsIn: shownPath({ path: runsIn, home: this.disk.home() }),
     };
   }
 
@@ -413,7 +486,7 @@ export class ToolCatalogService
       secrets: header.secrets,
       confirm: header.confirm,
       timeoutMs: header.timeoutMs,
-      helpers: tool.helpers.map(({ path }) => path),
+      helpers: this.approvals.ownFilesIn(tool.helpers),
       problem:
         problem === null
           ? null

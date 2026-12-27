@@ -56,4 +56,29 @@ describe("ToolLanguageDomainService", () => {
   ] as const)("reads %j", (file, expected) => {
     expect(languages.languageOf(file)).toEqual(expected);
   });
+
+  it.each([
+    [
+      { extension: ".py", content: "print(1)\n" },
+      { program: "python3", command: "python3", args: ["/t/a"] },
+    ],
+    [
+      { extension: ".sh", content: "" },
+      { program: "bash", command: "bash", args: ["/t/a"] },
+    ],
+    [
+      { extension: ".py", content: "#!/usr/bin/env python3.12\n" },
+      {
+        program: "python3.12",
+        command: "/usr/bin/env",
+        args: ["python3.12", "/t/a"],
+      },
+    ],
+    [
+      { extension: null, content: "#!/bin/zsh -f\n" },
+      { program: "/bin/zsh", command: "/bin/zsh", args: ["-f", "/t/a"] },
+    ],
+  ] as const)("runs %j with its interpreter", (file, expected) => {
+    expect(languages.commandOf({ ...file, path: "/t/a" })).toEqual(expected);
+  });
 });

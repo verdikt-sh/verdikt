@@ -12,3 +12,7 @@ export class ToolInLinkedFolderException extends ExceptionBase {
 export class ToolNotDeletedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TOOL_NOT_DELETED;
 }
+
+export class ToolCallNotFoundException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.TOOL_CALL_NOT_FOUND;
+}

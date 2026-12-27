@@ -4,7 +4,7 @@ import {
   createFileSearch,
   type FuzzyMatch,
   fuzzyMatch,
-} from "~/features/reader/lib/fuzzy-match";
+} from "~/lib/fuzzy-match";
 
 const FILES = [
   "README.md",

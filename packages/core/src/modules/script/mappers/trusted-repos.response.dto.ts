@@ -10,11 +10,13 @@ export interface TrustedRepoResponseDto {
   name: string;
   scripts: TrustedRepoScriptResponseDto[];
   flowScripts: string[];
+  tools: string[];
   mcpServers: string[];
 }
 
 export interface TrustedReposResponseDto {
   repos: TrustedRepoResponseDto[];
+  personalTools: string[];
   personalMcpServers: string[];
   portRangeSize: number;
 }

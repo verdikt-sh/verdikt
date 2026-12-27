@@ -172,6 +172,7 @@ import { CoreOpenInModule } from "@repo/core/modules/open-in/open-in.module";
 import { CorePortModule } from "@repo/core/modules/port/port.module";
 import { CoreSessionModule } from "@repo/core/modules/session/session.module";
 import { CoreSkillModule } from "@repo/core/modules/skill/skill.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreTrustModule } from "@repo/core/modules/trust/trust.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
@@ -183,6 +184,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     CoreSessionModule,
     CoreOpenInModule,
     CoreTrustModule,
+    CoreToolModule,
     CoreFlowSecretModule,
     CoreMcpServerModule,
     CoreWorktreeModule,
