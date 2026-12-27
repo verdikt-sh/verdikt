@@ -9083,6 +9083,9 @@
                             }
                           ]
                         },
+                        "skillPersonal": {
+                          "type": "boolean"
+                        },
                         "agent": {
                           "type": "string",
                           "minLength": 1,
@@ -9151,6 +9154,7 @@
                         "flowPersonal",
                         "step",
                         "skill",
+                        "skillPersonal",
                         "agent",
                         "model",
                         "inputTokens",
@@ -9940,6 +9944,9 @@
                               }
                             ]
                           },
+                          "skillPersonal": {
+                            "type": "boolean"
+                          },
                           "agent": {
                             "type": "string",
                             "minLength": 1,
@@ -10013,6 +10020,7 @@
                           "flowPersonal",
                           "step",
                           "skill",
+                          "skillPersonal",
                           "agent",
                           "model",
                           "inputTokens",

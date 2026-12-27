@@ -16,6 +16,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn("flow_personal", "boolean", (column) => column.notNull())
     .addColumn("step", "text")
     .addColumn("skill", "text")
+    .addColumn("skill_personal", "boolean", (column) => column.notNull())
     .addColumn("agent", "text", (column) => column.notNull())
     .addColumn("model", "text", (column) => column.notNull())
     .addColumn("input_tokens", "bigint", (column) => column.notNull())

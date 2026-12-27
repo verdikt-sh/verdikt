@@ -227,7 +227,7 @@ docker compose exec postgres psql -U verdikt verdikt -c \
 
 ### Costs
 
-The apps send what the work of the agents cost on the tasks of the organization: for each quarter of an hour of a session, the task, the step and flow, the skill, the agent and model, the tokens, and the cost at public prices, which is an estimate and not a bill. They also send the title of each session, and what could not be counted. The server keeps this in the `cost_slot` and `cost_session` tables, with the member it comes from; it holds nothing of what the conversations say, and never the name of a personal flow.
+The apps send what the work of the agents cost on the tasks of the organization: for each quarter of an hour of a session, the task, the step and flow, the skill, the agent and model, the tokens, and the cost at public prices, which is an estimate and not a bill. They also send the title of each session, and what could not be counted. The server keeps this in the `cost_slot` and `cost_session` tables, with the member it comes from; it holds nothing of what the conversations say, and never the name of a personal flow or skill, only that it is personal.
 
 An owner or an admin can read the costs of everyone, titles of the sessions included; a member only their own. The server always keeps the costs: [what the server keeps](#what-the-server-keeps) does not limit them. A member can have it delete theirs for given tasks, through `POST /api/v1/costs/forget`; `cost_forgotten` then keeps the ids of the task and the member, so that the other devices delete them too. The deletion does not reach your backups.
 

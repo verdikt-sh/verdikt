@@ -34,6 +34,7 @@ function slotOf(
     flowPersonal: false,
     step: "write",
     skill: "write-report",
+    skillPersonal: false,
     agent: "claude",
     model: "claude-opus-5-6",
     inputTokens: 1,
@@ -219,6 +220,37 @@ describe("the costs members send, kept by the server of their organization", () 
     await expect(pull(marie)).resolves.toMatchObject({
       slots: [{ flow: null, step: null, flowPersonal: true }],
     });
+  });
+
+  it("never keeps the name of a personal skill, and tells it from no skill", async () => {
+    await send(
+      sam,
+      slotOf("personal", { skill: "my-own-skill", skillPersonal: true }),
+      slotOf("none", { skill: null }),
+    );
+
+    const { slots } = await pull(marie);
+    expect(
+      slots.map(({ skill, skillPersonal, flow, step }) => ({
+        skill,
+        skillPersonal,
+        flow,
+        step,
+      })),
+    ).toEqual([
+      {
+        skill: null,
+        skillPersonal: true,
+        flow: "client-report",
+        step: "write",
+      },
+      {
+        skill: null,
+        skillPersonal: false,
+        flow: "client-report",
+        step: "write",
+      },
+    ]);
   });
 
   it("gives a member their own costs whatever they ask, and says so", async () => {

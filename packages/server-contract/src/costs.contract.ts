@@ -32,6 +32,7 @@ const sharedCostSlotSchema = z.object({
   flowPersonal: z.boolean(),
   step: nameSchema.nullable(),
   skill: nameSchema.nullable(),
+  skillPersonal: z.boolean(),
   agent: idSchema,
   model: nameSchema,
   inputTokens: tokensSchema,

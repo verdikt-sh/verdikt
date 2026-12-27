@@ -14,6 +14,7 @@ export interface CostSlotTable {
   flow_personal: boolean;
   step: string | null;
   skill: string | null;
+  skill_personal: boolean;
   agent: string;
   model: string;
   input_tokens: string;
@@ -43,6 +44,7 @@ export const COST_SLOT_COLUMNS = {
   flow_personal: { kind: "boolean", nullable: false, optional: false },
   step: { kind: "text", nullable: true, optional: true },
   skill: { kind: "text", nullable: true, optional: true },
+  skill_personal: { kind: "boolean", nullable: false, optional: false },
   agent: { kind: "text", nullable: false, optional: false },
   model: { kind: "text", nullable: false, optional: false },
   input_tokens: { kind: "text", nullable: false, optional: false },
