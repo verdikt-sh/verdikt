@@ -1,5 +1,6 @@
 export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a kept copy that cannot be read was set aside",
+  "a remote of a repo could not be fetched",
   "kept documents of a task could not be put back",
   "an organisation waits for the keychain before it is left",
   "the flows of a start branch could not be read",
@@ -135,7 +136,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "gh did not search the issues",
   "gh did not start",
   "git could not be launched",
-  "git could not fetch origin",
+  "git could not fetch a remote",
   "git could not list the worktrees of a repository",
   "git failed while creating a worktree",
   "the folder of a failed worktree could not be removed",
@@ -242,7 +243,6 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the activity of tasks stopped following sessions",
   "the agent plugin could not be written",
   "the apps of the catalog could not be detected",
-  "the base ref of a repo could not be fetched",
   "the base ref of a repo could not be read",
   "the board could not follow the current organisation",
   "the branch of a new task could not be kept",
@@ -436,4 +436,5 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the sign-in of an agent account could not finish",
   "the sign-in of an agent account could not start",
   "the sign-in of an agent account left its folder",
+  "what a worktree starts from could not be refreshed",
 ]);

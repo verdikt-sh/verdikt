@@ -47,6 +47,7 @@ import type {
   GitCommitTreeInput,
   GitBranchPlace,
   GitBranchRef,
+  GitFetchInput,
   GitRefInput,
   GitChange,
   GitChangedFilesInput,
@@ -384,13 +385,12 @@ export class FakeGitAdapter implements GitPort {
     );
   }
 
-  public fetch({ root }: GitRepositoryInput): Promise<boolean> {
+  public fetch({ root, remote }: GitFetchInput): Promise<boolean> {
     const repository = this.repositories.get(root);
-    if (repository === undefined || originMainOf(repository) === null) {
+    if (repository === undefined || !fetchInto(repository, remote)) {
       return Promise.resolve(false);
     }
     this.fetches.set(root, this.fetchesOf(root) + 1);
-    fetchInto(repository);
     return Promise.resolve(true);
   }
 

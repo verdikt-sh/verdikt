@@ -21,6 +21,7 @@ import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services
 import { ListBranchesQueryHandler } from "@repo/core/modules/repo/queries/list-branches/list-branches.query-handler";
 import { ListReposQueryHandler } from "@repo/core/modules/repo/queries/list-repos/list-repos.query-handler";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
+import { RepoBaseService } from "@repo/core/modules/repo/services/repo-base/repo-base.service";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 
 export interface RepoModuleOptions {
@@ -46,6 +47,7 @@ export class CoreRepoModule {
           inject: [CoreConfigService],
         },
         RepoRemoteDomainService,
+        RepoBaseService,
         RepoService,
         AddRepoCommandHandler,
         ChooseStartBranchCommandHandler,
