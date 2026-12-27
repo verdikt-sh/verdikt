@@ -87,6 +87,7 @@ import {
 } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.config";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import { SessionOpeningService } from "@repo/core/modules/session/services/session-opening/session-opening.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
@@ -207,6 +208,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionAgentService,
     SessionEnvironmentService,
     SessionWriteService,
+    SessionOpeningService,
     SessionEventLogService,
     SessionStatusService,
     SessionConversationBringBackService,
