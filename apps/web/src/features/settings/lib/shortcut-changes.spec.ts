@@ -296,7 +296,9 @@ it("lists the terminal's copy and paste on Linux alone", () => {
 it("says what is missing or who keeps a refused chord, in the words of the platform", () => {
   const press = COMMAND_J;
 
-  expect(refusalWords("modifier", { platform: "darwin", press })).toBe("Add ⌘");
+  expect(refusalWords("modifier", { platform: "darwin", press })).toBe(
+    "Add ⌘ or ⌃",
+  );
   expect(refusalWords("modifier", { platform: "linux", press })).toBe(
     "Add Ctrl",
   );

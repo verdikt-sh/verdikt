@@ -161,9 +161,8 @@ test("the main header shows a folded panel back", async () => {
     await expectWidths(page, { sidebar: 0, main: WINDOW.width, right: 0 });
 
     const showSidebar = header.getByRole("button", { name: "Show sidebar" });
-    await expect
-      .poll(async () => (await showSidebar.boundingBox())?.x)
-      .toBe(LIGHTS);
+    const back = header.getByRole("button", { name: "Back", exact: true });
+    await expect.poll(async () => (await back.boundingBox())?.x).toBe(LIGHTS);
     await showSidebar.click();
     await header.getByRole("button", { name: "Show right panel" }).click();
     await expectWidths(page, { sidebar: 260, right: 300 });
