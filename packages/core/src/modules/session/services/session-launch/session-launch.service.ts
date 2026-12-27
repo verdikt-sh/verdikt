@@ -40,6 +40,23 @@ export class SessionLaunchService {
     private readonly environments: SessionEnvironmentService,
   ) {}
 
+  public async commandEnvOf(
+    session: SessionAggregate,
+  ): Promise<Record<string, string>> {
+    const [hooks, command] = await Promise.all([
+      this.hooks.open(session.id, {
+        taskId: session.taskId,
+        stepIndex: session.stepIndex,
+        playsStepPrompt: false,
+        model: session.model,
+        effort: session.effort,
+        claudeCodeVersion: null,
+      }),
+      this.plugins.commandEnv(),
+    ]);
+    return { ...command, ...hooks?.env };
+  }
+
   public async launchOf(
     session: SessionAggregate,
     { accepted, accountEnv, lock }: SessionLaunchInput,

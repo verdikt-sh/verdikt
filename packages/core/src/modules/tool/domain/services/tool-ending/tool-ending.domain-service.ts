@@ -28,6 +28,10 @@ export interface ToolExitEnd {
 
 export const TOOL_CALLED_OFF =
   "It did not run: its task was turned off, or its run stopped.";
+export const TOOL_ASKER_ENDED = {
+  session: "It did not run: the session that asked for it ended.",
+  step: "It did not run: the script that asked for it ended.",
+} as const;
 export const TOOL_CHANGED =
   "The tool changed just before it ran: read it again, then run it.";
 export const TOOL_STOPPED = "It was stopped.";

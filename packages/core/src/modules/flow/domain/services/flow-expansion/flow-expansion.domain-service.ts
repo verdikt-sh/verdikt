@@ -206,7 +206,7 @@ export class FlowExpansionDomainService {
       agent: this.agents.agentOf(step.agent),
       model: step.model,
       effort: step.effort,
-      instruction: this.instructionOf(step),
+      instruction: this.instructionOf(step, snapshot),
       conversation: this.conversationOf(step, sessionBefore),
       environment: {},
     };
@@ -273,6 +273,7 @@ export class FlowExpansionDomainService {
   public addition(): StepAddition {
     return {
       instruction: this.joinedInstruction([
+        `{only when the step names tools}\n${this.toolSteps.toolsLine("{tools}")}`,
         `{only when the step goes on by itself}\n${STEP_DONE_INSTRUCTION}`,
         `{only when the step returns values}\n${this.outputsLine("{outputs}")}`,
       ]),
@@ -441,19 +442,18 @@ export class FlowExpansionDomainService {
     return { kind: step.session, sessionId: sessionBefore };
   }
 
-  private instructionOf(step: SnapshotSkillStep): string | null {
+  private instructionOf(
+    step: SnapshotSkillStep,
+    { launch }: FlowSnapshot,
+  ): string | null {
+    const outputs = (step.outputs ?? []).map(
+      ({ key, type, required }) =>
+        `${key} (${type}${required ? ", required" : ""})`,
+    );
     const lines = [
+      this.toolSteps.namedLine(this.agents.reachedTools(step, launch)),
       step.transition === "goes-on" ? STEP_DONE_INSTRUCTION : null,
-      step.outputs === null || step.outputs.length === 0
-        ? null
-        : this.outputsLine(
-            step.outputs
-              .map(
-                ({ key, type, required }) =>
-                  `${key} (${type}${required ? ", required" : ""})`,
-              )
-              .join(" and "),
-          ),
+      outputs.length === 0 ? null : this.outputsLine(outputs.join(" and ")),
     ];
     const instruction = this.joinedInstruction(lines);
     return instruction === "" ? null : instruction;

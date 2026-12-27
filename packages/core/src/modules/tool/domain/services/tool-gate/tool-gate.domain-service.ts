@@ -77,7 +77,7 @@ export class ToolGateDomainService {
     if (caller.kind === "person") {
       return "none";
     }
-    if (caller.kind === "flow") {
+    if (caller.kind === "flow" && rules.stepConfirms !== null) {
       return rules.stepConfirms ? "always" : "none";
     }
     return rules.flowTrusts

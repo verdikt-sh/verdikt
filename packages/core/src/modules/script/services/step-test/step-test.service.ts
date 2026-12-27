@@ -361,6 +361,7 @@ export class StepTestService implements OnModuleDestroy {
     const channel = await this.sessions.commandChannel({
       declared: plan.declared,
       onAnswer: null,
+      onTool: null,
       onOutput: ({ key, value }) => {
         test.outputs.push({ key, value: this.secrets.maskText(value) });
         this.published(test);

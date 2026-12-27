@@ -12,6 +12,10 @@ import {
   NodeHttpHookReceiverAdapter,
   OUTPUT_BODY_LIMIT_BYTES,
 } from "@repo/core/modules/session/adapters/hook-receiver/node-http-hook-receiver.adapter";
+import {
+  TOOL_BODY_LIMIT_BYTES,
+  TOOLS_CLOSED_HERE,
+} from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,10 +40,14 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
   let reports: HookReport[];
   let frictions: FrictionArrival[];
 
-  async function listen(maxBodyBytes?: number): Promise<void> {
-    receiver = new NodeHttpHookReceiverAdapter(
-      maxBodyBytes === undefined ? {} : { maxBodyBytes },
-    );
+  async function listen(
+    maxBodyBytes?: number,
+    stillThereMs?: number,
+  ): Promise<void> {
+    receiver = new NodeHttpHookReceiverAdapter({
+      ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
+      ...(stillThereMs === undefined ? {} : { stillThereMs }),
+    });
     reports = [];
     frictions = [];
     url = new URL(
@@ -49,6 +57,11 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         },
         onDiagnostics: () => Promise.resolve("all is well"),
         onFlowCheck: () => Promise.resolve(null),
+        onTool: async (_token, { words }) => {
+          if (words[0] === "slow") await sleep(50);
+          if (words.includes("break")) throw new Error("broken");
+          return { code: 0, out: words.join(" "), err: "" };
+        },
         onOutput: ({ text }) =>
           Promise.resolve(
             text.startsWith("branch=")
@@ -82,6 +95,13 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     receiver.admit(TOKEN);
   }
 
+  function tool(
+    body: string,
+    headers: Record<string, string> = {},
+  ): Promise<Answer> {
+    return post({ path: "/tool", body, headers });
+  }
+
   function postAnswer(token: string, body: string): Promise<Answer> {
     return post({
       path: "/answer",
@@ -111,6 +131,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         (response) => {
           const chunks: Buffer[] = [];
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
+          response.on("error", reject);
           response.on("end", () => {
             resolve({
               status: response.statusCode ?? 0,
@@ -310,6 +331,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       onDiagnostics: () => Promise.resolve(null),
       onOutput: () => Promise.resolve(null),
       onFlowCheck: () => Promise.resolve(null),
+      onTool: () => Promise.resolve(null),
     });
     expect(again).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
   });
@@ -418,6 +440,58 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     );
   });
 
+  describe("a tool command", () => {
+    it("answers 200 with the reply as JSON, numbering no hook report", async () => {
+      await expect(tool('["list","videos"]')).resolves.toEqual({
+        status: 200,
+        body: '{"code":0,"out":"list videos","err":""}',
+      });
+      expect(reports).toEqual([]);
+    });
+
+    it("answers 400 to anything but a list of words, 413 past its size, and 500 when it breaks", async () => {
+      for (const body of ["{", '{"words":[]}', "[1]", '"list"']) {
+        expect((await tool(body)).status).toBe(400);
+      }
+      const long = JSON.stringify(["x".repeat(TOOL_BODY_LIMIT_BYTES)]);
+      expect((await tool(long)).status).toBe(413);
+      expect((await tool('["break"]')).status).toBe(500);
+    });
+
+    it("says it is still there while a tool takes long, so that no HTTP limit cuts it", async () => {
+      await receiver.close();
+      await listen(undefined, 5);
+
+      const { status, body } = await tool('["slow"]');
+      expect(status).toBe(200);
+      expect(body).toMatch(/^ {2,}\{/u);
+      expect(JSON.parse(body)).toEqual({ code: 0, out: "slow", err: "" });
+      await expect(tool('["slow","break"]')).rejects.toThrow(
+        /aborted|hang up|reset/u,
+      );
+    });
+
+    it("refuses a page, a form and a wrong token", async () => {
+      const refused = await Promise.all([
+        tool("[]", { origin: "https://example.test" }),
+        tool("[]", { "content-type": "text/plain" }),
+        tool("[]", { authorization: "Bearer another" }),
+      ]);
+      expect(refused.map(({ status }) => status)).toEqual([403, 415, 403]);
+    });
+
+    it("says to a script that takes no tool that it cannot run one", async () => {
+      receiver.admitChannel("a-notify-script", {
+        onOutput: () => ({ accepted: true, refusal: null }),
+        onAnswer: null,
+        onTool: null,
+      });
+      await expect(
+        tool("[]", { authorization: "Bearer a-notify-script" }),
+      ).resolves.toEqual({ status: 403, body: TOOLS_CLOSED_HERE });
+    });
+  });
+
   describe("an answer", () => {
     const RELAY = "a-token-of-a-notify-script";
     const QUIET = "a-token-of-a-script-step-with-no-ask";
@@ -439,10 +513,12 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
               : { accepted: true, refusal: null },
           );
         },
+        onTool: null,
       });
       receiver.admitChannel(QUIET, {
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
+        onTool: null,
       });
     });
 
@@ -493,6 +569,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
           return verdict;
         },
         onAnswer: null,
+        onTool: null,
       });
     });
 

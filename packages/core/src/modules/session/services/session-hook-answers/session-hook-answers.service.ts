@@ -5,6 +5,8 @@ import type {
   CheckFlow,
   FlowCheckVerdict,
   OutputVerdict,
+  ToolArrival,
+  ToolReply,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
   type StepOutput,
@@ -23,7 +25,13 @@ export interface StepOutputSink {
   record(sessionId: string, output: StepOutput): Promise<void>;
 }
 
+export type AnswerTool = (
+  sessionId: string,
+  arrival: ToolArrival,
+) => Promise<ToolReply>;
+
 export interface HookAnswersInput {
+  tool?: AnswerTool;
   flowCheck?: CheckFlow;
   diagnostics?: AnswerDiagnostics;
   outputs?: StepOutputSink;
@@ -38,6 +46,7 @@ export class SessionHookAnswersService {
   private answerDiagnostics: AnswerDiagnostics | null = null;
   private outputSink: StepOutputSink | null = null;
   private checkFlow: CheckFlow | null = null;
+  private answerTool: AnswerTool | null = null;
 
   public constructor(
     private readonly outputs: StepOutputDomainService,
@@ -50,7 +59,9 @@ export class SessionHookAnswersService {
     diagnostics,
     outputs,
     flowCheck,
+    tool,
   }: HookAnswersInput): void {
+    this.answerTool = tool ?? this.answerTool;
     this.checkFlow = flowCheck ?? this.checkFlow;
     this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
     this.outputSink = outputs ?? this.outputSink;
@@ -82,6 +93,24 @@ export class SessionHookAnswersService {
     return sessionId === null || this.checkFlow === null
       ? null
       : this.checkFlow(sessionId, name);
+  }
+
+  public async toolOf(
+    sessionId: string | null,
+    arrival: ToolArrival,
+  ): Promise<ToolReply | null> {
+    if (sessionId === null || this.answerTool === null) {
+      return null;
+    }
+    try {
+      return await this.answerTool(sessionId, arrival);
+    } catch (error) {
+      this.logger.error("the tool command of an agent could not be answered", {
+        sessionId,
+        err: error,
+      });
+      throw error;
+    }
   }
 
   public async outputOf({

@@ -39,10 +39,15 @@ it("copies a result as the JSON the script printed", () => {
   expect(
     JSON.parse(
       resultJson([
-        { name: "count", value: "3", isCut: false },
-        { name: "tags", value: '["a"]', isCut: false },
-        { name: "url", value: "https://northwind.example", isCut: false },
-        { name: "next", value: null, isCut: false },
+        { name: "count", value: "3", isText: false, isCut: false },
+        { name: "tags", value: '["a"]', isText: false, isCut: false },
+        {
+          name: "url",
+          value: "https://northwind.example",
+          isText: true,
+          isCut: false,
+        },
+        { name: "next", value: null, isText: false, isCut: false },
       ]),
     ),
   ).toEqual({

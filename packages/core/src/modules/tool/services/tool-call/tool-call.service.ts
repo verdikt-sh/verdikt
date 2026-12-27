@@ -19,6 +19,7 @@ import {
 } from "@repo/core/modules/tool/database/tool-call/tool-call.repository.port";
 import {
   notRun,
+  TOOL_ASKER_ENDED,
   TOOL_CALLED_OFF,
   TOOL_CHANGED,
   ToolEndingDomainService,
@@ -32,6 +33,7 @@ import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool
 import type {
   ToolCallEnd,
   ToolCaller,
+  ToolFlowCaller,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import {
   ToolCallNotFoundException,
@@ -60,9 +62,14 @@ export interface RunToolInput extends OpenToolInput {
 }
 
 export interface ToolCallsOwner {
-  kind: "task" | "run" | "session";
+  kind: "task" | "run" | "step" | "session";
   id: string;
 }
+
+export type ToolCallsStep = Pick<
+  ToolFlowCaller,
+  "runId" | "stepSeq" | "attempt"
+>;
 
 interface OpeningTurn {
   caller: ToolCaller;
@@ -72,8 +79,21 @@ interface OpeningTurn {
 const KEPT_CALLS = 100;
 const CHANGED = "changed";
 const BROKEN = "Verdikt could not run it: see the app's log for the reason.";
-const SESSION_ENDED = "It did not run: the session that asked for it ended.";
 const CLOSED = "It did not run: Verdikt was closed first.";
+
+const REFUSALS: Readonly<Record<ToolCallsOwner["kind"], string>> = {
+  task: TOOL_CALLED_OFF,
+  run: TOOL_CALLED_OFF,
+  ...TOOL_ASKER_ENDED,
+};
+
+export function ownerOfStep({
+  runId,
+  stepSeq,
+  attempt,
+}: ToolCallsStep): ToolCallsOwner {
+  return { kind: "step", id: [runId, stepSeq, attempt].join("/") };
+}
 
 function ownersOf(caller: ToolCaller): ToolCallsOwner[] {
   if (caller.kind === "person") {
@@ -81,9 +101,9 @@ function ownersOf(caller: ToolCaller): ToolCallsOwner[] {
   }
   return [
     { kind: "task", id: caller.taskId },
-    caller.kind === "agent"
-      ? { kind: "session", id: caller.sessionId }
-      : { kind: "run", id: caller.runId },
+    ...(caller.kind === "agent"
+      ? [{ kind: "session" as const, id: caller.sessionId }]
+      : [{ kind: "run" as const, id: caller.runId }, ownerOfStep(caller)]),
   ];
 }
 
@@ -228,7 +248,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
 
   public async stopAllOf(owner: ToolCallsOwner): Promise<boolean> {
     const isSession = owner.kind === "session";
-    const refusal = isSession ? SESSION_ENDED : TOOL_CALLED_OFF;
+    const refusal = REFUSALS[owner.kind];
     for (const opening of this.opening) {
       if (isOwnedBy(opening.caller, owner)) {
         opening.refusal ??= refusal;

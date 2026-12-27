@@ -211,8 +211,8 @@ it("runs a trusted tool with what is typed, and shows what it gave", async () =>
       changeOf({
         ...CALL,
         outputs: [
-          { name: "id", value: "cl_204", isCut: false },
-          { name: "count", value: "3", isCut: false },
+          { name: "id", value: "cl_204", isText: true, isCut: false },
+          { name: "count", value: "3", isText: false, isCut: false },
         ],
       }),
     ),

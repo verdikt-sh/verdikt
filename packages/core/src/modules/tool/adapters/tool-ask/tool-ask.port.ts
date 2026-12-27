@@ -21,6 +21,7 @@ export interface ToolAskInput {
   defaults: string[];
   question: ToolQuestion;
   held: HeldVersion | null;
+  stepConfirms: boolean;
   envFileUnreadable: boolean;
   signal: AbortSignal;
 }

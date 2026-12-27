@@ -240,6 +240,7 @@ export const toolCallSchema = z.strictObject({
 export const toolCallOutputSchema = z.strictObject({
   name: z.string(),
   value: z.string().nullable(),
+  isText: z.boolean(),
   isCut: z.boolean(),
 });
 
@@ -339,6 +340,7 @@ export const toolTrustAskSchema = z.strictObject({
 export const toolConfirmAskSchema = z.strictObject({
   kind: z.literal("confirm"),
   confirm: z.enum(["once", "always"]),
+  by: z.enum(["step", "tool"]),
   given: toolGivenSchema,
   defaults: z.array(z.string()),
 });

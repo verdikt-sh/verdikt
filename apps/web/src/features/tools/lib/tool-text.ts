@@ -2,6 +2,8 @@ import type { ToolInput, ToolSummary } from "@repo/sdk";
 
 type Commanded = Pick<ToolSummary, "name" | "inputs">;
 
+const PLAIN_WORD = /^[\w@%+=:,./-]+$/u;
+
 export function folderOf(name: string): string | null {
   const end = name.lastIndexOf("/");
   return end === -1 ? null : name.slice(0, end);
@@ -11,8 +13,24 @@ export function ownNameOf(name: string): string {
   return name.slice(name.lastIndexOf("/") + 1);
 }
 
+function shellWord(value: string): string {
+  return PLAIN_WORD.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+function optionOf({ name, type }: ToolInput): string {
+  return type === "switch" ? `--${name}` : `--${name} <${name}>`;
+}
+
 function requiredOf({ inputs }: Commanded): ToolInput[] {
   return inputs.filter(({ required }) => required);
+}
+
+export function commandOf(tool: Commanded): string {
+  return [
+    '"$VERDIKT_COMMAND" tool run',
+    shellWord(tool.name),
+    ...requiredOf(tool).map(optionOf),
+  ].join(" ");
 }
 
 export function flowStepOf(tool: Commanded): string {

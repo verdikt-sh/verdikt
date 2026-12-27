@@ -23,6 +23,7 @@ import { TOOL_CALL_REPOSITORY } from "@repo/core/modules/tool/database/tool-call
 import { TOOL_DB } from "@repo/core/modules/tool/database/tool.tables";
 import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
 import { ToolArgumentsDomainService } from "@repo/core/modules/tool/domain/services/tool-arguments/tool-arguments.domain-service";
+import { ToolCommandDomainService } from "@repo/core/modules/tool/domain/services/tool-command/tool-command.domain-service";
 import { ToolCommentDomainService } from "@repo/core/modules/tool/domain/services/tool-comment/tool-comment.domain-service";
 import { ToolEndingDomainService } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
 import { ToolGateDomainService } from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
@@ -32,6 +33,7 @@ import { ToolLanguageDomainService } from "@repo/core/modules/tool/domain/servic
 import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/tool-name/tool-name.domain-service";
 import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/services/tool-neighbour/tool-neighbour.domain-service";
 import { ToolResultDomainService } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
+import { ToolTellingDomainService } from "@repo/core/modules/tool/domain/services/tool-telling/tool-telling.domain-service";
 import { ToolValuesDomainService } from "@repo/core/modules/tool/domain/services/tool-values/tool-values.domain-service";
 import { GetToolQueryHandler } from "@repo/core/modules/tool/queries/get-tool/get-tool.query-handler";
 import { ListLastToolCallsQueryHandler } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.query-handler";
@@ -44,6 +46,7 @@ import { ToolCallTurnService } from "@repo/core/modules/tool/services/tool-call-
 import { ToolCallWatchService } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import { ToolCallService } from "@repo/core/modules/tool/services/tool-call/tool-call.service";
 import { ToolCatalogService } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import { ToolCommandService } from "@repo/core/modules/tool/services/tool-command/tool-command.service";
 import { ToolDetailService } from "@repo/core/modules/tool/services/tool-detail/tool-detail.service";
 import { ToolFolderReadService } from "@repo/core/modules/tool/services/tool-folder-read/tool-folder-read.service";
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
@@ -115,6 +118,9 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     ToolCallService,
     ToolCallTurnService,
     ToolCallListService,
+    ToolCommandDomainService,
+    ToolTellingDomainService,
+    ToolCommandService,
     ToolService,
     ListToolGroupsQueryHandler,
     GetToolQueryHandler,

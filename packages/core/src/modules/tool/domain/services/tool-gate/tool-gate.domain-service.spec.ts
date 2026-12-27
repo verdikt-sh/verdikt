@@ -193,6 +193,20 @@ describe("ToolGateDomainService", () => {
       },
     );
 
+    it.each(["once", "always"] as const)(
+      "of the tool, %s, is asked of a script of a step, as of an agent",
+      (confirm) => {
+        const script = { caller: STEP, confirm, rules: { stepConfirms: null } };
+        expect(verdictOf(script)).toEqual({
+          kind: "ask",
+          question: confirming(confirm),
+        });
+        expect(verdictOf({ ...script, isAllowedInTask: true }).kind).toBe(
+          confirm === "once" ? "run" : "ask",
+        );
+      },
+    );
+
     it.each([true, false])(
       "of the step itself is asked each time, its flow trusting its tools: %s",
       (flowTrusts) => {

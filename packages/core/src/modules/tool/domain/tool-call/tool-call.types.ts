@@ -43,7 +43,7 @@ export type ToolCaller = { kind: "person" } | ToolAsker;
 export interface ToolCallRules {
   flowTrusts: boolean;
   confirmAtStart: ToolConfirm;
-  stepConfirms: boolean;
+  stepConfirms: boolean | null;
 }
 
 export const USUAL_RULES: ToolCallRules = {
@@ -69,6 +69,7 @@ export interface ShownTool {
 export interface ToolCallOutput {
   name: string;
   value: string | null;
+  isText: boolean;
   isCut: boolean;
 }
 

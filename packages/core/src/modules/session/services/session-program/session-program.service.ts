@@ -206,6 +206,10 @@ export class SessionProgramService {
     });
   }
 
+  public isLeaving(sessionId: string): boolean {
+    return this.endedByTurn.has(sessionId);
+  }
+
   public isLive(sessionId: string): boolean {
     return this.processes.isOwnerLive({ kind: "session", id: sessionId });
   }

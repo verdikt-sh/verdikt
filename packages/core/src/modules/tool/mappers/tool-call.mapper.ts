@@ -38,6 +38,7 @@ const OUTPUTS_JSON = versionedJson<ToolCallOutput[]>(
     z.object({
       name: z.string(),
       value: z.string().nullable(),
+      isText: z.boolean(),
       isCut: z.boolean(),
     }),
   ),

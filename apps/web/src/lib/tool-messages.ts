@@ -6,6 +6,7 @@ export type ToolCode =
   | "TOOL.IN_LINKED_FOLDER"
   | "TOOL.NOT_DELETED"
   | "TOOL.NAME_COPIED"
+  | "TOOL.COMMAND_COPIED"
   | "TOOL.STEP_COPIED"
   | "TOOL.NOT_COPIED"
   | "TOOL.NOT_RUN"
@@ -32,6 +33,10 @@ export const TOOL_MESSAGES = {
     detail: "Its file is still there. Try again in a moment.",
   },
   "TOOL.NAME_COPIED": { text: "Name copied", detail: "{copied}" },
+  "TOOL.COMMAND_COPIED": {
+    text: "Command copied",
+    detail: "Give it to an agent, or paste it in a script of a flow.",
+  },
   "TOOL.STEP_COPIED": {
     text: "Step copied",
     detail: "Paste it under steps: in a flow.",

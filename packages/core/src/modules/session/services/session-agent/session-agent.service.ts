@@ -173,7 +173,10 @@ export class SessionAgentService {
           skillFile,
           lockedFolder,
         }),
-        env: this.environments.give(sessionId, { ...session.stepEnvironment }),
+        env: this.environments.give(sessionId, {
+          ...(await this.launches.commandEnvOf(session)),
+          ...session.stepEnvironment,
+        }),
       };
     } catch (error) {
       await this.codex.discard(sessionId);

@@ -30,9 +30,11 @@ import {
   type WatchToolCallInput,
 } from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
 import {
+  ownerOfStep,
   type RunToolInput,
   ToolCallService,
   type ToolCallsOwner,
+  type ToolCallsStep,
 } from "@repo/core/modules/tool/services/tool-call/tool-call.service";
 import {
   ToolCatalogService,
@@ -40,6 +42,11 @@ import {
   type ToolRef,
   type WatchToolsOptions,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import {
+  type ToolCommandAnswer,
+  type ToolCommandInput,
+  ToolCommandService,
+} from "@repo/core/modules/tool/services/tool-command/tool-command.service";
 import { ToolDetailService } from "@repo/core/modules/tool/services/tool-detail/tool-detail.service";
 import { ToolHoldService } from "@repo/core/modules/tool/services/tool-hold/tool-hold.service";
 import {
@@ -79,6 +86,10 @@ export interface ToolSecretUse {
 }
 
 export type { ToolCallDetailResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
+export {
+  TOOL_COMMAND_CODES,
+  type ToolCommandAnswer,
+} from "@repo/core/modules/tool/services/tool-command/tool-command.service";
 export type { OpenFlowQuestion } from "@repo/core/modules/tool/services/tool-question-desk/tool-question-desk.service";
 export { TOOL_CONFIRMS } from "@repo/core/modules/tool/domain/tool/tool.types";
 export { AUTHORS_WAIT_MS } from "@repo/core/modules/tool/services/tool-start/tool-start.service";
@@ -106,6 +117,7 @@ export class ToolService {
     private readonly holds: ToolHoldService,
     private readonly tasks: ToolTaskService,
     private readonly trusted: ToolTrustService,
+    private readonly commands: ToolCommandService,
   ) {}
 
   public projectAt(input: ToolsReadAt): Promise<OfferedTool[]> {
@@ -191,6 +203,10 @@ export class ToolService {
     return this.caller.run(input);
   }
 
+  public command(input: ToolCommandInput): Promise<ToolCommandAnswer> {
+    return this.commands.answer(input);
+  }
+
   public stepBegan(
     step: Pick<ToolFlowCaller, "runId" | "attempt"> & { seq: number },
   ): Promise<boolean> {
@@ -203,6 +219,10 @@ export class ToolService {
 
   public stopAllOf(owner: ToolCallsOwner): Promise<boolean> {
     return this.caller.stopAllOf(owner);
+  }
+
+  public stepEnded(step: ToolCallsStep): Promise<boolean> {
+    return this.caller.stopAllOf(ownerOfStep(step));
   }
 
   public tellTasksWith(teller: TaskTeller): void {

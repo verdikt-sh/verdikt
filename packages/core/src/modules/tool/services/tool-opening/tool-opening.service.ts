@@ -163,7 +163,7 @@ export class ToolOpeningService {
       return TOOL_CALLED_OFF;
     }
     const leftOut = await this.leftOut.namesOf(caller.taskId);
-    return leftOut.includes(name) ? `${name} was left out at launch.` : null;
+    return leftOut.includes(name) ? this.leftOut.refusalOf(name) : null;
   }
 
   public async endOf(
@@ -298,7 +298,7 @@ export class ToolOpeningService {
     question,
     envFileUnreadable,
   }: Asked): Promise<ToolAskAnswer> {
-    const { caller, repoId, name, worktree } = input;
+    const { caller, repoId, name, worktree, rules } = input;
     if (caller.kind === "person") {
       return Promise.resolve({ kind: "no" });
     }
@@ -314,6 +314,7 @@ export class ToolOpeningService {
       given: { values, arguments: args },
       defaults: defaults.map((left) => this.secrets.maskText(left)),
       question,
+      stepConfirms: rules.stepConfirms === true,
       held: this.holds.heldOf(caller.taskId, placed),
       envFileUnreadable,
       signal: live.stop.signal,

@@ -45,4 +45,8 @@ export class ToolLeftOutService {
       .execute();
     return rows.map(({ tool }) => tool);
   }
+
+  public refusalOf(name: string): string {
+    return `${name} was left out at launch.`;
+  }
 }

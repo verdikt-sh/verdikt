@@ -14,8 +14,8 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION.endsWith("\n")).toBe(false);
   });
 
-  it("holds the 56 lines of the text Settings shows, eleven of them formatting rules", () => {
-    expect(lines).toHaveLength(56);
+  it("holds the 59 lines of the text Settings shows, eleven of them formatting rules", () => {
+    expect(lines).toHaveLength(59);
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(11);
   });
 
@@ -54,6 +54,14 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION).toContain('"A comment on <path>:"');
     expect(AGENT_INSTRUCTION).toContain("Keep it under 5 MiB.");
     expect(AGENT_INSTRUCTION).toContain("list it with ls.");
+  });
+
+  it("says that the command of Verdikt exists and where its help is, and lists no tool", () => {
+    expect(AGENT_INSTRUCTION).toContain(
+      'The shell command "$VERDIKT_COMMAND" talks to Verdikt. Run\n"$VERDIKT_COMMAND" help to see what it can do for you.',
+    );
+    expect(AGENT_INSTRUCTION).not.toContain("tool list");
+    expect(AGENT_INSTRUCTION).not.toContain(".verdikt/tools");
   });
 
   it("asks the agent to report what slowed it down in one sentence, with the exact command", () => {

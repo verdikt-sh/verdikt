@@ -4,11 +4,25 @@ import {
 } from "@repo/core/modules/session/domain/session/session.types";
 
 export const AGENT_COMMAND_USAGE = [
-  'Usage: "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
+  'Usage: "$VERDIKT_COMMAND" help',
+  '       "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
   '       "$VERDIKT_COMMAND" diagnostics',
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
   '       "$VERDIKT_COMMAND" flow check <flow name>',
   '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
+  '       "$VERDIKT_COMMAND" tool list|show|run|wait|check',
+].join("\n");
+
+export const AGENT_COMMAND_HELP = [
+  'What "$VERDIKT_COMMAND" can do, from a session or a script of Verdikt:',
+  "",
+  "tool         Scripts of this project you can run: find, read, run.",
+  '             Start with: "$VERDIKT_COMMAND" tool list',
+  "friction     Report in one sentence what slowed you down.",
+  "diagnostics  The state of Verdikt, to report a problem of its own.",
+  "output       Record an output of the flow step you play, as key=value.",
+  "flow check   Whether a flow of this project can be launched.",
+  "flow answer  Answer the question a flow asked this script to relay.",
 ].join("\n");
 
 export const ANSWERED_MESSAGE = "Answer recorded.";
@@ -18,6 +32,17 @@ export const OUTSIDE_SESSION_MESSAGE =
 
 export const UNREACHABLE_MESSAGE = "Verdikt did not answer.";
 
+export const SANDBOXED_MESSAGE =
+  "The sandbox of this session keeps this command from reaching Verdikt. Only the user can change that, by giving the task full access. Go on without this command, and tell them.";
+
+const SANDBOX_CODES = ["EPERM", "EACCES", "ENETUNREACH"];
+
+const CODEX_OFFLINE_VARIABLE = "CODEX_SANDBOX_NETWORK_DISABLED";
+
+const FAILED_CODE = 1;
+
+const UNREACHED_CODE = 4;
+
 export const ENDED_SESSION_MESSAGE = "This Verdikt session has ended.";
 
 export const REPORTED_MESSAGE = "Friction reported.";
@@ -26,8 +51,20 @@ export const AGENT_COMMAND_SCRIPT = `"use strict";
 
 const USAGE = ${JSON.stringify(AGENT_COMMAND_USAGE)};
 
+let failedCode = ${String(FAILED_CODE)};
+
 function said(stream, message) {
   stream.write(message + "\\n");
+}
+
+function isSandboxed(error) {
+  const codes = [error.cause, ...(error.cause?.errors ?? [])].map(
+    (cause) => cause?.code,
+  );
+  return (
+    process.env[${JSON.stringify(CODEX_OFFLINE_VARIABLE)}] === "1" ||
+    codes.some((code) => ${JSON.stringify(SANDBOX_CODES)}.includes(code))
+  );
 }
 
 async function posted(path, body, type = "text/plain; charset=utf-8") {
@@ -47,8 +84,14 @@ async function posted(path, body, type = "text/plain; charset=utf-8") {
       },
       body,
     });
-  } catch {
-    said(process.stderr, ${JSON.stringify(UNREACHABLE_MESSAGE)});
+  } catch (error) {
+    failedCode = ${String(UNREACHED_CODE)};
+    said(
+      process.stderr,
+      isSandboxed(error)
+        ? ${JSON.stringify(SANDBOXED_MESSAGE)}
+        : ${JSON.stringify(UNREACHABLE_MESSAGE)},
+    );
     return null;
   }
   if (response.status === 403) {
@@ -183,8 +226,48 @@ async function flowCheck(name) {
   return 1;
 }
 
+async function tool(words) {
+  const response = await posted(
+    "/tool",
+    JSON.stringify(words),
+    "application/json",
+  );
+  if (response === null) {
+    return failedCode;
+  }
+  if (response.status !== 200) {
+    said(
+      process.stderr,
+      "Verdikt could not answer (HTTP " + response.status + ").",
+    );
+    return ${String(FAILED_CODE)};
+  }
+  let reply;
+  try {
+    reply = await response.json();
+  } catch {
+    said(process.stderr, ${JSON.stringify(UNREACHABLE_MESSAGE)});
+    return ${String(UNREACHED_CODE)};
+  }
+  const { code, out, err } = reply;
+  if (err !== "") {
+    said(process.stderr, err);
+  }
+  if (out !== "") {
+    said(process.stdout, out);
+  }
+  return code;
+}
+
 async function main(args) {
   const [command, ...words] = args;
+  if (["help", "--help", "-h"].includes(command)) {
+    said(process.stdout, ${JSON.stringify(AGENT_COMMAND_HELP)});
+    return 0;
+  }
+  if (command === "tool") {
+    return tool(words);
+  }
   if (command === "friction") {
     return friction(words);
   }

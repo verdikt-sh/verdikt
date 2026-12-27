@@ -1348,6 +1348,7 @@ describe("SessionService", () => {
       const channel = await sessions.commandChannel({
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1370,6 +1371,7 @@ describe("SessionService", () => {
       const channel = await sessions.commandChannel({
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1450,6 +1452,7 @@ describe("SessionService", () => {
       const channel = await sessions.commandChannel({
         declared: ["pr_url", "summary"],
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1569,6 +1572,7 @@ describe("SessionService", () => {
       const channel = await sessions.commandChannel({
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: (output) => {
           outputs.push(output);
         },
@@ -1590,6 +1594,7 @@ describe("SessionService", () => {
       const channel = await sessions.commandChannel({
         declared: null,
         onAnswer: null,
+        onTool: null,
         onOutput: () => undefined,
       });
 

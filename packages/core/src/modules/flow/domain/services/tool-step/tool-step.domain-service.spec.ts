@@ -257,6 +257,24 @@ describe("ToolStepDomainService", () => {
     ]);
   });
 
+  it.each([
+    { names: [], line: null },
+    { names: ["stats"], line: "For this step, use the tools stats." },
+    {
+      names: ["clients", "stats"],
+      line: "For this step, use the tools clients/ and stats.",
+    },
+    {
+      names: ["clients/find", "clients", "stats"],
+      line: "For this step, use the tools clients/find, clients/ and stats.",
+    },
+  ])(
+    "tells a step the tools it names, a folder by its slash: $line",
+    ({ names, line }) => {
+      expect(service.namedLine(service.namedBy(names, TOOLS))).toBe(line);
+    },
+  );
+
   describe("the values of a step that starts", () => {
     const snapshot: FlowSnapshot = {
       name: "ship",

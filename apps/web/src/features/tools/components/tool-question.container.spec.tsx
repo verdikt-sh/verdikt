@@ -56,6 +56,7 @@ vi.mock("~/lib/host", async () => {
 const CONFIRM = {
   kind: "confirm",
   confirm: "always",
+  by: "tool",
   given: { values: { name: ["Vega"] }, arguments: [] },
   defaults: [],
 } satisfies ToolQuestion["ask"];

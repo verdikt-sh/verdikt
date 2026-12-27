@@ -113,13 +113,11 @@ describe.each([
 });
 
 it("says whether the tool or the step asks, and how often", () => {
-  expect(whyConfirmAsked("agent", "once")).toBe(
-    "This tool asks once per task.",
-  );
-  expect(whyConfirmAsked("agent", "always")).toBe(
+  expect(whyConfirmAsked("tool", "once")).toBe("This tool asks once per task.");
+  expect(whyConfirmAsked("tool", "always")).toBe(
     "This tool asks before each run.",
   );
-  expect(whyConfirmAsked("flow", "always")).toBe(
+  expect(whyConfirmAsked("step", "always")).toBe(
     "This step asks before each run.",
   );
 });

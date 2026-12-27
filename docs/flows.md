@@ -463,7 +463,42 @@ steps:
     tools: [clients, stats] # every tool of clients/, and the tool stats
 ```
 
-A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed. Verdikt does not tell the agent about them yet: say in the skill or in `args:` which scripts to use.
+The agent of the step is told these names. They are advice: it can still use the other tools of the project. A Codex step is told them only with full access, `permissions: full-access`, since its sandbox lets it run no tool otherwise: check it when a flow gives `tools:` to a Codex step.
+
+A name that is neither a tool nor a folder of tools keeps the flow listed with its problem, and the question at Start covers the tools named here that are new or changed.
+
+### Tools from an agent or a script
+
+An agent in its session, and a `run:` script, find and run the tools of the worktree with one command:
+
+```bash
+"$VERDIKT_COMMAND" tool list                 # the folders, with their tools
+"$VERDIKT_COMMAND" tool list clients         # what each tool of a folder does
+"$VERDIKT_COMMAND" tool show clients/find    # its inputs, its outputs and an example
+"$VERDIKT_COMMAND" tool run clients/find --name nova
+"$VERDIKT_COMMAND" tool check clients/find   # whether it is written well; runs nothing
+```
+
+`run` prints the result on stdout, as JSON when the tool gives several outputs, and its log on stderr. In the JSON, a text stays a text even when it reads as a number, and a whole number of more than 15 digits is written as a text, so that none is lost. **Copy the command** on the page of a tool gives this line.
+
+Verdikt asks the user what it asks for any call of an agent: to trust a tool that is new or changed, its `confirm:`, a missing secret. A script follows the same rules. The command cannot answer these questions.
+
+The exit code of a `tool` command says how it went; the other commands of `"$VERDIKT_COMMAND"` only end with 0, 1 or 2:
+
+| Code | Meaning                                                  |
+| ---- | -------------------------------------------------------- |
+| 0    | done                                                     |
+| 1    | refused, or the tool failed; stderr says why             |
+| 2    | the command is written wrong                             |
+| 3    | the user has not answered yet                            |
+| 4    | Verdikt cannot be reached                                |
+| 5    | the tool still runs, or the task is still being prepared |
+
+In an agent's session, the command ends after 90 seconds with 3 or 5 and gives the line to type next, `"$VERDIKT_COMMAND" tool wait <call>`. The tool goes on meanwhile, and a yes given later still runs it.
+
+In a `run:` script, the command waits for the end of the tool, the answer of the user included, until the `timeout:` of the step stops the script: 10 minutes when unset. When the script ends or its step is stopped, its calls end too: a question still open closes, and a tool that still runs is stopped, even one started in the background. A Retry asks and runs again.
+
+A Codex step runs this command only with full access. Otherwise the sandbox of Codex keeps every `"$VERDIKT_COMMAND"` from reaching Verdikt: the command fails at once and says so, with code 4 for `tool`. A `notify:` script and the test of a step cannot run tools.
 
 ## One step for each item
 

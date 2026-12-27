@@ -212,7 +212,7 @@ function Confirm({
       <div className={BODY}>
         <Given given={ask.given} defaults={ask.defaults} />
         <p className="text-note-muted">
-          {whyConfirmAsked(question.caller.kind, ask.confirm)}
+          {whyConfirmAsked(ask.by, ask.confirm)}
         </p>
       </div>
     </ScriptQuestionDialog>
