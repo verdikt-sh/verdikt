@@ -6,6 +6,7 @@ import { CommandBus, EventBus, QueryBus } from "@nestjs/cqrs";
 import { createORPCClient, ORPCError, safe } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import type { ContractRouterClient } from "@orpc/contract";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowScriptStepStartedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-script-step-started.event";
@@ -79,6 +80,7 @@ async function start(): Promise<void> {
     flows: app.get(FlowService),
     tools: app.get(ToolService),
     problemReports: app.get(ProblemReportService),
+    agentAccounts: app.get(AgentAccountService),
   });
   const link = new RPCLink({ port: channel.port1 });
   channel.port1.start();

@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { CqrsModule, EventBus } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
+import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { CoreProcessModule } from "@repo/core/modules/process/process.module";
 import { CoreRepoModule } from "@repo/core/modules/repo/repo.module";
@@ -410,6 +411,30 @@ describe("SyncStatusService", () => {
       "the sync status could not be read",
     );
     await expect(shown()).resolves.toEqual(before);
+  });
+
+  it("streams the status of the organisation shown once another one is", async () => {
+    const { next } = await shown();
+    port.facts = { ...SYNCED, connected: false };
+    const changed = watchFrom(next).next();
+
+    module
+      .get(EventBus)
+      .publish(new PreferenceChangedEvent("currentOrganisation"));
+
+    await expect(changed).resolves.toMatchObject({
+      value: { status: { state: "solo" } },
+    });
+  });
+
+  it("reads nothing when a preference other than the organisation shown changes", async () => {
+    await shown();
+    const { reads } = port;
+
+    module.get(EventBus).publish(new PreferenceChangedEvent("theme"));
+    await statuses.refresh();
+
+    expect(port.reads).toBe(reads + 1);
   });
 
   it("reads again after a status it could not read", async () => {

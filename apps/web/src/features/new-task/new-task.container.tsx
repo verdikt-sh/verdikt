@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useCreateTask } from "~/api/task.mutations";
+import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle } from "~/components/app-shell/page";
 import { FlowChoice } from "~/features/new-task/components/flow-choice";
@@ -27,6 +28,7 @@ import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
   NO_FLOW,
@@ -52,8 +54,14 @@ const ignored = (): void => undefined;
 
 export function NewTaskContainer() {
   const agentLaunchBlock = useAgentLaunchBlock();
+  const { current } = useShownSpace();
   return agentLaunchBlock === null ? (
-    <NewTaskScreen />
+    <>
+      <HeaderPortal slot="actions">
+        <AccountLabel space={current} />
+      </HeaderPortal>
+      <NewTaskScreen />
+    </>
   ) : (
     <>
       <HeaderPortal slot="title">
@@ -73,6 +81,7 @@ function useLaunch(): Launch {
     dialog,
     launch: ({ start, onSent, onRefused, back }) => {
       arrive({
+        space: start.orgId,
         at: { taskId: start.id, sessionId: start.session.id },
         flowWaitsOn: "task-page",
         asks: {

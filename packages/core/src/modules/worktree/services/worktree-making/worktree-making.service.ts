@@ -183,11 +183,12 @@ export class WorktreeMakingService {
     this.waits.wake(taskId);
   }
 
-  private made(
+  private async made(
     input: CreateWorktreeInput,
     { again }: { again: boolean },
   ): Promise<WorktreeView> {
     const folder = join(this.disk.worktreesFolder(), input.repoName);
+    await this.refreshed(input);
     return this.line
       .run(folder, async () => {
         if (again) {
@@ -208,6 +209,16 @@ export class WorktreeMakingService {
         this.published(input, view);
         return view;
       });
+  }
+
+  private async refreshed({ refresh }: CreateWorktreeInput): Promise<void> {
+    try {
+      await refresh?.();
+    } catch (error) {
+      this.logger.warn("what a worktree starts from could not be refreshed", {
+        err: error,
+      });
+    }
   }
 
   private published(input: CreateWorktreeInput, view: WorktreeView): void {

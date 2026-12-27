@@ -160,6 +160,10 @@ export interface GitRefPrefixInput extends GitRepositoryInput {
   prefix: string;
 }
 
+export interface GitFetchInput extends GitRepositoryInput {
+  remote: string;
+}
+
 export interface GitRefInput extends GitRepositoryInput {
   ref: string;
 }
@@ -258,7 +262,7 @@ export interface GitPort {
   recasedFiles(input: GitChangedFilesInput): Promise<Set<string> | null>;
   changedFiles(input: GitChangedFilesInput): Promise<Set<string> | null>;
   treeFile(input: GitTreeFileInput): Promise<GitTreeBlob | null>;
-  fetch(input: GitRepositoryInput): Promise<boolean>;
+  fetch(input: GitFetchInput): Promise<boolean>;
   snapshot(input: GitSnapshotInput): Promise<string | null>;
   setRef(input: GitSetRefInput): Promise<boolean>;
   deleteRefs(input: GitRefPrefixInput): Promise<boolean>;

@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { useAgentAccounts } from "~/api/agent-account.queries";
 import { useServer } from "~/api/server.queries";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { SettingsNav } from "~/features/settings/components/settings-nav";
@@ -9,6 +10,7 @@ import type { Setting } from "~/features/settings/lib/setting";
 import { useClose } from "~/hooks/use-close";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
+import { hasSeveralAccounts } from "~/lib/agent-accounts";
 import { lastAppScreen } from "~/lib/app-screen";
 import {
   rememberSettingsSection,
@@ -24,6 +26,7 @@ export function SettingsContainer() {
   const organization =
     connection?.organisation.name ??
     (inOrganisation ? "Organizations" : "Connect…");
+  const severalAccounts = hasSeveralAccounts(useAgentAccounts().overview);
   const [found, setFound] = useState<Setting | null>(null);
   const section = useLocation({
     select: (location) => settingsSectionAt(location.pathname),
@@ -45,6 +48,7 @@ export function SettingsContainer() {
         back={back}
         organization={organization}
         inOrganisation={inOrganisation}
+        severalAccounts={severalAccounts}
         onFind={setFound}
       />
       <main

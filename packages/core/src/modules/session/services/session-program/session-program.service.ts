@@ -1,5 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import {
+  type AccountOfStart,
+  AgentAccountService,
+  type SessionPlace,
+} from "@repo/core/modules/agent-account/agent-account.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -35,6 +40,12 @@ import {
   SessionWriteService,
 } from "@repo/core/modules/session/services/session-write/session-write.service";
 
+interface PreparedStartInput {
+  folders: LockedFolders;
+  account: AccountOfStart | null;
+  queued?: QueuedSession | null;
+}
+
 const QUIT_COPY_TIMEOUT_MS = 400;
 
 @Injectable()
@@ -45,6 +56,7 @@ export class SessionProgramService {
 
   public constructor(
     private readonly processes: ProcessService,
+    private readonly accounts: AgentAccountService,
     private readonly sessionStart: SessionStartDomainService,
     private readonly clock: ClockService,
     private readonly writer: SessionWriteService,
@@ -72,8 +84,14 @@ export class SessionProgramService {
     }: SessionStartInput,
     spawn: (start: SessionStart) => Promise<T>,
   ): Promise<T> {
-    const starts = async (queued: QueuedSession): Promise<T> => {
-      const start = await this.startedOrOff(queued, folders);
+    const starts = async (
+      queued: QueuedSession,
+      account: AccountOfStart | null,
+    ): Promise<{ started: T } | "account-changed"> => {
+      const start = await this.startedOrOff(queued, { folders, account });
+      if (!(await this.settles({ sessionId, taskId: start.taskId }, account))) {
+        return "account-changed";
+      }
       const started = await spawn(start).catch(async (error: unknown) => {
         this.hooks.close(sessionId);
         this.environments.forget(sessionId);
@@ -82,33 +100,37 @@ export class SessionProgramService {
       });
       this.endedByTurn.delete(sessionId);
       await this.status.keepStarted(queued);
-      return started;
+      return { started };
     };
     return this.queue.start(sessionId, {
       signal: signal ?? null,
       runId,
-      start: () => this.writer.run(sessionId, starts),
+      start: async () => {
+        try {
+          for (;;) {
+            const account = await this.accountOf(sessionId, signal ?? null);
+            const run = await this.writer.run(sessionId, (queued) =>
+              starts(queued, account),
+            );
+            if (run !== "account-changed") {
+              return run.started;
+            }
+          }
+        } catch (error) {
+          if (!this.isLive(sessionId)) {
+            this.accounts.ended(sessionId);
+          }
+          throw error;
+        }
+      },
     });
   }
 
-  public async startOf(
+  public startOf(
     sessionId: string,
     folders: LockedFolders = NO_LOCKED_FOLDER,
   ): Promise<SessionStart> {
-    const session = await this.writer.found(sessionId);
-    const lock = await folders.lockOf(session.taskId);
-    this.sessionStart.refuseIfRefused(session.taskId, lock);
-    if (!session.isOn()) {
-      throw new SessionOffException("the session is off", {
-        metadata: { sessionId },
-      });
-    }
-    await this.conversations.requireStartable(session);
-    return {
-      taskId: session.taskId,
-      laneId: session.laneId,
-      ...(await this.agents.startOf(session, lock)),
-    };
+    return this.preparedStart(sessionId, { folders, account: null });
   }
 
   public async ended(
@@ -132,6 +154,7 @@ export class SessionProgramService {
       this.environments.forget(sessionId);
       this.reports.forget(sessionId);
       this.conversations.stopped(sessionId);
+      this.accounts.ended(sessionId);
       const turnedOff = this.endedByTurn.delete(sessionId);
       const status = await this.status.exited(queued, {
         exit,
@@ -167,6 +190,15 @@ export class SessionProgramService {
     return this.left(id, (session, at) => session.turn("off", at));
   }
 
+  public async stop(id: string): Promise<{ stillOn: boolean }> {
+    const found = { stillOn: false };
+    await this.left(id, (session) => {
+      found.stillOn = session.isOn();
+      return false;
+    });
+    return found;
+  }
+
   public async archive(id: string): Promise<void> {
     await this.left(id, (session, at) => {
       const archived = session.archive(at);
@@ -193,6 +225,7 @@ export class SessionProgramService {
       return leave(found, at);
     });
     this.queue.look();
+    this.accounts.giveUp(id);
     if (before.awaited && !this.quits) {
       await this.agents.ended(session, null);
     }
@@ -200,12 +233,82 @@ export class SessionProgramService {
     return { taskId: session.taskId, gone: !reaped.includes("unconfirmed") };
   }
 
+  private async preparedStart(
+    sessionId: string,
+    { folders, account, queued = null }: PreparedStartInput,
+  ): Promise<SessionStart> {
+    const session = await this.writer.found(sessionId);
+    const lock = await folders.lockOf(session.taskId);
+    this.sessionStart.refuseIfRefused(session.taskId, lock);
+    if (!session.isOn()) {
+      throw new SessionOffException("the session is off", {
+        metadata: { sessionId },
+      });
+    }
+    await this.conversations.requireStartable(session);
+    if (queued !== null && account === null && session.agent === "claude") {
+      throw new SessionOffException(
+        "the session was turned on again after its account was asked",
+        { metadata: { sessionId } },
+      );
+    }
+    if (account !== null && queued !== null) {
+      await this.conversations.followAccount(queued, account.conversations);
+    }
+    return {
+      taskId: session.taskId,
+      laneId: session.laneId,
+      ...(await this.agents.startOf(session, {
+        lock,
+        accountEnv: account?.env ?? {},
+      })),
+    };
+  }
+
+  private async accountOf(
+    sessionId: string,
+    signal: AbortSignal | null,
+  ): Promise<AccountOfStart | null> {
+    const session = await this.writer.found(sessionId);
+    if (
+      session.agent !== "claude" ||
+      !session.isOn() ||
+      this.isLive(sessionId)
+    ) {
+      return null;
+    }
+    const { taskId } = session;
+    const account = await this.accounts.take({ sessionId, taskId }, { signal });
+    if (account === null) {
+      throw new SessionOffException(
+        "the session was turned off while its account was awaited",
+        { metadata: { sessionId } },
+      );
+    }
+    return account;
+  }
+
+  private async settles(
+    session: SessionPlace,
+    account: AccountOfStart | null,
+  ): Promise<boolean> {
+    if (
+      account === null ||
+      (await this.accounts.settles(session, account.accountId))
+    ) {
+      return true;
+    }
+    this.hooks.close(session.sessionId);
+    this.environments.forget(session.sessionId);
+    return false;
+  }
+
   private async startedOrOff(
     queued: QueuedSession,
-    folders: LockedFolders,
+    input: Pick<PreparedStartInput, "account" | "folders">,
   ): Promise<SessionStart> {
     try {
-      return await this.startOf(queued.sessionId, folders);
+      return await this.preparedStart(queued.sessionId, { ...input, queued });
     } catch (error) {
       if (error instanceof SessionConversationNotFoundException) {
         await this.writer.write(queued, (found, at) => found.turn("off", at));
