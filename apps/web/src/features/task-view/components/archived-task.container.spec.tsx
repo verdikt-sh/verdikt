@@ -1,7 +1,9 @@
 import type {
+  LabelledTasks,
   RunsOfTasks,
   StepScriptRuns,
   StepsOfRunRead,
+  TaskCostRead,
   TaskRuns,
   ToolCalls,
 } from "@repo/sdk";
@@ -37,6 +39,8 @@ const host = vi.hoisted(() => ({
   scriptRuns: vi.fn<(input: unknown) => Promise<StepScriptRuns>>(),
   runsOfTasks: vi.fn<(input: unknown) => Promise<RunsOfTasks>>(),
   restore: vi.fn<(input: unknown) => Promise<never>>(),
+  cost: vi.fn<() => Promise<TaskCostRead>>(),
+  labels: vi.fn<(input: unknown) => Promise<LabelledTasks>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
@@ -44,6 +48,8 @@ vi.mock("~/lib/host", async () => {
   const { CONNECTED_TO_NORTHWIND } = await import("~/__tests__/server-state");
   return fakeHost({
     automation: { runsOfTasks: (input) => host.runsOfTasks(input) },
+    cost: { ofTask: () => host.cost() },
+    label: { tasks: (input) => host.labels(input) },
     archive: {
       task: (input) => host.task(input),
       serverConversations: (input) => host.serverConversations(input),
@@ -236,6 +242,8 @@ beforeEach(() => {
   host.toolCalls.mockReset().mockResolvedValue({ calls: [] });
   host.scriptRuns.mockReset().mockResolvedValue({ runs: [] });
   host.runsOfTasks.mockReset().mockResolvedValue({ runs: [] });
+  host.cost.mockReset().mockResolvedValue(null);
+  host.labels.mockReset().mockResolvedValue({ tasks: [] });
   host.restore.mockReset().mockReturnValue(new Promise(() => undefined));
 });
 
@@ -291,6 +299,40 @@ it("offers Restore and nothing else to do", async () => {
   await waitFor(() => {
     expect(host.restore).toHaveBeenCalledWith({ taskId: ARCHIVED_TASK_ID });
   });
+});
+
+it("shows the labels of the task, which cannot be changed here, and what it and its sessions cost", async () => {
+  const amount = { usd: 4.2, notKnown: [] };
+  host.task.mockResolvedValue({ ...ARCHIVED_TASK, orgId: NORTHWIND_ID });
+  host.cost.mockResolvedValue({
+    total: { usd: 6, notKnown: [] },
+    runs: [],
+    steps: [],
+    sessions: [{ sessionId: WRITE_SESSION_ID, amount }],
+  });
+  host.labels.mockResolvedValue({
+    tasks: [
+      {
+        taskId: ARCHIVED_TASK_ID,
+        editable: true,
+        nameable: true,
+        found: [],
+        labels: [{ key: "client", value: "acme", origin: "hand", by: null }],
+      },
+    ],
+  });
+  openTask();
+
+  const labels = await screen.findByRole("group", { name: "Labels" });
+  expect(labels).toHaveTextContent("Label clientacme");
+  expect(within(labels).queryByRole("button")).not.toBeInTheDocument();
+  expect(host.labels).toHaveBeenCalledWith({ orgId: NORTHWIND_ID });
+  expect(
+    await screen.findByRole("link", { name: /^Cost.*\$6\.00/u }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: /Write the label/u }),
+  ).toHaveTextContent("Cost $4.20");
 });
 
 it("links only the sessions whose conversation is kept", async () => {

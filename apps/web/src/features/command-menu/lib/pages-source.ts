@@ -3,6 +3,7 @@ import {
   Archive,
   FileTerminal,
   CalendarClock,
+  ChartColumn,
   type LucideIcon,
   Settings,
   Workflow,
@@ -30,6 +31,7 @@ type PageRow = {
     | "/archived"
     | "/automations"
     | "/flows"
+    | "/insights"
     | "/flows/tools"
     | "/settings"
     | `/settings/${SettingsSection}`;
@@ -72,6 +74,21 @@ const AUTOMATIONS_PAGE: PageRow = {
   shortcut: null,
 };
 
+const INSIGHTS_PAGE: PageRow = {
+  id: "page:insights",
+  title: "Insights",
+  context: null,
+  icon: ChartColumn,
+  to: "/insights",
+  shortcut: null,
+};
+
+const COSTS_PAGE: PageRow = {
+  ...INSIGHTS_PAGE,
+  id: "page:insights/costs",
+  title: "Costs",
+};
+
 const SETTINGS_PAGE: PageRow = {
   id: "page:settings",
   title: "Settings",
@@ -87,7 +104,10 @@ const RESTING_PAGES: readonly PageRow[] = [
   FLOWS_PAGE,
   TOOLS_PAGE,
   AUTOMATIONS_PAGE,
+  INSIGHTS_PAGE,
 ];
+
+const PAGES: readonly PageRow[] = [...RESTING_PAGES, COSTS_PAGE];
 
 const SETTINGS_ROWS: readonly PageRow[] = SETTINGS_SECTIONS.map((section) => ({
   id: `page:settings/${section}`,
@@ -123,7 +143,7 @@ function pagesUnder(
 }
 
 export const pagesSource = pagesUnder("Go to", {
-  rows: RESTING_PAGES,
+  rows: PAGES,
   resting: RESTING_PAGES,
 });
 

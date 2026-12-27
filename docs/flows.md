@@ -262,6 +262,40 @@ A task launched with a flow opens at once on its page, which says **Creating the
 
 The `task.md` of the task tells the launch: its title, the command, the branch it started from, the inputs you filled in and the steps, each with its type and the script or skill it runs. An empty input is left out, and a secret one shows `••••`. Verdikt keeps that text, so a worktree made again after a failure or a restore gets the same one. A task launched with **No flow** keeps your prompt in `task.md`.
 
+### The labels of the task
+
+`labels:`, at the top level of the flow, writes labels on its task, so its cost can be found by client, by project or by anything else:
+
+```yaml
+inputs:
+  client:
+    type: text
+    required: false
+labels:
+  client: ${{ inputs.client }}
+  project: reports
+  urgent:
+```
+
+Each line is a key and its value, and a key alone, as `urgent:` here, is a label without a value. A value is a text, one `${{ inputs.<name> }}` or one `${{ steps.<id>.outputs.<key> }}`, whole. A step can therefore find the client by itself:
+
+```yaml
+labels:
+  client: ${{ steps.identify.outputs.client }}
+steps:
+  - skill: identify
+    outputs:
+      client: { type: text, required: true }
+    then: goes-on
+  - skill: answer
+```
+
+The label of a step arrives as soon as the step returns the value, and the cost the task already has follows it. An input with no value writes no label. A flow, a step or an agent fills an empty key and never replaces a value: only a person does. A step played again may correct what its own run wrote. A label a person removed stays removed for the rest of that run, and running the flow again fills the empty keys anew. A step is refused an output that cannot be the value of its label, and told why. The labels of a flow called by a `flow:` step are not read: those of the flow that calls it count.
+
+A key starts with a letter and holds letters, digits, `-`, `_` and `.`, 40 characters at most; it is written in lower case. A value is one line of 80 characters at most. Put a number that must keep its zeros in quotes: YAML reads `1.10` as `1.1`. Text around a reference, an input or an output the flow lacks, or a secret one keeps the flow listed with its problem, at the line of the label.
+
+An agent, or a script of a step, writes a label on its own task with `verdikt label set client=acme` ([every command](commands.md)). `"$VERDIKT_COMMAND" label client=acme` does the same.
+
 ### References
 
 In a step's `args`, `${{ inputs.<name> }}` stands for an input's value, `${{ inputs.<name>.type }}` for the type it was read as, and `${{ steps.<id>.outputs.<key> }}` for an output of an earlier step (see [Step outputs](#step-outputs)). An output is not pasted into the prompt: the reference becomes `[steps.<id>.outputs.<key>]`, and the value follows the prompt in a labelled `<output step="<id>" key="<key>">` block, as data a script wrote, not instructions. A reference to an input the flow lacks, to a step that is not before this one, or to an output that step does not declare keeps the flow listed with its problem, such as `Step 2 reads ${{ inputs.isue }}, but the flow has no input "isue".` A `run:` path takes no reference: a script reads its inputs on stdin.

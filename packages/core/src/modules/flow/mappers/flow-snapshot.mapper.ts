@@ -39,6 +39,7 @@ export function flowSnapshotJson(
       return {
         ...snapshot,
         inputs: [],
+        labels: [],
         launch: null,
         skills: null,
         argumentSecret: false,

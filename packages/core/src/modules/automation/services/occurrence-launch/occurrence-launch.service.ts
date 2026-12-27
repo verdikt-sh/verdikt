@@ -274,6 +274,7 @@ export class OccurrenceLaunchService {
         startRef: ask.startRef,
         orgId: this.tasks.spaceOf(automation.orgId, attached),
         from: "base",
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         session: {

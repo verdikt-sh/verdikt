@@ -15,7 +15,7 @@ interface DocumentRow {
 
 export type PrunableUpsert = Exclude<
   SyncedUpsert,
-  { table: "task" | "task_activity" | "automation_copy" }
+  { table: "task" | "task_activity" | "automation_copy" | "label_name" }
 >;
 
 interface Pruned {

@@ -139,3 +139,5 @@ export const stepsOfRunReadSchema = stepsOfRunSchema.nullable();
 
 export type ChangedStep = z.infer<typeof changedStepSchema>;
 export type ChangedEdge = z.infer<typeof changedEdgeSchema>;
+
+export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;

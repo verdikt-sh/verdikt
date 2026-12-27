@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { join, relative } from "node:path";
 import { describe, it } from "node:test";
 
+import { COMMAND_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/command-log-messages.catalog.ts";
 import { FLOW_LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/flow-log-messages.catalog.ts";
 import { LOG_MESSAGES } from "../../packages/core/src/modules/problem-report/domain/diagnostics/log-messages.catalog.ts";
 import { loggedBy, loggedIn, sourcesUnder } from "./log-messages.mts";
 
 const ALL_MESSAGES: ReadonlySet<string> = new Set([
   ...LOG_MESSAGES,
+  ...COMMAND_LOG_MESSAGES,
   ...FLOW_LOG_MESSAGES,
 ]);
 

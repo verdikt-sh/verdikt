@@ -14,6 +14,7 @@ import type {
 import { commandInstallCommands } from "./command-install.commands.js";
 import { commandQuestionCommands } from "./command-question.commands.js";
 import { commentCommands } from "./comment.commands.js";
+import { costCommands } from "./cost.commands.js";
 import { documentCommands } from "./document.commands.js";
 import { electronBridgeCommands } from "./electron-bridge.commands.js";
 import { exportCommands } from "./export.commands.js";
@@ -22,6 +23,7 @@ import { flowCommands } from "./flow.commands.js";
 import { COMMAND_NOUNS, hostCommands } from "./host.commands.js";
 import type { HostContract } from "./index.js";
 import { insightsCommands } from "./insights.commands.js";
+import { labelCommands } from "./label.commands.js";
 import { mcpServerCommands } from "./mcp-server.commands.js";
 import { notificationCommands } from "./notification.commands.js";
 import { openInCommands } from "./open-in.commands.js";
@@ -78,6 +80,8 @@ export const procedureCommands = {
   agentAccount: agentAccountCommands,
   archive: archiveCommands,
   automation: automationCommands,
+  label: labelCommands,
+  cost: costCommands,
 } as const satisfies {
   readonly [Module in keyof HostContract]: CommandsOf<HostContract[Module]>;
 };

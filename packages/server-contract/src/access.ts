@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   "member:remove",
   "insights:read",
   "storage:manage",
+  "label:manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -8,6 +8,7 @@ import {
   FlowExpansionDomainService,
   type StepAddition,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-label/flow-label.domain-service";
 import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
@@ -36,6 +37,7 @@ export class FlowLaunchService {
     private readonly launchScripts: LaunchScriptService,
     private readonly launchTools: LaunchToolsService,
     private readonly toolTrusts: FlowToolTrustService,
+    private readonly flowLabels: FlowLabelDomainService,
   ) {}
 
   public addition(): StepAddition {
@@ -116,8 +118,10 @@ export class FlowLaunchService {
       repoId,
       taskId,
     });
+    const started = this.flowLabels.started(launch.flow);
     return {
       ...launch,
+      labels: started.labels,
       flow: {
         ...launch.flow,
         brought: [...brought, ...used.brought],
@@ -127,7 +131,7 @@ export class FlowLaunchService {
             ? null
             : { ...launch.flow.launch, serverCode: servers.code },
       },
-      refused: launch.refused ?? skills.refusal,
+      refused: launch.refused ?? started.refused ?? skills.refusal,
       skills: skills.frozen,
       source:
         keepsTaskChange &&

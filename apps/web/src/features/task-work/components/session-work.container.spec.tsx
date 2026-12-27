@@ -21,6 +21,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -348,11 +349,12 @@ it("marks in the header a session whose Claude Code has its hooks off, and says 
   });
 
   const banner = await screen.findByRole("banner");
-  const mark = await within(banner).findByText("No status");
+  await within(banner).findByText("No status");
   expect(within(banner).queryByText(NO_STATUS)).not.toBeInTheDocument();
   act(() => {
-    mark.focus();
+    within(banner).getByRole("link", { name: "Fix the login" }).focus();
   });
+  await userEvent.tab();
 
   expect(await screen.findByRole("tooltip")).toHaveTextContent(NO_STATUS);
 });

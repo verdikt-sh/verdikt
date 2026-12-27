@@ -60,6 +60,7 @@ import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/
 import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
 import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
+import { ConversationHoldDomainService } from "@repo/core/modules/session/domain/services/conversation-hold/conversation-hold.domain-service";
 import { ConversationScreenDomainService } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
@@ -72,11 +73,15 @@ import { StepOutputDomainService } from "@repo/core/modules/session/domain/servi
 import { WorkflowJournalDomainService } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.domain-service";
 import { GetAgentInstructionQueryHandler } from "@repo/core/modules/session/queries/get-agent-instruction/get-agent-instruction.query-handler";
 import { GetSessionScreenQueryHandler } from "@repo/core/modules/session/queries/get-session-screen/get-session-screen.query-handler";
+import { ConversationHistoryService } from "@repo/core/modules/session/services/conversation-history/conversation-history.service";
+import { ConversationHoldService } from "@repo/core/modules/session/services/conversation-hold/conversation-hold.service";
+import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
 import {
   CONVERSATION_QUEUE_TIMINGS,
   DEFAULT_CONVERSATION_QUEUE_TIMINGS,
 } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
 import { ConversationQueueService } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.service";
+import { EarlierConversationService } from "@repo/core/modules/session/services/earlier-conversation/earlier-conversation.service";
 import { SessionAgentService } from "@repo/core/modules/session/services/session-agent/session-agent.service";
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
@@ -218,6 +223,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     },
     ConversationFileDomainService,
     ConversationChainDomainService,
+    ConversationHoldDomainService,
     ConversationScreenDomainService,
     SessionPermissionDomainService,
     SessionStartDomainService,
@@ -234,6 +240,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionFrictionService,
     SessionGestureService,
     SessionLaunchService,
+    SessionOpeningService,
     SessionAgentService,
     SessionEnvironmentService,
     SessionWriteService,
@@ -242,6 +249,10 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusService,
     SessionConversationBringBackService,
     SessionConversationService,
+    ConversationHistoryService,
+    ConversationHoldService,
+    ConversationHomeService,
+    EarlierConversationService,
     ConversationQueueService,
     SessionTitleService,
     SessionPromptService,

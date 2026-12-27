@@ -51,6 +51,17 @@ export const SERVICES: readonly Reach[] = [
     ],
   },
   {
+    area: "costs",
+    paths: [
+      ...core("cost"),
+      ...feature("insights"),
+      ...server("costs"),
+      "apps/web/src/routes/_app/insights",
+    ],
+    words: ["cost"],
+    specs: ["costs", "insights", "server-live-costs", "task-cost"],
+  },
+  {
     area: "export",
     paths: core("export"),
     words: ["export"],

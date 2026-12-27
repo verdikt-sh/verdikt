@@ -1,5 +1,6 @@
 import type { FrictionRefusalReason } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import type { StepOutputRefusalReason } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
 
 export const HOOK_RECEIVER_PORT = Symbol("HOOK_RECEIVER_PORT");
 
@@ -64,6 +65,7 @@ export interface ChannelArrivals {
   onAnswer: OnAnswerArrival | null;
   onCommand: RunCommand | null;
   onTool: OnToolArrival | null;
+  onLabel: OnChannelLabel | null;
 }
 
 export interface OutputArrival {
@@ -95,6 +97,22 @@ export type OnFlowCheck = (
   arrival: FlowCheckArrival,
 ) => Promise<FlowCheckVerdict | null>;
 
+export type LabelVerdict = Omit<FlowCheckVerdict, "checked">;
+
+export type LabelTask = (
+  actor: CommandActor,
+  text: string,
+) => Promise<LabelVerdict>;
+
+export type OnChannelLabel = (text: string) => Promise<LabelVerdict | null>;
+
+export interface LabelArrival {
+  token: string;
+  text: string;
+}
+
+export type OnLabel = (arrival: LabelArrival) => Promise<LabelVerdict | null>;
+
 export type OnHookReport = (report: HookReport) => void;
 
 export type OnFriction = (arrival: FrictionArrival) => FrictionVerdict;
@@ -107,6 +125,7 @@ export interface HookHandlers {
   onDiagnostics: OnDiagnostics;
   onOutput: OnOutput;
   onFlowCheck: OnFlowCheck;
+  onLabel: OnLabel;
   commandOf: (token: string) => RunCommand | null;
   onTool: OnTool;
 }

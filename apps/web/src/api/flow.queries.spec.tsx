@@ -390,6 +390,7 @@ function flowsOf(...ids: string[]): FlowSummary[] {
     problem: null,
     local: null,
     deletedLocally: false,
+    labels: [],
   }));
 }
 

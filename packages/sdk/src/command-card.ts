@@ -1,6 +1,10 @@
 export type CommandEffect = "read" | "act" | "ask";
 
-export type AskReason = "cannot-undo" | "widens-rights" | "answers-for-person";
+export type AskReason =
+  | "cannot-undo"
+  | "widens-rights"
+  | "answers-for-person"
+  | "reaches-many-tasks";
 
 export type AskRule =
   | "leaves-sandbox"

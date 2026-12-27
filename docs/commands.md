@@ -653,6 +653,68 @@ verdikt step skip publish --run 7f3a
 verdikt step trust --session 7f3a
 ```
 
+## `label`, `cost`
+
+| Command                     | What it does                                                 | Effect              | Undo |
+| --------------------------- | ------------------------------------------------------------ | ------------------- | ---- |
+| `label show`                | Show the labels of a task, and what a flow found for them    | Reads               |      |
+| `label list`                | List the labels your tasks carry, and on how many tasks      | Reads               |      |
+| `label set <label...>`      | Say what a task is for, as key=value or a key alone          | Acts, may ask first |      |
+| `label remove <key...>`     | Take labels off a task, by their keys                        | Acts, may ask first |      |
+| `label keep <key>`          | Keep a label as it is, and forget what a flow found instead  | Acts                |      |
+| `label rename <label> <to>` | Rename a label or its value on every task that has it        | Asks first          |      |
+| `label hide <label>`        | Remove a label from every task that has it                   | Asks first          |      |
+| `cost report`               | Print what the agents cost over a period, grouped as you ask | Reads               |      |
+| `cost show`                 | Print what a task cost, in all and by session                | Reads               |      |
+
+Options:
+
+- `verdikt label show`
+  - `--task <task>`: The task, your own or the one of this folder when left out
+  - `--watch`: Keep printing as it changes
+- `verdikt label list`
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt label set <label...>`
+  - `--task <task>`: The task, your own or the one of this folder when left out
+- `verdikt label remove <key...>`
+  - `--task <task>`: The task, your own or the one of this folder when left out
+- `verdikt label keep <key>`
+  - `--task <task>`: The task, your own or the one of this folder when left out
+- `verdikt label rename <label> <to>`
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt label hide <label>`
+  - `--organization <name>`: The organization, the one shown when left out
+  - `--yes`: Do it without the y/N question, for a script. An agent is asked all the same
+- `verdikt cost report`
+  - `--period <period>`: 7d, 30d, 90d, 1y or all
+  - `--from <day>`: The first day instead, as 2026-12-01
+  - `--to <day>`: The last day, today by default
+  - `--by <group>`: task, session, work, flow, step, skill, model, agent, member, organization, repo, day, week, month or label:<key>
+  - `--largest <group>`: Name the largest part of each row, by this group
+  - `--only <group=value>`: Only this value of a group, none for what has none
+  - `--filters`: The groups and their values you can filter by instead
+  - `--organization <name>`: The organization, the one shown when left out
+- `verdikt cost show`
+  - `--task <task>`: The task, your own or the one of this folder when left out
+  - `--watch`: Keep printing as it changes
+
+Examples:
+
+```sh
+verdikt label show --task 7f3a
+verdikt label list
+verdikt label set client=acme project=site
+verdikt label set internal --task 7f3a
+verdikt label remove client --task 7f3a
+verdikt label keep client --task 7f3a
+verdikt label rename client=acme 'client=Acme Corp'
+verdikt label rename urgent priority
+verdikt label hide client=test
+verdikt cost report --period 30d --by label:client
+verdikt cost report --by flow --only label:client=acme --from 2026-12-01
+verdikt cost show --task 7f3a
+```
+
 ## `automation`
 
 | Command                                  | What it does                                                        | Effect              | Undo                             |
@@ -1287,31 +1349,33 @@ verdikt completion fish > ~/.config/fish/completions/verdikt.fish
 
 ## What has no command, and why
 
-| In the app                        | Why                                                                                                 |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `system.watchCommandWrites`       | Tells the window to read again after a command wrote                                                |
-| `terminal.open`                   | Opens a terminal the window draws; `session on` starts a session without one                        |
-| `terminal.resize`                 | Follows the size of the terminal the window draws                                                   |
-| `terminal.attach`                 | Gives the window the keystrokes and the drawing of a terminal; `session screen` prints it           |
-| `terminal.close`                  | Closes a terminal the window draws; `session off` stops a session                                   |
-| `task.watchRestore`               | Draws each step of a restore as it goes; `task restore --wait` waits for its end                    |
-| `session.view`                    | Says which session the window shows, which drives its unread marks                                  |
-| `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                   |
-| `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays      |
-| `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                    |
-| `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                             |
-| `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                         |
-| `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                            |
-| `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                       |
-| `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                            |
-| `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                            |
-| `agentAccount.watchOverview`      | Keeps the accounts the page shows up to date.                                                       |
-| `automation.watchShownTask`       | Says which task a window shows, so that its run is not archived under the eyes of its reader        |
-| `verdikt:app-link-request`        | Asks for the link that opened the app and waits for the window                                      |
-| `verdikt:host-port-request`       | Hands the window the port it speaks to the host through                                             |
-| `verdikt:host-extra-port-request` | Hands the window one more port to the host                                                          |
-| `verdikt:host-restart-request`    | Starts the host again when it is gone, and the host is who answers a command; `app open` does it    |
-| `verdikt:shortcut-recording`      | Lets the window hear the keys of a shortcut being recorded; `preference set shortcuts` changes them |
-| `verdikt:typing-ready`            | Says the window can take the keys typed while it opened                                             |
-| `platform`                        | Tells the page which system it runs on                                                              |
-| `pathOfFile`                      | Finds the path of a file dropped on the window                                                      |
+| In the app                        | Why                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `system.watchCommandWrites`       | Tells the window to read again after a command wrote                                                            |
+| `terminal.open`                   | Opens a terminal the window draws; `session on` starts a session without one                                    |
+| `terminal.resize`                 | Follows the size of the terminal the window draws                                                               |
+| `terminal.attach`                 | Gives the window the keystrokes and the drawing of a terminal; `session screen` prints it                       |
+| `terminal.close`                  | Closes a terminal the window draws; `session off` stops a session                                               |
+| `task.watchRestore`               | Draws each step of a restore as it goes; `task restore --wait` waits for its end                                |
+| `session.view`                    | Says which session the window shows, which drives its unread marks                                              |
+| `repo.taskStart`                  | Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch |
+| `sync.announcement`               | Counts what a first sync would send, which nothing asks for today                                               |
+| `script.stepTest`                 | Reads a test already played, for a screen opened again; `flow test` prints its own as it plays                  |
+| `comment.countOpen`               | Counts the open comments of each document for a badge; `comment list` reads them                                |
+| `checkpoint.putBackSeen`          | Closes the notice of the task page that says Verdikt put the files back                                         |
+| `taskPanel.list`                  | Says which tabs the panel of a task has open on this window                                                     |
+| `taskPanel.keep`                  | Remembers the tabs and the scroll of the panel of a task                                                        |
+| `tool.files`                      | Fills the list a file input is picked from; a shell completes the path itself                                   |
+| `tool.watchCalls`                 | Only tells the window to read its list again; `tool wait` follows a call                                        |
+| `tool.watchTaskCalls`             | Only tells the window to read its list again; `tool wait` follows a call                                        |
+| `agentAccount.watchOverview`      | Keeps the accounts the page shows up to date.                                                                   |
+| `automation.watchShownTask`       | Says which task a window shows, so that its run is not archived under the eyes of its reader                    |
+| `label.undoNames`                 | Puts back what the last rename of a window changed, with what that window kept of it                            |
+| `verdikt:app-link-request`        | Asks for the link that opened the app and waits for the window                                                  |
+| `verdikt:host-port-request`       | Hands the window the port it speaks to the host through                                                         |
+| `verdikt:host-extra-port-request` | Hands the window one more port to the host                                                                      |
+| `verdikt:host-restart-request`    | Starts the host again when it is gone, and the host is who answers a command; `app open` does it                |
+| `verdikt:shortcut-recording`      | Lets the window hear the keys of a shortcut being recorded; `preference set shortcuts` changes them             |
+| `verdikt:typing-ready`            | Says the window can take the keys typed while it opened                                                         |
+| `platform`                        | Tells the page which system it runs on                                                                          |
+| `pathOfFile`                      | Finds the path of a file dropped on the window                                                                  |

@@ -53,7 +53,7 @@ function PromptFieldTextarea({
     <InputGroupMirroredTextarea
       size="prompt"
       className={cn(
-        "max-h-[40vh] overflow-y-auto group-data-[size=fill]/prompt-field:max-h-none",
+        "max-h-[40vh] overflow-y-auto group-data-[size=fill]/prompt-field:max-h-none group-data-[size=fill]/prompt-field:min-h-0",
         className,
       )}
       {...props}

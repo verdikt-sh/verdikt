@@ -298,6 +298,7 @@ export class SubFlowService implements IEventHandler<SubFlowEvent> {
         argument: argument.given,
         argumentSecret: binding.argumentSecret,
         inputs: binding.values,
+        labels: [],
         steps: step.flow.steps,
         launch: run.snapshot.launch,
         skills: run.snapshot.skills,

@@ -32,6 +32,9 @@ export const TASK_ACTIVITY_FEATURE = "task-activity";
 export const CONVERSATION_DELETION_FEATURE = "conversation-deletion";
 export const CONVERSATION_READING_FEATURE = "conversation-reading";
 export const AUTOMATIONS_FEATURE = "automations";
+export const LABELS_FEATURE = "labels";
+export const COSTS_FEATURE = "costs";
+export const INSIGHTS_MINE_FEATURE = "insights-mine";
 
 export const FEATURES: readonly string[] = [
   "sync",
@@ -45,6 +48,9 @@ export const FEATURES: readonly string[] = [
   CONVERSATION_DELETION_FEATURE,
   CONVERSATION_READING_FEATURE,
   AUTOMATIONS_FEATURE,
+  LABELS_FEATURE,
+  COSTS_FEATURE,
+  INSIGHTS_MINE_FEATURE,
 ];
 
 export const CONVERSATIONS_FEATURE = "conversations";

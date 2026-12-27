@@ -928,6 +928,7 @@ function snapshotOf(steps: readonly Step[]): FlowSnapshot {
     name: "ship",
     argument: "the login page",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps: steps.map((step, index) => snapshotStep(step, index)),
     launch: null,

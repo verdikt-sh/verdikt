@@ -21,8 +21,15 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
@@ -60,14 +67,29 @@ const host = vi.hoisted(() => ({
   getScript: vi.fn<() => Promise<unknown>>(),
   prepare: vi.fn<(input: unknown) => Promise<unknown>>(),
   trust: vi.fn<(input: unknown) => Promise<unknown>>(),
+  createTask: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listLabels: vi.fn<() => Promise<unknown>>(),
+  taskStart: vi.fn<(input: unknown) => Promise<unknown>>(),
+  setLabels: vi.fn<(input: unknown) => Promise<null>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { fakeHost } = await import("~/__tests__/fake-host");
   const client = {
-    task: { list: () => host.listTasks(), create: () => host.listTasks() },
+    task: {
+      list: () => host.listTasks(),
+      create: (input: unknown) => host.createTask(input),
+    },
+    label: {
+      tasks: () => host.listLabels(),
+      set: (input: unknown) => host.setLabels(input),
+    },
     session: { create: (input: unknown) => host.createSession(input) },
-    repo: { list: () => host.listRepos(), add: () => host.addRepo() },
+    repo: {
+      list: () => host.listRepos(),
+      add: () => host.addRepo(),
+      taskStart: (input: unknown) => host.taskStart(input),
+    },
     team: {
       task: () => host.memberTask(),
       pickUp: (input: unknown) => host.pickUp(input),
@@ -95,6 +117,8 @@ vi.mock("~/lib/host", async () => {
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const OTHER_TASK_ID = "0190a4c0-0000-7000-8000-000000000002";
+const TASK_ORG = "0190a4c0-0000-7000-a000-000000000001";
+const OTHER_ORG = "0190a4c0-0000-7000-a000-000000000002";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 const PLATFORM = {
   id: "0190a4c0-0000-7000-8000-0000000000aa",
@@ -184,6 +208,7 @@ const CHECKED: FlowSummary = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -228,6 +253,9 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", NoResizeObserver);
   for (const call of Object.values(host)) call.mockReset();
   host.listTasks.mockReturnValue(new Promise(() => undefined));
+  host.createTask.mockReturnValue(new Promise(() => undefined));
+  host.listLabels.mockResolvedValue({ tasks: [] });
+  host.taskStart.mockResolvedValue({ startRef: null });
   host.listRepos.mockReturnValue(new Promise(() => undefined));
   host.memberTask.mockResolvedValue(null);
   host.pickUp.mockResolvedValue({});
@@ -265,6 +293,7 @@ type Opening = {
   runs?: TaskRun[];
   worktree?: Task["worktree"];
   pickedUp?: Task["pickedUp"];
+  orgId?: Task["orgId"];
 };
 
 async function openNewSession({
@@ -276,6 +305,7 @@ async function openNewSession({
   runs = [],
   worktree = WORKTREE,
   pickedUp = null,
+  orgId = null,
 }: Opening = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -286,6 +316,7 @@ async function openNewSession({
         ...task({ id: TASK_ID, state, title: "Fix the login" }),
         worktree,
         pickedUp,
+        orgId,
       },
       task({ id: OTHER_TASK_ID, state: "on", title: "Dark mode" }),
     ],
@@ -1289,4 +1320,234 @@ it("gives the prompt back when the session on the task of a member cannot start"
     "Review the plan",
   );
   expect(tasks()?.tasks.map(({ id }) => id)).toEqual([TASK_ID, OTHER_TASK_ID]);
+});
+
+describe("a flow that sets another label than the one of the task", () => {
+  const REPORT: FlowSummary = {
+    ...CHECKED,
+    id: "project:/code/widget:report",
+    token: "/report",
+    name: "report",
+    launchAsk: "inputs",
+    inputs: [
+      {
+        name: "client",
+        types: ["text"],
+        required: true,
+        default: null,
+        label: null,
+        description: null,
+        options: [],
+        many: false,
+        min: null,
+        max: null,
+        items: null,
+        secret: false,
+        suggests: false,
+        strict: false,
+        budget: null,
+      },
+    ],
+    labels: [{ key: "client", value: { kind: "input", name: "client" } }],
+  };
+
+  async function launchFor(
+    client: string,
+    { editable = true, ...opening }: Opening & { editable?: boolean } = {},
+  ) {
+    host.listLabels.mockResolvedValue({
+      tasks: [
+        {
+          taskId: TASK_ID,
+          editable,
+          nameable: true,
+          labels: [{ key: "client", value: "acme", origin: "hand", by: null }],
+          found: [],
+        },
+      ],
+    });
+    host.setLabels.mockResolvedValue(null);
+    host.createSession.mockReturnValue(new Promise(() => undefined));
+    const opened = await openNewSession({ flows: [REPORT], ...opening });
+    await waitFor(() => {
+      expect(host.listLabels).toHaveBeenCalled();
+    });
+    fireEvent.change(opened.prompt, { target: { value: `/report ${client}` } });
+    pressConfirm();
+    return opened;
+  }
+
+  it("waits for the flows before it starts one, then asks", async () => {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    host.listFlows.mockReturnValue(promise);
+    await launchFor("nova", { flows: null });
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /^Launch/u })).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+    });
+    expect(host.prepare).not.toHaveBeenCalled();
+    resolve({ flows: [REPORT] });
+
+    expect(
+      await screen.findByRole("dialog", {
+        name: "This flow sets another label",
+      }),
+    ).toBeInTheDocument();
+    expect(host.createSession).not.toHaveBeenCalled();
+  });
+
+  it("starts what waited for the flows once none of them asks for another label", async () => {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    host.listFlows.mockReturnValue(promise);
+    await launchFor("acme", { flows: null });
+    resolve({ flows: [REPORT] });
+
+    await waitFor(() => {
+      expect(host.createSession).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("starts nothing, and says so, when the flows cannot be read", async () => {
+    host.listFlows.mockRejectedValue(new Error("lost"));
+    const { prompt } = await launchFor("nova", { flows: null });
+
+    expect(
+      await screen.findByText("Your flows could not be loaded."),
+    ).toBeInTheDocument();
+    expect(prompt).toHaveValue("/report nova");
+    expect(host.prepare).not.toHaveBeenCalled();
+    expect(host.createSession).not.toHaveBeenCalled();
+  });
+
+  it("does not start by itself a prompt changed while the flows load", async () => {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    host.listFlows.mockReturnValue(promise);
+    const { prompt } = await launchFor("acme", { flows: null });
+    fireEvent.change(prompt, { target: { value: "/report acme, please" } });
+    resolve({ flows: [REPORT] });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /^Launch/u }),
+      ).not.toHaveAttribute("aria-busy");
+    });
+    expect(host.createSession).not.toHaveBeenCalled();
+  });
+
+  it("asks first, on Start a new task, which starts the flow in one of its own", async () => {
+    const { prompt } = await launchFor("nova");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "This flow sets another label",
+    });
+    expect(dialog).toHaveTextContent("This task hasLabel clientacme");
+    expect(dialog).toHaveTextContent("This flow setsLabel clientnova");
+    const first = within(dialog).getByRole("button", {
+      name: "Start a new task",
+    });
+    await vi.waitFor(() => {
+      expect(first).toHaveFocus();
+    });
+    fireEvent.click(first);
+
+    await vi.waitFor(() => {
+      expect(host.createTask).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          repoId: WIDGET.id,
+          prompt: "/report nova",
+          labels: [],
+        }),
+      );
+    });
+    expect(host.createSession).not.toHaveBeenCalled();
+    expect(host.setLabels).not.toHaveBeenCalled();
+    expect(prompt).toHaveValue("");
+  });
+
+  it("starts the new task from the branch and in the organisation of this one, not those chosen for the next", async () => {
+    const startRef = "refs/remotes/origin/next";
+    host.taskStart.mockResolvedValue({ startRef });
+    await launchFor("nova", {
+      orgId: TASK_ORG,
+      preferences: { ...PREFERENCES, currentOrganisation: OTHER_ORG },
+    });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start a new task" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(host.createTask).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ startRef, orgId: TASK_ORG }),
+      );
+    });
+    expect(host.taskStart).toHaveBeenCalledWith({
+      repoId: WIDGET.id,
+      taskId: TASK_ID,
+    });
+    expect(host.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ startRef, taskId: null }),
+    );
+  });
+
+  it("gives the prompt back when the branch of this task cannot be read", async () => {
+    host.taskStart.mockRejectedValue(new Error("lost"));
+    const { prompt } = await launchFor("nova");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start a new task" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(prompt).toHaveValue("/report nova");
+    });
+    expect(host.createTask).not.toHaveBeenCalled();
+  });
+
+  it("changes this task, then starts the flow in it", async () => {
+    await launchFor("nova");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change this task" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(host.createSession).toHaveBeenCalledOnce();
+    });
+    expect(host.setLabels).toHaveBeenCalledExactlyOnceWith({
+      taskId: TASK_ID,
+      set: [{ key: "client", value: "nova" }],
+      remove: [],
+    });
+    expect(host.createTask).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing on Cancel, and keeps the prompt", async () => {
+    const { prompt } = await launchFor("nova");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(prompt).toHaveValue("/report nova");
+    expect(host.prepare).not.toHaveBeenCalled();
+    expect(host.setLabels).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the client is the same", "ACME", true],
+    ["the labels are not mine to change", "nova", false],
+  ])("asks nothing when %s", async (_case, client, editable) => {
+    await launchFor(client, { editable });
+
+    await vi.waitFor(() => {
+      expect(host.createSession).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

@@ -39,7 +39,7 @@ export class FrictionsService {
     return { total, latest };
   }
 
-  public repoNames(): Promise<string[]> {
-    return this.frictions.repoNames(this.accounts.organizationId());
+  public repoNames(memberId: string | null): Promise<string[]> {
+    return this.frictions.repoNames(this.accounts.organizationId(), memberId);
   }
 }

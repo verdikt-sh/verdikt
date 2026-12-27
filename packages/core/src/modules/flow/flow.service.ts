@@ -9,6 +9,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+import type { LaunchLabels } from "@repo/core/modules/flow/domain/flow/flow-label.types";
 import type {
   FlowLaunch,
   NewFlowLevel,
@@ -36,6 +37,7 @@ import {
   LaunchNoteDomainService,
   type LaunchNoteInput,
 } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
+import type { ChildRunStart } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
@@ -104,6 +106,7 @@ import type {
   RunningStep,
   RunStanding,
   RunStepInput,
+  FlowCostStep,
   SessionPlayView,
   StepPlayPlace,
   StepsOfRunView,
@@ -249,6 +252,7 @@ export type {
   WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 export type {
+  FlowCostStep,
   FlowRunStepRead,
   FlowRunScriptStepView,
   FlowRunSkillStepView,
@@ -558,10 +562,36 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.run(sessionId);
   }
 
+  public async startLabelsOf(
+    { session, flowStep }: FlowStart,
+    { labels, ref }: FlowLaunch,
+  ): Promise<LaunchLabels | null> {
+    if (labels.length === 0) {
+      return null;
+    }
+    const runId =
+      flowStep?.kind === "step"
+        ? flowStep.runId
+        : await this.reads.runIdOf(session?.id ?? null);
+    return { name: ref.name, runId, labels };
+  }
+
   public playsOf(
     sessionIds: readonly string[],
   ): Promise<ReadonlyMap<string, SessionPlayView>> {
     return this.reads.playsOf(sessionIds);
+  }
+
+  public costStepsOf(
+    sessionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, FlowCostStep>> {
+    return this.reads.costStepsOf(sessionIds);
+  }
+
+  public childRunsOf(
+    taskId: string,
+  ): Promise<ReadonlyMap<string, ChildRunStart>> {
+    return this.reads.childRunsOf(taskId);
   }
 
   public flowNamesOf(

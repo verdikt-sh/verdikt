@@ -25,7 +25,12 @@ describe("the commands only a session has", () => {
           text: `${name} was read`,
         }),
       outputs: {
-        keysOf: () => Promise.resolve({ declared: ["url"], recorded: [] }),
+        keysOf: () =>
+          Promise.resolve({
+            labels: new Map(),
+            declared: ["url"],
+            recorded: [],
+          }),
         record: () => Promise.resolve(),
       },
     });

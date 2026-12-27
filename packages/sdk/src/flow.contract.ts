@@ -79,6 +79,7 @@ import {
   stepsOfRunReadSchema,
   type stepWithRunsSchema,
 } from "./flow-step.js";
+import { flowLabelSchema } from "./label.contract.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
 import { effortSchema } from "./preference.contract.js";
 import { startAskSchema } from "./repo.contract.js";
@@ -132,6 +133,7 @@ export const flowSummarySchema = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   launchAsk: launchAskSchema,
   inputs: z.array(flowInputSchema),
+  labels: z.array(flowLabelSchema),
   onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
@@ -488,4 +490,3 @@ export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
-export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;

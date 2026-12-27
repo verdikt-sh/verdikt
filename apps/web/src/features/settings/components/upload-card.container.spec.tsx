@@ -20,6 +20,7 @@ const CONNECTION = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 } as const;
 
 const UPLOADING: SyncStatus = {

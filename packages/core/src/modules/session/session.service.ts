@@ -3,9 +3,6 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { ClockService } from "@repo/core/modules/clock/clock.service";
-import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
-import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -16,7 +13,6 @@ import {
   NO_LOCKED_FOLDER,
   type SessionStart,
   type SessionStartInput,
-  type TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
@@ -35,6 +31,10 @@ import {
   type WorkflowEndInput,
   type WorkflowPhasesOf,
 } from "@repo/core/modules/session/domain/session/session.types";
+import {
+  type ConversationHistory,
+  ConversationHistoryService,
+} from "@repo/core/modules/session/services/conversation-history/conversation-history.service";
 import {
   SessionAgentService,
   type SessionSkillFiles,
@@ -119,12 +119,14 @@ export type {
   SessionTools,
   SessionView,
   StepStart,
-  TaskLock,
 };
 
 export {
+  type ChangedConversation,
+  type HeardConversation,
   SESSION_EFFORTS,
   SESSION_PERMISSION_MODES,
+  type SessionConversationPlace,
   type SessionEffort,
   type SessionPermissionMode,
   SKILL_CALLERS,
@@ -135,6 +137,7 @@ export type {
   NewSession,
   NewSessionInput,
   SessionStart,
+  TaskLock,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 export type { AwaitedAnswer } from "@repo/core/modules/session/services/session-status/session-status.service";
 export type { SessionGestures } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
@@ -154,26 +157,25 @@ export {
   AGENT_DEFAULT_MODEL,
   AGENT_NAMES,
   type AgentName,
+  CODEX_SESSION_MARK,
   TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
 @Injectable()
 export class SessionService implements OnApplicationBootstrap {
-  private readonly logger: LoggerPort;
-
   public constructor(
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
-    private readonly clock: ClockService,
+    private readonly opening: SessionOpeningService,
     private readonly writer: SessionWriteService,
     private readonly status: SessionStatusService,
     private readonly hookAnswers: SessionHookAnswersService,
     private readonly log: SessionEventLogService,
     private readonly conversations: SessionConversationService,
     private readonly broughtBack: SessionConversationBringBackService,
+    private readonly history: ConversationHistoryService,
     private readonly programs: SessionProgramService,
-    private readonly opening: SessionOpeningService,
     private readonly titles: SessionTitleService,
     private readonly prompts: SessionPromptService,
     private readonly reports: SessionStatusReportService,
@@ -187,19 +189,10 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly workflowRuns: SessionWorkflowRunService,
     private readonly rights: SessionRightsService,
     private readonly gestures: SessionGestureService,
-    logging: LoggingService,
-  ) {
-    this.logger = logging.child({ context: "session" });
-  }
+  ) {}
 
-  public async onApplicationBootstrap(): Promise<void> {
-    try {
-      await this.sessions.turnEveryOff(this.clock.now());
-    } catch (error) {
-      this.logger.error("the sessions left on could not be turned off", {
-        err: error,
-      });
-    }
+  public onApplicationBootstrap(): Promise<void> {
+    return this.opening.turnEveryOff();
   }
 
   public answerHooksWith(answers: HookAnswersInput): void {
@@ -275,6 +268,10 @@ export class SessionService implements OnApplicationBootstrap {
     this.broughtBack.bringBackFrom(downloads);
   }
 
+  public conversationHistory(): ConversationHistory {
+    return this.history;
+  }
+
   public firstPromptOf(taskId: string): Promise<string | null> {
     return this.prompts.firstPromptOf(taskId);
   }
@@ -289,6 +286,10 @@ export class SessionService implements OnApplicationBootstrap {
 
   public async titleOf(sessionId: string): Promise<string | null> {
     return (await this.sessions.getById(sessionId))?.title ?? null;
+  }
+
+  public titlesOf(sessionIds: readonly string[]): Promise<Map<string, string>> {
+    return this.views.titlesOf(sessionIds);
   }
 
   public async wordings(): Promise<SessionWording[]> {
@@ -342,12 +343,8 @@ export class SessionService implements OnApplicationBootstrap {
     this.usage.limit(sessionId, tokens);
   }
 
-  public async firstStartOf(sessionId: string): Promise<FirstStart> {
-    const session = await this.sessions.getById(sessionId);
-    if (session?.awaitsFirstStart() !== true || this.isLive(sessionId)) {
-      return "none";
-    }
-    return session.isOn() ? "awaited" : "turned-off";
+  public firstStartOf(sessionId: string): Promise<FirstStart> {
+    return this.opening.firstStartOf(sessionId);
   }
 
   public taskToStart(sessionId: string): Promise<string | null> {

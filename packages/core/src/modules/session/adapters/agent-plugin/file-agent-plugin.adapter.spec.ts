@@ -202,6 +202,11 @@ describe("FileAgentPluginAdapter", () => {
           }
           return reply;
         },
+        onLabel: ({ text }) =>
+          Promise.resolve({
+            passed: text === "client=acme",
+            text: `${text} was given`,
+          }),
         onFlowCheck: ({ name }) =>
           fails
             ? Promise.reject(new Error("no flow"))
@@ -327,6 +332,23 @@ describe("FileAgentPluginAdapter", () => {
         stdout: "",
         stderr: `${UNREACHABLE_MESSAGE}\n`,
       });
+    });
+
+    it("labels the task of its session, with the word set or without it", async () => {
+      for (const words of [["set", "client=acme"], ["client=acme"]]) {
+        await expect(
+          run(command, { args: ["label", ...words], env: session() }),
+        ).resolves.toMatchObject({
+          code: 0,
+          stdout: "client=acme was given\n",
+        });
+      }
+      await expect(
+        run(command, { args: ["label", "set"], env: session() }),
+      ).resolves.toMatchObject({ code: 1, stderr: "set was given\n" });
+      await expect(
+        run(command, { args: ["label"], env: session() }),
+      ).resolves.toMatchObject({ code: 2 });
     });
 
     it("prints the diagnostics of its session", async () => {
@@ -541,6 +563,7 @@ describe("FileAgentPluginAdapter", () => {
         };
         receiver.admitChannel(CHANNEL, {
           onCommand: null,
+          onLabel: null,
           onOutput: (text) => {
             if (text.startsWith("1st")) {
               return { accepted: false, refusal: REFUSAL, reason: "invalid" };

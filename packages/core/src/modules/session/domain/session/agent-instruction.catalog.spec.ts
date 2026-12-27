@@ -9,9 +9,9 @@ describe("COMMANDING_AGENT_INSTRUCTION", () => {
     (line) => !AGENT_INSTRUCTION.split("\n").includes(line),
   );
 
-  it("adds two things alone: every action can be done from here, and where to look it up", () => {
+  it("adds that every action can be done from here and where to look it up, and names the command its own way", () => {
     expect(added.join(" ")).toBe(
-      'Every action a person can do in Verdikt, on its tasks, sessions, documents, comments, flows or settings, you can do from here with the `verdikt` shell command: `verdikt help` shows what can be done, then `verdikt help <word>` shows how. verdikt friction "<what slowed you down>"',
+      'Every action a person can do in Verdikt, on its tasks, sessions, documents, comments, flows or settings, you can do from here with the `verdikt` shell command: `verdikt help` shows what can be done, then `verdikt help <word>` shows how. verdikt friction "<what slowed you down>" verdikt label set <key>=<value>',
     );
   });
 
@@ -39,8 +39,8 @@ describe("AGENT_INSTRUCTION", () => {
     expect(AGENT_INSTRUCTION.endsWith("\n")).toBe(false);
   });
 
-  it("holds the 59 lines of the text Settings shows, eleven of them formatting rules", () => {
-    expect(lines).toHaveLength(59);
+  it("holds the 64 lines of the text Settings shows, eleven of them formatting rules", () => {
+    expect(lines).toHaveLength(64);
     expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(11);
   });
 

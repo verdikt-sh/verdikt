@@ -6,6 +6,11 @@ import { sql } from "kysely";
 
 import { lockContentInUse } from "~/sync/database/content-lock.repository";
 import {
+  forgetTaskLabels,
+  saveLabelName,
+  saveTaskLabels,
+} from "~/sync/database/label-write.repository";
+import {
   type PrunableUpsert,
   staysPruned,
   upsertPruned,
@@ -51,9 +56,21 @@ export async function writeSynced(
       ? PLAIN
       : { status: "refused", code: SYNC_REFUSAL_CODES.PARENT_NOT_FOUND };
   }
+  if (write.kind === "label") {
+    return (await saveTaskLabels(trx, write.labels))
+      ? PLAIN
+      : { status: "refused", code: SYNC_REFUSAL_CODES.PARENT_NOT_FOUND };
+  }
   const { upsert } = write;
   if (upsert.table === "task") {
-    return writtenIf(await saveTask(trx, upsert));
+    const saved = await saveTask(trx, upsert);
+    if (saved && upsert.fields.deleted_at !== null) {
+      await forgetTaskLabels(trx, upsert.key.id);
+    }
+    return writtenIf(saved);
+  }
+  if (upsert.table === "label_name") {
+    return writtenIf(await saveLabelName(trx, upsert));
   }
   if (upsert.table === "task_activity") {
     return writtenIf(await saveTaskActivity(trx, upsert));

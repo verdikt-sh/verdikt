@@ -45,6 +45,7 @@ import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/servic
 import { FlowExpansionDomainService } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowInputDomainService } from "@repo/core/modules/flow/domain/services/flow-input/flow-input.domain-service";
 import { FlowJoinDomainService } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
+import { FlowLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-label/flow-label.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
@@ -227,6 +228,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepIdDomainService,
     StepChangeDomainService,
     FlowReferenceDomainService,
+    FlowLabelDomainService,
     FlowRouteDomainService,
     FlowInputDomainService,
     FlowResolutionDomainService,

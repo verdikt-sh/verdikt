@@ -1483,6 +1483,7 @@ describe("SessionService", () => {
             Promise.resolve(
               sessionId === SECOND
                 ? {
+                    labels: new Map(),
                     declared: ["pr_url"],
                     recorded: recorded.map(({ output }) => output.key),
                   }
@@ -1872,6 +1873,19 @@ describe("SessionService", () => {
         "taskId",
         TASK,
       );
+    });
+
+    it("keeps the end of each claude the app quits in the events", async () => {
+      deliver("UserPromptSubmit");
+      await settled("working");
+      await sessions.quitting();
+
+      expect(
+        bed.module
+          .get(SessionEventLogService)
+          .waitingOf([FIRST])
+          .map(({ event }) => event),
+      ).toEqual(["UserPromptSubmit", "ProcessExit"]);
     });
 
     it("keeps unread and failed when the host starts again, and puts working back to idle", async () => {

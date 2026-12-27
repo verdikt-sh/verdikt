@@ -1,5 +1,9 @@
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
 import { keepSchema } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-foreach.schema";
+import {
+  readLabels,
+  writtenLabelsSchema,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-labels.schema";
 import { versionProblem } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-route.schema";
 import {
   NO_SKILL_PROBLEM,
@@ -15,6 +19,7 @@ import {
   OUTPUT_KEYS,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-values.schema";
 import { FlowProblemVO } from "@repo/core/modules/flow/domain/flow-problem/flow-problem.vo";
+import type { WrittenFlowLabel } from "@repo/core/modules/flow/domain/flow/flow-label.types";
 import {
   EXCERPT_LINES_AROUND,
   YAML_NOT_VALID,
@@ -58,6 +63,7 @@ const flowSchema = z.strictObject({
     .default(1),
   description: z.string().nullable().default(null),
   title: z.string().trim().nullable().default(null),
+  labels: writtenLabelsSchema,
   inputs: inputsSchema,
   model: z.string().trim().min(1).nullable().default(null),
   effort: z.enum(SESSION_EFFORTS).nullable().default(null),
@@ -70,6 +76,11 @@ const flowSchema = z.strictObject({
     .default([]),
   steps: z.array(stepSchema).nullable().default(null),
 });
+
+const LABELS_KEY = "labels";
+
+const LABELS_IN_A_STEP =
+  "A step has no labels: they are of the task. Write labels: at the top level of the flow, with ${{ steps.<id>.outputs.<key> }} for a value this step finds.";
 
 export const FLOW_KEYS: readonly string[] = flowSchema.keyof().options;
 
@@ -154,9 +165,13 @@ interface Placing {
   source: Source;
 }
 
+interface DefinitionPlacing extends Placing {
+  labels: WrittenFlowLabel[];
+}
+
 function definitionOf(
   { task, "trust-tools": trusts, ...parsed }: z.infer<typeof flowSchema>,
-  { document, source }: Placing,
+  { document, source, labels }: DefinitionPlacing,
 ): FlowDefinition {
   const steps = (parsed.steps ?? []).map((step, index) =>
     placedStep(step, { index, document, source }),
@@ -168,6 +183,7 @@ function definitionOf(
     spotOrNull(source, nodeSpot(document, path));
   return {
     ...parsed,
+    labels,
     onCheckout: !task,
     trustTools: trusts ? { text: source.text } : null,
     steps,
@@ -313,8 +329,11 @@ function shapeProblem(
   if (issue?.code === "unrecognized_keys") {
     const [key = ""] = issue.keys;
     const known = knownKeysAt(path);
+    const isOfFlow = path[0] === "steps" && key === LABELS_KEY;
     return {
-      reason: FlowProblemVO.unknownKeyReason(key, closestWord(key, known)),
+      reason: isOfFlow
+        ? LABELS_IN_A_STEP
+        : FlowProblemVO.unknownKeyReason(key, closestWord(key, known)),
       cause: null,
       place: spotOrNull(source, keySpot(document, { path, key })),
       step: null,
@@ -384,7 +403,19 @@ export function flowFileOf(
       problem: shapeProblem(parsed.error, { document, source }),
     };
   }
-  const definition = definitionOf(parsed.data, { document, source });
+  const labels = readLabels(parsed.data.labels, {
+    inputs: parsed.data.inputs,
+    placeOf: (key) =>
+      spotOrNull(source, keySpot(document, { path: ["labels"], key })),
+  });
+  if (labels.kind === "refused") {
+    return { name, file, definition: null, problem: labels.problem };
+  }
+  const definition = definitionOf(parsed.data, {
+    document,
+    source,
+    labels: labels.labels,
+  });
   const problem =
     titleProblem(definition, () =>
       spotOrNull(source, nodeSpot(document, ["title"])),

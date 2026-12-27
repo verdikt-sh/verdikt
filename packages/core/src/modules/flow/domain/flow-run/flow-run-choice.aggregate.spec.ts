@@ -74,6 +74,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     name: "plan-ab",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

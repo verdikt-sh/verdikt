@@ -104,6 +104,7 @@ function launched(...steps: SnapshotStep[]): FlowRunAggregate {
     name: "ship",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

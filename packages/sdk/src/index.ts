@@ -6,11 +6,13 @@ import { claudeCodeContract } from "./claude-code.contract.js";
 import { commandInstallContract } from "./command-install.contract.js";
 import { commandQuestionContract } from "./command-question.contract.js";
 import { commentContract } from "./comment.contract.js";
+import { costContract } from "./cost.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
 import { flowSecretContract } from "./flow-secret.contract.js";
 import { flowContract } from "./flow.contract.js";
 import { insightsContract } from "./insights.contract.js";
+import { labelContract } from "./label.contract.js";
 import { mcpServerContract } from "./mcp-server.contract.js";
 import { notificationContract } from "./notification.contract.js";
 import { openInContract } from "./open-in.contract.js";
@@ -32,7 +34,7 @@ export type {
   CommandQuestionOwner,
   CommandQuestionShown,
 } from "./command-question.contract.js";
-export type { ActivityFlow, TaskActivity } from "./team.contract.js";
+export type * from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
 import { toolContract } from "./tool.contract.js";
 import { variantContract } from "./variant.contract.js";
@@ -58,6 +60,8 @@ export const hostContract = {
   comment: commentContract,
   export: exportContract,
   insights: insightsContract,
+  label: labelContract,
+  cost: costContract,
   team: teamContract,
   notification: notificationContract,
   taskPanel: taskPanelContract,
@@ -450,6 +454,8 @@ export type * from "./flow-local.js";
 export type * from "./flow-step.js";
 export type * from "./flow-run-step.js";
 export type * from "./insights.contract.js";
+export type * from "./label.contract.js";
+export type * from "./cost.contract.js";
 export type * from "./mcp-server.contract.js";
 export type * from "./script.contract.js";
 export type * from "./skill.contract.js";
@@ -476,23 +482,6 @@ export {
   teamContract,
   watchBoardInputSchema,
   watchMemberTaskInputSchema,
-  type Board,
-  type BoardChange,
-  type BoardMember,
-  type Card,
-  type MemberDocument,
-  type MemberDocumentPath,
-  type MemberDocumentPathInput,
-  type MemberTask,
-  type MemberTaskInput,
-  type MemberTaskView,
-  type PickUpInput,
-  type PickUpRepo,
-  type PickUpRepoInput,
-  type PutDownInput,
-  type ReadMemberDocumentInput,
-  type WatchBoardInput,
-  type WatchMemberTaskInput,
 } from "./team.contract.js";
 export type { TaskPanelDone, TaskPanelList } from "./task-panel.contract.js";
 export * from "./command-install.contract.js";

@@ -3,6 +3,7 @@ import type {
   StepsOfRun,
   StepWithRuns,
   SubFlowRun,
+  TaskCost,
   TaskRunStep,
 } from "@repo/sdk";
 import {
@@ -107,7 +108,15 @@ function runStep(stepRun: StepRun, sub: SubFlowRun | null): TaskRunStep {
   return { ...rest, sub };
 }
 
-function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
+function renderCosts({
+  runSteps = [],
+  steps = STEPS,
+  cost,
+}: {
+  runSteps?: readonly TaskRunStep[];
+  steps?: StepsOfRun;
+  cost: TaskCost | null;
+}) {
   const rootRoute = createRootRoute({
     component: () => (
       <StepRunList
@@ -118,6 +127,7 @@ function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
         lines={stepLines({ run: steps, scripts: [], runSteps })}
         current={0}
         now={NOW}
+        cost={cost}
       />
     ),
   });
@@ -126,6 +136,10 @@ function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
+}
+
+function renderList(runSteps: readonly TaskRunStep[], steps = STEPS) {
+  renderCosts({ runSteps, steps, cost: null });
 }
 
 it("lists the sub-steps of each item of a flow: step under the item's own row", async () => {
@@ -326,4 +340,122 @@ it("says under a failed sub-step why it could not go on", async () => {
   });
   expect(within(subSteps).getByText(ENDED)).toBeVisible();
   expect(screen.getAllByText(ENDED)).toHaveLength(1);
+});
+
+function amountAt(
+  place: { runId?: string; seq: number; attempt?: number },
+  usd: number,
+): TaskCost["steps"][number] {
+  return {
+    runId: "run-1",
+    attempt: 0,
+    ...place,
+    amount: { usd, notKnown: [] },
+  };
+}
+
+function startedBy(
+  parentAttempt: number,
+  { runId, amount }: TaskCost["steps"][number],
+): TaskCost["runs"][number] {
+  return {
+    runId,
+    parent: { runId: "run-1", seq: 0, attempt: parentAttempt },
+    amount,
+  };
+}
+
+function costOf(
+  steps: TaskCost["steps"],
+  runs: TaskCost["runs"] = [],
+): TaskCost {
+  return {
+    total: { usd: 0, notKnown: [] },
+    runs,
+    steps,
+    sessions: [],
+  };
+}
+
+function amountsShown(): (string | null)[] {
+  return screen.getAllByText(/^\$/).map(({ textContent }) => textContent);
+}
+
+function attempt(number: number): StepRun["attempts"][number] {
+  return {
+    attempt: number,
+    status: "failed",
+    failure: null,
+    exitCode: null,
+    signal: null,
+    sessionId: `session-${String(number)}`,
+    startedAt: "2026-12-18T10:59:00.000Z",
+    endedAt: "2026-12-18T10:59:30.000Z",
+  };
+}
+
+it("says what a step cost, and each of its three attempts", async () => {
+  renderCosts({
+    steps: {
+      ...STEPS,
+      steps: [
+        stepOf({
+          kind: "skill",
+          session: "new",
+          stepRuns: [
+            {
+              ...itemRun(0, "a"),
+              item: null,
+              attempts: [attempt(0), attempt(1), attempt(2)],
+            },
+          ],
+        }),
+      ],
+    },
+    cost: costOf([
+      amountAt({ seq: 0, attempt: 0 }, 1),
+      amountAt({ seq: 0, attempt: 1 }, 2),
+      amountAt({ seq: 0, attempt: 2 }, 4),
+    ]),
+  });
+
+  await screen.findByText("Attempt 3");
+  expect(amountsShown()).toEqual(["$7.00", "$1.00", "$2.00", "$4.00"]);
+});
+
+it("counts the flow a step started in that step, and in its own steps", async () => {
+  const [careful, terse] = STEPS.steps[0]?.stepRuns ?? [];
+  if (careful === undefined || terse === undefined) throw new Error("no items");
+  const check = amountAt({ runId: "child-careful", seq: 0 }, 3);
+  renderCosts({
+    runSteps: [
+      runStep(careful, childOf("child-careful", "careful")),
+      runStep(terse, null),
+    ],
+    cost: costOf([check, amountAt({ seq: 1 }, 5)], [startedBy(0, check)]),
+  });
+
+  await screen.findByText("check");
+  expect(amountsShown()).toEqual(["$8.00", "$3.00", "$3.00", "$5.00"]);
+});
+
+it("keeps what a flow that failed cost, once its step started another", async () => {
+  const played = {
+    ...itemRun(0, "a"),
+    item: null,
+    attempts: [attempt(0), attempt(1)],
+  };
+  const failed = amountAt({ runId: "child-failed", seq: 0 }, 24);
+  const again = amountAt({ runId: "child-again", seq: 0 }, 6);
+  renderCosts({
+    runSteps: [runStep(played, childOf("child-again", "careful"))],
+    steps: {
+      ...STEPS,
+      steps: STEPS.steps.map((step) => ({ ...step, stepRuns: [played] })),
+    },
+    cost: costOf([failed, again], [startedBy(0, failed), startedBy(1, again)]),
+  });
+
+  await screen.findByText("Attempt 2");
+  expect(amountsShown()).toEqual(["$30.00", "$24.00", "$6.00", "$6.00"]);
 });

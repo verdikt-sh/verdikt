@@ -178,6 +178,7 @@ const NORTHWIND: ServerConnection = {
   incompatibility: null,
   copiesConversations: null,
   deletesConversations: null,
+  membersReadInsights: null,
 };
 
 const NOW = new Date(2026, 11, 26, 9, 12);
@@ -247,6 +248,7 @@ const FLOW: FlowEntry = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 
 const GROUPS: FlowGroups = {

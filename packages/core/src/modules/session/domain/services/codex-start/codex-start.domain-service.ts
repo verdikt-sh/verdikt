@@ -3,7 +3,10 @@ import {
   AGENT_INSTRUCTION,
   COMMANDING_AGENT_INSTRUCTION,
 } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
+import {
+  AGENT_DEFAULT_MODEL,
+  CODEX_SESSION_MARK,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
 import { z } from "zod";
@@ -140,6 +143,7 @@ export class CodexStartDomainService {
       hasCommand ? COMMANDING_AGENT_INSTRUCTION : AGENT_INSTRUCTION,
       session.stepInstruction,
       hasCommand ? `${UNATTENDED_NOTE} ${COMMAND_NOTE}` : UNATTENDED_NOTE,
+      `${CODEX_SESSION_MARK}${session.id}`,
     ]
       .filter((part) => part !== null)
       .join("\n\n");

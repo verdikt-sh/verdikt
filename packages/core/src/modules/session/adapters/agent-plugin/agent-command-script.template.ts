@@ -8,6 +8,7 @@ export const AGENT_COMMAND_USAGE = [
   '       "$VERDIKT_COMMAND" friction "<one sentence on what slowed you down>"',
   '       "$VERDIKT_COMMAND" diagnostics',
   '       "$VERDIKT_COMMAND" output <key>=<value>...',
+  '       "$VERDIKT_COMMAND" label set <key>=<value>',
   '       "$VERDIKT_COMMAND" flow check <flow name>',
   '       "$VERDIKT_COMMAND" flow answer --ask <id> --choice <choice> [--by <who>] [--via <where>] [--note <text>]',
   '       "$VERDIKT_COMMAND" tool list|show|run|wait|check|guide',
@@ -22,6 +23,7 @@ export const AGENT_COMMAND_HELP = [
   "friction     Report in one sentence what slowed you down.",
   "diagnostics  The state of Verdikt, to report a problem of its own.",
   "output       Record an output of the flow step you play, as key=value.",
+  "label set    Say what this task is for, as key=value. It never replaces a value.",
   "flow check   Whether a flow of this project can be launched.",
   "flow answer  Answer the question a flow asked this script to relay.",
 ].join("\n");
@@ -208,8 +210,8 @@ async function flowAnswer(answer) {
   return 1;
 }
 
-async function flowCheck(name) {
-  const response = await posted("/flow-check", name);
+async function verdict(path, text, failure) {
+  const response = await posted(path, text);
   if (response === null) {
     return 1;
   }
@@ -220,9 +222,7 @@ async function flowCheck(name) {
   }
   said(
     process.stderr,
-    message === ""
-      ? "Verdikt could not check the flow (HTTP " + response.status + ")."
-      : message,
+    message === "" ? failure + " (HTTP " + response.status + ")." : message,
   );
   return 1;
 }
@@ -278,8 +278,14 @@ async function main(args) {
   if (command === "output" && words.length > 0) {
     return output(words);
   }
+  if (command === "label") {
+    const named = words[0] === "set" && words.length > 1 ? words.slice(1) : words;
+    if (named.length === 1) {
+      return verdict("/label", named[0], "Verdikt refused the label");
+    }
+  }
   if (command === "flow" && words[0] === "check" && words.length === 2) {
-    return flowCheck(words[1]);
+    return verdict("/flow-check", words[1], "Verdikt could not check the flow");
   }
   if (command === "flow" && words[0] === "answer") {
     const answer = answerOf(words.slice(1));

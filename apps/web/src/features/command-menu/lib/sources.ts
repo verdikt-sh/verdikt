@@ -91,6 +91,7 @@ export type MenuContext = {
   onScreen: Place | null;
   recent: readonly Place[];
   rowContext: RowContext;
+  labels: boolean;
   shownDocument: ShownDocument | null;
   spaces: SpaceChoices;
   flow: FlowEntries | null;

@@ -148,6 +148,10 @@ export class StartAccountService implements OnModuleDestroy {
     return true;
   }
 
+  public everyConversations(): Promise<AccountConversations[]> {
+    return this.provider.everyConversations();
+  }
+
   public giveUp(sessionId: string): void {
     const wait = this.waits.get(sessionId) ?? null;
     if (wait !== null) {

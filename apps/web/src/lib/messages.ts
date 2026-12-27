@@ -15,6 +15,7 @@ import {
   COMMAND_QUESTION_MESSAGES,
   type CommandQuestionCode,
 } from "~/lib/command-question-messages";
+import { COST_MESSAGES, type CostCode } from "~/lib/cost-messages";
 import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
@@ -24,6 +25,12 @@ import {
   FLOW_STEP_MESSAGES,
   type FlowStepCode,
 } from "~/lib/flow-step-messages";
+import { INSIGHTS_MESSAGES, type InsightsCode } from "~/lib/insights-messages";
+import {
+  LABEL_EXCEPTION_MESSAGES,
+  LABEL_MESSAGES,
+  type LabelCode,
+} from "~/lib/label-messages";
 import {
   OTHER_MEMBER_MESSAGES,
   type OtherMemberCode,
@@ -55,31 +62,6 @@ import {
 } from "~/lib/tool-messages";
 
 export type { Message };
-
-type InsightsCode =
-  | "INSIGHTS.PAUSED"
-  | "INSIGHTS.NOT_LOADED"
-  | "INSIGHTS.SERVER_TOO_OLD"
-  | "INSIGHTS.UNREACHABLE"
-  | "INSIGHTS.NOT_ALLOWED";
-
-const INSIGHTS_MESSAGES = {
-  "INSIGHTS.PAUSED": { text: "Insights are paused" },
-  "INSIGHTS.NOT_LOADED": {
-    text: "Insights could not be loaded.",
-    detail: "Something went wrong on the way. Your work is not affected.",
-    action: "Retry",
-  },
-  "INSIGHTS.SERVER_TOO_OLD": { text: "This server has no Insights yet" },
-  "INSIGHTS.UNREACHABLE": {
-    text: "Insights come from the server. They show up here when it is back.",
-  },
-  "INSIGHTS.NOT_ALLOWED": {
-    text: "Owners and admins only",
-    detail:
-      "Insights show what every member of the organization does. Ask an owner or an admin for what you need.",
-  },
-} as const;
 
 type StorageCode =
   | "STORAGE.RUNNING_OUT"
@@ -125,6 +107,7 @@ export type MessageCode =
   | AgentAccountCode
   | AutomationCode
   | OtherMemberCode
+  | LabelCode
   | PageCode
   | PickedUpCode
   | FlowCode
@@ -133,6 +116,7 @@ export type MessageCode =
   | FlowRunCode
   | RunPlaceCode
   | RunCodeCode
+  | CostCode
   | StepTestCode
   | StorageCode
   | InsightsCode
@@ -146,6 +130,7 @@ export type MessageValues = Readonly<Record<string, string>>;
 type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
+  ...LABEL_EXCEPTION_MESSAGES,
   ...SESSION_EXCEPTION_MESSAGES,
   ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
   ...COMMAND_INSTALL_MESSAGES,
@@ -446,6 +431,7 @@ export const MESSAGES = {
   ...FLOW_RUN_MESSAGES,
   ...RUN_PLACE_MESSAGES,
   ...RUN_CODE_MESSAGES,
+  ...COST_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
@@ -454,6 +440,7 @@ export const MESSAGES = {
   ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
+  ...LABEL_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

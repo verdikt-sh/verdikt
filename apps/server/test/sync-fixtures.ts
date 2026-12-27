@@ -105,6 +105,55 @@ export function automationSave(
   };
 }
 
+export interface LabelChangeOptions {
+  set?: Record<string, string | null>;
+  remove?: string[];
+  origin?: { kind: string; name: string | null };
+}
+
+export function taskLabel(
+  taskId: string,
+  {
+    set = {},
+    remove = [],
+    origin = { kind: "hand", name: null },
+  }: LabelChangeOptions,
+): UnnumberedMutation {
+  return {
+    name: "task.label",
+    args: {
+      id: taskId,
+      updatedAt: CREATED_AT,
+      set: Object.entries(set).map(([key, value]) => ({
+        key,
+        value,
+        originKind: origin.kind,
+        originName: origin.name,
+        setAt: CREATED_AT,
+      })),
+      remove,
+    },
+  };
+}
+
+export function labelNameSave(
+  id: string,
+  overrides: Record<string, unknown> = {},
+): UnnumberedMutation {
+  return {
+    name: "labelName.save",
+    args: {
+      ...syncedArgs(id),
+      key: "client",
+      value: "acme",
+      toKey: null,
+      toValue: "Acme Corp",
+      hiddenBefore: null,
+      ...overrides,
+    },
+  };
+}
+
 export function commentThreadSave(
   id: string,
   taskId: string,
@@ -282,7 +331,7 @@ export class SyncFixtures {
   }
 
   public lockTable(
-    table: "task" | "comment_thread" | "comment",
+    table: "task" | "comment_thread" | "comment" | "member_cost_session",
   ): Promise<HeldLock> {
     return this.hold(`lock table ${table} in access exclusive mode`);
   }

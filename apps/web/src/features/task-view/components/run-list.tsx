@@ -2,6 +2,7 @@ import type { TaskRun } from "@repo/sdk";
 import type { PlayedRun, RunCodeAt } from "@repo/sdk/checkpoint";
 import { useState } from "react";
 
+import { useTaskCost } from "~/api/cost.queries";
 import { useRunCodeCounts, useRunCodes } from "~/api/run-code.queries";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
@@ -11,6 +12,7 @@ import { WorkFromDialog } from "~/features/task-view/components/work-from-dialog
 import { formatCount } from "~/lib/format";
 import { MESSAGES } from "~/lib/messages";
 import { playedRunKeyOf, playedRunsOf, type TitledRun } from "~/lib/played-run";
+import { runAmount } from "~/lib/task-amount";
 
 type Opened = {
   kind: "code" | "work-from";
@@ -74,6 +76,7 @@ function PlayedRuns({
   failed: boolean;
 }) {
   const counts = useRunCodeCounts(taskId);
+  const cost = useTaskCost(taskId);
   const [opened, setOpened] = useState<Opened | null>(null);
   const counted = new Map(
     counts.data?.runs.map((count) => [playedRunKeyOf(count), count]),
@@ -115,13 +118,14 @@ function PlayedRuns({
         )}
         <ol className="divide-y overflow-hidden rounded-lg border">
           {runs.toReversed().map((run) => {
-            const { key, title } = run;
+            const { key, title, runId, beforeRestart } = run;
             const code = codes.get(key);
             const isComparable = key !== compared?.key && isKept(code);
             return (
               <RunRow
                 key={key}
                 title={title}
+                amount={beforeRestart === null ? runAmount(cost, runId) : null}
                 code={code ?? null}
                 counts={counted.get(key) ?? null}
                 uncounted={!counts.loading && !counted.has(key)}

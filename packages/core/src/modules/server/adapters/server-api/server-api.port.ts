@@ -23,6 +23,13 @@ import type {
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
 import type {
+  PulledCosts,
+  RemoteCostSlot,
+  ServerCosts,
+  SharedCostSession,
+  SharedCostSlot,
+} from "@repo/core/modules/server/domain/server/server-costs.types";
+import type {
   InsightsComments,
   InsightsConversations,
   InsightsFilterChoices,
@@ -102,6 +109,10 @@ export type {
   StoragePolicyPreview,
   StoragePolicySet,
   StorageStatus,
+  PulledCosts,
+  RemoteCostSlot,
+  SharedCostSession,
+  SharedCostSlot,
 };
 
 export type InspectAccessLinkRefusal = "link-unknown";
@@ -171,7 +182,9 @@ export type SyncMutationName =
   | "comment.save"
   | "document.save"
   | "taskActivity.save"
-  | "automation.save";
+  | "automation.save"
+  | "task.label"
+  | "labelName.save";
 
 export type SyncMutation = {
   id: number;
@@ -207,7 +220,8 @@ export type SyncTable =
   | "comment"
   | "document"
   | "task_activity"
-  | "automation_copy";
+  | "automation_copy"
+  | "label_name";
 
 export type SyncChange = {
   seq: number;
@@ -391,6 +405,7 @@ export interface ServerInsightsPort {
 }
 
 export interface ServerApiPort {
+  readonly costs: ServerCosts;
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;

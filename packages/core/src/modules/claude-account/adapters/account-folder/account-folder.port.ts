@@ -15,6 +15,7 @@ export interface NewFile {
 export interface AccountFolderPort {
   root(): string;
   entryAt(path: string): Promise<FolderEntry>;
+  foldersIn(path: string): Promise<string[]>;
   readText(path: string): Promise<string | null>;
   makeFolder(path: string, mode: number): Promise<void>;
   writeNewFile(file: NewFile): Promise<void>;

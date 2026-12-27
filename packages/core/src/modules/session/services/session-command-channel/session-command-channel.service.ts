@@ -60,18 +60,17 @@ export class SessionCommandChannelService {
     if (url === null) {
       return { env: command, close: () => undefined };
     }
+    const actor =
+      input.step === null ? null : ({ kind: "step", ...input.step } as const);
     const token = randomBytes(TOKEN_BYTES).toString("base64url");
     this.receiver.admitChannel(token, {
       onOutput: this.arrivals(input),
       onAnswer: input.onAnswer,
       onCommand:
-        input.step === null
-          ? null
-          : this.answers.commandOf(
-              { kind: "step", ...input.step },
-              input.onTool,
-            ),
+        actor === null ? null : this.answers.commandOf(actor, input.onTool),
       onTool: input.onTool,
+      onLabel:
+        actor === null ? null : (text) => this.answers.labelOf(actor, text),
     });
     return {
       env: {
@@ -82,8 +81,8 @@ export class SessionCommandChannelService {
       },
       close: () => {
         this.receiver.revoke(token);
-        if (input.step !== null) {
-          this.answers.commandsEnded({ kind: "step", ...input.step });
+        if (actor !== null) {
+          this.answers.commandsEnded(actor);
         }
       },
     };

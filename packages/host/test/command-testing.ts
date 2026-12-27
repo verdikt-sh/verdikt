@@ -5,9 +5,11 @@ import { AgentAccountService } from "@repo/core/modules/agent-account/agent-acco
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import { CostService } from "@repo/core/modules/cost/cost.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-repo.command";
 import { ScriptService } from "@repo/core/modules/script/script.service";
@@ -116,6 +118,8 @@ export function hostServicesOf(app: INestApplicationContext): HostServices {
     problemReports: app.get(ProblemReportService),
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
+    labels: app.get(LabelService),
+    costs: app.get(CostService),
   };
 }
 
@@ -227,6 +231,7 @@ export async function bootCommands({
           from: "base",
           repoId: repo?.id ?? "",
           startRef: null,
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           session: {

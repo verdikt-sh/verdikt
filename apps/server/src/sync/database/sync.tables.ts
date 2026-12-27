@@ -1,4 +1,5 @@
 import type {
+  ServerTables,
   SyncJournalTables,
   SyncSeqTables,
 } from "@repo/db/postgres/postgres.database";
@@ -16,7 +17,9 @@ export const syncNotificationSchema = z.object({
 
 export type SyncNotification = z.infer<typeof syncNotificationSchema>;
 
-export type SyncTables = SyncSeqTables & SyncJournalTables;
+export type SyncTables = SyncSeqTables &
+  SyncJournalTables &
+  Pick<ServerTables, "member_task_label" | "label_name">;
 
 export type SyncDb = Kysely<SyncTables>;
 

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { titleOf } from "@repo/core/libs/text/title";
@@ -32,7 +33,9 @@ import {
 import { TaskOrderDomainService } from "@repo/core/modules/task/domain/services/task-order/task-order.domain-service";
 import { TaskTitleDomainService } from "@repo/core/modules/task/domain/services/task-title/task-title.domain-service";
 import { PERSONAL_PLACE } from "@repo/core/modules/task/domain/task/flow-conversation.catalog";
+import { TaskLabelsAskedEvent } from "@repo/core/modules/task/domain/task/task-labels-asked.event";
 import { TaskAggregate } from "@repo/core/modules/task/domain/task/task.aggregate";
+import { TaskLabelRefusedException } from "@repo/core/modules/task/domain/task/task.exceptions";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import {
   TASK_LIST,
@@ -47,6 +50,7 @@ import {
   type WorktreeRetryRead,
   type WorktreeView,
 } from "@repo/core/modules/worktree/worktree.service";
+import { type Label, LABEL_REFUSALS, readLabelParts } from "@repo/sdk/label";
 
 export interface CreateTaskOptions {
   title?: string;
@@ -55,6 +59,7 @@ export interface CreateTaskOptions {
 
 interface TaskCreation {
   props: CreateTaskProps;
+  labels: readonly Label[];
   options: Omit<CreateTaskOptions, "title">;
   givenTitle: string | null;
   repo: RepoView;
@@ -91,6 +96,16 @@ export interface ConversationOpening {
 
 const TITLING = "titling";
 
+function readOrRefuse(label: Label): Label {
+  const read = readLabelParts(label);
+  if (read.kind === "refused") {
+    throw new TaskLabelRefusedException(LABEL_REFUSALS[read.reason], {
+      metadata: { reason: read.reason },
+    });
+  }
+  return read.label;
+}
+
 @Injectable()
 export class TaskCreationService {
   readonly #mapper = new TaskMapper();
@@ -112,6 +127,7 @@ export class TaskCreationService {
     private readonly sessions: SessionService,
     private readonly tools: ToolService,
     @Inject(TASK_LIST) private readonly list: TaskListPort,
+    private readonly events: EventBus,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "task" });
@@ -121,6 +137,7 @@ export class TaskCreationService {
     props: CreateTaskProps,
     { title, ...options }: CreateTaskOptions,
   ): Promise<CreateTaskResponseDto> {
+    const labels = props.labels.map((label) => readOrRefuse(label));
     const repo = await this.repos.get(props.repoId);
     const { startRef } = props;
     if (startRef !== null) {
@@ -136,7 +153,7 @@ export class TaskCreationService {
       taskId: null,
     });
     const givenTitle = titleOf(title ?? "") || null;
-    const creation = { props, options, givenTitle, repo, launch };
+    const creation = { props, labels, options, givenTitle, repo, launch };
     return givenTitle !== null || (launch?.taskTitle ?? null) === null
       ? this.createdFrom(creation, () => undefined)
       : this.inTurn((saved) => this.createdFrom(creation, saved));
@@ -153,7 +170,7 @@ export class TaskCreationService {
   }
 
   private async createdFrom(
-    { props, options, givenTitle, repo, launch }: TaskCreation,
+    { props, labels, options, givenTitle, repo, launch }: TaskCreation,
     saved: () => void,
   ): Promise<CreateTaskResponseDto> {
     const { startRef } = props;
@@ -192,9 +209,18 @@ export class TaskCreationService {
             withoutTools: props.withoutTools,
             askToolsOf: props.askToolsOf,
           });
+    const flow =
+      launch === null
+        ? null
+        : await this.flows.startLabelsOf({ session, flowStep }, launch);
     const keepTask = async () => {
       await this.organisations.saveNew(task, props.orgId);
       saved();
+      if (labels.length > 0 || flow !== null) {
+        this.events.publish(
+          new TaskLabelsAskedEvent({ taskId: task.id, labels, flow }),
+        );
+      }
     };
     const place = {
       taskId: task.id,

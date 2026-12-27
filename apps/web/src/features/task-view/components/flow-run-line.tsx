@@ -1,14 +1,21 @@
-import type { StepsOfRun, StepScriptRunRow, TaskRun } from "@repo/sdk";
+import type {
+  StepsOfRun,
+  StepScriptRunRow,
+  TaskCost,
+  TaskRun,
+} from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Workflow } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 
 import { useCommentAuthor } from "~/api/comment.queries";
+import { useTaskCost } from "~/api/cost.queries";
 import { useRunPausing, useRunResuming } from "~/api/flow.mutations";
 import { useFlowRunStep, useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { FlowRunMenu } from "~/components/app-shell/flow-run-menu";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { RowAmount } from "~/components/row-amount";
 import { RunGlyph } from "~/components/run-glyph";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -43,6 +50,7 @@ import { failureClass, statusLook } from "~/lib/run-status";
 import { runSummary } from "~/lib/run-summary";
 import { stepLink } from "~/lib/step-link";
 import { stepLines } from "~/lib/step-runs";
+import { runAmount } from "~/lib/task-amount";
 import type { GraphAsk } from "~/lib/task-view-search";
 
 export type GraphAskProps = {
@@ -164,6 +172,7 @@ function RunPanel({
   read,
   scripts,
   now,
+  cost,
   viewing,
 }: {
   taskId: string;
@@ -171,6 +180,7 @@ function RunPanel({
   read: Loaded & { steps: StepsOfRun | null };
   scripts: Loaded & { runs: readonly StepScriptRunRow[] };
   now: Date;
+  cost: TaskCost | null;
   viewing: Viewing;
 }) {
   if (read.loading || scripts.loading) {
@@ -221,6 +231,7 @@ function RunPanel({
           lines={lines}
           current={current}
           now={now}
+          cost={cost}
         />
       )}
     </>
@@ -347,6 +358,8 @@ export function FlowRunLine({
   );
   const read = useStepsOfRun(run.runId);
   const scripts = useScriptRuns(run.runId);
+  const cost = useTaskCost(taskId);
+  const amount = runAmount(cost, run.runId);
   const { steps } = read;
   const summary = runSummary(run, steps);
   const look = runLook(run);
@@ -410,6 +423,14 @@ export function FlowRunLine({
             </>
           )}
         </Button>
+        <span
+          className={cn(
+            "flex shrink-0",
+            amount?.notKnown.length === 0 && "pointer-events-none",
+          )}
+        >
+          <RowAmount amount={amount} />
+        </span>
         <span className="pointer-events-none shrink-0 text-detail-muted tabular-nums">
           <span className="sr-only">Last activity </span>
           {live ? "now" : at === null ? "" : formatAge(new Date(at), now)}
@@ -432,6 +453,7 @@ export function FlowRunLine({
             read={read}
             scripts={scripts}
             now={now}
+            cost={cost}
             viewing={viewing}
           />
         )}

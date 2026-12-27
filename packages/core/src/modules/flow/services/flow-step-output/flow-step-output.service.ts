@@ -18,6 +18,7 @@ import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 interface OutputKeys {
+  labels: ReadonlyMap<string, string>;
   declared: readonly string[] | null;
   recorded: readonly string[];
 }
@@ -153,6 +154,13 @@ export class FlowStepOutputService implements OnModuleInit {
           .snapshotStep(step.seq)
           ?.outputs?.map(({ key }) => key) ?? null,
       recorded: Object.keys(step.outputs),
+      labels: new Map(
+        run.snapshot.labels.flatMap(({ key, value }) =>
+          value.kind === "output" && value.step === step.stepId
+            ? [[value.key, key] as const]
+            : [],
+        ),
+      ),
     };
   }
 

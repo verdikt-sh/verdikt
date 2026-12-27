@@ -86,6 +86,7 @@ describe("SessionAgentService", () => {
       outputs: {
         keysOf: () =>
           Promise.resolve({
+            labels: new Map(),
             declared: ["verdict", "pr_url"],
             recorded: recorded.map(({ key }) => key),
           }),

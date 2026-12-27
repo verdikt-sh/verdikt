@@ -10,6 +10,7 @@ import type { SyncOutbox, SyncRow } from "@repo/core/libs/sync/sync-outbox";
 import { AutomationSavedEvent } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
+import { LabelsSavedEvent } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -29,6 +30,7 @@ import {
   type SyncPushPage,
   SyncPushPageDomainService,
 } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
+import { OrganisationReachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-reached.event";
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
@@ -57,6 +59,11 @@ import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/
 import { TaskActivitySavedEvent } from "@repo/core/modules/task-activity/task-activity.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 
+const PULLED_AGAIN_ONCE_REFUSED: ReadonlySet<SyncMutationName> = new Set([
+  "task.label",
+  "labelName.save",
+]);
+
 type SyncTrigger =
   | ServerStateChangedEvent
   | ServerCheckedEvent
@@ -64,7 +71,8 @@ type SyncTrigger =
   | CommentThreadSavedEvent
   | DocumentSavedEvent
   | TaskActivitySavedEvent
-  | AutomationSavedEvent;
+  | AutomationSavedEvent
+  | LabelsSavedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -74,6 +82,7 @@ type SyncTrigger =
   DocumentSavedEvent,
   TaskActivitySavedEvent,
   AutomationSavedEvent,
+  LabelsSavedEvent,
 )
 @Injectable()
 export class SyncEngineService
@@ -210,6 +219,7 @@ export class SyncEngineService
       void this.wake(orgId);
     });
     if (!this.pokes.behind(orgId, organisation.cursor)) {
+      this.reached(organisation);
       return;
     }
     const pulled = await this.pulls.pull({
@@ -224,7 +234,12 @@ export class SyncEngineService
     });
     if (pulled) {
       this.pokes.pulled(orgId);
+      this.reached(organisation);
     }
+  }
+
+  private reached({ orgId, cursor }: SyncOrganisationAggregate): void {
+    this.events.publish(new OrganisationReachedEvent(orgId, cursor));
   }
 
   private async upload(
@@ -355,6 +370,9 @@ export class SyncEngineService
         outbox,
         sent: sent.filter(({ id }) => refused.has(id)),
       });
+      if (refused.size > 0 && PULLED_AGAIN_ONCE_REFUSED.has(outbox.name)) {
+        organisation.replay(this.clock.now());
+      }
       if (pushed !== null) {
         this.pushed(organisation, pushed);
       }

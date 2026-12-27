@@ -81,6 +81,7 @@ function noteOf(
       name: "inputs",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [SHOW],
       launch: null,

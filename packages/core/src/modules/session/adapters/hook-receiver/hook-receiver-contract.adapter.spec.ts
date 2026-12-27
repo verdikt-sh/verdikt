@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { FakeHookReceiverAdapter } from "@repo/core/modules/session/adapters/hook-receiver/fake-hook-receiver.adapter";
 import type {
   FlowCheckVerdict,
+  LabelVerdict,
   FrictionArrival,
   HookReceiverPort,
   HookReport,
@@ -31,6 +32,11 @@ interface Receiver {
     token: string;
     name: string;
   }) => Promise<FlowCheckVerdict | null>;
+  label: (input: {
+    url: string;
+    token: string;
+    text: string;
+  }) => Promise<LabelVerdict | null>;
   diagnostics: (input: {
     url: string;
     token: string;
@@ -89,6 +95,20 @@ function real(): Receiver {
         },
       });
       return answer.status === 403 ? null : answer.text();
+    },
+    label: async ({ url, token, text: asked }) => {
+      const answer = await fetch(`${url}/label`, {
+        method: "POST",
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          authorization: `Bearer ${token}`,
+        },
+        body: asked,
+      });
+      const text = await answer.text();
+      return answer.status === 403
+        ? null
+        : { passed: answer.status === 200, text };
     },
     flowCheck: async ({ url, token, name }) => {
       const answer = await fetch(`${url}/flow-check`, {
@@ -158,6 +178,7 @@ function fake(): Receiver {
       );
     },
     diagnostics: ({ token }) => port.askDiagnostics(token),
+    label: ({ token, text }) => port.askLabel({ token, text }),
     flowCheck: ({ token, name }) => port.askFlowCheck({ token, name }),
     output: async ({ token, text }) => {
       const channelAnswer = port.deliverOutput({ token, text });
@@ -188,6 +209,7 @@ describe.each([
     const arrivals: string[] = [];
     receiver.port.admitChannel(token, {
       onCommand: null,
+      onLabel: null,
       onOutput: (text): OutputVerdict => {
         arrivals.push(text);
         return text.startsWith("refuse")
@@ -229,6 +251,8 @@ describe.each([
             }
           : { accepted: true, refusal: null };
       },
+      onLabel: ({ token, text }) =>
+        Promise.resolve({ passed: text !== "wrong", text: `${token} ${text}` }),
       onFlowCheck: ({ token, name }) =>
         Promise.resolve(
           token === "token-off"
@@ -277,6 +301,7 @@ describe.each([
         onFriction: () => ({ accepted: true, refusal: null }),
         onDiagnostics: () => Promise.resolve(null),
         onOutput: () => Promise.resolve(null),
+        onLabel: () => Promise.resolve(null),
         onFlowCheck: () => Promise.resolve(null),
         onTool: () => Promise.resolve(null),
       }),
@@ -403,6 +428,24 @@ describe.each([
     await expect(checked("token-z", "good")).resolves.toBeNull();
   });
 
+  it("answers the label an admitted token asks for, and any other with nothing", async () => {
+    const { url } = await listening();
+    receiver.port.admit("token-a");
+
+    const labelled = (token: string, text: string) =>
+      receiver.label({ url, token, text });
+
+    await expect(labelled("token-a", "client=Acmé")).resolves.toEqual({
+      passed: true,
+      text: "token-a client=Acmé",
+    });
+    await expect(labelled("token-a", "wrong")).resolves.toEqual({
+      passed: false,
+      text: "token-a wrong",
+    });
+    await expect(labelled("token-z", "client=Acmé")).resolves.toBeNull();
+  });
+
   describe("the words of a tool command", () => {
     const WORDS = ["run", "go", "--said", 'a "b"\né'];
 
@@ -429,6 +472,7 @@ describe.each([
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
         onCommand: null,
+        onLabel: null,
         onTool: ({ words }) =>
           Promise.resolve({ code: 0, out: words.join("|"), err: "" }),
       });
@@ -451,6 +495,7 @@ describe.each([
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
         onCommand: null,
+        onLabel: null,
         onTool: async ({ left }) => {
           heard = left;
           await once(left, "abort");

@@ -3,6 +3,7 @@ import type {
   ArchivedList,
   ArchivedRunPage,
   ArchivedRunsInput,
+  LabelledTasks,
 } from "@repo/sdk";
 import type { ConversationsHere } from "@repo/sdk/archive";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ const host = vi.hoisted(() => ({
   automations: vi.fn<(input: { search: string }) => Promise<unknown>>(),
   runs: vi.fn<(input: ArchivedRunsInput) => Promise<ArchivedRunPage>>(),
   conversationsHere: vi.fn<() => Promise<ConversationsHere>>(),
+  labels: vi.fn<() => Promise<LabelledTasks>>(),
   find: vi.fn<() => Promise<unknown>>(),
   restore: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   restoreSession:
@@ -76,10 +78,14 @@ vi.mock("~/lib/host", async () => {
         archivedRuns: (input: ArchivedRunsInput) => host.runs(input),
       },
       archive: { conversationsHere: () => host.conversationsHere() },
+      server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+      label: { tasks: () => host.labels() },
       claudeCode: { find: () => host.find() },
     } as never),
   };
 });
+
+const LOGIN_ID = "0190a4c0-0000-7000-8000-000000000002";
 
 const ARCHIVED: ArchivedList = {
   tasks: [
@@ -161,6 +167,7 @@ beforeEach(() => {
   host.conversationsHere
     .mockReset()
     .mockReturnValue(new Promise(() => undefined));
+  host.labels.mockReset().mockResolvedValue({ tasks: [] });
   host.find.mockReset();
   host.find.mockResolvedValue({
     installation: {
@@ -280,6 +287,39 @@ describe("ArchivedContainer", () => {
       "Sessions 1",
       expect.stringContaining("Benchmark against staging"),
     ]);
+  });
+
+  it("shows the labels of a task on its row, the first ones when it has many, and finds it by them", async () => {
+    host.labels.mockResolvedValue({
+      tasks: [
+        {
+          taskId: LOGIN_ID,
+          editable: true,
+          nameable: true,
+          found: [],
+          labels: ["orbit", "urgent", "beta", "seo"].map((key) => ({
+            key,
+            value: null,
+            origin: "hand",
+            by: null,
+          })),
+        },
+      ],
+    });
+    renderAt("/archived");
+
+    expect(await screen.findByText("orbit")).toBeInTheDocument();
+    expect(screen.getByText("urgent")).toBeInTheDocument();
+    expect(screen.getByText("+2")).toHaveAttribute("title", "beta, seo");
+
+    fireEvent.change(screen.getByLabelText("Search archived"), {
+      target: { value: "seo" },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("Rate card export")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Fix login redirect loop")).toBeInTheDocument();
   });
 
   it("filters by name as one types, writes the query into the URL in place, and keeps the total", async () => {

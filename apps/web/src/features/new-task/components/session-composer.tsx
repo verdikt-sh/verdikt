@@ -1,12 +1,13 @@
 import type {
   CreateSessionInput,
   Effort,
+  FlowSummary,
   Repo,
   SessionCreated,
 } from "@repo/sdk";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useFlows } from "~/api/flow.queries";
@@ -24,6 +25,8 @@ import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { TooLongNote } from "~/features/new-task/components/session-note";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
+import { useNewTaskInstead } from "~/features/new-task/hooks/use-new-task-instead";
+import { useOtherLabels } from "~/features/new-task/hooks/use-other-labels";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import {
   placeholderOf,
@@ -94,6 +97,10 @@ export function SessionComposer({
   const canCreate =
     prompt.trim() !== "" && !tooLong && choice?.offered === true;
 
+  const others = useOtherLabels(taskId, { prompt, flows });
+  const [held, setHeld] = useState(false);
+  const startNewTask = useNewTaskInstead(arrive);
+
   const create = (): void => {
     if (!canCreate) {
       return;
@@ -145,7 +152,58 @@ export function SessionComposer({
       },
     });
   };
-  const launch = onRepositoryMissing ?? create;
+  const createOrAsk = (): void => {
+    if (others.asking === "asks") {
+      others.ask();
+    } else {
+      create();
+    }
+  };
+  const launchOnceRead = (): void => {
+    if (!canCreate) {
+      return;
+    }
+    if (others.asking === "failed") {
+      flows.reread();
+    }
+    if (others.asking === "failed" || others.asking === "unread") {
+      setHeld(true);
+    } else {
+      createOrAsk();
+    }
+  };
+  const letGo = useEffectEvent((): void => {
+    if (others.asking === "failed") {
+      notify("FLOWS.NOT_LOADED");
+    } else if (canCreate) {
+      createOrAsk();
+    }
+  });
+  const settled = held && others.asking !== "unread";
+  useEffect(() => {
+    if (settled) {
+      letGo();
+    }
+  }, [settled]);
+  const newTaskInstead = (flow: FlowSummary): void => {
+    if (choice === null) {
+      return;
+    }
+    draft.clear(taskId);
+    startNewTask({
+      flow,
+      repoId: repo?.id ?? null,
+      taskId: flowTaskId,
+      space,
+      prompt,
+      from: version.from,
+      choice,
+      restore: () => {
+        draft.restore(taskId, prompt);
+      },
+    });
+  };
+  const launch = onRepositoryMissing ?? launchOnceRead;
   const canLaunch = onRepositoryMissing !== null || canCreate;
 
   useConfirm(launch, canLaunch);
@@ -190,6 +248,7 @@ export function SessionComposer({
         <PromptBlock
           prompt={prompt}
           onPromptChange={(text) => {
+            setHeld(false);
             draft.change(taskId, text);
           }}
           placeholder={PROMPT_PLACEHOLDER}
@@ -204,6 +263,7 @@ export function SessionComposer({
             notify("DROP.NO_PATH");
           }}
           canLaunch={canLaunch}
+          starting={held && !settled}
           onLaunch={launch}
           menus={
             <>
@@ -230,6 +290,7 @@ export function SessionComposer({
           note
         )}
         {dialog}
+        {others.dialogOf({ onNewTask: newTaskInstead, onChanged: create })}
       </PromptStage>
     </>
   );

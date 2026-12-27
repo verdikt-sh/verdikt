@@ -6,6 +6,7 @@ import { automationRunners } from "@repo/host/command/runners/automation/automat
 import { commandLineRunners } from "@repo/host/command/runners/command-line/command-line.runners";
 import { commentRunners } from "@repo/host/command/runners/comment/comment.runners";
 import { completionRunners } from "@repo/host/command/runners/completion/completion.runners";
+import { costRunners } from "@repo/host/command/runners/cost/cost.runners";
 import { deviceRunners } from "@repo/host/command/runners/device/device.runners";
 import { diagnosticsRunners } from "@repo/host/command/runners/diagnostics/diagnostics.runners";
 import { documentRunners } from "@repo/host/command/runners/document/document.runners";
@@ -15,6 +16,7 @@ import { flowRunners } from "@repo/host/command/runners/flow/flow.runners";
 import { frictionRunners } from "@repo/host/command/runners/friction/friction.runners";
 import { helpRunners } from "@repo/host/command/runners/help/help.runners";
 import { insightsRunners } from "@repo/host/command/runners/insights/insights.runners";
+import { labelRunners } from "@repo/host/command/runners/label/label.runners";
 import { mcpRunners } from "@repo/host/command/runners/mcp/mcp.runners";
 import { memberRunners } from "@repo/host/command/runners/member/member.runners";
 import { notificationRunners } from "@repo/host/command/runners/notification/notification.runners";
@@ -52,6 +54,7 @@ const everyRunner: Runners = {
   ...commandLineRunners,
   ...commentRunners,
   ...completionRunners,
+  ...costRunners,
   ...deviceRunners,
   ...diagnosticsRunners,
   ...documentRunners,
@@ -61,6 +64,7 @@ const everyRunner: Runners = {
   ...frictionRunners,
   ...helpRunners,
   ...insightsRunners,
+  ...labelRunners,
   ...mcpRunners,
   ...memberRunners,
   ...notificationRunners,

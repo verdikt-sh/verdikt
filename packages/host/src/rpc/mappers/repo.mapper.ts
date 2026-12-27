@@ -3,6 +3,8 @@ import { AddRepoCommand } from "@repo/core/modules/repo/commands/add-repo/add-re
 import type { AddRepoResponseDto } from "@repo/core/modules/repo/commands/add-repo/add-repo.response.dto";
 import { ChooseStartBranchCommand } from "@repo/core/modules/repo/commands/choose-start-branch/choose-start-branch.command";
 import { DisconnectRepoCommand } from "@repo/core/modules/repo/commands/disconnect-repo/disconnect-repo.command";
+import { GetTaskStartQuery } from "@repo/core/modules/repo/queries/get-task-start/get-task-start.query";
+import type { GetTaskStartResponseDto } from "@repo/core/modules/repo/queries/get-task-start/get-task-start.response.dto";
 import { ListBranchesQuery } from "@repo/core/modules/repo/queries/list-branches/list-branches.query";
 import type { ListBranchesResponseDto } from "@repo/core/modules/repo/queries/list-branches/list-branches.response.dto";
 import { ListReposQuery } from "@repo/core/modules/repo/queries/list-repos/list-repos.query";
@@ -15,6 +17,8 @@ import type {
   DisconnectRepoInput,
   ListBranchesInput,
   RepoDone,
+  TaskStart,
+  TaskStartInput,
 } from "@repo/sdk/repo";
 
 export function toListReposQuery(): ListReposQuery {
@@ -83,6 +87,14 @@ export function toListBranchesQuery(
   input: ListBranchesInput,
 ): ListBranchesQuery {
   return new ListBranchesQuery({ repoId: input.repoId });
+}
+
+export function toGetTaskStartQuery(input: TaskStartInput): GetTaskStartQuery {
+  return new GetTaskStartQuery({ repoId: input.repoId, taskId: input.taskId });
+}
+
+export function toTaskStart(start: GetTaskStartResponseDto): TaskStart {
+  return { startRef: start.startRef };
 }
 
 export function toBranchList(list: ListBranchesResponseDto): BranchList {
