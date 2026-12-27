@@ -85,7 +85,7 @@ export function SecretsContainer() {
       <PageHeader
         title="Secrets"
         titleRef={pageTitle}
-        description="Handed to the scripts of your flows that name them. Agents never get one."
+        description="Handed to the tools and the scripts of your flows that name them. Agents never get one."
       />
       {secrets.isPending && !readFailed && <LoadingIndicator />}
       {readFailed && (
@@ -163,6 +163,7 @@ export function SecretsContainer() {
         <SecretDialog
           replacing={editing.secret}
           flows={list.flows}
+          tools={list.tools}
           keptWhere={PLACES[place].kept}
           shortest={list.shortest}
           opener={editing.opener}
@@ -182,9 +183,10 @@ export function SecretsContainer() {
         <ConfirmDialog
           title={`Delete ${deleting.secret.name}?`}
           description={
-            deleting.secret.usedBy.length === 0
+            deleting.secret.usedBy.length === 0 &&
+            deleting.secret.usedByTools.length === 0
               ? `Its value is erased from ${THIS_DEVICE.device}. This can't be undone.`
-              : `Its value is erased from ${THIS_DEVICE.device}. Flows that name it ask for it before launch. This can't be undone.`
+              : `Its value is erased from ${THIS_DEVICE.device}. Flows and tools that name it ask for it before they run. This can't be undone.`
           }
           confirmLabel="Delete"
           focus={{

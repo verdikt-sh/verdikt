@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useKeepTaskPanels } from "~/api/task-panel.mutations";
 import { BannerSlot } from "~/components/app-shell/banner-slot";
 import { HeaderSlotProvider } from "~/components/app-shell/header-slot";
+import { RightPanelShown } from "~/components/app-shell/panel-slot";
 import { TabOpenedProvider } from "~/components/app-shell/tab-link";
 import {
   ResizableHandle,
@@ -207,7 +208,11 @@ export function ShellContainer({
                   onShow={show}
                 />
                 <BannerSlot />
-                <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <RightPanelShown value={!rightHidden}>
+                    {children}
+                  </RightPanelShown>
+                </div>
               </div>
             </HeaderSlotProvider>
           </ResizablePanel>

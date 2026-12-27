@@ -650,12 +650,23 @@ describe("WorktreeService", () => {
       });
       expect(bed.files.calls).toEqual([
         {
-          taskId: made.taskId,
+          id: made.taskId,
           worktree: `${WORKTREES}/fix-the-login`,
           slug: "fix-the-login",
           maxFiles: 50_000,
         },
       ]);
+    });
+
+    it("lists the main checkout of a repo, with no task folder", async () => {
+      bed = await bootTaskCreation();
+      const checkout = { repoId: "repo", root: "/code/platform" };
+      bed.files.plant(checkout.root, ["b.csv", "a.csv"]);
+
+      await expect(
+        bed.module.get(WorktreeService).listFiles(checkout),
+      ).resolves.toEqual({ files: ["a.csv", "b.csv"], truncated: false });
+      expect(bed.files.calls).toMatchObject([{ id: "repo", slug: null }]);
     });
 
     it("lists nothing for a worktree not ready or an unknown task", async () => {

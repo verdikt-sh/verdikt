@@ -23,8 +23,12 @@ function withSecretBack(
 
 function useSecretsRefresh(): () => Promise<void> {
   const queryClient = useQueryClient();
-  return () =>
-    queryClient.invalidateQueries({ queryKey: secretsQuery().queryKey });
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: secretsQuery().queryKey }),
+      queryClient.invalidateQueries({ queryKey: orpc.tool.get.key() }),
+    ]);
+  };
 }
 
 export function useSetSecret() {

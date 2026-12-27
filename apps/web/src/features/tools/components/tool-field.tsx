@@ -1,7 +1,13 @@
 import type { ToolInput } from "@repo/sdk";
 
+import { ErrorLine } from "~/components/error-line";
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "~/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -10,13 +16,19 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { Textarea } from "~/components/ui/textarea";
+import { FilePicker } from "~/features/tools/components/file-picker";
 import { rangeText } from "~/features/tools/lib/tool-text";
+import { formatNames } from "~/lib/format";
 
 const NOTHING = "nothing-chosen";
+
+type FieldRepo = { id: string; name: string };
 
 type Control = {
   id: string;
   value: string;
+  "aria-invalid": true | undefined;
   "aria-describedby": string | undefined;
   "aria-required": true | undefined;
 };
@@ -24,14 +36,20 @@ type Control = {
 type ControlProps = {
   control: Control;
   input: ToolInput;
-  repoName: string | null;
+  repo: FieldRepo | null;
   onChange: (value: string) => void;
 };
 
 type ToolFieldProps = Omit<ControlProps, "control"> & {
   id: string;
   value: string;
+  leftEmpty: boolean;
+  error: string | null;
 };
+
+const ONE_PER_LINE = "One per line";
+
+const LEFT_EMPTY = "Left empty: it held a secret, which Verdikt does not keep";
 
 function ChoiceControl({
   control: { value, ...control },
@@ -60,14 +78,45 @@ function ChoiceControl({
   );
 }
 
-function FileControl({ control, repoName, onChange }: ControlProps) {
+function FileControl({ control, repo, onChange }: ControlProps) {
+  if (repo === null) {
+    return (
+      <Input
+        {...control}
+        variant="path"
+        placeholder="The path of a file"
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    );
+  }
   return (
-    <Input
+    <InputGroup>
+      <InputGroupInput
+        {...control}
+        variant="path"
+        placeholder={`A path in ${repo.name}`}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      <InputGroupAddon align="inline-end">
+        <FilePicker repoId={repo.id} onPick={onChange} />
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+function ManyControl({ control, onChange }: ControlProps) {
+  return (
+    <Textarea
       {...control}
-      variant="path"
-      placeholder={`A path in ${repoName ?? "the repository"}`}
       spellCheck={false}
-      autoComplete="off"
       onChange={(event) => {
         onChange(event.target.value);
       }}
@@ -96,11 +145,55 @@ const CONTROLS = {
   choice: ChoiceControl,
 } as const;
 
+function notesOf(input: ToolInput): string[] {
+  return [
+    input.description,
+    rangeText(input),
+    input.many ? ONE_PER_LINE : null,
+    input.many && input.type === "choice" ? formatNames(input.options) : null,
+  ].filter((note) => note !== null);
+}
+
+export function ArgumentsField({
+  id,
+  value,
+  leftEmpty,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  leftEmpty: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>Arguments</FieldLabel>
+      <Textarea
+        id={id}
+        text="code"
+        spellCheck={false}
+        aria-describedby={`${id}-note`}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      <FieldDescription id={`${id}-note`}>
+        {leftEmpty
+          ? LEFT_EMPTY
+          : `${ONE_PER_LINE}, in the order the script reads them`}
+      </FieldDescription>
+    </Field>
+  );
+}
+
 export function ToolField({
   id,
   input,
   value,
-  repoName,
+  leftEmpty,
+  error,
+  repo,
   onChange,
 }: ToolFieldProps) {
   if (input.type === "switch") {
@@ -132,10 +225,8 @@ export function ToolField({
     );
   }
   const noteId = `${id}-note`;
-  const notes = [input.description, rangeText(input)].filter(
-    (note) => note !== null,
-  );
-  const ControlOf = CONTROLS[input.type];
+  const notes = leftEmpty ? [LEFT_EMPTY] : notesOf(input);
+  const ControlOf = input.many ? ManyControl : CONTROLS[input.type];
   return (
     <Field>
       <FieldLabel htmlFor={id}>
@@ -152,14 +243,17 @@ export function ToolField({
         control={{
           id,
           value,
-          "aria-describedby": notes.length === 0 ? undefined : noteId,
+          "aria-invalid": error === null ? undefined : true,
+          "aria-describedby":
+            error === null && notes.length === 0 ? undefined : noteId,
           "aria-required": input.required ? true : undefined,
         }}
         input={input}
-        repoName={repoName}
+        repo={repo}
         onChange={onChange}
       />
-      {notes.length > 0 && (
+      {error !== null && <ErrorLine id={noteId} text={error} />}
+      {error === null && notes.length > 0 && (
         <FieldDescription id={noteId}>{notes.join(" · ")}</FieldDescription>
       )}
     </Field>

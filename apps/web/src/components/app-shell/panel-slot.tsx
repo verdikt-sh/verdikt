@@ -6,6 +6,8 @@ type PanelSlotValue = {
   setSlot: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
 };
 
+export const RightPanelShown = createContext(true);
+
 const PanelSlotContext = createContext<PanelSlotValue | null>(null);
 
 export function PanelSlotProvider({ children }: { children: React.ReactNode }) {

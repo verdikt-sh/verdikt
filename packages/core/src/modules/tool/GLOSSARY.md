@@ -1,6 +1,6 @@
 # Tool
 
-The scripts of a repo, and those of the user, that Verdikt lists as tools: where they are, what each one says it takes and gives, and whether the user trusts it as it stands (ADR-0287). `ToolService` is the only way in. A tool of this module is a file the user or their team wrote, not a tool an agent comes with, such as Read or Bash, which the session module reads in what the agent reports.
+The scripts of a repo, and those of the user, that Verdikt lists and runs as tools: where they are, what each one says it takes and gives, whether the user trusts it as it stands, and what each run of one gave (ADR-0287). `ToolService` is the only way in. A tool of this module is a file the user or their team wrote, not a tool an agent comes with, such as Read or Bash, which the session module reads in what the agent reports.
 
 ## Language
 
@@ -23,7 +23,7 @@ A tool of the user's home folder, there in every repo.
 _Avoid_: global tool, user tool, private tool
 
 **Helper**:
-A file of a tools folder whose name, or the name of a folder above it, starts with `_`: never a tool, but part of what the user trusts in each tool of its folder and of the folders below.
+A file of a tools folder whose name, or the name of a folder above it, starts with `_`: never a tool, but part of what the user trusts in each tool of its folder and of the folders below. A script beside a tool, whose name the tool or one of its helpers mentions, counts as a helper of that tool, though it stays a tool of its own.
 _Avoid_: module, include, shared file
 
 ### What a tool says of itself
@@ -51,5 +51,27 @@ _Avoid_: error, warning, invalid tool
 ### Trust
 
 **Approval text**:
-What the user reads and trusts for a tool: its script, followed by each of its helpers under its path.
+What the user reads and trusts for a tool: its script under its file name, followed by each of its helpers under its path, and by the name of each `node_modules` it can load from, whose content is not shown.
 _Avoid_: bundle, snapshot, combined source
+
+### Running a tool
+
+**Tool call**:
+One run of a tool, from the moment it is asked for: who asked, the values, what it printed and how it ended. The 100 latest of each tool are kept, with every secret masked and the values that held one marked.
+_Avoid_: execution, job, invocation
+
+**Caller**:
+Who asks for a tool call: a person, an agent in its session or a step of a flow.
+_Avoid_: author, requester, source
+
+**Tool gate**:
+What says, before a tool call starts, whether it runs, is refused or must first ask the user something.
+_Avoid_: guard, policy, permission check
+
+**Given values**:
+What a caller passes to a tool: a value for each **Tool input**, or a plain list for a tool that declares none.
+_Avoid_: payload, params
+
+**Tool ending**:
+How a tool call ended: its exit code, a signal, its time limit, a stop, Verdikt closing, a script that never started or a refusal.
+_Avoid_: outcome, exit reason

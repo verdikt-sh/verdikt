@@ -1,4 +1,5 @@
 import type {
+  RunToolInput,
   ShowToolFileInput,
   ToolDone,
   ToolFileInput,
@@ -9,7 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { orpc } from "~/lib/host";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
-import { toolGroupsQuery } from "~/lib/tool-queries";
+import { toolGroupsQuery, toolQuery } from "~/lib/tool-queries";
 
 function withoutTool(
   groups: ToolGroups,
@@ -49,4 +50,29 @@ export function useRemoveTool() {
       revert: (_groups, { before }) => before,
     }),
   );
+}
+
+export function useRunTool() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: orpc.tool.run.mutationKey(),
+    mutationFn: (input: RunToolInput) => orpc.tool.run.call(input),
+    onSuccess: ({ answer }, { repoId, name }) => {
+      if (answer.kind === "changed") {
+        void queryClient.invalidateQueries({
+          queryKey: orpc.tool.groups.key(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: toolQuery({ repoId, name }).queryKey,
+        });
+      }
+    },
+  });
+}
+
+export function useStopTool() {
+  return useMutation({
+    mutationKey: orpc.tool.stop.mutationKey(),
+    mutationFn: (callId: string) => orpc.tool.stop.call({ callId }),
+  });
 }

@@ -1,4 +1,5 @@
 import {
+  absoluteEntries,
   cleanLaunchEnvironment,
   cleanShellEnvironment,
   knownPaths,
@@ -10,6 +11,13 @@ import { describe, expect, it } from "vitest";
 describe("mergePaths", () => {
   it("keeps the first place of each entry and drops empty ones", () => {
     expect(mergePaths("/a:/b::", undefined, "/b:/c:/a")).toBe("/a:/b:/c");
+  });
+});
+
+describe("absoluteEntries", () => {
+  it("drops the entries that depend on the folder a program starts in", () => {
+    expect(absoluteEntries("./bin:/a::node_modules/.bin:.:/b:")).toBe("/a:/b");
+    expect(absoluteEntries(undefined)).toBe("");
   });
 });
 

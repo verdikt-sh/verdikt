@@ -5,6 +5,7 @@ import { type ListedTool, toolAt } from "~/lib/tool-ref";
 
 export function useToolOnScreen(): {
   name: string;
+  address: string;
   listed: ListedTool | null;
   loading: boolean;
   failed: boolean;
@@ -17,6 +18,7 @@ export function useToolOnScreen(): {
   const { groups, failed } = useToolGroups();
   return {
     name,
+    address: `${repo ?? ""}:${name}`,
     listed: groups === null ? null : toolAt(groups, { name, repo }),
     loading: groups === null && !failed,
     failed: groups === null && failed,

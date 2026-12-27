@@ -68,7 +68,7 @@ export function ScriptsContainer() {
       <SettingGroup
         setting={SCRIPT_SETTINGS["trusted-repos"]}
         titleRef={title}
-        note="Verdikt asks again when a script or an MCP server changes"
+        note="Verdikt asks again when a script, a tool or an MCP server changes"
       >
         {trusted.isPending && !failed && <LoadingIndicator />}
         {failed && (

@@ -3,14 +3,15 @@ import { dirname, join } from "node:path";
 
 import { SCRIPT_MAX_BYTES } from "@repo/core/libs/fs/script-file";
 import { hasShebang } from "@repo/core/libs/text/shebang";
-import type {
-  ToolDiskPort,
-  ToolFileAsk,
-  ToolFileEntry,
-  ToolFileInput,
-  ToolFilesInput,
-  ToolFolderInput,
-  ToolRemoval,
+import {
+  CLOSED_FOLDER_VERSION,
+  type ToolDiskPort,
+  type ToolFileAsk,
+  type ToolFileEntry,
+  type ToolFileInput,
+  type ToolFilesInput,
+  type ToolFolderInput,
+  type ToolRemoval,
 } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
 import type { ToolFileContent } from "@repo/core/modules/tool/domain/tool/tool.types";
 
@@ -57,19 +58,39 @@ export class InMemoryToolDiskAdapter implements ToolDiskPort {
     return IN_MEMORY_TOOLS_HOME;
   }
 
-  public scan({ folder, keep }: ToolFolderInput): Promise<ToolFileEntry[]> {
+  public scan({
+    folder,
+    keep,
+    isClosed,
+  }: ToolFolderInput): Promise<ToolFileEntry[]> {
     const start = `${folder}/`;
-    return Promise.resolve(
-      [...this.files]
-        .filter(([path]) => path.startsWith(start))
-        .map(([path, file]) => ({
-          path: path.slice(start.length),
-          version: String(file.version),
-          modifiedAt: file.modifiedAt,
-          isOutside: file.isOutside,
-        }))
-        .filter(({ path }) => keep(path)),
-    );
+    const closed = new Set<string>();
+    const files = [...this.files]
+      .filter(([path]) => path.startsWith(start))
+      .map(([path, file]) => ({
+        path: path.slice(start.length),
+        real: path.slice(start.length),
+        version: String(file.version),
+        modifiedAt: file.modifiedAt,
+        isOutside: file.isOutside,
+      }))
+      .filter(({ path }) => {
+        const above = this.closedAbove(path, isClosed);
+        if (above !== null) {
+          closed.add(above);
+        }
+        return above === null && !isClosed(path) && keep(path);
+      });
+    return Promise.resolve([
+      ...files,
+      ...[...closed].filter(keep).map((path) => ({
+        path,
+        real: path,
+        version: CLOSED_FOLDER_VERSION,
+        modifiedAt: new Date(0),
+        isOutside: false,
+      })),
+    ]);
   }
 
   public read({
@@ -94,6 +115,17 @@ export class InMemoryToolDiskAdapter implements ToolDiskPort {
     return Promise.resolve(
       !this.isReadOnly && this.files.delete(file) ? "removed" : "failed",
     );
+  }
+
+  private closedAbove(
+    path: string,
+    isClosed: ToolFolderInput["isClosed"],
+  ): string | null {
+    const segments = path.split("/");
+    const folders = segments
+      .slice(0, -1)
+      .map((_, index) => segments.slice(0, index + 1).join("/"));
+    return folders.find(isClosed) ?? null;
   }
 
   private write(path: string, file: Omit<MemoryFile, "version">): void {
@@ -121,10 +153,7 @@ export class InMemoryToolDiskAdapter implements ToolDiskPort {
     return {
       kind: "hidden",
       why: isTooBig ? "too-big" : "not-text",
-      sha256:
-        as === "helper"
-          ? createHash("sha256").update(content).digest("hex")
-          : null,
+      sha256: createHash("sha256").update(content).digest("hex"),
     };
   }
 }

@@ -371,6 +371,17 @@ describe("DatabaseMigrator", () => {
       expect(strict).toEqual([{ strict: 1 }]);
     });
 
+    it("creates the calls of the tools as a STRICT table", async () => {
+      await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
+
+      const { rows } = await sql<{
+        strict: number;
+      }>`select strict from pragma_table_list where name = 'tool_call'`.execute(
+        db,
+      );
+      expect(rows).toEqual([{ strict: 1 }]);
+    });
+
     it("creates the tasks taken back from an organisation as a STRICT table", async () => {
       await new DatabaseMigrator(db, sqliteMigrations).migrateToLatest();
 

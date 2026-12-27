@@ -110,9 +110,16 @@ describe("the tool routes", () => {
       client.tool.get({ repoId, name: "videos/search" }),
     ).resolves.toMatchObject({
       source: SOURCE,
-      approval: { content: SOURCE, diff: null },
+      approval: {
+        content: `--- videos/search.py\n${SOURCE}`,
+        diff: null,
+        holdsMore: false,
+        loadsOutside: false,
+      },
       changedBy: null,
       runsIn: TOOL_BED_ROOT,
+      foundSecrets: [],
+      envFileUnreadable: false,
       changedAt: "2026-01-01T00:00:00.000Z",
     });
 
@@ -148,5 +155,85 @@ describe("the tool routes", () => {
 
     await expect(first).resolves.toEqual({ done: false, value: {} });
     await changes.return(undefined);
+  });
+
+  it("lists the files of the main checkout for a value that is a file", async () => {
+    fakeTaskCreationOf(app).files.plant(TOOL_BED_ROOT, ["data/clients.csv"]);
+
+    await expect(client.tool.files({ repoId })).resolves.toEqual({
+      files: ["data/clients.csv"],
+      truncated: false,
+    });
+  });
+
+  it("runs a tool, follows its call and lists it", async () => {
+    const stop = new AbortController();
+    const changed = await client.tool.watchCalls(undefined, {
+      signal: stop.signal,
+    });
+    const first = changed.next();
+    const asked = {
+      repoId,
+      name: "videos/search",
+      given: { values: { query: ["cats"] }, arguments: [] },
+    };
+    await expect(
+      client.tool.run({
+        ...asked,
+        shown: { level: "project", fingerprint: "another version" },
+        trusts: true,
+      }),
+    ).resolves.toEqual({ answer: { kind: "changed" } });
+    const tool = await client.tool.get({ repoId, name: "videos/search" });
+    const { answer } = await client.tool.run({
+      ...asked,
+      shown: {
+        level: "project",
+        fingerprint: tool?.approval.fingerprint ?? "",
+      },
+      trusts: true,
+    });
+    if (answer.kind !== "started") {
+      throw new Error("the tool did not start");
+    }
+    const { callId } = answer;
+
+    const seen = [];
+    for await (const { call } of await client.tool.watchCall({
+      callId,
+      after: 0,
+    })) {
+      seen.push(call);
+    }
+    expect(seen.at(-1)).toMatchObject({
+      id: callId,
+      name: "videos/search",
+      level: "project",
+      caller: { kind: "person" },
+      given: { values: { query: ["cats"] }, arguments: [] },
+      status: "failed",
+      ending: "not-started",
+      failure: "python3 is not on your PATH.",
+      outputs: null,
+    });
+    await expect(first).resolves.toEqual({ done: false, value: {} });
+    const listed = { id: callId, status: "failed", exitCode: null };
+    await expect(
+      client.tool.calls({
+        repoId,
+        name: "videos/search",
+        level: "project",
+        limit: 10,
+      }),
+    ).resolves.toMatchObject({ calls: [listed] });
+    await expect(client.tool.lastCalls()).resolves.toMatchObject({
+      calls: [{ repoId, call: listed }],
+    });
+    await expect(client.tool.stop({ callId })).resolves.toBeNull();
+    await expect(
+      client.tool.stop({ callId: "0190a3c2-7b1e-7c00-8000-0000000000aa" }),
+    ).rejects.toMatchObject({ code: "TOOL.CALL_NOT_FOUND" });
+    stop.abort();
+    await changed.return(undefined);
   });
 });

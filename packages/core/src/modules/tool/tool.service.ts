@@ -3,20 +3,49 @@ import {
   type OpenedFile,
   OpenInService,
 } from "@repo/core/modules/open-in/open-in.service";
+import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-tool/run-tool.response.dto";
+import { ToolApprovalDomainService } from "@repo/core/modules/tool/domain/services/tool-approval/tool-approval.domain-service";
+import type { ToolCallChangeResponseDto } from "@repo/core/modules/tool/mappers/tool-call.response.dto";
 import type { GetToolResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
+import type { ListLastToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-last-tool-calls/list-last-tool-calls.response.dto";
+import type { ListToolCallsResponseDto } from "@repo/core/modules/tool/queries/list-tool-calls/list-tool-calls.response.dto";
+import type { ListToolFilesResponseDto } from "@repo/core/modules/tool/queries/list-tool-files/list-tool-files.response.dto";
 import type { ListToolGroupsResponseDto } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
+import {
+  ToolCallListService,
+  type ToolCallsInput,
+} from "@repo/core/modules/tool/services/tool-call-list/tool-call-list.service";
+import {
+  ToolCallWatchService,
+  type WatchToolCallInput,
+} from "@repo/core/modules/tool/services/tool-call-watch/tool-call-watch.service";
+import {
+  type RunToolInput,
+  ToolCallService,
+} from "@repo/core/modules/tool/services/tool-call/tool-call.service";
 import {
   ToolCatalogService,
   type ToolFileRef,
   type ToolRef,
   type WatchToolsOptions,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import { ToolDetailService } from "@repo/core/modules/tool/services/tool-detail/tool-detail.service";
+
+export interface ToolSecretUse {
+  name: string;
+  secrets: string[];
+}
 
 @Injectable()
 export class ToolService {
   public constructor(
     private readonly catalog: ToolCatalogService,
+    private readonly details: ToolDetailService,
     private readonly openIn: OpenInService,
+    private readonly caller: ToolCallService,
+    private readonly followed: ToolCallWatchService,
+    private readonly listed: ToolCallListService,
+    private readonly approvals: ToolApprovalDomainService,
   ) {}
 
   public groups(): Promise<ListToolGroupsResponseDto> {
@@ -24,7 +53,16 @@ export class ToolService {
   }
 
   public get(ref: ToolRef): Promise<GetToolResponseDto | null> {
-    return this.catalog.get(ref);
+    return this.details.get(ref);
+  }
+
+  public files(repoId: string): Promise<ListToolFilesResponseDto> {
+    return this.details.files(repoId);
+  }
+
+  public async secretUses(): Promise<ToolSecretUse[]> {
+    const tools = await this.catalog.every();
+    return tools.map(({ name, header }) => ({ name, secrets: header.secrets }));
   }
 
   public watchCatalog(
@@ -45,5 +83,38 @@ export class ToolService {
 
   public remove(ref: ToolFileRef): Promise<void> {
     return this.catalog.remove(ref);
+  }
+
+  public run(input: RunToolInput): Promise<RunToolResponseDto> {
+    return this.caller.run(input);
+  }
+
+  public stop(callId: string): Promise<void> {
+    return this.caller.stop(callId);
+  }
+
+  public watchCall(
+    input: WatchToolCallInput,
+    options: WatchToolsOptions,
+  ): AsyncGenerator<ToolCallChangeResponseDto> {
+    return this.followed.watchCall(input, options);
+  }
+
+  public watchCalls(
+    options: WatchToolsOptions,
+  ): AsyncGenerator<Record<string, never>> {
+    return this.followed.watchCalls(options);
+  }
+
+  public calls(input: ToolCallsInput): Promise<ListToolCallsResponseDto> {
+    return this.listed.calls(input);
+  }
+
+  public lastCalls(): Promise<ListLastToolCallsResponseDto> {
+    return this.listed.lastCalls();
+  }
+
+  public trustedNameOf(script: string): string | null {
+    return this.approvals.nameOf(script);
   }
 }

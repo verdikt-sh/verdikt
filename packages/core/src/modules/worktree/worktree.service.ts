@@ -62,6 +62,7 @@ import {
   WorktreeDocumentsService,
 } from "@repo/core/modules/worktree/services/worktree-documents/worktree-documents.service";
 import {
+  type FilesPlace,
   type TaskFolderEntry,
   type TaskFolderNamesRequest,
   type TaskFolderRequest,
@@ -287,8 +288,8 @@ export class WorktreeService implements OnApplicationBootstrap {
     return this.files.watchTaskFolder(taskId, request);
   }
 
-  public listFiles(taskId: string): Promise<WorktreeFileListing | null> {
-    return this.files.listFiles(taskId);
+  public listFiles(of: FilesPlace): Promise<WorktreeFileListing | null> {
+    return this.files.listFiles(of);
   }
 
   public isInitialPrompt(path: string): boolean {

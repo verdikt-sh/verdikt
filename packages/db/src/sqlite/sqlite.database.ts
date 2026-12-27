@@ -233,6 +233,10 @@ import {
   type TaskPanelTable,
 } from "@repo/db/sqlite/tables/task-panel.table";
 import {
+  TOOL_CALL_COLUMNS,
+  type ToolCallTable,
+} from "@repo/db/sqlite/tables/tool-call.table";
+import {
   TRUSTED_SCRIPT_COLUMNS,
   type TrustedScriptTable,
 } from "@repo/db/sqlite/tables/trusted-script.table";
@@ -305,6 +309,7 @@ export interface HostTables {
   new_flow: NewFlowTable;
   flow_conversation: FlowConversationTable;
   step_script_run: StepScriptRunTable;
+  tool_call: ToolCallTable;
   task_activity_outbox: TaskActivityOutboxTable;
   task_activity_outbox_target: TaskActivityOutboxTargetTable;
   member_task_activity: MemberTaskActivityTable;
@@ -372,6 +377,7 @@ export const SQLITE_COLUMNS = {
   new_flow: NEW_FLOW_COLUMNS,
   flow_conversation: FLOW_CONVERSATION_COLUMNS,
   step_script_run: STEP_SCRIPT_RUN_COLUMNS,
+  tool_call: TOOL_CALL_COLUMNS,
   task_activity_outbox: TASK_ACTIVITY_OUTBOX_COLUMNS,
   task_activity_outbox_target: TASK_ACTIVITY_OUTBOX_TARGET_COLUMNS,
   member_task_activity: MEMBER_TASK_ACTIVITY_COLUMNS,

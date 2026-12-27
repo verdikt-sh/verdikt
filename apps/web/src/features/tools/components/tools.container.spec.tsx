@@ -1,5 +1,6 @@
 import type {
   FlowGroups,
+  LastToolCalls,
   OpenInList,
   RepoList,
   ToolDetail,
@@ -27,6 +28,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
+  toolCall,
   toolDetail,
   toolGroups,
   toolInput,
@@ -47,6 +49,7 @@ type ToolFile = { repoId: string | null; name: string; file: string };
 
 const host = vi.hoisted(() => ({
   groups: vi.fn<() => Promise<ToolGroups>>(),
+  lastCalls: vi.fn<() => Promise<LastToolCalls>>(),
   get: vi.fn<(input: unknown) => Promise<ToolDetail | null>>(),
   showFile: vi.fn<(input: unknown) => Promise<never>>(),
   remove: vi.fn<(input: ToolFile) => Promise<null>>(),
@@ -75,6 +78,7 @@ vi.mock("~/lib/host", async () => {
   return fakeHost({
     tool: {
       groups: () => host.groups(),
+      lastCalls: () => host.lastCalls(),
       get: (input) => host.get(input),
       showFile: (input) => host.showFile(input),
       remove: (input) => host.remove(input),
@@ -150,6 +154,7 @@ const GROUPS = toolGroups({ platform: [ADD, FIND, BROKEN] }, [MINE]);
 beforeEach(() => {
   for (const mock of Object.values(host)) mock.mockReset();
   host.groups.mockResolvedValue(GROUPS);
+  host.lastCalls.mockResolvedValue({ calls: [] });
   host.flows.mockResolvedValue({ groups: [] });
   host.get.mockResolvedValue(toolDetail(ADD));
   host.showFile.mockReturnValue(new Promise(() => undefined));
@@ -212,27 +217,44 @@ function renderAt(path: string) {
   };
 }
 
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
 function rowsOf(list: HTMLElement): (string | null)[] {
   return within(list)
     .getAllByRole("listitem")
     .map((row) => row.textContent);
 }
 
-it("lists the tools of each repo by folder, then the personal ones, with what each asks and what is wrong", async () => {
+it("lists the tools of each repo by folder, then the personal ones, with what each asks, what is wrong and when it last ran", async () => {
+  host.lastCalls.mockResolvedValue({
+    calls: [
+      {
+        repoId: PLATFORM,
+        call: toolCall({ name: "clients/add", startedAt: hoursAgo(2) }),
+      },
+      {
+        repoId: null,
+        call: toolCall({ name: "tidy", startedAt: hoursAgo(5) }),
+      },
+    ],
+  });
   renderAt("/flows/tools");
 
   const platform = await screen.findByRole("list", { name: "platform" });
   await waitFor(() => {
     expect(rowsOf(platform)).toEqual([
       "clients/2",
-      "addAsks firstChangedAdd a client to the list.",
-      "findAsks onceNewFind a client by name.",
+      "addAsks firstChangedAdd a client to the list.2h",
+      "findAsks onceNewFind a client by name.Never",
       "videos/1",
-      "fetchThe header is not valid YAML.",
+      "fetchThe header is not valid YAML.Never",
     ]);
   });
   const personal = screen.getByRole("list", { name: "Personal" });
-  expect(rowsOf(personal)).toEqual(["tidyHidden"]);
+  expect(rowsOf(personal)).toEqual(["tidyHidden5h"]);
+  expect(screen.getAllByText("Last run")).toHaveLength(1);
   expect(within(personal).getByText("Hidden")).toHaveAttribute(
     "title",
     "platform has a tool of this name, used there instead.",
@@ -303,7 +325,7 @@ it("says when the tools could not be loaded", async () => {
   ).toBeVisible();
 });
 
-it("opens the page of a tool from its row, with its form and no way to run it yet", async () => {
+it("opens the page of a tool from its row, with its form", async () => {
   const { user, location } = renderAt("/flows/tools");
   await user.click(await screen.findByRole("link", { name: /^add/ }));
 
@@ -339,7 +361,6 @@ it("opens the page of a tool from its row, with its form and no way to run it ye
   expect(
     await within(form).findByText("Runs in ~/code/platform"),
   ).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Run" })).not.toBeInTheDocument();
 });
 
 it("shows what changed in a script since it was last trusted, and who changed it", async () => {
@@ -349,7 +370,9 @@ it("shows what changed in a script since it was last trusted, and who changed it
       changedAt: "2026-11-02T10:00:00.000Z",
       approval: {
         fingerprint: "two",
-        content: "echo two\n",
+        content: "--- clients/add.sh\necho two\n",
+        holdsMore: false,
+        loadsOutside: false,
         diff: {
           added: 1,
           removed: 1,
@@ -357,6 +380,7 @@ it("shows what changed in a script since it was last trusted, and who changed it
             { change: "removed", before: 1, after: null, text: "echo one" },
             { change: "added", before: null, after: 1, text: "echo two" },
           ],
+          files: ["clients/_api.sh"],
         },
       },
     }),
@@ -369,6 +393,7 @@ it("shows what changed in a script since it was last trusted, and who changed it
   expect(change).toHaveTextContent(/Ada, .*2/);
   expect(change).toHaveTextContent("echo one");
   expect(change).toHaveTextContent("echo two");
+  expect(within(change).getByText("In clients/_api.sh")).toBeVisible();
 });
 
 it.each(["clients/100%", "clients/100%25", "is it live?", "a b#c&d=e+f"])(

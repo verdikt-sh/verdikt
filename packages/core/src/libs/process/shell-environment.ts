@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 export const SHELL_READ_GUARDS = {
   VERDIKT_RESOLVING_ENVIRONMENT: "1",
@@ -88,6 +88,13 @@ function isUsablePathEntry(
     !hasControlCharacter(entry) &&
     !isFile(entry)
   );
+}
+
+export function absoluteEntries(path: string | undefined): string {
+  return (path ?? "")
+    .split(":")
+    .filter((entry) => isAbsolute(entry))
+    .join(":");
 }
 
 export function mergePaths(...lists: (string | undefined)[]): string {

@@ -307,6 +307,7 @@ const EXCEPTION_MESSAGES = {
     text: "Only its author can change this comment.",
   },
   "COMMENT.ID_TAKEN": { text: "This comment could not be saved." },
+  "TOOL.CALL_NOT_FOUND": { text: "This run of the tool is no longer kept." },
   "EXPORT.FAILED": { text: "Couldn't export a copy of your work" },
   "EXPORT.NOT_FOUND": { text: "That export is no longer in Downloads" },
   "TEAM.DOCUMENT_UNAVAILABLE": {

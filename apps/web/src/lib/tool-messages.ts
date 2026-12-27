@@ -7,6 +7,11 @@ export type ToolCode =
   | "TOOL.NOT_DELETED"
   | "TOOL.NAME_COPIED"
   | "TOOL.NOT_COPIED"
+  | "TOOL.NOT_RUN"
+  | "TOOL.NOT_STOPPED"
+  | "TOOL.CHANGED_MEANWHILE"
+  | "TOOL.RUN_NOT_READ"
+  | "TOOL.FILES_NOT_READ"
   | "TOOL.DELETED";
 
 export const TOOL_MESSAGES = {
@@ -23,5 +28,14 @@ export const TOOL_MESSAGES = {
   },
   "TOOL.NAME_COPIED": { text: "Name copied", detail: "{copied}" },
   "TOOL.NOT_COPIED": { text: "Could not copy it" },
+  "TOOL.NOT_RUN": { text: "The tool could not be run" },
+  "TOOL.NOT_STOPPED": { text: "The tool could not be stopped" },
+  "TOOL.CHANGED_MEANWHILE": {
+    text: "Its file changed, so nothing ran. Read the new version, then run it.",
+  },
+  "TOOL.RUN_NOT_READ": { text: "This run could not be read." },
+  "TOOL.FILES_NOT_READ": {
+    text: "The files of the repository could not be read.",
+  },
   "TOOL.DELETED": { text: "Tool deleted", detail: "{path}" },
 } as const satisfies Record<ToolCode, Message>;

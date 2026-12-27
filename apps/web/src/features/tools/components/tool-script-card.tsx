@@ -6,6 +6,7 @@ import { ScriptLines } from "~/components/script-lines";
 import { Card } from "~/components/ui/card";
 import { TrustBadge } from "~/features/tools/components/tool-badges";
 import { formatDay } from "~/lib/date-format";
+import { shownApproval } from "~/lib/tool-approval";
 
 function authorOf({ changedBy, changedAt }: ToolDetail): string | null {
   return changedBy === null || changedAt === null
@@ -36,7 +37,7 @@ export function ToolScriptCard({ tool }: { tool: ToolDetail }) {
       </div>
       <ScriptLines
         label={script}
-        content={approval.content}
+        content={shownApproval(approval.content)}
         diff={approval.diff}
         hunks
       />

@@ -830,6 +830,7 @@ describe("ScriptService", () => {
         name: "platform",
         scripts: [{ script: "launch", file: ".verdikt/launch.sh" }],
         flowScripts: [],
+        tools: [],
         mcpServers: [],
       },
     ]);
@@ -837,14 +838,16 @@ describe("ScriptService", () => {
     expect((await trust.trusted()).repos).toEqual([]);
   });
 
-  it("lists everything a repo is trusted for, flow scripts and MCP servers included, and revokes it all", async () => {
+  it("lists everything a repo is trusted for, flow scripts, tools and MCP servers included, and revokes it all", async () => {
     bed = await bootScripts();
     await bed.addRepo({ root: SCRIPT_TEST_ROOT, userName: "Ada Lovelace" });
     await bed.addRepo({ root: "/code/widget", userName: "Ada Lovelace" });
     const approvals = bed.module.get(TrustService);
     for (const script of [
       ".verdikt/scripts/context.sh",
+      "tool:videos/search",
       ".verdikt/mcp.yaml#issues",
+      "tool:notify",
       ".verdikt/scripts/notes#1.sh",
     ]) {
       await approvals.approve({
@@ -868,6 +871,7 @@ describe("ScriptService", () => {
           ".verdikt/scripts/context.sh",
           ".verdikt/scripts/notes#1.sh",
         ],
+        tools: ["notify", "videos/search"],
         mcpServers: [".verdikt/mcp.yaml#issues"],
       },
     ]);
@@ -945,6 +949,47 @@ describe("ScriptService", () => {
       repos: [{ repoId: repo?.repoId }],
       personalMcpServers: [],
     });
+  });
+
+  it("lists the user's own tools apart from the repos, even from a repo at their home folder, and revokes them with their own servers", async () => {
+    bed = await bootScripts();
+    const home = bed.module.get(McpServerService).personalRoot();
+    await bed.addRepo({ root: SCRIPT_TEST_ROOT, userName: "Ada Lovelace" });
+    await bed.addRepo({ root: home, userName: "Ada Lovelace" });
+    const approvals = bed.module.get(TrustService);
+    for (const [root, script] of [
+      [home, "tool:notify"],
+      [home, "tool:audio/mix"],
+      [home, "~/.verdikt/mcp.yaml#notes"],
+      [home, ".verdikt/scripts/mine.sh"],
+      [SCRIPT_TEST_ROOT, "tool:notify"],
+    ] as const) {
+      await approvals.approve({
+        root,
+        script,
+        content: LAUNCH,
+        fingerprint: approvals.fingerprintOf(LAUNCH),
+      });
+    }
+    const trust = bed.module.get(ScriptTrustService);
+
+    const before = await trust.trusted();
+    await trust.revoke(null);
+    const after = await trust.trusted();
+
+    expect(before.personalTools).toEqual(["audio/mix", "notify"]);
+    expect(before.repos).toHaveLength(2);
+    expect(before.repos).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ flowScripts: [], tools: ["notify"] }),
+        expect.objectContaining({
+          flowScripts: [".verdikt/scripts/mine.sh"],
+          tools: [],
+        }),
+      ]),
+    );
+    expect(after).toMatchObject({ personalTools: [], personalMcpServers: [] });
+    expect(after.repos).toEqual(before.repos);
   });
 
   it("asks about a changed script with its diff from the version last trusted", async () => {

@@ -1,4 +1,10 @@
-import type { ToolDetail, ToolGroups, ToolInput, ToolSummary } from "@repo/sdk";
+import type {
+  ToolCallDetail,
+  ToolDetail,
+  ToolGroups,
+  ToolInput,
+  ToolSummary,
+} from "@repo/sdk";
 
 const REPO_IDS: Readonly<Record<string, string>> = {
   platform: "0190a4c0-0000-7000-8000-0000000000aa",
@@ -57,10 +63,43 @@ export function toolDetail(
   return {
     ...tool,
     source,
-    approval: { fingerprint: "one", content: source, diff: null },
+    approval: {
+      fingerprint: "one",
+      content: `--- ${tool.script}\n${source}`,
+      holdsMore: false,
+      loadsOutside: false,
+      diff: null,
+    },
     changedBy: null,
     changedAt: null,
     runsIn: "~/code/platform",
+    foundSecrets: [],
+    envFileUnreadable: false,
+    ...more,
+  };
+}
+
+export function toolCall(
+  more: Partial<ToolCallDetail> & { name: string },
+): ToolCallDetail {
+  const at = new Date().toISOString();
+  return {
+    id: "0190a4c0-0000-7000-8000-0000000000c1",
+    level: "project",
+    caller: { kind: "person" },
+    given: {
+      values: {},
+      arguments: [],
+      masked: { values: [], arguments: false },
+    },
+    status: "passed",
+    ending: "code",
+    exitCode: 0,
+    createdAt: at,
+    startedAt: at,
+    endedAt: at,
+    failure: null,
+    outputs: [],
     ...more,
   };
 }

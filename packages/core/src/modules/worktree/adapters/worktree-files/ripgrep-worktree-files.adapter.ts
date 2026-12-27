@@ -24,7 +24,7 @@ export interface RipgrepWorktreeFilesAdapterOptions {
 }
 
 interface Scan {
-  taskId: string;
+  id: string;
   worktree: string;
   rg: string;
   env: Record<string, string>;
@@ -107,7 +107,7 @@ export class RipgrepWorktreeFilesAdapter implements WorktreeFilesPort {
   }
 
   public async list({
-    taskId,
+    id,
     worktree,
     slug,
     maxFiles,
@@ -123,21 +123,23 @@ export class RipgrepWorktreeFilesAdapter implements WorktreeFilesPort {
     const env = this.options.shell.agentEnvironment({});
     const [rest, taskFolder] = await Promise.all([
       this.scan({
-        taskId,
+        id,
         worktree,
         rg,
         env,
         args: LISTED,
         absentIsEmpty: false,
       }),
-      this.scan({
-        taskId,
-        worktree,
-        rg,
-        env,
-        args: [...LISTED, "--no-ignore", "--", `${TASKS_FOLDER}/${slug}`],
-        absentIsEmpty: true,
-      }),
+      slug === null
+        ? { paths: [], cut: false }
+        : this.scan({
+            id,
+            worktree,
+            rg,
+            env,
+            args: [...LISTED, "--no-ignore", "--", `${TASKS_FOLDER}/${slug}`],
+            absentIsEmpty: true,
+          }),
     ]);
     if (rest === null || taskFolder === null) {
       return null;
@@ -165,7 +167,7 @@ export class RipgrepWorktreeFilesAdapter implements WorktreeFilesPort {
   }
 
   private async scan({
-    taskId,
+    id,
     worktree,
     rg,
     env,
@@ -175,7 +177,7 @@ export class RipgrepWorktreeFilesAdapter implements WorktreeFilesPort {
     let ran: RunOutput;
     try {
       ran = await this.options.processes.run({
-        owner: { kind: "worktree-files", id: taskId },
+        owner: { kind: "worktree-files", id: id },
         command: rg,
         args,
         cwd: worktree,

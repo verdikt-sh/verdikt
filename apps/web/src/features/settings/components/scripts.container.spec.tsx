@@ -45,7 +45,7 @@ const PLATFORM = "0190a4c0-0000-7000-8000-0000000000a1";
 const WIDGET = "0190a4c0-0000-7000-8000-0000000000a2";
 
 const NONE_YET =
-  "None yet. Verdikt asks before it first runs a repository's scripts.";
+  "None yet. Verdikt asks before it first runs a repository's scripts or tools.";
 
 const NOT_READ = "The repositories you trust could not be read.";
 
@@ -59,6 +59,7 @@ const TRUSTED: TrustedRepos = {
       name: "platform",
       scripts: [LAUNCH, TEARDOWN],
       flowScripts: [],
+      tools: [],
       mcpServers: [],
     },
     {
@@ -66,9 +67,11 @@ const TRUSTED: TrustedRepos = {
       name: "widget",
       scripts: [LAUNCH],
       flowScripts: [],
+      tools: [],
       mcpServers: [],
     },
   ],
+  personalTools: [],
   personalMcpServers: [],
   portRangeSize: 20,
 };
@@ -192,13 +195,14 @@ it("lists each trusted repo with the scripts it trusts, and a Revoke", async () 
   ).toBeInTheDocument();
 });
 
-it("counts the flow scripts and MCP servers a repo is trusted for, and gives each one its own line", async () => {
+it("counts the flow scripts, tools and MCP servers a repo is trusted for, and gives each one its own line", async () => {
   host.trusted.mockResolvedValue({
     ...TRUSTED,
     repos: [
       {
         ...TRUSTED.repos[1],
         flowScripts: [".verdikt/scripts/context.sh", "scripts/check.sh"],
+        tools: ["clients/add"],
         mcpServers: [".verdikt/mcp.yaml#issues"],
       },
       {
@@ -213,7 +217,7 @@ it("counts the flow scripts and MCP servers a repo is trusted for, and gives eac
 
   const widget = within(rowOf("widget"));
   expect(rowOf("widget")).toHaveTextContent(
-    /^widgetlaunch\.sh, 2 flow scripts, 1 MCP server\.verdikt/u,
+    /^widgetlaunch\.sh, 2 flow scripts, 1 tool, 1 MCP server\.verdikt/u,
   );
   for (const line of [
     ".verdikt/scripts/context.sh",
@@ -222,6 +226,9 @@ it("counts the flow scripts and MCP servers a repo is trusted for, and gives eac
   ]) {
     expect(widget.getByText(line)).toBeInTheDocument();
   }
+  expect(widget.getByRole("group", { name: "Tools" })).toHaveTextContent(
+    /^clients\/add$/u,
+  );
   expect(
     within(rowOf("platform")).getByText("1 flow script"),
   ).toBeInTheDocument();
@@ -232,6 +239,7 @@ it("lists the MCP servers only the user declares under the repos, and puts them 
   host.revoke.mockReturnValue(answer.promise);
   host.trusted.mockResolvedValue({
     ...TRUSTED,
+    personalTools: [],
     personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
   });
   openScripts();
@@ -474,6 +482,7 @@ it("lists the user's own MCP servers when they trust no repository, and explains
   host.trusted.mockResolvedValue({
     ...TRUSTED,
     repos: [],
+    personalTools: [],
     personalMcpServers: ["~/.verdikt/mcp.yaml#notes"],
   });
   openScripts();
@@ -486,6 +495,7 @@ it("lists the user's own MCP servers when they trust no repository, and explains
 it("says when no repository is trusted yet, and explains the scripts at once", async () => {
   host.trusted.mockResolvedValue({
     repos: [],
+    personalTools: [],
     personalMcpServers: [],
     portRangeSize: 10,
   });

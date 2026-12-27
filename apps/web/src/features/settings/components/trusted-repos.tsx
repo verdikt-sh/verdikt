@@ -11,10 +11,15 @@ import { scriptFileName } from "~/lib/script-file";
 type TrustedRow = Omit<TrustedRepo, "repoId"> & { repoId: string | null };
 
 const FLOW_SCRIPT = { one: "flow script", other: "flow scripts" };
+const TOOL = { one: "tool", other: "tools" };
 const MCP_SERVER = { one: "MCP server", other: "MCP servers" };
 
-function rowsOf({ repos, personalMcpServers }: Trusted): TrustedRow[] {
-  return personalMcpServers.length === 0
+function rowsOf({
+  repos,
+  personalTools,
+  personalMcpServers,
+}: Trusted): TrustedRow[] {
+  return personalTools.length === 0 && personalMcpServers.length === 0
     ? repos
     : [
         ...repos,
@@ -23,20 +28,40 @@ function rowsOf({ repos, personalMcpServers }: Trusted): TrustedRow[] {
           name: "Personal",
           scripts: [],
           flowScripts: [],
+          tools: personalTools,
           mcpServers: personalMcpServers,
         },
       ];
 }
 
-function countsOf({ flowScripts, mcpServers }: TrustedRow): string[] {
+function countsOf({ flowScripts, tools, mcpServers }: TrustedRow): string[] {
   return [
     ...(flowScripts.length === 0
       ? []
       : [formatCounted(flowScripts.length, FLOW_SCRIPT)]),
+    ...(tools.length === 0 ? [] : [formatCounted(tools.length, TOOL)]),
     ...(mcpServers.length === 0
       ? []
       : [formatCounted(mcpServers.length, MCP_SERVER)]),
   ];
+}
+
+function TrustedNames({
+  names,
+  label,
+}: {
+  names: readonly string[];
+  label: string;
+}) {
+  return names.length === 0 ? null : (
+    <div role="group" aria-label={label}>
+      {names.map((name) => (
+        <div key={name} className="mt-0.5 font-mono text-command wrap-anywhere">
+          {name}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function TrustedDetail({ row }: { row: TrustedRow }) {
@@ -49,11 +74,11 @@ function TrustedDetail({ row }: { row: TrustedRow }) {
         {names !== "" && counts !== "" && ", "}
         {counts}
       </div>
-      {[...row.flowScripts, ...row.mcpServers].map((path) => (
-        <div key={path} className="mt-0.5 font-mono text-command wrap-anywhere">
-          {path}
-        </div>
-      ))}
+      <div className="flex flex-col gap-1.5">
+        <TrustedNames names={row.flowScripts} label="Flow scripts" />
+        <TrustedNames names={row.tools} label="Tools" />
+        <TrustedNames names={row.mcpServers} label="MCP servers" />
+      </div>
     </>
   );
 }
@@ -75,7 +100,8 @@ export function TrustedRepos({
     <div ref={section} tabIndex={-1} className="outline-none">
       {rows.length === 0 ? (
         <SettingNote>
-          None yet. Verdikt asks before it first runs a repository's scripts.
+          None yet. Verdikt asks before it first runs a repository's scripts or
+          tools.
         </SettingNote>
       ) : (
         <ul
