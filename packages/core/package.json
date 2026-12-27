@@ -48,6 +48,7 @@
     "@xterm/addon-serialize": "catalog:",
     "@xterm/addon-unicode11": "catalog:",
     "@xterm/headless": "catalog:",
+    "croner": "catalog:",
     "kysely": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",

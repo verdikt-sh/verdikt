@@ -1,0 +1,196 @@
+import { Module } from "@nestjs/common";
+import type { TestingModule } from "@nestjs/testing";
+import { AUTOMATION_DB } from "@repo/core/modules/automation/database/automation.tables";
+import { AutomationRepository } from "@repo/core/modules/automation/database/automation/automation.repository";
+import {
+  AUTOMATION_REPOSITORY,
+  type AutomationRepositoryPort,
+} from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import { OccurrenceRepository } from "@repo/core/modules/automation/database/occurrence/occurrence.repository";
+import {
+  OCCURRENCE_REPOSITORY,
+  type OccurrenceRepositoryPort,
+} from "@repo/core/modules/automation/database/occurrence/occurrence.repository.port";
+import { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import { OccurrenceAggregate } from "@repo/core/modules/automation/domain/occurrence/occurrence.aggregate";
+import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { createCoreTestingModule } from "@repo/core/test-utils/core-testing";
+import {
+  startDatabaseUnderTest,
+  testDatabaseKind,
+} from "@repo/core/test-utils/database-under-test";
+import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+@Module({
+  providers: [
+    CoreDatabaseModule.provideTables(AUTOMATION_DB),
+    { provide: AUTOMATION_REPOSITORY, useClass: AutomationRepository },
+    { provide: OCCURRENCE_REPOSITORY, useClass: OccurrenceRepository },
+  ],
+})
+class AutomationFixtureModule {}
+
+const AT = new Date("2026-12-25T07:00:00.000Z");
+
+function idOf(index: number): string {
+  return `0190a3c2-7b1e-7c00-8000-${String(index).padStart(12, "0")}`;
+}
+
+const REPORT = { id: idOf(900), name: "Client report" };
+
+function occurrenceOf(
+  index: number,
+  {
+    automation = REPORT,
+    scheduledFor = null,
+    namedAt = AT,
+  }: {
+    automation?: typeof REPORT;
+    scheduledFor?: Date | null;
+    namedAt?: Date;
+  } = {},
+): OccurrenceAggregate {
+  return OccurrenceAggregate.reserve({
+    id: idOf(index),
+    taskId: idOf(100 + index),
+    automation,
+    trigger: scheduledFor === null ? "manual" : "schedule",
+    scheduledFor,
+    namedAt,
+    at: AT,
+  });
+}
+
+describe.runIf(testDatabaseKind() === "sqlite")(
+  "OccurrenceRepository, on SQLite only: the automation tables exist in the host's database alone",
+  () => {
+    let module: TestingModule;
+    let occurrences: OccurrenceRepositoryPort;
+    let automations: AutomationRepositoryPort;
+
+    beforeEach(async () => {
+      const database = await startDatabaseUnderTest("sqlite");
+      ({ module } = await createCoreTestingModule({
+        dialect: database.dialect(),
+        migrations: sqliteMigrations,
+        imports: [AutomationFixtureModule],
+      }));
+      occurrences = module.get<symbol, OccurrenceRepositoryPort>(
+        OCCURRENCE_REPOSITORY,
+      );
+      automations = module.get<symbol, AutomationRepositoryPort>(
+        AUTOMATION_REPOSITORY,
+      );
+    });
+
+    afterEach(async () => {
+      await module.close();
+    });
+
+    it("refuses a second run of one automation for the same scheduled time", async () => {
+      await occurrences.save(occurrenceOf(1, { scheduledFor: AT }));
+
+      await expect(
+        occurrences.save(occurrenceOf(2, { scheduledFor: AT })),
+      ).rejects.toThrow(/UNIQUE/u);
+      await occurrences.save(
+        occurrenceOf(3, {
+          scheduledFor: AT,
+          automation: { id: idOf(901), name: "Other" },
+        }),
+      );
+      await occurrences.save([occurrenceOf(4), occurrenceOf(5)]);
+      expect(
+        await occurrences.findPage(REPORT.id, { after: null, limit: 10 }),
+      ).toHaveLength(3);
+    });
+
+    it("reads back what held a run and how it ended", async () => {
+      const held = occurrenceOf(1);
+      held.held(
+        {
+          reason: "scripts",
+          scripts: [{ script: "scripts/fetch.sh", reason: "changed" }],
+          commands: [],
+          secrets: ["TOKEN"],
+          servers: [],
+          problem: null,
+        },
+        AT,
+      );
+      const ended = occurrenceOf(2);
+      ended.started(AT);
+      ended.settled(
+        {
+          result: "failed",
+          endedAt: AT,
+          failedStep: { number: 2, name: "analyse" },
+        },
+        AT,
+      );
+      await occurrences.save([held, ended]);
+
+      expect(await occurrences.getById(held.id)).toEqual(held);
+      expect(await occurrences.getById(ended.id)).toEqual(ended);
+      expect(await occurrences.findUnsettled()).toEqual([]);
+    });
+
+    it("pages from the newest, by id for runs of the same time, without a gap or a repeat", async () => {
+      const later = new Date(AT.getTime() + 60_000);
+      await occurrences.save([
+        occurrenceOf(1),
+        occurrenceOf(2),
+        occurrenceOf(3),
+        occurrenceOf(4, { namedAt: later }),
+      ]);
+
+      const first = await occurrences.findPage(REPORT.id, {
+        after: null,
+        limit: 2,
+      });
+      const last = first.at(-1);
+      const second = await occurrences.findPage(REPORT.id, {
+        after:
+          last === undefined ? null : { namedAt: last.namedAt, id: last.id },
+        limit: 2,
+      });
+
+      expect([...first, ...second].map(({ id }) => id)).toEqual(
+        [4, 1, 2, 3].map(idOf),
+      );
+    });
+
+    it("gives the last run of each automation that is still there", async () => {
+      const automationOf = (index: number) =>
+        AutomationAggregate.create({
+          id: idOf(index),
+          owner: { orgId: idOf(1), owner: idOf(2) },
+          draft: {
+            name: "Report",
+            flow: { level: "project", name: "report" },
+            repo: { id: idOf(3), name: "platform", remote: null },
+            launchText: null,
+            inputs: { values: {}, secrets: [] },
+            cron: "0 8 * * *",
+          },
+          at: AT,
+        });
+      const kept = automationOf(900);
+      const removed = automationOf(901);
+      removed.remove(AT);
+      await automations.save([kept, removed]);
+      await occurrences.save([
+        occurrenceOf(1),
+        occurrenceOf(2, { namedAt: new Date(AT.getTime() + 60_000) }),
+        occurrenceOf(3, { automation: { id: removed.id, name: "Removed" } }),
+      ]);
+
+      expect((await occurrences.findLastOfEach()).map(({ id }) => id)).toEqual([
+        idOf(2),
+      ]);
+      expect(await automations.findAll()).toEqual([kept]);
+      expect(await automations.getById(removed.id)).toEqual(removed);
+    });
+  },
+);

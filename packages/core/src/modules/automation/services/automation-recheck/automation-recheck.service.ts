@@ -1,0 +1,88 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import {
+  AUTOMATION_REPOSITORY,
+  type AutomationRepositoryPort,
+} from "@repo/core/modules/automation/database/automation/automation.repository.port";
+import type { AutomationAggregate } from "@repo/core/modules/automation/domain/automation/automation.aggregate";
+import { AutomationCheckService } from "@repo/core/modules/automation/services/automation-check/automation-check.service";
+import { AutomationTurnService } from "@repo/core/modules/automation/services/automation-turn/automation-turn.service";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
+import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { RepoAddedEvent } from "@repo/core/modules/repo/domain/repo/repo-added.event";
+import { RepoBaseMovedEvent } from "@repo/core/modules/repo/domain/repo/repo-base-moved.event";
+import { RepoDisconnectedEvent } from "@repo/core/modules/repo/domain/repo/repo-disconnected.event";
+import { RepoStartBranchChosenEvent } from "@repo/core/modules/repo/domain/repo/repo-start-branch-chosen.event";
+
+type RepoEvent =
+  | RepoAddedEvent
+  | RepoBaseMovedEvent
+  | RepoDisconnectedEvent
+  | RepoStartBranchChosenEvent;
+
+@EventsHandler(
+  RepoAddedEvent,
+  RepoBaseMovedEvent,
+  RepoDisconnectedEvent,
+  RepoStartBranchChosenEvent,
+)
+@Injectable()
+export class AutomationRecheckService implements IEventHandler<RepoEvent> {
+  private readonly logger: LoggerPort;
+
+  public constructor(
+    @Inject(AUTOMATION_REPOSITORY)
+    private readonly automations: AutomationRepositoryPort,
+    private readonly checks: AutomationCheckService,
+    private readonly turns: AutomationTurnService,
+    private readonly clock: ClockService,
+    logging: LoggingService,
+  ) {
+    this.logger = logging.child({ context: "automation" });
+  }
+
+  public async handle({ repoId }: RepoEvent): Promise<void> {
+    await this.logged(async () => {
+      await this.recheck(await this.automations.findOfRepo(repoId));
+    });
+  }
+
+  public async recheckOne(id: string): Promise<void> {
+    await this.logged(async () => {
+      await this.recheck([await this.turns.live(id)]);
+    });
+  }
+
+  private async recheck(
+    automations: readonly AutomationAggregate[],
+  ): Promise<void> {
+    const [first] = automations;
+    if (first === undefined) {
+      return;
+    }
+    const pauses = await this.checks.pausesOf(
+      await this.checks.repoOf(first.repo.id),
+      automations,
+    );
+    for (const [index, checked] of automations.entries()) {
+      await this.logged(async () => {
+        await this.turns.change(checked.id, (automation) =>
+          automation.isAsRead(checked)
+            ? automation.paused(pauses[index] ?? null, this.clock.now())
+            : false,
+        );
+      });
+    }
+  }
+
+  private async logged(work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.logger.warn("the automations of a repo could not be checked again", {
+        err: error,
+      });
+    }
+  }
+}

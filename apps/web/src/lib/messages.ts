@@ -319,6 +319,7 @@ const EXCEPTION_MESSAGES = {
     text: "The worktree of this task is not ready.",
     detail: "Start the session again once it is.",
   },
+  "AUTOMATION.NOT_FOUND": { text: "This automation is no longer there." },
   "FLOW.NOT_FOUND": { text: "This flow is no longer there." },
   "FLOW_START.NOT_TRUSTED": {
     text: "A script of this flow is not approved",

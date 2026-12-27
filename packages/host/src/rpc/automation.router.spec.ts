@@ -1,0 +1,262 @@
+import { MessageChannel } from "node:worker_threads";
+
+import type { INestApplicationContext } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { CommandBus, QueryBus } from "@nestjs/cqrs";
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/message-port";
+import type { ContractRouterClient } from "@orpc/contract";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
+import { ArchiveService } from "@repo/core/modules/archive/archive.service";
+import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { DocumentService } from "@repo/core/modules/document/document.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
+import { ScriptService } from "@repo/core/modules/script/script.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
+import { SyncService } from "@repo/core/modules/sync/sync.service";
+import { SystemService } from "@repo/core/modules/system/system.service";
+import { TeamService } from "@repo/core/modules/team/team.service";
+import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
+import { fakeSkillDiskOf } from "@repo/core/test-utils/skill-testing";
+import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import { HostModule } from "@repo/host/host.module";
+import { hostRouter } from "@repo/host/rpc/host.router";
+import { HostRpcServer } from "@repo/host/rpc/rpc.server";
+import type { HostContract } from "@repo/sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ROOT = "/code/platform";
+const TOKEN = "xoxb-planted-router-secret-6604";
+const OPEN_KEYCHAIN = {
+  encrypt: (plain: string) => Promise.resolve(plain),
+  decrypt: (cipher: string) => Promise.resolve(cipher),
+};
+const REPORT = [
+  "inputs:",
+  "  client: { type: text, required: true, label: Client }",
+  "  token: { type: text, secret: true }",
+  "steps:",
+  "  - id: fetch",
+  "    run: ./scripts/fetch.sh",
+  "  - id: review",
+  "    ask: Send the report?",
+  "",
+].join("\n");
+
+describe("the automation routes", () => {
+  let app: INestApplicationContext;
+  let channel: MessageChannel;
+  let client: ContractRouterClient<HostContract>;
+  let repoId: string;
+
+  beforeEach(async () => {
+    app = await NestFactory.createApplicationContext(
+      HostModule.forRoot({
+        env: { VERDIKT_APP_VERSION: "9.9.9", VERDIKT_HOST_ADAPTERS: "fake" },
+        run: null,
+        cipher: OPEN_KEYCHAIN,
+        testServerFile: null,
+      }),
+      { logger: false },
+    );
+    app.get(SystemService).markReady();
+    channel = new MessageChannel();
+    const server = new HostRpcServer(hostRouter, () => undefined);
+    server.connect(channel.port2, {
+      queryBus: app.get(QueryBus),
+      commandBus: app.get(CommandBus),
+      scripts: app.get(ScriptService),
+      sessions: app.get(SessionService),
+      documents: app.get(DocumentService),
+      archives: app.get(ArchiveService),
+      sync: app.get(SyncService),
+      insights: app.get(InsightsService),
+      team: app.get(TeamService),
+      flows: app.get(FlowService),
+      problemReports: app.get(ProblemReportService),
+      agentAccounts: app.get(AgentAccountService),
+      automations: app.get(AutomationService),
+    });
+    channel.port1.start();
+    client = createORPCClient(new RPCLink({ port: channel.port1 }));
+    const tasks = fakeTaskCreationOf(app);
+    tasks.git.addRepository({ root: ROOT, userName: "Ada Lovelace" });
+    tasks.picker.answer(ROOT);
+    repoId = (await client.repo.add())?.id ?? "";
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "report", text: REPORT },
+    ]);
+    fakeFlowDiskOf(app).putScripts(ROOT, {
+      "scripts/fetch.sh": "#!/bin/sh\necho fetch\n",
+    });
+  });
+
+  afterEach(async () => {
+    channel.port1.close();
+    await app.close();
+  });
+
+  const form = (inputs: Record<string, string>) => ({
+    orgId: null,
+    name: "Client report",
+    flow: { level: "project" as const, name: "report" },
+    repoId,
+    launchText: null,
+    inputs,
+    cron: "0 8 * * *",
+  });
+
+  async function created(): Promise<string> {
+    const { automation } = await client.automation.create(
+      form({ client: "acme", token: TOKEN }),
+    );
+    if (automation === null) {
+      throw new Error("the automation was refused");
+    }
+    return automation.automation.id;
+  }
+
+  it("creates an automation without giving its secret answer back, and answers with the error of each field", async () => {
+    const refused = await client.automation.create({
+      ...form({}),
+      cron: "@daily",
+    });
+    expect(refused).toMatchObject({
+      automation: null,
+      errors: {
+        inputs: [{ name: "client", label: "Client", kind: "missing" }],
+        cron: { reason: "nickname", part: null, value: "@daily" },
+      },
+    });
+
+    const id = await created();
+    const { automation: read } = await client.automation.get({ id });
+    expect(read).toMatchObject({
+      automation: { flow: { id: `project:${ROOT}:report` }, enabled: true },
+      launchText: null,
+      inputs: { client: "acme" },
+      secretInputs: [{ name: "token", kept: true }],
+    });
+    expect(JSON.stringify(read)).not.toContain(TOKEN);
+  });
+
+  it("keeps the launch text of a flow that takes one, and says when it is missing", async () => {
+    fakeFlowDiskOf(app).put(`${ROOT}/.verdikt/flows`, [
+      { name: "digest", text: "steps:\n  - skill: digest\n" },
+    ]);
+    fakeSkillDiskOf(app).put(`${ROOT}/.claude/skills`, [
+      { folder: "digest", text: "---\nname: digest\n---\nSum it up." },
+    ]);
+    const digest = {
+      ...form({}),
+      flow: { level: "project" as const, name: "digest" },
+    };
+
+    expect(await client.automation.create(digest)).toMatchObject({
+      automation: null,
+      errors: { launchText: "missing" },
+    });
+    expect(
+      await client.automation.create({ ...digest, launchText: "last week" }),
+    ).toMatchObject({ automation: { launchText: "last week" }, errors: null });
+  });
+
+  it("runs now, shows the script that holds the run, starts it once approved, and lists it", async () => {
+    const id = await created();
+    const { occurrence: run } = await client.automation.runNow({ id });
+    expect(run).toMatchObject({ status: "starting", trigger: "manual" });
+    const held = await vi.waitFor(async () => {
+      const detail = await client.automation.occurrence({ id: run?.id ?? "" });
+      if (detail.occurrence?.status !== "held") {
+        throw new Error("the run is not held yet");
+      }
+      return { ...detail, occurrence: detail.occurrence };
+    });
+    expect(held).toMatchObject({
+      occurrence: { hold: { reason: "scripts" }, task: null },
+      questions: [{ script: "scripts/fetch.sh", reason: "new" }],
+    });
+
+    const { occurrence: approved } = await client.automation.approve({
+      id: held.occurrence.id,
+      shown: held.questions.map(({ root, script, fingerprint }) => ({
+        root,
+        script,
+        fingerprint,
+      })),
+    });
+
+    expect(approved).toMatchObject({ status: "starting", hold: null });
+    const started = await vi.waitFor(async () => {
+      const { occurrence } = await client.automation.occurrence({
+        id: held.occurrence.id,
+      });
+      expect(occurrence).toMatchObject({ task: { place: "live" } });
+      return occurrence;
+    });
+    expect(await client.automation.list({ orgId: null })).toMatchObject({
+      automations: [{ id, runs: [{ id: started?.id }] }],
+    });
+    expect(
+      await client.automation.occurrences({
+        automationId: id,
+        after: null,
+        limit: 50,
+      }),
+    ).toMatchObject({
+      occurrences: [{ id: started?.id }],
+      total: 1,
+      next: null,
+    });
+    expect(
+      await client.automation.runsOfTasks({
+        taskIds: [started?.task?.id ?? ""],
+      }),
+    ).toMatchObject({ runs: [{ automationId: id, automationRemoved: false }] });
+  });
+
+  it("skips a held run, turns the automation off, and removes it", async () => {
+    const id = await created();
+    const { occurrence: run } = await client.automation.runNow({ id });
+    await vi.waitFor(async () => {
+      expect(await client.automation.skip({ id: run?.id ?? "" })).toMatchObject(
+        { occurrence: { status: "skipped", skipReason: "by-you" } },
+      );
+    });
+
+    expect(await client.automation.turn({ id, enabled: false })).toMatchObject({
+      automation: { automation: { enabled: false, nextRunAt: null } },
+    });
+    expect(await client.automation.remove({ id })).toEqual({ id });
+    expect(await client.automation.get({ id })).toEqual({
+      automation: null,
+    });
+    await expect(client.automation.runNow({ id })).rejects.toMatchObject({
+      code: "AUTOMATION.NOT_FOUND",
+    });
+  });
+
+  it("previews a schedule, tells where a flow asks, and tells the page what changed", async () => {
+    expect(
+      (await client.automation.preview({ cron: "0 8 * * *" })).next,
+    ).toHaveLength(3);
+    expect(
+      await client.automation.flowAsks({
+        repoId,
+        level: "project",
+        name: "report",
+      }),
+    ).toEqual({ step: 2 });
+
+    const id = await created();
+    const changes = await client.automation.watchChanges();
+    const next = changes.next();
+    await vi.waitFor(async () => {
+      await client.automation.runNow({ id });
+      expect(await next).toMatchObject({ value: { automationId: id } });
+    });
+    await changes.return();
+  });
+});

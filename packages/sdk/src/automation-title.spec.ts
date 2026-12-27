@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { automationRunTitle, automationStampOf } from "./automation-title.js";
+import { TASK_TITLE_LENGTH } from "./task-title.js";
+
+const MORNING = new Date(2026, 11, 5, 8, 3);
+
+describe("the title of an automation's run", () => {
+  it("writes the local date and time so that names sort by time", () => {
+    expect(automationStampOf(MORNING)).toBe("2026-12-05 08h03m");
+  });
+
+  it("puts the name before the date", () => {
+    expect(automationRunTitle("Client report", MORNING)).toBe(
+      "Client report · 2026-12-05 08h03m",
+    );
+  });
+
+  it("cuts the name and never the date", () => {
+    const title = automationRunTitle("report ".repeat(40), MORNING);
+
+    expect(Array.from(title).length).toBeLessThanOrEqual(TASK_TITLE_LENGTH);
+    expect(title).toMatch(/^report report .*… · 2026-12-05 08h03m$/u);
+  });
+
+  it("keeps a name of exactly the room left", () => {
+    const name = "x".repeat(100);
+
+    expect(automationRunTitle(name, MORNING)).toBe(
+      `${name} · 2026-12-05 08h03m`,
+    );
+  });
+});

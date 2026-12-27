@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const FAKE_ADAPTER = /^(Fake|InMemory)\w+Adapter$/;
 const CHOSEN_BY_THE_HOST = new Set(["PinoLoggerAdapter"]);
+const REACHES_NOTHING_OUTSIDE = new Set(["CronerScheduleAdapter"]);
 const SILENT_KEYCHAIN = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -167,7 +168,10 @@ describe("HostModule", () => {
     );
     expect(
       adapters.filter(
-        (name) => !FAKE_ADAPTER.test(name) && !CHOSEN_BY_THE_HOST.has(name),
+        (name) =>
+          !FAKE_ADAPTER.test(name) &&
+          !CHOSEN_BY_THE_HOST.has(name) &&
+          !REACHES_NOTHING_OUTSIDE.has(name),
       ),
     ).toEqual([]);
   });
