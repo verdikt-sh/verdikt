@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { type DynamicModule, Module } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
+import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
 import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
@@ -165,6 +166,7 @@ export class HostModule {
         CoreTaskActivityModule,
         CoreSkillUseModule,
         CoreCommentModule,
+        CoreAgentAccountModule,
         CoreArchiveModule,
         CoreExportModule,
         CoreProblemReportModule,

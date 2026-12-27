@@ -24,6 +24,7 @@ import {
   windowRecordingRenders,
 } from "./render-budget.js";
 import { connect, openApp, openOrganization } from "./server-screen.js";
+import { syncStatus } from "./sync-screen.js";
 import { NORTHWIND, TestServer } from "./test-server.js";
 
 const MANY_CARDS = { VERDIKT_FAKE_TEAM: "5000" };
@@ -137,6 +138,7 @@ test(
         await openBoard(page);
         const changing = myColumn(page).getByRole("link").first();
         await checkServer(page);
+        await expect(syncStatus(page)).toHaveText("Synced");
         const before = await changing.textContent();
 
         await startRecordingRenders(page);

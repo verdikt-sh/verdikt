@@ -13,7 +13,14 @@ import {
   openOrganization,
   organizationCard,
 } from "./server-screen.js";
-import { leaveSettings, OWNER, rowsOf, syncStatus } from "./sync-screen.js";
+import {
+  leaveSettings,
+  memberOf,
+  organisationOf,
+  OWNER,
+  rowsOf,
+  syncStatus,
+} from "./sync-screen.js";
 
 const TASKS = 1000;
 const UPLOADS_A_THOUSAND = 240_000;
@@ -31,9 +38,14 @@ test(
       await withApp(userData, async (app) => {
         await openApp(app, "light");
       });
+      const organisation = await server.dump();
       seedArchivedTasks(userData, {
         count: TASKS,
         titleOf: (index) => `Archived task ${String(index + 1)}`,
+        writtenIn: {
+          orgId: organisationOf(organisation),
+          owner: memberOf(organisation, OWNER.email),
+        },
       });
 
       await withApp(userData, async (app) => {

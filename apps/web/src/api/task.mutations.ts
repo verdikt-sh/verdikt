@@ -44,6 +44,7 @@ import {
   withTaskBack,
   withTaskOnTop,
   withTaskState,
+  withWorktreeMade,
   type NewTask,
 } from "~/lib/task-cache";
 import { withNewTitle, withOldTitle } from "~/lib/title-cache";
@@ -52,9 +53,10 @@ export type TaskPin = { taskId: string; pinned: boolean };
 
 export function useCreateTask() {
   const queryClient = useQueryClient();
-  return useMutation(
-    optimisticMutation(queryClient, {
-      queryKey: taskListQuery().queryKey,
+  const { queryKey } = taskListQuery();
+  return useMutation({
+    ...optimisticMutation(queryClient, {
+      queryKey,
       mutationKey: orpc.task.create.mutationKey(),
       call: ({
         id,
@@ -86,7 +88,12 @@ export function useCreateTask() {
       }),
       revert: (list, { input }) => withoutTask(list, input.id),
     }),
-  );
+    onSuccess: (created) => {
+      queryClient.setQueryData<TaskList>(queryKey, (list) =>
+        list === undefined ? list : withWorktreeMade(list, created),
+      );
+    },
+  });
 }
 
 export function useRenameTask() {

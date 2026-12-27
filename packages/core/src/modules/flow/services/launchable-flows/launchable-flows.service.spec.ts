@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -195,6 +202,19 @@ describe("the flows a run again reads in its task's worktree, in a real repo", (
     return ended(2);
   }
 
+  function pushedDuringLaunch(files: Readonly<Record<string, string>>): void {
+    const origin = join(top, "origin");
+    git(top, "clone", "--quiet", root, origin);
+    git(root, "remote", "add", "origin", origin);
+    const worktrees = bed.module.get(WorktreeService);
+    const create = worktrees.create.bind(worktrees);
+    vi.spyOn(worktrees, "create").mockImplementationOnce(async (...asked) => {
+      await put(origin, files);
+      commit(origin);
+      return create(...asked);
+    });
+  }
+
   beforeEach(async () => {
     top = await realpath(await mkdtemp(join(tmpdir(), "verdikt-again-")));
     root = join(top, "platform");
@@ -277,6 +297,27 @@ describe("the flows a run again reads in its task's worktree, in a real repo", (
     git(worktree, "merge", "--quiet", "origin/main");
 
     await expect(changed(runId)).resolves.toBe(true);
+  });
+
+  it("sees no change when the repo moved while the task started, but not its flow", async () => {
+    pushedDuringLaunch({ "README.md": "newer\n" });
+
+    const runId = await launched();
+
+    await expect(readFile(join(worktree, "README.md"), "utf8")).resolves.toBe(
+      "newer\n",
+    );
+    await expect(changed(runId)).resolves.toBe(false);
+  });
+
+  it("offers to run again with what was pushed to the flow while the task started", async () => {
+    pushedDuringLaunch({ [SCRIPT]: CHANGES[SCRIPT] ?? "" });
+    const runId = await launched();
+    await expect(changed(runId)).resolves.toBe(true);
+
+    const next = await again(runId);
+
+    await expect(changed(next)).resolves.toBe(false);
   });
 
   it("sees no change in a run whose flow is newer than its task's branch, until the task changes it", async () => {

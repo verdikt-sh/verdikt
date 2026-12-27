@@ -1,5 +1,6 @@
 import { ofType } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -18,6 +19,7 @@ import { TaskMovedToOrganisationEvent } from "@repo/core/modules/task/domain/tas
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
+import { TaskOrganisationService } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -48,6 +50,11 @@ describe("TaskService", () => {
     vi.restoreAllMocks();
     await bed.module.close();
   });
+
+  async function spaceOf(taskId: string): Promise<string | null> {
+    const spaces = bed.module.get(TaskOrganisationService);
+    return (await spaces.spacesOf([taskId])).get(taskId) ?? null;
+  }
 
   async function branchOnRow(): Promise<string | null> {
     const row = await db
@@ -675,6 +682,29 @@ describe("TaskService", () => {
       expect(seen).toEqual([
         { taskId: TASK_ID, from, to: { orgId: ORG_ID, owner: OWNER } },
       ]);
+    });
+
+    it("gives each task the account of its own space, which follows the task when it moves and comes back", async () => {
+      const accounts = bed.module.get(AgentAccountService);
+      const moved = vi.spyOn(accounts, "moved");
+      const tasks = await connected();
+      await expect(spaceOf(TASK_ID)).resolves.toBeNull();
+
+      await tasks.moveToOrganisation({ taskId: TASK_ID, orgId: ORG_ID });
+      await expect(spaceOf(TASK_ID)).resolves.toBe(ORG_ID);
+      expect(moved).toHaveBeenCalledTimes(1);
+
+      await tasks.leaveOrganisation(ORG_ID, { orgId: "local", owner: "me" });
+      await expect(spaceOf(TASK_ID)).resolves.toBeNull();
+      expect(moved).toHaveBeenCalledTimes(2);
+    });
+
+    it("knows the space of a task still being created, and of one I picked up", async () => {
+      await connected();
+      const spaces = bed.module.get(TaskOrganisationService);
+      spaces.created(id(7), { orgId: ORG_ID, owner: OWNER });
+      await expect(spaceOf(id(7))).resolves.toBe(ORG_ID);
+      await expect(spaceOf(id(8))).resolves.toBeNull();
     });
 
     it("refuses a task it does not have, and an organisation attached but no longer connected", async () => {

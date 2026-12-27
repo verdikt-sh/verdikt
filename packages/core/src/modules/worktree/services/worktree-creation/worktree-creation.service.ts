@@ -46,6 +46,7 @@ export interface CreateWorktreeInput {
   prompt: string;
   launchNote?: string | null;
   startRef?: string | null;
+  refresh?: () => Promise<void>;
   brought?: readonly BroughtFile[];
   lockedCopies?: LockedCopiesProvider;
   lockedFolder?: string | null;

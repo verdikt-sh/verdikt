@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# 0298 — A flow asks about the tools of its branch once, and runs the file of the worktree
+# 0308 — A flow asks about the tools of its branch once, and runs the file of the worktree
 
 A flow can run a tool in a `tool:` step, and name tools for the agent of a skill step. Their code comes with the branch, so a colleague's branch can bring a script nobody here has read. This completes [ADR-0235](0235-the-files-a-local-mcp-server-runs-are-trusted-like-scripts.md) and [ADR-0250](0250-the-start-question-covers-the-whole-flow-and-is-answered-where-it-is-asked.md), and applies the gate of [ADR-0297](0297-a-tool-asks-before-an-agent-or-a-step-runs-it.md) to a step. They stay accepted.
 

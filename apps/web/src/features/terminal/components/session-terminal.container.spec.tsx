@@ -9,7 +9,14 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { taskListQuery } from "~/lib/host-queries";
@@ -533,6 +540,31 @@ it("opens again a session whose claude had ended by itself, once it is resumed",
   expect(host.open).toHaveBeenCalledTimes(2);
 });
 
+it("opens the claude the host started again by itself, though the session was never seen off", async () => {
+  const first = fakeHandle("t1");
+  host.open.mockResolvedValueOnce(first);
+  host.open.mockResolvedValueOnce(fakeHandle("t2"));
+  await openSessionRoute("on");
+  await screen.findByText("terminal");
+  act(() => {
+    first.exit({ code: 0, signal: null });
+  });
+  await vi.waitFor(() => {
+    expect(screen.queryByText("terminal")).not.toBeInTheDocument();
+  });
+  expect(host.open).toHaveBeenCalledOnce();
+
+  const { useTerminalActions } =
+    await import("~/features/terminal/stores/terminal");
+  const { result } = renderHook(() => useTerminalActions());
+  act(() => {
+    result.current.forgetEnding(SESSION_ID);
+  });
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledTimes(2);
+});
+
 it("opens again, once resumed, a session whose claude left cleanly when its task was turned off, though the screen was mounted anew", async () => {
   const first = fakeHandle("t1");
   host.open.mockResolvedValueOnce(first);
@@ -737,6 +769,57 @@ it("opens a session that was woken though its claude had left cleanly while no s
 
   await woken();
   await openSessionRoute("on");
+
+  expect(await screen.findByText("terminal")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  { title: "is stopped", exit: { code: null, signal: "SIGHUP" } },
+  { title: "leaves cleanly", exit: { code: 0, signal: null } },
+])(
+  "keeps a session woken while its former claude still ends Waking, and opens it once that one $title",
+  async ({ exit }) => {
+    const former = fakeHandle("t1");
+    host.open.mockResolvedValueOnce(former);
+    host.open.mockResolvedValueOnce(fakeHandle("t2"));
+    await openSessionRoute("on");
+    await screen.findByText("terminal");
+    leaveSessionRoute();
+
+    await woken();
+    await openSessionRoute("on");
+    expect(await screen.findByText("Waking…")).toBeInTheDocument();
+    expect(screen.queryByText("terminal")).not.toBeInTheDocument();
+    expect(host.open).toHaveBeenCalledOnce();
+    act(() => {
+      former.exit(exit);
+    });
+
+    expect(await screen.findByText("terminal")).toBeInTheDocument();
+    expect(host.open).toHaveBeenCalledTimes(2);
+  },
+);
+
+it("waits for the former claude too when the screen stayed mounted while the session was off", async () => {
+  const former = fakeHandle("t1");
+  host.open.mockResolvedValueOnce(former);
+  host.open.mockResolvedValueOnce(fakeHandle("t2"));
+  const queryClient = await openSessionRoute("on");
+  await screen.findByText("terminal");
+  act(() => {
+    queryClient.setQueryData(taskListQuery().queryKey, listWith("off"));
+  });
+
+  await act(async () => {
+    await woken();
+    queryClient.setQueryData(taskListQuery().queryKey, listWith("on"));
+  });
+  expect(await screen.findByText("Waking…")).toBeInTheDocument();
+  expect(host.open).toHaveBeenCalledOnce();
+  act(() => {
+    former.exit({ code: null, signal: "SIGTERM" });
+  });
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();
   expect(host.open).toHaveBeenCalledTimes(2);

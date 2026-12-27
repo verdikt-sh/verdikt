@@ -1,5 +1,6 @@
 import type { CommandBus, QueryBus } from "@nestjs/cqrs";
 import { implement } from "@orpc/server";
+import type { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -10,6 +11,7 @@ import type { SessionService } from "@repo/core/modules/session/session.service"
 import type { SyncService } from "@repo/core/modules/sync/sync.service";
 import type { TeamService } from "@repo/core/modules/team/team.service";
 import type { ToolService } from "@repo/core/modules/tool/tool.service";
+import { agentAccountRouter } from "@repo/host/rpc/agent-account.router";
 import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
@@ -154,6 +156,7 @@ export type HostContext = {
   flows: FlowService;
   tools: ToolService;
   problemReports: ProblemReportService;
+  agentAccounts: AgentAccountService;
 };
 
 const os = implement(hostContract).$context<HostContext>();
@@ -467,6 +470,7 @@ export const hostRouter = os.router({
   variant: variantRouter,
   checkpoint: checkpointRouter,
   problemReport: problemReportRouter,
+  agentAccount: agentAccountRouter,
 });
 
 export type HostRouter = typeof hostRouter;

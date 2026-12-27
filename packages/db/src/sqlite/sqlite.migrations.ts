@@ -77,11 +77,12 @@ import * as addStartRef from "@repo/db/sqlite/migrations/0075-add-start-ref";
 import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-worktree-launch-note";
 import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-returned-task";
-import * as createToolCall from "@repo/db/sqlite/migrations/0079-create-tool-call";
-import * as nameToolCaller from "@repo/db/sqlite/migrations/0080-name-tool-caller";
-import * as createLeftOutTool from "@repo/db/sqlite/migrations/0081-create-left-out-tool";
-import * as placeToolCall from "@repo/db/sqlite/migrations/0082-place-tool-call";
-import * as addFlowConversationKind from "@repo/db/sqlite/migrations/0083-add-flow-conversation-kind";
+import * as createAgentAccount from "@repo/db/sqlite/migrations/0079-create-agent-account";
+import * as createToolCall from "@repo/db/sqlite/migrations/0080-create-tool-call";
+import * as nameToolCaller from "@repo/db/sqlite/migrations/0081-name-tool-caller";
+import * as createLeftOutTool from "@repo/db/sqlite/migrations/0082-create-left-out-tool";
+import * as placeToolCall from "@repo/db/sqlite/migrations/0083-place-tool-call";
+import * as addFlowConversationKind from "@repo/db/sqlite/migrations/0084-add-flow-conversation-kind";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -166,9 +167,10 @@ export const sqliteMigrations: Migrations = {
   "0076-add-worktree-launch-note": addWorktreeLaunchNote,
   "0077-create-run-code": createRunCode,
   "0078-create-returned-task": createReturnedTask,
-  "0079-create-tool-call": createToolCall,
-  "0080-name-tool-caller": nameToolCaller,
-  "0081-create-left-out-tool": createLeftOutTool,
-  "0082-place-tool-call": placeToolCall,
-  "0083-add-flow-conversation-kind": addFlowConversationKind,
+  "0079-create-agent-account": createAgentAccount,
+  "0080-create-tool-call": createToolCall,
+  "0081-name-tool-caller": nameToolCaller,
+  "0082-create-left-out-tool": createLeftOutTool,
+  "0083-place-tool-call": placeToolCall,
+  "0084-add-flow-conversation-kind": addFlowConversationKind,
 };

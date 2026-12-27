@@ -219,6 +219,7 @@ export class TaskCreationService {
                       start,
                       flow: launch.flow,
                     }),
+              refresh: () => this.repos.freshStart(repo, startRef),
               brought: launch === null ? [] : this.flows.broughtIn(launch),
               ...options,
             },
@@ -342,6 +343,10 @@ export class TaskCreationService {
             }),
           })
         : written.launchNote;
+    const startRef =
+      written === null
+        ? repo.startRef
+        : await this.repos.startRefOf(repo, { startRef: null, taskId });
     return {
       kind: "worktree",
       input: {
@@ -352,10 +357,8 @@ export class TaskCreationService {
         title: task.title,
         prompt: prompt ?? task.title,
         launchNote,
-        startRef:
-          written === null
-            ? repo.startRef
-            : await this.repos.startRefOf(repo, { startRef: null, taskId }),
+        startRef,
+        refresh: () => this.repos.freshStart(repo, startRef),
         brought: await this.flows.broughtOf(taskId),
         beforeUse: (folder) => this.flows.toolsCompared({ taskId, folder }),
       },
@@ -378,6 +381,7 @@ export class TaskCreationService {
     if ((await this.tasks.getById(id)) !== null) {
       throw new ArgumentInvalidException("a task already has this id");
     }
+    this.organisations.created(id, ownership);
     const [existing, pickedUp] = await Promise.all([
       this.tasks.findAll(),
       numbered ? this.pickedUp.findAll() : [],
