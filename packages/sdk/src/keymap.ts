@@ -143,6 +143,9 @@ const KEPT_ON_MACOS: readonly KeptChord[] = [
   ...kept("system", ["meta", "alt"], "KeyH KeyD Space"),
   ...kept("system", ["meta", "ctrl"], "q Space"),
   ...kept("system", ["meta", "ctrl", "shift"], "Digit3 Digit4"),
+  ...kept("terminal", ["ctrl"], `${LETTERS.join(" ")} [ ] \\ Space`),
+  ...kept("system", ["ctrl"], `${ARROWS.join(" ")} F1 F2 F3 F4 F5 F6 F7 F8`),
+  ...kept("system", ["ctrl", "alt"], "Space"),
 ];
 
 const KEPT_ON_LINUX: readonly KeptChord[] = [
@@ -163,8 +166,7 @@ const KEPT_ON_LINUX: readonly KeptChord[] = [
 
 const RULES: Readonly<Record<KeymapPlatform, PlatformRules>> = {
   darwin: {
-    hasItsModifier: ({ meta, ctrl, alt, code }) =>
-      meta || (ctrl && code === "Tab" && !alt),
+    hasItsModifier: ({ meta, ctrl }) => meta || ctrl,
     keepsMeta: false,
     kept: KEPT_ON_MACOS,
   },

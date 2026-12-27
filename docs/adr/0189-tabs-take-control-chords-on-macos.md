@@ -11,3 +11,5 @@ Going from tab to tab by the keyboard needs keys of its own, and ⌘1 to ⌘9 al
 So the registry holds ⌃ chords on macOS for the tabs, and for nothing else: every other ⌃ chord belongs to the program in the terminal, which reads them as control characters. The conflict test names the shortcuts allowed one. On Linux, where a ⌘ chord already becomes a Ctrl chord ([ADR-0148](0148-on-linux-a-shortcut-is-ctrl-and-ctrl-shift-where-the-terminal-needs-ctrl.md)), going to a tab is Ctrl+Alt and a digit, since Ctrl and a digit goes to a task.
 
 We accept that a program in the terminal no longer receives ⌃Tab, ⌃⇧Tab and ⌃1 to ⌃9: no agent binds them, and where ⌃2 to ⌃8 type a control character, another chord types the same one. We also accept that macOS keeps ⌃1 to ⌃9 to itself when Mission Control's "Switch to Desktop" shortcuts are on: Verdikt cannot know it, so Settings › Shortcuts says so in words.
+
+[ADR-0305](0305-a-user-can-give-a-control-chord-to-a-shortcut-on-macos.md) lets the user choose other ⌃ chords. The defaults keep the rule above.
