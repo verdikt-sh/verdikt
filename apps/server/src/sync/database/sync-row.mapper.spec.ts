@@ -94,6 +94,7 @@ const threadRow = {
 };
 
 const commentArgs = {
+  writtenWith: "Claude",
   ...synced,
   id: COMMENT_ID,
   deletedAt: DELETED_AT,
@@ -103,6 +104,7 @@ const commentArgs = {
 };
 
 const commentRow = {
+  written_with: "Claude",
   ...syncedRow,
   id: COMMENT_ID,
   sync_seq: "9",

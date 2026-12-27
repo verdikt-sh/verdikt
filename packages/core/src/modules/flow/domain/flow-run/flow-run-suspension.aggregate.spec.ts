@@ -130,6 +130,27 @@ function suspendedOn(...steps: SnapshotStep[]): FlowRunAggregate {
   return run;
 }
 
+describe("FlowRunAggregate, whether it waits for a person", () => {
+  it("waits on an open ask and on a pause, not while a step plays nor once stopped", () => {
+    const asking = suspendedOn(skill("plan"), ASK, skill("ship"));
+    expect(asking.waitsForPerson()).toBe(true);
+    asking.cancel(ANSWERED);
+    expect(asking.waitsForPerson()).toBe(false);
+
+    const playing = launched(skill("plan"), skill("ship"));
+    expect(playing.waitsForPerson()).toBe(false);
+    playing.pause(HANDED);
+    expect(playing.waitsForPerson()).toBe(true);
+  });
+
+  it("waits for no person on a step that merely failed", () => {
+    const run = launched(skill("plan"), skill("ship"));
+    run.stepFailed({ seq: 0, reason: "It broke.", at: HANDED });
+    expect(run.waitsForPerson()).toBe(false);
+    expect(run.hasOpenLanes()).toBe(false);
+  });
+});
+
 describe("FlowRunAggregate, an ask step", () => {
   it("suspends the run on it, with no session", () => {
     const run = suspendedOn(skill("plan"), ASK, skill("ship"));

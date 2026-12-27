@@ -85,7 +85,12 @@ export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
 
 export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
 
+export const COMMAND_REQUESTS_VARIABLE = "VERDIKT_COMMAND_REQUESTS";
+
+export const COMMAND_ANSWERS_VARIABLE = "VERDIKT_COMMAND_ANSWERS";
+
 export interface HookFacts {
+  permissionMode: SessionPermissionMode | null;
   conversationId: string | null;
   conversationFile: string | null;
   toolUseId: string | null;
@@ -164,6 +169,7 @@ export type StatusChange =
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }
   | { kind: "marked-unread" }
+  | { kind: "marked-read" }
   | { kind: "blocked" }
   | { kind: "went-on" }
   | { kind: "interrupted" }

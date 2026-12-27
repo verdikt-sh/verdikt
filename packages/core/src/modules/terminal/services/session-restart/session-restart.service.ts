@@ -49,10 +49,12 @@ export class SessionRestartService implements OnModuleInit, SessionPrograms {
     if (!stillOn) {
       return;
     }
+    const kept = this.open.ofSession(sessionId).some((entry) => entry.kept);
     await this.closeTerminals(sessionId);
     await this.terminals.startUnwatched({
       sessionId,
       runId: null,
+      kept,
       signal: new AbortController().signal,
     });
   }

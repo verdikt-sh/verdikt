@@ -13,7 +13,7 @@ import type {
   SchedulePreview,
   Server,
   ServerConnection,
-  StartCheck,
+  PreparedStart,
   UpdateAutomationInput,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -64,7 +64,7 @@ const host = vi.hoisted(() => ({
     vi.fn<(input: ListOccurrencesInput) => Promise<OccurrencePage>>(),
   preview: vi.fn<(input: { cron: string }) => Promise<SchedulePreview>>(),
   flowAsks: vi.fn<() => Promise<{ step: number | null }>>(),
-  prepare: vi.fn<(input: object) => Promise<StartCheck>>(),
+  prepare: vi.fn<(input: object) => Promise<PreparedStart>>(),
   server: vi.fn<() => Promise<Server>>(),
   changes:
     vi.fn<() => Promise<{ automationId: string; archivedTaskIds: string[] }>>(),
@@ -262,7 +262,8 @@ const GROUPS: FlowGroups = {
   ],
 };
 
-const NOTHING_TO_ASK: StartCheck = {
+const NOTHING_TO_ASK: PreparedStart = {
+  permissionMode: null,
   flow: null,
   refused: null,
   missing: [],

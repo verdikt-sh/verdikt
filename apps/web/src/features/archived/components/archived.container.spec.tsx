@@ -162,7 +162,11 @@ beforeEach(() => {
     .mockReturnValue(new Promise(() => undefined));
   host.find.mockReset();
   host.find.mockResolvedValue({
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   host.restore.mockReset();
   host.restore.mockReturnValue(new Promise(() => undefined));

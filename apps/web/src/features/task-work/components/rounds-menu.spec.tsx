@@ -84,6 +84,7 @@ function row(step: Partial<StepWithRuns> & { id: string }): StepWithRuns {
 const ONCE: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
   source: null,
+  inputs: [],
   steps: [
     row({
       id: "plan",
@@ -97,6 +98,7 @@ const ONCE: StepsOfRun = {
 const REVIEWED_TWICE: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
   source: null,
+  inputs: [],
   steps: [
     row({
       id: "plan",
@@ -125,6 +127,7 @@ const REVIEWED_TWICE: StepsOfRun = {
 const TESTS_RAN_TWICE: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
   source: null,
+  inputs: [],
   steps: [
     row({
       id: "tests",

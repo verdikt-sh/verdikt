@@ -275,7 +275,7 @@ async function mountMenu({
   queryClient.setQueryData(claudeCodeQuery().queryKey, {
     installation: agentMissing
       ? null
-      : { path: "/usr/local/bin/claude", version: "2.1.0" },
+      : { agent: "Claude", path: "/usr/local/bin/claude", version: "2.1.0" },
   });
   localStorage.setItem("verdikt:recent-places", JSON.stringify(recent));
   const rootRoute = createRootRoute({

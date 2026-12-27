@@ -1,23 +1,21 @@
 import {
   chordOf,
   chordRefusal,
+  defaultsOf,
   type Keymap,
   type KeyPress,
+  namesOf,
+  ownersOf,
+  refusalWords,
   type ShortcutId,
   type ShortcutChanges,
+  type WantedChords,
+  withChords,
+  withDefaults,
 } from "@repo/sdk/electron-bridge";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import {
-  defaultsOf,
-  namesOf,
-  ownersOf,
-  refusalWords,
-  type WantedChords,
-  withChords,
-  withDefaults,
-} from "~/features/settings/lib/shortcut-changes";
 import { onShortcutPress, recordShortcut } from "~/lib/host";
 
 export type TakenChords = { by: string; wanted: WantedChords };

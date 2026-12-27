@@ -1,5 +1,30 @@
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import { describe, expect, it } from "vitest";
+
+describe("COMMANDING_AGENT_INSTRUCTION", () => {
+  const added = COMMANDING_AGENT_INSTRUCTION.split("\n").filter(
+    (line) => !AGENT_INSTRUCTION.split("\n").includes(line),
+  );
+
+  it("adds two things alone: every action can be done from here, and where to look it up", () => {
+    expect(added.join(" ")).toBe(
+      'Every action a person can do in Verdikt, on its tasks, sessions, documents, comments, flows or settings, you can do from here with the `verdikt` shell command: `verdikt help` shows what can be done, then `verdikt help <word>` shows how. verdikt friction "<what slowed you down>"',
+    );
+  });
+
+  it("grows the text a session receives by less than 260 characters", () => {
+    expect(
+      COMMANDING_AGENT_INSTRUCTION.length - AGENT_INSTRUCTION.length,
+    ).toBeLessThan(260);
+  });
+
+  it("no longer names the variable of the older command", () => {
+    expect(COMMANDING_AGENT_INSTRUCTION).not.toContain("VERDIKT_COMMAND");
+  });
+});
 
 describe("AGENT_INSTRUCTION", () => {
   const lines = AGENT_INSTRUCTION.split("\n");

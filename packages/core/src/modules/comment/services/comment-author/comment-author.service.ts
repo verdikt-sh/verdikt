@@ -29,6 +29,11 @@ export interface TaskNamingInput {
   taskId: string;
 }
 
+export interface TasksNamingInput {
+  at: Date;
+  taskIds: readonly string[];
+}
+
 export interface ThreadNamingInput {
   at: Date;
   thread: { taskId: string; orgId: string };
@@ -65,6 +70,33 @@ export class CommentAuthorService {
 
   public async namingOfTask(input: TaskNamingInput): Promise<CommentNaming> {
     return this.named(await this.writerOfTask(input));
+  }
+
+  public async namingOfTasks({
+    at,
+    taskIds,
+  }: TasksNamingInput): Promise<(taskId: string) => CommentNaming> {
+    const [orgIds, shown] = await Promise.all([
+      this.tasks.orgIdsOf(taskIds),
+      this.server.shownOrganisation(),
+    ]);
+    const orgIdOf = (taskId: string): string | null =>
+      orgIds.get(taskId) ?? shown;
+    const orgs = [...new Set(taskIds.map(orgIdOf))];
+    const namings = new Map(
+      await Promise.all(
+        orgs.map(
+          async (orgId) => [orgId, await this.naming({ at, orgId })] as const,
+        ),
+      ),
+    );
+    return (taskId) => {
+      const naming = namings.get(orgIdOf(taskId));
+      if (naming === undefined) {
+        throw new Error("a thread was read of a task that was not asked for");
+      }
+      return naming;
+    };
   }
 
   public async writerOfTask({

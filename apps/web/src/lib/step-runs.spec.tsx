@@ -97,6 +97,7 @@ function script(seq: number, exitCode: number | null): StepScriptRunRow {
 const LOOPED: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
   source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
+  inputs: [],
   steps: [
     row({
       id: "plan",
@@ -351,6 +352,7 @@ function tried(variants: NonNullable<StepRun["variants"]>): StepsOfRun {
   return {
     startedAt: "2026-12-18T10:00:00.000Z",
     source: { kind: "base", ref: "origin/main", commit: "c0ffee" },
+    inputs: [],
     steps: [
       row({
         id: "try",
@@ -505,6 +507,7 @@ describe("stepLines, a step of variants", () => {
       {
         startedAt: "2026-12-18T10:00:00.000Z",
         source: null,
+        inputs: [],
         steps: [
           row({
             id: "try",

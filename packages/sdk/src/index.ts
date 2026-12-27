@@ -3,6 +3,8 @@ import { archiveContract } from "./archive.contract.js";
 import { automationContract } from "./automation.contract.js";
 import { checkpointContract } from "./checkpoint.contract.js";
 import { claudeCodeContract } from "./claude-code.contract.js";
+import { commandInstallContract } from "./command-install.contract.js";
+import { commandQuestionContract } from "./command-question.contract.js";
 import { commentContract } from "./comment.contract.js";
 import { documentContract } from "./document.contract.js";
 import { exportContract } from "./export.contract.js";
@@ -25,6 +27,11 @@ import { systemContract } from "./system.contract.js";
 import { taskPanelContract } from "./task-panel.contract.js";
 import { taskContract } from "./task.contract.js";
 import { teamContract } from "./team.contract.js";
+export type {
+  CommandQuestion,
+  CommandQuestionOwner,
+  CommandQuestionShown,
+} from "./command-question.contract.js";
 export type { ActivityFlow, TaskActivity } from "./team.contract.js";
 import { terminalContract } from "./terminal.contract.js";
 import { variantContract } from "./variant.contract.js";
@@ -56,6 +63,8 @@ export const hostContract = {
   problemReport: problemReportContract,
   variant: variantContract,
   checkpoint: checkpointContract,
+  commandQuestion: commandQuestionContract,
+  commandInstall: commandInstallContract,
   agentAccount: agentAccountContract,
   archive: archiveContract,
   automation: automationContract,
@@ -483,3 +492,4 @@ export {
   type WatchMemberTaskInput,
 } from "./team.contract.js";
 export type { TaskPanelDone, TaskPanelList } from "./task-panel.contract.js";
+export * from "./command-install.contract.js";

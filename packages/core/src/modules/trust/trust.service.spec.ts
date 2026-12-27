@@ -71,6 +71,40 @@ describe("TrustService", () => {
     expect((await frozen(LAUNCH, true)).kind).toBe("open");
   });
 
+  it("asks again, with the names, when a trusted script would receive other secrets", async () => {
+    await approve(LAUNCH);
+    const input = { root: ROOT, script: "launch", content: LAUNCH };
+
+    const { question } = await trust.check({
+      ...input,
+      secrets: ["PROD_KEY", "API_KEY"],
+    });
+
+    expect(question).toMatchObject({
+      kind: "changed",
+      content: `Receives these flow secrets: API_KEY, PROD_KEY\n\n${LAUNCH}`,
+    });
+    await trust.approve({
+      ...input,
+      secrets: ["API_KEY", "PROD_KEY"],
+      fingerprint: question?.fingerprint ?? "",
+    });
+    const verdictWith = (secrets: string[]) =>
+      trust.frozenVerdict({
+        script: {
+          level: "project",
+          root: ROOT,
+          path: "launch",
+          fingerprint: trust.fingerprintOf(LAUNCH),
+        },
+        content: LAUNCH,
+        secrets,
+      });
+    expect((await verdictWith(["PROD_KEY", "API_KEY"])).kind).toBe("open");
+    expect((await verdictWith([])).kind).toBe("open");
+    expect((await verdictWith(["PROD_KEY", "OTHER"])).kind).toBe("untrusted");
+  });
+
   it("gives the fingerprint the trust keeps, and the diff between two contents", () => {
     const fingerprint = trust.fingerprintOf(LAUNCH);
 

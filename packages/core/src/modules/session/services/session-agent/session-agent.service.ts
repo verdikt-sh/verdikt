@@ -18,10 +18,14 @@ import {
   SessionRunsOnceException,
   SessionSkillFileMissingException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
-import type { SessionExit } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  SessionExit,
+  SessionPermissionMode,
+} from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import type { StepOutputSink } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export interface SessionSkillFiles {
@@ -34,18 +38,24 @@ export interface AgentLaunch {
   env: Record<string, string>;
 }
 
+export interface AgentConfines {
+  readonly permissionMode: SessionPermissionMode;
+}
+
 interface AgentStartInput {
   lock: TaskLock;
   accountEnv: Readonly<Record<string, string>>;
 }
 
 interface AgentLauncher {
+  readonly label: string;
+  confinesOf(mode: SessionPermissionMode): AgentConfines | null;
   startOf(
     session: SessionAggregate,
     input: AgentStartInput,
   ): Promise<AgentLaunch>;
   ended(session: SessionAggregate, exit: SessionExit | null): Promise<void>;
-  unstarted(sessionId: string): Promise<void>;
+  unstarted(session: SessionAggregate): Promise<void>;
 }
 
 const NO_SKILL_FILES: SessionSkillFiles = {
@@ -66,12 +76,15 @@ export class SessionAgentService {
     private readonly codexStart: CodexStartDomainService,
     private readonly outputs: StepOutputDomainService,
     private readonly environments: SessionEnvironmentService,
+    private readonly mailboxes: SessionMailboxService,
     private readonly writer: SessionWriteService,
     private readonly events: EventBus,
     private readonly logger: LoggingService,
   ) {
     this.launchers = {
       claude: {
+        label: claudeCode.label,
+        confinesOf: () => null,
         startOf: (session, input) => this.claudeStartOf(session, input),
         ended: (session, exit) => {
           this.endTold(session, exit);
@@ -80,9 +93,12 @@ export class SessionAgentService {
         unstarted: () => Promise.resolve(),
       },
       codex: {
+        label: codex.label,
+        confinesOf: (mode) =>
+          mode === "full-access" ? null : { permissionMode: "auto" },
         startOf: (session, { lock }) => this.codexStartOf(session, lock),
         ended: (session, exit) => this.codexEnded(session, exit),
-        unstarted: (sessionId) => this.codex.discard(sessionId),
+        unstarted: (session) => this.codexGone(session),
       },
     };
   }
@@ -93,6 +109,17 @@ export class SessionAgentService {
 
   public skillFilesWith(skillFiles: SessionSkillFiles): void {
     this.skillFiles = skillFiles;
+  }
+
+  public labelOf(agent: AgentName): string {
+    return this.launchers[agent].label;
+  }
+
+  public confinesOf(
+    agent: AgentName,
+    mode: SessionPermissionMode,
+  ): AgentConfines | null {
+    return this.launchers[agent].confinesOf(mode);
   }
 
   public startOf(
@@ -112,7 +139,7 @@ export class SessionAgentService {
   public async unstarted(sessionId: string): Promise<void> {
     try {
       const session = await this.writer.found(sessionId);
-      await this.launchers[session.agent].unstarted(sessionId);
+      await this.launchers[session.agent].unstarted(session);
     } catch (error) {
       this.logger.error(
         "the session that did not start could not be cleaned up",
@@ -164,6 +191,10 @@ export class SessionAgentService {
       sessionId,
       this.codexStart.schemaOf(keys?.declared ?? null),
     );
+    const mailbox =
+      lockedFolder === null
+        ? await this.mailboxes.open({ taskId: session.taskId, sessionId })
+        : null;
     try {
       return {
         command: run.command,
@@ -172,13 +203,22 @@ export class SessionAgentService {
           schemaFile: run.schemaFile,
           skillFile,
           lockedFolder,
+          requestsFolder: mailbox?.requestsFolder ?? null,
         }),
-        env: this.environments.give(sessionId, { ...session.stepEnvironment }),
+        env: this.environments.give(sessionId, {
+          ...mailbox?.env,
+          ...session.stepEnvironment,
+        }),
       };
     } catch (error) {
-      await this.codex.discard(sessionId);
+      await this.codexGone(session);
       throw error;
     }
+  }
+
+  private async codexGone({ id, taskId }: SessionAggregate): Promise<void> {
+    await this.mailboxes.close({ taskId, sessionId: id });
+    await this.codex.discard(id);
   }
 
   private async codexEnded(
@@ -186,6 +226,7 @@ export class SessionAgentService {
     exit: SessionExit | null,
   ): Promise<void> {
     const sessionId = session.id;
+    await this.mailboxes.close({ taskId: session.taskId, sessionId });
     if (exit === null || !this.isClean(exit)) {
       await this.codex.discard(sessionId);
       this.logger.info("a Codex session ended without a closing message", {

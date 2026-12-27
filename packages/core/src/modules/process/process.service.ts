@@ -243,6 +243,10 @@ export class ProcessService
     return this.scanner.snapshot(this.records.values());
   }
 
+  public peerOf(socketFd: number): Promise<number | null> {
+    return this.port.peerOf(socketFd);
+  }
+
   public changed(): Promise<void> {
     return this.changes.promise;
   }
@@ -250,10 +254,8 @@ export class ProcessService
   public async stopAll(): Promise<void> {
     this.stopping = true;
     const shellStopped = this.shellEnvironment.stop();
-    if (this.scanTimer !== null) {
-      clearInterval(this.scanTimer);
-      this.scanTimer = null;
-    }
+    clearInterval(this.scanTimer ?? undefined);
+    this.scanTimer = null;
     this.watchdog.stop();
     await Promise.allSettled(this.starting);
     const budget = Promise.withResolvers<void>();

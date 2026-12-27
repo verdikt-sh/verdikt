@@ -84,6 +84,12 @@ function endFromOutside(ptys: PtyPort, pid: number): void {
   }
 }
 
+function askForBracketedPaste(ptys: PtyPort): void {
+  if (ptys instanceof FakePtyAdapter) {
+    ptys.spawned.at(-1)?.emit("\u001B[?2004h");
+  }
+}
+
 function connectPage(): { page: Page; channel: MessageChannel } {
   const channel = new MessageChannel();
   const page: Page = {
@@ -180,6 +186,14 @@ describe.each([
       return openWatched({ command, args, onPortClosed: () => {} });
     }
 
+    function lastPtys(): PtyPort {
+      const last = running.at(-1);
+      if (last === undefined) {
+        throw new Error("nothing was opened");
+      }
+      return last.ptys;
+    }
+
     async function openWatched({
       command,
       args,
@@ -207,6 +221,43 @@ describe.each([
         expect(page.frames.join("")).toContain("hello");
       });
       expect(spawned.pid).toBeGreaterThan(0);
+    });
+
+    it("refuses a message for a program that never asked for bracketed paste", async () => {
+      const { spawned } = await open("/bin/cat", []);
+
+      await expect(
+        spawned.type({ kind: "message", text: "hello" }),
+      ).resolves.toBe("not-ready");
+    });
+
+    it("types a message into a program that asked for bracketed paste", async () => {
+      const { page, spawned } = await open("/bin/sh", [
+        "-c",
+        "printf '\\033[?2004h'; exec cat",
+      ]);
+      askForBracketedPaste(lastPtys());
+      await vi.waitFor(() => {
+        expect(page.frames.join("")).toContain("\u001B[?2004h");
+      });
+
+      await expect(
+        spawned.type({ kind: "message", text: "pasted words" }),
+      ).resolves.toBe("typed");
+      await vi.waitFor(() => {
+        expect(page.frames.join("")).toContain("pasted words");
+      });
+    });
+
+    it("presses keys into any program", async () => {
+      const { page, spawned } = await open("/bin/cat", []);
+
+      await expect(
+        spawned.type({ kind: "keys", keys: ["7", "Enter"] }),
+      ).resolves.toBe("typed");
+      await vi.waitFor(() => {
+        expect(page.frames.join("")).toContain("7");
+      });
     });
 
     it("sends an exit frame, then closes the port, when the program exits", async () => {

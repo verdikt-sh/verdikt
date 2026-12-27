@@ -24,6 +24,7 @@ import type {
   OutputRefresher,
   PlayedStep,
   RunningStep,
+  RunStanding,
   RunStepInput,
   SessionPlayView,
   StepPlayPlace,
@@ -205,6 +206,19 @@ export class FlowRunReadService {
       return [];
     }
     return run.parent() === null ? [] : this.labelsUp(run, seq);
+  }
+
+  public async standingOf(runId: string): Promise<RunStanding | null> {
+    const run = await this.runs.getById(runId);
+    return (
+      run && {
+        taskId: run.taskId,
+        flowName: run.snapshot.name,
+        waitsForPerson: run.waitsForPerson(),
+        hasOpenLanes: run.hasOpenLanes(),
+        permissionMode: run.snapshot.launch?.permissionMode ?? null,
+      }
+    );
   }
 
   public async waitsOnFailedStep(runId: string): Promise<boolean> {

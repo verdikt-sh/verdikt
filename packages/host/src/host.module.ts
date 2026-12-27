@@ -7,6 +7,8 @@ import { CoreArchiveModule } from "@repo/core/modules/archive/archive.module";
 import { CoreAutomationModule } from "@repo/core/modules/automation/automation.module";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { CoreClockModule } from "@repo/core/modules/clock/clock.module";
+import { CoreCommandInstallModule } from "@repo/core/modules/command-install/command-install.module";
+import { CoreCommandQuestionModule } from "@repo/core/modules/command-question/command-question.module";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { validateHostEnvironment } from "@repo/core/modules/config/config.config";
 import { CoreConfigModule } from "@repo/core/modules/config/config.module";
@@ -148,6 +150,8 @@ export class HostModule {
         CoreInsightsModule,
         CoreTeamModule,
         CoreSessionModule,
+        CoreCommandQuestionModule,
+        CoreCommandInstallModule,
         CoreSecretStoreModule.forRoot({ cipher }),
         CoreServerModule.forRoot({ scriptFile: testServerFile }),
         CoreSyncModule.forRoot({ scriptFile: testSyncFile ?? null }),

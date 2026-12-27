@@ -7,6 +7,8 @@ import type {
   NotificationTarget,
 } from "@repo/sdk/electron-bridge";
 
+import type { HostSupervisor } from "./host-supervisor.js";
+
 export const NOTIFICATION_BURST_MS = 2_000;
 const TEST_ANSWER_WITHIN_MS = 5_000;
 const REMEMBERED_IDS = 500;
@@ -54,6 +56,17 @@ type NotifierWindow = {
   };
 };
 
+type NotifierHost = Pick<
+  HostSupervisor,
+  | "notificationPermission"
+  | "notificationTested"
+  | "onClearNotifications"
+  | "onNotify"
+  | "onOpenNotificationSettings"
+  | "onReady"
+  | "onTestNotification"
+>;
+
 export type NotifierOptions = {
   window: () => NotifierWindow | null;
   create: (options: ShownNotificationOptions) => ShownNotification;
@@ -76,6 +89,30 @@ export class Notifier {
 
   public constructor(private readonly options: NotifierOptions) {
     this.known = options.supported ? "unknown" : "blocked";
+  }
+
+  public listen(host: NotifierHost): void {
+    host.onReady(() => {
+      host.notificationPermission(this.permission());
+    });
+    host.onNotify((notification) => {
+      this.notify(notification);
+    });
+    host.onTestNotification((requestId) => {
+      void this.test().then((permission) => {
+        host.notificationTested(requestId, permission);
+      });
+    });
+    host.onClearNotifications((scope) => {
+      this.clear(scope);
+    });
+    host.onOpenNotificationSettings(() => {
+      void this.openSystemSettings().catch((error: unknown) => {
+        this.options.logger.warn("could not open the notification settings", {
+          err: error,
+        });
+      });
+    });
   }
 
   public notify(notification: Notification): void {

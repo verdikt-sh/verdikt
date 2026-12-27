@@ -1,3 +1,4 @@
+import { codeOf, languageOf } from "@repo/passage/tokens";
 import type { Token } from "markdown-it";
 
 import type { BlockBody } from "~/features/reader/lib/markdown/block";
@@ -32,14 +33,6 @@ const LANGUAGE_LABELS: Readonly<Record<string, string>> = {
   html: "HTML",
   css: "CSS",
 };
-
-export function languageOf(token: Token): string {
-  return token.info.trim().split(/\s+/, 1).join("").toLowerCase();
-}
-
-export function codeOf(token: Token): string {
-  return token.content.replace(/\n$/, "");
-}
 
 export function fencePiece(
   token: Token,

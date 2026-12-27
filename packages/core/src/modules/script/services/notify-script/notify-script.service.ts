@@ -203,7 +203,11 @@ export class NotifyScriptService
       return;
     }
     const { place } = settled;
-    const verdict = await this.gate.verdictIn({ script, place: place.path });
+    const verdict = await this.gate.verdictIn({
+      script,
+      place: place.path,
+      secrets: ask.secrets,
+    });
     const secret = await this.secrets.environmentFor({
       flow: ask.flow,
       names: ask.secrets,
@@ -216,6 +220,7 @@ export class NotifyScriptService
       return;
     }
     const channel = await this.sessions.commandChannel({
+      step: null,
       declared: [],
       onOutput: () => undefined,
       onAnswer: (text) => this.answered(ask, { live, text }),

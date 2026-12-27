@@ -142,6 +142,7 @@ const ATTEMPT = {
 };
 
 const CHECKED_TWICE = {
+  inputs: [],
   startedAt: "2026-12-18T10:00:00.000Z",
   source: null,
   steps: [

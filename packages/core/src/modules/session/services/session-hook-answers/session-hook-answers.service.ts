@@ -3,13 +3,16 @@ import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logg
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type {
   CheckFlow,
+  CommandArrival,
   FlowCheckVerdict,
   OutputVerdict,
+  RunCommand,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import {
   type StepOutput,
   StepOutputDomainService,
 } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
+import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
 
 export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
 
@@ -23,7 +26,13 @@ export interface StepOutputSink {
   record(sessionId: string, output: StepOutput): Promise<void>;
 }
 
+export interface ActorCommands {
+  run(actor: CommandActor, arrival: CommandArrival): Promise<void>;
+  ended(actor: CommandActor): Promise<void>;
+}
+
 export interface HookAnswersInput {
+  commands?: ActorCommands;
   flowCheck?: CheckFlow;
   diagnostics?: AnswerDiagnostics;
   outputs?: StepOutputSink;
@@ -38,6 +47,7 @@ export class SessionHookAnswersService {
   private answerDiagnostics: AnswerDiagnostics | null = null;
   private outputSink: StepOutputSink | null = null;
   private checkFlow: CheckFlow | null = null;
+  private actorCommands: ActorCommands | null = null;
 
   public constructor(
     private readonly outputs: StepOutputDomainService,
@@ -50,7 +60,9 @@ export class SessionHookAnswersService {
     diagnostics,
     outputs,
     flowCheck,
+    commands,
   }: HookAnswersInput): void {
+    this.actorCommands = commands ?? this.actorCommands;
     this.checkFlow = flowCheck ?? this.checkFlow;
     this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
     this.outputSink = outputs ?? this.outputSink;
@@ -58,6 +70,19 @@ export class SessionHookAnswersService {
 
   public stepOutputRefusal(output: StepOutput): string | null {
     return this.outputs.refusalOf(output);
+  }
+
+  public commandOf(actor: CommandActor): RunCommand | null {
+    const commands = this.actorCommands;
+    return commands === null ? null : (arrival) => commands.run(actor, arrival);
+  }
+
+  public commandsEnded(actor: CommandActor): void {
+    this.actorCommands?.ended(actor).catch((error: unknown) => {
+      this.logger.error("the commands of a step could not be ended", {
+        err: error,
+      });
+    });
   }
 
   public async diagnosticsOf(sessionId: string | null): Promise<string | null> {

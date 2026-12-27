@@ -29,7 +29,12 @@ let taskViewLoaded: Promise<void> = Promise.resolve();
 const host = vi.hoisted(() => ({
   openTask: vi.fn<(input: unknown) => Promise<unknown>>(),
   taskList: vi.fn<() => Promise<unknown>>(),
-  installation: { path: "/usr/local/bin/claude", version: "2.1.0" } as {
+  installation: {
+    agent: "Claude",
+    path: "/usr/local/bin/claude",
+    version: "2.1.0",
+  } as {
+    agent: string;
     path: string;
     version: string;
   } | null,
@@ -184,7 +189,11 @@ beforeEach(() => {
   host.openTask.mockResolvedValue({ shown: "~/Verdikt/fix-login" });
   host.taskList.mockReset();
   host.taskList.mockReturnValue(new Promise(() => undefined));
-  host.installation = { path: "/usr/local/bin/claude", version: "2.1.0" };
+  host.installation = {
+    agent: "Claude",
+    path: "/usr/local/bin/claude",
+    version: "2.1.0",
+  };
   host.notify.mockReset();
   host.listeners.clear();
 });

@@ -73,6 +73,7 @@ const US: Layout = {
     "copy-contents": [{ key: "C", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "ç", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("w", "KeyW")],
+    "answer-question": [{ key: "å", code: "KeyA", with: ["meta", "alt"] }],
     "open-file": [command("t", "KeyT"), command("p", "KeyP")],
     "reopen-tab": [shiftCommand("T", "KeyT")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("}", "BracketRight")],
@@ -137,6 +138,7 @@ const RUSSIAN: Layout = {
     "copy-contents": [{ key: "С", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "≈", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("ц", "KeyW")],
+    "answer-question": [{ key: "ф", code: "KeyA", with: ["meta", "alt"] }],
     "open-file": [command("е", "KeyT"), command("з", "KeyP")],
     "reopen-tab": [shiftCommand("Е", "KeyT")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("Ъ", "BracketRight")],
@@ -334,6 +336,7 @@ const LINUX_US: Layout = {
     ],
     "copy-path": [{ key: "c", code: "KeyC", with: ["control", "alt"] }],
     "close-tab": [controlShift("W", "KeyW")],
+    "answer-question": [{ key: "a", code: "KeyA", with: ["control", "alt"] }],
     "open-file": [controlShift("T", "KeyT"), controlShift("P", "KeyP")],
     "reopen-tab": [
       { key: "T", code: "KeyT", with: ["control", "alt", "shift"] },

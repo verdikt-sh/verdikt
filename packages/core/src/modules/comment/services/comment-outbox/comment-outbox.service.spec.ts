@@ -49,6 +49,7 @@ function nextId(): string {
 
 function opened(author = LOCAL, at = OPENED): CommentThreadAggregate {
   return CommentThreadAggregate.open({
+    writtenWith: null,
     id: nextId(),
     taskId: "0190a3c2-7b1e-7c00-8000-0000000000c1",
     path: "docs/plan.md",
@@ -101,6 +102,7 @@ describe("CommentOutboxService", () => {
     it("pages the comments with their thread and their body", async () => {
       const thread = opened(ORGANISATION, later(1));
       thread.reply({
+        writtenWith: null,
         id: nextId(),
         body: "Yes, still.",
         author: ORGANISATION,
@@ -119,6 +121,7 @@ describe("CommentOutboxService", () => {
           deletedAt: null,
           threadId: thread.id,
           body: comment.body,
+          writtenWith: null,
           editedAt: null,
         })),
       );
@@ -134,6 +137,7 @@ describe("CommentOutboxService", () => {
       const kept = opened(ORGANISATION, later(1));
       const replyId = nextId();
       kept.reply({
+        writtenWith: null,
         id: replyId,
         body: "Typo.",
         author: ORGANISATION,

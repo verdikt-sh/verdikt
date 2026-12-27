@@ -131,7 +131,7 @@ What a step says it records as step outputs, in its `outputs:`: each one's type,
 _Avoid_: output schema, output spec
 
 **Flow input**:
-A named, typed value a flow takes when it starts, given after the flow token or by name in the New task form, or else its default (ADR-0207, ADR-0212).
+A named, typed value a flow takes when it starts, given after the flow token or by name in the New task form, or else its default (ADR-0207, ADR-0212). A run tells the ones it started with, a secret one masked.
 _Avoid_: argument, field, parameter
 
 **Skill pick**:

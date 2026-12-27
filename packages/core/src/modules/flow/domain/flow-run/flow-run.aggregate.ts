@@ -1428,6 +1428,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return OVER.has(this.props.status);
   }
 
+  public waitsForPerson(): boolean {
+    if (this.isOver()) {
+      return false;
+    }
+    const stop = this.path().stop();
+    return (
+      this.isPaused() ||
+      this.props.status === "suspended" ||
+      (stop !== null && stop.kind !== "failed") ||
+      this.props.steps.some(
+        (step) => step.isHeld() || step.isIn("suspended"),
+      ) ||
+      this.unresolvedConflict() !== null
+    );
+  }
+
+  public hasOpenLanes(): boolean {
+    return !this.isOver() && this.props.steps.some((step) => this.isLane(step));
+  }
+
   public choiceAt(seq: number): Choice | null {
     const step = this.path().snapshotStep(seq);
     return step?.kind === "choose" ? this.runs().choiceOf(step, seq) : null;

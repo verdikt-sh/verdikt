@@ -1,3 +1,4 @@
+import type { DiffLine } from "@repo/passage/diff-lines";
 import { ArrowUpRight, FileCode } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -9,12 +10,12 @@ import type {
   DiffSide,
 } from "~/features/reader/lib/engine/engine-protocol";
 import { languageOf } from "~/features/reader/lib/highlight/languages";
-import type { Block, DiffLine } from "~/features/reader/lib/markdown/block";
+import type { Block } from "~/features/reader/lib/markdown/block";
 import {
   type DiffPrograms,
   diffPrograms,
   openingLine,
-} from "~/features/reader/lib/markdown/diff-lines";
+} from "~/features/reader/lib/markdown/diff-programs";
 import {
   opensIn,
   type ReaderLinks,

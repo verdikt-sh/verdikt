@@ -23,6 +23,7 @@ const THREAD: CommentThread = {
   resolvedAt: null,
   comments: [
     {
+      writtenWith: null,
       id: "0190a4c0-0000-7000-8000-000000000081",
       author: { id: "0190a4c0-0000-7000-8000-0000000000a1", name: "Ada" },
       body: "On near",

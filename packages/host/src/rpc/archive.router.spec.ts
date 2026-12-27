@@ -9,6 +9,7 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -21,6 +22,8 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { archiveTask } from "@repo/core/test-utils/archive-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
+import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -62,6 +65,9 @@ describe("the archived conversations over the host router", () => {
       commandBus: app.get(CommandBus),
       scripts: app.get(ScriptService),
       sessions: app.get(SessionService),
+      commandQuestions: app.get(CommandQuestionService),
+      questionFeed: new CommandQuestionFeed(app.get(CommandQuestionService)),
+      commandWrites: new CommandWrites(),
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),

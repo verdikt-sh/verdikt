@@ -28,7 +28,7 @@ export class AddSessionCommandHandler implements ICommandHandler<AddSessionComma
             repoId,
             prompt: props.prompt,
             choices: props,
-            inputs: null,
+            inputs: props.inputs,
             from: props.from,
             startRef: null,
             taskId: props.taskId,

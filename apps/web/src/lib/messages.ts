@@ -11,6 +11,10 @@ import {
   type AutomationCode,
 } from "~/lib/automation-messages";
 import {
+  COMMAND_QUESTION_MESSAGES,
+  type CommandQuestionCode,
+} from "~/lib/command-question-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -28,6 +32,10 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import {
+  PICKED_UP_MESSAGES,
+  type PickedUpCode,
+} from "~/lib/picked-up-messages";
 import { RUN_CODE_MESSAGES, type RunCodeCode } from "~/lib/run-code-messages";
 import {
   RUN_PLACE_MESSAGES,
@@ -41,23 +49,6 @@ import {
 } from "~/lib/step-test-messages";
 
 export type { Message };
-
-type PickedUpCode =
-  | "PICKED_UP.ARCHIVED_NAME"
-  | "PICKED_UP.GONE_NAME"
-  | "PICKED_UP.ARCHIVED"
-  | "PICKED_UP.GONE";
-
-const PICKED_UP_MESSAGES = {
-  "PICKED_UP.ARCHIVED_NAME": { text: "{title}, archived" },
-  "PICKED_UP.GONE_NAME": { text: "{title}, removed" },
-  "PICKED_UP.ARCHIVED": {
-    text: "{memberName} archived this task. Its sessions stay readable, but no new one can start.",
-  },
-  "PICKED_UP.GONE": {
-    text: "{memberName} removed this task. Its sessions stay readable, but no new one can start.",
-  },
-} as const;
 
 type InsightsCode =
   | "INSIGHTS.PAUSED"
@@ -140,7 +131,8 @@ export type MessageCode =
   | StorageCode
   | InsightsCode
   | DiagnosticsCode
-  | SecretCode;
+  | SecretCode
+  | CommandQuestionCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
 
@@ -286,6 +278,15 @@ const EXCEPTION_MESSAGES = {
   "OPEN_IN.COMMAND_FAILED": {
     text: "{name} stopped with an error",
     detail: "Check its command in Settings › Open in.",
+  },
+  "COMMAND_INSTALL.IN_THE_WAY": {
+    text: "Another program already has this name in your terminal.",
+  },
+  "COMMAND_INSTALL.NOT_WRITTEN": {
+    text: "Verdikt cannot write in this folder.",
+  },
+  "COMMAND_INSTALL.UNAVAILABLE": {
+    text: "This copy of Verdikt has no command to install.",
   },
   "DOCUMENT.NOT_DELETABLE": { text: "{file} can't be deleted" },
   "DOCUMENT.TASK_FOLDER_READ_ONLY": {
@@ -450,6 +451,7 @@ export const MESSAGES = {
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...COMMAND_QUESTION_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;

@@ -1,4 +1,6 @@
 import {
+  HOST_APP_ANSWERED,
+  HOST_APP_REQUEST,
   HOST_CLEAR_NOTIFICATIONS,
   HOST_CONNECT,
   HOST_FATAL,
@@ -69,6 +71,10 @@ const FROM_THE_PARENT: { good: object; bad: object[] }[] = [
     bad: [{ permission: "maybe" }, { permission: undefined }],
   },
   {
+    good: { type: HOST_APP_ANSWERED, requestId: "r1", answer: "done" },
+    bad: [{ requestId: "" }, { answer: "maybe" }, { answer: undefined }],
+  },
+  {
     good: { type: HOST_FOLDER_PICKED, requestId: "r1", path: null },
     bad: [{ requestId: 1 }],
   },
@@ -110,6 +116,30 @@ const FROM_THE_HOST: { good: object; bad: object[] }[] = [
       { notification: null },
       { notification: { ...NOTIFICATION, id: "" } },
     ],
+  },
+  {
+    good: {
+      type: HOST_APP_REQUEST,
+      requestId: "r1",
+      request: { kind: "quit" },
+    },
+    bad: [{ requestId: "" }, { request: null }, { request: { kind: "erase" } }],
+  },
+  {
+    good: {
+      type: HOST_APP_REQUEST,
+      requestId: "r1",
+      request: { kind: "install-update", version: "1.2.3" },
+    },
+    bad: [{ request: { kind: "install-update", version: "../1" } }],
+  },
+  {
+    good: {
+      type: HOST_APP_REQUEST,
+      requestId: "r1",
+      request: { kind: "show", link: null },
+    },
+    bad: [{ request: { kind: "show", link: { kind: "elsewhere" } } }],
   },
   {
     good: { type: HOST_TEST_NOTIFICATION, requestId: "r1" },

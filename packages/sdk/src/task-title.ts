@@ -6,6 +6,8 @@ export const SUGGEST_QUERY_MAX_LENGTH = 1024;
 
 export const TASK_RUNS_AT_MOST = 1000;
 
+export const COMMENTED_TASKS_AT_MOST = 1000;
+
 const ELLIPSIS = "…";
 
 export function taskTitleOf(prompt: string, reserved = 0): string {

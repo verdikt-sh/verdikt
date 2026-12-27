@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { CommentAuthor } from "~/features/comments/components/comment-author";
 import { CommentBody } from "~/features/comments/components/comment-body";
 import { CommentField } from "~/features/comments/components/thread/comment-field";
 import { useCommentViewActions } from "~/hooks/use-comment-view";
@@ -141,9 +142,7 @@ export function CommentRow({
     <div className="group/comment px-0.5">
       <div className="flex h-6 items-center gap-2">
         <MemberAvatar name={comment.author.name} size="sm" />
-        <span className="min-w-0 truncate text-row font-medium">
-          {comment.author.name}
-        </span>
+        <CommentAuthor comment={comment} className="text-row font-medium" />
         <span className="shrink-0 text-detail-muted tabular-nums">
           {formatAge(new Date(comment.createdAt), now)}
           {comment.editedAt === null ? null : " · edited"}

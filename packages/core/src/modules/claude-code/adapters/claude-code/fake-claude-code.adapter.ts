@@ -23,6 +23,7 @@ export const FAKE_CLAUDE_CODE: FakeClaudeCodeFile = {
 };
 
 export class FakeClaudeCodeAdapter implements ClaudeCodePort {
+  public readonly label = "Claude";
   public readonly probed: string[] = [];
   public readonly asked: PrintRequest[] = [];
   private printAnswer: Promise<PrintAnswer> = Promise.resolve(null);

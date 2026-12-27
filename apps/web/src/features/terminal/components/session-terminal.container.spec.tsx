@@ -221,7 +221,11 @@ beforeEach(() => {
   host.openInList.mockReturnValue(new Promise(() => undefined));
   host.find.mockReset();
   host.find.mockResolvedValue({
-    installation: { path: "/usr/local/bin/claude", version: "2.4.1" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.4.1",
+    },
   });
   kept.show.mockReset();
   kept.show.mockReturnValue(() => undefined);

@@ -34,6 +34,7 @@ function opening(
   input: Partial<OpenCommentThreadInput> = {},
 ): OpenCommentThreadInput {
   return {
+    writtenWith: null,
     id: THREAD_ID,
     taskId: "0190a3c2-7b1e-7c00-8000-0000000000c1",
     path: "docs/plan.md",
@@ -135,7 +136,13 @@ describe("CommentThreadAggregate", () => {
     );
     expect([...thread.changed]).toEqual([]);
 
-    thread.reply({ id: REPLY_ID, body: "Yes.", author: AUTHOR, at: REPLIED });
+    thread.reply({
+      writtenWith: null,
+      id: REPLY_ID,
+      body: "Yes.",
+      author: AUTHOR,
+      at: REPLIED,
+    });
 
     expect(thread.comments.map((comment) => comment.id)).toEqual([
       FIRST_ID,
@@ -148,7 +155,13 @@ describe("CommentThreadAggregate", () => {
   it("does nothing for a reply it already holds", () => {
     const thread = CommentThreadAggregate.open(opening());
 
-    thread.reply({ id: FIRST_ID, body: "Again", author: AUTHOR, at: REPLIED });
+    thread.reply({
+      writtenWith: null,
+      id: FIRST_ID,
+      body: "Again",
+      author: AUTHOR,
+      at: REPLIED,
+    });
 
     expect(thread.comments.map((comment) => comment.body)).toEqual([
       "Is this still true?",
@@ -188,6 +201,7 @@ describe("CommentThreadAggregate", () => {
     const thread = reloaded(CommentThreadAggregate.open(opening()));
 
     thread.editComment({
+      writtenWith: null,
       commentId: FIRST_ID,
       body: "Is this still right?",
       by: AUTHOR.owner,
@@ -210,6 +224,7 @@ describe("CommentThreadAggregate", () => {
 
     expect(() =>
       thread.editComment({
+        writtenWith: null,
         commentId: FIRST_ID,
         body: "Mine now",
         by: SOMEONE_ELSE,
@@ -227,11 +242,18 @@ describe("CommentThreadAggregate", () => {
 
   it("refuses to edit or delete a comment it does not hold or that is deleted", () => {
     const thread = CommentThreadAggregate.open(opening());
-    thread.reply({ id: REPLY_ID, body: "Yes.", author: AUTHOR, at: REPLIED });
+    thread.reply({
+      writtenWith: null,
+      id: REPLY_ID,
+      body: "Yes.",
+      author: AUTHOR,
+      at: REPLIED,
+    });
     thread.deleteComment({ commentId: FIRST_ID, by: AUTHOR.owner, at: EDITED });
 
     expect(() =>
       thread.editComment({
+        writtenWith: null,
         commentId: FIRST_ID,
         body: "Back",
         by: AUTHOR.owner,
@@ -247,6 +269,7 @@ describe("CommentThreadAggregate", () => {
     ).toThrow(CommentNotFoundException);
     expect(() =>
       thread.editComment({
+        writtenWith: null,
         commentId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
         body: "Hello?",
         by: AUTHOR.owner,
@@ -283,8 +306,20 @@ describe("CommentThreadAggregate", () => {
   it("shows a deleted comment emptied while a reply follows it, and hides it once the reply is deleted too", () => {
     const thread = reloaded(CommentThreadAggregate.open(opening()));
     const later = "0190a3c2-7b1e-7c00-8000-0000000000b4";
-    thread.reply({ id: REPLY_ID, body: "Yes.", author: AUTHOR, at: REPLIED });
-    thread.reply({ id: later, body: "Sure?", author: AUTHOR, at: REPLIED });
+    thread.reply({
+      writtenWith: null,
+      id: REPLY_ID,
+      body: "Yes.",
+      author: AUTHOR,
+      at: REPLIED,
+    });
+    thread.reply({
+      writtenWith: null,
+      id: later,
+      body: "Sure?",
+      author: AUTHOR,
+      at: REPLIED,
+    });
 
     thread.deleteComment({ commentId: REPLY_ID, by: AUTHOR.owner, at: EDITED });
 
@@ -350,5 +385,64 @@ describe("CommentThreadAggregate", () => {
       resolved.updatedAt,
     ]).toEqual([null, null, REOPENED]);
     expect([later.updatedAt, [...later.changed]]).toEqual([REOPENED, []]);
+  });
+
+  describe("the AI that wrote the words shown", () => {
+    const AUTHOR_ID = "marie";
+
+    function writtenBy(writtenWith: string | null): CommentThreadAggregate {
+      return CommentThreadAggregate.open({
+        id: "thread",
+        taskId: "task",
+        path: "plan.md",
+        anchor: {
+          unit: "block",
+          exact: "the plan",
+          prefix: null,
+          suffix: null,
+        },
+        comment: { id: "comment", body: "Is this true?" },
+        writtenWith,
+        author: { orgId: "org", owner: AUTHOR_ID },
+        at: new Date("2026-11-14T10:00:00.000Z"),
+      });
+    }
+
+    function edited(
+      thread: CommentThreadAggregate,
+      change: { body: string; writtenWith: string | null },
+    ): string | null | undefined {
+      thread.editComment({
+        ...change,
+        commentId: "comment",
+        by: AUTHOR_ID,
+        at: EDITED,
+      });
+      return thread.comments[0]?.writtenWith;
+    }
+
+    it("goes with a person's edit, and comes with an agent's", () => {
+      expect(
+        edited(writtenBy("Claude"), { body: "No.", writtenWith: null }),
+      ).toBeNull();
+      expect(
+        edited(writtenBy(null), { body: "No.", writtenWith: "Codex" }),
+      ).toBe("Codex");
+    });
+
+    it("stays while the words do", () => {
+      expect(
+        edited(writtenBy("Claude"), {
+          body: "Is this true?",
+          writtenWith: null,
+        }),
+      ).toBe("Claude");
+    });
+
+    it("goes with a deleted comment", () => {
+      const thread = writtenBy("Claude");
+      thread.deleteComment({ commentId: "comment", by: AUTHOR_ID, at: EDITED });
+      expect(thread.comments[0]?.writtenWith).toBeNull();
+    });
   });
 });

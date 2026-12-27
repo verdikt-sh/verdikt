@@ -52,6 +52,7 @@ export function overviewOf({
 } = {}): AgentAccountOverview {
   return {
     accounts,
+    adding: [],
     spaces: Object.entries(spaces).map(([spaceId, accountId]) => ({
       spaceId,
       provider: "claude",

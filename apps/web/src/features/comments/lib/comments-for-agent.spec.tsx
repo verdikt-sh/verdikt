@@ -17,6 +17,7 @@ function comment(
   { author = THOMAS, deleted = false } = {},
 ): Comment {
   return {
+    writtenWith: null,
     id: `0190a4c0-0000-7000-b000-${String(id).padStart(12, "0")}`,
     author,
     body,
@@ -42,6 +43,24 @@ function thread(
 }
 
 describe("commentsForAgent", () => {
+  it("names the AI that wrote a comment of a discussion", () => {
+    const text = commentsForAgent({
+      path: "plan.md",
+      threads: [
+        thread(
+          [1, "the plan"],
+          [
+            { ...comment([1, "Which day?"]), writtenWith: "Codex" },
+            comment([2, "Friday"], { author: LEA }),
+          ],
+        ),
+      ],
+      outdated: NONE,
+    });
+
+    expect(text).toContain("Thomas via Codex: Which day?\nLéa: Friday");
+  });
+
   it("writes one thread of one comment without a name", () => {
     const text = commentsForAgent({
       path: "docs/plan.md",

@@ -13,7 +13,12 @@ import {
   type HookReceiverPort,
   type OnOutputArrival,
   type OutputVerdict,
+  type RunCommand,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import {
+  answerCommand,
+  textOf,
+} from "@repo/core/modules/session/adapters/hook-receiver/node-http-command-exchange.client";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   STEP_OUTPUT_KEY_LONGEST,
@@ -32,6 +37,7 @@ const DIAGNOSTICS_PATH = "/diagnostics";
 const OUTPUT_PATH = "/output";
 const ANSWER_PATH = "/answer";
 const FLOW_CHECK_PATH = "/flow-check";
+const COMMAND_PATH = "/command";
 
 export const FLOW_CHECK_BODY_LIMIT_BYTES = 1024;
 
@@ -90,27 +96,6 @@ function bodyOf(chunks: readonly Buffer[]): unknown {
   } catch {
     return null;
   }
-}
-
-function textOf(
-  request: IncomingMessage,
-  limitBytes: number,
-): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  request.on("data", (chunk: Buffer) => {
-    bytes += chunk.length;
-    if (bytes <= limitBytes) {
-      chunks.push(chunk);
-    }
-  });
-  return new Promise((resolve) => {
-    request.on("end", () => {
-      resolve(
-        bytes > limitBytes ? null : Buffer.concat(chunks).toString("utf8"),
-      );
-    });
-  });
 }
 
 export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
@@ -207,6 +192,10 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     }
     if (request.url === ANSWER_PATH) {
       this.receiveAnswer(request, response);
+      return;
+    }
+    if (request.url === COMMAND_PATH) {
+      answerCommand({ request, response, run: this.commandOf(request) });
       return;
     }
     const arrival = this.arrivalOf(request);
@@ -397,6 +386,19 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         },
       );
     });
+  }
+
+  private commandOf(request: IncomingMessage): RunCommand | Refusal {
+    const token = this.admittedOf(request, JSON_TYPE);
+    if (typeof token === "number") {
+      return token;
+    }
+    const channel = this.tokens.get(token)?.channel ?? null;
+    return (
+      (channel === null
+        ? this.handlers?.commandOf(token)
+        : channel.onCommand) ?? 403
+    );
   }
 
   private async verdictOf(

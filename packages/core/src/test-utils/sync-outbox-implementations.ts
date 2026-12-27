@@ -238,6 +238,7 @@ function threadToggler(kind: number, theirs: boolean): Rewriter {
 async function editComment({ bed, index }: WriteContext): Promise<void> {
   await bed.commands.execute(
     new EditCommentCommand({
+      writtenWith: null,
       threadId: rowId(1, index),
       commentId: rowId(2, index),
       body: `Edited at ${bed.clock.now().toISOString()}`,

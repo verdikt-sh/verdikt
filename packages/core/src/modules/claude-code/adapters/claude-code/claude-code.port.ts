@@ -28,6 +28,7 @@ export interface ListedModelsOptions {
 }
 
 export interface ClaudeCodePort {
+  readonly label: string;
   locate(searchPath: string): Promise<string | null>;
   stamp(executable: string): Promise<string | null>;
   printedVersion(

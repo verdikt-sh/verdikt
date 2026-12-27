@@ -21,6 +21,7 @@ const ANCHOR = {
 
 function opening(path = "docs/plan.md", body = "Is this still true?") {
   return new CreateCommentThreadCommand({
+    writtenWith: null,
     id: THREAD_ID,
     taskId: COMMENT_TASK_ID,
     path,
@@ -65,6 +66,7 @@ describe("CreateCommentThreadCommandHandler", () => {
           id: COMMENT_ID,
           author: { id: identity?.owner, name: "You" },
           body: "Is this still true?",
+          writtenWith: null,
           createdAt: bed.clock.now(),
           editedAt: null,
           deleted: false,

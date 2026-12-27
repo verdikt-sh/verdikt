@@ -135,8 +135,19 @@ export const filledInputsSchema = z
   .nullable()
   .default(null);
 
+export const startQuestionSchema = z.strictObject({
+  role: z.enum(["launch", "flow"]),
+  level: flowLevelSchema,
+  root: z.string(),
+  script: z.string(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+  diff: scriptDiffSchema.nullable(),
+});
+
 export const prepareFlowInputSchema = z.object({
-  repoId: z.uuid(),
+  repoId: z.uuid().nullable(),
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   inputs: filledInputsSchema,
   from: launchFromSchema,
@@ -267,6 +278,7 @@ export type FlowDeletionRead = z.infer<typeof flowDeletionReadSchema>;
 export type LocalDiscarded = z.infer<typeof localDiscardedSchema>;
 export type LocalFile = z.infer<typeof localFileSchema>;
 export type NewFlowLevel = z.infer<typeof newFlowLevelSchema>;
+export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type PrepareFlowInput = z.infer<typeof prepareFlowInputSchema>;
 export type AbAgain = z.infer<typeof abAgainSchema>;
 export type AbAgainView = z.infer<typeof abAgainViewSchema>;

@@ -14,6 +14,12 @@ import {
 import { FakeAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/fake-agent-plugin.adapter";
 import { FileAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/file-agent-plugin.adapter";
 import {
+  COMMAND_MAILBOX_PORT,
+  type CommandMailboxPort,
+} from "@repo/core/modules/session/adapters/command-mailbox/command-mailbox.port";
+import { FakeCommandMailboxAdapter } from "@repo/core/modules/session/adapters/command-mailbox/fake-command-mailbox.adapter";
+import { FileCommandMailboxAdapter } from "@repo/core/modules/session/adapters/command-mailbox/file-command-mailbox.adapter";
+import {
   CONVERSATION_STORE_PORT,
   type ConversationStorePort,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -39,6 +45,7 @@ import {
 } from "@repo/core/modules/session/adapters/workflow-run/workflow-run.port";
 import { ArchiveSessionCommandHandler } from "@repo/core/modules/session/commands/archive-session/archive-session.command-handler";
 import { CreateSessionCommandHandler } from "@repo/core/modules/session/commands/create-session/create-session.command-handler";
+import { MarkSessionReadCommandHandler } from "@repo/core/modules/session/commands/mark-session-read/mark-session-read.command-handler";
 import { MarkSessionUnreadCommandHandler } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command-handler";
 import { RenameSessionCommandHandler } from "@repo/core/modules/session/commands/rename-session/rename-session.command-handler";
 import { TurnSessionCommandHandler } from "@repo/core/modules/session/commands/turn-session/turn-session.command-handler";
@@ -57,6 +64,7 @@ import { ConversationScreenDomainService } from "@repo/core/modules/session/doma
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
+import { SessionPermissionDomainService } from "@repo/core/modules/session/domain/services/session-permission/session-permission.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
 import { SkillCallDomainService } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
@@ -73,12 +81,15 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionCommandChannelService } from "@repo/core/modules/session/services/session-command-channel/session-command-channel.service";
 import { SessionConversationBringBackService } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCreationService } from "@repo/core/modules/session/services/session-creation/session-creation.service";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import {
   DEFAULT_SESSION_EVENT_LOG_LIMITS,
   SESSION_EVENT_LOG_LIMITS,
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
+import { SessionGestureService } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import {
@@ -87,6 +98,7 @@ import {
 } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.config";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 import { SessionProgramService } from "@repo/core/modules/session/services/session-program/session-program.service";
 import { SessionPromptService } from "@repo/core/modules/session/services/session-prompt/session-prompt.service";
@@ -96,6 +108,7 @@ import {
   REPLY_FINISH_TIMINGS,
 } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
+import { SessionRightsService } from "@repo/core/modules/session/services/session-rights/session-rights.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import {
   DEFAULT_STATUS_REPORT_TIMINGS,
@@ -149,16 +162,29 @@ import { SessionService } from "@repo/core/modules/session/session.service";
       provide: AGENT_PLUGIN_PORT,
       useFactory: (config: CoreConfigService): AgentPluginPort => {
         const executable = config.getAgentCommandExecutable();
+        const client = config.getCommandClient();
         return config.getAdapterMode() === "fake"
           ? new FakeAgentPluginAdapter({
               folder: FAKE_AGENT_PLUGIN_FOLDER,
               executable,
+              client,
             })
           : new FileAgentPluginAdapter({
               folder: join(dirname(config.getSqlitePath()), "agent-plugin"),
               executable,
+              client,
             });
       },
+      inject: [CoreConfigService],
+    },
+    {
+      provide: COMMAND_MAILBOX_PORT,
+      useFactory: (config: CoreConfigService): CommandMailboxPort =>
+        config.getAdapterMode() === "fake"
+          ? new FakeCommandMailboxAdapter()
+          : new FileCommandMailboxAdapter({
+              folder: join(dirname(config.getSqlitePath()), "command-mailbox"),
+            }),
       inject: [CoreConfigService],
     },
     {
@@ -192,6 +218,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     ConversationFileDomainService,
     ConversationChainDomainService,
     ConversationScreenDomainService,
+    SessionPermissionDomainService,
     SessionStartDomainService,
     CodexStartDomainService,
     SessionStatusDomainService,
@@ -202,6 +229,9 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     StepOutputDomainService,
     WorkflowJournalDomainService,
     SessionPluginsService,
+    SessionMailboxService,
+    SessionFrictionService,
+    SessionGestureService,
     SessionLaunchService,
     SessionAgentService,
     SessionEnvironmentService,
@@ -210,6 +240,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionStatusService,
     SessionConversationBringBackService,
     SessionConversationService,
+    SessionCreationService,
     ConversationQueueService,
     SessionTitleService,
     SessionPromptService,
@@ -225,6 +256,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     SessionScreenService,
     SessionRecordService,
     SessionProgramService,
+    SessionRightsService,
     SessionService,
     CreateSessionCommandHandler,
     RenameSessionCommandHandler,
@@ -232,6 +264,7 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     ViewSessionCommandHandler,
     GetAgentInstructionQueryHandler,
     GetSessionScreenQueryHandler,
+    MarkSessionReadCommandHandler,
     MarkSessionUnreadCommandHandler,
     ArchiveSessionCommandHandler,
   ],

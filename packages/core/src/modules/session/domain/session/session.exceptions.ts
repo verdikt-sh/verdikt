@@ -9,6 +9,14 @@ export class SessionAlreadyRunningException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_ALREADY_RUNNING;
 }
 
+export class SessionWaitingForInputException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_WAITING_FOR_INPUT;
+}
+
+export class SessionNotReadyException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.SESSION_NOT_READY;
+}
+
 export class SessionConversationNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.SESSION_CONVERSATION_NOT_FOUND;
 }

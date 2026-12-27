@@ -9,11 +9,16 @@ import {
   type AgentPluginFile,
   type AgentPluginPlace,
   REPORT_ISSUE_SKILL_PATH,
+  SESSION_COMMAND_PATH,
 } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
 import { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
 export class AgentPluginFilesMapper {
-  public filesOf({ folder, executable }: AgentPluginPlace): AgentPluginFile[] {
+  public filesOf({
+    folder,
+    executable,
+    client,
+  }: AgentPluginPlace): AgentPluginFile[] {
     return [
       {
         path: AGENT_PLUGIN_MANIFEST,
@@ -36,6 +41,15 @@ export class AgentPluginFilesMapper {
         ),
         mode: 0o755,
       },
+      ...(client === null
+        ? []
+        : [
+            {
+              path: SESSION_COMMAND_PATH,
+              content: this.commandOf(executable, client),
+              mode: 0o755,
+            },
+          ]),
       {
         path: AGENT_COMMAND_SCRIPT_PATH,
         content: AGENT_COMMAND_SCRIPT,

@@ -83,6 +83,7 @@ export class SessionLaunchService {
         mcpConfig: tools?.config ?? null,
         workflowScript: tools?.workflowScript ?? null,
         skills: tools?.skills ?? null,
+        hasCommand: hooks !== null && plugins.hasCommand,
       }),
       env: this.environments.give(sessionId, {
         ...accountEnv,

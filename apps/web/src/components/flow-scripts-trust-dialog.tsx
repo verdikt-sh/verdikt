@@ -6,11 +6,14 @@ import type {
   StartSignIn,
 } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
-import { type RefObject, useRef } from "react";
+import { useRef } from "react";
 
 import { ScriptCardHead } from "~/components/script-card-head";
 import { ScriptLines } from "~/components/script-lines";
-import { ScriptQuestionDialog } from "~/components/script-question-dialog";
+import {
+  type FocusTarget,
+  ScriptQuestionDialog,
+} from "~/components/script-question-dialog";
 import {
   focusSecret,
   StartSecretFields,
@@ -24,13 +27,13 @@ import { MESSAGES } from "~/lib/messages";
 import { THIS_DEVICE } from "~/lib/secret-place";
 import { lackingSecretsOf, unsignedServersOf } from "~/lib/start-check";
 
-type About = "start" | "test" | "automation";
+type About = "start" | "test" | "trust" | "automation";
 
 const GO_VERBS = {
   start: "start",
   test: "run",
   automation: "save",
-} as const satisfies Record<About, string>;
+} as const satisfies Record<Exclude<About, "trust">, string>;
 
 type FlowScriptsTrustDialogProps = {
   check: StartCheck;
@@ -39,7 +42,7 @@ type FlowScriptsTrustDialogProps = {
   onCancel: () => void;
   onSignIn: (server: string) => void;
   signingIn: string | null;
-  focusWithoutOpener?: RefObject<HTMLElement | null>;
+  focusWithoutOpener?: FocusTarget | undefined;
 };
 
 const SECRET_CHIPS = {
@@ -114,6 +117,11 @@ function titleOf(check: StartCheck, about: About): string {
     return MESSAGES["FLOW_START.TEST_QUESTION"].text;
   }
   const owner = questions.some(preparesWorktree) ? "task" : "flow";
+  if (about === "trust") {
+    return questions.length === 1
+      ? `Trust the script of this ${owner}?`
+      : `Trust the ${formatCount(questions.length)} scripts of this ${owner}?`;
+  }
   return questions.length === 1
     ? `Run the script of this ${owner}?`
     : `Run the ${formatCount(questions.length)} scripts of this ${owner}?`;
@@ -256,7 +264,7 @@ function QuestionCard({ question }: { question: StartQuestion }) {
 function Questions({ questions }: { questions: readonly StartQuestion[] }) {
   return questions.map((question) => (
     <QuestionCard
-      key={`${question.root}:${question.script}`}
+      key={`${question.root}:${question.script}:${question.fingerprint}`}
       question={question}
     />
   ));
@@ -283,6 +291,9 @@ function goLabelOf({
   questions: number;
   about: About;
 }): string {
+  if (about === "trust") {
+    return "Trust";
+  }
   const verb = GO_VERBS[about];
   if (secrets === 0) {
     return `Trust and ${verb}`;

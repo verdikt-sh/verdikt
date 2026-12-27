@@ -746,6 +746,7 @@ describe("StepTerminalService", () => {
       .startUnwatched({
         sessionId: SESSION_ID,
         runId: "run",
+        kept: false,
         signal: start.signal,
       })
       .catch((error: unknown) => error);

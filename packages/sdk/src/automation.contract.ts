@@ -1,8 +1,7 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { offeredFlowLevelSchema } from "./flow-local.js";
-import { startQuestionSchema } from "./flow.contract.js";
+import { offeredFlowLevelSchema, startQuestionSchema } from "./flow-local.js";
 import { PROMPT_MAX_LENGTH } from "./task-title.js";
 
 export const schedulePartSchema = z.enum([

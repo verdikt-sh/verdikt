@@ -1,4 +1,5 @@
 import type { EnableCompileCacheResult } from "node:module";
+import { dirname } from "node:path";
 
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
@@ -6,6 +7,8 @@ import { CommandBus, EventBus, ofType, QueryBus } from "@nestjs/cqrs";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
@@ -26,8 +29,12 @@ import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { DatabaseFromNewerVersionError } from "@repo/db/migrator/database-migrator";
+import { CommandDoors } from "@repo/host/command/command-doors";
+import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import { CommandWrites } from "@repo/host/command/command-writes";
 import { reportCompileCache } from "@repo/host/compile-cache";
 import {
+  HOST_APP_ANSWERED,
   HOST_CONNECT,
   HOST_ENV,
   HOST_FATAL,
@@ -55,9 +62,10 @@ import {
   TEST_AGENTS_DB,
   type TestAgentsDb,
 } from "@repo/host/host.module";
-import { type HostContext, hostRouter } from "@repo/host/rpc/host.router";
+import { hostRouter, type HostServices } from "@repo/host/rpc/host.router";
 import { toWakeSyncCommand } from "@repo/host/rpc/mappers/sync.mapper";
 import { HostRpcServer, type ServerPort } from "@repo/host/rpc/rpc.server";
+import { AppRequestChannel } from "@repo/host/transport/app-request-channel";
 import { FolderPickChannel } from "@repo/host/transport/folder-pick-channel";
 import { NotificationChannel } from "@repo/host/transport/notification-channel";
 import {
@@ -166,10 +174,16 @@ async function main({
       channel.send(message);
     },
   });
+  const desktop = new AppRequestChannel({
+    send: (message) => {
+      channel.send(message);
+    },
+  });
   channel.onParentLost(() => {
     secrets.parentLost();
     folders.parentLost();
     notifications.parentLost();
+    desktop.parentLost();
     requestShutdown();
   });
 
@@ -189,6 +203,10 @@ async function main({
     }
     if (message.type === HOST_NOTIFICATION_TESTED) {
       notifications.tested(message.requestId, message.permission);
+      return;
+    }
+    if (message.type === HOST_APP_ANSWERED) {
+      desktop.answered(message.requestId, message.answer);
       return;
     }
     if (message.type === HOST_NOTIFICATION_PERMISSION) {
@@ -259,11 +277,14 @@ async function main({
   ptys = app.get(PtyService);
   const terminals = app.get(TerminalService);
   const sessions = app.get(SessionService);
-  const context: HostContext = {
+  const services: HostServices = {
     queryBus: app.get(QueryBus),
     commandBus: app.get(CommandBus),
     scripts: app.get(ScriptService),
     sessions,
+    commandQuestions: app.get(CommandQuestionService),
+    questionFeed: new CommandQuestionFeed(app.get(CommandQuestionService)),
+    commandWrites: new CommandWrites(),
     documents: app.get(DocumentService),
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
@@ -274,6 +295,14 @@ async function main({
     agentAccounts: app.get(AgentAccountService),
     automations: app.get(AutomationService),
   };
+  const commandDoors = new CommandDoors({
+    services,
+    app: desktop,
+    processes,
+    logger: logger.child({ context: "command" }),
+    dataFolder: dirname(app.get(CoreConfigService).getSqlitePath()),
+  });
+  commandDoors.listenToSessions();
   const rpc = new HostRpcServer(
     hostRouter,
     ({ error, procedure, requestId, level }) => {
@@ -290,22 +319,23 @@ async function main({
     });
   };
   wake = () => {
-    context.commandBus
+    services.commandBus
       .execute(toWakeSyncCommand({ orgId: null }))
       .catch((error: unknown) => {
         logger.error("the sync engine could not be woken", { err: error });
       });
-    void context.automations.woke();
+    void services.automations.woke();
   };
   connectPage = (port) => {
-    rpc.connect(port, context);
+    rpc.connect(port, services);
   };
   for (const port of pendingPorts.splice(0)) {
     connectPage(port);
   }
   const bootMs = app.get(SystemService).markReady();
   channel.send({ type: HOST_READY, bootMs, pid: process.pid });
-  context.automations.recovered().catch((error: unknown) => {
+  void commandDoors.openToPeople();
+  services.automations.recovered().catch((error: unknown) => {
     logger.error("the runs of automations could not be taken up again", {
       err: error,
     });
@@ -370,6 +400,7 @@ async function main({
   }
 
   await Promise.race([stopRequested.promise, crashed.promise]);
+  await commandDoors.close();
   await sessions.quitting();
   await Promise.race([app.close(), crashed.promise]);
   process.exit(0);

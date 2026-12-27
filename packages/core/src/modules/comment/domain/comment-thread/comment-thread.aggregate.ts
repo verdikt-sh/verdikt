@@ -36,6 +36,7 @@ export interface OpenCommentThreadInput {
   path: string;
   anchor: CommentAnchorProps;
   comment: { id: string; body: string };
+  writtenWith: string | null;
   author: CommentAuthorship;
   at: Date;
 }
@@ -43,6 +44,7 @@ export interface OpenCommentThreadInput {
 export interface ReplyInput {
   id: string;
   body: string;
+  writtenWith: string | null;
   author: CommentAuthorship;
   at: Date;
 }
@@ -50,6 +52,7 @@ export interface ReplyInput {
 export interface EditCommentInput {
   commentId: string;
   body: string;
+  writtenWith: string | null;
   by: string;
   at: Date;
 }
@@ -72,6 +75,7 @@ export class CommentThreadAggregate extends Entity<CommentThreadProps> {
     const first = CommentEntity.write({
       id: input.comment.id,
       body: input.comment.body,
+      writtenWith: input.writtenWith,
       author: input.author,
       at: input.at,
     });
@@ -177,7 +181,7 @@ export class CommentThreadAggregate extends Entity<CommentThreadProps> {
 
   public editComment(input: EditCommentInput): void {
     const comment = this.#ownLiveComment(input.commentId, input.by);
-    comment.edit(input.body, input.at);
+    comment.edit(input);
     this.#markChanged(comment.id);
   }
 

@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir, uptime } from "node:os";
 import { join } from "node:path";
 
@@ -254,6 +261,28 @@ test.describe("the process module in the real app", () => {
         { encoding: "utf8" },
       );
       expect(sockets.stdout).toBe("");
+    });
+  });
+
+  test("the door of the command is only its owner's, and closes with the app", async () => {
+    const userData = test.info().outputPath("user-data");
+    const folder = join(userData, "command");
+    const placeFile = join(folder, "host.json");
+    await withApp(userData, async (app) => {
+      await app.firstWindow();
+      await expect.poll(() => existsSync(placeFile)).toBe(true);
+      const place: unknown = JSON.parse(readFileSync(placeFile, "utf8"));
+      const socket: unknown = Reflect.get(Object(place), "socket");
+      if (typeof socket !== "string") {
+        throw new Error("the place file names no socket");
+      }
+      expect(
+        [folder, placeFile, socket].map((path) => statSync(path).mode % 0o1000),
+      ).toEqual([0o700, 0o600, 0o600]);
+      await app.close();
+      await expect
+        .poll(() => [placeFile, socket].filter((path) => existsSync(path)))
+        .toEqual([]);
     });
   });
 });

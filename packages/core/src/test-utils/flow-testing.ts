@@ -284,12 +284,16 @@ export function addFlowSession(
   bed: Pick<FlowBed, "commands">,
   {
     from = "base",
+    inputs = null,
     ...props
-  }: Omit<AddSessionProps, "from"> & {
+  }: Omit<AddSessionProps, "from" | "inputs"> & {
     from?: AddSessionProps["from"];
+    inputs?: AddSessionProps["inputs"];
   },
 ): Promise<FlowStart> {
-  return bed.commands.execute(new AddSessionCommand({ from, ...props }));
+  return bed.commands.execute(
+    new AddSessionCommand({ from, inputs, ...props }),
+  );
 }
 
 export function keepConversationFile(

@@ -201,7 +201,11 @@ async function renderHome() {
     detected: true,
   });
   queryClient.setQueryData(claudeCodeQuery().queryKey, {
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   render(
     <QueryClientProvider client={queryClient}>

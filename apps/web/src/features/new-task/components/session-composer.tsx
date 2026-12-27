@@ -126,6 +126,7 @@ export function SessionComposer({
           id: sessionId,
           taskId,
           prompt,
+          inputs: null,
           from: version.from,
           ...started,
         }),

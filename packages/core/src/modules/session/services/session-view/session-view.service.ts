@@ -51,6 +51,11 @@ export class SessionViewService {
     return byTask;
   }
 
+  public async busyIn(taskId: string): Promise<SessionView | null> {
+    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
+    return sessions.find(({ status }) => isBusy(status)) ?? null;
+  }
+
   public async busyAmong(
     places: readonly SessionPlace[],
   ): Promise<Set<string>> {

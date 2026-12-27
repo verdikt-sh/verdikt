@@ -14,6 +14,7 @@ import {
   FlowExpansionDomainService,
   type StepAt,
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
+import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepSuspensionDomainService } from "@repo/core/modules/flow/domain/services/step-suspension/step-suspension.domain-service";
@@ -55,6 +56,7 @@ export class FlowRunViewService {
     private readonly rows: FlowRunRowService,
     private readonly subFlows: SubFlowViewService,
     private readonly held: FlowHeldStepViewService,
+    private readonly references: FlowReferenceDomainService,
   ) {}
 
   public node(
@@ -98,6 +100,7 @@ export class FlowRunViewService {
     return {
       startedAt: run.startedAt.toISOString(),
       source: shownSourceOf(run.source),
+      inputs: this.references.shownInputs(run.snapshot),
       steps: run.snapshot.steps.map((step, index): StepWithRunsView => ({
         id: step.id,
         kind: step.kind,
@@ -118,7 +121,7 @@ export class FlowRunViewService {
                 {
                   ...stepRun,
                   outputs: this.rows.outputsOf(step, played),
-                  answer: run.path().answerAt(played.seq),
+                  answer: this.givenAt(run, played),
                   ...this.held.playedOf(played),
                 },
               ];
@@ -378,6 +381,15 @@ export class FlowRunViewService {
     return notify === null
       ? null
       : { script: notify.script.path, failed: played.notifyFailedAt !== null };
+  }
+
+  private givenAt(run: FlowRunAggregate, played: StepRunEntity): string | null {
+    if (played.isIn("canceled")) {
+      return null;
+    }
+    return run.path().snapshotStep(played.seq)?.kind === "choose"
+      ? (this.answerOf(run, played.seq)?.choice ?? null)
+      : run.path().answerAt(played.seq);
   }
 
   public answerOf(

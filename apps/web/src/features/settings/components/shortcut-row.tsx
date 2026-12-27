@@ -1,6 +1,7 @@
 import {
   bindingsIn,
   type Keymap,
+  type ListedShortcut,
   type ShortcutBinding,
 } from "@repo/sdk/electron-bridge";
 import { RotateCcw } from "lucide-react";
@@ -18,7 +19,6 @@ import type {
   ShortcutEdit,
   TakenChords,
 } from "~/features/settings/hooks/use-shortcut-edit";
-import type { ListedShortcut } from "~/features/settings/lib/shortcut-changes";
 import { shortcutSettingId } from "~/features/settings/lib/shortcut-settings";
 import { chordsOf } from "~/lib/shortcut-keys";
 

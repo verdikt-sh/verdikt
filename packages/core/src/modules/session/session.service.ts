@@ -1,11 +1,8 @@
-import { randomUUID } from "node:crypto";
-
 import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
-import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -13,7 +10,6 @@ import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
-import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import {
   type LockedFolders,
   type NewSessionInput,
@@ -24,10 +20,8 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   type FirstStart,
-  isBusy,
   type SessionConversation,
   type SessionExit,
   type SessionState,
@@ -56,11 +50,16 @@ import {
   SessionConversationBringBackService,
 } from "@repo/core/modules/session/services/session-conversation-bring-back/session-conversation-bring-back.service";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
+import { SessionCreationService } from "@repo/core/modules/session/services/session-creation/session-creation.service";
 import {
   SessionEnvironmentService,
   type SessionTools,
 } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import {
+  type SessionGestures,
+  SessionGestureService,
+} from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
 import {
   type HookAnswersInput,
   SessionHookAnswersService,
@@ -72,11 +71,18 @@ import {
   SessionRecordService,
   type SessionRecordView,
 } from "@repo/core/modules/session/services/session-record/session-record.service";
+import {
+  type PersonAwaited,
+  type SessionModes,
+  type SessionRights,
+  SessionRightsService,
+} from "@repo/core/modules/session/services/session-rights/session-rights.service";
 import { SessionScreenService } from "@repo/core/modules/session/services/session-screen/session-screen.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import {
   type SessionStatusChanges,
   SessionStatusService,
+  type TypingInput,
   type WatchStatusesOptions,
 } from "@repo/core/modules/session/services/session-status/session-status.service";
 import {
@@ -99,10 +105,12 @@ import {
 export type {
   ConversationBroughtBack,
   DownloadedConversations,
+  PersonAwaited,
   SessionConversationView,
   SessionExit,
   SessionPlace,
   SessionRecordView,
+  SessionRights,
   SessionState,
   SessionStatus,
   SessionStatusChanges,
@@ -126,7 +134,16 @@ export type {
   NewSessionInput,
   SessionStart,
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-export type { FlowCheckVerdict } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+export type {
+  CommandArrival,
+  FlowCheckVerdict,
+} from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+export type { AwaitedAnswer } from "@repo/core/modules/session/services/session-status/session-status.service";
+export type { SessionGestures } from "@repo/core/modules/session/services/session-gesture/session-gesture.service";
+export {
+  type CommandActor,
+  commandActorKeyOf,
+} from "@repo/core/modules/session/domain/session/command-actor.types";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
   AGENT_DEFAULT_MODEL,
@@ -139,12 +156,11 @@ export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/ag
 @Injectable()
 export class SessionService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
-  private locks: LockedFolders = NO_LOCKED_FOLDER;
 
   public constructor(
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
-    private readonly sessionStart: SessionStartDomainService,
+    private readonly creation: SessionCreationService,
     private readonly clock: ClockService,
     private readonly writer: SessionWriteService,
     private readonly status: SessionStatusService,
@@ -164,6 +180,8 @@ export class SessionService implements OnApplicationBootstrap {
     private readonly channels: SessionCommandChannelService,
     private readonly usage: SessionUsageService,
     private readonly workflowRuns: SessionWorkflowRunService,
+    private readonly rights: SessionRightsService,
+    private readonly gestures: SessionGestureService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session" });
@@ -203,7 +221,7 @@ export class SessionService implements OnApplicationBootstrap {
   }
 
   public lockWith(locks: LockedFolders): void {
-    this.locks = locks;
+    this.creation.lockWith(locks);
   }
 
   public workflowScriptPathOf(stepRunId: string): string {
@@ -218,30 +236,11 @@ export class SessionService implements OnApplicationBootstrap {
     return this.workflowRuns.phasesOf(of);
   }
 
-  public async create(
+  public create(
     session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
-    if ((await this.sessions.getById(session.id)) !== null) {
-      throw new ArgumentInvalidException("a session already has this id");
-    }
-    await this.refuseIfLocked(session.taskId);
-    const created = SessionAggregate.create({
-      ...session,
-      conversationId: randomUUID(),
-      at: this.clock.now(),
-    });
-    if (step !== null) {
-      await this.conversations.prepareStep(created, step);
-    }
-    await this.writer.add(created, () => this.refuseIfLocked(created.taskId));
-    this.titles.ask(created, session.taskTitled).catch((error: unknown) => {
-      this.logger.warn("the short title of a session could not be written", {
-        sessionId: created.id,
-        err: error,
-      });
-    });
-    return this.views.viewOf(created, created);
+    return this.creation.create(session, step);
   }
 
   public forTasks(
@@ -250,9 +249,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.forTasks(taskIds);
   }
 
-  public async busyIn(taskId: string): Promise<SessionView | null> {
-    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
-    return sessions.find(({ status }) => isBusy(status)) ?? null;
+  public busyIn(taskId: string): Promise<SessionView | null> {
+    return this.views.busyIn(taskId);
   }
 
   public busyAmong(places: readonly SessionPlace[]): Promise<Set<string>> {
@@ -276,17 +274,12 @@ export class SessionService implements OnApplicationBootstrap {
     return this.prompts.firstPromptOf(taskId);
   }
 
-  public async unstartedTaskIds(): Promise<string[]> {
-    return (await this.sessions.findNeverStarted()).map(({ taskId }) => taskId);
+  public unstartedTaskIds(): Promise<string[]> {
+    return this.writer.unstartedTaskIds();
   }
 
-  public async forgetUnstarted(taskId: string): Promise<void> {
-    const unstarted = await this.sessions.findNeverStarted();
-    for (const session of unstarted) {
-      if (session.taskId === taskId) {
-        await this.sessions.delete(session);
-      }
-    }
+  public forgetUnstarted(taskId: string): Promise<void> {
+    return this.writer.forgetUnstarted(taskId);
   }
 
   public async titleOf(sessionId: string): Promise<string | null> {
@@ -314,7 +307,7 @@ export class SessionService implements OnApplicationBootstrap {
       return this.programs.turnOff(id);
     }
     const session = await this.writer.run(id, async (queued) => {
-      await this.refuseIfLocked((await this.writer.found(id)).taskId);
+      await this.creation.refuseIfLocked((await this.writer.found(id)).taskId);
       await this.conversations.requireKept(id);
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
@@ -325,43 +318,15 @@ export class SessionService implements OnApplicationBootstrap {
     return this.programs.stop(id);
   }
 
-  public async startStep(
+  public startStep(
     fromSessionId: string,
-    { sessionId, step, laneId = null }: StepSessionInput,
+    input: StepSessionInput,
   ): Promise<SessionView> {
-    const from = await this.writer.found(fromSessionId);
-    const created = await this.create(
-      {
-        id: sessionId,
-        taskId: from.taskId,
-        laneId,
-        prompt: step.prompt,
-        model: step.model,
-        effort: step.effort,
-        permissionMode: from.permissionMode,
-        fastMode: from.fastMode,
-      },
-      step,
-    );
-    await this.programs.turnOff(fromSessionId).catch((error: unknown) => {
-      this.logger.warn("the session of the previous step stays on", {
-        sessionId: fromSessionId,
-        err: error,
-      });
-    });
-    return created;
+    return this.creation.startStep(fromSessionId, input);
   }
 
-  public async continueStep(sessionId: string, prompt: string): Promise<void> {
-    await this.programs.turnOff(sessionId);
-    await this.writer.run(sessionId, async (queued) => {
-      await this.refuseIfLocked((await this.writer.found(sessionId)).taskId);
-      await this.conversations.requireKept(sessionId);
-      await this.writer.write(queued, (found, at) => {
-        found.continueStep(prompt, at);
-        return true;
-      });
-    });
+  public continueStep(sessionId: string, prompt: string): Promise<void> {
+    return this.creation.continueStep(sessionId, prompt);
   }
 
   public bringConversationBack(sessionId: string): Promise<void> {
@@ -382,6 +347,10 @@ export class SessionService implements OnApplicationBootstrap {
       return "none";
     }
     return session.isOn() ? "awaited" : "turned-off";
+  }
+
+  public taskToStart(sessionId: string): Promise<string | null> {
+    return this.writer.taskToStart(sessionId);
   }
 
   public isLive(sessionId: string): boolean {
@@ -480,6 +449,34 @@ export class SessionService implements OnApplicationBootstrap {
     return this.status.markUnread(sessionId);
   }
 
+  public markRead(sessionId: string): Promise<void> {
+    return this.status.markRead(sessionId);
+  }
+
+  public typeInto<T>(sessionId: string, input: TypingInput<T>): Promise<T> {
+    return this.status.typeInto(sessionId, input);
+  }
+
+  public rightsOf(sessionId: string): Promise<SessionRights | null> {
+    return this.rights.rightsOf(sessionId, this.creation.folders);
+  }
+
+  public gesturesOf(sessionId: string): SessionGestures {
+    return this.gestures.of(sessionId);
+  }
+
+  public modes(): SessionModes {
+    return this.rights;
+  }
+
+  public awaitPerson(awaited: PersonAwaited): Promise<void> {
+    return this.rights.awaitPerson(awaited);
+  }
+
+  public personAnswered(sessionId: string): Promise<void> {
+    return this.rights.personAnswered(sessionId);
+  }
+
   public watchStatuses(
     options: WatchStatusesOptions,
   ): AsyncGenerator<SessionStatusChanges> {
@@ -490,9 +487,5 @@ export class SessionService implements OnApplicationBootstrap {
     options: WatchTitlesOptions,
   ): AsyncGenerator<SessionTitleChange> {
     return this.titles.watch(options);
-  }
-
-  private async refuseIfLocked(taskId: string): Promise<void> {
-    this.sessionStart.refuseIfRefused(taskId, await this.locks.lockOf(taskId));
   }
 }

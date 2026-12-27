@@ -1,0 +1,32 @@
+{
+  "name": "@repo/passage",
+  "version": "0.0.0",
+  "private": true,
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error"
+    }
+  },
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest --silent=false",
+    "lint": "cd ../.. && oxlint --format=default --deny-warnings --report-unused-disable-directives-severity=error -c packages/passage/.oxlintrc.json packages/passage"
+  },
+  "dependencies": {
+    "@mdit/plugin-alert": "2.2.0",
+    "@mdit/plugin-tasklist": "1.3.0",
+    "@repo/sdk": "workspace:*",
+    "markdown-it": "15.0.3"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "vitest": "catalog:"
+  }
+}

@@ -16,6 +16,7 @@ import { WorkHere } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { AnsweredStage } from "~/features/task-work/components/answered-stage";
+import { CommandQuestionBar } from "~/features/task-work/components/command-question-bar";
 import { DecisionStage } from "~/features/task-work/components/decision-stage";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { JoinBlock } from "~/features/task-work/components/join-block";
@@ -284,6 +285,9 @@ function StepWork({
         offersNextStep={false}
       />
       <section aria-label="Step" className="flex min-h-0 flex-1 flex-col">
+        {step.status === "running" && attempt === null ? (
+          <CommandQuestionBar place={{ kind: "step", runId, seq }} />
+        ) : null}
         {worktree.status === "failed" ? (
           <WorkLine>
             <WorktreeFailed failure={worktree.failure} {...worktreeRetry} />

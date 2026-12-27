@@ -95,6 +95,7 @@ import type {
   OutputRefresher,
   PlayedStep,
   RunningStep,
+  RunStanding,
   RunStepInput,
   SessionPlayView,
   StepPlayPlace,
@@ -110,7 +111,7 @@ import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-s
 import {
   FlowStartCheckService,
   type McpSignInStart,
-  type StartCheck,
+  type PreparedStart,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
   ExpandInput,
@@ -257,6 +258,7 @@ export type {
 export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 export type {
   McpSignInStart,
+  PreparedStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -400,7 +402,7 @@ export class FlowService implements OnApplicationBootstrap {
     return this.launches.expand(input);
   }
 
-  public async prepare(input: ExpandInput): Promise<StartCheck> {
+  public async prepare(input: ExpandInput): Promise<PreparedStart> {
     const launch = await this.expand(input);
     return launch === null
       ? this.startCheck.prepareTask(await this.launchScripts.of(input))
@@ -434,7 +436,7 @@ export class FlowService implements OnApplicationBootstrap {
     const script = await this.launchScripts.of(input);
     return script === null
       ? 0
-      : this.startCheck.trustScript({ script, questions });
+      : this.startCheck.trustScript({ script, secrets: [], questions });
   }
 
   public broughtIn(launch: FlowLaunch): BroughtFile[] {
@@ -582,6 +584,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public trailOf(input: RunStepInput): Promise<string[]> {
     return this.reads.trailOf(input);
+  }
+
+  public standingOf(runId: string): Promise<RunStanding | null> {
+    return this.reads.standingOf(runId);
   }
 
   public waitsOnFailedStep(runId: string): Promise<boolean> {

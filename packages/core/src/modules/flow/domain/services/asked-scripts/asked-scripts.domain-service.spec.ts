@@ -7,10 +7,12 @@ function scriptStep({
   level,
   root,
   path,
+  secrets = [],
 }: {
   level: FlowLevel;
   root: string;
   path: string;
+  secrets?: string[];
 }): FrozenStep {
   return {
     kind: "script",
@@ -24,7 +26,7 @@ function scriptStep({
     transition: "goes-on",
     outputs: null,
     route: null,
-    secrets: [],
+    secrets,
   };
 }
 
@@ -76,6 +78,7 @@ describe("AskedScriptsDomainService", () => {
       level: "personal",
       root: "/home/flows",
       content: "echo",
+      secrets: [],
       fingerprint: "f",
     } as const;
 
@@ -89,6 +92,24 @@ describe("AskedScriptsDomainService", () => {
 
     expect(asked.map(({ path }) => path)).toEqual([
       "~/.verdikt/mcp.yaml#notes",
+    ]);
+  });
+
+  it("asks once for each set of secrets a script receives, in any order", () => {
+    const check = {
+      level: "project",
+      root: "/repo",
+      path: "check.sh",
+    } as const;
+    const asked = rule.scriptsOf([
+      scriptStep(check),
+      scriptStep({ ...check, secrets: ["B", "A"] }),
+      scriptStep({ ...check, secrets: ["A", "B"] }),
+    ]);
+
+    expect(asked.map(({ secrets }) => secrets.toSorted())).toEqual([
+      [],
+      ["A", "B"],
     ]);
   });
 

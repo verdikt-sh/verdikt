@@ -19,6 +19,7 @@ function run(command: string, args: string[]): void {
 }
 
 run("pnpm", ["--filter", "@repo/host", "run", "build"]);
+run("pnpm", ["--filter", "@repo/cli", "run", "build"]);
 run("pnpm", ["run", "build"]);
 
 const env = { ...process.env };

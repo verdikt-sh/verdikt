@@ -5,6 +5,7 @@ import {
   TRUSTED_SCRIPT_REPOSITORY,
   type TrustedScriptRepositoryPort,
 } from "@repo/core/modules/trust/database/trusted-script/trusted-script.repository.port";
+import { ApprovedTextDomainService } from "@repo/core/modules/trust/domain/services/approved-text/approved-text.domain-service";
 import { FingerprintDomainService } from "@repo/core/modules/trust/domain/services/fingerprint/fingerprint.domain-service";
 import {
   type ScriptDiff,
@@ -28,6 +29,7 @@ export interface TrustInput {
   root: string;
   script: string;
   content: string;
+  secrets?: readonly string[];
 }
 
 export interface ApproveTrustInput extends TrustInput {
@@ -51,6 +53,7 @@ export interface TrustedRoot {
 export interface FrozenTrustInput {
   script: { level: string; root: string; path: string; fingerprint: string };
   content: string;
+  secrets?: readonly string[];
 }
 
 export type FrozenTrustVerdict =
@@ -70,6 +73,7 @@ export class TrustService {
     @Inject(TRUSTED_SCRIPT_REPOSITORY)
     private readonly versions: TrustedScriptRepositoryPort,
     private readonly fingerprints: FingerprintDomainService,
+    private readonly texts: ApprovedTextDomainService,
     private readonly diffs: ScriptDiffDomainService,
     private readonly clock: ClockService,
   ) {}
@@ -82,13 +86,22 @@ export class TrustService {
     return this.diffs.between(before, after);
   }
 
+  public approvalFingerprintOf({
+    content,
+    secrets = [],
+  }: Pick<TrustInput, "content" | "secrets">): string {
+    return this.fingerprints.of(this.texts.of({ content, secrets }));
+  }
+
   public async check({
     root,
     content,
+    secrets = [],
     ...asked
   }: TrustInput): Promise<TrustAnswer> {
     const script = trustedNameOf(asked.script);
-    const fingerprint = this.fingerprints.of(content);
+    const text = this.texts.of({ content, secrets });
+    const fingerprint = this.fingerprints.of(text);
     const known = await this.versions.findByRoot(root);
     const same = known
       .filter((version) => trustedNameOf(version.script) === script)
@@ -107,11 +120,11 @@ export class TrustService {
       question: {
         kind: this.kindOf({ known: known.length, same: same.length }),
         fingerprint,
-        content,
+        content: text,
         diff:
           latest === undefined
             ? null
-            : this.diffs.between(latest.content, content),
+            : this.diffs.between(latest.content, text),
       },
     };
   }
@@ -119,14 +132,18 @@ export class TrustService {
   public async frozenVerdict({
     script: { level, root, path, fingerprint },
     content,
+    secrets = [],
   }: FrozenTrustInput): Promise<FrozenTrustVerdict> {
     if (this.fingerprints.of(content) !== fingerprint) {
       return { kind: "changed" };
     }
-    const input = { root, script: path, content };
+    const input = { root, script: path, content, secrets };
     const answer =
       level === PERSONAL_LEVEL
-        ? await this.approve({ ...input, fingerprint })
+        ? await this.approve({
+            ...input,
+            fingerprint: this.approvalFingerprintOf(input),
+          })
         : await this.check(input);
     return answer.question === null
       ? { kind: "open" }
@@ -137,23 +154,27 @@ export class TrustService {
     fingerprint: shown,
     ...asked
   }: ApproveTrustInput): Promise<TrustAnswer> {
-    const input = { ...asked, script: trustedNameOf(asked.script) };
-    const fingerprint = this.fingerprints.of(input.content);
+    const { root, content, secrets = [] } = asked;
+    const script = trustedNameOf(asked.script);
+    const text = this.texts.of({ content, secrets });
+    const fingerprint = this.fingerprints.of(text);
     if (fingerprint !== shown) {
-      return this.check(input);
+      return this.check(asked);
     }
     const at = this.clock.now();
     await this.versions.approve(
       TrustedScriptAggregate.approve({
         id: uuidV7(at),
-        ...input,
+        root,
+        script,
+        content: text,
         fingerprint,
         at,
       }),
       KEPT_VERSIONS,
     );
     return {
-      trusted: new TrustedWorkspaceVO({ ...input, fingerprint }),
+      trusted: new TrustedWorkspaceVO({ root, script, content, fingerprint }),
       question: null,
     };
   }

@@ -325,6 +325,13 @@ export class TaskService implements OnApplicationBootstrap {
     return task === null ? null : { orgId: task.orgId, owner: task.owner };
   }
 
+  public async orgIdsOf(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string | null>> {
+    const tasks = await this.tasks.findByIds(taskIds);
+    return new Map(tasks.map((task) => [task.id, task.orgId]));
+  }
+
   public async owners(): Promise<(TaskOwner & { taskId: string })[]> {
     const [live, archived] = await Promise.all([
       this.tasks.findAll(),

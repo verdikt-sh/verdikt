@@ -40,6 +40,7 @@ describe("ListCommentThreadsQueryHandler", () => {
     for (const [index, id] of ids.entries()) {
       await bed.commands.execute(
         new CreateCommentThreadCommand({
+          writtenWith: null,
           id,
           taskId: COMMENT_TASK_ID,
           path: "docs/plan.md",
@@ -65,6 +66,11 @@ describe("ListCommentThreadsQueryHandler", () => {
     );
 
     expect(threads.map((thread) => thread.id)).toEqual(ids);
+
+    const whole = await bed.queries.execute(
+      new ListCommentThreadsQuery({ taskId: COMMENT_TASK_ID, path: null }),
+    );
+    expect(whole.threads.map((thread) => thread.id)).toEqual(ids);
   });
 
   it.runIf(testDatabaseKind() === "sqlite")(
@@ -96,6 +102,7 @@ describe("ListCommentThreadsQueryHandler", () => {
       const id = "0190a3c2-7b1e-7c00-8000-0000000000b9";
       await bed.commands.execute(
         new CreateCommentThreadCommand({
+          writtenWith: null,
           id,
           taskId: memberTaskId,
           path: "plan.md",

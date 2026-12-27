@@ -8,6 +8,7 @@ import {
 
 import { useAgentAccountsFeed } from "~/api/agent-account.queries";
 import { useAutomationFeed, useShownTaskFeed } from "~/api/automation.queries";
+import { useCommandQuestionFeed } from "~/api/command-question.queries";
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
@@ -54,6 +55,7 @@ function UserKeymap({ children }: { children: React.ReactNode }) {
 function OpenAppFeeds() {
   useTaskRunningFeed();
   useLiveScriptsFeed();
+  useCommandQuestionFeed();
   useFlowRunFeed();
   useFlowCatalogFeed();
   useAgentAccountsFeed(useResumeSignIns());

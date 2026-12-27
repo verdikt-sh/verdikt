@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { EventBus } from "@nestjs/cqrs";
+import { StepQuestionAskedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-asked.event";
+import { StepQuestionClosedEvent } from "@repo/core/modules/command-question/domain/command-question/step-question-closed.event";
 import type { CommentArrival } from "@repo/core/modules/comment/comment.service";
 import { CommentsPulledEvent } from "@repo/core/modules/comment/domain/comment-thread/comments-pulled.event";
 import { ChildRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/child-run-ended.event";
@@ -20,6 +22,7 @@ import {
   type NotifiedCommentCursorRepositoryPort,
 } from "@repo/core/modules/notification/database/notified-comment-cursor/notified-comment-cursor.repository.port";
 import { STEP_FAILED_WITHOUT_REASON } from "@repo/core/modules/notification/domain/services/notification-text/notification-text.domain-service";
+import { CommandQuestionNotificationService } from "@repo/core/modules/notification/services/command-question-notification/command-question-notification.service";
 import { CommentNotificationService } from "@repo/core/modules/notification/services/comment-notification/comment-notification.service";
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
 import { StepClearanceService } from "@repo/core/modules/notification/services/step-clearance/step-clearance.service";
@@ -60,6 +63,7 @@ function arrival(
   change: Partial<CommentArrival> = {},
 ): CommentArrival {
   return {
+    writtenWith: null,
     commentId: commentId(seq),
     threadId: THREAD,
     taskId: theirTaskId(1),
@@ -680,6 +684,44 @@ describe("the notifications", () => {
       ]);
     });
 
+    it("says the script of a step asks to go on, and clears it once answered", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      const flows = bed.module.get(FlowService);
+      vi.spyOn(flows, "trailOf").mockResolvedValue(["careful", "tidy"]);
+      const service = bed.module.get(CommandQuestionNotificationService);
+
+      await service.handle(
+        new StepQuestionAskedEvent({
+          taskId: documentTaskId(1),
+          runId: RUN,
+          seq: 2,
+          request: 'The script wants to delete the document "notes.md"',
+        }),
+      );
+      expect(notifier.notified).toEqual([
+        {
+          id: `needs-you:${RUN}:2`,
+          kind: "needs-you",
+          title: "careful › tidy",
+          subtitle: "Needs your permission · in Ship the sync",
+          body: 'The script wants to delete the document "notes.md"',
+          target: {
+            kind: "step",
+            taskId: documentTaskId(1),
+            runId: RUN,
+            seq: 2,
+          },
+          sound: true,
+        },
+      ]);
+
+      await service.handle(new StepQuestionClosedEvent({ runId: RUN, seq: 2 }));
+      expect(notifier.cleared).toContainEqual({
+        kind: "notification",
+        id: `needs-you:${RUN}:2`,
+      });
+    });
+
     it("tells nothing of a task turned off, even when it turns off while a notification is prepared", async () => {
       await bed.createTask({ index: 1, title: "Ship the sync" });
       const tasks = bed.module.get(TaskService);
@@ -776,6 +818,7 @@ describe("the notifications", () => {
       await pulled(6, [
         arrival(6, {
           author: STRANGER,
+          writtenWith: "Grok",
           isReply: true,
           documentMine: false,
           iWroteInThread: true,
@@ -783,7 +826,7 @@ describe("the notifications", () => {
       ]);
 
       expect(notifier.notified.map(({ title }) => title)).toEqual([
-        "Someone replied on plan.md",
+        "Someone via Grok replied on plan.md",
       ]);
     });
 

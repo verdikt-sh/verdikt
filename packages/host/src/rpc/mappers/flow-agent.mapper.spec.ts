@@ -73,6 +73,7 @@ it("gives each step of a run's flow and each of its step runs its agent", () => 
   const read: StepsOfRunResponseDto = {
     startedAt: "2026-12-01T10:00:00.000Z",
     source: null,
+    inputs: [],
     steps: [
       {
         id: "review",

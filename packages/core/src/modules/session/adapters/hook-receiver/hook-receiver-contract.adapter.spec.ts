@@ -93,7 +93,7 @@ function real(): Receiver {
       const text = await answer.text();
       return answer.status === 403
         ? null
-        : { passed: answer.status === 200, text };
+        : { checked: true, passed: answer.status === 200, text };
     },
     output: async ({ url, token, text }) => {
       const answer = await fetch(`${url}/output`, {
@@ -159,6 +159,7 @@ describe.each([
   function channel(token: string): string[] {
     const arrivals: string[] = [];
     receiver.port.admitChannel(token, {
+      onCommand: null,
       onOutput: (text): OutputVerdict => {
         arrivals.push(text);
         return text.startsWith("refuse")
@@ -185,6 +186,7 @@ describe.each([
     const frictions: FrictionArrival[] = [];
     const outputs: OutputArrival[] = [];
     const url = await receiver.port.listen({
+      commandOf: () => null,
       onReport: (report) => {
         reports.push(report);
       },
@@ -202,7 +204,11 @@ describe.each([
         Promise.resolve(
           token === "token-off"
             ? null
-            : { passed: name === "good", text: `${name} was checked` },
+            : {
+                checked: true,
+                passed: name === "good",
+                text: `${name} was checked`,
+              },
         ),
       onDiagnostics: (token) =>
         Promise.resolve(token === "token-off" ? null : `state of ${token}`),
@@ -231,6 +237,7 @@ describe.each([
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
     await expect(
       receiver.port.listen({
+        commandOf: () => null,
         onReport: () => undefined,
         onFriction: () => ({ accepted: true, refusal: null }),
         onDiagnostics: () => Promise.resolve(null),
@@ -347,10 +354,12 @@ describe.each([
       receiver.flowCheck({ url, token, name });
 
     await expect(checked("token-a", "good")).resolves.toEqual({
+      checked: true,
       passed: true,
       text: "good was checked",
     });
     await expect(checked("token-a", "bad")).resolves.toEqual({
+      checked: true,
       passed: false,
       text: "bad was checked",
     });

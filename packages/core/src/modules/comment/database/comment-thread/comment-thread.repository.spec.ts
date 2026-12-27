@@ -72,6 +72,7 @@ function opening(
   input: Partial<OpenCommentThreadInput> = {},
 ): OpenCommentThreadInput {
   return {
+    writtenWith: null,
     id: nextId(),
     taskId: TASK_ID,
     path: "docs/plan.md",
@@ -81,6 +82,23 @@ function opening(
     at: OPENED,
     ...input,
   };
+}
+
+function copyOf(
+  thread: CommentThreadAggregate,
+  change: { body?: string; writtenWith?: string | null } = {},
+): CommentThreadAggregate {
+  const stored = MAPPER.toPersistence(thread);
+  return MAPPER.toDomain({
+    thread: { ...stored.thread, updated_at: REPLIED },
+    comments: stored.comments.map((comment) => ({
+      ...comment,
+      updated_at: REPLIED,
+      body: change.body ?? comment.body,
+      written_with:
+        change.writtenWith === undefined ? null : change.writtenWith,
+    })),
+  });
 }
 
 describe.runIf(testDatabaseKind() === "sqlite")(
@@ -148,7 +166,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     it("gives back a saved thread with its comments in order", async () => {
       const thread = CommentThreadAggregate.open(opening());
       const replyId = nextId();
-      thread.reply({ id: replyId, body: "Yes.", author: AUTHOR, at: REPLIED });
+      thread.reply({
+        writtenWith: null,
+        id: replyId,
+        body: "Yes.",
+        author: AUTHOR,
+        at: REPLIED,
+      });
       await threads.save(thread);
 
       const found = await threads.getById(thread.id);
@@ -239,7 +263,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         throw new Error("the thread was not saved");
       }
       const replyId = nextId();
-      thread.reply({ id: replyId, body: "Yes.", author: AUTHOR, at: REPLIED });
+      thread.reply({
+        writtenWith: null,
+        id: replyId,
+        body: "Yes.",
+        author: AUTHOR,
+        at: REPLIED,
+      });
 
       await threads.save(thread);
 
@@ -266,6 +296,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const before = await db.selectFrom("comment").selectAll().execute();
       const read = await threads.getByIdOrThrow(thread.id);
       read.reply({
+        writtenWith: null,
         id: other.comments[0]?.id ?? "",
         body: "Overwritten.",
         author: AUTHOR,
@@ -282,10 +313,17 @@ describe.runIf(testDatabaseKind() === "sqlite")(
     it("edits and deletes a comment of the same thread in place", async () => {
       const thread = CommentThreadAggregate.open(opening());
       const replyId = nextId();
-      thread.reply({ id: replyId, body: "Yes.", author: AUTHOR, at: OPENED });
+      thread.reply({
+        writtenWith: null,
+        id: replyId,
+        body: "Yes.",
+        author: AUTHOR,
+        at: OPENED,
+      });
       await threads.save(thread);
       const read = await threads.getByIdOrThrow(thread.id);
       read.editComment({
+        writtenWith: null,
         commentId: replyId,
         body: "No.",
         by: AUTHOR.owner,
@@ -353,6 +391,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       const thread = CommentThreadAggregate.open(opening());
       const reply = nextId();
       thread.reply({
+        writtenWith: null,
         id: reply,
         body: "Left behind",
         author: { orgId: nextId(), owner: nextId() },
@@ -430,11 +469,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         .where("id", "=", gone.id)
         .execute();
 
-      const found = await threads.findByTask(TASK_ID);
+      const found = await threads.findByTasks([TASK_ID]);
 
       expect(found.map((thread) => thread.id)).toEqual([earlier.id, later.id]);
       expect(found.map((thread) => thread.comments.length)).toEqual([1, 1]);
-      await expect(threads.findByTask(nextId())).resolves.toEqual([]);
+      await expect(threads.findByTasks([nextId()])).resolves.toEqual([]);
     });
 
     it("gives back a live thread, or refuses one that is not here or deleted", async () => {
@@ -560,7 +599,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       await outboxOpened();
       const found = await threads.getById(thread.id);
       const replyId = nextId();
-      found?.reply({ id: replyId, body: "Yes.", author: AUTHOR, at: REPLIED });
+      found?.reply({
+        writtenWith: null,
+        id: replyId,
+        body: "Yes.",
+        author: AUTHOR,
+        at: REPLIED,
+      });
 
       if (found) await threads.save(found);
 
@@ -706,6 +751,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         const found = await threads.getByIdOrThrow(pulled.id);
         const replyId = nextId();
         found.reply({
+          writtenWith: null,
           id: replyId,
           body: "Done.",
           author: { orgId: nextId(), owner: nextId() },
@@ -743,7 +789,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         );
         const reply = nextId();
         const found = await threads.getByIdOrThrow(pulled.id);
-        found.reply({ id: reply, body: "Done.", author: ME, at: REPLIED });
+        found.reply({
+          writtenWith: null,
+          id: reply,
+          body: "Done.",
+          author: ME,
+          at: REPLIED,
+        });
         await threads.save([mine, elsewhere, found]);
         const seen = announced();
 
@@ -753,7 +805,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           to: PERSONAL,
         });
 
-        const left = await threads.findByTask(TASK_ID);
+        const left = await threads.findByTasks([TASK_ID]);
         expect(
           left.map(({ id, orgId, owner }) => ({ id, orgId, owner })),
         ).toEqual([{ id: mine.id, ...PERSONAL }]);
@@ -780,12 +832,18 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await threads.save(mine);
         const found = await threads.getById(pulled.id);
         const replyId = nextId();
-        found?.reply({ id: replyId, body: "Done.", author: ME, at: REPLIED });
+        found?.reply({
+          writtenWith: null,
+          id: replyId,
+          body: "Done.",
+          author: ME,
+          at: REPLIED,
+        });
         if (found !== null) {
           await threads.save(found);
         }
 
-        const shown = await threads.findByTask(TASK_ID);
+        const shown = await threads.findByTasks([TASK_ID]);
 
         expect(shown.map(({ id }) => id).toSorted()).toEqual(
           [pulled.id, mine.id].toSorted(),
@@ -806,7 +864,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       it("gives back the same thread when the same rows are pulled again, and keeps my reply to it", async () => {
         const pulled = await theirThread();
         const found = await threads.getById(pulled.id);
-        found?.reply({ id: nextId(), body: "Done.", author: ME, at: REPLIED });
+        found?.reply({
+          writtenWith: null,
+          id: nextId(),
+          body: "Done.",
+          author: ME,
+          at: REPLIED,
+        });
         if (found !== null) {
           await threads.save(found);
         }
@@ -865,7 +929,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       it("forgets their threads and their comments with their task, and keeps my own rows and the resolution still to send", async () => {
         const pulled = await theirThread();
         const found = await threads.getById(pulled.id);
-        found?.reply({ id: nextId(), body: "Done.", author: ME, at: REPLIED });
+        found?.reply({
+          writtenWith: null,
+          id: nextId(),
+          body: "Done.",
+          author: ME,
+          at: REPLIED,
+        });
         found?.resolve(ME.owner, REPLIED);
         if (found !== null) {
           await threads.save(found);
@@ -935,7 +1005,50 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         await db.deleteFrom("comment_outbox_target").execute();
 
         await expect(threads.getById(pulled.id)).resolves.toBeNull();
-        await expect(threads.findByTask(TASK_ID)).resolves.toEqual([]);
+        await expect(threads.findByTasks([TASK_ID])).resolves.toEqual([]);
+      });
+    });
+
+    describe("which AI wrote a comment, in a row that arrives without it", () => {
+      const ME = {
+        orgId: AUTHOR.orgId,
+        owner: "0190a3c2-7b1e-7c00-8000-0000000000a9",
+      };
+
+      describe.each([
+        { whose: "mine", reader: AUTHOR.owner },
+        { whose: "of a colleague", reader: ME.owner },
+      ])("a comment $whose", ({ reader }) => {
+        async function writtenWithOnce(
+          change: Parameters<typeof copyOf>[1],
+        ): Promise<string | null | undefined> {
+          await outboxOpened();
+          const thread = CommentThreadAggregate.open(
+            opening({ writtenWith: "Claude" }),
+          );
+          await threads.applyRemote(pulledRows([thread], reader));
+          await threads.applyRemote(
+            pulledRows([copyOf(thread, change)], reader),
+          );
+          return firstCommentOf(await threads.getByIdOrThrow(thread.id))
+            .writtenWith;
+        }
+
+        it("keeps what is known here while the words are the same", async () => {
+          await expect(writtenWithOnce({})).resolves.toBe("Claude");
+        });
+
+        it("forgets it once the words are other ones", async () => {
+          await expect(
+            writtenWithOnce({ body: "Rewritten." }),
+          ).resolves.toBeNull();
+        });
+
+        it("takes the one that arrives", async () => {
+          await expect(
+            writtenWithOnce({ body: "Rewritten.", writtenWith: "Codex" }),
+          ).resolves.toBe("Codex");
+        });
       });
     });
 
@@ -1026,7 +1139,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         const local = CommentThreadAggregate.open(opening());
         await threads.save(local);
         const edited = firstCommentOf(local);
-        edited.edit("Settled elsewhere.", REPLIED);
+        edited.edit({
+          body: "Settled elsewhere.",
+          writtenWith: null,
+          at: REPLIED,
+        });
         const pulled = CommentThreadAggregate.open(opening({ id: local.id }));
         pulled.resolve(AUTHOR.owner, REPLIED);
 
@@ -1049,7 +1166,11 @@ describe.runIf(testDatabaseKind() === "sqlite")(
         const local = CommentThreadAggregate.open(opening());
         await threads.save(local);
         const edited = firstCommentOf(local);
-        edited.edit("Settled elsewhere.", REPLIED);
+        edited.edit({
+          body: "Settled elsewhere.",
+          writtenWith: null,
+          at: REPLIED,
+        });
         const pulled = CommentThreadAggregate.open(opening({ id: local.id }));
         pulled.resolve(AUTHOR.owner, REPLIED);
 

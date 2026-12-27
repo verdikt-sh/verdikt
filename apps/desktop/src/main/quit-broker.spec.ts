@@ -268,4 +268,19 @@ describe("QuitBroker", () => {
     ]);
     expect(onAsking).toHaveBeenCalledTimes(2);
   });
+
+  it("quits without asking the page when the person just agreed to it elsewhere, for a short while", async () => {
+    const contents = attached();
+
+    broker.agree();
+    await expect(broker.ask("app")).resolves.toBe("quit");
+    expect(contents.send).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(5000);
+    const asked = broker.ask("app");
+    expect(contents.send).toHaveBeenCalledOnce();
+    answer(contents, "asking");
+    answer(contents, "keep");
+    await expect(asked).resolves.toBe("keep");
+  });
 });

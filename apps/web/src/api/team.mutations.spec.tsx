@@ -51,6 +51,7 @@ const SESSION = {
   id: "0190a4c0-0000-7000-9000-0000000000c1",
   taskId: PICKED_UP_ID,
   prompt: "Review the plan",
+  inputs: null,
   from: "base",
   model: "opus",
   effort: "high",

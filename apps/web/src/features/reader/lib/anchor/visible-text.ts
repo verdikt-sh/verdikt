@@ -1,4 +1,4 @@
-import { textFold } from "~/features/reader/lib/anchor/fold";
+import { textFold } from "@repo/passage/fold";
 
 type Segment = { node: Text; from: number; start: number; length: number };
 

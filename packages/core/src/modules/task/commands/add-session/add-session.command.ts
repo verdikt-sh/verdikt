@@ -10,6 +10,7 @@ export interface AddSessionProps {
   id: string;
   taskId: string;
   prompt: string;
+  inputs: Readonly<Record<string, string>> | null;
   from: FlowLaunchFrom;
   model: string;
   effort: SessionEffort;

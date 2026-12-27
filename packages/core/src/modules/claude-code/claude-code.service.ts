@@ -89,6 +89,10 @@ export class ClaudeCodeService {
     private readonly prints: PrintService,
   ) {}
 
+  public get label(): string {
+    return this.port.label;
+  }
+
   public async find(): Promise<ClaudeCodeInstallation | null> {
     const startedAt = Date.now();
     const caller = new AbortController();
