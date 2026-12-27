@@ -153,3 +153,24 @@ it("aims the row menu at a point without moving the selection", () => {
   expect(result.current.menu).toBeNull();
   expect(result.current.selected).toBe("task:a");
 });
+
+it("keeps the folds of the groups and of the automations, and of nothing else", async () => {
+  localStorage.clear();
+  const { result } = sidebar();
+  act(() => {
+    for (const collapse of ["label:tasks", "automation:a", "task:a"]) {
+      result.current.actions.navigate({
+        selected: null,
+        expand: null,
+        collapse,
+      });
+    }
+  });
+
+  vi.resetModules();
+  store = await import("~/features/sidebar/stores/sidebar");
+  const { result: reread } = sidebar();
+
+  expect([...reread.current.folded]).toEqual(["label:tasks", "automation:a"]);
+  localStorage.clear();
+});

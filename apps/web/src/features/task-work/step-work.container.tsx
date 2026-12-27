@@ -10,9 +10,9 @@ import {
 } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { NotFound } from "~/components/app-shell/not-found";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { StatusGlyph } from "~/components/status-glyph";
+import { WorkHere } from "~/components/work-title";
 import { WorktreeFailed } from "~/components/worktree-failed";
 import { useStepScriptRun } from "~/features/task-work/api/script.queries";
 import { AnsweredStage } from "~/features/task-work/components/answered-stage";
@@ -193,7 +193,7 @@ function RunStepWork({
     return (
       <>
         <StepHeader taskId={task.id} taskTitle={task.title}>
-          <HeaderTitle>{step.id}</HeaderTitle>
+          <WorkHere taskId={task.id}>{step.id}</WorkHere>
           <StatusGlyph status={statusLook(step.status).glyph} />
         </StepHeader>
         <FlowStrip
@@ -266,7 +266,9 @@ function StepWork({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>{titleOf(step, { round: run.round, ofRun })}</HeaderTitle>
+        <WorkHere taskId={taskId}>
+          {titleOf(step, { round: run.round, ofRun })}
+        </WorkHere>
         <StatusGlyph
           status={
             run.stop?.kind === "limit" && attempt === null

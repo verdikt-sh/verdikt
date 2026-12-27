@@ -4,6 +4,7 @@ import type {
   AutomationList,
   CreateAutomationInput,
   Occurrence,
+  OccurrenceDetail,
   OccurrencePage,
   TurnAutomationInput,
 } from "@repo/sdk";
@@ -103,6 +104,22 @@ export function withTurned(
       one.id === id ? { ...one, enabled } : one,
     ),
   };
+}
+
+export function withRunStatus(
+  run: OccurrenceDetail,
+  status: "starting" | "skipped",
+): OccurrenceDetail {
+  return run.occurrence === null
+    ? run
+    : {
+        ...run,
+        occurrence: {
+          ...run.occurrence,
+          status,
+          skipReason: status === "skipped" ? "by-you" : null,
+        },
+      };
 }
 
 function isOlder(run: Occurrence, last: Occurrence): boolean {

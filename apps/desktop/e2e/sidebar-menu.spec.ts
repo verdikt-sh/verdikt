@@ -21,7 +21,12 @@ import {
   markUnreadItem,
   startHookedSession,
 } from "./session-status-screen.js";
-import { onOrOff, sidebarTaskRow, withoutWaiting } from "./sidebar-screen.js";
+import {
+  onOrOff,
+  sidebarTaskRow,
+  withoutWaiting,
+  taskRows,
+} from "./sidebar-screen.js";
 
 const MOCKUP_TASKS = mockupTasks(60);
 
@@ -88,14 +93,12 @@ async function expectMenuItems(page: Page, items: string[]): Promise<void> {
 }
 
 async function sectionOrder(page: Page): Promise<string[]> {
-  const order = await tree(page)
-    .getByRole("treeitem", { level: 1 })
-    .evaluateAll((rows) =>
-      rows.map(
-        (row) =>
-          `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
-      ),
-    );
+  const order = await taskRows(page).evaluateAll((rows) =>
+    rows.map(
+      (row) =>
+        `${row.getAttribute("aria-posinset")}/${row.getAttribute("aria-setsize")} ${row.getAttribute("aria-label")}`,
+    ),
+  );
   return order.map((name) => withoutWaiting(name));
 }
 

@@ -74,6 +74,7 @@ export const LOG_MESSAGES: ReadonlySet<string> = new Set([
   "a round of conversation uploads failed",
   "a round of friction uploads failed",
   "a round of skill use uploads failed",
+  "a problem of an automation could not be told",
   "a run of an automation could not be launched",
   "a run of an automation did not start",
   "the automations of a repo could not be checked again",

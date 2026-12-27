@@ -13,6 +13,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/automations/",
   "/automations/$automationId",
   "/automations/$automationId/edit",
+  "/automations/$automationId/runs/$occurrenceId",
   "/automations/new",
   "/board",
   "/board/",

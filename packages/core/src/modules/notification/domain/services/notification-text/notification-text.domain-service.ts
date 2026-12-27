@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { cutOnWord, onOneLine } from "@repo/core/libs/text/short-text";
 import type { Notification } from "@repo/core/modules/notification/domain/notification/notification.types";
 
 export const NOTIFICATION_BODY_LIMIT = 180;
@@ -10,11 +11,8 @@ export const REQUEST_WITHOUT_DETAIL = "Open the session to answer it.";
 
 export const STEP_WITHOUT_DETAIL = "Open the step to answer it.";
 
-const ELLIPSIS = "…";
 const CODE_BLOCK = "[code]";
 const BULLET = "•";
-const WORD_CUT_SPAN = 40;
-const HALF_CHARACTER = /[\uD800-\uDBFF]$/u;
 
 const FENCE = /^(?<indent>\s*)(?<marks>`{3,}|~{3,})(?<rest>[\s\S]*)$/u;
 const DEEPEST_CLOSING_INDENT = 3;
@@ -226,7 +224,7 @@ function isClosed(fence: OpenFence, line: string): boolean {
 
 function shownBy(line: string, fence: OpenFence | null): string {
   if (fence === null) {
-    return flatten(linePlain(line));
+    return onOneLine(linePlain(line));
   }
   return fence.itemWidth === 0 ? CODE_BLOCK : `${BULLET} ${CODE_BLOCK}`;
 }
@@ -250,17 +248,7 @@ function plainTextOf(markdown: string): string {
 }
 
 function startOf(flat: string): string {
-  if (flat.length <= NOTIFICATION_BODY_LIMIT) {
-    return flat;
-  }
-  const room = NOTIFICATION_BODY_LIMIT - ELLIPSIS.length;
-  const space = flat.lastIndexOf(" ", room);
-  const cut = space > room - WORD_CUT_SPAN ? space : room;
-  return `${flat.slice(0, cut).replace(HALF_CHARACTER, "").trimEnd()}${ELLIPSIS}`;
-}
-
-function flatten(text: string): string {
-  return text.replaceAll(/\s+/gu, " ").trim();
+  return cutOnWord(flat, NOTIFICATION_BODY_LIMIT);
 }
 
 function sameName(a: string, b: string): boolean {
@@ -288,7 +276,7 @@ function whatHappens({
 }
 
 function naming(happens: string, played: string | null): string {
-  return played === null ? happens : `${happens} · ${flatten(played)}`;
+  return played === null ? happens : `${happens} · ${onOneLine(played)}`;
 }
 
 function documentOf(path: string): string {
@@ -321,7 +309,7 @@ export class NotificationTextDomainService {
   public inputNeeded(text: InputNeededText): Notification {
     const body = startOf(
       text.ask === "permission"
-        ? flatten(text.request)
+        ? onOneLine(text.request)
         : plainTextOf(text.request),
     );
     return {
@@ -355,7 +343,9 @@ export class NotificationTextDomainService {
   public stepSuspended(text: StepSuspendedText): Notification {
     const flow = titleOf(text);
     const body = startOf(
-      text.waitsFor === "answer" ? plainTextOf(text.text) : flatten(text.text),
+      text.waitsFor === "answer"
+        ? plainTextOf(text.text)
+        : onOneLine(text.text),
     );
     return {
       id: this.suspendedId(text),
@@ -404,14 +394,14 @@ export class NotificationTextDomainService {
     const flow = titleOf(text);
     const { limit } = text;
     const failure =
-      limit === null ? flatten(text.failure ?? "") : limitOf(limit);
+      limit === null ? onOneLine(text.failure ?? "") : limitOf(limit);
     return {
       id: `step-failed:${text.runId}:${text.seq}`,
       kind: limit === null ? "step-failed" : "needs-you",
       title: flow,
       subtitle: whatHappens({
         happens: naming(
-          `${limit === null ? "Failed" : "Needs you"} · ${flatten(text.step)}`,
+          `${limit === null ? "Failed" : "Needs you"} · ${onOneLine(text.step)}`,
           text.trail.length > 0 ? null : text.item,
         ),
         task: text.task,
@@ -488,11 +478,11 @@ export class NotificationTextDomainService {
 }
 
 function limitOf({ max, target }: { max: number; target: string }): string {
-  return `Went back to ${flatten(target)} ${String(max)} ${max === 1 ? "time" : "times"}, the most this flow allows.`;
+  return `Went back to ${onOneLine(target)} ${String(max)} ${max === 1 ? "time" : "times"}, the most this flow allows.`;
 }
 
 function titleOf({ flow, trail }: StepText): string {
   return trail.length > 0
-    ? trail.map((label) => flatten(label)).join(" › ")
+    ? trail.map((label) => onOneLine(label)).join(" › ")
     : `/${flow}`;
 }

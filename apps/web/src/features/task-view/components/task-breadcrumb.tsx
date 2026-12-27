@@ -1,11 +1,28 @@
+import { automationStampOf } from "@repo/sdk/automation-title";
 import { FolderGit2 } from "lucide-react";
+
+import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
+import type { TaskAutomation } from "~/hooks/use-task-automation";
 
 type TaskBreadcrumbProps = {
   repoName: string;
   title: string;
+  startedBy: TaskAutomation | null;
 };
 
-export function TaskBreadcrumb({ repoName, title }: TaskBreadcrumbProps) {
+export function TaskBreadcrumb({
+  repoName,
+  title,
+  startedBy,
+}: TaskBreadcrumbProps) {
+  if (startedBy !== null) {
+    return (
+      <AutomationsBreadcrumb
+        automation={startedBy}
+        here={automationStampOf(new Date(startedBy.namedAt))}
+      />
+    );
+  }
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
       <span className="flex shrink-0 items-center gap-1.5 text-intro-muted">

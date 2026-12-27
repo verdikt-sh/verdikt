@@ -46,3 +46,20 @@ export function seedRuns(
     database.close();
   }
 }
+
+export function putBackSchedule(
+  userData: string,
+  { automation, days }: { automation: string; days: number },
+): void {
+  const database = new DatabaseSync(join(userData, SEED_DATABASE));
+  try {
+    const { changes } = database
+      .prepare("update automation set checked_until = ? where name = ?")
+      .run(new Date(Date.now() - days * DAY_MS).toISOString(), automation);
+    if (changes !== 1) {
+      throw new Error(`no automation is called ${automation}`);
+    }
+  } finally {
+    database.close();
+  }
+}

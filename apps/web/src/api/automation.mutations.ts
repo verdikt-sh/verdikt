@@ -1,4 +1,10 @@
-import type { AutomationInput, AutomationList } from "@repo/sdk";
+import type {
+  ApproveOccurrenceInput,
+  AutomationInput,
+  AutomationList,
+  OccurrenceDetail,
+  OccurrenceInput,
+} from "@repo/sdk";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useShownSpace } from "~/hooks/use-current-organisation";
@@ -7,12 +13,17 @@ import {
   AutomationRefusedError,
   rereadRuns,
   withCreated,
+  withRunStatus,
   withoutAutomation,
   withRestored,
   withSaved,
   withTurned,
 } from "~/lib/automation-cache";
-import { automationListQuery, automationQuery } from "~/lib/automation-queries";
+import {
+  automationListQuery,
+  automationQuery,
+  automationRunQuery,
+} from "~/lib/automation-queries";
 import { orpc } from "~/lib/host";
 import { optimisticMutation } from "~/lib/optimistic-mutation";
 
@@ -108,4 +119,31 @@ export function useRunAutomation() {
       void rereadRuns(queryClient, id);
     },
   });
+}
+
+export function useApproveRun(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation(
+    optimisticMutation(queryClient, {
+      queryKey: automationRunQuery(id).queryKey,
+      mutationKey: orpc.automation.approve.mutationKey(),
+      call: (input: ApproveOccurrenceInput) =>
+        orpc.automation.approve.call(input),
+      apply: (run: OccurrenceDetail) => withRunStatus(run, "starting"),
+      revert: (_run, { before }) => before,
+    }),
+  );
+}
+
+export function useSkipRun(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation(
+    optimisticMutation(queryClient, {
+      queryKey: automationRunQuery(id).queryKey,
+      mutationKey: orpc.automation.skip.mutationKey(),
+      call: (input: OccurrenceInput) => orpc.automation.skip.call(input),
+      apply: (run: OccurrenceDetail) => withRunStatus(run, "skipped"),
+      revert: (_run, { before }) => before,
+    }),
+  );
 }

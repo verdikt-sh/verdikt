@@ -4,6 +4,8 @@ export const AUTOMATION_NAME_LENGTH = 100;
 
 const SEPARATOR = " · ";
 
+const RUN_TITLE = / · \d{4}-\d{2}-\d{2} \d{2}h\d{2}m$/u;
+
 function padded(value: number, length = 2): string {
   return String(value).padStart(length, "0");
 }
@@ -20,4 +22,8 @@ export function automationStampOf(at: Date): string {
 export function automationRunTitle(name: string, at: Date): string {
   const end = `${SEPARATOR}${automationStampOf(at)}`;
   return `${taskTitleOf(name, end.length)}${end}`;
+}
+
+export function readsAsAutomationRun(title: string): boolean {
+  return RUN_TITLE.test(title);
 }

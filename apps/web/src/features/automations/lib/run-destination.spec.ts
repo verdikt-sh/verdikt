@@ -21,6 +21,18 @@ describe("where a click on a run leads", () => {
     });
   });
 
+  it.each(["held", "starting"] as const)(
+    "opens the page of a %s run, which has no task yet",
+    (status) => {
+      const run = occurrence({ status });
+
+      expect(runDestination(run)).toEqual({
+        to: "/automations/$automationId/runs/$occurrenceId",
+        params: { automationId: run.automationId, occurrenceId: run.id },
+      });
+    },
+  );
+
   it("leads nowhere when no task was made", () => {
     expect(runDestination(occurrence())).toBeNull();
   });

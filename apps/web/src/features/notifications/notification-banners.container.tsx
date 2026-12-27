@@ -1,9 +1,10 @@
-import type { TaskList } from "@repo/sdk";
+import type { Automation, TaskList } from "@repo/sdk";
 import type { Notification, NotificationTarget } from "@repo/sdk/notification";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useEffectEvent } from "react";
 
+import { useAutomations } from "~/api/automation.queries";
 import { NotificationStack } from "~/features/notifications/components/notification-stack";
 import {
   useNotificationBannerActions,
@@ -73,16 +74,52 @@ function targetShown(target: NotificationTarget, place: ViewedPlace): boolean {
       place.orgId === target.orgId
     );
   }
+  if (target.kind === "automation") {
+    return place.pathname === `/automations/${target.automationId}`;
+  }
+  if (target.kind === "held-run") {
+    return (
+      place.pathname ===
+      `/automations/${target.automationId}/runs/${target.occurrenceId}`
+    );
+  }
   return (
     place.doc === target.path &&
     taskPaths(target.taskId).some((base) => under(place.pathname, base))
   );
 }
 
+function problemGone(
+  target: Extract<NotificationTarget, { kind: "automation" | "held-run" }>,
+  automations: readonly Automation[] | null,
+): boolean {
+  const automation = automations?.find(({ id }) => id === target.automationId);
+  if (automation === undefined) return false;
+  if (target.kind === "automation") {
+    return automation.pause === null || !automation.enabled;
+  }
+  const { runs, lastRun } = automation;
+  const run = [...runs, ...(lastRun === null ? [] : [lastRun])].find(
+    ({ id }) => id === target.occurrenceId,
+  );
+  return (
+    run !== undefined && run.status !== "held" && run.status !== "starting"
+  );
+}
+
 function targetGone(
   target: NotificationTarget,
-  list: TaskList | undefined,
+  {
+    list,
+    automations,
+  }: {
+    list: TaskList | undefined;
+    automations: readonly Automation[] | null;
+  },
 ): boolean {
+  if (target.kind === "automation" || target.kind === "held-run") {
+    return problemGone(target, automations);
+  }
   if (target.kind === "storage" || list === undefined) return false;
   if (target.kind === "thread" && target.memberTask) return false;
   const task = everyTask(list).find(({ id }) => id === target.taskId);
@@ -106,6 +143,7 @@ export function NotificationBannersContainer() {
     select: (s) => placeOf(s.location).conversation,
   });
   const orgId = useShownSpace().current;
+  const { automations } = useAutomations(orgId);
   const { data: taskList } = useQuery({ ...taskListQuery(), enabled: false });
 
   const receive = useEffectEvent((notification: Notification) => {
@@ -132,9 +170,18 @@ export function NotificationBannersContainer() {
     dismissWhere(
       ({ target }) =>
         targetShown(target, { pathname, doc, tab, conversation, orgId }) ||
-        targetGone(target, taskList),
+        targetGone(target, { list: taskList, automations }),
     );
-  }, [dismissWhere, pathname, doc, tab, conversation, orgId, taskList]);
+  }, [
+    dismissWhere,
+    pathname,
+    doc,
+    tab,
+    conversation,
+    orgId,
+    taskList,
+    automations,
+  ]);
 
   return (
     <NotificationStack

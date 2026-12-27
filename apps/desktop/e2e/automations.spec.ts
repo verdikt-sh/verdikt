@@ -97,6 +97,10 @@ function row(page: Page, name: string): Locator {
     .filter({ has: page.getByText(name, { exact: true }) });
 }
 
+function automationLink(page: Page, name: string): Locator {
+  return page.getByTestId("main").getByRole("link", { name, exact: true });
+}
+
 async function trustAndSave(page: Page): Promise<void> {
   await page
     .getByRole("dialog")
@@ -152,7 +156,7 @@ test("an automation is created, changed, turned off, run now up to its task, and
     await toggle.click();
     await expect(toggle).toBeChecked();
 
-    await page.getByRole("link", { name: "Report", exact: true }).click();
+    await automationLink(page, "Report").click();
     await page.getByRole("link", { name: "Edit" }).click();
     await expect(page.getByRole("radio", { name: "acme" })).toBeChecked();
     await page.getByRole("textbox", { name: "Name" }).fill("Client report");
@@ -224,7 +228,7 @@ test("an automation gives its text to the flow it starts", async () => {
       await text.fill("the tickets of last week");
       await page.getByRole("button", { name: "Create" }).click();
 
-      await page.getByRole("link", { name: "Digest", exact: true }).click();
+      await automationLink(page, "Digest").click();
       await expect(page.getByText("the tickets of last week")).toBeVisible();
       await page.getByRole("link", { name: "Edit" }).click();
       await expect(text).toHaveValue("the tickets of last week");
@@ -261,15 +265,13 @@ test("the history of an automation reads its older runs while the user scrolls, 
     await page.getByRole("button", { name: "Create" }).click();
     await trustAndSave(page);
     await expect(row(page, "Report")).toContainText("No run yet");
-    await expect(
-      page.getByRole("link", { name: "Report", exact: true }),
-    ).toBeVisible();
+    await expect(automationLink(page, "Report")).toBeVisible();
   });
   seedRuns(userData, { automation: "Report", count: OLDER_RUNS });
   await withApp(userData, async (app) => {
     const page = await reopenApp(app);
     await nav(page, "Automations").click();
-    await page.getByRole("link", { name: "Report", exact: true }).click();
+    await automationLink(page, "Report").click();
     const list = page.getByRole("list", { name: "Runs" });
     await expect(list.getByRole("listitem").first()).toContainText("Yesterday");
     await expect(page.getByRole("region", { name: "Runs" })).toContainText(

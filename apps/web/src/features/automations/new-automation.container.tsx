@@ -2,11 +2,11 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { useCreateAutomation } from "~/api/automation.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
+import { AutomationsBreadcrumb } from "~/components/automations-breadcrumb";
 import {
   type AutomationFields,
   AutomationForm,
 } from "~/features/automations/components/automation-form";
-import { AutomationsBreadcrumb } from "~/features/automations/components/automations-breadcrumb";
 import { useAutomationForm } from "~/features/automations/hooks/use-automation-form";
 import {
   type AutomationDraft,
