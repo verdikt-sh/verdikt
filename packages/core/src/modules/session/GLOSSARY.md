@@ -129,7 +129,7 @@ The Claude Code plugin the host writes on this device and hands every session, w
 _Avoid_: Verdikt plugin, built-in plugin
 
 **Agent command**:
-The `verdikt` command an agent or a script step runs in its shell to do in Verdikt what the user can do there, in the user's name (ADR-0311), besides what only it does: report a friction, print the diagnostics of its session, or record a step output. A notify script runs it to answer its ask, and for nothing else (ADR-0217). It also carries the [Tool command](../tool/GLOSSARY.md) of a session, Claude or Codex, and of a script step (ADR-0307).
+The `verdikt` command an agent or a script step runs in its shell to do in Verdikt what the user can do there, in the user's name (ADR-0311), besides what only it does: report a friction, print the diagnostics of its session, record a step output, or carry the [Tool command](../tool/GLOSSARY.md) of a session, Claude or Codex, and of a script step (ADR-0307). A notify script runs it to answer its ask, and for nothing else (ADR-0217).
 _Avoid_: Verdikt CLI, friction tool
 
 **Hook token**:
