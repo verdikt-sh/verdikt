@@ -8,9 +8,17 @@ const COST_SESSION_GAPS_MAX = 50;
 
 const LARGEST_COUNT = 2_147_483_647;
 
-const idSchema = z.string().min(1).max(64);
+const NUL = "\0";
 
-const nameSchema = z.string().min(1).max(256);
+const NO_CONTROL_CHARACTER = /^\P{Cc}*$/u;
+
+const idSchema = z.string().min(1).max(64).regex(NO_CONTROL_CHARACTER);
+
+const nameSchema = z
+  .string()
+  .overwrite((name) => name.replaceAll(NUL, ""))
+  .min(1)
+  .max(256);
 
 const instantSchema = z.iso.datetime();
 

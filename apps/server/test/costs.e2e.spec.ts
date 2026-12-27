@@ -253,6 +253,40 @@ describe("the costs members send, kept by the server of their organization", () 
     ]);
   });
 
+  it("takes the NUL characters, which the database cannot hold, out of a title and the names", async () => {
+    await sam.client.costs.append({
+      slots: [
+        slotOf("a", {
+          flow: "client\u0000-report",
+          step: "\u0000write",
+          skill: "write-report\u0000",
+          model: "claude-\u0000opus-5-6",
+        }),
+      ],
+      sessions: [
+        sessionOf("session-1"),
+        sessionOf("session-2", { title: "a\u0000b" }),
+      ],
+    });
+
+    await expect(pull(marie)).resolves.toMatchObject({
+      slots: [slotOf("a")],
+      sessions: [{ title: "Write the report" }, { title: "ab" }],
+    });
+  });
+
+  it("refuses a name of nothing but NUL characters, and an id with one, as a bad request", async () => {
+    const refused = { code: "BAD_REQUEST", status: 400 };
+
+    await expect(
+      tell(sam, sessionOf("session-1", { title: "\u0000" })),
+    ).rejects.toMatchObject(refused);
+    await expect(send(sam, slotOf("a\u0000"))).rejects.toMatchObject(refused);
+    await expect(
+      sam.client.costs.forget({ taskIds: ["task\u0000"] }),
+    ).rejects.toMatchObject(refused);
+  });
+
   it("gives a member their own costs whatever they ask, and says so", async () => {
     await send(sam, slotOf("sams"));
     await send(marie, slotOf("maries"));

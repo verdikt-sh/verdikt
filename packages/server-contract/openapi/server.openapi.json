@@ -8992,7 +8992,8 @@
                         "id": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "slotAt": {
                           "type": "string",
@@ -9001,19 +9002,22 @@
                         "taskId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "sessionId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "runId": {
                           "anyOf": [
                             {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 64
+                              "maxLength": 64,
+                              "pattern": "^\\P{Cc}*$"
                             },
                             {
                               "type": "null"
@@ -9089,7 +9093,8 @@
                         "agent": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "model": {
                           "type": "string",
@@ -9178,17 +9183,20 @@
                         "sessionId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "taskId": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "agent": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 64
+                          "maxLength": 64,
+                          "pattern": "^\\P{Cc}*$"
                         },
                         "title": {
                           "anyOf": [
@@ -9211,7 +9219,8 @@
                               "reason": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 64
+                                "maxLength": 64,
+                                "pattern": "^\\P{Cc}*$"
                               },
                               "missing": {
                                 "enum": ["all", "part"],
@@ -9521,7 +9530,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^\\P{Cc}*$"
                     }
                   }
                 },
@@ -9834,12 +9844,14 @@
                           "memberId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "taskId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           }
                         },
                         "required": ["memberId", "taskId"]
@@ -9853,7 +9865,8 @@
                           "id": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "slotAt": {
                             "type": "string",
@@ -9862,19 +9875,22 @@
                           "taskId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "sessionId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "runId": {
                             "anyOf": [
                               {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 64
+                                "maxLength": 64,
+                                "pattern": "^\\P{Cc}*$"
                               },
                               {
                                 "type": "null"
@@ -9950,7 +9966,8 @@
                           "agent": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "model": {
                             "type": "string",
@@ -10005,7 +10022,8 @@
                           "memberId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           }
                         },
                         "required": [
@@ -10044,17 +10062,20 @@
                           "sessionId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "taskId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "agent": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           },
                           "title": {
                             "anyOf": [
@@ -10077,7 +10098,8 @@
                                 "reason": {
                                   "type": "string",
                                   "minLength": 1,
-                                  "maxLength": 64
+                                  "maxLength": 64,
+                                  "pattern": "^\\P{Cc}*$"
                                 },
                                 "missing": {
                                   "enum": ["all", "part"],
@@ -10098,7 +10120,8 @@
                           "memberId": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 64
+                            "maxLength": 64,
+                            "pattern": "^\\P{Cc}*$"
                           }
                         },
                         "required": [
