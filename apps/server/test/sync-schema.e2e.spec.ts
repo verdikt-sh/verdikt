@@ -32,7 +32,7 @@ describe("the synced tables of the server's database", () => {
     await container?.stop();
   });
 
-  const tables = Object.keys(SYNCED_COLUMNS);
+  const tables = [...Object.keys(SYNCED_COLUMNS), "label_name"];
 
   it.each(tables)(
     "number every row of %s with a sync_seq that is never null",

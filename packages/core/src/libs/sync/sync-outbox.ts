@@ -1,5 +1,7 @@
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
 
+type MutationWithoutOutbox = "task.label" | "labelName.save";
+
 export type SyncRow = {
   id: string;
   updatedAt: string;
@@ -30,7 +32,7 @@ export interface SyncSent {
 }
 
 export interface SyncOutbox<Args extends SyncRow = SyncRow> {
-  readonly name: SyncMutationName;
+  readonly name: Exclude<SyncMutationName, MutationWithoutOutbox>;
   open(orgId: string): Promise<void>;
   close(orgId: string): Promise<void>;
   waiting(writer: SyncWriter): Promise<number>;

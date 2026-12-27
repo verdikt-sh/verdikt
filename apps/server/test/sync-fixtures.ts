@@ -74,6 +74,50 @@ export function taskActivitySave(
   };
 }
 
+export interface LabelChangeOptions {
+  set?: Record<string, string | null>;
+  remove?: string[];
+}
+
+export function taskLabel(
+  taskId: string,
+  { set = {}, remove = [] }: LabelChangeOptions,
+): UnnumberedMutation {
+  return {
+    name: "task.label",
+    args: {
+      id: taskId,
+      updatedAt: CREATED_AT,
+      set: Object.entries(set).map(([key, value]) => ({
+        key,
+        value,
+        originKind: "hand",
+        originName: null,
+        setAt: CREATED_AT,
+      })),
+      remove,
+    },
+  };
+}
+
+export function labelNameSave(
+  id: string,
+  overrides: Record<string, unknown> = {},
+): UnnumberedMutation {
+  return {
+    name: "labelName.save",
+    args: {
+      ...syncedArgs(id),
+      key: "client",
+      value: "acme",
+      toKey: null,
+      toValue: "Acme Corp",
+      hiddenBefore: null,
+      ...overrides,
+    },
+  };
+}
+
 export function commentThreadSave(
   id: string,
   taskId: string,

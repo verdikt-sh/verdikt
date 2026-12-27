@@ -143,6 +143,7 @@ function push(...mutations: readonly Pushed[]) {
   return handler.execute(
     new PushMutationsCommand({
       memberId: "lea",
+      managesLabels: true,
       clientId: "client-1",
       mutations: mutations.map(([name, args], index) => ({
         id: index + 1,
@@ -170,6 +171,7 @@ describe("PushMutationsCommandHandler", () => {
       memberId: "lea",
       clientId: "client-1",
       mutationId: 1,
+      managesLabels: true,
       organizationId: "org-1",
       at: NOW,
     });

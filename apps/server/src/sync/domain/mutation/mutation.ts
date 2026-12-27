@@ -22,9 +22,17 @@ import {
   DocumentSaveReader,
 } from "~/sync/domain/mutation/document-save.mutation";
 import {
+  type LabelNameSaveMutation,
+  LabelNameSaveReader,
+} from "~/sync/domain/mutation/label-name-save.mutation";
+import {
   type TaskActivitySaveMutation,
   TaskActivitySaveReader,
 } from "~/sync/domain/mutation/task-activity-save.mutation";
+import {
+  type TaskLabelMutation,
+  TaskLabelReader,
+} from "~/sync/domain/mutation/task-label.mutation";
 import {
   type TaskSaveMutation,
   TaskSaveReader,
@@ -36,7 +44,9 @@ export type Mutation =
   | CommentThreadResolveMutation
   | CommentSaveMutation
   | DocumentSaveMutation
-  | TaskActivitySaveMutation;
+  | TaskActivitySaveMutation
+  | TaskLabelMutation
+  | LabelNameSaveMutation;
 
 export type MutationReading =
   | { mutation: Mutation; refusal: null }
@@ -60,6 +70,8 @@ export class MutationRegistry {
       [SYNC_MUTATION_NAMES.COMMENT_SAVE, new CommentSaveReader()],
       [SYNC_MUTATION_NAMES.DOCUMENT_SAVE, new DocumentSaveReader(documents)],
       [SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE, new TaskActivitySaveReader()],
+      [SYNC_MUTATION_NAMES.TASK_LABEL, new TaskLabelReader()],
+      [SYNC_MUTATION_NAMES.LABEL_NAME_SAVE, new LabelNameSaveReader()],
     ]);
   }
 

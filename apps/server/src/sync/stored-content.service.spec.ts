@@ -100,7 +100,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql`truncate document, comment, comment_thread, task, task_activity, sync_counter,
+  await sql`truncate document, comment, comment_thread, task, task_activity, task_label, sync_counter,
     sync_client, sync_refused_mutation`.execute(db);
   blobs = new InMemoryBlobStoreAdapter();
   sync = new SyncRepository(db);
@@ -283,6 +283,7 @@ function apply(mutation: Mutation, hasBlob = held): Promise<Applied> {
     organizationId: OURS,
     mutation,
     keep: true,
+    managesLabels: false,
     hasBlob: (hash) => hasBlob(hash),
   });
 }
@@ -423,6 +424,7 @@ describe("the content of a deleted document", () => {
     const { results } = await handler.execute(
       new PushMutationsCommand({
         memberId: ALEX,
+        managesLabels: false,
         clientId: randomUUIDv7(),
         mutations: [{ id: 1, name, args }],
       }),
