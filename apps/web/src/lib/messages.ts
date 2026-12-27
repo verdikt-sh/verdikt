@@ -7,6 +7,10 @@ import {
   type AgentAccountCode,
 } from "~/lib/agent-account-messages";
 import {
+  AUTOMATION_MESSAGES,
+  type AutomationCode,
+} from "~/lib/automation-messages";
+import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
 } from "~/lib/flow-form-messages";
@@ -122,6 +126,7 @@ const DIAGNOSTICS_MESSAGES = {
 export type MessageCode =
   | ExceptionCode
   | AgentAccountCode
+  | AutomationCode
   | OtherMemberCode
   | PageCode
   | PickedUpCode
@@ -428,6 +433,7 @@ const EXCEPTION_MESSAGES = {
 export const MESSAGES = {
   ...PAGE_MESSAGES,
   ...AGENT_ACCOUNT_MESSAGES,
+  ...AUTOMATION_MESSAGES,
   ...PICKED_UP_MESSAGES,
   ...FLOW_MESSAGES,
   ...FLOW_FORM_MESSAGES,

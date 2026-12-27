@@ -1,0 +1,235 @@
+import type {
+  AutomationErrors,
+  FlowDetail,
+  FlowEntry,
+  FlowGroup,
+  Repo,
+  SchedulePreview,
+} from "@repo/sdk";
+
+import { useFlowAsks, useSchedulePreview } from "~/api/automation.queries";
+import { useFlow, useFlowGroups } from "~/api/flow.queries";
+import { useBranches, useRepos } from "~/api/repo.queries";
+import { type OfferedSkills, useSkills } from "~/api/skill.queries";
+import {
+  type FormProblems,
+  problemsOf,
+} from "~/features/automations/lib/form-problems";
+import {
+  type AutomationDraft,
+  LAUNCH_TEXT,
+  useDraftActions,
+  useKeptDraft,
+} from "~/features/automations/stores/automation-drafts";
+import { capitalized } from "~/lib/capitalized";
+import { repoOfFlow } from "~/lib/chosen-repo";
+import {
+  filledOf,
+  type FormValues,
+  initialValuesOf,
+  offersSkills,
+} from "~/lib/flow-form";
+import { startAskOf } from "~/lib/start-ask";
+import { defaultOf } from "~/lib/start-branches";
+
+type EditedAutomation = {
+  token: string;
+  secrets: readonly string[];
+};
+
+export type AutomationForm = {
+  draft: AutomationDraft;
+  name: string;
+  groups: readonly FlowGroup[] | null;
+  groupsFailed: boolean;
+  rereadGroups: () => void;
+  flow: FlowEntry | null;
+  repos: readonly Repo[];
+  repo: Repo | null;
+  branch: string | null;
+  steps: FlowDetail["steps"];
+  values: FormValues;
+  keptSecrets: readonly string[];
+  skills: OfferedSkills;
+  preview: SchedulePreview | null;
+  asksAt: number | null;
+  problems: FormProblems;
+  ownProblems: FormProblems;
+  refused: AutomationErrors | null;
+  change: (changed: Partial<AutomationDraft>) => void;
+  changeValue: (input: string, value: string) => void;
+};
+
+const NO_GROUPS: readonly FlowGroup[] = [];
+
+const NO_REPOS: readonly Repo[] = [];
+
+const NO_STEPS: FlowDetail["steps"] = [];
+
+const NO_VALUES: FormValues = {};
+
+function nameOfFlow(flow: FlowEntry | null): string {
+  return flow === null ? "" : capitalized(flow.name.replace(/[-_]+/gu, " "));
+}
+
+function flowOf(
+  groups: readonly FlowGroup[] | null,
+  flowId: string | null,
+): FlowEntry | null {
+  const flows = (groups ?? NO_GROUPS).flatMap((group) => group.flows);
+  return flows.find(({ id }) => id === flowId) ?? null;
+}
+
+function repoFor(
+  flow: FlowEntry | null,
+  { repos, repoId }: { repos: readonly Repo[]; repoId: string | null },
+): Repo | null {
+  if (flow?.level === "project") {
+    return repoOfFlow(repos, flow.id);
+  }
+  const [only] = repos;
+  const alone = repos.length === 1 ? (only ?? null) : null;
+  return repos.find(({ id }) => id === repoId) ?? alone;
+}
+
+function useStartBranch(repo: Repo | null): string | null {
+  const branches = useBranches(repo?.id ?? null).data?.branches ?? [];
+  return repo === null
+    ? null
+    : (repo.startBranch?.name ?? defaultOf(branches)?.name ?? null);
+}
+
+function valuesOf(
+  flow: FlowEntry | null,
+  { draft, read }: { draft: AutomationDraft; read: FlowDetail | null },
+): FormValues {
+  const source = read?.source ?? null;
+  return flow === null
+    ? NO_VALUES
+    : {
+        ...initialValuesOf({ inputs: flow.inputs, source }),
+        ...draft.values[flow.id],
+      };
+}
+
+function keptSecretsOf({
+  flow,
+  repo,
+  start,
+  edited,
+}: {
+  flow: FlowEntry | null;
+  repo: Repo | null;
+  start: AutomationDraft;
+  edited: EditedAutomation | null;
+}): readonly string[] {
+  return edited !== null &&
+    flow !== null &&
+    flow.id === start.flowId &&
+    repo?.id === start.repoId
+    ? edited.secrets
+    : [];
+}
+
+function useAsksAt(flow: FlowEntry | null, repo: Repo | null): number | null {
+  return useFlowAsks(
+    flow === null || repo === null
+      ? null
+      : { repoId: repo.id, level: flow.level, name: flow.name },
+  );
+}
+
+function useOfferedSkills(
+  flow: FlowEntry | null,
+  repo: Repo | null,
+): OfferedSkills {
+  return useSkills(
+    offersSkills(flow) ? (repo?.id ?? null) : null,
+    startAskOf(repo),
+  );
+}
+
+export function useAutomationForm(
+  form: string,
+  {
+    start,
+    edited,
+  }: { start: AutomationDraft; edited: EditedAutomation | null },
+): AutomationForm {
+  const { draft, errors: refused } = useKeptDraft(form) ?? {
+    draft: start,
+    errors: null,
+  };
+  const { keep } = useDraftActions();
+  const { groups, failed, reread } = useFlowGroups();
+  const repos = useRepos().data?.repos ?? NO_REPOS;
+  const flow = flowOf(groups, draft.flowId);
+  const repo = repoFor(flow, { repos, repoId: draft.repoId });
+  const branch = useStartBranch(repo);
+  const skills = useOfferedSkills(flow, repo);
+  const read = useFlow(flow?.id ?? null).flow;
+  const values = valuesOf(flow, { draft, read });
+  const preview = useSchedulePreview(draft.cron);
+  const asksAt = useAsksAt(flow, repo);
+  const keptSecrets = keptSecretsOf({ flow, repo, start, edited });
+  const name = draft.name ?? nameOfFlow(flow);
+
+  const change = (changed: Partial<AutomationDraft>): void => {
+    keep(form, { draft: { ...draft, ...changed }, errors: null });
+  };
+
+  const filled = {
+    name,
+    token: flow?.token ?? edited?.token ?? "",
+    flow,
+    repo,
+    missing: edited !== null && draft.flowId === start.flowId,
+    inputs: { values, skills, kept: keptSecrets },
+  };
+
+  return {
+    draft,
+    name,
+    groups,
+    groupsFailed: groups === null && failed,
+    rereadGroups: reread,
+    flow,
+    repos,
+    repo,
+    branch,
+    steps: read?.steps ?? NO_STEPS,
+    values,
+    keptSecrets,
+    skills,
+    preview,
+    asksAt,
+    problems: problemsOf({ ...filled, refused }),
+    ownProblems: problemsOf({ ...filled, refused: null }),
+    refused,
+    change,
+    changeValue: (input, value) => {
+      if (flow !== null) {
+        change({
+          values: {
+            ...draft.values,
+            [flow.id]: { ...draft.values[flow.id], [input]: value },
+          },
+        });
+      }
+    },
+  };
+}
+
+export function fieldsOf({ flow, repo, name, values, draft }: AutomationForm) {
+  return flow === null || repo === null
+    ? null
+    : {
+        name: name.trim(),
+        flow: { level: flow.level, name: flow.name },
+        repoId: repo.id,
+        launchText:
+          flow.launchAsk === "text" ? (values[LAUNCH_TEXT] ?? "").trim() : null,
+        inputs: filledOf(flow.inputs, values),
+        cron: draft.cron.trim(),
+      };
+}

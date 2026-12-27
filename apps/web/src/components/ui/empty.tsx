@@ -6,6 +6,7 @@ type EmptyProps = {
   icon: React.ReactNode;
   title: string;
   frame?: "dashed" | "none";
+  action?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -29,7 +30,13 @@ function EmptyIcon({
   );
 }
 
-function Empty({ icon, title, frame = "dashed", children }: EmptyProps) {
+function Empty({
+  icon,
+  title,
+  frame = "dashed",
+  action,
+  children,
+}: EmptyProps) {
   return (
     <div
       data-slot="empty"
@@ -42,6 +49,7 @@ function Empty({ icon, title, frame = "dashed", children }: EmptyProps) {
       <EmptyIcon>{icon}</EmptyIcon>
       <div className="mt-4 text-dialog-title leading-compact">{title}</div>
       <p className="mt-1.5 max-w-105 text-body-muted">{children}</p>
+      {action !== undefined && <div className="mt-4">{action}</div>}
     </div>
   );
 }

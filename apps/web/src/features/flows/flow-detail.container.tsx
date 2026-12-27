@@ -1,6 +1,6 @@
 import type { ClaudeModel, FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { useClaudeModels } from "~/api/claude-code.queries";
 import { useFlow } from "~/api/flow.queries";
@@ -84,9 +84,11 @@ function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
 function FlowReader({
   flow,
   readOnly,
+  automations,
 }: {
   flow: FlowDetail;
   readOnly: boolean;
+  automations: ReactNode;
 }) {
   const models = useClaudeModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
@@ -113,6 +115,7 @@ function FlowReader({
       )}
       {flow.notReadyIn.length > 0 && <FlowNotReady repos={flow.notReadyIn} />}
       <LocalChangesCard flow={flow} readOnly={readOnly} />
+      {!readOnly && automations}
       {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
@@ -124,7 +127,11 @@ function FlowReader({
   );
 }
 
-export function FlowDetailContainer() {
+export function FlowDetailContainer({
+  automations = null,
+}: {
+  automations?: ReactNode;
+}) {
   const flowId = useParams({
     from: "/_app/flows/$flowId",
     select: (params) => params.flowId,
@@ -152,7 +159,12 @@ export function FlowDetailContainer() {
         </HeaderPortal>
       )}
       {flow !== null ? (
-        <FlowReader key={flow.id} flow={flow} readOnly={readOnly} />
+        <FlowReader
+          key={flow.id}
+          flow={flow}
+          readOnly={readOnly}
+          automations={automations}
+        />
       ) : loading ? (
         <LoadingIndicator />
       ) : (

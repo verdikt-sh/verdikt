@@ -2,6 +2,7 @@ import type { ShortcutId } from "@repo/sdk/electron-bridge";
 import { Link } from "@tanstack/react-router";
 import {
   Archive,
+  CalendarClock,
   ChartColumn,
   LayoutGrid,
   SquarePen,
@@ -18,21 +19,30 @@ import {
 } from "~/components/ui/tooltip";
 import type { InsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { MESSAGES } from "~/lib/messages";
+import { formatCount } from "~/lib/number-format";
 
 type SidebarNavProps = {
   newTaskDisabledReason: string | null;
   showBoard: boolean;
   insights: InsightsEntry | null;
+  automationsToLookAt: number;
 };
 
 type NavRowProps = {
   icon: React.ReactNode;
   label: string;
   disabledReason: string | null;
-  to?: "/new-task" | "/board" | "/archived" | "/flows" | "/insights";
+  to?:
+    | "/new-task"
+    | "/board"
+    | "/archived"
+    | "/flows"
+    | "/automations"
+    | "/insights";
   exact?: boolean;
   shortcut?: ShortcutId;
   warning?: string | null;
+  count?: number;
 };
 
 function NavRow({
@@ -43,6 +53,7 @@ function NavRow({
   shortcut,
   exact = true,
   warning = null,
+  count = 0,
 }: NavRowProps) {
   const content = (
     <>
@@ -54,6 +65,14 @@ function NavRow({
           aria-label={warning}
           className="size-3.5 text-warning!"
         />
+      )}
+      {count > 0 && (
+        <>
+          {" "}
+          <span className="shrink-0 text-label text-muted-foreground tabular-nums">
+            {formatCount(count)} <span className="sr-only">to look at</span>
+          </span>
+        </>
       )}
     </>
   );
@@ -92,6 +111,7 @@ export function SidebarNav({
   newTaskDisabledReason,
   showBoard,
   insights,
+  automationsToLookAt,
 }: SidebarNavProps) {
   return (
     <nav aria-label="Main" className="flex shrink-0 flex-col gap-px px-2 pb-1">
@@ -123,6 +143,14 @@ export function SidebarNav({
         disabledReason={null}
         to="/flows"
         exact={false}
+      />
+      <NavRow
+        icon={<CalendarClock aria-hidden="true" />}
+        label="Automations"
+        disabledReason={null}
+        to="/automations"
+        exact={false}
+        count={automationsToLookAt}
       />
       {insights !== null && (
         <NavRow

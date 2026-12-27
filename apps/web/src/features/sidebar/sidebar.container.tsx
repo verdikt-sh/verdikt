@@ -23,6 +23,7 @@ import { NewerReleaseNotice } from "~/features/sidebar/components/newer-release-
 import { SidebarMenus } from "~/features/sidebar/components/sidebar-menus";
 import { SidebarNav } from "~/features/sidebar/components/sidebar-nav";
 import { TaskTree } from "~/features/sidebar/components/task-tree";
+import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
 import { phasesShown, withPhaseRows } from "~/features/sidebar/lib/phase-rows";
 import {
@@ -293,6 +294,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
   };
 
   const insights = useInsightsEntry();
+  const automationsToLookAt = useAutomationsToLookAt();
 
   useSelectedSessionKeptAwake(rows.find((row) => row.key === selected));
 
@@ -302,6 +304,7 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         newTaskDisabledReason={agentLaunchBlock}
         showBoard={space !== null}
         insights={insights}
+        automationsToLookAt={automationsToLookAt}
       />
       {rows.length > 0 ? (
         <TaskTree
