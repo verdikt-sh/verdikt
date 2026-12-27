@@ -75,6 +75,8 @@ vi.mock("~/lib/host", async () => {
           secrets: [],
           signIns: [],
           questions: [],
+          tools: null,
+          flowTrusts: [],
         }),
     },
     script: { step: () => Promise.resolve(null) },
