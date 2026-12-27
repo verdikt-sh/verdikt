@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -35,7 +41,12 @@ import {
   TERMINAL_ACCOUNT,
 } from "./fake-claude-accounts.js";
 import { withApp } from "./launch-app.js";
-import { addGitRepository, openNewTask, prompt } from "./new-task-screen.js";
+import {
+  addGitRepository,
+  openNewTask,
+  prompt,
+  submitSession,
+} from "./new-task-screen.js";
 import { connectTo, useRealPostgres, withRealServer } from "./real-server.js";
 import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
 import {
@@ -59,6 +70,11 @@ const OTHER_ACCOUNT = "sam@example.com";
 const IN_NORTHWIND = "Rate card for Northwind";
 const IN_PERSONAL = "Notes kept on this device";
 
+const RESEARCH_FLOW = `description: Research
+steps:
+  - skill: research
+`;
+
 const scratch: ScriptRepo[] = [];
 const homes: string[] = [];
 
@@ -69,6 +85,18 @@ test.afterEach(() => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+function repoWithResearchFlow(): ScriptRepo {
+  const platform = repoWithoutLaunch();
+  scratch.push(platform);
+  const skill = join(platform.root, ".claude", "skills", "research");
+  const flows = join(platform.root, ".verdikt", "flows");
+  mkdirSync(skill, { recursive: true });
+  mkdirSync(flows, { recursive: true });
+  writeFileSync(join(skill, "SKILL.md"), "Do the research.\n");
+  writeFileSync(join(flows, "demo.yaml"), RESEARCH_FLOW);
+  return platform;
+}
 
 async function connect(
   app: ElectronApplication,
@@ -384,7 +412,7 @@ test.describe("against a real server", () => {
   });
 });
 
-test("a session whose account is signed out waits, across a restart of the app, and starts by itself once that account is signed in again", async () => {
+test("a session whose account is signed out waits, across a restart of the app, and starts by itself once that account is signed in again or its space takes another one", async () => {
   test.setTimeout(A_JOURNEY);
   const claude = fakeClaudeAccounts();
   const home = prepareTestHome();
@@ -453,5 +481,84 @@ test("a session whose account is signed out waits, across a restart of the app, 
       await expect(waiting).toHaveCount(0);
     },
     options,
+  );
+  claude.signOut(WORK_ACCOUNT);
+
+  await withApp(
+    userData,
+    async (app) => {
+      await stubOpenExternal(app);
+      const page = await reopenApp(app);
+      const row = sessionRow(page, new RegExp(`^${IN_PERSONAL}`, "u"));
+      await row.click();
+      await expect(
+        accountShown(page, `${WORK_ACCOUNT}, signed out`),
+      ).toBeVisible();
+      await startsNothingMore(page, claude, 2);
+
+      await openAgents(page);
+      const toTerminal = { space: "Personal", email: TERMINAL_ACCOUNT };
+      await pickAccount(page, toTerminal);
+      await expect(accountOf(page, "Personal")).toContainText(TERMINAL_ACCOUNT);
+      await expect(changeQuestion(page, toTerminal)).toHaveCount(0);
+      expect(await nextStart(claude, 2)).toMatchObject({
+        email: TERMINAL_ACCOUNT,
+        config: "",
+        resumed: true,
+      });
+      await closeSettings(page);
+      await row.click();
+      await expectRunsOn(page, TERMINAL_ACCOUNT);
+      await startsNothingMore(page, claude, 3);
+    },
+    options,
+  );
+});
+
+test("an account stays while a flow step runs on it, and the dialog that removes it says why", async () => {
+  test.setTimeout(A_JOURNEY);
+  const claude = fakeClaudeAccounts();
+  const home = prepareTestHome();
+  homes.push(home.home);
+  const platform = repoWithResearchFlow();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      await stubOpenExternal(app);
+      const page = await openApp(app, "light");
+      await openAgents(page);
+      await addAccount(page, WORK_ACCOUNT);
+      await pickAccount(page, { space: "Personal", email: WORK_ACCOUNT });
+      await expect(accountOf(page, "Personal")).toContainText(WORK_ACCOUNT);
+      await closeSettings(page);
+      await openNewTask(app, page);
+      await addGitRepository(app, page, platform.root);
+      await submitSession(page, "/demo add a button");
+      expect((await nextStart(claude, 0)).email).toBe(WORK_ACCOUNT);
+      await expectRunsOn(page, WORK_ACCOUNT);
+
+      await openAgents(page);
+      const actions = page.getByRole("button", {
+        name: `Actions for ${WORK_ACCOUNT}`,
+        exact: true,
+      });
+      await actions.click();
+      await page.getByRole("menuitem", { name: /^Remove/u }).click();
+      const removal = page.getByRole("dialog", {
+        name: `Remove ${WORK_ACCOUNT}?`,
+      });
+      const remove = removal.getByRole("button", { name: /^Remove/u });
+      await remove.click();
+      await expect(removal).toContainText(
+        "A flow step is running on this account. Remove it once the step ends.",
+      );
+      await expect(remove).toBeDisabled();
+      await removal.getByRole("button", { name: /^Cancel/u }).click();
+      await expect(removal).toHaveCount(0);
+      await expect(actions).toBeVisible();
+      await expect(accountOf(page, "Personal")).toContainText(WORK_ACCOUNT);
+      await startsNothingMore(page, claude, 1);
+    },
+    { env: claude.env, home },
   );
 });
