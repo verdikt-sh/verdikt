@@ -50,6 +50,7 @@ const SKILL_STEP: SnapshotSkillStep = {
   confirm: false,
   notify: null,
   mcp: [],
+  tools: [],
   agent: null,
 };
 

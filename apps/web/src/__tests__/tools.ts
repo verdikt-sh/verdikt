@@ -1,9 +1,13 @@
 import type {
+  StartTool,
+  StartTools,
   ToolCallDetail,
   ToolDetail,
   ToolGroups,
   ToolInput,
+  ToolQuestion,
   ToolSummary,
+  ToolTrustAsk,
 } from "@repo/sdk";
 
 const REPO_IDS: Readonly<Record<string, string>> = {
@@ -98,8 +102,43 @@ export function toolCall(
     createdAt: at,
     startedAt: at,
     endedAt: at,
+    runsIn: "~/code/platform",
     failure: null,
     outputs: [],
+    ...more,
+  };
+}
+
+export function startTool(
+  more: Partial<StartTool> & { name: string },
+): StartTool {
+  return {
+    script: `${more.name}.sh`,
+    language: "sh",
+    description: null,
+    secrets: [],
+    confirm: "none",
+    helpers: [],
+    loadsOutside: false,
+    reason: "new",
+    fingerprint: `${more.name}-one`,
+    content: `--- ${more.name}.sh\n#!/usr/bin/env bash\necho ${more.name}\n`,
+    diff: null,
+    changedBy: null,
+    changedAt: null,
+    ...more,
+  };
+}
+
+export function startTools(
+  questions: StartTool[],
+  more: Partial<StartTools> = {},
+): StartTools {
+  return {
+    branch: "feat/stats",
+    questions,
+    canLeaveOut: true,
+    secrets: [],
     ...more,
   };
 }
@@ -121,5 +160,52 @@ export function toolGroups(
       tools: tools.map((tool) => ({ ...tool, repoName })),
     })),
     personal,
+  };
+}
+
+export function toolQuestion(
+  ask: ToolQuestion["ask"],
+  more: Partial<ToolQuestion> = {},
+): ToolQuestion {
+  return {
+    id: "0190a4c0-0000-7000-8000-0000000000d1",
+    callId: "0190a4c0-0000-7000-8000-0000000000c1",
+    taskId: "one",
+    askedAt: "2026-11-02T10:00:00.000Z",
+    caller: {
+      kind: "agent",
+      taskId: "one",
+      sessionId: "session",
+      agent: "Claude",
+    },
+    by: "Claude",
+    repoId: toolRepoId("platform"),
+    name: "clients/add",
+    level: "project",
+    file: ".verdikt/tools/clients/add.py",
+    description: "Add a client to the list.",
+    fingerprint: "one",
+    ask,
+    ...more,
+  };
+}
+
+export function trustAsk(more: Partial<ToolTrustAsk> = {}): ToolTrustAsk {
+  return {
+    kind: "trust",
+    trust: "new",
+    language: "py",
+    content: "--- clients/add.py\nprint(1)\nprint(2)\n",
+    diff: null,
+    helpers: [],
+    loadsOutside: false,
+    secrets: [],
+    confirm: "none",
+    before: null,
+    changedInTask: true,
+    changedBy: null,
+    inRepoAtStart: false,
+    mayKeep: true,
+    ...more,
   };
 }

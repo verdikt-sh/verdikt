@@ -19,6 +19,7 @@ import { LocalCopyDomainService } from "@repo/core/modules/flow/domain/services/
 import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/skill-step/skill-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { NO_MCP_SERVERS } from "@repo/core/modules/mcp-server/domain/mcp-server/mcp-server.catalog";
@@ -132,6 +133,7 @@ function skillStep(skill: string): Step {
     notify: null,
     confirm: false,
     mcp: [],
+    tools: [],
     agent: null,
     foreach: null,
     keep: null,
@@ -413,6 +415,10 @@ const service = new FlowResolutionDomainService(
   new FlowJoinDomainService(),
   new ForkNestingDomainService(),
   workflows,
+  new ToolStepDomainService(
+    new FlowReferenceDomainService(),
+    new FrozenStepDomainService(),
+  ),
 );
 
 function driverWith(
@@ -427,6 +433,7 @@ function driverWith(
       skills: SKILLS[place],
       scripts: new Map([[SCRIPT, "file" as const]]),
       servers: NO_MCP_SERVERS,
+      tools: [],
     });
     const project = service.atBase({
       level: "project",

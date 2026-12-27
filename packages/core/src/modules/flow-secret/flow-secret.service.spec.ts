@@ -1,3 +1,4 @@
+import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
@@ -72,7 +73,11 @@ describe("FlowSecretService", () => {
     ({ module } = await createCoreTestingModule({
       dialect: new InMemoryDatabaseDialectAdapter(),
       env: { VERDIKT_HOST_ADAPTERS: "fake" },
-      imports: [CoreShellEnvironmentModule, CoreFlowSecretModule],
+      imports: [
+        CqrsModule.forRoot(),
+        CoreShellEnvironmentModule,
+        CoreFlowSecretModule,
+      ],
       ...(store === null
         ? {}
         : { overrides: [{ provide: SECRET_STORE_PORT, useValue: store }] }),
@@ -264,6 +269,32 @@ describe("FlowSecretService", () => {
       fileOffered: false,
     });
     await expect(secrets.keepInFile()).resolves.toBe(false);
+  });
+
+  it("adds a secret that is not kept yet, and leaves one that is as it was set", async () => {
+    const secrets = await boot();
+    const typed = { name: "A_KEY", value: TOKEN, flows: null, tools: [] };
+    await expect(secrets.add(typed)).resolves.toEqual({ state: "set" });
+    await secrets.set({ ...typed, value: `${TOKEN}-new`, flows: ["ship"] });
+
+    await expect(secrets.add(typed)).resolves.toEqual({ state: "exists" });
+
+    expect((await secrets.overview()).secrets).toMatchObject([
+      { name: "A_KEY", flows: ["ship"] },
+    ]);
+    await expect(
+      secrets.environmentFor({ flow: "ship", names: ["A_KEY"] }),
+    ).resolves.toMatchObject({ env: { A_KEY: `${TOKEN}-new` } });
+  });
+
+  it("adds nothing over secrets it cannot read", async () => {
+    const { store, replaced } = rekeyed();
+    const secrets = await boot({ store });
+
+    await expect(
+      secrets.add({ name: "A_KEY", value: TOKEN, flows: null, tools: [] }),
+    ).resolves.toEqual({ state: "unreadable" });
+    expect(replaced).not.toHaveBeenCalled();
   });
 
   it("forgets a secret, and a step that names it then misses it", async () => {
@@ -557,6 +588,7 @@ describe("FlowSecretService", () => {
       await expect(secrets.environmentForTool(request)).resolves.toEqual({
         env: { SLACK_BOT_TOKEN: TOKEN, API_KEY: FROM_FILE },
         missing: ["BLANK", "LINEAR_TOKEN"],
+        limited: [],
         unreadable: false,
         envFileUnreadable: false,
       });
@@ -582,10 +614,12 @@ describe("FlowSecretService", () => {
       await expect(secrets.environmentForTool(request)).resolves.toMatchObject({
         env: {},
         missing: ["SLACK_BOT_TOKEN"],
+        limited: ["SLACK_BOT_TOKEN"],
       });
       envFile().put(ROOT, { SLACK_BOT_TOKEN: FROM_FILE });
       await expect(secrets.environmentForTool(request)).resolves.toMatchObject({
         env: { SLACK_BOT_TOKEN: FROM_FILE },
+        limited: [],
       });
 
       await secrets.set({

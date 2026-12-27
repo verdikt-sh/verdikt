@@ -147,7 +147,7 @@ A reply that ended and stayed quiet for a short delay, so the user can be told i
 _Avoid_: completed turn, done event
 
 **Pending request**:
-A permission or a question Claude Code, or one of its subagents, waits on the user for; it belongs to the agent that made it (ADR-0167).
+A permission or a question Claude Code, or one of its subagents, waits on the user for; it belongs to the agent that made it (ADR-0167). The **Tool question** of a tool the session runs is kept apart from these, so no hook report takes it back: the session reads as needing input while one is open, then as its hooks say (ADR-0297).
 _Avoid_: blocker, pending question
 
 **Viewed session**:

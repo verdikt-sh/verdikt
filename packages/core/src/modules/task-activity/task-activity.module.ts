@@ -13,9 +13,10 @@ import { TaskActivityReadService } from "@repo/core/modules/task-activity/servic
 import { TaskActivityRecorderService } from "@repo/core/modules/task-activity/services/task-activity-recorder/task-activity-recorder.service";
 import { TaskActivityService } from "@repo/core/modules/task-activity/task-activity.service";
 import { CoreTaskModule } from "@repo/core/modules/task/task.module";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 
 @Module({
-  imports: [CoreFlowModule, CoreSessionModule, CoreTaskModule],
+  imports: [CoreFlowModule, CoreSessionModule, CoreTaskModule, CoreToolModule],
   providers: [
     CoreDatabaseModule.provideTables(TASK_ACTIVITY_DB),
     TaskActivityDomainService,

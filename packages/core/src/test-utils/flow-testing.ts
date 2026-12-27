@@ -75,6 +75,8 @@ import type {
 } from "@repo/core/modules/task/queries/list-archived/list-archived.response.dto";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import type { ListTasksResponseDto } from "@repo/core/modules/task/queries/list-tasks/list-tasks.response.dto";
+import { InMemoryToolDiskAdapter } from "@repo/core/modules/tool/adapters/tool-disk/in-memory-tool-disk.adapter";
+import { TOOL_DISK_PORT } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
 import { CoreVariantModule } from "@repo/core/modules/variant/variant.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import {
@@ -94,6 +96,7 @@ export interface FlowBed extends TaskCreationBed {
   flowDisk: FakeFlowDiskAdapter;
   skillDisk: InMemorySkillDiskAdapter;
   skillStore: InMemorySkillStoreAdapter;
+  toolDisk: InMemoryToolDiskAdapter;
   claudePlugins: InMemoryClaudePluginsAdapter;
   receiver: FakeHookReceiverAdapter;
   workflowRuns: FakeWorkflowRunAdapter;
@@ -121,6 +124,7 @@ export async function bootFlows(
   const flowDisk = new FakeFlowDiskAdapter();
   const skillDisk = new InMemorySkillDiskAdapter();
   const skillStore = new InMemorySkillStoreAdapter();
+  const toolDisk = new InMemoryToolDiskAdapter();
   const claudePlugins = new InMemoryClaudePluginsAdapter();
   const receiver = new FakeHookReceiverAdapter();
   const workflowRuns = new FakeWorkflowRunAdapter();
@@ -131,6 +135,7 @@ export async function bootFlows(
       { provide: FLOW_DISK_PORT, useValue: flowDisk },
       { provide: SKILL_DISK_PORT, useValue: skillDisk },
       { provide: SKILL_STORE_PORT, useValue: skillStore },
+      { provide: TOOL_DISK_PORT, useValue: toolDisk },
       { provide: CLAUDE_PLUGINS_PORT, useValue: claudePlugins },
       { provide: HOOK_RECEIVER_PORT, useValue: receiver },
       { provide: WORKFLOW_RUN_PORT, useValue: workflowRuns },
@@ -144,6 +149,7 @@ export async function bootFlows(
     flowDisk,
     skillDisk,
     skillStore,
+    toolDisk,
     claudePlugins,
     receiver,
     workflowRuns,
@@ -172,10 +178,15 @@ export function fakeFlowDiskOf(
 
 export function createFlowTask(
   bed: Pick<FlowBed, "commands" | "repoId">,
-  props: Omit<CreateTaskProps, "repoId">,
+  {
+    withoutTools = [],
+    ...props
+  }: Omit<CreateTaskProps, "repoId" | "withoutTools"> & {
+    withoutTools?: CreateTaskProps["withoutTools"];
+  },
 ): Promise<CreateTaskResponseDto> {
   return bed.commands.execute(
-    new CreateTaskCommand({ ...props, repoId: bed.repoId }),
+    new CreateTaskCommand({ ...props, withoutTools, repoId: bed.repoId }),
   );
 }
 
@@ -281,12 +292,16 @@ export function addFlowSession(
   bed: Pick<FlowBed, "commands">,
   {
     from = "base",
+    withoutTools = [],
     ...props
-  }: Omit<AddSessionProps, "from"> & {
+  }: Omit<AddSessionProps, "from" | "withoutTools"> & {
     from?: AddSessionProps["from"];
+    withoutTools?: AddSessionProps["withoutTools"];
   },
 ): Promise<FlowStart> {
-  return bed.commands.execute(new AddSessionCommand({ from, ...props }));
+  return bed.commands.execute(
+    new AddSessionCommand({ from, withoutTools, ...props }),
+  );
 }
 
 export function keepConversationFile(

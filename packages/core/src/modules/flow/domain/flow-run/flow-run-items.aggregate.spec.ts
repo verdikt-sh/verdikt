@@ -43,6 +43,7 @@ const PLAN: SnapshotStep = {
 const UPGRADE: SnapshotStep = {
   kind: "skill",
   mcp: [],
+  tools: [],
   agent: null,
   notify: null,
   confirm: false,

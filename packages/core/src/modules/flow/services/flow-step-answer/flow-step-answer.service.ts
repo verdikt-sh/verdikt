@@ -17,6 +17,7 @@ import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-vi
 import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-script-step/flow-script-step.service";
 import type { StepRunInput } from "@repo/core/modules/flow/services/flow-step-output/flow-step-output.service";
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import { FlowToolAskService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask.service";
 
 export interface AnsweredStepInput extends StepRunInput {
   answerer: Answerer;
@@ -43,6 +44,7 @@ export class FlowStepAnswerService {
     private readonly clock: ClockService,
     private readonly views: FlowRunViewService,
     private readonly turns: FlowTaskTurnService,
+    private readonly toolAsks: FlowToolAskService,
   ) {}
 
   public async relayed({
@@ -53,7 +55,7 @@ export class FlowStepAnswerService {
     const suspension =
       run === null ? null : this.views.suspensionOf(run, input.seq);
     if (suspension === null) {
-      return "closed";
+      return this.toolAsks.relayed(input, choice);
     }
     const choices: readonly string[] =
       suspension.kind === "ask"

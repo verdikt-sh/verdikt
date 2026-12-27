@@ -46,6 +46,7 @@ import { FlowScriptStepService } from "@repo/core/modules/flow/services/flow-scr
 import { FlowStartCheckService } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { ExpandInput } from "@repo/core/modules/flow/services/flow-start-check/flow-start.types";
 import { FlowTaskTurnService } from "@repo/core/modules/flow/services/flow-task-turn/flow-task-turn.service";
+import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import { TaskScriptsService } from "@repo/core/modules/flow/services/task-scripts/task-scripts.service";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/session.service";
 import { SkillService } from "@repo/core/modules/skill/skill.service";
@@ -100,6 +101,7 @@ export class FlowRunAgainService {
     private readonly agents: StepAgentDomainService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
+    private readonly launchTools: LaunchToolsService,
     private readonly taskScripts: TaskScriptsService,
     private readonly skills: SkillService,
     private readonly tasks: FlowTaskTurnService,
@@ -242,14 +244,14 @@ export class FlowRunAgainService {
 
   public async started(
     run: FlowRunAggregate,
-    { launch, ab }: AgainLaunch,
+    { launch, ab, withoutTools }: AgainLaunch,
   ): Promise<StepTarget | null> {
     if (launch === null) {
       throw new FlowNotFoundException(
         "the flow of this run cannot be launched in this repository",
       );
     }
-    await this.startCheck.check(launch);
+    await this.startCheck.check({ launch, withoutTools });
     const { snapshot, start } = this.planOf(run, { flow: launch.flow, ab });
     await this.skills.keepVersions(launch.skills);
     const at = run.startsAgainAt(this.clock.now());
@@ -268,6 +270,10 @@ export class FlowRunAgainService {
       });
       const inWorktree = this.readsWorktree(launch);
       await this.queue.queued(again.id, async () => {
+        await this.launchTools.leaveOut(run.taskId, {
+          tools: launch.tools,
+          withoutTools,
+        });
         await this.savedInItsCode(run, { again, start, launch, inWorktree });
         const current = again.currentStep();
         if (

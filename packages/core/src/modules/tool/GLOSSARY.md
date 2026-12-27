@@ -44,6 +44,10 @@ _Avoid_: result, return value
 The line of a header that has Verdikt ask the user before the tool runs, each time (`true`) or once a task (`once`).
 _Avoid_: paid, approval, permission
 
+**Offered tool**:
+A tool as a flow may run it, read at a commit or in the checkout, with the fingerprint of its **Approval text**, which changes with its script and its helpers.
+_Avoid_: available tool, resolved tool, tool version
+
 **Tool problem**:
 Why a tool cannot run as it is written: two files of one name, a folder named like a page of Verdikt, or a line of its header Verdikt cannot read. A header with a problem counts as one that asks each time.
 _Avoid_: error, warning, invalid tool
@@ -53,6 +57,14 @@ _Avoid_: error, warning, invalid tool
 **Approval text**:
 What the user reads and trusts for a tool: its script under its file name, followed by each of its helpers under its path, and by the name of each `node_modules` it can load from, whose content is not shown.
 _Avoid_: bundle, snapshot, combined source
+
+**Held trust**:
+The trust the user gives a tool for as long as an agent edits it in one task: it covers its next versions there, until one names a secret more or weakens its **Confirm**, and is gone when the task turns off, the user revokes the folder's trust or Verdikt quits.
+_Avoid_: session trust, temporary trust, auto-trust
+
+**Left out**:
+Said of a tool the user did not trust when a task started, and chose to start without: no agent and no step of that task can run it, until a later flow started there uses it.
+_Avoid_: blocked, disabled, excluded
 
 ### Running a tool
 
@@ -67,6 +79,10 @@ _Avoid_: author, requester, source
 **Tool gate**:
 What says, before a tool call starts, whether it runs, is refused or must first ask the user something.
 _Avoid_: guard, policy, permission check
+
+**Tool question**:
+What Verdikt asks the user before a tool call of an agent or of a step can start: to trust the tool, to let it run, or for a secret it misses. It shows one version of the tool, and an answer counts for that version only.
+_Avoid_: prompt, approval request, dialog
 
 **Given values**:
 What a caller passes to a tool: a value for each **Tool input**, or a plain list for a tool that declares none.

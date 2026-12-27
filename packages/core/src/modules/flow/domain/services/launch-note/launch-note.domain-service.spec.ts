@@ -50,6 +50,7 @@ const REVIEW: SnapshotStep = {
   confirm: false,
   notify: null,
   mcp: [],
+  tools: [],
   agent: null,
 };
 

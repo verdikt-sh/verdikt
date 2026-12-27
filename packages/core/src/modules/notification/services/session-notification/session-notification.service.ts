@@ -50,8 +50,12 @@ export class SessionNotificationService implements IEventHandler<
       });
       return;
     }
+    const questionId =
+      event instanceof SessionInputNeededEvent ? event.toolQuestionId : null;
     try {
-      await this.notify(event);
+      await (questionId === null
+        ? this.notify(event)
+        : this.delivery.inOrder(questionId, () => this.notify(event)));
     } catch (error) {
       this.logger.error("a session notification could not be prepared", {
         sessionId: event.sessionId,
@@ -85,17 +89,19 @@ export class SessionNotificationService implements IEventHandler<
       variant,
       sound,
     };
-    const id = `${event.sessionId}:${uuidV7(this.clock.now())}`;
     await this.delivery.deliver(
       event instanceof SessionReplyFinishedEvent
         ? this.texts.replyFinished({
             ...named,
-            id: `reply-finished:${id}`,
+            id: `reply-finished:${event.sessionId}:${uuidV7(this.clock.now())}`,
             lastMessage: event.lastMessage,
           })
         : this.texts.inputNeeded({
             ...named,
-            id: `needs-you:${id}`,
+            id: this.delivery.neededId(
+              event.sessionId,
+              event.toolQuestionId ?? uuidV7(this.clock.now()),
+            ),
             ask: event.ask,
             request: event.request,
           }),

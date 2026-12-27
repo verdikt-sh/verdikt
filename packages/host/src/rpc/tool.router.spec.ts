@@ -16,7 +16,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
 import { SyncService } from "@repo/core/modules/sync/sync.service";
 import { SystemService } from "@repo/core/modules/system/system.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
-import { ToolService } from "@repo/core/modules/tool/tool.service";
+import { ToolService, USUAL_RULES } from "@repo/core/modules/tool/tool.service";
+import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import { fakeTaskCreationOf } from "@repo/core/test-utils/task-creation-testing";
 import {
   fakeToolDiskOf,
@@ -26,8 +27,17 @@ import {
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
-import type { HostContract } from "@repo/sdk";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { HostContract, ToolQuestion } from "@repo/sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TASK = "0190a3c2-7b1e-7c00-8000-0000000000bb";
+
+const CHOICES = {
+  model: "opus",
+  effort: "high",
+  permissionMode: "own",
+  fastMode: false,
+} as const;
 
 const SOURCE =
   "# Search videos.\n# inputs:\n#   query: { type: text }\n# outputs: [count]\n";
@@ -139,6 +149,27 @@ describe("the tool routes", () => {
     ).rejects.toMatchObject({ code: "TOOL.NOT_FOUND" });
   });
 
+  it("tells which flows run a tool, and which let a skill step use it", async () => {
+    fakeFlowDiskOf(app).put(`${TOOL_BED_ROOT}/.verdikt/flows`, [
+      { name: "find", text: "steps:\n  - tool: videos/search\n" },
+      {
+        name: "watch",
+        text: "steps:\n  - skill: implement\n    tools: [videos]\n",
+      },
+    ]);
+
+    await expect(client.tool.uses()).resolves.toEqual({
+      uses: [
+        {
+          repoId,
+          name: "videos/search",
+          usedBy: ["find"],
+          allowedIn: ["watch"],
+        },
+      ],
+    });
+  });
+
   it("tells a page that watches when a tool goes", async () => {
     const changes = await client.tool.watchCatalog();
     const first = changes.next();
@@ -231,5 +262,165 @@ describe("the tool routes", () => {
     ).rejects.toMatchObject({ code: "TOOL.CALL_NOT_FOUND" });
     stop.abort();
     await changed.return(undefined);
+  });
+
+  it("names the helper that changed in the question of an agent and in the one of a launch", async () => {
+    const helper = `${PROJECT_TOOLS}/videos/_client.py`;
+    disk.put(helper, "URL = 'one'\n");
+    const tool = await client.tool.get({ repoId, name: "videos/search" });
+    await client.tool.run({
+      repoId,
+      name: "videos/search",
+      given: { values: { query: ["cats"] }, arguments: [] },
+      shown: {
+        level: "project",
+        fingerprint: tool?.approval.fingerprint ?? "",
+      },
+      trusts: true,
+    });
+    disk.put(helper, "URL = 'two'\n");
+    const diff = {
+      added: 1,
+      removed: 1,
+      files: ["videos/_client.py"],
+      lines: expect.arrayContaining([
+        expect.objectContaining({ change: "added", text: "URL = 'two'" }),
+      ]),
+    };
+
+    await app.get(ToolService).run({
+      repoId,
+      name: "videos/search",
+      worktree: null,
+      caller: { kind: "agent", taskId: TASK, sessionId: TASK, agent: "Claude" },
+      rules: USUAL_RULES,
+      shown: null,
+      trusts: false,
+      given: { values: { query: ["cats"] }, arguments: [] },
+    });
+    const stop = new AbortController();
+    const questions = await client.tool.watchQuestions(undefined, {
+      signal: stop.signal,
+    });
+    let asked: ToolQuestion | undefined;
+    while (asked === undefined) {
+      const { value, done } = await questions.next();
+      if (done === true) {
+        throw new Error("the stream of the questions ended");
+      }
+      [asked] = value.questions;
+    }
+    expect(asked.ask).toMatchObject({ kind: "trust", trust: "changed", diff });
+
+    const { git } = fakeTaskCreationOf(app);
+    git.addRepository({
+      root: TOOL_BED_ROOT,
+      userName: "Ada",
+      originHead: "origin/main",
+    });
+    git.commitBase({
+      root: TOOL_BED_ROOT,
+      commit: "abc1234def5678abc1234def5678abc1234def56",
+      tree: {
+        ".verdikt/tools/videos/search.py": SOURCE,
+        ".verdikt/tools/videos/_client.py": "URL = 'two'\n",
+      },
+    });
+    const { tools } = await client.flow.prepare({
+      repoId,
+      prompt: "Compare the views",
+      ...CHOICES,
+    });
+    expect(tools?.questions).toMatchObject([
+      { name: "videos/search", reason: "changed", diff },
+    ]);
+    stop.abort();
+    await questions.return(undefined);
+  });
+
+  it("streams the questions of the tools, takes their answer, and lists the calls of the task", async () => {
+    disk.put(
+      `${PROJECT_TOOLS}/videos/search.py`,
+      "# Search videos.\n# confirm: true\n# secrets: [VIDEO_KEY]\n",
+    );
+    const stop = new AbortController();
+    const questions = await client.tool.watchQuestions(undefined, {
+      signal: stop.signal,
+    });
+    const changes = await client.tool.watchTaskCalls(
+      { taskId: TASK },
+      { signal: stop.signal },
+    );
+    const changed = changes.next();
+    await expect(questions.next()).resolves.toEqual({
+      done: false,
+      value: { questions: [] },
+    });
+    const caller = {
+      kind: "agent",
+      taskId: TASK,
+      sessionId: TASK,
+      agent: "Claude",
+    } as const;
+    await app.get(ToolService).run({
+      repoId,
+      name: "videos/search",
+      worktree: null,
+      caller,
+      rules: USUAL_RULES,
+      shown: null,
+      trusts: false,
+      given: { values: {}, arguments: ["cats"] },
+    });
+    const nextOf = async (kind: string): Promise<ToolQuestion> => {
+      for (;;) {
+        const { value, done } = await questions.next();
+        if (done === true) {
+          throw new Error("the stream of the questions ended");
+        }
+        const question = value.questions.find(({ ask }) => ask.kind === kind);
+        if (question !== undefined) {
+          return question;
+        }
+      }
+    };
+    const yes = {
+      answer: "yes",
+      keepWhileEditing: true,
+      secret: null,
+    } as const;
+
+    const trust = await nextOf("trust");
+    expect(trust).toMatchObject({ taskId: TASK, caller, by: "Claude" });
+    await expect(
+      client.tool.answer({ questionId: trust.id, ...yes }),
+    ).resolves.toEqual({ outcome: "done", notSaved: null });
+    const confirm = await nextOf("confirm");
+    await client.tool.answer({ questionId: confirm.id, ...yes });
+    const secret = await nextOf("secret");
+    await expect(
+      client.tool.answer({ questionId: secret.id, ...yes, secret: "x" }),
+    ).resolves.toEqual({
+      outcome: "not-saved",
+      notSaved: { state: "refused", refusal: "short" },
+    });
+    await expect(
+      client.tool.answer({ questionId: secret.id, ...yes, answer: "no" }),
+    ).resolves.toEqual({ outcome: "denied", notSaved: null });
+    await expect(
+      client.tool.answer({ questionId: trust.id, ...yes }),
+    ).resolves.toEqual({ outcome: "gone", notSaved: null });
+
+    await expect(changed).resolves.toEqual({ done: false, value: {} });
+    await vi.waitFor(async () => {
+      await expect(
+        client.tool.taskCalls({ taskId: TASK }),
+      ).resolves.toMatchObject({
+        calls: [{ name: "videos/search", caller, status: "refused" }],
+      });
+    });
+    stop.abort();
+    await questions.return(undefined);
+    await changes.return(undefined);
   });
 });

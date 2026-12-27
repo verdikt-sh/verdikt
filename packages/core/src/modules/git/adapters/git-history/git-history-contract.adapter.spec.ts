@@ -122,7 +122,12 @@ describe.each([
     });
 
     await expect(
-      world.port.lastCommitOf({ git: "git", root: world.root, path }),
+      world.port.lastCommitOf({
+        git: "git",
+        root: world.root,
+        path,
+        commit: "HEAD",
+      }),
     ).resolves.toEqual({
       author: "Grace Hopper",
       at: new Date("2026-02-02T03:04:05Z"),
@@ -131,7 +136,12 @@ describe.each([
 
   it("knows nothing of a file no commit holds", async () => {
     await expect(
-      world.port.lastCommitOf({ git: "git", root: world.root, path: "new.py" }),
+      world.port.lastCommitOf({
+        git: "git",
+        root: world.root,
+        path: "new.py",
+        commit: "HEAD",
+      }),
     ).resolves.toBeNull();
   });
 });

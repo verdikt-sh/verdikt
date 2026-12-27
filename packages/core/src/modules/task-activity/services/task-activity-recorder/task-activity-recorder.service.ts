@@ -30,6 +30,8 @@ import { TaskActivityOwnerService } from "@repo/core/modules/task-activity/servi
 import { TaskActivityReadService } from "@repo/core/modules/task-activity/services/task-activity-read/task-activity-read.service";
 import { TaskSavedEvent } from "@repo/core/modules/task/domain/task/task-saved.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
+import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
 
 export const ACTIVITY_THROTTLE_MS = 3000;
 export const TASKS_PER_BATCH = 100;
@@ -38,7 +40,9 @@ type ActivityTrigger =
   | TaskSavedEvent
   | TaskRunChangedEvent
   | FlowStepStartedEvent
-  | FlowRunChangedEvent;
+  | FlowRunChangedEvent
+  | ToolQuestionOpenedEvent
+  | ToolQuestionClosedEvent;
 
 interface Reading {
   taskId: string;
@@ -66,6 +70,8 @@ interface Slot {
   TaskRunChangedEvent,
   FlowStepStartedEvent,
   FlowRunChangedEvent,
+  ToolQuestionOpenedEvent,
+  ToolQuestionClosedEvent,
 )
 @Injectable()
 export class TaskActivityRecorderService
@@ -122,6 +128,13 @@ export class TaskActivityRecorderService
   public handle(event: ActivityTrigger): void {
     if (event instanceof FlowRunChangedEvent) {
       void this.sessionChanged(event.sessionId);
+      return;
+    }
+    if (
+      event instanceof ToolQuestionOpenedEvent ||
+      event instanceof ToolQuestionClosedEvent
+    ) {
+      this.schedule(event.props.caller.taskId);
       return;
     }
     if (event instanceof TaskSavedEvent) {

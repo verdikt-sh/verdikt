@@ -1,4 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import {
@@ -7,6 +8,7 @@ import {
   type SecretPlace,
   type SecretShelf,
 } from "@repo/core/modules/flow-secret/domain/flow-secret/flow-secret.types";
+import { SecretKeptEvent } from "@repo/core/modules/flow-secret/domain/flow-secret/secret-kept.event";
 import { MASK } from "@repo/core/modules/flow-secret/domain/services/secret-mask/secret-mask.domain-service";
 import {
   type SecretRefusal,
@@ -104,12 +106,18 @@ export interface ToolSecretLookup {
 }
 
 export interface ToolSecretEnvironment extends SecretEnvironment {
+  limited: string[];
   envFileUnreadable: boolean;
 }
 
-type Decide = (
-  shelved: Shelved,
-) => Promise<{ result: SecretSetResult; next: SecretShelf | null }>;
+export type SecretAddResult = SecretSetResult | { state: "exists" };
+
+interface Decided {
+  result: SecretSetResult;
+  next: SecretShelf | null;
+}
+
+type Decide = (shelved: Shelved) => Promise<Decided>;
 
 interface Settable {
   shelved: Shelved;
@@ -144,6 +152,7 @@ export class FlowSecretService implements OnApplicationBootstrap {
     private readonly masks: SecretMaskService,
     private readonly runInputs: FlowRunInputsService,
     private readonly lookups: SecretLookupService,
+    private readonly events: EventBus,
   ) {}
 
   public onApplicationBootstrap(): void {
@@ -213,26 +222,48 @@ export class FlowSecretService implements OnApplicationBootstrap {
     };
   }
 
-  public set(input: SecretInput): Promise<SecretSetResult> {
-    return this.changeFrom(
+  public async set(input: SecretInput): Promise<SecretSetResult> {
+    const result = await this.changeFrom(
       () => this.settable(),
-      async (shelved) => {
-        if (shelved.state !== "kept") {
-          return { result: notKept(shelved), next: null };
-        }
-        const changed = this.shelves.set(shelved.shelf, {
-          ...input,
-          at: this.clock.now(),
-        });
-        if (changed.refused !== null) {
-          return {
-            result: { state: "refused", reason: changed.refused },
-            next: null,
-          };
-        }
-        return { result: { state: "set" }, next: changed.shelf };
-      },
+      async (shelved) => this.withSecret(shelved, input),
     );
+    this.toldOf(input.name, result);
+    return result;
+  }
+
+  public async add(input: SecretInput): Promise<SecretAddResult> {
+    const seen = { exists: false };
+    const result = await this.change(async (shelved) => {
+      const shelf = this.keeper.shelfOf(shelved);
+      seen.exists = this.shelves.find(shelf, input.name) !== null;
+      return seen.exists
+        ? { result: { state: "set" }, next: null }
+        : this.withSecret(shelved, input);
+    });
+    if (seen.exists) {
+      return { state: "exists" };
+    }
+    this.toldOf(input.name, result);
+    return result;
+  }
+
+  private withSecret(shelved: Shelved, input: SecretInput): Decided {
+    if (shelved.state !== "kept") {
+      return { result: notKept(shelved), next: null };
+    }
+    const changed = this.shelves.set(shelved.shelf, {
+      ...input,
+      at: this.clock.now(),
+    });
+    return changed.refused === null
+      ? { result: { state: "set" }, next: changed.shelf }
+      : { result: { state: "refused", reason: changed.refused }, next: null };
+  }
+
+  private toldOf(name: string, { state }: SecretSetResult): void {
+    if (state === "set") {
+      this.events.publish(new SecretKeptEvent(name));
+    }
   }
 
   public async forget(name: string): Promise<boolean> {
@@ -329,7 +360,13 @@ export class FlowSecretService implements OnApplicationBootstrap {
       shelved,
       request,
     );
-    return { ...this.handedOver(shelved, resolved), envFileUnreadable };
+    return {
+      ...this.handedOver(shelved, resolved),
+      limited: resolved
+        .filter(({ found }) => found === "limited")
+        .map(({ name }) => name),
+      envFileUnreadable,
+    };
   }
 
   private foundIn(resolved: readonly ResolvedSecret[]): FoundSecret[] {

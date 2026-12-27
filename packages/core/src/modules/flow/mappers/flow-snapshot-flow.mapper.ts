@@ -82,6 +82,11 @@ const frozenStepSchema: z.ZodType<FrozenStep> = z.union([
   snapshotWorkflowStepSchema,
 ]);
 
+const broughtScriptSchema = z.object({
+  path: z.string(),
+  fingerprint: z.string(),
+});
+
 export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   ...snapshotHeadSchema,
   steps: z.array(
@@ -90,7 +95,12 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   skills: z.array(z.string()).nullable(),
   argumentSecret: z.boolean(),
   brought: z
-    .array(z.object({ path: z.string(), fingerprint: z.string() }))
+    .array(
+      z.union([
+        broughtScriptSchema.extend({ content: z.string() }),
+        broughtScriptSchema,
+      ]),
+    )
     .default([]),
   skillVersions: skillVersionsSchema,
 });

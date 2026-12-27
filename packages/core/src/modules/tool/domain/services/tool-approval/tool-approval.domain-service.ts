@@ -12,6 +12,7 @@ const HELPER_START = "_";
 const PACKAGES = "packages";
 const ROOT = ".";
 const SHORTEST_RULE = 3;
+const TITLED = /^-{3,} [^\n]*\n/u;
 const RULES = /^-+/gmu;
 const CLIMBS = /(?<!\.)(?:\.\.\/+)+(?:\.\.(?![\w.]))?/gu;
 
@@ -87,6 +88,10 @@ export class ToolApprovalDomainService {
 
   public textOf(script: ShownScript, helpers: readonly ToolHelper[]): string {
     return this.textWith(helpers)(script);
+  }
+
+  public scriptIn(text: string): string {
+    return TITLED.test(text) ? text.slice(text.indexOf("\n") + 1) : text;
   }
 
   public textWith(

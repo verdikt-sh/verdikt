@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import type { LogLine } from "@repo/core/libs/process/output-log";
-import type { ToolCallEnding } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
+import type {
+  ToolCallEnd,
+  ToolCallEnding,
+} from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolRunner } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export interface ToolExit {
@@ -23,7 +26,13 @@ export interface ToolExitEnd {
   failure: string | null;
 }
 
+export const TOOL_CALLED_OFF =
+  "It did not run: its task was turned off, or its run stopped.";
+export const TOOL_CHANGED =
+  "The tool changed just before it ran: read it again, then run it.";
 export const TOOL_STOPPED = "It was stopped.";
+const STEP_ARCHIVED =
+  "The task was archived while this step ran. Press Retry to run it again.";
 
 const SHOWN_LINES = 5;
 const NODE = "node";
@@ -44,6 +53,13 @@ const DURATION_UNITS = [
 const TAKEN_OUT = "•••";
 const LONGEST_COMMON = 3;
 const SPECIAL = /[\\^$.*+?()[\]{}|]/gu;
+
+export function notRun(
+  ending: ToolCallEnd["ending"],
+  failure: string,
+): ToolCallEnd {
+  return { ending, failure, exitCode: null, outputs: null };
+}
 
 @Injectable()
 export class ToolEndingDomainService {
@@ -94,6 +110,17 @@ export class ToolEndingDomainService {
       ending: "code",
       failure: exit.code === 0 ? null : this.wordsOf(exit),
     };
+  }
+
+  public isCutShort({ ending, failure }: ToolCallEnd): boolean {
+    return (
+      ending === "stopped" ||
+      (ending === "refused" && failure === TOOL_CALLED_OFF)
+    );
+  }
+
+  public cutByArchive(end: ToolCallEnd): ToolCallEnd {
+    return { ...end, failure: STEP_ARCHIVED };
   }
 
   public notStarted({ command, code }: ToolStartError): string {

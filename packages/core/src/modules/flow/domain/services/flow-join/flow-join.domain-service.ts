@@ -13,7 +13,9 @@ import {
   OUTCOME_OUTPUT,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { ProblemPlace } from "@repo/core/modules/flow/domain/flow/problem-place.types";
+import { hasConfirm } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 import { WORKFLOW_OUTPUT } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
+import { textsOf } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 
 export function declaredOf(
   step: Step | null | undefined,
@@ -21,14 +23,13 @@ export function declaredOf(
   if (step?.kind === "workflow") {
     return [{ key: WORKFLOW_OUTPUT, secret: false }];
   }
-  return step?.kind === "skill" || step?.kind === "script"
-    ? step.outputs
-    : null;
+  return hasConfirm(step) ? step.outputs : null;
 }
 
 export function foreachOf(step: Step): string | null {
   return step.kind === "skill" ||
     step.kind === "script" ||
+    step.kind === "tool" ||
     step.kind === "flow" ||
     step.kind === "workflow"
     ? step.foreach
@@ -47,6 +48,9 @@ export function argsOf(step: Step): string | null {
   }
   if (step.kind === "choose") {
     return step.question;
+  }
+  if (step.kind === "tool") {
+    return textsOf(step.given).join("\n");
   }
   return step.kind === "ask" ? step.question : null;
 }

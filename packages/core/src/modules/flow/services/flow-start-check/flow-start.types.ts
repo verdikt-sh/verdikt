@@ -1,11 +1,13 @@
 import type {
   FlowChoices,
+  FlowLaunch,
   FlowLaunchFrom,
   FlowTaskRead,
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { StartQuestion } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type { SessionView } from "@repo/core/modules/session/session.service";
+import type { ShownTool } from "@repo/core/modules/tool/tool.service";
 
 export interface ExpandInput {
   repoId: string;
@@ -23,6 +25,12 @@ export interface SignInFlowInput extends ExpandInput {
 
 export interface TrustFlowInput extends ExpandInput {
   questions: readonly StartQuestion[];
+  tools?: readonly ShownTool[];
+}
+
+export interface StartedLaunch {
+  launch: FlowLaunch;
+  withoutTools: readonly string[];
 }
 
 export interface FlowStart {

@@ -39,6 +39,7 @@ afterAll(async () => {
 const UPGRADE: SnapshotStep = {
   kind: "skill",
   mcp: [],
+  tools: [],
   agent: null,
   notify: null,
   confirm: false,
@@ -77,6 +78,7 @@ function skill(id: string, session: StepSession): SnapshotSkillStep {
   return {
     kind: "skill",
     mcp: [],
+    tools: [],
     agent: null,
     notify: null,
     confirm: false,

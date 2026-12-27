@@ -1907,7 +1907,7 @@ describe("FlowService", () => {
     );
   });
 
-  it("watches again at start-up the budget of the variant that runs, from when it started", async () => {
+  it("gives a variant that runs its whole budget again when the app starts again, and then watches it", async () => {
     budgetEndsScripts();
     const scripts = await variantsTried("/budgeted add a button");
     const budgets = bed.module.get(FlowBudgetService);
@@ -1915,13 +1915,17 @@ describe("FlowService", () => {
     bed.clock.advance(31 * 60_000);
 
     await budgets.onApplicationBootstrap();
+    bed.clock.advance(29 * 60_000);
+    await new Promise(setImmediate);
 
+    const { runId, seq } = scripts[0] ?? { runId: "", seq: 0 };
+    expect((await storedRun(runId))?.stepAt(seq)?.budgetReachedAt).toBeNull();
+    bed.clock.advance(60_000);
     await vi.waitFor(() => {
       expect(scripts).toHaveLength(2);
     });
-    const run = await storedRun(scripts[0]?.runId ?? "");
-    expect(run?.stepAt(scripts[0]?.seq ?? 0)?.budgetReachedAt).toEqual(
-      new Date(FAKE_CLOCK_START.getTime() + 31 * 60_000),
+    expect((await storedRun(runId))?.stepAt(seq)?.budgetReachedAt).toEqual(
+      new Date(FAKE_CLOCK_START.getTime() + 61 * 60_000),
     );
   });
 

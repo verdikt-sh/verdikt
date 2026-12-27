@@ -76,6 +76,19 @@ export interface FlowRunScriptStepView {
   round: number;
 }
 
+export interface FlowRunToolStepView {
+  kind: "tool";
+  id: string;
+  tool: string;
+  with: Record<string, string> | null;
+  arguments: string[] | null;
+  confirm: boolean;
+  transition: "goes-on";
+  outputs: Record<string, string>;
+  status: StepStatus;
+  round: number;
+}
+
 export interface FlowRunAskStepView {
   kind: "ask";
   id: string;
@@ -118,6 +131,7 @@ export type FlowRunStepView =
   | FlowRunSkillStepView
   | FlowRunWorkflowStepView
   | FlowRunScriptStepView
+  | FlowRunToolStepView
   | FlowRunAskStepView
   | FlowRunChooseStepView
   | FlowRunMergeStepView

@@ -27,6 +27,7 @@ export class LaunchAskDomainService {
       case "flow":
         return step.argument === null;
       case "script":
+      case "tool":
       case "ask":
       case "choose":
       case "merge":

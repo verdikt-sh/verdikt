@@ -197,6 +197,7 @@ describe("FlowRunAggregate, a choose step that asks a person", () => {
     const draft: SnapshotStep = {
       kind: "skill",
       mcp: [],
+      tools: [],
       agent: "codex",
       notify: null,
       confirm: false,
@@ -402,6 +403,7 @@ describe("FlowRunAggregate, a choose step whose judge decides alone", () => {
     const review: SnapshotStep = {
       kind: "skill",
       mcp: [],
+      tools: [],
       agent: null,
       confirm: false,
       foreach: null,

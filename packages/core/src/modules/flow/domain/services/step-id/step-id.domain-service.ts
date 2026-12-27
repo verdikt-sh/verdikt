@@ -16,14 +16,39 @@ export interface StepIdClash {
 
 const FIRST_SUFFIX = 2;
 
-const ASK_STEP_ID = "ask";
+export const ASK_STEP_ID = "ask";
 
-const CHOOSE_STEP_ID = "choose";
+export const CHOOSE_STEP_ID = "choose";
 
-const MERGE_STEP_ID = "merge";
+export const MERGE_STEP_ID = "merge";
 
 export function workflowNameOf({ workflow }: { workflow: string }): string {
   return `workflow ${workflow}`;
+}
+
+export function stepLabelOf(step: Step): string {
+  if (step.kind === "skill") {
+    return step.skill;
+  }
+  if (step.kind === "ask") {
+    return ASK_STEP_ID;
+  }
+  if (step.kind === "choose") {
+    return CHOOSE_STEP_ID;
+  }
+  if (step.kind === "merge") {
+    return MERGE_STEP_ID;
+  }
+  if (step.kind === "flow") {
+    return `/${step.flow}`;
+  }
+  if (step.kind === "workflow") {
+    return step.workflow;
+  }
+  if (step.kind === "tool") {
+    return step.tool;
+  }
+  return step.kind === "script" ? `./${step.path}` : step.type;
 }
 
 @Injectable()
@@ -52,6 +77,9 @@ export class StepIdDomainService {
     }
     if (step.kind === "workflow") {
       return { id: step.id, skill: step.workflow };
+    }
+    if (step.kind === "tool") {
+      return { id: step.id, skill: posix.basename(step.tool) };
     }
     const name = posix.basename(step.path);
     const dot = name.lastIndexOf(".");

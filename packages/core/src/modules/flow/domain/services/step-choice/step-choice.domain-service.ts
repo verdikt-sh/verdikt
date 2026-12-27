@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { OUTCOME_OUTPUT } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 
-export type VariantKind = "skill" | "script" | "flow" | "workflow";
+export type VariantKind = "skill" | "script" | "tool" | "flow" | "workflow";
 
 export type RuledOut = "failed" | "skipped";
 

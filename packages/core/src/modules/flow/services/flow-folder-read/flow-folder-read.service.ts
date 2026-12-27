@@ -38,12 +38,17 @@ import {
   type Skill,
   SkillService,
 } from "@repo/core/modules/skill/skill.service";
+import {
+  type OfferedTool,
+  ToolService,
+} from "@repo/core/modules/tool/tool.service";
 
 export interface RepoSources {
   repoPath: string;
   label: string;
   skills: Skill[];
   servers: McpDeclarations;
+  tools: OfferedTool[];
 }
 
 export interface FlowsInRepo {
@@ -59,6 +64,7 @@ export interface FlowsRead {
   deleted: ReadonlySet<string>;
   skillFolders: readonly string[];
   byRepo: readonly FlowsInRepo[];
+  localTools: OfferedTool[];
 }
 
 interface NamesBefore {
@@ -81,6 +87,8 @@ export interface FlowFolder {
   folder: string;
   skills: Skill[];
   servers: McpDeclarations;
+  tools: OfferedTool[];
+  personalTools: OfferedTool[];
   base: RepoBase | null;
   uncommitted: boolean;
   repos: readonly RepoSources[];
@@ -90,6 +98,12 @@ interface FlowSkillsInput {
   repoPath: string | null;
   skills: Skill[];
   flow: Flow;
+}
+
+interface FlowToolsInput {
+  tools: OfferedTool[];
+  localTools: OfferedTool[];
+  flow: Pick<Flow, "draft">;
 }
 
 interface FlowServersInput {
@@ -120,6 +134,7 @@ export class FlowFolderReadService {
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
+    private readonly tools: ToolService,
     private readonly resolution: FlowResolutionDomainService,
     private readonly copies: LocalCopyDomainService,
     private readonly localFiles: FlowLocalFilesService,
@@ -137,9 +152,10 @@ export class FlowFolderReadService {
       });
     }
     const skills = input.skills.map((skill) => skill.name);
-    const [workingTree, atBase] = await Promise.all([
+    const [workingTree, atBase, localTools] = await Promise.all([
       this.disk.files(input.folder),
       this.baseFilesOf(input),
+      this.localToolsOf(input),
     ]);
     const inWorkingTree = await this.scriptsOnDisk(input, workingTree);
     if (atBase === null || input.repoPath === null) {
@@ -150,11 +166,13 @@ export class FlowFolderReadService {
           skills,
           scripts: inWorkingTree,
           servers: input.servers,
+          tools: input.tools,
         }),
         base: null,
         locals: NO_LOCALS,
         deleted: new Set(),
         skillFolders: [],
+        localTools,
         byRepo: input.repos.map(({ repoPath, label, ...offered }) => ({
           repoPath,
           label,
@@ -164,12 +182,14 @@ export class FlowFolderReadService {
             skills: offered.skills.map((skill) => skill.name),
             scripts: inWorkingTree,
             servers: offered.servers,
+            tools: offered.tools,
           }),
         })),
       };
     }
     const at = { root: input.repoPath, commit: atBase.base.commit };
     const files = [...atBase.files, ...workingTree];
+    const tools = this.changedTools(input.tools, localTools);
     const [local, localServers, inBase, changedScripts, skillsRun] =
       await Promise.all([
         this.skills.projectAt({ root: input.repoPath, commit: null }),
@@ -178,9 +198,10 @@ export class FlowFolderReadService {
         this.localFiles.changedScripts({
           place: flowDirOf(input),
           commit: at.commit,
-          paths: files.flatMap((file) =>
-            this.copies.scriptsRunBy(file.definition, input.level),
-          ),
+          paths: files.flatMap(({ definition }) => [
+            ...this.copies.scriptsRunBy(definition, input.level),
+            ...this.copies.toolFilesRunBy(definition, tools),
+          ]),
         }),
         this.changedSkills({ at, files, offered: skills }),
       ]);
@@ -191,12 +212,14 @@ export class FlowFolderReadService {
         skills,
         scripts: inBase,
         servers: input.servers,
+        tools: input.tools,
       },
       workingTree: {
         files: workingTree,
         skills: local.map((skill) => skill.name),
         scripts: inWorkingTree,
         servers: this.mcp.merged([input.servers, localServers]),
+        tools: localTools,
       },
       changedScripts,
       changedSkills: skillsRun.changes,
@@ -219,11 +242,12 @@ export class FlowFolderReadService {
       deleted,
       skillFolders: skillsRun.folders,
       byRepo: [],
+      localTools,
     };
   }
 
   private async committedAt(
-    { level, repoPath, skills, servers }: FlowFolder,
+    { level, repoPath, skills, servers, tools }: FlowFolder,
     { root, base }: { root: string; base: RepoBase },
   ): Promise<FlowsRead> {
     const at = { root, commit: base.commit };
@@ -239,12 +263,14 @@ export class FlowFolderReadService {
         skills: skills.map(({ name }) => name),
         scripts: await this.scriptsAtBase({ at, files, level }),
         servers,
+        tools,
       }),
       base,
       locals: NO_LOCALS,
       deleted: new Set(),
       skillFolders: [],
       byRepo: [],
+      localTools: tools,
     };
   }
 
@@ -322,6 +348,34 @@ export class FlowFolderReadService {
       ...skills,
       ...(await this.skills.projectAt({ root: repoPath, commit: null })),
     ]);
+  }
+
+  public toolsOf({ tools, localTools, flow }: FlowToolsInput): OfferedTool[] {
+    return flow.draft ? localTools : tools;
+  }
+
+  private changedTools(
+    atBase: readonly OfferedTool[],
+    inFolder: readonly OfferedTool[],
+  ): OfferedTool[] {
+    const before = atBase.filter(({ level }) => level === "project");
+    const after = inFolder.filter(({ level }) => level === "project");
+    const changed = this.tools.changedBetween(before, after);
+    return [...before, ...after].filter(({ name }) => changed.has(name));
+  }
+
+  private async localToolsOf({
+    base,
+    repoPath,
+    tools,
+    personalTools,
+  }: FlowFolder): Promise<OfferedTool[]> {
+    return base === null || repoPath === null
+      ? tools
+      : this.tools.merged([
+          personalTools,
+          await this.tools.projectAt({ root: repoPath, commit: null }),
+        ]);
   }
 
   public async serversOf({

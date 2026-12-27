@@ -5,6 +5,7 @@ import {
   type SnapshotAskStep,
   type SnapshotStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { hasConfirm } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 
 export interface StepAnswer {
   answer: string;
@@ -22,11 +23,7 @@ export class StepSuspensionDomainService {
   }
 
   public asksApproval(step: SnapshotStep | null): boolean {
-    return (
-      step !== null &&
-      (step.kind === "skill" || step.kind === "script") &&
-      step.confirm
-    );
+    return hasConfirm(step) && step.kind !== "tool" && step.confirm;
   }
 
   public buttonsOf(step: SnapshotAskStep): string[] {

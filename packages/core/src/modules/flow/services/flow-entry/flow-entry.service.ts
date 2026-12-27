@@ -10,8 +10,8 @@ import type {
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { CheckedOutLocalFlow } from "@repo/core/modules/flow/domain/flow/local-flow.types";
-import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
+import { stepLabelOf } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import type {
   FlowProblemDetailResponseDto,
   LocalChangesResponseDto,

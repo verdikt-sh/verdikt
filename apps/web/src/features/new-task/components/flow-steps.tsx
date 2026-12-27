@@ -6,6 +6,7 @@ import { useClaudeModels } from "~/api/claude-code.queries";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/cn";
 import { flowGraph } from "~/lib/flow-graph";
@@ -26,6 +27,7 @@ const DOES = {
   workflow: "Prompt",
   script: "Runs",
   flow: "Runs",
+  tool: "Runs",
   ask: "Asks",
   choose: "Asks",
   merge: "Merges",
@@ -57,10 +59,18 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function doesOf({ kind, skill, args, description }: FlowStep): string | null {
-  if (kind === "script" || kind === "flow") {
+  if (kind === "script" || kind === "flow" || kind === "tool") {
     return skill;
   }
   return args ?? (kind === "skill" ? null : description);
+}
+
+function givenOf({ with: values, arguments: list }: FlowStep): string | null {
+  const lines = [
+    ...Object.entries(values ?? {}).map(([name, value]) => `${name}: ${value}`),
+    ...(list ?? []),
+  ];
+  return lines.length === 0 ? null : withShownReferences(lines.join("\n"));
 }
 
 function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
@@ -68,6 +78,7 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
   const session = runsInSession(step);
   const does = doesOf(step);
   const routes = routesOf(step);
+  const given = givenOf(step);
   return (
     <dl id={id} className="flex flex-col gap-1">
       {does !== null && (
@@ -76,11 +87,21 @@ function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
             lines={6}
             className={cn(
               "whitespace-pre-wrap",
-              step.kind === "script" && "font-mono",
+              (step.kind === "script" || step.kind === "tool") && "font-mono",
             )}
           >
             {withShownReferences(does)}
           </LongText>
+        </Detail>
+      )}
+      {given !== null && (
+        <Detail label="With">
+          <span className="font-mono">{given}</span>
+        </Detail>
+      )}
+      {step.tools.length > 0 && (
+        <Detail label="Tools">
+          <span className="font-mono">{step.tools.join(", ")}</span>
         </Detail>
       )}
       {session && (
@@ -132,6 +153,7 @@ function StepRow({
         <span className="min-w-0 flex-1 truncate text-note-muted">
           {summary}
         </span>
+        {step.confirm && <Badge variant="caution">Asks first</Badge>}
         <span className="shrink-0 text-detail-muted">
           {STEP_KINDS[step.kind]}
         </span>

@@ -20,6 +20,8 @@ import type {
   TaskService,
   TaskSummary,
 } from "@repo/core/modules/task/task.service";
+import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
+import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -289,6 +291,28 @@ describe("TaskActivityRecorderService", () => {
     await pass(ACTIVITY_THROTTLE_MS);
 
     expect(bed.reads()).toBe(2);
+  });
+
+  it("reads the task of a step again when a tool asks the user, and once it is answered", async () => {
+    const { recorder, readIds } = recording();
+    const props = {
+      questionId: "question",
+      caller: {
+        kind: "flow",
+        taskId: TASK_ID,
+        runId: "run",
+        stepSeq: 1,
+        attempt: 0,
+        flow: "ship",
+      },
+    } as const;
+
+    recorder.handle(new ToolQuestionOpenedEvent({ ...props, request: "Run?" }));
+    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+    recorder.handle(new ToolQuestionClosedEvent(props));
+    await vi.advanceTimersByTimeAsync(ACTIVITY_THROTTLE_MS);
+
+    expect(readIds()).toEqual([[TASK_ID], [TASK_ID]]);
   });
 
   it("saves and announces the shared activity only when it changed", async () => {

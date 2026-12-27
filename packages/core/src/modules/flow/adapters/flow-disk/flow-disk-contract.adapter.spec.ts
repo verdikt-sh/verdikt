@@ -216,6 +216,7 @@ describe.each([
               notify: null,
               confirm: false,
               mcp: [],
+              tools: [],
               agent: null,
               foreach: null,
               keep: null,
@@ -238,6 +239,7 @@ describe.each([
               notify: null,
               confirm: false,
               mcp: [],
+              tools: [],
               agent: null,
               foreach: null,
               keep: null,
@@ -1172,7 +1174,7 @@ describe.each([
       "answer: lets the judge choose alone, so a choose: step with it has no ask:",
     );
     expect(reasonOf("silent")).toContain(
-      "notify: relays a question: a skill: or run: step takes it with confirm: true",
+      "notify: relays a question: a skill:, run: or tool: step takes it with confirm: true",
     );
     expect(reasonOf("filled")).toContain(
       "notify: relays no fields, so an ask: with a required field takes no notify:",
@@ -2170,7 +2172,7 @@ describe.each([
     expect(reasons).toEqual({
       empty: expect.stringContaining("an ask: question is not empty"),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+        "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:",
       ),
       choice: expect.stringContaining("a choice field lists its options:"),
       outcome: expect.stringContaining(
@@ -2346,10 +2348,10 @@ describe.each([
         "a flow: step takes only id:, foreach:, max_parallel:, next:, max:, on_fail: and answer:",
       ),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+        "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:",
       ),
       run: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+        "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:",
       ),
       parallel: expect.stringContaining(
         "max_parallel: is 1: the items of a foreach: step run one after the other",
@@ -2452,10 +2454,10 @@ describe.each([
         "a workflow: step goes on by itself and has no then:",
       ),
       beside: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+        "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:",
       ),
       flow: expect.stringContaining(
-        "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:",
+        "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:",
       ),
       budget: expect.stringContaining("Unknown key `budget`."),
     });

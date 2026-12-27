@@ -38,6 +38,7 @@ interface SessionCheck {
 const KIND_NAMES: Readonly<Record<Step["kind"], string>> = {
   skill: "a skill:",
   script: "a run:",
+  tool: "a tool:",
   ask: "an ask:",
   choose: "a choose:",
   merge: "a merge:",

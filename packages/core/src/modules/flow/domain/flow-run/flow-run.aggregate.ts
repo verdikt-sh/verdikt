@@ -1549,6 +1549,10 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return gone.kind === "next" ? gone.step : null;
   }
 
+  public playsAttempt(seq: number, attempt: number | null): boolean {
+    return attempt === null || this.stepAt(seq)?.attempt === attempt;
+  }
+
   public scriptEnded({
     seq,
     status,
@@ -1561,7 +1565,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     const kind = this.path().snapshotStep(seq)?.kind;
     if (
       current === null ||
-      (kind !== "script" && kind !== "workflow") ||
+      (kind !== "script" && kind !== "tool" && kind !== "workflow") ||
       !(
         current.isIn("running") ||
         (kind === "workflow" && current.isIn("waiting"))
@@ -1611,7 +1615,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       return { kind: "ignored" };
     }
     current.reachesBudget(at);
-    if (this.path().snapshotStep(seq)?.kind === "script") {
+    const kind = this.path().snapshotStep(seq)?.kind;
+    if (kind === "script" || kind === "tool") {
       this.touch(at);
       return { kind: "held" };
     }

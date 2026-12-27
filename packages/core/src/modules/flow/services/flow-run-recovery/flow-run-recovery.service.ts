@@ -217,8 +217,9 @@ export class FlowRunRecoveryService {
 
   private isGone(run: FlowRunAggregate, seq: number): boolean {
     const sessionId = run.stepAt(seq)?.sessionId ?? null;
+    const kind = run.path().snapshotStep(seq)?.kind;
     return sessionId === null
-      ? run.isLaneAt(seq) || run.path().snapshotStep(seq)?.kind === "script"
+      ? run.isLaneAt(seq) || kind === "script" || kind === "tool"
       : !this.sessions.isLive(sessionId);
   }
 }

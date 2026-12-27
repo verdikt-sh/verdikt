@@ -67,7 +67,7 @@ describe("the scripts a flow brings into its task's worktree", () => {
       new PrepareFlowQuery(start),
     );
     await bed.commands.execute(
-      new TrustFlowScriptsCommand({ start, questions }),
+      new TrustFlowScriptsCommand({ tools: [], start, questions }),
     );
     return createFlowTask(bed, {
       startRef: null,

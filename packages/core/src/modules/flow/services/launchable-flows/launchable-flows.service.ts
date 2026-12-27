@@ -1,13 +1,6 @@
-import { join } from "node:path";
-
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import {
-  FLOW_DISK_PORT,
-  type FlowDiskPort,
-} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk.port";
 import type { FlowOrigin } from "@repo/core/modules/flow/domain/flow/flow-origin.types";
-import { FLOWS_FOLDER } from "@repo/core/modules/flow/domain/flow/flow.catalog";
 import type {
   Flow,
   FlowLaunchFrom,
@@ -33,18 +26,20 @@ import {
 } from "@repo/core/modules/flow/services/flow-place/flow-place.service";
 import { FlowReadinessService } from "@repo/core/modules/flow/services/flow-readiness/flow-readiness.service";
 import {
-  type McpServer,
-  McpServerService,
-} from "@repo/core/modules/mcp-server/mcp-server.service";
+  type TaskChanges,
+  TaskFlowChangesService,
+  type TaskPlace,
+} from "@repo/core/modules/flow/services/task-flow-changes/task-flow-changes.service";
+import { McpServerService } from "@repo/core/modules/mcp-server/mcp-server.service";
 import {
   RepoService,
-  type RepoView,
   type StartRefAsk,
 } from "@repo/core/modules/repo/repo.service";
 import {
   SkillService,
   type SkillShelf,
 } from "@repo/core/modules/skill/skill.service";
+import type { OfferedTool } from "@repo/core/modules/tool/tool.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
 export interface LaunchableInput extends StartRefAsk {
@@ -64,27 +59,14 @@ interface ReadPlace extends FlowsRead {
   place: Place;
 }
 
-interface TaskPlace {
-  repo: RepoView;
-  startRef: string | null;
-  worktree: string;
-}
-
 interface LaunchedAt {
   source: FlowRepoSource;
   reading: RepoReading;
   start: string;
 }
 
-interface TaskChanges {
-  flows: ReadonlySet<string>;
-  deleted: ReadonlySet<string>;
-  skills: ReadonlySet<string>;
-  servers: McpServer[];
-  goneServers: ReadonlySet<string>;
-}
-
 interface OverlaidInput {
+  tools: OfferedTool[];
   origin: FlowOrigin;
   task: TaskPlace;
   before: LaunchedAt;
@@ -94,7 +76,6 @@ interface OverlaidInput {
 @Injectable()
 export class LaunchableFlowsService {
   public constructor(
-    @Inject(FLOW_DISK_PORT) private readonly disk: FlowDiskPort,
     private readonly reader: FlowFolderReadService,
     private readonly repos: RepoService,
     private readonly worktrees: WorktreeService,
@@ -106,6 +87,7 @@ export class LaunchableFlowsService {
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
     private readonly skillSteps: SkillStepDomainService,
+    private readonly taskChanges: TaskFlowChangesService,
   ) {}
 
   public async of({
@@ -162,11 +144,11 @@ export class LaunchableFlowsService {
       return this.withSources(listed, () => this.sourceIn(task, null));
     }
     const [changes, there] = await Promise.all([
-      this.changesIn(task, { start: before.start, here }),
+      this.taskChanges.changesIn(task, { start: before.start, here }),
       this.places.reading(task.repo, before.reading),
     ]);
     const [asRun, inWorktree] = await Promise.all([
-      this.readEach(there),
+      this.readEach(this.withToolsOf(here, there)),
       this.readEach(this.completed(here, there)),
     ]);
     const asLaunched =
@@ -192,6 +174,9 @@ export class LaunchableFlowsService {
         task,
         before,
         changes,
+        tools:
+          here.find(({ level }) => level === flow.ref.level)?.tools ??
+          found.tools,
       });
       return [{ flow: this.withServers(flow, origin), origin }];
     });
@@ -258,51 +243,14 @@ export class LaunchableFlowsService {
       : null;
   }
 
-  private async changesIn(
-    { repo: { root }, worktree }: TaskPlace,
-    { start, here }: { start: string; here: readonly Place[] },
-  ): Promise<TaskChanges> {
-    const place = here.find(({ level }) => level === "project");
-    const at = { root, commit: start };
-    const [before, after, skillsBefore, serversBefore, serversAfter] =
-      await Promise.all([
-        this.reader.filesAt(at),
-        this.disk.files(join(worktree, FLOWS_FOLDER)),
-        this.skills.projectAt(at),
-        this.mcp.projectAt(at),
-        this.mcp.projectAt({ root: worktree, commit: null, declaredIn: root }),
-      ]);
-    if (before === null) {
-      throw new Error("the flows a task started from could not be read");
-    }
-    const skills = await this.skills.changedIn({
-      names: [...(place?.skills ?? []), ...skillsBefore].map(
-        ({ name }) => name,
-      ),
-      root: worktree,
-      commit: start,
-    });
-    const declared = new Set(serversAfter.servers.map(({ name }) => name));
-    const inWorktree = new Set(after.map(({ name }) => name));
-    return {
-      flows: this.copies.changedNamesOf({
-        base: before,
-        workingTree: after,
-        changedScripts: new Map(),
-        changedSkills: new Map(),
-        level: "project",
-      }),
-      deleted: new Set(
-        before.map(({ name }) => name).filter((name) => !inWorktree.has(name)),
-      ),
-      skills: new Set(skills.changes.keys()),
-      servers: this.mcp.changedBetween(serversBefore, serversAfter),
-      goneServers: new Set(
-        serversBefore.servers
-          .map(({ name }) => name)
-          .filter((name) => !declared.has(name)),
-      ),
-    };
+  private withToolsOf(
+    here: readonly Place[],
+    places: readonly Place[],
+  ): Place[] {
+    return places.map((place, at) => ({
+      ...place,
+      tools: here[at]?.tools ?? place.tools,
+    }));
   }
 
   private completed(
@@ -323,14 +271,15 @@ export class LaunchableFlowsService {
 
   private overlaid(
     flow: Flow,
-    { origin, task, before, changes }: OverlaidInput,
+    { origin, task, before, changes, tools }: OverlaidInput,
   ): FlowOrigin {
     const readsTask =
       before.source.kind === "base" ||
       this.isIn(changes.flows, flow) ||
-      this.runsAnyOf(flow, changes);
+      this.taskChanges.runsAnyOf(flow, changes);
     return {
       ...origin,
+      tools,
       source:
         origin.source === null || !readsTask
           ? origin.source
@@ -354,24 +303,6 @@ export class LaunchableFlowsService {
   private isIn(names: ReadonlySet<string>, flow: Flow): boolean {
     return (
       flow.ref.level === "project" && names.has(this.copies.fileNameOf(flow))
-    );
-  }
-
-  private runsAnyOf(
-    { definition }: Flow,
-    { skills, servers, goneServers }: TaskChanges,
-  ): boolean {
-    const declared = new Set([
-      ...goneServers,
-      ...servers.map(({ name }) => name),
-    ]);
-    return (
-      this.copies.skillsRunBy(definition).some((skill) => skills.has(skill)) ||
-      (skills.size > 0 && this.copies.mayRunAnySkill(definition)) ||
-      (definition?.steps ?? []).some(
-        (step) =>
-          step.kind === "skill" && step.mcp.some((name) => declared.has(name)),
-      )
     );
   }
 
@@ -442,7 +373,7 @@ export class LaunchableFlowsService {
       ),
       origins: new Map(
         await Promise.all(
-          read.flatMap(({ place, flows, base }) =>
+          read.flatMap(({ place, flows, base, localTools }) =>
             flows.map(async (flow): Promise<[string, FlowOrigin]> => {
               const source = flowSourceOf({ place, flow, base });
               const skills = await this.reader.skillsOf({ ...place, flow });
@@ -453,6 +384,7 @@ export class LaunchableFlowsService {
                   dir: flowDirOf(place),
                   commit: source?.kind === "base" ? source.commit : null,
                   servers: await this.reader.serversOf({ ...place, flow }),
+                  tools: this.reader.toolsOf({ ...place, localTools, flow }),
                   skills: skills.map(({ name }) => name),
                   shelves: this.places.shelvesOf(place, {
                     draft: flow.draft,

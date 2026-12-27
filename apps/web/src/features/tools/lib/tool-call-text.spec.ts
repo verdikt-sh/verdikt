@@ -2,10 +2,21 @@ import { expect, it } from "vitest";
 
 import { toolCall } from "~/__tests__/tools";
 import {
+  callerName,
   callSeconds,
   callStateOf,
   resultJson,
 } from "~/features/tools/lib/tool-call-text";
+
+const AGENT = { kind: "agent", taskId: "one", sessionId: "two" } as const;
+
+const FLOW = {
+  kind: "flow",
+  taskId: "one",
+  runId: "run",
+  stepSeq: 1,
+  attempt: 0,
+} as const;
 
 it("tells a run someone stopped from one that failed", () => {
   const call = toolCall({ name: "count", status: "failed" });
@@ -40,4 +51,12 @@ it("copies a result as the JSON the script printed", () => {
     url: "https://northwind.example",
     next: null,
   });
+});
+
+it("names who asked for a call, and says only what it was when an old call kept no name", () => {
+  expect(callerName({ kind: "person" })).toBe("You");
+  expect(callerName({ ...AGENT, agent: "Claude" })).toBe("Claude");
+  expect(callerName({ ...FLOW, flow: "client-report" })).toBe("/client-report");
+  expect(callerName({ ...AGENT, agent: "" })).toBe("An agent");
+  expect(callerName({ ...FLOW, flow: "" })).toBe("A flow");
 });

@@ -108,4 +108,6 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the steps cut right after a kept variant stay interrupted",
   "a flow run a kept variant leads on could not go on",
   "the launch of a task that goes on could not be asked for",
+  "the tool of a step could not run",
+  "the question of a tool step could not be shown",
 ]);

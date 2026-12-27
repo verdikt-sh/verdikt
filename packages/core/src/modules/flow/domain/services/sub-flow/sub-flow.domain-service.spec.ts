@@ -17,6 +17,7 @@ import { SkillStepDomainService } from "@repo/core/modules/flow/domain/services/
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
 import { SubFlowDomainService } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
+import { ToolStepDomainService } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { describe, expect, it } from "vitest";
@@ -44,6 +45,10 @@ const resolution = new FlowResolutionDomainService(
   new ForkNestingDomainService(),
   new WorkflowStepDomainService(
     new StepAgentDomainService(),
+    new FrozenStepDomainService(),
+  ),
+  new ToolStepDomainService(
+    new FlowReferenceDomainService(),
     new FrozenStepDomainService(),
   ),
 );

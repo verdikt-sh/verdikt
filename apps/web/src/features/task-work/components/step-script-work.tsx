@@ -13,9 +13,12 @@ import { StepLogBar } from "~/features/task-work/components/step-log-bar";
 import { StepHeader } from "~/features/task-work/components/step-notice";
 import { StepScriptDiff } from "~/features/task-work/components/step-script-diff";
 import { WorkLine } from "~/features/task-work/components/work-switch";
-import { stepScriptEnding } from "~/features/task-work/lib/script-end";
+import {
+  stepScriptEnding,
+  stepScriptWord,
+} from "~/features/task-work/lib/script-end";
+import { stepTitleOf } from "~/features/task-work/lib/step-title";
 import { useRetryWorktree } from "~/hooks/use-retry-worktree";
-import { formatCount } from "~/lib/format";
 import { failureAt, laneAt } from "~/lib/lanes";
 import { MESSAGES } from "~/lib/messages";
 import { flowRunSuffix } from "~/lib/run-title";
@@ -32,15 +35,6 @@ function headOf(step: StepScriptRun, portShown: boolean): string | null {
       ? ""
       : ` · VERDIKT_PORT=${String(step.port)}`;
   return `${step.worktree}${port}`;
-}
-
-function titleOf(
-  { id }: ScriptStep,
-  { round, ofRun }: { round: number; ofRun: string | null },
-): string {
-  return [id, round > 0 ? `round ${formatCount(round + 1)}` : null, ofRun]
-    .filter((part) => part !== null)
-    .join(" · ");
 }
 
 function glyphOf(step: StepScriptRun | null): "working" | "failed" | "idle" {
@@ -77,7 +71,9 @@ export function StepScriptWork({
   return (
     <>
       <StepHeader taskId={taskId} taskTitle={taskTitle}>
-        <HeaderTitle>{titleOf(step, { round: run.round, ofRun })}</HeaderTitle>
+        <HeaderTitle>
+          {stepTitleOf(step.id, { round: run.round, ofRun })}
+        </HeaderTitle>
         <StatusGlyph
           status={
             run.stop?.kind === "limit" && attempt === null
@@ -182,7 +178,11 @@ function StepScriptArea({ script }: { script: StepScriptRun }) {
           }}
         />
       )}
-      <StepLogBar step={script} />
+      <StepLogBar
+        ended={script.status === "running" ? null : stepScriptWord(script)}
+        startedAt={script.startedAt}
+        endedAt={script.endedAt}
+      />
     </>
   );
 }

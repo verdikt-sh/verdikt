@@ -242,7 +242,12 @@ describe("FlowRunStopService, through FlowRunControlService", () => {
     bed.clock.advance(1000);
     return () =>
       bed.commands.execute(
-        new RunFlowAgainCommand({ runId, from: "base", ab: null }),
+        new RunFlowAgainCommand({
+          withoutTools: [],
+          runId,
+          from: "base",
+          ab: null,
+        }),
       );
   }
 

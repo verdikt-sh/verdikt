@@ -20,6 +20,7 @@ import { ScriptRunnerService } from "@repo/core/modules/script/services/script-r
 import { ScriptTrustService } from "@repo/core/modules/script/services/script-trust/script-trust.service";
 import { ScriptWatchService } from "@repo/core/modules/script/services/script-watch/script-watch.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
@@ -859,8 +860,16 @@ describe("ScriptService", () => {
     }
     const trust = bed.module.get(ScriptTrustService);
 
+    const forgotten = vi.spyOn(bed.module.get(ToolService), "forgetAnswersIn");
+
     const { repos } = await trust.trusted();
     await trust.revoke(repos[0]?.repoId ?? "");
+    await trust.revoke(null);
+
+    expect(forgotten.mock.calls).toEqual([
+      [SCRIPT_TEST_ROOT],
+      [bed.module.get(McpServerService).personalRoot()],
+    ]);
 
     expect(repos).toEqual([
       {

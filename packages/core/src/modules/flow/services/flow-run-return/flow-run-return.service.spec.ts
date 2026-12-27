@@ -134,7 +134,12 @@ describe("the code a flow run comes back to, on this device's git and disk", () 
   async function secondRun(first: FlowRunAggregate): Promise<FlowRunAggregate> {
     await open.put({ [SHIP]: PLAN_AND_CODE.replace("code.sh", "check.sh") });
     await open.bed.commands.execute(
-      new RunFlowAgainCommand({ runId: first.id, from: "worktree", ab: null }),
+      new RunFlowAgainCommand({
+        withoutTools: [],
+        runId: first.id,
+        from: "worktree",
+        ab: null,
+      }),
     );
     await open.step(3, { files: { "second.ts": "second\n" } });
     return open.over("r2");

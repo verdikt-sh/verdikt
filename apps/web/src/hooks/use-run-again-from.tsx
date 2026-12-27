@@ -1,4 +1,5 @@
 import type { RunAgainInput, StartCheck, StepTarget } from "@repo/sdk";
+import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import { type ReactNode, useRef, useState } from "react";
 
 import {
@@ -12,7 +13,12 @@ import { FlowScriptsTrustDialog } from "~/components/flow-scripts-trust-dialog";
 import { useGoOnFromHere } from "~/hooks/use-go-on-to";
 import { notify, notifyFailure } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
-import { startsWithQuestion, unsignedServersOf } from "~/lib/start-check";
+import {
+  startsWithQuestion,
+  toolsAskedOf,
+  unsignedServersOf,
+  withoutTheTools,
+} from "~/lib/start-check";
 
 export type RunAgain = {
   starting: boolean;
@@ -24,11 +30,12 @@ type Again = {
   input: RunAgainInput;
   onStarted: () => void;
   goOnTo: (target: StepTarget | null) => void;
+  leftOut: string[];
 };
 
-type StillAsked = () => boolean;
+type Check = { stillAsked: () => boolean; changedMeanwhile: boolean };
 
-type Asked = { again: Again; check: StartCheck };
+type Asked = { again: Again; check: StartCheck; changedMeanwhile: boolean };
 
 function notStarted(error: unknown): void {
   notifyFailure(error, "FLOW.RUN_NOT_STARTED_AGAIN");
@@ -65,22 +72,40 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       });
   };
 
-  const go = async ({ input, onStarted, goOnTo }: Again): Promise<void> => {
-    const { target } = await runAgain.mutateAsync(input);
-    onStarted();
-    goOnTo(target);
+  const read = async ({ input, leftOut }: Again): Promise<StartCheck> =>
+    withoutTheTools(await prepare.mutateAsync(input), leftOut);
+
+  const go = async (again: Again): Promise<void> => {
+    const { input, onStarted, goOnTo, leftOut } = again;
+    try {
+      const { target } = await runAgain.mutateAsync({
+        ...input,
+        withoutTools: leftOut,
+      });
+      onStarted();
+      goOnTo(target);
+    } catch (error) {
+      const check =
+        exceptionCodeOf(error) === "FLOW_START.NOT_TRUSTED"
+          ? await read(again).catch(() => null)
+          : null;
+      if (check === null || !startsWithQuestion(check)) {
+        throw error;
+      }
+      setAsked({ again, check, changedMeanwhile: true });
+    }
   };
 
   const checked = async (
     again: Again,
-    stillAsked: StillAsked,
+    { stillAsked, changedMeanwhile }: Check,
   ): Promise<void> => {
-    const check = await prepare.mutateAsync(again.input);
+    const check = await read(again);
     if (!stillAsked()) {
       return;
     }
     if (startsWithQuestion(check)) {
-      setAsked({ again, check });
+      setAsked({ again, check, changedMeanwhile });
       return;
     }
     setAsked(null);
@@ -88,11 +113,23 @@ export function useRunAgainFrom(taskId: string): RunAgain {
   };
 
   const trusted = async ({ check, again }: Asked): Promise<void> => {
-    if (check.questions.length > 0) {
-      await trust.mutateAsync({ ...again.input, questions: check.questions });
-    }
-    await (unsignedServersOf(check).length > 0
-      ? checked(again, () => true)
+    const { questions } = check;
+    const tools = toolsAskedOf(check);
+    const sent = questions.length + tools.length;
+    const { trusted: approved } =
+      sent === 0
+        ? { trusted: 0 }
+        : await trust.mutateAsync({
+            ...again.input,
+            questions,
+            tools: tools.map(({ name, fingerprint }) => ({
+              name,
+              fingerprint,
+            })),
+          });
+    const changedMeanwhile = approved < sent;
+    await (changedMeanwhile || unsignedServersOf(check).length > 0
+      ? checked(again, { stillAsked: () => true, changedMeanwhile })
       : go(again));
   };
 
@@ -120,10 +157,10 @@ export function useRunAgainFrom(taskId: string): RunAgain {
         (stillAsked) => {
           if (stillAsked) {
             alone(() =>
-              checked(
-                question.again,
-                () => shown.current?.again === question.again,
-              ),
+              checked(question.again, {
+                stillAsked: () => shown.current?.again === question.again,
+                changedMeanwhile: false,
+              }),
             );
           }
         },
@@ -136,6 +173,13 @@ export function useRunAgainFrom(taskId: string): RunAgain {
       });
   };
 
+  const answered = (question: Asked): void => {
+    alone(async () => {
+      setAsked(null);
+      await trusted(question);
+    });
+  };
+
   const closed = (): void => {
     setAsked(null);
   };
@@ -144,16 +188,30 @@ export function useRunAgainFrom(taskId: string): RunAgain {
     starting: working || asked !== null,
     start: (input, onStarted) => {
       const goOnTo = goOnFromHere(taskId);
-      alone(() => checked({ input, onStarted, goOnTo }, () => true));
+      alone(() =>
+        checked(
+          { input, onStarted, goOnTo, leftOut: [] },
+          { stillAsked: () => true, changedMeanwhile: false },
+        ),
+      );
     },
     dialog:
       asked === null ? null : (
         <FlowScriptsTrustDialog
           check={asked.check}
+          changedMeanwhile={asked.changedMeanwhile}
           onTrust={() => {
-            alone(async () => {
-              setAsked(null);
-              await trusted(asked);
+            answered(asked);
+          }}
+          onStartWithoutTools={() => {
+            const leftOut = [
+              ...asked.again.leftOut,
+              ...toolsAskedOf(asked.check).map(({ name }) => name),
+            ];
+            answered({
+              ...asked,
+              again: { ...asked.again, leftOut },
+              check: withoutTheTools(asked.check, leftOut),
             });
           }}
           onCancel={closed}

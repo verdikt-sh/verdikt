@@ -6,7 +6,7 @@ export type SessionArrival = {
   at: { taskId: string; sessionId: string };
   flowWaitsOn: "this-page" | "task-page";
   asks: PrepareFlowInput | null;
-  send: () => Promise<{ flowStep: StepTarget | null }>;
+  send: (withoutTools: string[]) => Promise<{ flowStep: StepTarget | null }>;
   refused: {
     code: MessageCode;
     restore: () => void;

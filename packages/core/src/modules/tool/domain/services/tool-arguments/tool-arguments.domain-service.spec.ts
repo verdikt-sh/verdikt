@@ -172,4 +172,34 @@ describe("ToolArgumentsDomainService", () => {
       "--name is not an option of this tool: it takes a list of arguments.",
     ]);
   });
+
+  it("says every value a tool runs with, in the order of its inputs, and which are defaults", () => {
+    expect(
+      service.effectiveOf(
+        [
+          input("env", { default: "production" }),
+          input("note"),
+          input("limit", { type: "number", default: "5" }),
+          input("tags", { many: true }),
+          input("region", { default: "eu" }),
+        ],
+        {
+          values: { tags: ["a", "", "b"], limit: ["9"], region: [""] },
+          arguments: [],
+        },
+      ),
+    ).toEqual({
+      given: {
+        values: { env: ["production"], limit: ["9"], tags: ["a", "b"] },
+        arguments: [],
+      },
+      defaults: ["env"],
+    });
+  });
+
+  it("leaves the arguments of a tool without inputs as they are", () => {
+    const given = { values: {}, arguments: ["cats", "--all"] };
+
+    expect(service.effectiveOf([], given)).toEqual({ given, defaults: [] });
+  });
 });

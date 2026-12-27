@@ -4,16 +4,25 @@ import type {
   ItemValue,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { hasConfirm } from "@repo/core/modules/flow/domain/flow/tool-step.types";
 import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
-import { stepLabelOf } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
-import { StepIdDomainService } from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  StepIdDomainService,
+  stepLabelOf,
+} from "@repo/core/modules/flow/domain/services/step-id/step-id.domain-service";
+import {
+  ToolStepDomainService,
+  type WrittenValues,
+} from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { VariantStepDomainService } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
 import { StepOrderVO } from "@repo/core/modules/flow/domain/step-order/step-order.vo";
 import type { FlowStepResponseDto } from "@repo/core/modules/flow/queries/get-flow/get-flow.response.dto";
 import type { FlowInputResponseDto } from "@repo/core/modules/flow/queries/list-flows/list-flows.response.dto";
+
+const NOTHING_GIVEN: WrittenValues = { with: null, arguments: null };
 
 function stepOf({
   step,
@@ -22,6 +31,7 @@ function stepOf({
   problem,
   descriptions,
   takesLaunchText,
+  written,
 }: {
   step: Step;
   index: number;
@@ -29,6 +39,7 @@ function stepOf({
   problem: string | null;
   descriptions: ReadonlyMap<string, string | null>;
   takesLaunchText: boolean;
+  written: WrittenValues;
 }): FlowStepResponseDto {
   const placed = {
     id: order.idAt(index),
@@ -37,6 +48,9 @@ function stepOf({
     problem,
     place: step.place,
     takesLaunchText,
+    ...written,
+    tools: step.kind === "skill" ? step.tools : [],
+    confirm: hasConfirm(step) && step.confirm,
   };
   return step.kind === "skill"
     ? {
@@ -55,6 +69,7 @@ function stepOf({
         description: step.kind === "ask" ? step.question : null,
         transition:
           step.kind === "script" ||
+          step.kind === "tool" ||
           step.kind === "flow" ||
           step.kind === "workflow"
             ? "goes-on"
@@ -77,6 +92,7 @@ export class FlowDetailService {
     private readonly references: FlowReferenceDomainService,
     private readonly overrides: ItemOverrideDomainService,
     private readonly asks: LaunchAskDomainService,
+    private readonly toolSteps: ToolStepDomainService,
   ) {}
 
   public stepsOf({
@@ -100,13 +116,16 @@ export class FlowDetailService {
         descriptions,
         problem: problemOf(step, index),
         takesLaunchText: this.asks.takesText(step),
+        written:
+          step.kind === "tool"
+            ? this.toolSteps.writtenOf(step.given)
+            : NOTHING_GIVEN,
       }),
     );
   }
 
   private listInputOf(step: Step): string | null {
-    const foreach =
-      step.kind === "skill" || step.kind === "script" ? step.foreach : null;
+    const foreach = hasConfirm(step) ? step.foreach : null;
     const read = this.references
       .referencesOf(foreach ?? "")
       .flatMap(({ ref }) => (ref?.kind === "input" ? [ref.name] : []));

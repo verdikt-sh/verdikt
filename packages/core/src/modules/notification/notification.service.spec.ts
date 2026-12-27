@@ -24,6 +24,7 @@ import { CommentNotificationService } from "@repo/core/modules/notification/serv
 import { SessionNotificationService } from "@repo/core/modules/notification/services/session-notification/session-notification.service";
 import { StepClearanceService } from "@repo/core/modules/notification/services/step-clearance/step-clearance.service";
 import { StepNotificationService } from "@repo/core/modules/notification/services/step-notification/step-notification.service";
+import { ToolQuestionNotificationService } from "@repo/core/modules/notification/services/tool-question-notification/tool-question-notification.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
@@ -31,6 +32,8 @@ import { SessionViewedEvent } from "@repo/core/modules/session/domain/session/se
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
+import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
 import { documentTaskId } from "@repo/core/test-utils/document-testing";
 import {
   bootNotifications,
@@ -352,6 +355,100 @@ describe("the notifications", () => {
         }),
       );
     }
+
+    it("says what a tool asks from a step, and takes it back once it is answered", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      const props = {
+        questionId: "question",
+        caller: {
+          kind: "flow",
+          taskId: documentTaskId(1),
+          runId: RUN,
+          stepSeq: 2,
+          attempt: 0,
+          flow: "ship",
+        },
+      } as const;
+      const events = bed.module.get(EventBus);
+
+      events.publish(
+        new ToolQuestionOpenedEvent({
+          ...props,
+          request: "Trust the changed tool go?",
+        }),
+      );
+      events.publish(new ToolQuestionClosedEvent(props));
+
+      const id = `needs-you:${RUN}:2`;
+      await vi.waitFor(() => {
+        expect(notifier.cleared).toEqual([{ kind: "notification", id }]);
+      });
+      expect(notifier.notified).toMatchObject([
+        {
+          id,
+          title: "/ship",
+          subtitle: "Needs your approval · in Ship the sync",
+          body: "Trust the changed tool go?",
+          target: { kind: "step", runId: RUN, seq: 2 },
+        },
+      ]);
+    });
+
+    it("takes back what a tool asked from a session once it is answered, and nothing else", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      const events = bed.module.get(EventBus);
+      const taskId = documentTaskId(1);
+      events.publish(
+        new SessionInputNeededEvent(taskId, STRANGER, "permission", "Run it?"),
+      );
+      events.publish(
+        new SessionInputNeededEvent(
+          taskId,
+          STRANGER,
+          "permission",
+          "Trust the new tool go?",
+          "question",
+        ),
+      );
+      events.publish(
+        new ToolQuestionClosedEvent({
+          questionId: "question",
+          caller: {
+            kind: "agent",
+            taskId,
+            sessionId: STRANGER,
+            agent: "Claude",
+          },
+        }),
+      );
+
+      const id = `needs-you:${STRANGER}:question`;
+      await vi.waitFor(() => {
+        expect(notifier.cleared).toEqual([{ kind: "notification", id }]);
+      });
+      expect(notifier.notified.map((notification) => notification.id)).toEqual([
+        expect.stringContaining(`needs-you:${STRANGER}:`),
+        id,
+      ]);
+    });
+
+    it("leaves what a tool asks from a session to that session", async () => {
+      await bed.createTask({ index: 1, title: "Ship the sync" });
+      await bed.module.get(ToolQuestionNotificationService).handle(
+        new ToolQuestionOpenedEvent({
+          questionId: "question",
+          caller: {
+            kind: "agent",
+            taskId: documentTaskId(1),
+            sessionId: STRANGER,
+            agent: "Claude",
+          },
+          request: "Run go?",
+        }),
+      );
+
+      expect(notifier.notified).toEqual([]);
+    });
 
     it("says the step of a flow waits for the user, in its task, and opens that step", async () => {
       await bed.createTask({ index: 1, title: "Ship the sync" });

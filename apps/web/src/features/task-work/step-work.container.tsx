@@ -25,6 +25,7 @@ import {
   StepNotice,
 } from "~/features/task-work/components/step-notice";
 import { StepScriptWork } from "~/features/task-work/components/step-script-work";
+import { StepToolWork } from "~/features/task-work/components/step-tool-work";
 import { VariantLeft } from "~/features/task-work/components/variant-left";
 import { WorkLine } from "~/features/task-work/components/work-switch";
 import { type LeftVariant, leftVariantAt } from "~/lib/left-variants";
@@ -192,6 +193,19 @@ function RunStepWork({
         />
         <JoinBlock merge={merge} />
       </>
+    );
+  }
+  if (step.kind === "tool") {
+    return (
+      <StepToolWork
+        task={task}
+        runId={runId}
+        seq={seq}
+        attempt={attempt}
+        run={run}
+        step={step}
+        neverRan={neverAnswered ? "FLOW_STEP.STOPPED" : "FLOW_STEP.NEVER_RAN"}
+      />
     );
   }
   if (step.kind !== "script") {

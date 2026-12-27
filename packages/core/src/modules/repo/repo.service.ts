@@ -8,7 +8,6 @@ import { GitMissingException } from "@repo/core/libs/exceptions/exception";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   type GitCommitFileInput,
-  type GitCommittedFileInput,
   type GitFileCommit,
   type GitCommitsInput,
   type GitFilesRestoreInput,
@@ -38,6 +37,7 @@ import type {
   RepoStartInput,
   StartRefAsk,
   RepoBaseFilesInput,
+  RepoFileChangeInput,
   RepoForkInput,
   RepoWorktreeInput,
   RepoFork,
@@ -317,18 +317,21 @@ export class RepoService implements OnApplicationBootstrap {
     );
   }
 
-  public async lastChangeOf(
-    input: GitCommittedFileInput,
-  ): Promise<GitFileCommit | null> {
-    const { root, path } = input;
-    const [changed, commit] = await Promise.all([
-      this.changedFiles({ root, commit: "HEAD", paths: [path] }),
+  public async lastChangeOf({
+    commit,
+    ...file
+  }: RepoFileChangeInput): Promise<GitFileCommit | null> {
+    const { root, path } = file;
+    const [changed, last] = await Promise.all([
+      commit === null
+        ? this.changedFiles({ root, commit: "HEAD", paths: [path] })
+        : new Set<string>(),
       this.unlessGitFails(
         "who changed a file of a repo could not be told",
-        () => this.git.lastCommitOf(input),
+        () => this.git.lastCommitOf({ ...file, commit: commit ?? "HEAD" }),
       ),
     ]);
-    return changed?.has(path) === false ? commit : null;
+    return changed?.has(path) === false ? last : null;
   }
 
   public async baseFile(

@@ -155,6 +155,10 @@ function stepOf(
     problem: null,
     place: null,
     takesLaunchText: false,
+    with: null,
+    arguments: null,
+    tools: [],
+    confirm: false,
     ...step,
   };
 }
@@ -209,6 +213,7 @@ function preparedWith(questions: StartQuestion[]): StepTestPrepared {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions,
   };

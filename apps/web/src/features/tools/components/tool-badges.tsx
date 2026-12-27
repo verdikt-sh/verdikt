@@ -1,5 +1,6 @@
-import type { ToolConfirm, ToolSummary, ToolTrust } from "@repo/sdk";
+import type { ToolConfirm, ToolSummary } from "@repo/sdk";
 
+import { TrustBadge } from "~/components/script-to-trust-card";
 import { Badge } from "~/components/ui/badge";
 import { formatNames } from "~/lib/format";
 
@@ -18,19 +19,6 @@ function AsksBadge({ confirm }: { confirm: ToolConfirm }) {
       title="An agent asks you once per task. Your own runs never ask."
     >
       Asks once
-    </Badge>
-  );
-}
-
-export function TrustBadge({ trust }: { trust: ToolTrust }) {
-  if (trust === "trusted") return null;
-  return trust === "new" ? (
-    <Badge variant="hint" title="You have not trusted this script yet.">
-      New
-    </Badge>
-  ) : (
-    <Badge variant="hint" title="It changed since you last trusted it.">
-      Changed
     </Badge>
   );
 }

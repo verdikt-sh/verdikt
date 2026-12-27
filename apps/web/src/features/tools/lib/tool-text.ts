@@ -1,4 +1,6 @@
-import type { ToolInput } from "@repo/sdk";
+import type { ToolInput, ToolSummary } from "@repo/sdk";
+
+type Commanded = Pick<ToolSummary, "name" | "inputs">;
 
 export function folderOf(name: string): string | null {
   const end = name.lastIndexOf("/");
@@ -7,6 +9,20 @@ export function folderOf(name: string): string | null {
 
 export function ownNameOf(name: string): string {
   return name.slice(name.lastIndexOf("/") + 1);
+}
+
+function requiredOf({ inputs }: Commanded): ToolInput[] {
+  return inputs.filter(({ required }) => required);
+}
+
+export function flowStepOf(tool: Commanded): string {
+  const inputs = requiredOf(tool);
+  return [
+    `- tool: ${tool.name}`,
+    ...(inputs.length === 0 ? [] : ["  with:"]),
+    ...inputs.map(({ name }) => `    ${name}: \${{ inputs.${name} }}`),
+    "",
+  ].join("\n");
 }
 
 export function rangeText({
@@ -18,4 +34,17 @@ export function rangeText({
   }
   if (min !== null) return `At least ${String(min)}`;
   return max === null ? null : `At most ${String(max)}`;
+}
+
+export function secretNotFoundText({
+  envFileOf,
+  envFileUnreadable,
+}: {
+  envFileOf: string | null;
+  envFileUnreadable: boolean;
+}): string {
+  if (envFileOf === null) return "Not in Settings › Secrets";
+  return envFileUnreadable
+    ? `Not in Settings › Secrets, and the .env of ${envFileOf} could not be read`
+    : `Not in Settings › Secrets, nor in the .env of ${envFileOf}`;
 }

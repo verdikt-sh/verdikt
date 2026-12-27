@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { closestWord } from "@repo/core/libs/spelling/closest-word";
+import { ToolInputValueVO } from "@repo/core/libs/value-objects/tool-input-value.vo";
 import type { ToolGiven } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type { ToolInput } from "@repo/core/modules/tool/domain/tool/tool.types";
 
@@ -8,10 +9,17 @@ export interface ToolArguments {
   problems: string[];
 }
 
-const NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/u;
+export interface ArgumentsInput extends ToolGiven {
+  shown?: ToolGiven | undefined;
+}
+
+export interface EffectiveValues {
+  given: ToolGiven;
+  defaults: string[];
+}
+
 const NULL_CHARACTER = "\0";
 const ON = "true";
-const OFF = "false";
 
 function spokenList(words: readonly string[]): string {
   return words.length < 2
@@ -23,9 +31,37 @@ function spokenList(words: readonly string[]): string {
 export class ToolArgumentsDomainService {
   public argumentsOf(
     inputs: readonly ToolInput[],
-    given: ToolGiven,
+    { shown, ...given }: ArgumentsInput,
   ): ToolArguments {
-    return inputs.length === 0 ? this.listed(given) : this.named(inputs, given);
+    return inputs.length === 0
+      ? this.listed(given)
+      : this.named(inputs, { given, shown: shown ?? given });
+  }
+
+  public effectiveOf(
+    inputs: readonly ToolInput[],
+    given: ToolGiven,
+  ): EffectiveValues {
+    if (inputs.length === 0) {
+      return { given, defaults: [] };
+    }
+    const filled = inputs
+      .map((input) => ({
+        name: input.name,
+        values: this.filledIn(input, given.values),
+      }))
+      .filter(({ values }) => values.length > 0);
+    return {
+      given: {
+        ...given,
+        values: Object.fromEntries(
+          filled.map(({ name, values }) => [name, values]),
+        ),
+      },
+      defaults: filled
+        .map(({ name }) => name)
+        .filter((name) => !Object.hasOwn(given.values, name)),
+    };
   }
 
   private listed({ values, arguments: args }: ToolGiven): ToolArguments {
@@ -42,7 +78,10 @@ export class ToolArgumentsDomainService {
 
   private named(
     inputs: readonly ToolInput[],
-    { values, arguments: rest }: ToolGiven,
+    {
+      given: { values, arguments: rest },
+      shown,
+    }: { given: ToolGiven; shown: ToolGiven },
   ): ToolArguments {
     const names = inputs.map(({ name }) => name);
     const problems = Object.keys(values)
@@ -56,7 +95,10 @@ export class ToolArgumentsDomainService {
     const args: string[] = [];
     for (const input of inputs) {
       const filled = this.filledIn(input, values);
-      const problem = this.problemOf(input, filled);
+      const problem = this.problemOf(input, {
+        filled,
+        shown: this.filledIn(input, shown.values),
+      });
       if (problem === null) {
         args.push(...filled.flatMap((value) => this.written(input, value)));
       } else {
@@ -88,7 +130,7 @@ export class ToolArgumentsDomainService {
 
   private problemOf(
     { name, required, many, ...input }: ToolInput,
-    filled: readonly string[],
+    { filled, shown }: { filled: readonly string[]; shown: readonly string[] },
   ): string | null {
     if (filled.length === 0) {
       return required ? `--${name} is required.` : null;
@@ -96,8 +138,11 @@ export class ToolArgumentsDomainService {
     if (filled.length > 1 && !many) {
       return `--${name} takes one value.`;
     }
-    for (const value of filled) {
-      const problem = this.mismatchOf(input, value);
+    for (const [index, value] of filled.entries()) {
+      const problem = this.mismatchOf(input, {
+        value,
+        shown: shown[index] ?? value,
+      });
       if (problem !== null) {
         return `--${name} ${problem}`;
       }
@@ -106,35 +151,28 @@ export class ToolArgumentsDomainService {
   }
 
   private mismatchOf(
-    {
-      type,
-      options,
-      min,
-      max,
-    }: Pick<ToolInput, "type" | "options" | "min" | "max">,
-    value: string,
+    input: Pick<ToolInput, "type" | "options" | "min" | "max">,
+    { value, shown }: { value: string; shown: string },
   ): string | null {
     if (value.includes(NULL_CHARACTER)) {
       return "holds a null character.";
     }
-    if (type === "choice" && !options.includes(value)) {
-      return `is ${spokenList(options)}, not ${value}.`;
-    }
-    if (type === "switch" && value !== ON && value !== OFF) {
-      return `is true or false, not ${value}.`;
-    }
-    if (type !== "number") {
+    const mismatch = new ToolInputValueVO({ input, written: value }).mismatch();
+    if (mismatch === null) {
       return null;
     }
-    if (!NUMBER.test(value)) {
-      return `is a number, not ${value}.`;
+    const { options, min, max } = input;
+    if (mismatch === "out-of-range") {
+      return min !== null && Number(value) < min
+        ? `is at least ${String(min)}.`
+        : `is at most ${String(max)}.`;
     }
-    if (min !== null && Number(value) < min) {
-      return `is at least ${String(min)}.`;
-    }
-    return max !== null && Number(value) > max
-      ? `is at most ${String(max)}.`
-      : null;
+    const expected = {
+      "not-an-option": spokenList(options),
+      "not-a-switch": "true or false",
+      "not-a-number": "a number",
+    }[mismatch];
+    return `is ${expected}, not ${shown}.`;
   }
 
   private written({ name, type }: ToolInput, value: string): string[] {

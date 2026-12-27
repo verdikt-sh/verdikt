@@ -83,6 +83,14 @@ describe("ToolApprovalDomainService", () => {
     ).toBe("--- search.sh\nprint(1)\n");
   });
 
+  it("reads the script back from its text, and one approved before it named its file", () => {
+    const script = "# Search.\nprint(1)\n";
+
+    expect(approvals.scriptIn(textOf(script, []))).toBe(script);
+    expect(approvals.scriptIn(textOf("a\n----\n", []))).toBe("a\n----\n");
+    expect(approvals.scriptIn(script)).toBe(script);
+  });
+
   it("puts each helper below the script, under its path", () => {
     expect(
       textOf("run()\n", [
@@ -112,6 +120,7 @@ describe("ToolApprovalDomainService", () => {
       "----- search.py\nrun()\n----- _a.py\na = 1\n----\n\n----- videos/_b.py\nb = 1",
     ]);
     expect(textOf("a\n---\n", [])).toBe("---- search.py\na\n---\n");
+    expect(approvals.scriptIn(textOf("--- a\nb\n", []))).toBe("--- a\nb\n");
   });
 
   it("changes when a helper changes, comes, goes or moves", () => {

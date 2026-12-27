@@ -42,6 +42,7 @@ export function toAddSessionCommand(
     taskId: input.taskId,
     prompt: input.prompt,
     from: input.from,
+    withoutTools: input.withoutTools,
     model: input.model,
     effort: input.effort,
     permissionMode: input.permissionMode,

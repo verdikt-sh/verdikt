@@ -33,6 +33,10 @@ import {
   SkillService,
   type SkillShelf,
 } from "@repo/core/modules/skill/skill.service";
+import {
+  type OfferedTool,
+  ToolService,
+} from "@repo/core/modules/tool/tool.service";
 
 export interface Place {
   level: NewFlowLevel;
@@ -44,6 +48,8 @@ export interface Place {
   shown: string;
   skills: Skill[];
   servers: McpDeclarations;
+  tools: OfferedTool[];
+  personalTools: OfferedTool[];
   base: RepoBase | null;
   uncommitted: boolean;
   repos: readonly RepoSources[];
@@ -66,6 +72,7 @@ interface RepoRead {
   uncommitted: boolean;
   skills: Skill[];
   servers: McpDeclarations;
+  tools: OfferedTool[];
 }
 
 function projectShelf(root: string, commit: string | null): SkillShelf {
@@ -81,6 +88,7 @@ export class FlowPlaceService {
     private readonly repos: RepoService,
     private readonly skills: SkillService,
     private readonly mcp: McpServerService,
+    private readonly tools: ToolService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "flow" });
@@ -139,21 +147,23 @@ export class FlowPlaceService {
     const { root } = repo;
     const base = await this.repos.startAt({ root, ref: startRef });
     const at = { root, commit: base?.commit ?? null };
-    const [uncommitted, skills, servers] = await Promise.all([
+    const [uncommitted, skills, servers, tools] = await Promise.all([
       this.repos.isUncommittedOffered({ root, ref: startRef }),
       this.skills.projectAt(at),
       this.mcp.projectAt(at),
+      this.tools.projectAt(at),
     ]);
-    return { repo, root, base, uncommitted, skills, servers };
+    return { repo, root, base, uncommitted, skills, servers, tools };
   }
 
   private async readAt(repo: RepoView, at: RepoReading): Promise<RepoRead> {
     const root = at.kind === "folder" ? at.root : repo.root;
     const base = at.kind === "folder" ? null : at.base;
     const from = { root, commit: base?.commit ?? null };
-    const [skills, servers] = await Promise.all([
+    const [skills, servers, tools] = await Promise.all([
       this.skills.projectAt(from),
       this.mcp.projectAt({ ...from, declaredIn: repo.root }),
+      this.tools.projectAt(from),
     ]);
     return {
       repo,
@@ -162,6 +172,7 @@ export class FlowPlaceService {
       uncommitted: at.kind !== "commit",
       skills,
       servers,
+      tools,
     };
   }
 
@@ -225,12 +236,13 @@ export class FlowPlaceService {
   }
 
   private async placesOf(read: readonly RepoRead[]): Promise<Place[]> {
-    const [personal, personalServers] = await Promise.all([
+    const [personal, personalServers, personalTools] = await Promise.all([
       this.skills.personal(),
       this.mcp.personal(),
+      this.tools.personal(),
     ]);
     const projects = read.map(
-      ({ repo, root, base, uncommitted, skills, servers }): Place => ({
+      ({ repo, root, base, uncommitted, skills, servers, tools }): Place => ({
         level: "project",
         repoPath: repo.root,
         root,
@@ -240,6 +252,8 @@ export class FlowPlaceService {
         shown: PROJECT_FLOWS_SHOWN,
         skills: this.skills.unique(skills),
         servers: this.mcp.merged([personalServers, servers]),
+        tools: this.tools.merged([personalTools, tools]),
+        personalTools,
         base,
         uncommitted,
         repos: [],
@@ -263,9 +277,14 @@ export class FlowPlaceService {
           personalServers,
           ...read.map(({ servers }) => servers),
         ]),
+        tools: this.tools.merged([
+          personalTools,
+          ...read.map(({ tools }) => tools),
+        ]),
+        personalTools,
         base: null,
         uncommitted: true,
-        repos: projects.flatMap(({ repoPath, label, skills, servers }) =>
+        repos: projects.flatMap(({ repoPath, label, skills, servers, tools }) =>
           repoPath === null
             ? []
             : [
@@ -274,6 +293,7 @@ export class FlowPlaceService {
                   label,
                   skills: this.skills.unique([...skills, ...personal]),
                   servers,
+                  tools,
                 },
               ],
         ),

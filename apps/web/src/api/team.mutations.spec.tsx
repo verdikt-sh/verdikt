@@ -52,6 +52,7 @@ const SESSION = {
   taskId: PICKED_UP_ID,
   prompt: "Review the plan",
   from: "base",
+  withoutTools: [] as string[],
   model: "opus",
   effort: "high",
   permissionMode: "own",

@@ -12,12 +12,12 @@ import {
   FLOW_RUN_REPOSITORY,
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
-import type { BroughtScript } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import {
+  type BroughtScript,
+  isToolFile,
+} from "@repo/core/modules/flow/domain/flow/brought-script.types";
 import { FlowInputsRefusedException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
-import type {
-  FlowSnapshot,
-  FrozenScript,
-} from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { FlowSnapshot } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { AskedScriptsDomainService } from "@repo/core/modules/flow/domain/services/asked-scripts/asked-scripts.domain-service";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
@@ -74,13 +74,15 @@ export class TaskScriptsService {
   }
 
   public filesIn(snapshot: FlowSnapshot): BroughtFile[] {
-    return this.asked
-      .scriptsOf(snapshot.steps)
-      .filter(
-        (script) =>
-          script.level === "project" && isOneOf(snapshot.brought, script),
-      )
-      .map(({ path, content }) => ({ path, content }));
+    return [
+      ...this.asked
+        .scriptsOf(snapshot.steps)
+        .filter(
+          (script) =>
+            script.level === "project" && isOneOf(snapshot.brought, script),
+        ),
+      ...snapshot.brought.filter(isToolFile),
+    ].map(({ path, content }) => ({ path, content }));
   }
 
   public async filesOf(taskId: string): Promise<BroughtFile[]> {
@@ -148,9 +150,12 @@ export class TaskScriptsService {
       startRef,
     });
     const brought = runs.flatMap((run) => run.snapshot.brought);
-    const inUse: FrozenScript[] = runs
+    const inUse = runs
       .filter((run) => !run.isOver())
-      .flatMap((run) => this.asked.scriptsOf(run.snapshot.steps));
+      .flatMap((run): BroughtScript[] => [
+        ...this.asked.scriptsOf(run.snapshot.steps),
+        ...run.snapshot.brought.filter(isToolFile),
+      ]);
     return async (script) =>
       !isOneOf(inUse, script) &&
       (isOneOf(brought, script) ||

@@ -60,6 +60,7 @@ describe("PinTaskCommandHandler", () => {
       for (const id of IDS) {
         await bed.commands.execute(
           new CreateTaskCommand({
+            withoutTools: [],
             startRef: null,
             inputs: null,
             from: "base",

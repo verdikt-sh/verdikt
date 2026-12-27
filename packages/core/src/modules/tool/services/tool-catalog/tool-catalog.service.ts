@@ -26,22 +26,23 @@ import {
   ToolNotDeletedException,
   ToolNotFoundException,
 } from "@repo/core/modules/tool/domain/tool/tool.exceptions";
-import type { ToolLevel } from "@repo/core/modules/tool/domain/tool/tool.types";
+import type {
+  ReadTool,
+  ToolLevel,
+} from "@repo/core/modules/tool/domain/tool/tool.types";
 import type { ToolPageResponseDto } from "@repo/core/modules/tool/queries/get-tool/get-tool.response.dto";
 import type {
   ListToolGroupsResponseDto,
   ToolResponseDto,
 } from "@repo/core/modules/tool/queries/list-tool-groups/list-tool-groups.response.dto";
 import {
-  type ReadTool,
+  TOOLS_FOLDER,
   ToolFolderReadService,
 } from "@repo/core/modules/tool/services/tool-folder-read/tool-folder-read.service";
 import {
   type TrustState,
   TrustService,
 } from "@repo/core/modules/trust/trust.service";
-
-const TOOLS_FOLDER = ".verdikt/tools";
 
 export interface ToolRef {
   repoId: string | null;
@@ -231,10 +232,7 @@ export class ToolCatalogService
   public async rootOf({
     repoId,
     level,
-  }: {
-    repoId: string | null;
-    level: ToolLevel;
-  }): Promise<string> {
+  }: Pick<ToolRef, "repoId"> & { level: ToolLevel }): Promise<string> {
     return level === "personal" || repoId === null
       ? this.disk.home()
       : (await this.repos.get(repoId)).root;
@@ -246,6 +244,10 @@ export class ToolCatalogService
       ...connected.map(({ root, id }) => [root, id] as const),
       [this.disk.home(), null],
     ]);
+  }
+
+  public shownFolder(path: string): string {
+    return shownPath({ path, home: this.disk.home() });
   }
 
   public levelOf(root: string): ToolLevel {
@@ -359,12 +361,7 @@ export class ToolCatalogService
     const repos = new Map<string, string[]>();
     for (const { shelf, tools } of projects) {
       for (const { name } of tools) {
-        const known = repos.get(name);
-        if (known === undefined) {
-          repos.set(name, [shelf.repo.name]);
-        } else {
-          known.push(shelf.repo.name);
-        }
+        repos.set(name, [...(repos.get(name) ?? []), shelf.repo.name]);
       }
     }
     return repos;
@@ -405,6 +402,7 @@ export class ToolCatalogService
         ? await this.repos.lastChangeOf({
             root: shelf.root,
             path: `${TOOLS_FOLDER}/${tool.path}`,
+            commit: null,
           })
         : null;
     const isChanged = question?.kind === "changed";
@@ -425,7 +423,7 @@ export class ToolCatalogService
       },
       changedBy: change?.author ?? null,
       changedAt: change?.at ?? tool.modifiedAt,
-      runsIn: shownPath({ path: runsIn, home: this.disk.home() }),
+      runsIn: this.shownFolder(runsIn),
     };
   }
 

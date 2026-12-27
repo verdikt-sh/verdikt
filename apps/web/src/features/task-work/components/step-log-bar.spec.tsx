@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { StepLogBar } from "~/features/task-work/components/step-log-bar";
+import { stepScriptWord } from "~/features/task-work/lib/script-end";
 
 function step(over: Partial<StepScriptRun>): StepScriptRun {
   return {
@@ -28,12 +29,22 @@ function step(over: Partial<StepScriptRun>): StepScriptRun {
   };
 }
 
+function StepBar({ step: { ending, ...run } }: { step: StepScriptRun }) {
+  return (
+    <StepLogBar
+      ended={ending === null ? null : stepScriptWord({ ending, ...run })}
+      startedAt={run.startedAt}
+      endedAt={run.endedAt}
+    />
+  );
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
 
 it("says the log only reads, with how the step ended and how long it ran", () => {
-  render(<StepLogBar step={step({})} />);
+  render(<StepBar step={step({})} />);
 
   expect(screen.getByRole("status")).toHaveTextContent(
     "Read-only log. This step runs a command; there is nothing to answer.",
@@ -51,7 +62,7 @@ it.each([
   [{ ending: "code", exitCode: null }, "did not start · 48s"],
   [{ status: "success", ending: "code", exitCode: 0 }, "exit 0 · 48s"],
 ] as const)("names each ending in a word: %o", (over, shown) => {
-  render(<StepLogBar step={step(over)} />);
+  render(<StepBar step={step(over)} />);
 
   expect(screen.getByText(shown)).toBeInTheDocument();
 });
@@ -59,7 +70,7 @@ it.each([
 it("counts the seconds of a step still running, with a spinner that pulses when motion is reduced", () => {
   vi.useFakeTimers({ now: Date.parse("2026-12-18T10:00:12.000Z") });
   render(
-    <StepLogBar
+    <StepBar
       step={step({
         status: "running",
         ending: null,

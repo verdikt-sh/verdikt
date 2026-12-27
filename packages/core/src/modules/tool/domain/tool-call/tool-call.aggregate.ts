@@ -15,6 +15,7 @@ export interface ToolCallProps {
   tool: string;
   fingerprint: string;
   caller: ToolCaller;
+  runsIn: string | null;
   given: KeptGiven;
   status: ToolCallStatus;
   ending: ToolCallEnding | null;
@@ -32,6 +33,7 @@ export interface OpenToolCallInput {
   tool: string;
   fingerprint: string;
   caller: ToolCaller;
+  runsIn: string | null;
   given: KeptGiven;
   at: Date;
 }
@@ -74,6 +76,10 @@ export class ToolCallAggregate extends Entity<ToolCallProps> {
     return this.props.fingerprint;
   }
 
+  public get runsIn(): string | null {
+    return this.props.runsIn;
+  }
+
   public get caller(): ToolCaller {
     return this.props.caller;
   }
@@ -112,6 +118,10 @@ export class ToolCallAggregate extends Entity<ToolCallProps> {
 
   public get endedAt(): Date | null {
     return this.props.endedAt;
+  }
+
+  public mayHaveRun(): boolean {
+    return this.props.startedAt !== null || this.props.status !== "refused";
   }
 
   public start({ fingerprint, at }: { fingerprint: string; at: Date }): void {

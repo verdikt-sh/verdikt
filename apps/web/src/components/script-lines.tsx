@@ -92,7 +92,37 @@ function headerOf({ lines, before, after }: Hunk): string {
   return `@@ -${rangeOf(before, old)} +${rangeOf(after, next)} @@`;
 }
 
+function runsOf(lines: readonly ScriptDiffLine[]): ScriptDiffLine[][] {
+  const runs: ScriptDiffLine[][] = [];
+  let before = 0;
+  let after = 0;
+  for (const line of lines) {
+    const run = runs.at(-1);
+    const isAfterHole =
+      line.change === "same" &&
+      line.before !== before + 1 &&
+      line.after !== after + 1;
+    if (run === undefined || isAfterHole) runs.push([line]);
+    else run.push(line);
+    before = line.before ?? before;
+    after = line.after ?? after;
+  }
+  return runs;
+}
+
+function startOf(
+  run: readonly ScriptDiffLine[],
+  side: "before" | "after",
+): number {
+  const first = run.find((line) => line[side] !== null)?.[side] ?? 1;
+  return first - 1;
+}
+
 function hunksOf(lines: readonly ScriptDiffLine[]): Hunk[] {
+  return runsOf(lines).flatMap((run) => hunksOfRun(run));
+}
+
+function hunksOfRun(lines: readonly ScriptDiffLine[]): Hunk[] {
   const near = lines.map((line) => line.change !== "same");
   lines.forEach((line, index) => {
     if (line.change !== "same") {
@@ -104,8 +134,8 @@ function hunksOf(lines: readonly ScriptDiffLine[]): Hunk[] {
     }
   });
   const hunks: Hunk[] = [];
-  let before = 0;
-  let after = 0;
+  let before = startOf(lines, "before");
+  let after = startOf(lines, "after");
   let open: Hunk | null = null;
   lines.forEach((line, index) => {
     if (near[index] !== true) {

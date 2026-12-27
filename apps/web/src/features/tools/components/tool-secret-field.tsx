@@ -4,6 +4,7 @@ import { ErrorLine } from "~/components/error-line";
 import { Badge } from "~/components/ui/badge";
 import { Field, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { secretNotFoundText } from "~/features/tools/lib/tool-text";
 import { MESSAGES } from "~/lib/messages";
 
 type ToolSecretFieldProps = {
@@ -26,10 +27,7 @@ function whyAsked({
   "secret" | "repoName" | "envFileUnreadable"
 >): string {
   if (found === "limited") return MESSAGES["SECRET.OPENED"].text;
-  if (repoName === null) return "Not in Settings › Secrets";
-  return envFileUnreadable
-    ? `Not in Settings › Secrets, and the .env of ${repoName} could not be read`
-    : `Not in Settings › Secrets, nor in the .env of ${repoName}`;
+  return secretNotFoundText({ envFileOf: repoName, envFileUnreadable });
 }
 
 export function ToolSecretField({

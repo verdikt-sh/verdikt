@@ -1,10 +1,14 @@
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { EventLoopPace } from "@repo/core/libs/async/event-loop-pace";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { LruMap } from "@repo/core/libs/cache/lru-map";
+import { SCRIPT_MAX_BYTES, strictUtf8 } from "@repo/core/libs/fs/script-file";
 import { comparePaths } from "@repo/core/libs/paths/path-order";
+import { hasShebang } from "@repo/core/libs/text/shebang";
+import { RepoService } from "@repo/core/modules/repo/repo.service";
 import {
   TOOL_DISK_PORT,
   type ToolDiskPort,
@@ -20,6 +24,7 @@ import { ToolLanguageDomainService } from "@repo/core/modules/tool/domain/servic
 import { ToolNameDomainService } from "@repo/core/modules/tool/domain/services/tool-name/tool-name.domain-service";
 import { ToolNeighbourDomainService } from "@repo/core/modules/tool/domain/services/tool-neighbour/tool-neighbour.domain-service";
 import type {
+  ReadTool,
   ToolFileContent,
   ToolHeader,
   ToolHelper,
@@ -27,19 +32,7 @@ import type {
 } from "@repo/core/modules/tool/domain/tool/tool.types";
 import { TrustService } from "@repo/core/modules/trust/trust.service";
 
-export interface ReadTool {
-  name: string;
-  path: string;
-  real: string;
-  files: string[];
-  content: string;
-  modifiedAt: Date;
-  runner: ToolRunner;
-  header: ToolHeader;
-  problem: { reason: string; line: number | null } | null;
-  helpers: ToolHelper[];
-  fingerprint: string;
-}
+export const TOOLS_FOLDER = ".verdikt/tools";
 
 interface ReadScript {
   runner: ToolRunner;
@@ -72,21 +65,52 @@ interface Script {
   read: ReadScript;
 }
 
+interface CommittedFolder {
+  root: string;
+  commit: string;
+  folder: string;
+}
+
+type ReadFiles = (
+  asked: readonly ToolFileAsk[],
+) => Promise<ReadonlyMap<string, ToolFileContent>>;
+
+const KEPT_FOLDERS = 32;
+const KEPT_COMMITS = 64;
+const SHEBANG_BYTES = 2;
+const COMMITTED_AT = new Date(0);
 interface SharedHelpers {
   used: ToolHelper[];
   key: string;
   textOf: (script: ShownScript) => string;
 }
 
-const KEPT_FOLDERS = 32;
 const LONGEST_WORK_MS = 8;
 const OUTSIDE: ToolFileContent = { kind: "hidden", why: "link", sha256: null };
-
 const PACKAGES: ToolFileContent = {
   kind: "hidden",
   why: "packages",
   sha256: null,
 };
+
+function committedContent(
+  bytes: Uint8Array,
+  as: ToolFileAsk["as"],
+): ToolFileContent | null {
+  const start = Buffer.from(bytes.subarray(0, SHEBANG_BYTES));
+  if (as === "maybe-script" && !hasShebang(start.toString("latin1"))) {
+    return null;
+  }
+  const isTooBig = bytes.length > SCRIPT_MAX_BYTES;
+  const content = isTooBig ? null : strictUtf8(bytes);
+  return content === null || content.includes("\0")
+    ? {
+        kind: "hidden",
+        why: isTooBig ? "too-big" : "not-text",
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      }
+    : { kind: "text", content };
+}
 
 function isUnreadable(read: ToolFileContent | null): boolean {
   return read?.kind === "hidden" && read.why === "unreadable";
@@ -95,6 +119,7 @@ function isUnreadable(read: ToolFileContent | null): boolean {
 @Injectable()
 export class ToolFolderReadService {
   private readonly kept = new LruMap<KeptFolder>(KEPT_FOLDERS);
+  private readonly committed = new LruMap<readonly ReadTool[]>(KEPT_COMMITS);
   private readonly turns = new KeyedQueue();
   private readonly pace = new EventLoopPace(LONGEST_WORK_MS);
 
@@ -106,6 +131,7 @@ export class ToolFolderReadService {
     private readonly approvals: ToolApprovalDomainService,
     private readonly neighbours: ToolNeighbourDomainService,
     private readonly trust: TrustService,
+    private readonly repos: RepoService,
   ) {}
 
   public keeps(path: string): boolean {
@@ -114,6 +140,62 @@ export class ToolFolderReadService {
 
   public read(folder: string): Promise<readonly ReadTool[]> {
     return this.turns.run(folder, () => this.readInTurn(folder));
+  }
+
+  public readAt(at: CommittedFolder): Promise<readonly ReadTool[] | null> {
+    const key = JSON.stringify([at.root, at.commit, at.folder]);
+    return this.turns.run(key, async () => {
+      const known = this.committed.get(key);
+      if (known !== null) {
+        return known;
+      }
+      const tools = await this.committedIn(at);
+      if (tools !== null) {
+        this.committed.set(key, { value: tools, size: 1 });
+      }
+      return tools;
+    });
+  }
+
+  private async committedIn(
+    at: CommittedFolder,
+  ): Promise<readonly ReadTool[] | null> {
+    const found = await this.repos.baseFiles({
+      ...at,
+      keep: (path) => this.keeps(path),
+      maxBytes: 0,
+    });
+    if (found === null) {
+      return null;
+    }
+    const bytes = new Map(found.map((file) => [file.path, file.bytes]));
+    const inside = `${at.folder}/`;
+    const entries = found.map(({ path, source }): ToolFileEntry => {
+      const isOutside = !source.startsWith(inside);
+      return {
+        path,
+        real: isOutside ? path : source.slice(inside.length),
+        version: at.commit,
+        modifiedAt: COMMITTED_AT,
+        isOutside,
+      };
+    });
+    const files = await this.filesOf(
+      (asked) =>
+        Promise.resolve(
+          new Map(
+            asked.flatMap(({ path, as }) => {
+              const content = committedContent(
+                bytes.get(path) ?? new Uint8Array(),
+                as,
+              );
+              return content === null ? [] : [[path, content]];
+            }),
+          ),
+        ),
+      { entries, before: null },
+    );
+    return (await this.toolsOf({ entries, files, before: null })).tools;
   }
 
   private async readInTurn(folder: string): Promise<readonly ReadTool[]> {
@@ -126,7 +208,10 @@ export class ToolFolderReadService {
     if (before !== null && this.isSame(before, entries)) {
       return before.tools;
     }
-    const files = await this.filesOf(folder, { entries, before });
+    const files = await this.filesOf(
+      (asked) => this.disk.read({ folder, files: asked }),
+      { entries, before },
+    );
     const { tools, fingerprints } = await this.toolsOf({
       entries,
       files,
@@ -147,7 +232,7 @@ export class ToolFolderReadService {
   }
 
   private async filesOf(
-    folder: string,
+    readFiles: ReadFiles,
     {
       entries,
       before,
@@ -172,7 +257,7 @@ export class ToolFolderReadService {
       }
     }
     if (asked.length > 0) {
-      const read = await this.disk.read({ folder, files: asked });
+      const read = await readFiles(asked);
       for (const { path, as } of asked) {
         const file = files.get(path);
         const content = read.get(path) ?? null;

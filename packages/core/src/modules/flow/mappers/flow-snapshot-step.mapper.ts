@@ -46,6 +46,12 @@ const frozenScriptSchema = z.object({
   content: z.string(),
 });
 
+const toolVersionSchema = z.object({
+  name: z.string(),
+  level: z.enum(["project", "personal"]),
+  fingerprint: z.string(),
+});
+
 const snapshotOutputSchema = z.object({
   key: z.string(),
   type: z.enum(OUTPUT_TYPES),
@@ -185,6 +191,9 @@ const snapshotSkillStepSchema = snapshotStepV2Schema.extend({
   confirm: z.boolean(),
   notify: snapshotNotifySchema,
   mcp: z.array(frozenMcpServerSchema),
+  tools: z
+    .array(z.object({ name: z.string(), versions: z.array(toolVersionSchema) }))
+    .default([]),
   variantStep: variantStepSchema,
   agent: z.enum(AGENT_NAMES).nullable(),
 });
@@ -204,9 +213,30 @@ const snapshotScriptStepSchema = z.object({
   variantStep: variantStepSchema,
 });
 
+const snapshotToolStepSchema = z.object({
+  kind: z.literal("tool"),
+  id: z.string(),
+  tool: toolVersionSchema,
+  given: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("named"),
+      values: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+    }),
+    z.object({ kind: z.literal("arguments"), values: z.array(z.string()) }),
+  ]),
+  transition: z.literal("goes-on"),
+  foreach: z.string().nullable(),
+  variantStep: variantStepSchema,
+  outputs: snapshotOutputsSchema,
+  route: stepRouteSchema.nullable(),
+  confirm: z.boolean(),
+  notify: snapshotNotifySchema,
+});
+
 export const snapshotStepSchema = z.discriminatedUnion("kind", [
   snapshotSkillStepSchema,
   snapshotScriptStepSchema,
+  snapshotToolStepSchema,
   snapshotAskStepSchema.extend({ notify: snapshotNotifySchema }),
   snapshotChooseStepSchema,
   snapshotMergeStepSchema,

@@ -8,6 +8,7 @@ import type {
   RunParentView,
   SubFlowView,
 } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.types";
+import { FlowToolAskViewService } from "@repo/core/modules/flow/services/flow-tool-ask/flow-tool-ask-view.service";
 
 export interface SubOfInput {
   run: FlowRunAggregate;
@@ -26,6 +27,7 @@ export class SubFlowViewService {
   public constructor(
     private readonly rows: FlowRunRowService,
     private readonly subFlows: SubFlowDomainService,
+    private readonly toolAsks: FlowToolAskViewService,
   ) {}
 
   public subOf({ run, step, children, lanes }: SubOfInput): SubFlowView | null {
@@ -37,7 +39,7 @@ export class SubFlowViewService {
     return {
       runId: child.id,
       flowName: child.snapshot.name,
-      status: child.status,
+      status: this.toolAsks.statusOf(child),
       stop: child.path().stop(),
       paused: child.isPaused(),
       stepIndex: current === null ? 0 : child.path().placeOf(current.seq),

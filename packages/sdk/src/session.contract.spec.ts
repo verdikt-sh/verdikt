@@ -75,6 +75,7 @@ describe("createTaskInputSchema", () => {
     expect(createTaskInputSchema.parse(task)).toEqual({
       ...task,
       inputs: null,
+      withoutTools: [],
       from: "base",
       startRef: null,
     });

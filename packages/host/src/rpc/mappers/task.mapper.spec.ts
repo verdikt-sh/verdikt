@@ -234,6 +234,7 @@ it("passes the first session's choices into the command, and its sessions out wi
     repoId: "0190a3c2-7b1e-7c00-8000-0000000000aa",
     from: "base",
     startRef: "refs/remotes/origin/next",
+    withoutTools: [],
     session: {
       id: "0190a3c2-7b1e-7c00-9000-000000000001",
       model: "sonnet",

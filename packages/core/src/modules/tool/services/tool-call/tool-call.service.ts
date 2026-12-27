@@ -8,27 +8,21 @@ import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { CappedOutput } from "@repo/core/libs/process/capped-output";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import {
-  FlowSecretService,
-  type ToolSecretEnvironment,
-} from "@repo/core/modules/flow-secret/flow-secret.service";
+import { FlowSecretService } from "@repo/core/modules/flow-secret/flow-secret.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import {
-  TOOL_ASK_PORT,
-  type ToolAskPort,
-} from "@repo/core/modules/tool/adapters/tool-ask/tool-ask.port";
 import type { RunToolResponseDto } from "@repo/core/modules/tool/commands/run-tool/run-tool.response.dto";
 import {
   TOOL_CALL_REPOSITORY,
   type ToolCallRepositoryPort,
+  type ToolCallStep,
 } from "@repo/core/modules/tool/database/tool-call/tool-call.repository.port";
-import { ToolArgumentsDomainService } from "@repo/core/modules/tool/domain/services/tool-arguments/tool-arguments.domain-service";
 import {
-  TOOL_STOPPED,
+  notRun,
+  TOOL_CALLED_OFF,
+  TOOL_CHANGED,
   ToolEndingDomainService,
 } from "@repo/core/modules/tool/domain/services/tool-ending/tool-ending.domain-service";
-import { ToolGateDomainService } from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
 import {
   TOOL_PRINTED_MOST_BYTES,
   type ToolPrinted,
@@ -36,12 +30,8 @@ import {
 } from "@repo/core/modules/tool/domain/services/tool-result/tool-result.domain-service";
 import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
 import type {
-  KeptGiven,
-  ShownTool,
   ToolCallEnd,
   ToolCaller,
-  ToolGiven,
-  ToolQuestion,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import {
   ToolCallNotFoundException,
@@ -54,44 +44,53 @@ import {
 import {
   type PlacedTool,
   ToolCatalogService,
-  type ToolPlaceRef,
 } from "@repo/core/modules/tool/services/tool-catalog/tool-catalog.service";
+import {
+  type OpeningCall,
+  type OpenToolInput,
+  type ToolLaunch,
+  ToolOpeningService,
+} from "@repo/core/modules/tool/services/tool-opening/tool-opening.service";
 import { ToolProcessService } from "@repo/core/modules/tool/services/tool-process/tool-process.service";
 import { ToolStandingService } from "@repo/core/modules/tool/services/tool-standing/tool-standing.service";
 import { ToolTrustService } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 
-export interface RunToolInput extends ToolPlaceRef {
-  given: ToolGiven;
-  shown: ShownTool | null;
+export interface RunToolInput extends OpenToolInput {
   trusts: boolean;
+}
+
+export interface ToolCallsOwner {
+  kind: "task" | "run" | "session";
+  id: string;
+}
+
+interface OpeningTurn {
   caller: ToolCaller;
+  refusal: string | null;
 }
-
-interface Asked {
-  live: LiveToolCall;
-  input: RunToolInput;
-}
-
-interface Launch {
-  placed: PlacedTool;
-  args: string[];
-  env: Record<string, string>;
-}
-
-type Opened = { launch: Launch } | { end: ToolCallEnd };
 
 const KEPT_CALLS = 100;
-const YES = "yes";
-const REFUSED = "You chose not to run it.";
-const CHANGED =
-  "The tool changed just before it ran: read it again, then run it.";
+const CHANGED = "changed";
 const BROKEN = "Verdikt could not run it: see the app's log for the reason.";
+const SESSION_ENDED = "It did not run: the session that asked for it ended.";
+const CLOSED = "It did not run: Verdikt was closed first.";
 
-function notRun(
-  ending: ToolCallEnd["ending"],
-  failure: string,
-): { end: ToolCallEnd } {
-  return { end: { ending, failure, exitCode: null, outputs: null } };
+function ownersOf(caller: ToolCaller): ToolCallsOwner[] {
+  if (caller.kind === "person") {
+    return [];
+  }
+  return [
+    { kind: "task", id: caller.taskId },
+    caller.kind === "agent"
+      ? { kind: "session", id: caller.sessionId }
+      : { kind: "run", id: caller.runId },
+  ];
+}
+
+function isOwnedBy(caller: ToolCaller, { kind, id }: ToolCallsOwner): boolean {
+  return ownersOf(caller).some(
+    (owner) => owner.kind === kind && owner.id === id,
+  );
 }
 
 function bytesOf(text: string): Uint8Array {
@@ -102,20 +101,19 @@ function bytesOf(text: string): Uint8Array {
 export class ToolCallService implements OnModuleInit, OnModuleDestroy {
   private readonly turns = new KeyedQueue();
   private readonly logger: LoggerPort;
+  private readonly opening = new Set<OpeningTurn>();
   private quitting = false;
 
   public constructor(
     @Inject(TOOL_CALL_REPOSITORY)
     private readonly calls: ToolCallRepositoryPort,
-    @Inject(TOOL_ASK_PORT) private readonly asker: ToolAskPort,
     private readonly catalog: ToolCatalogService,
     private readonly standings: ToolStandingService,
     private readonly trust: ToolTrustService,
     private readonly watch: ToolCallWatchService,
     private readonly processes: ToolProcessService,
     private readonly secrets: FlowSecretService,
-    private readonly values: ToolArgumentsDomainService,
-    private readonly gate: ToolGateDomainService,
+    private readonly openings: ToolOpeningService,
     private readonly endings: ToolEndingDomainService,
     private readonly results: ToolResultDomainService,
     private readonly clock: ClockService,
@@ -144,16 +142,32 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     await Promise.all(
       this.watch.unfinished().map(async (live) => {
         live.stop.abort();
-        live.call.interrupt({
-          log: this.watch.closeLog(live),
-          at: this.clock.now(),
-        });
+        const { call } = live;
+        const [log, at] = [this.watch.closeLog(live), this.clock.now()];
+        if (!live.mayHaveStarted && call.caller.kind !== "person") {
+          call.end({ ...notRun("refused", CLOSED), log, at });
+        } else {
+          call.interrupt({ log, at });
+        }
         await this.kept(live);
       }),
     );
   }
 
   public async run(input: RunToolInput): Promise<RunToolResponseDto> {
+    const opening: OpeningTurn = { caller: input.caller, refusal: null };
+    this.opening.add(opening);
+    try {
+      return await this.opened(input, opening);
+    } finally {
+      this.opening.delete(opening);
+    }
+  }
+
+  private async opened(
+    input: RunToolInput,
+    opening: OpeningTurn,
+  ): Promise<RunToolResponseDto> {
     const placed = await this.catalog.toRun(input);
     if (placed === null) {
       throw new ToolNotFoundException("no tool has this name", {
@@ -166,7 +180,7 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     if (input.trusts) {
       await this.trust.approve(placed);
     }
-    await this.secretsOf(placed);
+    await this.openings.secretsOf(placed);
     const at = this.clock.now();
     const call = ToolCallAggregate.open({
       id: uuidV7(at),
@@ -174,7 +188,8 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       tool: input.name,
       fingerprint: placed.tool.fingerprint,
       caller: input.caller,
-      given: this.masked(input.given),
+      runsIn: placed.runsIn,
+      given: this.openings.kept(input),
       at,
     });
     await this.calls.open(call, KEPT_CALLS);
@@ -184,8 +199,18 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       await this.kept(live);
       return { kind: "started", callId: call.id };
     }
-    void this.inTurn({ live, input });
+    if (opening.refusal !== null) {
+      await this.calledOff(live, opening.refusal);
+    } else {
+      void this.inTurn({ live, input });
+    }
     return { kind: "started", callId: call.id };
+  }
+
+  public async stepBegan(step: ToolCallStep): Promise<boolean> {
+    return (await this.calls.findOfStep(step)).some((call) =>
+      call.mayHaveRun(),
+    );
   }
 
   public async stop(callId: string): Promise<void> {
@@ -198,16 +223,49 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       }
       return;
     }
-    live.stop.abort();
-    if (!live.hasTurn) {
-      await this.finish(live, this.stopped().end);
-      return;
-    }
-    await this.processes.stop(callId);
-    await live.done.promise;
+    await this.halted(live);
   }
 
-  private inTurn(asked: Asked): Promise<void> {
+  public async stopAllOf(owner: ToolCallsOwner): Promise<boolean> {
+    const isSession = owner.kind === "session";
+    const refusal = isSession ? SESSION_ENDED : TOOL_CALLED_OFF;
+    for (const opening of this.opening) {
+      if (isOwnedBy(opening.caller, owner)) {
+        opening.refusal ??= refusal;
+      }
+    }
+    const gone = await Promise.all(
+      this.watch
+        .unfinished()
+        .filter(
+          ({ call }) =>
+            isOwnedBy(call.caller, owner) &&
+            !(isSession && call.startedAt !== null),
+        )
+        .map((live) => this.calledOff(live, refusal)),
+    );
+    return gone.every(Boolean);
+  }
+
+  private calledOff(live: LiveToolCall, refusal: string): Promise<boolean> {
+    live.refusal = live.call.startedAt === null ? refusal : null;
+    return this.halted(live);
+  }
+
+  private async halted(live: LiveToolCall): Promise<boolean> {
+    live.stop.abort();
+    if (!live.hasTurn) {
+      await this.finish(live, this.openings.stopped(live));
+      return true;
+    }
+    if (!(await this.processes.stop(live.call.id))) {
+      return false;
+    }
+    await live.done.promise;
+    return true;
+  }
+
+  private inTurn(asked: OpeningCall): Promise<void> {
     const { caller, name } = asked.input;
     return caller.kind === "person"
       ? this.played(asked)
@@ -216,107 +274,44 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
         );
   }
 
-  private async played(asked: Asked): Promise<void> {
+  private async played(asked: OpeningCall): Promise<void> {
     const { live, input } = asked;
     if (live.call.endedAt !== null) {
       return;
     }
     live.hasTurn = true;
     try {
-      const opened = await this.opened(asked);
-      await this.finish(
-        live,
-        "end" in opened
-          ? opened.end
-          : await this.launched(asked, opened.launch),
-      );
+      await this.finish(live, await this.outcomeOf(asked));
     } catch (error) {
       this.logger.error("a tool could not be run", {
         tool: input.name,
         err: error,
       });
       await this.processes.stop(live.call.id);
-      await this.finish(live, notRun("not-started", BROKEN).end);
+      await this.finish(live, notRun("not-started", BROKEN));
     }
   }
 
-  private async opened({ live, input }: Asked): Promise<Opened> {
-    const allowed: ToolQuestion[] = [];
+  private async outcomeOf(asked: OpeningCall): Promise<ToolCallEnd> {
     for (;;) {
-      const placed = await this.catalog.toRun(input);
-      if (placed === null) {
-        return notRun("not-started", `${input.name} does not exist.`);
+      const opened = await this.openings.open(asked);
+      if ("end" in opened) {
+        return opened.end;
       }
-      if (this.standings.sinceShown(placed, input.shown) === "changed") {
-        return notRun("refused", CHANGED);
+      const end = await this.launched(asked, opened.launch);
+      if (end !== CHANGED) {
+        return end;
       }
-      const { header, problem } = placed.tool;
-      if (problem !== null) {
-        const where =
-          problem.line === null ? "" : `Line ${String(problem.line)}: `;
-        return notRun("not-started", `${where}${problem.reason}`);
-      }
-      const { args, problems } = this.values.argumentsOf(
-        header.inputs,
-        input.given,
-      );
-      if (problems.length > 0) {
-        return notRun("not-started", problems.join("\n"));
-      }
-      const [{ env, ...secrets }, isTrusted] = await Promise.all([
-        this.secretsOf(placed),
-        this.trust.isTrusted(placed),
-      ]);
-      if (this.isStopped(live)) {
-        return this.stopped();
-      }
-      const verdict = this.gate.verdictOf({
-        caller: input.caller,
-        isTrusted,
-        secrets,
-        allowed,
-      });
-      switch (verdict.kind) {
-        case "run": {
-          return { launch: { placed, args, env } };
-        }
-        case "refuse": {
-          return notRun("refused", verdict.reason);
-        }
-        case "fail": {
-          return notRun("not-started", verdict.reason);
-        }
-        case "ask": {
-          const answer = await this.asked({ live, input }, verdict.question);
-          if (this.isStopped(live)) {
-            return this.stopped();
-          }
-          if (answer !== YES) {
-            return notRun("refused", REFUSED);
-          }
-          allowed.push(verdict.question);
-        }
+      if (asked.input.caller.kind === "person") {
+        return notRun("refused", TOOL_CHANGED);
       }
     }
-  }
-
-  private asked(
-    { live, input }: Asked,
-    question: ToolQuestion,
-  ): ReturnType<ToolAskPort["ask"]> {
-    return this.asker.ask({
-      callId: live.call.id,
-      tool: input.name,
-      caller: input.caller,
-      question,
-      signal: live.stop.signal,
-    });
   }
 
   private async launched(
-    { live, input }: Asked,
-    { placed, args, env }: Launch,
-  ): Promise<ToolCallEnd> {
+    { live, input }: OpeningCall,
+    { placed, args, env }: ToolLaunch,
+  ): Promise<ToolCallEnd | typeof CHANGED> {
     const { tool } = placed;
     const command = this.processes.commandOf(placed);
     const printed = new CappedOutput(TOOL_PRINTED_MOST_BYTES);
@@ -328,6 +323,9 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       timeoutMs: tool.header.timeoutMs,
       signal: live.stop.signal,
       standing: () => this.standings.sinceChecked(placed, input),
+      onStarting: () => {
+        live.mayHaveStarted = true;
+      },
       onStarted: async () => {
         live.call.start({
           fingerprint: tool.fingerprint,
@@ -345,13 +343,12 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       },
     });
     if (outcome.kind === "changed") {
-      return notRun("refused", CHANGED).end;
+      return CHANGED;
     }
     if (outcome.kind === "not-started") {
-      if (this.isStopped(live)) {
-        return this.stopped().end;
-      }
-      return notRun("not-started", this.endings.notStarted(outcome.error)).end;
+      return this.isStopped(live)
+        ? this.openings.stopped(live)
+        : notRun("not-started", this.endings.notStarted(outcome.error));
     }
     return this.endOf(live, { placed, outcome, printed: this.safe(printed) });
   }
@@ -413,11 +410,8 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
     return stop.signal.aborted;
   }
 
-  private stopped(): { end: ToolCallEnd } {
-    return notRun("stopped", TOOL_STOPPED);
-  }
-
-  private async finish(live: LiveToolCall, end: ToolCallEnd): Promise<void> {
+  private async finish(live: LiveToolCall, ended: ToolCallEnd): Promise<void> {
+    const end = await this.openings.endOf(live, ended);
     if (live.call.endedAt !== null) {
       return;
     }
@@ -442,33 +436,5 @@ export class ToolCallService implements OnModuleInit, OnModuleDestroy {
       });
     }
     this.watch.ended(live, { isSaved });
-  }
-
-  private secretsOf({
-    tool,
-    repoRoot,
-  }: PlacedTool): Promise<ToolSecretEnvironment> {
-    return this.secrets.environmentForTool({
-      tool: tool.name,
-      repoRoot,
-      names: tool.header.secrets,
-    });
-  }
-
-  private masked({ values, arguments: args }: ToolGiven): KeptGiven {
-    const mask = (text: string): string => this.secrets.maskText(text);
-    const kept = Object.entries(values).map(([name, given]) => ({
-      name: mask(name),
-      given: given.map(mask),
-      isMasked: given.some((value) => mask(value) !== value),
-    }));
-    return {
-      values: Object.fromEntries(kept.map(({ name, given }) => [name, given])),
-      arguments: args.map(mask),
-      masked: {
-        values: kept.filter(({ isMasked }) => isMasked).map(({ name }) => name),
-        arguments: args.some((value) => mask(value) !== value),
-      },
-    };
   }
 }

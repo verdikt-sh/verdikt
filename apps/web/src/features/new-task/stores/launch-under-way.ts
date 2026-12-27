@@ -3,7 +3,12 @@ import { create } from "zustand";
 
 import type { SessionArrival } from "~/features/new-task/lib/session-arrival";
 
-export type StartQuestion = { check: StartCheck; arrival: SessionArrival };
+export type Departure = { arrival: SessionArrival; leftOut: string[] };
+
+export type StartQuestion = Departure & {
+  check: StartCheck;
+  changedMeanwhile: boolean;
+};
 
 type LaunchUnderWayActions = {
   shown: () => StartQuestion | null;

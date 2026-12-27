@@ -33,6 +33,12 @@ import {
   stepIdSchema,
 } from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-step-parts.schema";
 import {
+  TOOL_KEY,
+  TOOL_STEP_KEYS,
+  toolsSchema,
+  toolStepOf,
+} from "@repo/core/modules/flow/adapters/flow-disk/flow-disk-tool-step.schema";
+import {
   AGENT_SECRETS_PROBLEM,
   agentSchema,
   askFieldsSchema,
@@ -65,6 +71,7 @@ const skillStepSchema = z.strictObject({
   outputs: outputsSchema,
   confirm: z.boolean().default(false),
   mcp: mcpSchema,
+  tools: toolsSchema,
   agent: agentSchema,
   ...notifySchema,
   ...foreachSchema,
@@ -104,6 +111,7 @@ export const STEP_KEYS: readonly string[] = [
       .keyof()
       .options.map((key) => (key === "transition" ? "then" : key)),
     ...RUN_STEP_KEYS,
+    ...TOOL_STEP_KEYS,
     ...askStepSchema.keyof().options,
     ...chooseStepSchema.keyof().options,
     ...mergeStepSchema.keyof().options,
@@ -123,6 +131,7 @@ export const STEP_KIND_KEYS: Readonly<
 > = {
   skill: "skill",
   script: RUN_KEY,
+  tool: TOOL_KEY,
   ask: ASK_KEY,
   choose: CHOOSE_KEY,
   merge: MERGE_KEY,
@@ -143,7 +152,7 @@ const CHOOSE_KEYS_PROBLEM =
 const MERGE_STEP_KEYS: readonly string[] = mergeStepSchema.keyof().options;
 
 const ONE_KIND_PROBLEM =
-  "a step is one of skill:, run:, ask:, choose:, merge:, flow: or workflow:";
+  "a step is one of skill:, run:, tool:, ask:, choose:, merge:, flow: or workflow:";
 
 const FLOW_STEP_KEYS: readonly string[] = flowStepSchema.keyof().options;
 
@@ -288,22 +297,26 @@ function mergeStepOf(
   };
 }
 
-function oneKindProblem(context: z.RefinementCtx): Step {
+function oneKindProblem(kind: string, context: z.RefinementCtx): Step {
   context.addIssue({
     code: "custom",
     message: ONE_KIND_PROBLEM,
-    path: [WORKFLOW_KEY],
+    path: [kind],
   });
   return z.NEVER;
+}
+
+function namesOtherKind(raw: Record<string, unknown>, kind: string): boolean {
+  return Object.values(STEP_KIND_KEYS).some(
+    (key) => key !== kind && key in raw,
+  );
 }
 
 function flowKeyProblem(raw: Record<string, unknown>): {
   key: string;
   problem: string;
 } | null {
-  if (
-    Object.values(STEP_KIND_KEYS).some((key) => key !== FLOW_KEY && key in raw)
-  ) {
+  if (namesOtherKind(raw, FLOW_KEY)) {
     return { key: FLOW_KEY, problem: ONE_KIND_PROBLEM };
   }
   if (WORKSPACE_KEY in raw) {
@@ -370,11 +383,14 @@ export const stepSchema = z
       return flowStepOf(raw, context);
     }
     if (WORKFLOW_KEY in raw) {
-      return Object.values(STEP_KIND_KEYS).some(
-        (key) => key !== WORKFLOW_KEY && key in raw,
-      )
-        ? oneKindProblem(context)
+      return namesOtherKind(raw, WORKFLOW_KEY)
+        ? oneKindProblem(WORKFLOW_KEY, context)
         : workflowStepOf(raw, context);
+    }
+    if (TOOL_KEY in raw) {
+      return namesOtherKind(raw, TOOL_KEY)
+        ? oneKindProblem(TOOL_KEY, context)
+        : toolStepOf(raw, { context, stepKeys: STEP_KEYS });
     }
     if (CHOOSE_KEY in raw) {
       return chooseStepOf(raw, context);

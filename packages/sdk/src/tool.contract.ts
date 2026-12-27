@@ -1,8 +1,8 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-import { flowOpenedSchema } from "./flow-local.js";
-import { startSecretSchema } from "./flow-secret.contract";
+import { flowOpenedSchema, toolNameSchema } from "./flow-local.js";
+import { secretSetSchema, startSecretSchema } from "./flow-secret.contract";
 import {
   outputTypeSchema,
   scriptDiffSchema,
@@ -85,7 +85,7 @@ export const toolCatalogChangeSchema = z.strictObject({});
 
 export const getToolInputSchema = z.strictObject({
   repoId: z.uuid().nullable(),
-  name: z.string().min(1).max(1024),
+  name: toolNameSchema,
 });
 
 export const toolDiffSchema = scriptDiffSchema.extend({
@@ -110,6 +110,34 @@ export const toolDetailSchema = toolSummarySchema.extend({
 
 export const toolDetailReadSchema = toolDetailSchema.nullable();
 
+export const startToolSchema = z.strictObject({
+  name: z.string(),
+  script: z.string(),
+  language: toolLanguageSchema.nullable(),
+  description: z.string().nullable(),
+  secrets: z.array(z.string()),
+  confirm: toolConfirmSchema,
+  helpers: z.array(z.string()),
+  loadsOutside: z.boolean(),
+  reason: z.enum(["new", "changed"]),
+  fingerprint: z.string(),
+  content: z.string(),
+  diff: toolDiffSchema.nullable(),
+  changedBy: z.string().nullable(),
+  changedAt: z.string().nullable(),
+});
+
+export const startToolsSchema = z.strictObject({
+  branch: z.string().nullable(),
+  questions: z.array(startToolSchema),
+  canLeaveOut: z.boolean(),
+  secrets: z.array(startSecretSchema),
+});
+
+export const shownToolsSchema = z
+  .array(z.object({ name: toolNameSchema, fingerprint: z.string().min(1) }))
+  .default([]);
+
 export const listToolFilesInputSchema = z.strictObject({ repoId: z.uuid() });
 
 export const toolFilesSchema = z.strictObject({
@@ -129,6 +157,17 @@ export const toolFileShownSchema = flowOpenedSchema;
 
 export const toolDoneSchema = z.null();
 
+export const toolUseSchema = z.strictObject({
+  repoId: z.uuid().nullable(),
+  name: z.string(),
+  usedBy: z.array(z.string()),
+  allowedIn: z.array(z.string()),
+});
+
+export const toolUsesSchema = z.strictObject({
+  uses: z.array(toolUseSchema),
+});
+
 export const toolCallStatusSchema = z.enum([
   "waiting",
   "running",
@@ -147,19 +186,26 @@ export const toolCallEndingSchema = z.enum([
   "refused",
 ]);
 
+export const toolAgentCallerSchema = z.strictObject({
+  kind: z.literal("agent"),
+  taskId: z.string(),
+  sessionId: z.string(),
+  agent: z.string(),
+});
+
+export const toolFlowCallerSchema = z.strictObject({
+  kind: z.literal("flow"),
+  taskId: z.string(),
+  runId: z.string(),
+  stepSeq: z.number().int().nonnegative(),
+  attempt: z.number().int().nonnegative(),
+  flow: z.string(),
+});
+
 export const toolCallerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("person") }),
-  z.strictObject({
-    kind: z.literal("agent"),
-    taskId: z.string(),
-    sessionId: z.string(),
-  }),
-  z.strictObject({
-    kind: z.literal("flow"),
-    taskId: z.string(),
-    runId: z.string(),
-    stepSeq: z.number().int().nonnegative(),
-  }),
+  toolAgentCallerSchema,
+  toolFlowCallerSchema,
 ]);
 
 export const toolGivenSchema = z.strictObject({
@@ -195,6 +241,7 @@ export const toolCallOutputSchema = z.strictObject({
 });
 
 export const toolCallDetailSchema = toolCallSchema.extend({
+  runsIn: z.string().nullable(),
   failure: z.string().nullable(),
   outputs: z.array(toolCallOutputSchema).nullable(),
 });
@@ -257,10 +304,90 @@ export const lastToolCallsSchema = z.strictObject({
 
 export const toolCallsChangeSchema = z.strictObject({});
 
+export const taskToolCallsInputSchema = z.strictObject({ taskId: z.uuid() });
+
+export const toolAskerSchema = z.discriminatedUnion("kind", [
+  toolAgentCallerSchema,
+  toolFlowCallerSchema,
+]);
+
+export const toolTrustAskSchema = z.strictObject({
+  kind: z.literal("trust"),
+  trust: z.enum(["new", "changed"]),
+  language: toolLanguageSchema.nullable(),
+  content: z.string(),
+  diff: toolDiffSchema.nullable(),
+  helpers: z.array(z.string()),
+  loadsOutside: z.boolean(),
+  secrets: z.array(z.string()),
+  confirm: toolConfirmSchema,
+  before: z
+    .strictObject({
+      secrets: z.array(z.string()),
+      confirm: toolConfirmSchema,
+    })
+    .nullable(),
+  changedInTask: z.boolean(),
+  changedBy: z.string().nullable(),
+  inRepoAtStart: z.boolean().nullable(),
+  mayKeep: z.boolean(),
+});
+
+export const toolConfirmAskSchema = z.strictObject({
+  kind: z.literal("confirm"),
+  confirm: z.enum(["once", "always"]),
+  given: toolGivenSchema,
+  defaults: z.array(z.string()),
+});
+
+export const toolSecretAskSchema = z.strictObject({
+  kind: z.literal("secret"),
+  secret: z.string(),
+  lookedIn: z.array(z.enum(["settings", "env-file"])),
+  envFileUnreadable: z.boolean(),
+});
+
+export const toolQuestionSchema = z.strictObject({
+  id: z.uuid(),
+  callId: z.uuid(),
+  taskId: z.string(),
+  askedAt: z.string(),
+  caller: toolAskerSchema,
+  by: z.string(),
+  repoId: z.uuid().nullable(),
+  name: z.string(),
+  level: toolLevelSchema,
+  file: z.string(),
+  description: z.string().nullable(),
+  fingerprint: z.string(),
+  ask: z.discriminatedUnion("kind", [
+    toolTrustAskSchema,
+    toolConfirmAskSchema,
+    toolSecretAskSchema,
+  ]),
+});
+
+export const toolQuestionsSchema = z.strictObject({
+  questions: z.array(toolQuestionSchema),
+});
+
+export const answerToolQuestionInputSchema = z.strictObject({
+  questionId: z.uuid(),
+  answer: z.enum(["yes", "no"]),
+  keepWhileEditing: z.boolean(),
+  secret: z.string().max(65_536).nullable(),
+});
+
+export const toolQuestionAnsweredSchema = z.strictObject({
+  outcome: z.enum(["done", "denied", "changed", "not-saved", "gone"]),
+  notSaved: secretSetSchema.nullable(),
+});
+
 export const toolContract = {
   groups: oc.output(toolGroupsSchema),
   watchCatalog: oc.output(eventIterator(toolCatalogChangeSchema)),
   get: oc.input(getToolInputSchema).output(toolDetailReadSchema),
+  uses: oc.output(toolUsesSchema),
   files: oc.input(listToolFilesInputSchema).output(toolFilesSchema),
   showFile: oc.input(showToolFileInputSchema).output(toolFileShownSchema),
   remove: oc.input(toolFileInputSchema).output(toolDoneSchema),
@@ -272,6 +399,14 @@ export const toolContract = {
   calls: oc.input(toolCallsInputSchema).output(toolCallsSchema),
   lastCalls: oc.output(lastToolCallsSchema),
   watchCalls: oc.output(eventIterator(toolCallsChangeSchema)),
+  taskCalls: oc.input(taskToolCallsInputSchema).output(toolCallsSchema),
+  watchTaskCalls: oc
+    .input(taskToolCallsInputSchema)
+    .output(eventIterator(toolCallsChangeSchema)),
+  watchQuestions: oc.output(eventIterator(toolQuestionsSchema)),
+  answer: oc
+    .input(answerToolQuestionInputSchema)
+    .output(toolQuestionAnsweredSchema),
 };
 
 export type ToolLevel = z.infer<typeof toolLevelSchema>;
@@ -293,6 +428,8 @@ export type ToolDetailRead = z.infer<typeof toolDetailReadSchema>;
 export type ToolFileInput = z.infer<typeof toolFileInputSchema>;
 export type ShowToolFileInput = z.infer<typeof showToolFileInputSchema>;
 export type ToolFileShown = z.infer<typeof toolFileShownSchema>;
+export type ToolUse = z.infer<typeof toolUseSchema>;
+export type ToolUses = z.infer<typeof toolUsesSchema>;
 export type ToolDone = z.infer<typeof toolDoneSchema>;
 export type ToolCallStatus = z.infer<typeof toolCallStatusSchema>;
 export type ToolCallEnding = z.infer<typeof toolCallEndingSchema>;
@@ -316,3 +453,16 @@ export type ToolCalls = z.infer<typeof toolCallsSchema>;
 export type LastToolCall = z.infer<typeof lastToolCallSchema>;
 export type LastToolCalls = z.infer<typeof lastToolCallsSchema>;
 export type ToolCallsChange = z.infer<typeof toolCallsChangeSchema>;
+export type StartTool = z.infer<typeof startToolSchema>;
+export type StartTools = z.infer<typeof startToolsSchema>;
+export type TaskToolCallsInput = z.infer<typeof taskToolCallsInputSchema>;
+export type ToolAsker = z.infer<typeof toolAskerSchema>;
+export type ToolTrustAsk = z.infer<typeof toolTrustAskSchema>;
+export type ToolConfirmAsk = z.infer<typeof toolConfirmAskSchema>;
+export type ToolSecretAsk = z.infer<typeof toolSecretAskSchema>;
+export type ToolQuestion = z.infer<typeof toolQuestionSchema>;
+export type ToolQuestions = z.infer<typeof toolQuestionsSchema>;
+export type AnswerToolQuestionInput = z.infer<
+  typeof answerToolQuestionInputSchema
+>;
+export type ToolQuestionAnswered = z.infer<typeof toolQuestionAnsweredSchema>;

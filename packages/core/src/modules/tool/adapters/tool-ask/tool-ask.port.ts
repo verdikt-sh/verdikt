@@ -1,19 +1,34 @@
 import type {
-  ToolCaller,
+  HeldVersion,
+  ToolAsker,
+  ToolGiven,
   ToolQuestion,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 
 export const TOOL_ASK_PORT = Symbol("TOOL_ASK_PORT");
 
+export interface ToolAskPlace {
+  repoId: string | null;
+  name: string;
+  worktree: string | null;
+}
+
 export interface ToolAskInput {
   callId: string;
-  tool: string;
-  caller: ToolCaller;
+  place: ToolAskPlace;
+  caller: ToolAsker;
+  given: ToolGiven;
+  defaults: string[];
   question: ToolQuestion;
+  held: HeldVersion | null;
+  envFileUnreadable: boolean;
   signal: AbortSignal;
 }
 
-export type ToolAskAnswer = "yes" | "no";
+export type ToolAskAnswer =
+  | { kind: "yes"; keeps: boolean }
+  | { kind: "no" }
+  | { kind: "again" };
 
 export interface ToolAskPort {
   ask(input: ToolAskInput): Promise<ToolAskAnswer>;

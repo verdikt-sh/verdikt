@@ -83,6 +83,7 @@ export class ItemOverrideDomainService {
     }
     const counted =
       kind !== "script" &&
+      kind !== "tool" &&
       this.agents.has(this.agents.agentOf(override.agent ?? agent), "usage");
     const tokens = counted ? budget.tokens : null;
     return budget.minutes === null && tokens === null

@@ -536,6 +536,7 @@ describe("the flow routes", () => {
       missing: [],
       secrets: [],
       signIns: [],
+      tools: null,
       questions: [],
     });
     const created = await client.task.create({
@@ -927,6 +928,10 @@ describe("the flow routes", () => {
             model: null,
             effort: null,
             takesLaunchText: true,
+            with: null,
+            arguments: null,
+            tools: [],
+            confirm: false,
             problem: "Step 1 calls /deploy, a skill this repo does not have.",
             place: {
               line: 2,

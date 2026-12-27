@@ -187,6 +187,7 @@ beforeEach(() => {
     refused: null,
     missing: [],
     secrets: [],
+    tools: null,
     signIns: [],
     questions: [],
   });

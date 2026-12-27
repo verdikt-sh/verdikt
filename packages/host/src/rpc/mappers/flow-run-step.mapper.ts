@@ -12,6 +12,7 @@ import type {
   FlowRunAskStep,
   FlowRunScriptStep,
   FlowRunSkillStep,
+  FlowRunToolStep,
   FlowRunChooseStep,
   FlowRunMergeStep,
   MergeConflict,
@@ -100,6 +101,23 @@ export function toFlowRunScriptStep(
     kind: "script",
     id: step.id,
     path: step.path,
+    transition: step.transition,
+    outputs: step.outputs,
+    status: step.status,
+    round: step.round,
+  };
+}
+
+export function toFlowRunToolStep(
+  step: Extract<FlowRunResponseDto["steps"][number], { kind: "tool" }>,
+): FlowRunToolStep {
+  return {
+    kind: "tool",
+    id: step.id,
+    tool: step.tool,
+    with: step.with === null ? null : { ...step.with },
+    arguments: step.arguments === null ? null : [...step.arguments],
+    confirm: step.confirm,
     transition: step.transition,
     outputs: step.outputs,
     status: step.status,

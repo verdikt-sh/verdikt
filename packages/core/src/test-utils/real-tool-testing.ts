@@ -25,6 +25,7 @@ import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environmen
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { NodeToolDiskAdapter } from "@repo/core/modules/tool/adapters/tool-disk/node-tool-disk.adapter";
 import { TOOL_DISK_PORT } from "@repo/core/modules/tool/adapters/tool-disk/tool-disk.port";
+import type { ToolQuestionResponseDto } from "@repo/core/modules/tool/mappers/tool-question.response.dto";
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import { hostPlatform } from "@repo/core/test-utils/platform-testing";
@@ -78,9 +79,23 @@ export interface RealToolBed extends TaskCreationBed {
 
 export interface RealToolBedOptions {
   top: string;
+  imports?: NonNullable<TaskCreationBedOptions["imports"]>;
   folders?: readonly string[];
   launch?: Readonly<Record<string, string>>;
   overrides?: NonNullable<TaskCreationBedOptions["overrides"]>;
+}
+
+export type AskedToolQuestion = ToolQuestionResponseDto;
+
+export type ToolAnswer = Parameters<ToolService["answer"]>[0];
+
+export async function openToolQuestions(
+  tools: ToolService,
+): Promise<AskedToolQuestion[]> {
+  const stream = tools.watchQuestions({});
+  const next = await stream.next();
+  await stream.return(undefined);
+  return next.done === true ? [] : next.value.questions;
 }
 
 export async function hasProgram(name: string): Promise<boolean> {
@@ -98,6 +113,7 @@ export async function realToolsFolder(): Promise<string> {
 
 export async function bootRealTools({
   top,
+  imports = [],
   folders = [],
   launch = {},
   overrides = [],
@@ -121,7 +137,7 @@ export async function bootRealTools({
       filename: join(top, "verdikt.sqlite"),
     }),
     env: { VERDIKT_SHELL_ENV: "skip" },
-    imports: [CoreToolModule],
+    imports: [CoreToolModule, ...imports],
     overrides: [
       { provide: TOOL_DISK_PORT, useValue: new HomedToolDiskAdapter(home) },
       { provide: GIT_HISTORY_PORT, useValue: new FakeGitHistoryAdapter() },

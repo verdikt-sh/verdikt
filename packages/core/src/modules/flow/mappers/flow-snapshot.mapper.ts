@@ -55,6 +55,7 @@ export function flowSnapshotJson(
           confirm: false,
           notify: null,
           mcp: [],
+          tools: [],
           variantStep: null,
           agent: null,
         })),

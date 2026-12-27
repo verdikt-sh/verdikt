@@ -9,15 +9,24 @@ import type {
 import type { LocalFileChange } from "@repo/core/modules/flow/domain/flow/local-flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
+import { isNamedBy } from "@repo/core/modules/flow/domain/services/tool-step/tool-step.domain-service";
 import { WorkflowStepDomainService } from "@repo/core/modules/flow/domain/services/workflow-step/workflow-step.domain-service";
 import { SkillReferenceVO } from "@repo/core/modules/flow/domain/skill-reference/skill-reference.vo";
+import type { OfferedTool } from "@repo/core/modules/tool/domain/tool/tool.types";
 
 export interface LocalSources {
   base: readonly FlowFile[];
   workingTree: readonly FlowFile[];
   changedScripts: ReadonlyMap<string, LocalFileChange>;
   changedSkills: ReadonlyMap<string, readonly LocalFileChange[]>;
+  tools: readonly OfferedTool[];
   level: FlowLevel;
+}
+
+export interface FlowToolsInput {
+  definition: FlowDefinition | null;
+  text: string;
+  tools: readonly OfferedTool[];
 }
 
 interface FlowScriptsInput {
@@ -32,6 +41,8 @@ const SCRIPT_NAMED =
   /\b(?:run|suggest|refresh|notify|path):\s*["']?\.\/(?<path>[^\s"',{}[\]]+)/gu;
 
 const WORKFLOW_NAMED = /\bworkflow:\s*["']?(?<name>[^\s"',{}[\]/]+)/gu;
+
+const TOOL_NAMED = /\btool:\s*["']?(?<name>[^\s"',{}[\]]+)/gu;
 
 @Injectable()
 export class LocalCopyDomainService {
@@ -89,6 +100,57 @@ export class LocalCopyDomainService {
         }),
       ),
     ];
+  }
+
+  public toolFilesRunBy(
+    definition: FlowDefinition | null,
+    tools: readonly OfferedTool[],
+  ): string[] {
+    return this.filesOf(
+      (definition?.steps ?? []).flatMap((step) => {
+        if (step.kind === "tool") {
+          return [step.tool];
+        }
+        return step.kind === "skill" ? step.tools : [];
+      }),
+      tools,
+    );
+  }
+
+  public toolFilesOf({ definition, text, tools }: FlowToolsInput): string[] {
+    const named = [...this.codeOf(text).matchAll(TOOL_NAMED)].map(
+      ({ groups }) => groups?.name ?? "",
+    );
+    return [
+      ...new Set([
+        ...this.toolFilesRunBy(definition, tools),
+        ...this.filesOf(named, tools),
+      ]),
+    ];
+  }
+
+  private filesOf(
+    names: readonly string[],
+    tools: readonly OfferedTool[],
+  ): string[] {
+    return [
+      ...new Set(
+        tools
+          .filter(
+            (tool) =>
+              tool.level === "project" &&
+              names.some((name) => isNamedBy(tool, name)),
+          )
+          .flatMap(({ files }) => files),
+      ),
+    ];
+  }
+
+  private codeOf(text: string): string {
+    return text
+      .split("\n")
+      .map((line) => line.replace(COMMENT, ""))
+      .join("\n");
   }
 
   public skillsRunBy(definition: FlowDefinition | null): string[] {
@@ -149,10 +211,7 @@ export class LocalCopyDomainService {
   }
 
   private scriptsNamedIn(text: string, level: FlowLevel): string[] {
-    const code = text
-      .split("\n")
-      .map((line) => line.replace(COMMENT, ""))
-      .join("\n");
+    const code = this.codeOf(text);
     const scripts = [...code.matchAll(SCRIPT_NAMED)].map(
       ({ groups }) => groups?.path ?? "",
     );
@@ -169,6 +228,7 @@ export class LocalCopyDomainService {
     workingTree,
     changedScripts,
     changedSkills,
+    tools,
     level,
   }: LocalSources): Set<string> {
     const merged = new Map(
@@ -180,13 +240,12 @@ export class LocalCopyDomainService {
         .filter(
           (file) =>
             merged.get(file.file) !== this.contentOf(file) ||
-            [
-              ...this.scriptsRunBy(file.definition, level),
-              ...this.scriptsRunBy(
-                atBase.get(file.name)?.definition ?? null,
-                level,
-              ),
-            ].some((path) => changedScripts.has(path)) ||
+            [file.definition, atBase.get(file.name)?.definition ?? null]
+              .flatMap((definition) => [
+                ...this.scriptsRunBy(definition, level),
+                ...this.toolFilesRunBy(definition, tools),
+              ])
+              .some((path) => changedScripts.has(path)) ||
             this.skillFilesOf(
               [file.definition, atBase.get(file.name)?.definition ?? null],
               changedSkills,
@@ -201,6 +260,7 @@ export class LocalCopyDomainService {
     workingTree,
     changedScripts,
     changedSkills,
+    tools,
     level,
   }: LocalSources): LocalFileChange[] {
     const before = new Map(
@@ -231,9 +291,10 @@ export class LocalCopyDomainService {
       });
     const scripts = [
       ...new Set(
-        [...base, ...workingTree].flatMap((file) =>
-          this.scriptsRunBy(file.definition, level),
-        ),
+        [...base, ...workingTree].flatMap(({ definition }) => [
+          ...this.scriptsRunBy(definition, level),
+          ...this.toolFilesRunBy(definition, tools),
+        ]),
       ),
     ]
       .toSorted((a, b) => a.localeCompare(b, "en"))

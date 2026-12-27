@@ -6,5 +6,6 @@ export class SessionInputNeededEvent {
     public readonly sessionId: string,
     public readonly ask: SessionAsk["ask"],
     public readonly request: string,
+    public readonly toolQuestionId: string | null = null,
   ) {}
 }

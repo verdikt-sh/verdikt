@@ -49,7 +49,9 @@ import { TaskOutboxService } from "@repo/core/modules/task/services/task-outbox/
 import { TaskPickUpService } from "@repo/core/modules/task/services/task-pick-up/task-pick-up.service";
 import { TaskSessionTitleService } from "@repo/core/modules/task/services/task-session-title/task-session-title.service";
 import { TaskSessionTurnService } from "@repo/core/modules/task/services/task-session-turn/task-session-turn.service";
+import { TaskToolService } from "@repo/core/modules/task/services/task-tool/task-tool.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
+import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 
@@ -59,6 +61,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     CorePreferenceModule,
     CoreSessionModule,
     CoreFlowModule,
+    CoreToolModule,
   ],
   providers: [
     CoreDatabaseModule.provideTables(TASK_DB),
@@ -127,6 +130,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
     TaskSessionTurnService,
     TaskBranchService,
     TaskFlowTurnService,
+    TaskToolService,
     TaskCutLaunchService,
     TaskSessionTitleService,
   ],

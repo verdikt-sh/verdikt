@@ -26,6 +26,7 @@ export const flowStepSchema = z.strictObject({
     "merge",
     "flow",
     "workflow",
+    "tool",
     "unknown",
   ]),
   next: z.array(flowStepEdgeSchema),
@@ -38,6 +39,10 @@ export const flowStepSchema = z.strictObject({
   effort: effortSchema.nullable(),
   problem: z.string().nullable(),
   place: problemPlaceSchema.nullable(),
+  with: z.record(z.string(), z.string()).nullable(),
+  arguments: z.array(z.string()).nullable(),
+  tools: z.array(z.string()),
+  confirm: z.boolean(),
 });
 
 const stepChangeSchema = z.enum(["same", "added", "changed", "removed"]);
@@ -111,6 +116,7 @@ export const stepWithRunsSchema = z.strictObject({
     "merge",
     "flow",
     "workflow",
+    "tool",
   ]),
   does: z.string(),
   next: z.array(stepEdgeSchema),

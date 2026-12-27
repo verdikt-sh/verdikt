@@ -15,6 +15,7 @@ import type {
   SkipStepInput,
   SignInServerAgainInput,
   SignInServerInput,
+  StartRunAgainInput,
   TrustFlowInput,
   TrustRunAgainInput,
   TrustStepInput,
@@ -234,7 +235,7 @@ export function useRunFlowAgain() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: orpc.flow.runAgain.mutationKey(),
-    mutationFn: (input: RunAgainInput) => orpc.flow.runAgain.call(input),
+    mutationFn: (input: StartRunAgainInput) => orpc.flow.runAgain.call(input),
     onSuccess: async ({ target }) => {
       await queryClient.invalidateQueries({
         queryKey: orpc.flow.taskRuns.key(),

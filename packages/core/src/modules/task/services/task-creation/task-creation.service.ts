@@ -47,6 +47,7 @@ import {
   type TaskListPort,
 } from "@repo/core/modules/task/services/task-list/task-list.port";
 import { TaskOrganisationService } from "@repo/core/modules/task/services/task-organisation/task-organisation.service";
+import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
   type LockedCopiesProvider,
   WorktreeService,
@@ -109,6 +110,7 @@ export class TaskCreationService {
     private readonly clock: ClockService,
     private readonly flows: FlowService,
     private readonly sessions: SessionService,
+    private readonly tools: ToolService,
     @Inject(TASK_LIST) private readonly list: TaskListPort,
     logging: LoggingService,
   ) {
@@ -168,11 +170,21 @@ export class TaskCreationService {
         : this.repos.startNameOf({ root: repo.root, ref: startRef }),
     ]);
     const { task } = started;
+    if (launch === null) {
+      await this.tools.leaveOut({
+        taskId: task.id,
+        names: props.withoutTools,
+        broughtBack: [],
+      });
+    }
     const newSession = { ...props.session, taskId: task.id, prompt };
     const { session, flowStep } =
       launch === null
         ? { session: await this.sessions.create(newSession), flowStep: null }
-        : await this.flows.createSession(newSession, launch);
+        : await this.flows.createSession(newSession, {
+            launch,
+            withoutTools: props.withoutTools,
+          });
     const keepTask = async () => {
       await this.organisations.saveNew(task, props.orgId);
       saved();

@@ -7,6 +7,7 @@ import type {
   Task,
   TaskList,
   TaskRun,
+  ToolCallDetail,
 } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -22,6 +23,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { toolCall } from "~/__tests__/tools";
 import {
   HeaderSlot,
   HeaderSlotProvider,
@@ -38,6 +40,8 @@ const host = vi.hoisted(() => ({
   watchStep: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   documents: vi.fn<(input: unknown) => Promise<unknown>>(),
   restoreRun: vi.fn<(input: unknown) => Promise<unknown>>(),
+  taskCalls: vi.fn<(input: unknown) => Promise<unknown>>(),
+  watchCall: vi.fn<(input: unknown) => Promise<AsyncIterable<unknown>>>(),
   launch: vi.fn<(input: unknown) => Promise<unknown>>(),
   stopLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
   runLaunch: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -53,6 +57,11 @@ vi.mock("~/lib/host", async () => {
       runStep: (input: unknown) => host.runStep(input),
       taskRuns: (input: unknown) => host.taskRuns(input),
       stepsOfRun: (input: unknown) => host.stepsOfRun(input),
+    },
+    tool: {
+      taskCalls: (input: unknown) => host.taskCalls(input),
+      watchTaskCalls: () => new Promise(() => undefined),
+      watchCall: (input: unknown) => host.watchCall(input),
     },
     document: { list: (input: unknown) => host.documents(input) },
     script: {
@@ -1672,4 +1681,228 @@ it("says an item refused before its session has none to open, with Retry above, 
     await screen.findByText("This step has no session to open."),
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+const TOOL_STEP = {
+  kind: "tool",
+  id: "publish",
+  tool: "reports/publish",
+  with: { client: "nova", report: "report.md" },
+  arguments: null,
+  confirm: true,
+  transition: "goes-on",
+  outputs: {},
+  status: "running",
+  round: 0,
+} as const;
+
+const COMMAND =
+  "$ verdikt tool run reports/publish --client nova --report report.md";
+
+function toolStepCall(
+  more: Partial<ToolCallDetail> = {},
+  attempt = 1,
+): ToolCallDetail {
+  return toolCall({
+    name: "reports/publish",
+    caller: {
+      kind: "flow",
+      taskId: TASK_ID,
+      runId: RUN_ID,
+      stepSeq: 1,
+      attempt,
+      flow: "client-report",
+    },
+    given: {
+      values: { client: ["nova"], report: ["report.md"] },
+      arguments: [],
+      masked: { values: [], arguments: false },
+    },
+    startedAt: "2026-12-18T10:00:00.000Z",
+    endedAt: "2026-12-18T10:00:04.000Z",
+    runsIn: "~/Verdikt/worktrees/platform/report",
+    ...more,
+  });
+}
+
+async function* callFollowed(call: ToolCallDetail, text: string) {
+  yield await Promise.resolve({
+    call,
+    lines: text === "" ? [] : [{ n: 0, stream: "out", text }],
+    dropped: 0,
+    next: 1,
+  });
+}
+
+function openToolStep({
+  status,
+  calls,
+  text = "",
+}: {
+  status:
+    | "running"
+    | "suspended"
+    | "success"
+    | "failed"
+    | "canceled"
+    | "interrupted";
+  calls: ToolCallDetail[];
+  text?: string;
+}): void {
+  const run: FlowRun = {
+    ...RUN,
+    steps: RUN.steps.map((step) =>
+      step.kind === "script" ? { ...TOOL_STEP, status } : step,
+    ),
+  };
+  host.runStep.mockResolvedValue({ run, seq: 1, taskId: TASK_ID });
+  host.launch.mockReturnValue(new Promise(() => undefined));
+  host.taskCalls.mockResolvedValue({ calls });
+  const [call] = calls;
+  if (call !== undefined) {
+    host.watchCall.mockResolvedValue(callFollowed(call, text));
+  }
+  openStep({ tasks: [task()], flowConversations: [] });
+}
+
+it("reads a tool step that passed: its folder, the command with its values, its output, its exit code and how long it took", async () => {
+  openToolStep({
+    status: "success",
+    calls: [toolStepCall()],
+    text: "Uploaded the report of nova",
+  });
+
+  const log = await screen.findByRole("log", { name: "reports/publish log" });
+  await vi.waitFor(() => {
+    expect(log).toHaveTextContent("Uploaded the report of nova");
+  });
+  expect(log).toHaveTextContent("~/Verdikt/worktrees/platform/report");
+  expect(log).toHaveTextContent(COMMAND);
+  expect(log).toHaveTextContent("Exited with code 0");
+  expect(screen.getByText("exit 0 · 4s")).toBeVisible();
+  expect(host.step).not.toHaveBeenCalled();
+});
+
+it("says a tool step waits for its answer in the header, with its command and nothing of an end", async () => {
+  openToolStep({
+    status: "suspended",
+    calls: [
+      toolStepCall({
+        status: "waiting",
+        ending: null,
+        exitCode: null,
+        startedAt: null,
+        endedAt: null,
+      }),
+    ],
+  });
+
+  const log = await screen.findByRole("log", { name: "reports/publish log" });
+  expect(log).toHaveTextContent(COMMAND);
+  expect(
+    within(screen.getByRole("banner")).getByRole("img", {
+      name: "Needs input",
+    }),
+  ).toBeVisible();
+  expect(screen.getByText(/^running/u)).toBeVisible();
+  expect(log).not.toHaveTextContent("Exited");
+});
+
+it("says a tool step the person refused did not run, without an exit code", async () => {
+  openToolStep({
+    status: "failed",
+    calls: [
+      toolStepCall({
+        status: "refused",
+        ending: "refused",
+        exitCode: null,
+        startedAt: null,
+        failure: "You chose not to run it.",
+      }),
+    ],
+  });
+
+  const log = await screen.findByRole("log", { name: "reports/publish log" });
+  await vi.waitFor(() => {
+    expect(log).toHaveTextContent("You chose not to run it.");
+  });
+  expect(log).not.toHaveTextContent("Exited");
+  expect(screen.getByText("not run")).toBeVisible();
+});
+
+it("shows a tool step at work, not asking, between its call and its start", async () => {
+  openToolStep({
+    status: "running",
+    calls: [
+      toolStepCall({
+        status: "waiting",
+        ending: null,
+        exitCode: null,
+        startedAt: null,
+        endedAt: null,
+      }),
+    ],
+  });
+
+  await screen.findByRole("log", { name: "reports/publish log" });
+  expect(
+    within(screen.getByRole("banner")).getByRole("img", { name: "Working" }),
+  ).toBeVisible();
+});
+
+it.each([
+  { status: "canceled", marks: 0 },
+  { status: "interrupted", marks: 1 },
+] as const)(
+  "marks a refused tool step that is $status as the sidebar does",
+  async ({ status, marks }) => {
+    openToolStep({
+      status,
+      calls: [
+        toolStepCall({
+          status: "refused",
+          ending: "refused",
+          exitCode: null,
+          startedAt: null,
+          failure: "Its run stopped.",
+        }),
+      ],
+    });
+
+    await screen.findByRole("log", { name: "reports/publish log" });
+    expect(screen.getByText("not run")).toBeVisible();
+    expect(
+      within(screen.getByRole("banner")).queryAllByRole("img", {
+        name: "Failed",
+      }),
+    ).toHaveLength(marks);
+  },
+);
+
+it("shows the command of a tool step before its call, and not the call of the attempt before", async () => {
+  openToolStep({
+    status: "running",
+    calls: [toolStepCall({ status: "failed" }, 0)],
+  });
+
+  const log = await screen.findByRole("log", { name: "reports/publish log" });
+  await vi.waitFor(() => {
+    expect(log).not.toHaveTextContent("Exited");
+  });
+  expect(log).toHaveTextContent(COMMAND);
+  expect(screen.getByText("running")).toBeVisible();
+});
+
+it("says why a tool step failed before it called its tool", async () => {
+  const failed = structuredClone(CHECKED_TWICE) as StepsOfRun;
+  const last = failed.steps[0]?.stepRuns[0]?.attempts.at(-1);
+  if (last !== undefined) last.failure = "reports/publish does not exist.";
+  host.stepsOfRun.mockResolvedValue(failed);
+  openToolStep({ status: "failed", calls: [] });
+
+  const log = await screen.findByRole("log", { name: "reports/publish log" });
+  await vi.waitFor(() => {
+    expect(log).toHaveTextContent("reports/publish does not exist.");
+  });
+  expect(screen.getByText("did not start")).toBeVisible();
 });

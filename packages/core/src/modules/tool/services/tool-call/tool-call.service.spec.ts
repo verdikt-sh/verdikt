@@ -4,8 +4,6 @@ import { isAbsolute, join } from "node:path";
 import { inspect } from "node:util";
 
 import { ProcessService } from "@repo/core/modules/process/process.service";
-import { FakeToolAskAdapter } from "@repo/core/modules/tool/adapters/tool-ask/fake-tool-ask.adapter";
-import { TOOL_ASK_PORT } from "@repo/core/modules/tool/adapters/tool-ask/tool-ask.port";
 import {
   TOOL_CALL_REPOSITORY,
   type ToolCallRepositoryPort,
@@ -14,17 +12,14 @@ import {
   TOOL_DB,
   type ToolDb,
 } from "@repo/core/modules/tool/database/tool.tables";
-import {
-  ToolGateDomainService,
-  type ToolGateState,
-} from "@repo/core/modules/tool/domain/services/tool-gate/tool-gate.domain-service";
 import { ToolCallAggregate } from "@repo/core/modules/tool/domain/tool-call/tool-call.aggregate";
-import type {
-  KeptGiven,
-  ShownTool,
-  ToolCaller,
-  ToolGateVerdict,
-  ToolGiven,
+import {
+  type KeptGiven,
+  type ShownTool,
+  type ToolCaller,
+  type ToolCallRules,
+  type ToolGiven,
+  USUAL_RULES,
 } from "@repo/core/modules/tool/domain/tool-call/tool-call.types";
 import type {
   ToolCallChangeResponseDto,
@@ -44,8 +39,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const PERSON: ToolCaller = { kind: "person" };
 const TASK = "0190a3c2-7b1e-7c00-8000-0000000000bb";
 const OTHER_TASK = "0190a3c2-7b1e-7c00-8000-0000000000cc";
+const STEP = {
+  kind: "flow",
+  taskId: TASK,
+  runId: "0190a3c2-7b1e-7c00-8000-0000000000ee",
+  stepSeq: 2,
+  attempt: 0,
+  flow: "ship",
+} as const satisfies ToolCaller;
 const SECRET = "sk-very-secret-9876";
 const HIDDEN = "•••• VIDEO_KEY";
+const UNASKED: ToolCallRules = { ...USUAL_RULES, flowTrusts: true };
 const WAIT = { timeout: 10_000, interval: 10 };
 const SLOW_MS = 30_000;
 const NOTHING_GIVEN: KeptGiven = {
@@ -78,10 +82,11 @@ interface RunOptions {
   worktree?: string | null;
   shown?: ShownTool | null;
   trusts?: boolean;
+  rules?: ToolCallRules;
 }
 
 function agentOf(taskId: string): ToolCaller {
-  return { kind: "agent", taskId, sessionId: TASK };
+  return { kind: "agent", taskId, sessionId: TASK, agent: "Claude" };
 }
 
 function isAlive(pid: number): boolean {
@@ -154,6 +159,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       name,
       worktree: options.worktree ?? null,
       caller: options.caller ?? PERSON,
+      rules: options.rules ?? USUAL_RULES,
       shown: options.shown ?? null,
       trusts: options.trusts ?? false,
       given: given(options),
@@ -248,6 +254,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
           tool,
           fingerprint: "f",
           caller: PERSON,
+          runsIn: null,
           given: NOTHING_GIVEN,
           at,
         });
@@ -548,12 +555,6 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     await bed.put("home/.verdikt/tools/where.sh", "pwd\n");
     expect(valueOf(await ran("where"), "result")).toBe(join(top, "home"));
 
-    await reboot([
-      {
-        provide: ToolGateDomainService,
-        useValue: { verdictOf: () => ({ kind: "run" }) },
-      },
-    ]);
     const caller = agentOf(TASK);
     expect(valueOf(await ran("where", { worktree, caller }), "result")).toBe(
       worktree,
@@ -725,23 +726,6 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
   });
 
   describe("the gate", () => {
-    const verdicts: ToolGateVerdict[] = [];
-    const states: ToolGateState[] = [];
-    const gate = {
-      provide: ToolGateDomainService,
-      useValue: {
-        verdictOf: (state: ToolGateState): ToolGateVerdict => {
-          states.push({ ...state, allowed: [...state.allowed] });
-          return verdicts.shift() ?? { kind: "run" };
-        },
-      },
-    };
-
-    beforeEach(() => {
-      verdicts.length = 0;
-      states.length = 0;
-    });
-
     it("trusts the version on screen when a person runs it, and tells who watches the tools", async () => {
       await project("hi.sh", "echo hi");
       const stop = new AbortController();
@@ -893,52 +877,6 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     });
 
     it.each([
-      [agentOf(TASK), "An agent cannot run a tool yet."],
-      [
-        { kind: "flow", taskId: TASK, runId: TASK, stepSeq: 2 } as const,
-        "A flow cannot run a tool yet.",
-      ],
-    ])("refuses %j for now", async (caller, failure) => {
-      await project("hi.sh", "echo hi");
-
-      expect((await ran("hi", { caller })).call).toMatchObject({
-        status: "refused",
-        ending: "refused",
-        caller,
-        failure,
-      });
-    });
-
-    it("asks what the gate wants to know, then asks the gate again", async () => {
-      const asker = new FakeToolAskAdapter();
-      asker.answers.push("yes");
-      await reboot([gate, { provide: TOOL_ASK_PORT, useValue: asker }]);
-      await project("hi.sh", "echo hi");
-      verdicts.push({ kind: "ask", question: { kind: "confirm" } });
-
-      expect((await ran("hi")).call.status).toBe("passed");
-      expect(asker.asked).toMatchObject([
-        { tool: "hi", caller: PERSON, question: { kind: "confirm" } },
-      ]);
-      expect(states.map(({ allowed }) => allowed)).toEqual([
-        [],
-        [{ kind: "confirm" }],
-      ]);
-    });
-
-    it("runs nothing when the answer is no", async () => {
-      await reboot([gate]);
-      await project("hi.sh", "touch started");
-      verdicts.push({ kind: "ask", question: { kind: "confirm" } });
-
-      expect((await ran("hi")).call).toMatchObject({
-        status: "refused",
-        failure: "You chose not to run it.",
-      });
-      expect(existsSync(join(bed.root, "started"))).toBe(false);
-    });
-
-    it.each([
       ["the script", "hi.sh"],
       ["a helper", "_lib.sh"],
     ])(
@@ -967,12 +905,23 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
     );
 
     it("runs the calls of one tool in one task one after the other, and no others", async () => {
-      await reboot([gate]);
       await project("turn.sh", "while [ ! -f go ]; do sleep 0.05; done");
-      const first = await start("turn", { caller: agentOf(TASK) });
-      const second = await start("turn", { caller: agentOf(TASK) });
-      const dropped = await start("turn", { caller: agentOf(TASK) });
-      const elsewhere = await start("turn", { caller: agentOf(OTHER_TASK) });
+      const first = await start("turn", {
+        caller: agentOf(TASK),
+        rules: UNASKED,
+      });
+      const second = await start("turn", {
+        caller: agentOf(TASK),
+        rules: UNASKED,
+      });
+      const dropped = await start("turn", {
+        caller: agentOf(TASK),
+        rules: UNASKED,
+      });
+      const elsewhere = await start("turn", {
+        caller: agentOf(OTHER_TASK),
+        rules: UNASKED,
+      });
       const mine = await start("turn");
       await vi.waitFor(async () => {
         expect(await statusOf(first)).toBe("running");
@@ -1082,6 +1031,37 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
       await vi.waitFor(() => expect(isAlive(pid)).toBe(false), WAIT);
     });
 
+    it("never says of a call that Verdikt quit while its program started that it did not run", async () => {
+      await project("publish.sh", "touch published");
+      const processes = bed.module.get(ProcessService, { strict: false });
+      const begin = processes.start.bind(processes);
+      const held = Promise.withResolvers<void>();
+      vi.spyOn(processes, "start").mockImplementation(async (input) => {
+        const started = await begin(input);
+        await held.promise;
+        return started;
+      });
+      const callId = await start("publish", {
+        caller: STEP,
+        rules: UNASKED,
+      });
+      await vi.waitFor(() => {
+        expect(existsSync(join(bed.root, "published"))).toBe(true);
+      }, WAIT);
+      expect(await statusOf(callId)).toBe("waiting");
+
+      await reboot();
+      held.resolve();
+
+      expect((await followed(callId)).call).toMatchObject({
+        status: "failed",
+        ending: "interrupted",
+      });
+      await expect(
+        bed.tools.stepBegan({ runId: STEP.runId, seq: 2, attempt: 0 }),
+      ).resolves.toBe(true);
+    });
+
     it("marks at start-up the calls a crash left unfinished", async () => {
       const repository = bed.module.get<symbol, ToolCallRepositoryPort>(
         TOOL_CALL_REPOSITORY,
@@ -1094,6 +1074,7 @@ describe("ToolCallService", { timeout: SLOW_MS }, () => {
           tool: "hi",
           fingerprint: "f",
           caller: PERSON,
+          runsIn: null,
           given: NOTHING_GIVEN,
           at: bed.clock.now(),
         }),

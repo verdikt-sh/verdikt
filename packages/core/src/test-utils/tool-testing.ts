@@ -9,6 +9,10 @@ import { TOOL_DISK_PORT } from "@repo/core/modules/tool/adapters/tool-disk/tool-
 import { CoreToolModule } from "@repo/core/modules/tool/tool.module";
 import { ToolService } from "@repo/core/modules/tool/tool.service";
 import {
+  TRUSTED_SCRIPT_REPOSITORY,
+  type TrustedScriptRepositoryPort,
+} from "@repo/core/modules/trust/database/trusted-script/trusted-script.repository.port";
+import {
   type FakeOpenIn,
   fakeOpenInOf,
 } from "@repo/core/test-utils/open-in-testing";
@@ -16,6 +20,7 @@ import {
   bootTaskCreation,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { type MockInstance, vi } from "vitest";
 
 export { IN_MEMORY_TOOLS_HOME };
 
@@ -59,4 +64,17 @@ export function fakeToolDiskOf(
     throw new TypeError("the app does not run the in-memory tool disk");
   }
   return disk;
+}
+
+export function trustedTextReads({
+  module,
+}: Pick<ToolBed, "module">): MockInstance<
+  TrustedScriptRepositoryPort["findByRoot"]
+> {
+  return vi.spyOn(
+    module.get<symbol, TrustedScriptRepositoryPort>(TRUSTED_SCRIPT_REPOSITORY, {
+      strict: false,
+    }),
+    "findByRoot",
+  );
 }

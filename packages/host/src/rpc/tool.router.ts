@@ -1,23 +1,28 @@
 import { implement } from "@orpc/server";
 import type { HostContext } from "@repo/host/rpc/host.router";
 import {
+  toAnswerToolQuestionCommand,
   toGetToolQuery,
   toLastToolCalls,
   toListLastToolCallsQuery,
+  toListTaskToolCallsQuery,
   toListToolCallsQuery,
   toListToolFilesQuery,
   toToolFiles,
   toListToolGroupsQuery,
+  toListToolUsesQuery,
   toRemoveToolCommand,
   toRunToolCommand,
   toShowToolFileCommand,
   toStopToolCallCommand,
   toToolCalls,
+  toToolQuestionAnswered,
   toToolRunAnswer,
   toToolDetailRead,
   toToolDone,
   toToolFileShown,
   toToolGroups,
+  toToolUses,
 } from "@repo/host/rpc/mappers/tool.mapper";
 import { hostContract } from "@repo/sdk";
 
@@ -32,6 +37,9 @@ export const toolRouter = {
   ),
   get: os.tool.get.handler(async ({ context, input }) =>
     toToolDetailRead(await context.queryBus.execute(toGetToolQuery(input))),
+  ),
+  uses: os.tool.uses.handler(async ({ context }) =>
+    toToolUses(await context.queryBus.execute(toListToolUsesQuery())),
   ),
   showFile: os.tool.showFile.handler(async ({ context, input }) =>
     toToolFileShown(
@@ -61,5 +69,21 @@ export const toolRouter = {
   ),
   watchCalls: os.tool.watchCalls.handler(({ context, signal }) =>
     context.tools.watchCalls({ signal }),
+  ),
+  taskCalls: os.tool.taskCalls.handler(async ({ context, input }) =>
+    toToolCalls(
+      await context.queryBus.execute(toListTaskToolCallsQuery(input)),
+    ),
+  ),
+  watchTaskCalls: os.tool.watchTaskCalls.handler(({ context, input, signal }) =>
+    context.tools.watchTaskCalls(input.taskId, { signal }),
+  ),
+  watchQuestions: os.tool.watchQuestions.handler(({ context, signal }) =>
+    context.tools.watchQuestions({ signal }),
+  ),
+  answer: os.tool.answer.handler(async ({ context, input }) =>
+    toToolQuestionAnswered(
+      await context.commandBus.execute(toAnswerToolQuestionCommand(input)),
+    ),
   ),
 };

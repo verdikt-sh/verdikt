@@ -78,6 +78,9 @@ import * as addWorktreeLaunchNote from "@repo/db/sqlite/migrations/0076-add-work
 import * as createRunCode from "@repo/db/sqlite/migrations/0077-create-run-code";
 import * as createReturnedTask from "@repo/db/sqlite/migrations/0078-create-returned-task";
 import * as createToolCall from "@repo/db/sqlite/migrations/0079-create-tool-call";
+import * as nameToolCaller from "@repo/db/sqlite/migrations/0080-name-tool-caller";
+import * as createLeftOutTool from "@repo/db/sqlite/migrations/0081-create-left-out-tool";
+import * as placeToolCall from "@repo/db/sqlite/migrations/0082-place-tool-call";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -163,4 +166,7 @@ export const sqliteMigrations: Migrations = {
   "0077-create-run-code": createRunCode,
   "0078-create-returned-task": createReturnedTask,
   "0079-create-tool-call": createToolCall,
+  "0080-name-tool-caller": nameToolCaller,
+  "0081-create-left-out-tool": createLeftOutTool,
+  "0082-place-tool-call": placeToolCall,
 };
