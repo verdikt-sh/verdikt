@@ -10,6 +10,7 @@ import {
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { useMissingWorktree } from "~/api/worktree-presence.queries";
+import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
@@ -28,6 +29,7 @@ import {
   WorkSwitch,
 } from "~/features/task-work/components/work-switch";
 import { useResumeSession } from "~/features/task-work/hooks/use-resume-session";
+import { useSessionAccountBars } from "~/features/task-work/hooks/use-session-account-bars";
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
@@ -202,6 +204,10 @@ function SessionWork({
     }),
     wake: resume,
   });
+  const account = useSessionAccountBars({ task, session });
+  const askThenResume = (): void => {
+    account.askThen(resume);
+  };
   const failure = failureOf({
     off,
     taskOn: task.state === "on",
@@ -214,7 +220,7 @@ function SessionWork({
       taskId,
       disabledReason: agentLaunchBlock,
       resuming,
-      resume,
+      resume: askThenResume,
     });
   const ended = endedAreaOf(ending, terminal);
   const conversationNotFound =
@@ -238,6 +244,7 @@ function SessionWork({
         />
       </HeaderPortal>
       <HeaderPortal slot="actions">
+        <AccountLabel space={task.orgId} sessionId={sessionId} />
         <TaskOpenIn taskId={taskId} />
       </HeaderPortal>
       <FlowStrip
@@ -251,7 +258,7 @@ function SessionWork({
         task={task}
         session={{
           waking:
-            waking && !off ? (
+            waking && !off && account.waiting === null ? (
               <SessionArea terminal={kept} bar={<WakingBar />} />
             ) : null,
           newConversation:
@@ -270,14 +277,18 @@ function SessionWork({
         }
         ready={
           ended ??
-          conversationNotFound ?? (
+          conversationNotFound ??
+          (account.waiting === null ? (
             <SessionArea
               terminal={terminal}
-              bar={off ? barOf("SESSION.OFF") : null}
+              bar={off ? barOf("SESSION.OFF") : account.choice}
             />
-          )
+          ) : (
+            <SessionArea terminal={kept} bar={account.waiting} />
+          ))
         }
       />
+      {account.dialog}
     </>
   );
 }

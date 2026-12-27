@@ -4,6 +4,7 @@ import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
@@ -46,13 +47,15 @@ type SyncStatusTrigger =
   | ServerStateChangedEvent
   | ServerCheckedEvent
   | MemberDirectoryChangedEvent
-  | PickedUpTaskChangedEvent;
+  | PickedUpTaskChangedEvent
+  | PreferenceChangedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
   ServerCheckedEvent,
   MemberDirectoryChangedEvent,
   PickedUpTaskChangedEvent,
+  PreferenceChangedEvent,
 )
 @Injectable()
 export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
@@ -75,6 +78,12 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   }
 
   public handle(event: SyncStatusTrigger): Promise<void> {
+    if (
+      event instanceof PreferenceChangedEvent &&
+      event.name !== "currentOrganisation"
+    ) {
+      return Promise.resolve();
+    }
     if (
       event instanceof MemberDirectoryChangedEvent ||
       event instanceof PickedUpTaskChangedEvent

@@ -41,6 +41,14 @@ export const LAST_RESORT_SHELLS: Record<HostPlatform, string> = {
 const READ_MODES: ShellReadMode[] = ["interactive", "login"];
 const READ_TIMEOUT_MS = 30_000;
 
+const CLAUDE_CODE_FOLDER = ".claude";
+const CLAUDE_CODE_SETTINGS_FILE = ".claude.json";
+
+export interface ClaudeCodeFolder {
+  folder: string;
+  settingsFile: string;
+}
+
 @Injectable()
 export class ShellEnvironmentService implements OnApplicationBootstrap {
   private snapshot: Record<string, string> | null = null;
@@ -104,6 +112,24 @@ export class ShellEnvironmentService implements OnApplicationBootstrap {
       ...withoutAgentSession({ ...launchEnv, ...shell }),
       PATH: mergePaths(shell.PATH, launchEnv.PATH, knownPaths(home)),
       ...extra,
+    };
+  }
+
+  public agentHome(): string {
+    return this.agentEnvironment({}).HOME ?? this.port.context().home;
+  }
+
+  public claudeCodeFolder(home: string = this.agentHome()): ClaudeCodeFolder {
+    const configured = this.agentEnvironment({}).CLAUDE_CONFIG_DIR ?? "";
+    if (configured !== "") {
+      return {
+        folder: configured,
+        settingsFile: join(configured, CLAUDE_CODE_SETTINGS_FILE),
+      };
+    }
+    return {
+      folder: join(home, CLAUDE_CODE_FOLDER),
+      settingsFile: join(home, CLAUDE_CODE_SETTINGS_FILE),
     };
   }
 

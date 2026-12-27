@@ -14,6 +14,7 @@ type MoveToPersonalDialogProps = {
   organisation: string;
   connection: LeftConnection | null;
   membersCommented: boolean | null;
+  accountPoint?: DialogPoint | null;
   opener: HTMLElement | null;
   onClose: () => void;
   onConfirm: () => void;
@@ -81,6 +82,7 @@ export function MoveToPersonalDialog({
   organisation,
   connection,
   membersCommented,
+  accountPoint = null,
   opener,
   onClose,
   onConfirm,
@@ -97,6 +99,7 @@ export function MoveToPersonalDialog({
     >
       <DialogPoints
         points={[
+          ...(accountPoint === null ? [] : [accountPoint]),
           PICKED_UP,
           ...commentsPoint(membersCommented),
           ...conversationsPoint(connection),

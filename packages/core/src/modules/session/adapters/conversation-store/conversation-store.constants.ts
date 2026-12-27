@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 
 import type { ConversationPlace } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -27,8 +28,16 @@ export interface ConversationSource {
   mtimeMs: number;
 }
 
+export function besideOf(place: ConversationPlace): string {
+  return join(dirname(place.file), place.conversationId);
+}
+
+export function asideSuffix(): string {
+  return `.aside-${randomUUID()}`;
+}
+
 export function toolResultsOf(place: ConversationPlace): string {
-  return join(dirname(place.file), place.conversationId, TOOL_RESULTS_FOLDER);
+  return join(besideOf(place), TOOL_RESULTS_FOLDER);
 }
 
 export function toolResultsFit(

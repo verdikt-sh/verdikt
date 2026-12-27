@@ -13,6 +13,7 @@ import { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useSkills } from "~/api/skill.queries";
+import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { WorkTitle } from "~/components/work-title";
@@ -40,11 +41,13 @@ import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { pathOfFile } from "~/lib/dropped-file";
+import type { Space } from "~/lib/in-space";
 import { newSessionLabel } from "~/lib/new-session-label";
 import { notify, notifySaveRefused } from "~/lib/notify";
 
 type SessionComposerProps = {
   taskId: string;
+  space: Space;
   title: string;
   standalone: boolean;
   repo: Pick<Repo, "id"> | null;
@@ -60,6 +63,7 @@ const PROMPT_PLACEHOLDER = "What should this session do?";
 
 export function SessionComposer({
   taskId,
+  space,
   title,
   standalone,
   repo,
@@ -103,6 +107,7 @@ export function SessionComposer({
       fastMode: choice.fastMode,
     };
     arrive({
+      space,
       at: { taskId, sessionId },
       flowWaitsOn: "this-page",
       asks:
@@ -163,6 +168,9 @@ export function SessionComposer({
             {newSessionLabel(standalone)}
           </HeaderTitle>
         </span>
+      </HeaderPortal>
+      <HeaderPortal slot="actions">
+        <AccountLabel space={space} />
       </HeaderPortal>
       <PromptStage
         header={

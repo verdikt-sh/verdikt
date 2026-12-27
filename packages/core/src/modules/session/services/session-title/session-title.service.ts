@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import {
   CLAUDE_HAIKU,
   ClaudeCodeService,
@@ -72,6 +73,7 @@ export class SessionTitleService {
 
   public constructor(
     private readonly claudeCode: ClaudeCodeService,
+    private readonly accounts: AgentAccountService,
     private readonly writer: SessionWriteService,
     private readonly events: EventBus,
     logging: LoggingService,
@@ -86,6 +88,10 @@ export class SessionTitleService {
     if (taskTitled || !session.asksShortTitle()) {
       return;
     }
+    const env = await this.accounts.environmentOfTask(session.taskId);
+    if (env === null) {
+      return;
+    }
     const printed = await this.claudeCode.print({
       model: CLAUDE_HAIKU,
       system: TITLE_INSTRUCTION,
@@ -93,6 +99,7 @@ export class SessionTitleService {
       prompt: titleRequestOf(session.prompt),
       timeoutMs: TITLE_TIMEOUT_MS,
       queue: "title",
+      env,
       maxBytes: TITLE_OUTPUT_LIMIT_BYTES,
       isolated: false,
       signal: null,

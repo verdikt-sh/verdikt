@@ -1,5 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
 import { ORGANIZATION_NAME, testBlobDir } from "./server-under-test";
@@ -16,6 +18,18 @@ export function assertBuilt(): void {
       `${MAIN} or ${CLI} is missing: build the server first (pnpm --filter server build), which turbo does before \`pnpm test\`.`,
     );
   }
+}
+
+export async function freePort(): Promise<number> {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const address = probe.address();
+  probe.close();
+  await once(probe, "close");
+  if (address === null || typeof address === "string") {
+    throw new Error("the probe listens on no port");
+  }
+  return address.port;
 }
 
 export interface BuiltServerOptions {
@@ -103,6 +117,7 @@ export interface CliOptions {
   args: string[];
   publicUrl?: string;
   giveUpMs?: number;
+  environment?: Record<string, string>;
 }
 
 export function runCli({
@@ -110,6 +125,7 @@ export function runCli({
   args,
   publicUrl = "http://localhost:3000",
   giveUpMs = GIVE_UP_MS,
+  environment = {},
 }: CliOptions): Promise<CliRun> {
   const child = spawn(process.execPath, [CLI, ...args], {
     env: {
@@ -122,6 +138,7 @@ export function runCli({
       VERDIKT_ORGANIZATION_NAME: ORGANIZATION_NAME,
       VERDIKT_BLOB_DIR: testBlobDir(),
       VERDIKT_DISK_ALERT: "off",
+      ...environment,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

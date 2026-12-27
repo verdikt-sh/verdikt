@@ -25,6 +25,10 @@ import { ModelReadingService } from "@repo/core/modules/claude-code/services/mod
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
+export {
+  OUTSIDE_SIGN_INS,
+  signInSettingsOf,
+} from "@repo/core/modules/claude-code/domain/outside-sign-in/outside-sign-in.catalog";
 export type {
   AcceptedOptions,
   ClaudeChoice,
@@ -139,11 +143,16 @@ export class ClaudeCodeService {
     );
   }
 
-  public async accepted(choice: ClaudeChoice): Promise<AcceptedOptions> {
+  public async required(): Promise<ClaudeCodeInstallation> {
     const installation = await this.find();
     if (installation === null) {
       throw new ClaudeCodeMissingException("no claude on the PATH");
     }
+    return installation;
+  }
+
+  public async accepted(choice: ClaudeChoice): Promise<AcceptedOptions> {
+    const installation = await this.required();
     const last = await this.reading.last();
     const merged = this.modelList.merged(last);
     if (!this.modelList.isOffered(choice.model, merged)) {
