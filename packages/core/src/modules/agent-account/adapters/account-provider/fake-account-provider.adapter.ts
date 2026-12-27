@@ -25,6 +25,11 @@ const LINK = {
   manualUrl: "https://example.com/sign-in/manual",
 };
 
+const OWN_CONVERSATIONS: AccountConversations = {
+  folder: "/own/projects",
+  seenAs: "/own/projects",
+};
+
 export class FakeAccountProviderAdapter implements AccountProviderPort {
   public readonly reads: string[] = [];
   public readonly removed: string[] = [];
@@ -33,6 +38,11 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
   private readonly signIns = new Map<string, SignInRead>();
   private readonly folders = new Set<string>();
   private next: FakeSignIn = { email: "alex@example.com", code: "code" };
+
+  public constructor(
+    private readonly ownConversations: () => Promise<AccountConversations> = () =>
+      Promise.resolve(OWN_CONVERSATIONS),
+  ) {}
 
   public signsInAs(next: Partial<FakeSignIn>): void {
     this.next = { ...this.next, ...next };
@@ -124,13 +134,11 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
     id,
     own,
   }: ProviderAccount): Promise<AccountConversations> {
-    return Promise.resolve(
-      own
-        ? { folder: "/own/projects", seenAs: "/own/projects" }
-        : {
-            folder: `/conversations/${id}`,
-            seenAs: `/accounts/${id}/projects`,
-          },
-    );
+    return own
+      ? this.ownConversations()
+      : Promise.resolve({
+          folder: `/conversations/${id}`,
+          seenAs: `/accounts/${id}/projects`,
+        });
   }
 }

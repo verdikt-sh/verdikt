@@ -14,6 +14,7 @@ import { EnterSignInCodeCommandHandler } from "@repo/core/modules/agent-account/
 import { RemoveAgentAccountCommandHandler } from "@repo/core/modules/agent-account/commands/remove-agent-account/remove-agent-account.command-handler";
 import { SignInAgentAccountCommandHandler } from "@repo/core/modules/agent-account/commands/sign-in-agent-account/sign-in-agent-account.command-handler";
 import { AGENT_ACCOUNT_DB } from "@repo/core/modules/agent-account/database/agent-account.tables";
+import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { AccountResolutionDomainService } from "@repo/core/modules/agent-account/domain/services/account-resolution/account-resolution.domain-service";
 import { GetAgentAccountOverviewQueryHandler } from "@repo/core/modules/agent-account/queries/get-agent-account-overview/get-agent-account-overview.query-handler";
 import { GetSpaceChangeFactsQueryHandler } from "@repo/core/modules/agent-account/queries/get-space-change-facts/get-space-change-facts.query-handler";
@@ -45,7 +46,9 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
         claude: ClaudeAccountService,
       ): AccountProviderPort =>
         config.getAdapterMode() === "fake"
-          ? new FakeAccountProviderAdapter()
+          ? new FakeAccountProviderAdapter(() =>
+              claude.conversationsOf({ id: OWN_ACCOUNT_ID, own: true }),
+            )
           : new ClaudeAccountProviderAdapter(claude),
       inject: [CoreConfigService, ClaudeAccountService],
     },
