@@ -50,6 +50,37 @@ function session(
 const builder = new SessionStartDomainService();
 
 describe("SessionStartDomainService", () => {
+  it("carries the settings of the account beside its own, and none for the terminal's", () => {
+    const accountSettings = {
+      apiKeyHelper: "",
+      env: { ANTHROPIC_API_KEY: "" },
+    };
+    const options = {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: [],
+      mcpConfig: null,
+      workflowScript: null,
+      skills: null,
+    };
+
+    const args = builder.argumentsOf(session(), {
+      ...options,
+      accountSettings,
+    });
+
+    expect(
+      JSON.parse(args[args.indexOf("--settings") + 1] ?? ""),
+    ).toStrictEqual(accountSettings);
+    expect(
+      builder.argumentsOf(session(), { ...options, accountSettings: {} }),
+    ).not.toContain("--settings");
+  });
+
   it("calls the skill a flow run froze, from the run's own plugin, whose files it may read", () => {
     const options = {
       effort: "high",
@@ -57,6 +88,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: ["/plugins/acme"],
       mcpConfig: null,
@@ -90,6 +122,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         hookEvents: [],
         theme: null,
+        accountSettings: {},
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
@@ -119,6 +152,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: config,
@@ -138,6 +172,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [
         "/data/organisation-plugins/northwind/agent-skills",
@@ -189,6 +224,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         hookEvents: [],
         theme: null,
+        accountSettings: {},
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
@@ -226,6 +262,7 @@ describe("SessionStartDomainService", () => {
         hooksUrl: null,
         hookEvents: [],
         theme: null,
+        accountSettings: {},
         lockedFolder: null,
         pluginDirs: [],
         mcpConfig: null,
@@ -244,6 +281,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -271,6 +309,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -283,6 +322,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -302,6 +342,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: "auto",
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -314,6 +355,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -337,6 +379,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: folder,
       pluginDirs: [],
       mcpConfig: null,
@@ -373,6 +416,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: folder,
       pluginDirs: [],
       mcpConfig: null,
@@ -406,6 +450,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -428,6 +473,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -469,6 +515,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       hookEvents: ["UserPromptExpansion"],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -505,6 +552,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -526,6 +574,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: HOOKS,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -564,6 +613,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,
@@ -581,6 +631,7 @@ describe("SessionStartDomainService", () => {
       hooksUrl: null,
       hookEvents: [],
       theme: null,
+      accountSettings: {},
       lockedFolder: null,
       pluginDirs: [],
       mcpConfig: null,

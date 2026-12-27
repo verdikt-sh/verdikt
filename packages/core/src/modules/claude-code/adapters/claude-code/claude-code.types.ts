@@ -62,6 +62,7 @@ export interface PrintRequest {
   prompt: string;
   timeoutMs: number;
   queue: string;
+  env: Readonly<Record<string, string>>;
   maxBytes: number;
   isolated: boolean;
   signal: AbortSignal | null;

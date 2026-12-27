@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -31,9 +31,12 @@ type ConfirmDialogProps = {
   description: string;
   confirmLabel: string;
   variant?: ConfirmVariant;
+  ready?: boolean;
   focus: ConfirmFocus;
   children?: ReactNode;
+  initialFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
+  onCancel?: () => void;
   onConfirm: () => void;
 };
 
@@ -42,9 +45,12 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   variant = "destructive",
+  ready = true,
   focus,
   children,
+  initialFocus,
   onClose,
+  onCancel = onClose,
   onConfirm,
 }: ConfirmDialogProps) {
   const filled = children !== undefined && children !== false;
@@ -55,21 +61,21 @@ export function ConfirmDialog({
     onClose();
     onConfirm();
   };
-  useConfirmDialog(confirm, true);
+  useConfirmDialog(confirm, ready);
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
         if (!open) {
-          onClose();
+          onCancel();
         }
       }}
     >
       <DialogContent
         layout="flush"
         showCloseButton={false}
-        initialFocus={cancel}
+        initialFocus={initialFocus ?? cancel}
         returnFocusTo={focus.opener}
         className="sm:max-w-120"
         onCloseAutoFocus={(event) => {
@@ -90,7 +96,12 @@ export function ConfirmDialog({
               Cancel
             </Button>
           </DialogClose>
-          <Button variant={variant} size="sm" onClick={confirm}>
+          <Button
+            variant={variant}
+            size="sm"
+            disabled={!ready}
+            onClick={confirm}
+          >
             {confirmLabel}
             <ShortcutHint
               id="confirm"

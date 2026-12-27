@@ -1,4 +1,8 @@
 import {
+  AGENT_ACCOUNT_COLUMNS,
+  type AgentAccountTable,
+} from "@repo/db/sqlite/tables/agent-account.table";
+import {
   ARCHIVE_RUN_COLUMNS,
   type ArchiveRunTable,
 } from "@repo/db/sqlite/tables/archive-run.table";
@@ -157,6 +161,10 @@ import {
   type ScriptRunTable,
 } from "@repo/db/sqlite/tables/script-run.table";
 import {
+  SESSION_ACCOUNT_COLUMNS,
+  type SessionAccountChoiceTable,
+} from "@repo/db/sqlite/tables/session-account-choice.table";
+import {
   SESSION_EVENT_COLUMNS,
   type SessionEventTable,
 } from "@repo/db/sqlite/tables/session-event.table";
@@ -172,6 +180,10 @@ import {
   SKILL_USE_UPLOAD_COLUMNS,
   type SkillUseUploadTable,
 } from "@repo/db/sqlite/tables/skill-use-upload.table";
+import {
+  SPACE_ACCOUNT_COLUMNS,
+  type SpaceAccountTable,
+} from "@repo/db/sqlite/tables/space-account.table";
 import {
   STEP_SCRIPT_RUN_COLUMNS,
   type StepScriptRunTable,
@@ -246,6 +258,9 @@ export interface HostTables {
   sync_organisation: SyncOrganisationTable;
   sync_withdrawal: SyncWithdrawalTable;
   returned_task: ReturnedTaskTable;
+  agent_account: AgentAccountTable;
+  space_account: SpaceAccountTable;
+  session_account_choice: SessionAccountChoiceTable;
   member_directory: MemberDirectoryTable;
   member_task: MemberTaskTable;
   member_document: MemberDocumentTable;
@@ -307,6 +322,9 @@ export const SQLITE_COLUMNS = {
   sync_organisation: SYNC_ORGANISATION_COLUMNS,
   sync_withdrawal: SYNC_WITHDRAWAL_COLUMNS,
   returned_task: RETURNED_TASK_COLUMNS,
+  agent_account: AGENT_ACCOUNT_COLUMNS,
+  space_account: SPACE_ACCOUNT_COLUMNS,
+  session_account_choice: SESSION_ACCOUNT_COLUMNS,
   member_directory: MEMBER_DIRECTORY_COLUMNS,
   member_task: MEMBER_TASK_COLUMNS,
   member_document: MEMBER_DOCUMENT_COLUMNS,

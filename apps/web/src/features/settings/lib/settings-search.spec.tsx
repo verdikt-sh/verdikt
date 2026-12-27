@@ -9,6 +9,7 @@ const SETTINGS = searchableSettings({
   platform: "darwin",
   organization: "Northwind",
   inOrganisation: true,
+  severalAccounts: true,
 });
 
 function titles(query: string): string[] {
@@ -46,11 +47,25 @@ it("leaves out what only an organization can tell when there is none", () => {
     platform: "darwin",
     organization: "Connect…",
     inOrganisation: false,
+    severalAccounts: false,
   }).map(({ title }) => title);
 
   expect(alone).toContain("Needs you");
   expect(alone).not.toContain("Comments");
   expect(alone).not.toContain("Storage almost full");
+});
+
+it("finds the account of each space only when there are several accounts", () => {
+  expect(titles("claude accounts")[0]).toBe("Claude accounts");
+  expect(titles("account of each space")[0]).toBe("Account of each space");
+  expect(
+    searchableSettings({
+      platform: "darwin",
+      organization: "Northwind",
+      inOrganisation: true,
+      severalAccounts: false,
+    }).map(({ title }) => title),
+  ).not.toContain("Account of each space");
 });
 
 it("finds nothing for what no setting is about", () => {
@@ -62,6 +77,7 @@ function titlesOn(platform: string): string[] {
     platform,
     organization: "Northwind",
     inOrganisation: true,
+    severalAccounts: true,
   }).map(({ title }) => title);
 }
 

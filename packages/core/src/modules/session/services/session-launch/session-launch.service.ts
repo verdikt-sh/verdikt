@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type { AcceptedOptions } from "@repo/core/modules/claude-code/claude-code.service";
+import {
+  type AcceptedOptions,
+  signInSettingsOf,
+} from "@repo/core/modules/claude-code/claude-code.service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -9,6 +12,7 @@ import { SessionPluginsService } from "@repo/core/modules/session/services/sessi
 
 export interface SessionLaunchInput {
   accepted: AcceptedOptions;
+  accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
 }
 
@@ -38,7 +42,7 @@ export class SessionLaunchService {
 
   public async launchOf(
     session: SessionAggregate,
-    { accepted, lock }: SessionLaunchInput,
+    { accepted, accountEnv, lock }: SessionLaunchInput,
   ): Promise<SessionLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
@@ -73,6 +77,7 @@ export class SessionLaunchService {
         hooksUrl: hooks?.url ?? null,
         hookEvents: accepted.hookEvents,
         theme: accepted.theme,
+        accountSettings: signInSettingsOf(accountEnv),
         lockedFolder,
         pluginDirs: plugins.folders,
         mcpConfig: tools?.config ?? null,
@@ -80,6 +85,7 @@ export class SessionLaunchService {
         skills: tools?.skills ?? null,
       }),
       env: this.environments.give(sessionId, {
+        ...accountEnv,
         ...plugins.env,
         ...hooks?.env,
         ...tools?.env,

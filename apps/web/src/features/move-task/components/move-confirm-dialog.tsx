@@ -1,8 +1,10 @@
 import { ConfirmDialog } from "~/components/confirm-dialog";
+import { type DialogPoint, DialogPoints } from "~/components/dialog-points";
 
 type MoveConfirmDialogProps = {
   organisation: string;
   copiesConversations: boolean | null;
+  accountPoint?: DialogPoint | null;
   opener: HTMLElement | null;
   onClose: () => void;
   onConfirm: () => void;
@@ -20,6 +22,7 @@ function conversationsSentence(copiesConversations: boolean | null): string {
 export function MoveConfirmDialog({
   organisation,
   copiesConversations,
+  accountPoint = null,
   opener,
   onClose,
   onConfirm,
@@ -33,6 +36,8 @@ export function MoveConfirmDialog({
       focus={{ opener, moveOn: () => opener?.focus() }}
       onClose={onClose}
       onConfirm={onConfirm}
-    />
+    >
+      {accountPoint !== null && <DialogPoints points={[accountPoint]} />}
+    </ConfirmDialog>
   );
 }

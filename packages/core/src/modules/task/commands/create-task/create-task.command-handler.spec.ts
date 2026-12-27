@@ -24,6 +24,7 @@ import {
   bootTaskCreation,
   FAKE_CLAUDE,
   FAKE_GIT,
+  FAKE_HEAD,
   firstSessionIdOf,
   firstSessionOf,
   type TaskCreationBed,
@@ -74,6 +75,16 @@ describe("CreateTaskCommandHandler", () => {
         session: firstSessionOf(id),
       }),
     );
+  }
+
+  function commitsAtAdd(): (string | null)[] {
+    const commits: (string | null)[] = [];
+    const add = bed.git.addWorktree.bind(bed.git);
+    vi.spyOn(bed.git, "addWorktree").mockImplementation(async (input) => {
+      commits.push((await bed.git.baseRef(input))?.commit ?? null);
+      return add(input);
+    });
+    return commits;
   }
 
   async function failedWith(): Promise<unknown> {
@@ -239,11 +250,65 @@ describe("CreateTaskCommandHandler", () => {
     );
   });
 
-  it("fetches origin of its repo once the worktree is made, so the next task and the flows start from what was pushed", async () => {
-    await create();
+  describe("the remote it starts from", () => {
+    const PUSHED = "c".repeat(40);
 
-    await vi.waitFor(() => {
-      expect(bed.git.fetchesOf(ROOT)).toBe(1);
+    it("is fetched before each worktree is made, even right after the last fetch", async () => {
+      const commits = commitsAtAdd();
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+      await create();
+      const pushedSince = "d".repeat(40);
+      bed.git.pushToOrigin({ root: ROOT, commit: pushedSince, tree: {} });
+
+      await create(OTHER_ID);
+
+      expect(commits).toEqual([PUSHED, pushedSince]);
+      expect(bed.git.fetchesOf(ROOT)).toBe(2);
+    });
+
+    it("is left as last fetched when it cannot be reached, and the worktree is made all the same", async () => {
+      const commits = commitsAtAdd();
+      bed.git.pushToOrigin({ root: ROOT, commit: PUSHED, tree: {} });
+      vi.spyOn(bed.git, "fetch").mockResolvedValue(false);
+
+      const task = await create();
+
+      expect(task.worktree.status).toBe("ready");
+      expect(commits).toEqual([FAKE_HEAD]);
+    });
+
+    it("holds up neither the list, which shows the task at once, nor another worktree of the repo", async () => {
+      const held = Promise.withResolvers<boolean>();
+      const fetch = vi
+        .spyOn(bed.git, "fetch")
+        .mockReturnValueOnce(held.promise);
+      const slow = create();
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalledOnce();
+      });
+
+      const other = await bed.commands.execute(
+        new CreateTaskCommand({
+          startRef: "refs/heads/main",
+          inputs: null,
+          from: "base",
+          orgId: null,
+          id: OTHER_ID,
+          prompt: PROMPT,
+          repoId,
+          session: firstSessionOf(OTHER_ID),
+        }),
+      );
+
+      expect(other.worktree.status).toBe("ready");
+      const { tasks } = await bed.queries.execute(new ListTasksQuery());
+      expect(tasks.find(({ id }) => id === TASK_ID)?.worktree.status).toBe(
+        "creating",
+      );
+      held.resolve(true);
+      await expect(slow).resolves.toMatchObject({
+        worktree: { status: "ready" },
+      });
     });
   });
 

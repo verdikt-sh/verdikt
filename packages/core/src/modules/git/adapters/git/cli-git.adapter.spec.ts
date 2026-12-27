@@ -203,6 +203,18 @@ describe("CliGitAdapter's user mode", () => {
     ]);
   });
 
+  it("leaves a fetch longer than a new worktree waits for it, so that a late one ends behind", async () => {
+    const processes = new RecordingProcesses();
+
+    await adapterOn(processes).fetch({
+      git: "/usr/bin/git",
+      root: ROOT,
+      remote: "origin",
+    });
+
+    expect(processes.runs.map((run) => run.timeoutMs)).toEqual([120_000]);
+  });
+
   it("says a worktree add that ran out of time timed out", async () => {
     const processes = new RecordingProcesses();
     processes.answer = (input) =>

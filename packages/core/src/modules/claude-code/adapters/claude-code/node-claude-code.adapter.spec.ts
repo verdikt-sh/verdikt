@@ -208,9 +208,14 @@ const REQUEST = {
   timeoutMs: 10_000,
   queue: "title",
   maxBytes: 4096,
+  env: {},
   isolated: false,
   signal: null,
 };
+
+function settingsIn(args: readonly string[]): unknown {
+  return JSON.parse(args[args.indexOf("--settings") + 1] ?? "");
+}
 
 describe("NodeClaudeCodeAdapter's print, on real processes", () => {
   let root: string;
@@ -303,6 +308,25 @@ describe("NodeClaudeCodeAdapter's print, on real processes", () => {
     expect(await readFile(join(root, "memory-off"), "utf8")).toBe("1");
     expect(await readFile(join(root, "cwds"), "utf8")).toBe("/\n");
     await nothingLeft();
+  });
+
+  it("cancels what the shared settings sign in with, only for an account that blanks it", async () => {
+    const path = await claude("echo 'Login crash'");
+    await adapter.printed(path, {
+      ...REQUEST,
+      env: { ANTHROPIC_API_KEY: "" },
+    });
+    await print(path);
+
+    const [blanked, own] = (await starts()).map(settingsIn);
+    expect(blanked).toMatchObject({
+      apiKeyHelper: "",
+      env: { ANTHROPIC_API_KEY: "" },
+    });
+    expect(own).toStrictEqual({
+      disableAllHooks: true,
+      language: REQUEST.answerLanguage,
+    });
   });
 
   it("asks again once without --strict-mcp-config when an enterprise MCP config refuses it", async () => {

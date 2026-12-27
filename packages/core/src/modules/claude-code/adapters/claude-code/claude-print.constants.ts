@@ -1,5 +1,6 @@
 import type { PrintRequest } from "@repo/core/modules/claude-code/adapters/claude-code/claude-code.types";
 import { STRICT_MCP_FLAG } from "@repo/core/modules/claude-code/adapters/claude-code/claude-control.constants";
+import { signInSettingsOf } from "@repo/core/modules/claude-code/domain/outside-sign-in/outside-sign-in.catalog";
 
 export const PRINT_OWNER = { kind: "claude-code", id: "print" } as const;
 
@@ -16,7 +17,7 @@ const ISOLATED_ARGS = ["--safe-mode", "--setting-sources", "user"];
 
 type PrintedAs = Pick<
   PrintRequest,
-  "model" | "system" | "answerLanguage" | "isolated"
+  "model" | "system" | "answerLanguage" | "isolated" | "env"
 >;
 
 export function printArgs({
@@ -24,6 +25,7 @@ export function printArgs({
   system,
   answerLanguage,
   isolated,
+  env,
 }: PrintedAs): string[] {
   return [
     "-p",
@@ -34,7 +36,11 @@ export function printArgs({
     "--no-session-persistence",
     STRICT_MCP_FLAG,
     "--settings",
-    JSON.stringify({ disableAllHooks: true, language: answerLanguage }),
+    JSON.stringify({
+      disableAllHooks: true,
+      language: answerLanguage,
+      ...signInSettingsOf(env),
+    }),
     "--tools",
     "",
     "--max-turns",

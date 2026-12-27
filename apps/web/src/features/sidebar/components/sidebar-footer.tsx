@@ -3,6 +3,7 @@ import { Flag, Settings, TriangleAlert } from "lucide-react";
 import type { FocusEvent } from "react";
 
 import { OrganisationTile } from "~/components/organisation-tile";
+import { PersonalTile } from "~/components/personal-tile";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 import {
@@ -15,7 +16,6 @@ import {
   type MenuOrganisation,
   OrganisationMenu,
 } from "~/features/sidebar/components/organisation-menu";
-import { PersonalTile } from "~/features/sidebar/components/personal-tile";
 import { cn } from "~/lib/cn";
 import { formatPercent } from "~/lib/format";
 import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
@@ -31,6 +31,7 @@ type SidebarFooterProps = { onReport: (anchor: DOMRect) => void } & (
       mode: "connected";
       organisations: readonly MenuOrganisation[];
       personalUnread: boolean;
+      personalAccount?: string | null | undefined;
       shown: ShownOrganisation | null;
       onSwitch: (space: string | null) => void;
     }
@@ -60,6 +61,7 @@ export function SidebarFooter(props: SidebarFooterProps) {
             organisations={props.organisations}
             current={props.shown?.orgId ?? null}
             personalUnread={props.personalUnread}
+            personalAccount={props.personalAccount}
             onSwitch={props.onSwitch}
           >
             {props.shown === null ? (
