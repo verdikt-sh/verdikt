@@ -107,7 +107,7 @@ What the `with:` of a tool step hands its tool: a value for each tool input by i
 _Avoid_: tool args, payload
 
 **Launch tools**:
-The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0308). While the question about a **Tool trust** is open, those of the branch that differ from the base ref too (ADR-0306).
+The tools the start question may ask about: those of the project the flow, its sub-flows and its skill steps use, or every one of the branch for a task started by hand (ADR-0304). While the question about a **Tool trust** is open, those of the branch that differ from the base ref too (ADR-0306).
 _Avoid_: branch tools, required tools, new tools
 
 **Tool trust**:
