@@ -75,6 +75,10 @@ import {
   type SyncCounterTable,
 } from "@repo/db/postgres/tables/sync-counter.table";
 import {
+  SYNC_EPOCH_COLUMNS,
+  type SyncEpochTable,
+} from "@repo/db/postgres/tables/sync-epoch.table";
+import {
   SYNC_REFUSED_MUTATION_COLUMNS,
   type SyncRefusedMutationTable,
 } from "@repo/db/postgres/tables/sync-refused-mutation.table";
@@ -88,6 +92,7 @@ import type { ColumnType } from "kysely";
 export interface SyncJournalTables {
   sync_counter: SyncCounterTable;
   sync_client: SyncClientTable;
+  sync_epoch: SyncEpochTable;
   sync_refused_mutation: SyncRefusedMutationTable;
 }
 
@@ -142,6 +147,7 @@ export const POSTGRES_COLUMNS = {
   automation_copy: AUTOMATION_COPY_COLUMNS,
   sync_counter: SYNC_COUNTER_COLUMNS,
   sync_client: SYNC_CLIENT_COLUMNS,
+  sync_epoch: SYNC_EPOCH_COLUMNS,
   sync_refused_mutation: SYNC_REFUSED_MUTATION_COLUMNS,
   auth_user: AUTH_USER_COLUMNS,
   auth_session: AUTH_SESSION_COLUMNS,

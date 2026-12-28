@@ -385,7 +385,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
 
   public async pullChanges(
     session: SessionKey,
-    { after, limit, signal }: PullCall,
+    { after, limit, seen, signal }: PullCall,
   ): Promise<ServerAnswer<PullResult>> {
     return this.answer({
       procedure: "sync.pull",
@@ -393,6 +393,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
         after,
         limit,
         kinds: [...DOCUMENT_KINDS],
+        ...(seen === undefined ? {} : { seen }),
         signal,
       }),
       refusals: [],

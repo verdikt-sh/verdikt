@@ -4876,6 +4876,38 @@
                       "type": "string",
                       "maxLength": 32
                     }
+                  },
+                  "seen": {
+                    "type": "object",
+                    "properties": {
+                      "clientId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "epoch": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "seq": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": ["id", "seq"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["clientId", "epoch"]
                   }
                 },
                 "required": ["after"]
@@ -4949,6 +4981,43 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
+                    },
+                    "history": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "epoch": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "seq": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": ["id", "seq"]
+                            },
+                            "follows": {
+                              "type": "boolean"
+                            },
+                            "lastMutationId": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["epoch", "follows", "lastMutationId"]
                         },
                         {
                           "type": "null"

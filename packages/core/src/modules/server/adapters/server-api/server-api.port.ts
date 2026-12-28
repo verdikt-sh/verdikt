@@ -217,9 +217,23 @@ export type SyncChange = {
   row: Readonly<Record<string, unknown>>;
 };
 
-export type PullWindow = { after: number; limit: number };
+export type SyncEpoch = { id: string; seq: number };
 
-export type PullCall = PullWindow & ServerCallOptions;
+export type PullSeen = { clientId: string; epoch: SyncEpoch | null };
+
+export type PullWindowInput = {
+  after: number;
+  limit: number;
+  seen?: PullSeen | undefined;
+};
+
+export type SyncHistory = {
+  epoch: SyncEpoch;
+  follows: boolean;
+  lastMutationId: number;
+};
+
+export type PullCall = PullWindowInput & ServerCallOptions;
 
 export type PullResult = {
   changes: readonly SyncChange[];
@@ -228,6 +242,7 @@ export type PullResult = {
   more: boolean;
   directory: number | null;
   storage: number | null;
+  history: SyncHistory | null;
 };
 
 export type DocumentUpload = {

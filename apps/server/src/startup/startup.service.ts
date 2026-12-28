@@ -36,9 +36,11 @@ export class StartupService implements OnApplicationShutdown {
         signal: this.#shutdown.signal,
       });
       await this.database.migrate();
+      await this.sync.ensureEpochOpen();
       await this.blobStore.ensureWritable();
       await this.auth.start();
       await this.accounts.ensureOrganization();
+      await this.sync.ensureEpochOpen();
       await this.storage.start();
       await this.sync.startPoke();
       await this.warnAboutCollation();

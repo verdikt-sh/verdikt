@@ -37,6 +37,7 @@ import type { StorageService, StoredToday } from "~/storage/storage.service";
 import type { ChangeFeedLifecycle } from "~/sync/adapters/change-feed/change-feed.port";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
 import type { PokeGateway } from "~/sync/poke/poke.gateway";
+import type { SyncEpochService } from "~/sync/services/sync-epoch.service";
 import { SyncService } from "~/sync/sync.service";
 
 import {
@@ -266,6 +267,7 @@ function read(
       {} as ChangeFeedLifecycle,
       new SharedContentRepository(db),
       accounts,
+      {} as SyncEpochService,
     ),
     storage,
   ).execute(

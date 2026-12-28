@@ -920,9 +920,18 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
         const { api, session } = await pushedBy([taskSave(1, TASK_ID), thread]);
         const owner = memberIdOf("alex@northwind.dev");
 
-        const first = await api.pullChanges(session, { after: 0, limit: 1 });
-        const rest = await api.pullChanges(session, { after: 1, limit: 10 });
-        const none = await api.pullChanges(session, { after: 2, limit: 10 });
+        const first = await api.pullChanges(session, {
+          after: 0,
+          limit: 1,
+        });
+        const rest = await api.pullChanges(session, {
+          after: 1,
+          limit: 10,
+        });
+        const none = await api.pullChanges(session, {
+          after: 2,
+          limit: 10,
+        });
 
         expect(first).toEqual({
           ok: true,
@@ -939,6 +948,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             more: true,
             directory: 0,
             storage: null,
+            history: null,
           },
         });
         expect(rest).toMatchObject({
@@ -949,6 +959,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             more: false,
             directory: 0,
             storage: null,
+            history: null,
           },
         });
         expect(none).toEqual({
@@ -960,7 +971,42 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
             more: false,
             directory: 0,
             storage: null,
+            history: null,
           },
+        });
+      });
+
+      it("tells an app that says what it saw where the server stands, and whether it follows", async () => {
+        const { api, session } = await pushedBy([taskSave(1, TASK_ID), thread]);
+        const pullSeeing = async (
+          epoch: { id: string; seq: number } | null,
+          clientId = CLIENT_ID,
+        ) => {
+          const answer = await api.pullChanges(session, {
+            after: 2,
+            limit: 10,
+            seen: { clientId, epoch },
+          });
+          return answer.ok ? answer.value.history : null;
+        };
+
+        const first = await pullSeeing(null);
+
+        expect(first).toEqual({
+          epoch: { id: expect.any(String), seq: 2 },
+          follows: true,
+          lastMutationId: 2,
+        });
+        const epoch = first?.epoch ?? { id: "", seq: 0 };
+        await expect(pullSeeing(epoch)).resolves.toEqual(first);
+        await expect(pullSeeing({ ...epoch, seq: 3 })).resolves.toMatchObject({
+          follows: false,
+        });
+        await expect(
+          pullSeeing({ ...epoch, id: THREAD_ID }),
+        ).resolves.toMatchObject({ follows: false });
+        await expect(pullSeeing(epoch, THREAD_ID)).resolves.toMatchObject({
+          lastMutationId: 0,
         });
       });
 

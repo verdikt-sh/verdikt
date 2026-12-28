@@ -23,7 +23,7 @@ import {
   type PokeListener,
   type PokeWatch,
   type PullResult,
-  type PullWindow,
+  type PullWindowInput,
   type PushAnswer,
   type PushBatch,
   SERVER_API_PORT,
@@ -236,7 +236,7 @@ export class ServerService {
     signal,
   }: {
     orgId: string;
-    window: PullWindow;
+    window: PullWindowInput;
     signal?: AbortSignal | undefined;
   }): Promise<PullResult> {
     const pulled = await this.call({
