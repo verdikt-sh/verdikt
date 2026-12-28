@@ -1,13 +1,19 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { type BlobStoreCapacity } from "~/blob-store/adapters/blob-store/blob-store.port";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { isMissingTable } from "~/libs/postgres/missing-table";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
-import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+import { MissingTableException } from "~/libs/database/missing-table.exception";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
+import {
+  STORAGE_SNAPSHOT_REPOSITORY,
+  type StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import {
   DAYS_IN_A_MONTH,
   firstDayOf,
@@ -21,13 +27,7 @@ import type { StoredKind, StoredKindName } from "~/storage/domain/stored-kind";
 import { StorageTickService } from "~/storage/storage-tick.service";
 import { StoredKindsService } from "~/storage/stored-kinds.service";
 
-export {
-  deleteLeavingRows,
-  leaving,
-  type RowPrune,
-  sizeOfLeavingRows,
-  sizeOfStoredRows,
-} from "~/storage/database/leaving-rows.repository";
+export type { RowPrune } from "~/storage/domain/row-prune";
 export type {
   StorageLimits,
   StoragePolicy,
@@ -44,8 +44,10 @@ export class StorageService {
   public constructor(
     private readonly kinds: StoredKindsService,
     private readonly tick: StorageTickService,
-    private readonly policies: StoragePolicyRepository,
-    private readonly snapshots: StorageSnapshotRepository,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: StoragePolicyRepositoryPort,
+    @Inject(STORAGE_SNAPSHOT_REPOSITORY)
+    private readonly snapshots: StorageSnapshotRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
@@ -91,7 +93,7 @@ export class StorageService {
         ? null
         : await this.policies.find(organizationId, kind);
     } catch (error) {
-      if (isMissingTable(error)) {
+      if (error instanceof MissingTableException) {
         return null;
       }
       throw error;

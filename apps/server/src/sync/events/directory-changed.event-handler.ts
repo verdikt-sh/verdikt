@@ -1,10 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { MemberRenamedEvent } from "~/accounts/domain/member/member-renamed.event";
-import { SyncRepository } from "~/sync/database/sync.repository";
+import {
+  SYNC_REPOSITORY,
+  type SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 
 @EventsHandler(MemberRenamedEvent)
 @Injectable()
@@ -12,7 +15,7 @@ export class DirectoryChangedEventHandler implements IEventHandler<MemberRenamed
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly sync: SyncRepository,
+    @Inject(SYNC_REPOSITORY) private readonly sync: SyncRepositoryPort,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "sync" });

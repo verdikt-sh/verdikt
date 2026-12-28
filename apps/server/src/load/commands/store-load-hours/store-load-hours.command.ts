@@ -1,7 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 import type { StoreLoadHoursResponseDto } from "~/load/commands/store-load-hours/store-load-hours.response.dto";
-import type { MemberLoadHour } from "~/load/database/member-load-hour.repository";
+import type { MemberLoadHour } from "~/load/database/member-load-hour.repository.port";
 
 export type SentLoadHour = Omit<
   MemberLoadHour,

@@ -1,16 +1,19 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { ROLES } from "@repo/server-contract/access";
 
 import {
-  AccountRepository,
+  ACCOUNT_REPOSITORY,
   type MemberWithDevices,
-} from "~/accounts/database/account.repository";
-import { MemberRepository } from "~/accounts/database/member.repository";
+  type AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
+import {
+  MEMBER_REPOSITORY,
+  type MemberRepositoryPort,
+} from "~/accounts/database/member.repository.port";
 import { MemberNotFoundException } from "~/accounts/domain/accounts.exceptions";
 import { MemberNameVO } from "~/accounts/domain/member/member-name.vo";
 import type { MemberEntity } from "~/accounts/domain/member/member.entity";
-import { PasswordRemoval } from "~/auth/password-removal";
 
 export interface Renamed {
   member: MemberEntity;
@@ -46,9 +49,11 @@ function byNameThenId(left: MemberEntity, right: MemberEntity): number {
 @Injectable()
 export class MembersService {
   public constructor(
-    private readonly accounts: AccountRepository,
+    @Inject(ACCOUNT_REPOSITORY)
+    private readonly accounts: AccountRepositoryPort,
     private readonly clock: ClockService,
-    private readonly memberRows: MemberRepository,
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRows: MemberRepositoryPort,
   ) {}
 
   public async find(memberId: string): Promise<MemberEntity | null> {
@@ -104,7 +109,6 @@ export class MembersService {
     const devicesSignedOut = await this.accounts.resetPassword({
       memberId: action.memberId,
       at,
-      removal: new PasswordRemoval(at),
     });
     if (devicesSignedOut === null) {
       throw new MemberNotFoundException();

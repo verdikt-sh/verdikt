@@ -5,11 +5,11 @@ import {
 } from "@repo/server-contract/errors";
 import {
   SYNC_MUTATION_NAMES,
-  type SyncedChange,
   type SyncedTableName,
 } from "@repo/server-contract/sync.contract";
 import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
 
+import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
 import { taskLabelsOf } from "~/sync/database/label-write.repository";
 import {
   SyncRowMapper,
@@ -17,10 +17,15 @@ import {
   type SyncedWrite,
   writtenRow,
 } from "~/sync/database/sync-row.mapper";
-import {
-  notifyReached,
-  takeSequence,
-} from "~/sync/database/sync-sequence.repository";
+import type {
+  Applied,
+  ClientMutation,
+  MutationToApply,
+  RefusalToRecord,
+  ChangeWindow,
+  ChangePage,
+  SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import {
   SYNC_DB,
   type SyncDb,
@@ -28,51 +33,10 @@ import {
   type SyncTransaction,
 } from "~/sync/database/sync.tables";
 import { writeSynced } from "~/sync/database/synced-write.repository";
-import type { Mutation } from "~/sync/domain/mutation/mutation";
 import {
   ClientNotYoursException,
   MutationOutOfOrderException,
 } from "~/sync/domain/sync.exceptions";
-
-export type Applied =
-  | { status: "applied"; reached: number; prunedHash: string | null }
-  | { status: "already-applied" }
-  | { status: "refused"; code: SyncRefusalCode };
-
-export interface ClientMutation {
-  memberId: string;
-  clientId: string;
-  mutationId: number;
-  at: Date;
-}
-
-export interface MutationToApply extends ClientMutation {
-  organizationId: string;
-  mutation: Mutation;
-  keep: boolean;
-  managesLabels: boolean;
-  hasBlob(hash: string): Promise<boolean>;
-}
-
-export interface RefusalToRecord extends ClientMutation {
-  code: SyncRefusalCode;
-}
-
-export interface ChangeWindow {
-  memberId: string;
-  organizationId: string;
-  after: number;
-  limit: number;
-}
-
-export interface ChangePage {
-  changes: SyncedChange[];
-  cursor: number;
-  reached: number;
-  more: boolean;
-  directory: number;
-  storage: number | null;
-}
 
 type Counted = Pick<ChangePage, "reached" | "directory" | "storage">;
 
@@ -113,7 +77,7 @@ function isRefusalCode(code: string): code is SyncRefusalCode {
 }
 
 @Injectable()
-export class SyncRepository {
+export class SyncRepository implements SyncRepositoryPort {
   readonly #rows = new SyncRowMapper();
 
   public constructor(@Inject(SYNC_DB) private readonly db: SyncDb) {}

@@ -1,9 +1,14 @@
 import { sql, type Transaction } from "kysely";
+import { z } from "zod";
 
-import {
-  SYNC_CHANNEL,
-  type SyncNotification,
-} from "~/sync/database/sync.tables";
+export const SYNC_CHANNEL = "verdikt_sync";
+
+export const syncNotificationSchema = z.object({
+  organizationId: z.string(),
+  seq: z.number().int().min(0),
+});
+
+type SyncNotification = z.infer<typeof syncNotificationSchema>;
 
 interface SequenceNumbers {
   organizationId: string;
@@ -37,7 +42,6 @@ export async function notifyReached<Tables>(
   trx: Transaction<Tables>,
   notification: SyncNotification,
 ): Promise<void> {
-  await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(
-    trx,
-  );
+  const payload = JSON.stringify(notification);
+  await sql`select pg_notify(${SYNC_CHANNEL}, ${payload})`.execute(trx);
 }

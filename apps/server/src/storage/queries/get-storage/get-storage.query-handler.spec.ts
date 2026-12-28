@@ -15,7 +15,9 @@ import type { AccountsService } from "~/accounts/accounts.service";
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
+import type { StoragePolicyRepositoryPort } from "~/storage/database/storage-policy.repository.port";
 import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+import type { StorageSnapshotRepositoryPort } from "~/storage/database/storage-snapshot.repository.port";
 import type { StorageTables } from "~/storage/database/storage.tables";
 import { firstPolicy } from "~/storage/domain/storage-policy";
 import { STORED_KINDS } from "~/storage/domain/stored-kind";
@@ -28,8 +30,8 @@ const NOW = new Date("2026-12-10T15:42:00.000Z");
 
 let container: StartedPostgreSqlContainer;
 let db: Kysely<StorageTables>;
-let snapshots: StorageSnapshotRepository;
-let policies: StoragePolicyRepository;
+let snapshots: StorageSnapshotRepositoryPort;
+let policies: StoragePolicyRepositoryPort;
 let blobs: InMemoryBlobStoreAdapter;
 
 beforeAll(async () => {

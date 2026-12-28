@@ -14,11 +14,15 @@ import {
 import { PostgresChangeFeedAdapter } from "~/sync/adapters/change-feed/postgres-change-feed.adapter";
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
+import { SHARED_CONTENT_REPOSITORY } from "~/sync/database/shared-content.repository.port";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
+import { STORED_CONTENT_REPOSITORY } from "~/sync/database/stored-content.repository.port";
 import { SyncEpochRepository } from "~/sync/database/sync-epoch.repository";
 import { SYNC_EPOCH_REPOSITORY } from "~/sync/database/sync-epoch.repository.port";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
+import { SYNC_PRUNE_REPOSITORY } from "~/sync/database/sync-prune.repository.port";
 import { SyncRepository } from "~/sync/database/sync.repository";
+import { SYNC_REPOSITORY } from "~/sync/database/sync.repository.port";
 import { SYNC_DB } from "~/sync/database/sync.tables";
 import { DirectoryChangedEventHandler } from "~/sync/events/directory-changed.event-handler";
 import { StorageChangedEventHandler } from "~/sync/events/storage-changed.event-handler";
@@ -34,11 +38,11 @@ import { SyncService } from "~/sync/sync.service";
   imports: [AccountsModule, AuthModule, DocumentsModule, StorageModule],
   providers: [
     CoreDatabaseModule.provideTables(SYNC_DB),
-    SyncRepository,
+    { provide: SYNC_REPOSITORY, useClass: SyncRepository },
     { provide: SYNC_EPOCH_REPOSITORY, useClass: SyncEpochRepository },
-    SharedContentRepository,
-    StoredContentRepository,
-    SyncPruneRepository,
+    { provide: SHARED_CONTENT_REPOSITORY, useClass: SharedContentRepository },
+    { provide: STORED_CONTENT_REPOSITORY, useClass: StoredContentRepository },
+    { provide: SYNC_PRUNE_REPOSITORY, useClass: SyncPruneRepository },
     DocumentBlobsService,
     StoredContentService,
     PushMutationsCommandHandler,

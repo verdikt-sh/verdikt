@@ -1,15 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  DeviceLoadSharing,
+  LoadSharingRepositoryPort,
+} from "~/load/database/load-sharing.repository.port";
 import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
 
-export interface DeviceLoadSharing {
-  deviceId: string;
-  memberId: string;
-  shares: boolean;
-}
-
 @Injectable()
-export class LoadSharingRepository {
+export class LoadSharingRepository implements LoadSharingRepositoryPort {
   public constructor(@Inject(LOAD_DB) private readonly db: LoadDb) {}
 
   public async save({

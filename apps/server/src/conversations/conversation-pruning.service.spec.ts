@@ -7,10 +7,10 @@ import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import type {
   ConversationPrune,
-  ConversationPruningRepository,
   CopyTrim,
-  TrimmedChunk,
-} from "~/conversations/database/conversation-pruning.repository";
+  ConversationPruningRepositoryPort,
+} from "~/conversations/database/conversation-pruning.repository.port";
+import type { TrimmedChunk } from "~/conversations/domain/conversation-copy/trimmed-chunk";
 import type { StorageLimits, StoragePolicy } from "~/storage/storage.service";
 
 const ORGANIZATION = "org-1";
@@ -163,7 +163,7 @@ async function pruningOf(
   }
   const copies = new FakeCopies(kept);
   const pruning = new ConversationPruningService(
-    copies as unknown as ConversationPruningRepository,
+    copies as unknown as ConversationPruningRepositoryPort,
     new BlobStoreService(store),
     { organizationId: () => ORGANIZATION } as AccountsService,
     new ClockService({

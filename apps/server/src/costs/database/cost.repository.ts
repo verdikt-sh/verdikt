@@ -2,14 +2,17 @@ import { Inject, Injectable } from "@nestjs/common";
 import type {
   CostsAppended,
   CostsForgotten,
-  CostsWho,
   PulledCosts,
-  SharedCostSession,
-  SharedCostSlot,
 } from "@repo/server-contract/costs.contract";
 import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
 
 import { CostRowMapper } from "~/costs/database/cost-row.mapper";
+import type {
+  CostRepositoryPort,
+  CostsToForget,
+  CostsToKeep,
+  CostWindow,
+} from "~/costs/database/cost.repository.port";
 import {
   COSTS_DB,
   type CostsDb,
@@ -20,30 +23,7 @@ import {
   notifyReached,
   reachedSequence,
   takeSequence,
-} from "~/sync/sync.service";
-
-interface MemberCosts {
-  organizationId: string;
-  memberId: string;
-  at: Date;
-}
-
-export interface CostsToKeep extends MemberCosts {
-  slots: readonly SharedCostSlot[];
-  sessions: readonly SharedCostSession[];
-}
-
-export interface CostsToForget extends MemberCosts {
-  taskIds: readonly string[];
-}
-
-export interface CostWindow {
-  organizationId: string;
-  memberId: string;
-  who: CostsWho;
-  after: number;
-  limit: number;
-}
+} from "~/libs/postgres/sync-sequence";
 
 interface BoundedWindow extends CostWindow {
   reached: number;
@@ -84,7 +64,7 @@ function inWindow(
 }
 
 @Injectable()
-export class CostRepository {
+export class CostRepository implements CostRepositoryPort {
   readonly #rows = new CostRowMapper();
 
   public constructor(@Inject(COSTS_DB) private readonly db: CostsDb) {}

@@ -1,11 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type { AuthSecretRepositoryPort } from "~/auth/database/auth-secret.repository.port";
 import { AUTH_DB, type AuthDb } from "~/auth/database/auth.tables";
 
 const AUTH_SECRET = "auth-secret";
 
 @Injectable()
-export class AuthSecretRepository {
+export class AuthSecretRepository implements AuthSecretRepositoryPort {
   public constructor(@Inject(AUTH_DB) private readonly db: AuthDb) {}
 
   public ensure(candidate: { value: string; at: Date }): Promise<string> {

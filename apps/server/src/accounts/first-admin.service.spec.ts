@@ -4,7 +4,7 @@ import type { DatabaseService } from "@repo/core/modules/database/database.servi
 import type { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountRepository } from "~/accounts/database/account.repository";
+import type { AccountRepositoryPort } from "~/accounts/database/account.repository.port";
 import { LinkTokenVO } from "~/accounts/domain/link/link-token.vo";
 import { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import { FirstAdminService } from "~/accounts/first-admin.service";
@@ -49,7 +49,7 @@ beforeEach(() => {
   migrated = true;
   logged = [];
   service = new FirstAdminService(
-    accounts as unknown as AccountRepository,
+    accounts as unknown as AccountRepositoryPort,
     new CoreConfigService({
       VERDIKT_PUBLIC_URL: "https://verdikt.northwind.dev",
       VERDIKT_ORGANIZATION_NAME: "Northwind",

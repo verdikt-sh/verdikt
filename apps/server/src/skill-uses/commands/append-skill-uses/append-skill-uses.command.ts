@@ -1,7 +1,7 @@
 import { Command } from "@nestjs/cqrs";
 
 import type { AppendSkillUsesResponseDto } from "~/skill-uses/commands/append-skill-uses/append-skill-uses.response.dto";
-import type { ReceivedSkillUse } from "~/skill-uses/database/skill-use.repository";
+import type { ReceivedSkillUse } from "~/skill-uses/database/skill-use.repository.port";
 
 export interface AppendSkillUsesProps {
   memberId: string;

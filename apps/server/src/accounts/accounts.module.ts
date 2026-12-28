@@ -11,10 +11,14 @@ import { ResetPasswordCommandHandler } from "~/accounts/commands/reset-password/
 import { RevokeLinkCommandHandler } from "~/accounts/commands/revoke-link/revoke-link.command-handler";
 import { SignOutDeviceCommandHandler } from "~/accounts/commands/sign-out-device/sign-out-device.command-handler";
 import { AccountRepository } from "~/accounts/database/account.repository";
+import { ACCOUNT_REPOSITORY } from "~/accounts/database/account.repository.port";
 import { ACCOUNTS_DB } from "~/accounts/database/accounts.tables";
 import { MemberRepository } from "~/accounts/database/member.repository";
+import { MEMBER_REPOSITORY } from "~/accounts/database/member.repository.port";
 import { OrganizationRepository } from "~/accounts/database/organization.repository";
+import { ORGANIZATION_REPOSITORY } from "~/accounts/database/organization.repository.port";
 import { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
+import { RESET_LINK_REPOSITORY } from "~/accounts/database/reset-link.repository.port";
 import { DevicesService } from "~/accounts/devices.service";
 import { FirstAdminService } from "~/accounts/first-admin.service";
 import { MembersService } from "~/accounts/members.service";
@@ -29,10 +33,11 @@ import { AuthModule } from "~/auth/auth.module";
   imports: [AuthModule],
   providers: [
     CoreDatabaseModule.provideTables(ACCOUNTS_DB),
-    AccountRepository,
-    MemberRepository,
-    OrganizationRepository,
+    { provide: ACCOUNT_REPOSITORY, useClass: AccountRepository },
+    { provide: MEMBER_REPOSITORY, useClass: MemberRepository },
+    { provide: ORGANIZATION_REPOSITORY, useClass: OrganizationRepository },
     ResetLinkRepository,
+    { provide: RESET_LINK_REPOSITORY, useExisting: ResetLinkRepository },
     AccountsService,
     FirstAdminService,
     MembersService,

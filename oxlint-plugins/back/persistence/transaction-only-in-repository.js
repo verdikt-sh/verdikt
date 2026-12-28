@@ -1,6 +1,9 @@
-import { calledName, locateInCore } from "./core-source.js";
+import { calledName, locateInCoreOrServer } from "./core-source.js";
 
 const TRANSACTION_METHODS = new Set(["transaction", "startTransaction"]);
+
+const SERVICE_ON_ITS_TABLE =
+  " A module table that is no aggregate has no repository and no transaction: a service that injects `<MODULE>_DB` runs one query per call on it.";
 
 export const transactionOnlyInRepository = {
   id: "transaction-only-in-repository",
@@ -13,7 +16,7 @@ export const transactionOnlyInRepository = {
     schema: [],
   },
   create(context) {
-    const place = locateInCore(context.filename);
+    const place = locateInCoreOrServer(context.filename);
     if (
       place === null ||
       place.isSpec ||
@@ -26,7 +29,7 @@ export const transactionOnlyInRepository = {
         if (!TRANSACTION_METHODS.has(method)) return;
         context.report({
           node,
-          message: `\`.${method}()\` opens a database transaction outside a repository. A transaction belongs to the repository that writes the aggregate (ADR-0018): a handler calls one repository method, and two writes that must land together become one repository method named after the operation, such as \`supersede(previous, next)\`, which opens the transaction itself. Move this code into a *.repository.ts file. A module table that is no aggregate has no repository and no transaction: a service that injects \`<MODULE>_DB\` runs one query per call on it.`,
+          message: `\`.${method}()\` opens a database transaction outside a repository. A transaction belongs to the repository that writes the aggregate (ADR-0018): a handler calls one repository method, and two writes that must land together become one repository method named after the operation, such as \`supersede(previous, next)\`, which opens the transaction itself. Move this code into a *.repository.ts file.${place.isServer ? "" : SERVICE_ON_ITS_TABLE}`,
         });
       },
     };

@@ -8,6 +8,19 @@ const portAlias =
 suite(rule, {
   accepts: [
     {
+      title: "A server repository implements the port of its database folder",
+      file: "apps/server/src/accounts/database/member.repository.ts",
+      source: `import type { MemberRepositoryPort } from "~/accounts/database/member.repository.port";
+export class MemberRepository implements MemberRepositoryPort {}`,
+    },
+    {
+      title: "A class the repository file keeps to itself is no repository",
+      file: `${folder}/session.repository.ts`,
+      source: `import { SessionRepositoryPort } from "./session.repository.port";
+class LockedSession {}
+export class SqlSessionRepository implements SessionRepositoryPort {}`,
+    },
+    {
       title:
         "The Prisma session store implements the port from the session folder",
       file: `${folder}/session.repository.ts`,
@@ -60,6 +73,18 @@ export class SqlSessionRepository implements SessionRepositoryPort {}`,
     },
   ],
   rejects: [
+    {
+      title: "A repository exported apart from its class forgets its port",
+      file: `${folder}/session.repository.ts`,
+      source: "class SqlSessionRepository {}\nexport { SqlSessionRepository };",
+      problems: [{ says: /SessionRepositoryPort/ }],
+    },
+    {
+      title: "A server repository forgets its port",
+      file: "apps/server/src/accounts/database/member.repository.ts",
+      source: "export class MemberRepository {}",
+      problems: [{ says: /MemberRepositoryPort/ }],
+    },
     {
       title: "The database session store forgets its port",
       file: `${folder}/session.repository.ts`,

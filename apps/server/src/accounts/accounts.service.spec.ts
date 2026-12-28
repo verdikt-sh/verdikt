@@ -7,19 +7,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type Acceptance, AccountsService } from "~/accounts/accounts.service";
 import type {
-  AccountRepository,
   LinkAcceptance,
-} from "~/accounts/database/account.repository";
-import type { MemberRepository } from "~/accounts/database/member.repository";
-import type { OrganizationRepository } from "~/accounts/database/organization.repository";
-import type { ResetLinkRepository } from "~/accounts/database/reset-link.repository";
+  AccountRepositoryPort,
+} from "~/accounts/database/account.repository.port";
+import type { MemberRepositoryPort } from "~/accounts/database/member.repository.port";
+import type { ResetLinkRepositoryPort } from "~/accounts/database/reset-link.repository.port";
 import type { LinkAggregate } from "~/accounts/domain/link/link.aggregate";
 import { MemberEntity } from "~/accounts/domain/member/member.entity";
 import type { FirstAdminService } from "~/accounts/first-admin.service";
 import type { IssuedLink } from "~/accounts/link-url";
 import { MembersService } from "~/accounts/members.service";
 import type { AuthService, SessionRequest } from "~/auth/auth.service";
-import { PasswordCredential } from "~/auth/password-credential";
 import { SessionGrant } from "~/auth/session-grant";
 import { toAccount } from "~/rpc/mappers/account.mapper";
 
@@ -59,14 +57,14 @@ function accountsService(
 ): AccountsService {
   const unused = {};
   return new AccountsService(
-    unused as AccountRepository,
+    unused as AccountRepositoryPort,
     unused as AuthService,
     new FakeClock() as unknown as ClockService,
     new CoreConfigService(environment),
     unused as FirstAdminService,
     new FakeMembers() as unknown as MembersService,
-    new FakeOrganizationRepository() as unknown as OrganizationRepository,
-    unused as ResetLinkRepository,
+    new FakeOrganizationRepository(),
+    unused as ResetLinkRepositoryPort,
   );
 }
 
@@ -194,9 +192,7 @@ function linksOf(members: MemberEntity[] = []) {
   const links = new FakeLinks();
   const clock = { at: AT };
   const passwordCredential = vi.fn(() =>
-    Promise.resolve(
-      new PasswordCredential({ id: "account-1", passwordHash: "hash", at: AT }),
-    ),
+    Promise.resolve({ id: "account-1", passwordHash: "hash", at: AT }),
   );
   const clockService = new ClockService({
     now: () => clock.at,
@@ -208,7 +204,7 @@ function linksOf(members: MemberEntity[] = []) {
       Promise.resolve(members.find((member) => member.id === id) ?? null),
   };
   const service = new AccountsService(
-    links as unknown as AccountRepository,
+    links as unknown as AccountRepositoryPort,
     {
       passwordCredential,
       grantSession: ({ at, device }: SessionRequest) =>
@@ -220,12 +216,12 @@ function linksOf(members: MemberEntity[] = []) {
     new CoreConfigService(SERVER_ENVIRONMENT),
     {} as FirstAdminService,
     new MembersService(
-      links as unknown as AccountRepository,
+      links as unknown as AccountRepositoryPort,
       clockService,
-      rows as unknown as MemberRepository,
+      rows as unknown as MemberRepositoryPort,
     ),
-    new FakeOrganizationRepository() as unknown as OrganizationRepository,
-    links as unknown as ResetLinkRepository,
+    new FakeOrganizationRepository(),
+    links,
   );
   return { service, links, clock, members, passwordCredential };
 }

@@ -2,11 +2,9 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { Role } from "@repo/server-contract/access";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AccountRepository } from "~/accounts/database/account.repository";
-import type { MemberRepository } from "~/accounts/database/member.repository";
+import type { AccountRepositoryPort } from "~/accounts/database/account.repository.port";
 import { MemberEntity } from "~/accounts/domain/member/member.entity";
 import { MembersService } from "~/accounts/members.service";
-import { PasswordRemoval } from "~/auth/password-removal";
 
 const NOW = new Date("2026-11-14T10:00:00.000Z");
 
@@ -49,13 +47,13 @@ function membersOf(
     ),
   };
   const service = new MembersService(
-    accounts as unknown as AccountRepository,
+    accounts as unknown as AccountRepositoryPort,
     new ClockService({
       now: () => NOW,
       timeZone: () => "UTC",
       timer: () => ({ cancel: () => undefined }),
     }),
-    rows as unknown as MemberRepository,
+    rows,
   );
   return { service, accounts, rows };
 }
@@ -132,7 +130,6 @@ describe("MembersService", () => {
     expect(accounts.resetPassword).toHaveBeenCalledExactlyOnceWith({
       memberId: "member",
       at: NOW,
-      removal: new PasswordRemoval(NOW),
     });
   });
 

@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   SYNC_CHANNEL,
   syncNotificationSchema,
-} from "~/sync/database/sync.tables";
+} from "~/libs/postgres/sync-sequence";
 
 import type {
   ChangeFeedLifecycle,

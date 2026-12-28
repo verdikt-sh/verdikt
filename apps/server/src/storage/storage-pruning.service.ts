@@ -2,7 +2,10 @@ import { Inject, Injectable } from "@nestjs/common";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
 import type { StoredKindName } from "~/storage/domain/stored-kind";
 import { StoredKindsService } from "~/storage/stored-kinds.service";
 
@@ -12,8 +15,8 @@ export class StoragePruningService {
 
   public constructor(
     private readonly kinds: StoredKindsService,
-    @Inject(StoragePolicyRepository)
-    private readonly policies: Pick<StoragePolicyRepository, "find">,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: Pick<StoragePolicyRepositoryPort, "find">,
     private readonly accounts: AccountsService,
     @Inject(LoggingService)
     private readonly logger: Pick<LoggingService, "warn">,

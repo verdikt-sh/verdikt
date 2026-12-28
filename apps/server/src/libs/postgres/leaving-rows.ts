@@ -1,6 +1,6 @@
 import { type Kysely, type RawBuilder, sql, type SqlBool } from "kysely";
 
-import type { StorageLimits } from "~/storage/domain/storage-policy";
+import type { RowPrune } from "~/storage/domain/row-prune";
 import type { StoredSize } from "~/storage/domain/stored-kind";
 
 const DAY_MS = 86_400_000;
@@ -11,11 +11,6 @@ interface StoredRows<Tables, Table extends keyof Tables & string> {
   table: Table | readonly Table[];
   date: keyof Tables[Table] & string;
   organizationId: string | null;
-}
-
-export interface RowPrune {
-  limits: StorageLimits;
-  now: Date;
 }
 
 interface StoredRowsPrune<

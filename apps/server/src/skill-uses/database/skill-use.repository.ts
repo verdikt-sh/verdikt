@@ -1,38 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  KeptSkillUses,
+  SkillUseRepositoryPort,
+} from "~/skill-uses/database/skill-use.repository.port";
 import {
   SKILL_USES_DB,
   type SkillUsesDb,
 } from "~/skill-uses/database/skill-uses.tables";
 
-export interface ReceivedSkillUse {
-  id: string;
-  at: Date;
-  skill: string;
-  level: string;
-  caller: string;
-  flow: string | null;
-  flowLevel: string | null;
-  flowRun: string | null;
-  flowStep: number | null;
-  flowSteps: number | null;
-  repo: string | null;
-  task: string;
-  session: string;
-  conversation: string | null;
-  model: string | null;
-  effort: string | null;
-}
-
-export interface KeptSkillUses {
-  organizationId: string;
-  memberId: string;
-  uses: readonly ReceivedSkillUse[];
-  at: Date;
-}
-
 @Injectable()
-export class SkillUseRepository {
+export class SkillUseRepository implements SkillUseRepositoryPort {
   public constructor(@Inject(SKILL_USES_DB) private readonly db: SkillUsesDb) {}
 
   public async insertMany({

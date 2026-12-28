@@ -1,18 +1,20 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import {
-  ConversationCopyRepository,
+  CONVERSATION_COPY_REPOSITORY,
   type ConversationFigures,
   type ConversationFilters,
-} from "~/conversations/database/conversation-copy.repository";
+  type ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 
-export type { ConversationFigures } from "~/conversations/database/conversation-copy.repository";
+export type { ConversationFigures } from "~/conversations/database/conversation-copy.repository.port";
 
 @Injectable()
 export class ConversationsService {
   public constructor(
-    private readonly copies: ConversationCopyRepository,
+    @Inject(CONVERSATION_COPY_REPOSITORY)
+    private readonly copies: ConversationCopyRepositoryPort,
     private readonly accounts: AccountsService,
   ) {}
 

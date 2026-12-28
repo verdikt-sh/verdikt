@@ -111,7 +111,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Accounts → Server conversations**: the server conversations keep a copy only for the organization `AccountsService.organizationId()` names, under the member the session names, and key each chunk by it.
 - **Accounts → Server frictions**: the server frictions keep a report only for the organization `AccountsService.organizationId()` names, under the member the session names.
 - **Accounts → Server costs**: the server costs keep, forget and hand out costs only for the organization `AccountsService.organizationId()` names, under the member the session names.
-- **Server sync → Server costs**: the server costs number each **Received cost slot**, **Cost session** and **Forgotten task** with the organization's sequence, which the server sync hands out with `takeSequence`, so a **Poke** tells the signed-in apps that costs wait; the server sync does not import that module.
+- **Server sync → Server costs**: the server costs number each **Received cost slot**, **Cost session** and **Forgotten task** with the organization's sequence, the one the changes of the server sync take their numbers from through `takeSequence`, so a **Poke** tells the signed-in apps that costs wait; the server sync does not import that module.
 - **Accounts → Server insights**: the server insights read only the organization `AccountsService.organizationId()` names, and name its members through `AccountsService`.
 - **Server frictions → Server insights**: the server insights count and list the frictions through `FrictionsService`.
 - **Server skill uses → Server insights**: the server insights count the skill uses and the **Flow starts** through `SkillUsesService`.

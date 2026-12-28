@@ -1,24 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  OpenStorageAlert,
+  AlertsToMove,
+  StorageAlertRepositoryPort,
+} from "~/storage/database/storage-alert.repository.port";
 import { STORAGE_DB, type StorageDb } from "~/storage/database/storage.tables";
-import {
-  ALERT_SUBJECTS,
-  type AlertSubject,
-  type MovedAlerts,
-} from "~/storage/domain/storage-alert/storage-alert";
-
-export interface OpenStorageAlert {
-  subject: AlertSubject;
-  since: Date;
-}
-
-export interface AlertsToMove extends MovedAlerts {
-  organizationId: string;
-  at: Date;
-}
+import { ALERT_SUBJECTS } from "~/storage/domain/storage-alert/storage-alert";
 
 @Injectable()
-export class StorageAlertRepository {
+export class StorageAlertRepository implements StorageAlertRepositoryPort {
   public constructor(@Inject(STORAGE_DB) private readonly db: StorageDb) {}
 
   public async open(organizationId: string): Promise<OpenStorageAlert[]> {

@@ -22,13 +22,16 @@ import {
   type ChangeFeedPort,
   type ReachedChange,
 } from "~/sync/adapters/change-feed/change-feed.port";
-import { SyncRepository } from "~/sync/database/sync.repository";
+import {
+  SYNC_REPOSITORY,
+  type SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 
 export const POKE_ROUTE = `${SERVER_API_PREFIX}${POKE_PATH}`;
 
 const POKE_BUFFER_LIMIT_BYTES = 64 * 1024;
 
-export type PokeNumbers = Pick<SyncRepository, "reached">;
+export type PokeNumbers = Pick<SyncRepositoryPort, "reached">;
 
 export type PokeAccounts = Pick<
   AccountsService,
@@ -92,7 +95,7 @@ export class PokeGateway {
 
   public constructor(
     @Inject(CHANGE_FEED_PORT) feed: ChangeFeedPort,
-    @Inject(SyncRepository) private readonly repository: PokeNumbers,
+    @Inject(SYNC_REPOSITORY) private readonly repository: PokeNumbers,
     @Inject(AccountsService) private readonly accounts: PokeAccounts,
     @Inject(AuthService) private readonly auth: ViewerResolver,
     private readonly logger: LoggingService,
