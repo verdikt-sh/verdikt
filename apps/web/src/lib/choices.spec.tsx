@@ -372,17 +372,21 @@ describe("startChoiceOf", () => {
 });
 
 it("offers every effort and permission mode the host keeps, once each, in order", () => {
-  expect(
-    effortChoicesOf(null, { kept: null, models: [] }).map(
-      (choice) => choice.value,
-    ),
-  ).toEqual(effortSchema.options);
+  const row = { ...OPUS, effortLevels: effortSchema.options.toReversed() };
+  for (const [chosen, models] of [
+    [row, []],
+    [null, [HAIKU, row]],
+  ] as const) {
+    expect(
+      effortChoicesOf(chosen, { kept: null, models }).map(({ value }) => value),
+    ).toEqual(effortSchema.options);
+  }
   expect(permissionChoicesOf(CLAUDE).map((choice) => choice.value)).toEqual(
     permissionModeSchema.options,
   );
 });
 
-it("names the five efforts, with nothing under their names", () => {
+it("names the five common efforts while no model says which it has", () => {
   expect(
     effortChoicesOf(null, { kept: null, models: [] }).map(
       ({ label, description }) => [label, description],

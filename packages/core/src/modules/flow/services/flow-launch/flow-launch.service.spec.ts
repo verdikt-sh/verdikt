@@ -131,7 +131,7 @@ describe("FlowLaunchService", () => {
     expect(ship?.flow.steps).toMatchObject([
       { agent: "claude", model: "opus" },
       { agent: "claude", model: "opus" },
-      { flow: { steps: [{ agent: "claude", model: "gpt-5" }] } },
+      { flow: { steps: [{ agent: "claude", model: "default" }] } },
     ]);
     expect(parts?.flow.steps[1]).toMatchObject({
       resolve: { agent: "claude", model: "sonnet" },

@@ -7,7 +7,7 @@ import type { StartLike } from "~/lib/flow-form";
 export function useStartLike(flowId: string): StartLike | null {
   const { like: taskId } = useSearch({ from: "/_app/new-task" });
   const { like } = useFlowFill(flowId);
-  return like?.taskId === taskId ? like : null;
+  return like?.taskId === taskId ? (like ?? null) : null;
 }
 
 export function useSecretAskedAgain(
