@@ -85,10 +85,10 @@ test("without Claude Code, New task is greyed out with its reason, New task's sc
       await scanBothThemes(page);
 
       await page.goto(`${APP_URL}settings/agents`);
-      await expect(page.getByText("Not found on this device")).toHaveCount(2);
+      await expect(page.getByText("Not found on this device")).toHaveCount(3);
       await expect(
         page.getByRole("button", { name: "Check again" }),
-      ).toHaveCount(2);
+      ).toHaveCount(3);
       await scanBothThemes(page);
     },
     { env: { PATH: PATH_WITHOUT_CLAUDE } },
