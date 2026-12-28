@@ -1,6 +1,7 @@
 import { type Kysely, type RawBuilder, sql, type SqlBool } from "kysely";
 
-import type { RowPrune, StoredSize } from "~/storage/storage.service";
+import type { RowPrune } from "~/storage/domain/row-prune";
+import type { StoredSize } from "~/storage/domain/stored-kind";
 
 const DAY_MS = 86_400_000;
 

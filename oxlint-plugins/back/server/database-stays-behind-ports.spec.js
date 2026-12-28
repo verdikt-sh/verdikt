@@ -125,6 +125,13 @@ suite(rule, {
       problems: [{ says: implementation }],
     },
     {
+      title: "a repository queries the tables of another module",
+      file: inServer("sync/database/sync.repository.ts"),
+      source:
+        'import { ACCOUNTS_DB } from "~/accounts/database/accounts.tables";',
+      problems: [{ says: implementation }],
+    },
+    {
       title: "a module lists migrations of its own",
       file: inServer("load/load.module.ts"),
       source:

@@ -23,23 +23,24 @@ export const databaseStaysBehindPorts = {
       library:
         "`{{source}}` is how the server stores its data today, and only an adapter knows it: a file of a module's `database/` or `adapters/` folder, or of `src/libs/postgres/`. A port names plain types too, so that nothing of the database crosses it. Add the operation to the module's `*.repository.port.ts` and inject its token (ADR-0320).",
       implementation:
-        "`{{source}}` is the inside of an adapter. From outside, a `database/` folder offers its `*.port` alone, and only the `*.module.ts` of the same module binds a class to its token: write `@Inject(<NAME>_REPOSITORY)` and type the parameter with the port's interface. For another module's data, ask that module's service (ADR-0320).",
+        "`{{source}}` is the inside of an adapter. From outside, a `database/` folder offers its `*.port` alone, and only the adapters and the `*.module.ts` of the same module see the rest: write `@Inject(<NAME>_REPOSITORY)` and type the parameter with the port's interface. For another module's data, ask that module's service (ADR-0320).",
       tables:
         "`.{{name}}()` hands over the tables themselves. A `*.module.ts` calls `provideTables(<MODULE>_DB)` for its own repositories, and an adapter that cannot do with that calls `forTables()`; everything else injects a port (ADR-0320).",
     },
   },
   create(context) {
     const place = locateInServerSource(context.filename);
-    if (place === null || isSpecFile(place.fileName) || isAdapter(place))
-      return {};
+    if (place === null || isSpecFile(place.fileName)) return {};
+    const inAdapter = isAdapter(place);
     return {
       ...moduleSourceVisitors((node, source) => {
-        const messageId = refusal(place, source);
+        const messageId = refusal(place, source, inAdapter);
         if (messageId !== null)
           context.report({ node, messageId, data: { source } });
       }),
       CallExpression({ callee }) {
         if (
+          inAdapter ||
           callee.type !== "MemberExpression" ||
           callee.computed ||
           callee.property.type !== "Identifier"
@@ -70,8 +71,9 @@ function isModuleFile({ fileName }) {
   return fileName.endsWith(".module.ts");
 }
 
-function refusal(place, source) {
+function refusal(place, source, inAdapter) {
   if (databaseLibrary.test(source)) {
+    if (inAdapter) return null;
     const isAppModule = place.folders.length === 0 && isModuleFile(place);
     return isAppModule && migrations.test(source) ? null : "library";
   }
@@ -81,8 +83,11 @@ function refusal(place, source) {
   const isInside =
     area === "libs" ? folder === "postgres" : folder === "database";
   if (!isInside || port.test(source)) return null;
-  const isOwnWiring = isModuleFile(place) && place.folders[0] === area;
-  return isOwnWiring ? null : "implementation";
+  const isOwn = place.folders[0] === area;
+  const mayReach = inAdapter
+    ? isOwn || area === "libs"
+    : isOwn && isModuleFile(place);
+  return mayReach ? null : "implementation";
 }
 
 function targetFolders({ folders }, source) {

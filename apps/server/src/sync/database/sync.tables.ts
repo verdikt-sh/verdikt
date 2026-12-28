@@ -16,10 +16,6 @@ export const syncNotificationSchema = z.object({
 
 export type SyncNotification = z.infer<typeof syncNotificationSchema>;
 
-export function syncNotificationText(notification: SyncNotification): string {
-  return JSON.stringify(notification);
-}
-
 export type SyncTables = SyncSeqTables & SyncJournalTables;
 
 export type SyncDb = Kysely<SyncTables>;

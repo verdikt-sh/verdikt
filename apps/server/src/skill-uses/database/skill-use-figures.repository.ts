@@ -12,13 +12,14 @@ import {
   sizeOfLeavingRows,
   sizeOfStoredRows,
 } from "~/libs/postgres/leaving-rows";
-import type {
-  SkillUseFilters,
-  FlowUseFilters,
-  SkillFigures,
-  DayUses,
-  SkillUseFiguresRepositoryPort,
-  CountedLevel,
+import {
+  COUNTED_LEVELS,
+  type SkillUseFilters,
+  type FlowUseFilters,
+  type SkillFigures,
+  type DayUses,
+  type SkillUseFiguresRepositoryPort,
+  type CountedLevel,
 } from "~/skill-uses/database/skill-use-figures.repository.port";
 import {
   SKILL_USES_DB,
@@ -29,8 +30,6 @@ import type { FlowUse } from "~/skill-uses/domain/flow-start/flow-start.types";
 import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 const STORED_TABLES = ["skill_use", "flow_step_start"] as const;
-
-const COUNTED_LEVELS = ["organisation", "project"] as const;
 
 function matching(
   eb: ExpressionBuilder<SkillUsesTables, "skill_use">,

@@ -10,10 +10,9 @@ import {
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import {
-  ACCOUNT_REPOSITORY,
-  type AccountRepositoryPort,
-  type Admission,
+import type {
+  AccountRepositoryPort,
+  Admission,
 } from "~/accounts/database/account.repository.port";
 import { LinkTokenVO } from "~/accounts/domain/link/link-token.vo";
 import { SessionGrant } from "~/auth/session-grant";
@@ -257,6 +256,8 @@ describe("an invitation, from the link an owner copies to the member who signs i
     admission: Admission,
   ): Promise<unknown> {
     const at = new Date();
+    const { ACCOUNT_REPOSITORY } =
+      await import("~/accounts/database/account.repository.port");
     const accounts = app.get<AccountRepositoryPort>(ACCOUNT_REPOSITORY, {
       strict: false,
     });

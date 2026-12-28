@@ -74,6 +74,12 @@ export class SqlSessionRepository implements SessionRepositoryPort {}`,
   ],
   rejects: [
     {
+      title: "A repository exported apart from its class forgets its port",
+      file: `${folder}/session.repository.ts`,
+      source: "class SqlSessionRepository {}\nexport { SqlSessionRepository };",
+      problems: [{ says: /SessionRepositoryPort/ }],
+    },
+    {
       title: "A server repository forgets its port",
       file: "apps/server/src/accounts/database/member.repository.ts",
       source: "export class MemberRepository {}",

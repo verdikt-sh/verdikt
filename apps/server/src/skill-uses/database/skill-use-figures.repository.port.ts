@@ -5,7 +5,9 @@ export const SKILL_USE_FIGURES_REPOSITORY = Symbol(
   "SKILL_USE_FIGURES_REPOSITORY",
 );
 
-export type CountedLevel = "organisation" | "project";
+export const COUNTED_LEVELS = ["organisation", "project"] as const;
+
+export type CountedLevel = (typeof COUNTED_LEVELS)[number];
 
 type CountedCaller = "person" | "flow" | "agent";
 
