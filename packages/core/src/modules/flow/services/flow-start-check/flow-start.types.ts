@@ -19,6 +19,7 @@ export interface ExpandInput {
   from: FlowLaunchFrom | FlowTaskRead;
   startRef: string | null;
   taskId: string | null;
+  ranWith?: Readonly<Record<string, string>>;
 }
 
 export interface SignInFlowInput extends ExpandInput {

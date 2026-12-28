@@ -1,3 +1,4 @@
+import { failureOf } from "@repo/host/command/command-failure";
 import { doneText } from "@repo/host/command/command-output";
 import {
   type CallAnswer,
@@ -10,6 +11,7 @@ import {
 } from "@repo/host/command/command-plan";
 import { CommandRefusal, mistyped } from "@repo/host/command/command-refusal";
 import { shellWord, table } from "@repo/host/command/command-text";
+import { NEEDS_OWN_TASK, ownTaskLine } from "@repo/host/command/launch-check";
 import { shortIdOf } from "@repo/host/command/object-names";
 import {
   againCodeSaid,
@@ -34,7 +36,12 @@ import {
   variantsAgain,
   variantsSaid,
 } from "@repo/host/command/variant-again";
-import type { RunAgainView, StepTarget } from "@repo/sdk";
+import type {
+  PreparedStart,
+  RunAgainInput,
+  RunAgainView,
+  StepTarget,
+} from "@repo/sdk";
 
 interface AgainIds {
   readonly taskId: string;
@@ -49,6 +56,7 @@ const REASONS: Readonly<
 > = {
   unchanged: "unchanged",
   changed: "it changed",
+  input: "one of its inputs changed",
   new: "it is new",
   unfinished: "it had not finished",
   conversation: "it needs its conversation",
@@ -98,7 +106,7 @@ function refusalOf(view: RunAgainView): string | null {
 
 function previewOf(
   { rows, number, ab, code }: RunAgainView,
-  running: readonly string[],
+  said: readonly string[],
 ): string {
   return `${table(rows, {
     none: "No step.",
@@ -107,7 +115,14 @@ function previewOf(
       { head: "would", cell: ({ kept }) => (kept ? "keep" : "play") },
       { head: "because", cell: ({ reason }) => REASONS[reason] },
     ],
-  })}${ab === null ? "" : `\n\n${variantsSaid(ab)}`}\n\n${[`It would be the run ${String(number)}. ${againCodeSaid(code)}`, ...running, "Nothing was done."].join("\n")}`;
+  })}${ab === null ? "" : `\n\n${variantsSaid(ab)}`}\n\n${[`It would be the run ${String(number)}. ${againCodeSaid(code)}`, ...said, "Nothing was done."].join("\n")}`;
+}
+
+function labelsSaid({ otherLabels }: RunAgainView): string[] {
+  return otherLabels.map(
+    ({ key, own, task }) =>
+      `${key} is ${task ?? ""}, the value of the task, instead of ${own ?? ""}.`,
+  );
 }
 
 function targetIn(answers: readonly CallAnswer[]): StepTarget | null {
@@ -133,6 +148,38 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
       help:
         needOf(now)?.command ?? `verdikt run show ${shortIdOf(runId)} --wait`,
     });
+  }
+
+  private async prepared(
+    { host }: RunnerPlace,
+    { input, view }: { input: RunAgainInput; view: RunAgainView },
+  ): Promise<PreparedStart> {
+    try {
+      return await host.flow.prepareAgain(input);
+    } catch (error) {
+      const { code, message } = failureOf(error);
+      if (code !== NEEDS_OWN_TASK) {
+        throw error;
+      }
+      const { newTask } = view;
+      const { repos } = await host.repo.list();
+      const repo = repos.find(({ id }) => id === newTask.repoId) ?? null;
+      throw new CommandRefusal({
+        code,
+        message,
+        help: ownTaskLine({
+          repo,
+          input: {
+            ...newTask,
+            inputs: {
+              ...newTask.inputs,
+              ...Object.fromEntries(newTask.secrets.map((name) => [name, ""])),
+            },
+          },
+          secrets: new Set(newTask.secrets),
+        }),
+      });
+    }
   }
 
   public async plan({
@@ -170,7 +217,7 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
     }
     const ab = withVariants ? variantsAgain(view.ab, options) : null;
     const input = { runId: run.id, from, ab } as const;
-    const check = await host.flow.prepareAgain(input);
+    const check = await this.prepared(at, { input, view });
     refuseBlocked(check, NOT_STARTED);
     const { permissionMode } = check;
     const { answers: tools, left } = answeredStart(check, {
@@ -192,12 +239,15 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
       });
     }
     reviewScripts(at, trustReviewed(left));
-    const running = await foregroundNote(at, view.taskId);
+    const said = [
+      ...labelsSaid(view),
+      ...(await foregroundNote(at, view.taskId)),
+    ];
     const following = new RunFollowing(at);
     let ids: AgainIds = { taskId: view.taskId, runId: null };
     return {
       kind: "do",
-      preview: previewOf(view, running),
+      preview: previewOf(view, said),
       lookAgain: () =>
         ids.runId === null
           ? `verdikt run list --task ${shortIdOf(ids.taskId)}`
@@ -230,7 +280,8 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
         }
         ids = { ...ids, runId: newId };
         if (isWaited) {
-          return following.settled(newId);
+          const end = await following.settled(newId);
+          return { ...end, text: [...labelsSaid(view), end.text].join("\n") };
         }
         const again = planned("flow.runAgain", {
           input: { ...input, ...tools },
@@ -238,7 +289,7 @@ export class RunAgainRunner implements CommandRunner<"run again"> {
         });
         return {
           data: { runId: newId, target },
-          text: [doneText(line.entry, [again]), ...running].join("\n"),
+          text: [doneText(line.entry, [again]), ...said].join("\n"),
         };
       },
     };

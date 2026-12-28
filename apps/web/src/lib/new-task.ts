@@ -1,17 +1,23 @@
-import type { FlowDetail, Repo } from "@repo/sdk";
-import type { StartChoice } from "@repo/sdk/start-choice";
+import type { Repo } from "@repo/sdk";
+import type { StartPreferences } from "@repo/sdk/start-choice";
 import { createUuidV7 } from "@repo/sdk/uuid-v7";
 
 import { startRefOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
+export type NewTaskFlow = {
+  token: string;
+  inputs: readonly { secret: boolean }[];
+  onCheckout: boolean;
+};
+
 type Given = Pick<NewTask, "prompt" | "inputs" | "from" | "labels"> & {
-  flow: Pick<FlowDetail, "token" | "inputs" | "onCheckout"> | null;
+  flow: NewTaskFlow | null;
 };
 
 type Within = {
   repo: Repo;
-  choice: StartChoice;
+  choice: StartPreferences;
   orgId: string | null;
   agent: string;
 };

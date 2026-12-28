@@ -14,6 +14,7 @@ import {
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { SAME_LABELS } from "~/__tests__/run-again";
 import { RunAgainDialog } from "~/components/app-shell/run-again-dialog";
 
 const host = vi.hoisted(() => ({
@@ -55,6 +56,7 @@ function viewOf(over: Partial<RunAgainView> = {}): RunAgainView {
     flowGone: false,
     unchanged: false,
     changed: true,
+    ...SAME_LABELS,
     inWorktree: true,
     code: null,
     ab: null,

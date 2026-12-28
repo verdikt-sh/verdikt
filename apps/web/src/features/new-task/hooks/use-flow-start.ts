@@ -1,6 +1,7 @@
 import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
 import { useAgentModels } from "~/api/agent.queries";
+import { useStartLike } from "~/features/new-task/hooks/use-start-like";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
 import { useNewTaskLabels } from "~/hooks/use-new-task-labels";
 import { TASK_AGENT } from "~/lib/agents";
@@ -27,7 +28,15 @@ export function useFlowStart(flowId: string): FlowStart {
   const { repo, repos, preferences } = chosen;
   const models = useAgentModels();
   const labels = useNewTaskLabels(flowId);
-  const choice = startChoiceOf(preferences.data, models.data);
+  const like = useStartLike(flowId);
+  const choice =
+    like === null
+      ? startChoiceOf(preferences.data, models.data)
+      : { ...like.choice, offered: true };
+  const orgId =
+    like === null
+      ? (preferences.data?.currentOrganisation ?? null)
+      : like.space;
   return {
     chosen,
     offered: choice?.offered !== false,
@@ -45,12 +54,7 @@ export function useFlowStart(flowId: string): FlowStart {
           flow,
           labels: pickedBeside(labels, takenKeys(flow)),
         },
-        {
-          repo,
-          choice,
-          orgId: preferences.data?.currentOrganisation ?? null,
-          agent: TASK_AGENT,
-        },
+        { repo, choice, orgId, agent: TASK_AGENT },
       );
     },
   };

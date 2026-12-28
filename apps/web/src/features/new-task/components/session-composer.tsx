@@ -35,6 +35,7 @@ import {
 import { useClose } from "~/hooks/use-close";
 import { useConfirm } from "~/hooks/use-confirm";
 import { pathOfFile } from "~/lib/dropped-file";
+import { givenByName } from "~/lib/flow-in-task";
 import type { Space } from "~/lib/in-space";
 import { newSessionLabel } from "~/lib/new-session-label";
 import { notify } from "~/lib/notify";
@@ -57,6 +58,8 @@ type SessionComposerProps = {
 };
 
 const PROMPT_PLACEHOLDER = "What should this session do?";
+
+const ignored = (): void => undefined;
 
 export function SessionComposer({
   taskId,
@@ -167,16 +170,27 @@ export function SessionComposer({
     if (!canCreate || flow === null) {
       return;
     }
+    const given = givenByName(flow, inOwnTask);
+    const secrets = flow.inputs.filter(({ secret }) => secret);
     startNewTask({
       flow,
       repoId: repo?.id ?? null,
       taskId: flowTaskId,
       space,
-      ...inOwnTask,
+      ...(secrets.length === 0
+        ? { ...inOwnTask, secrets: null }
+        : {
+            prompt: flow.token,
+            inputs: given,
+            secrets: secrets
+              .map(({ name }) => name)
+              .filter((name) => (given[name] ?? "") !== ""),
+          }),
       from: version.from,
       choice,
       agent: chosen.id,
       restore: clear(),
+      onOpened: ignored,
       back,
     });
   };

@@ -10,6 +10,7 @@ it("opens the choice unless the address names a flow", () => {
     pick: "",
     from: "base",
     repo: "",
+    like: "",
   });
   expect(
     validateNewTaskSearch({
@@ -22,6 +23,7 @@ it("opens the choice unless the address names a flow", () => {
     pick: "",
     from: "base",
     repo: "0190a4c0",
+    like: "",
   });
 });
 

@@ -33,6 +33,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { SAME_LABELS } from "~/__tests__/run-again";
 import { flowTrust, startTool, startTools, toolCall } from "~/__tests__/tools";
 import { useFlowRunAt } from "~/api/flow.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -2724,6 +2725,7 @@ const AGAIN: RunAgainView = {
   flowGone: false,
   unchanged: false,
   changed: true,
+  ...SAME_LABELS,
   inWorktree: false,
   code: null,
   ab: null,

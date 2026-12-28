@@ -186,6 +186,9 @@ async function follow(
       void queryClient.invalidateQueries({
         queryKey: orpc.cost.choices.key(),
       });
+      void queryClient.invalidateQueries({
+        queryKey: orpc.flow.runAgainView.key(),
+      });
     }
     if (revision >= 0 && !saving) {
       void queryClient.invalidateQueries({ queryKey: orpc.label.key() });

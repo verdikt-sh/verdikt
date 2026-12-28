@@ -331,9 +331,9 @@ describe("the labels a flow and an agent write", () => {
     },
   );
 
-  it("writes the labels of its file when it runs again, and nothing for the steps it keeps", async () => {
+  it("writes the labels its task lacks when it runs again, and nothing for the steps it keeps", async () => {
     await triaged();
-    await change(["client=acme", "project=mine"], []);
+    await change(["client=acme"], ["project"]);
 
     await runAgain();
 

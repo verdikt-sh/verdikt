@@ -1,33 +1,85 @@
-import type { FilledInputs, FlowSummary, LaunchFrom } from "@repo/sdk";
-import type { StartChoice } from "@repo/sdk/start-choice";
+import type { FilledInputs, LaunchFrom, StartBranch } from "@repo/sdk";
+import type { StartPreferences } from "@repo/sdk/start-choice";
+import { useNavigate } from "@tanstack/react-router";
 
 import { useRepos } from "~/api/repo.queries";
 import { useCreateTask } from "~/api/task.mutations";
 import type { SessionArrival } from "~/features/new-task/lib/session-arrival";
+import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
+import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
+import type { FormValues } from "~/lib/flow-form";
 import { orpc } from "~/lib/host";
 import type { Space } from "~/lib/in-space";
-import { newTaskOf } from "~/lib/new-task";
+import { type NewTaskFlow, newTaskOf } from "~/lib/new-task";
 import { notifyFailure } from "~/lib/notify";
 
 type InsteadStart = {
-  flow: FlowSummary;
+  flow: NewTaskFlow & { id: string };
+  secrets: readonly string[] | null;
   prompt: string;
   inputs: FilledInputs;
   from: LaunchFrom;
   repoId: string | null;
   taskId: string | null;
   space: Space;
-  choice: StartChoice;
+  choice: StartPreferences;
   agent: string;
   restore: () => void;
+  onOpened: () => void;
   back: () => Promise<void>;
 };
+
+type FormOpening = {
+  repoId: string;
+  startRef: string | null;
+  secrets: readonly string[];
+};
+
+function withoutSecrets(
+  inputs: FilledInputs,
+  secrets: readonly string[],
+): FormValues {
+  return Object.fromEntries(
+    Object.entries(inputs ?? {}).filter(([name]) => !secrets.includes(name)),
+  );
+}
+
+function branchAt(ref: string): StartBranch {
+  return { ref, name: ref.replace(/^refs\/(?:heads|remotes)\//u, "") };
+}
 
 export function useNewTaskInstead(
   arrive: (arrival: SessionArrival) => void,
 ): (given: InsteadStart) => void {
   const repos = useRepos();
   const createTask = useCreateTask();
+  const navigate = useNavigate();
+  const fills = useFlowFillActions();
+  const labels = useNewTaskLabelActions();
+  const openForm = async (
+    { flow, inputs, from, space, choice, onOpened, ...given }: InsteadStart,
+    { repoId, startRef, secrets }: FormOpening,
+  ): Promise<void> => {
+    const like = given.taskId ?? repoId;
+    fills.change(flow.id, {
+      text: "",
+      values: withoutSecrets(inputs, secrets),
+      like: {
+        taskId: like,
+        repoId,
+        branch: startRef === null ? null : branchAt(startRef),
+        choice,
+        space,
+        secrets,
+      },
+    });
+    labels.clear(flow.id);
+    onOpened();
+    await navigate({
+      to: "/new-task",
+      search: { flow: flow.id, from, repo: repoId, like },
+    });
+  };
   const startOf = async (given: InsteadStart): Promise<void> => {
     const { flow, repoId, taskId, space, prompt, inputs, from, choice } = given;
     const { agent, restore, back } = given;
@@ -40,6 +92,11 @@ export function useNewTaskInstead(
       taskId === null
         ? { startRef: null }
         : await orpc.repo.taskStart.call({ repoId: repo.id, taskId });
+    const { secrets } = given;
+    if (secrets !== null) {
+      await openForm(given, { repoId: repo.id, startRef, secrets });
+      return;
+    }
     const start = {
       ...newTaskOf(
         { prompt, from, flow, inputs, labels: [] },

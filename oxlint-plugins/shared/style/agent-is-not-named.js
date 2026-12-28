@@ -76,12 +76,12 @@ export const agentIsNotNamed = {
     type: "problem",
     docs: {
       description:
-        "Refuse the name of one coding agent in the texts, and in the screens in the names of things too, outside a short list of files that each say why, so nothing assumes which agent runs (ADR-0323).",
+        "Refuse the name of one coding agent in the texts, and in the screens in the names of things too, outside a short list of files that each say why, so nothing assumes which agent runs (ADR-0326).",
     },
     schema: [],
     messages: {
       named:
-        "`{{text}}` names one coding agent, but another one may be running. Show the name of the agent really used (`useAgentLabel(session.agent)` in a screen, its description in the core), or write `the agent` when it is not known. When the fact is about that agent alone, add the file and the reason to `NAMES_ALLOWED` in `oxlint-plugins/shared/style/agent-is-not-named.js` (ADR-0323).",
+        "`{{text}}` names one coding agent, but another one may be running. Show the name of the agent really used (`useAgentLabel(session.agent)` in a screen, its description in the core), or write `the agent` when it is not known. When the fact is about that agent alone, add the file and the reason to `NAMES_ALLOWED` in `oxlint-plugins/shared/style/agent-is-not-named.js` (ADR-0326).",
     },
   },
   create(context) {

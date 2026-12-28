@@ -55,6 +55,7 @@ import { FlowTaskLabelDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowToolTrustDomainService } from "@repo/core/modules/flow/domain/services/flow-tool-trust/flow-tool-trust.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
+import { InputReachDomainService } from "@repo/core/modules/flow/domain/services/input-reach/input-reach.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { KeptVariantDomainService } from "@repo/core/modules/flow/domain/services/kept-variant/kept-variant.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
@@ -310,6 +311,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     FlowRunArchiveService,
     FlowRunAgainService,
     FlowRunKeyService,
+    InputReachDomainService,
     RunAgainDomainService,
     FlowSuggestService,
     FlowFolderWatchService,

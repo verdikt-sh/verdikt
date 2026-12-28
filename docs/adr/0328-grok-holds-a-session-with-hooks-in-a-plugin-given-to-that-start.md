@@ -2,11 +2,11 @@
 status: accepted
 ---
 
-# 0325 — Grok holds a session, with its hooks in a plugin given to that start
+# 0328 — Grok holds a session, with its hooks in a plugin given to that start
 
-Grok is the third agent behind the port of [ADR-0323](0323-a-coding-agent-is-a-module-behind-one-port.md): a person starts a session with it, and a flow plays a step with it. What follows was tried on Grok 2.0.25.
+Grok is the third agent behind the port of [ADR-0326](0326-a-coding-agent-is-a-module-behind-one-port.md): a person starts a session with it, and a flow plays a step with it. What follows was tried on Grok 2.0.25.
 
-**The hooks of a session are in a plugin folder given to that start.** Verdikt writes one folder beside its database, with `plugin.json` and `hooks/hooks.json`, and passes it with `--plugin-dir`, which Grok trusts for that process. Nothing goes in the settings of the user, and nothing about a session is in the folder: a hook runs `"$VERDIKT_COMMAND" hook <event>`, and the address and the token stay in the environment, as for Codex ([ADR-0324](0324-codex-holds-a-session-with-hooks-approved-for-that-start.md)). When the folder cannot be written, the session starts without hooks and says **No status**.
+**The hooks of a session are in a plugin folder given to that start.** Verdikt writes one folder beside its database, with `plugin.json` and `hooks/hooks.json`, and passes it with `--plugin-dir`, which Grok trusts for that process. Nothing goes in the settings of the user, and nothing about a session is in the folder: a hook runs `"$VERDIKT_COMMAND" hook <event>`, and the address and the token stay in the environment, as for Codex ([ADR-0327](0327-codex-holds-a-session-with-hooks-approved-for-that-start.md)). When the folder cannot be written, the session starts without hooks and says **No status**.
 
 **The model and the effort are given in the environment.** Grok saves what `--model` and `--effort` hold as the defaults of the user, so choosing a model in Verdikt would change the `grok` of their terminal. `GROK_CONFIG` holds for one process. A resumed conversation keeps the model it started with.
 

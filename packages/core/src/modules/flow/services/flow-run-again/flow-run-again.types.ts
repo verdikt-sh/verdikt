@@ -1,10 +1,13 @@
 import type {
   FlowAgainFrom,
+  FlowChoices,
   FlowLaunch,
+  FlowLaunchFrom,
   FlowLevel,
   FlowSource,
   ItemValue,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type { OtherLabel } from "@repo/core/modules/flow/domain/flow/other-label.types";
 import type {
   AbTarget,
   AgainRow,
@@ -34,7 +37,10 @@ export interface RunAgainInput extends RunAgainTarget {
   ab: AbAgain | null;
 }
 
-export interface FlowStartAsked extends Omit<ExpandInput, "repoId"> {
+export interface FlowStartAsked extends Omit<
+  ExpandInput,
+  "repoId" | "ranWith"
+> {
   repoId: string | null;
 }
 
@@ -42,6 +48,16 @@ export type FlowStartTarget = FlowStartAsked | RunAgainInput;
 
 export interface AbAgainView extends AbTarget {
   goal: string;
+}
+
+export interface AgainInNewTask {
+  repoId: string;
+  prompt: string;
+  inputs: Record<string, string> | null;
+  from: FlowLaunchFrom;
+  choices: FlowChoices;
+  onCheckout: boolean;
+  secrets: string[];
 }
 
 export interface RunAgainView {
@@ -63,6 +79,8 @@ export interface RunAgainView {
   inWorktree: boolean;
   code: RunCodeView | null;
   ab: AbAgainView | null;
+  otherLabels: OtherLabel[];
+  newTask: AgainInNewTask;
 }
 
 export interface AgainExpand {
@@ -79,6 +97,7 @@ export interface AgainPreviewed {
   launch: FlowLaunch | null;
   broken: BrokenFlow | null;
   from: FlowAgainFrom;
+  input: ExpandInput;
 }
 
 export interface AgainLaunch {

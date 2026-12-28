@@ -1,5 +1,5 @@
+import { OwnTaskDialog } from "~/components/own-task-dialog";
 import { LabelChangeDialog } from "~/features/new-task/components/label-change-dialog";
-import { OwnTaskDialog } from "~/features/new-task/components/own-task-dialog";
 import type { useFlowInTask } from "~/features/new-task/hooks/use-flow-in-task";
 
 type LabelQuestionProps = {

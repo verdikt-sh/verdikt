@@ -10,6 +10,7 @@ import type {
   MergeStep,
   SnapshotMergeStep,
 } from "@repo/core/modules/flow/domain/flow/merge.types";
+import type { OtherLabel } from "@repo/core/modules/flow/domain/flow/other-label.types";
 import type {
   DefinitionPlaces,
   ProblemPlace,
@@ -471,6 +472,7 @@ export interface FlowSnapshot {
 export interface FlowLaunch {
   flow: FlowSnapshot;
   labels: Label[];
+  otherLabels: OtherLabel[];
   ref: FlowRef;
   source: FlowSource | null;
   argument: string;

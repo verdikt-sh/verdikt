@@ -8,6 +8,7 @@ import {
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { nearestOf } from "@repo/host/command/command-tree";
 import {
+  isHidden,
   type SecretInputs,
   secretInputsIn,
 } from "@repo/host/command/flow-inputs";
@@ -58,7 +59,8 @@ type CalledFlow = Pick<
 >;
 
 const FLOW_NOT_FOUND = "FLOW.NOT_FOUND" satisfies ExceptionCode;
-const NEEDS_OWN_TASK = "FLOW_START.NEEDS_OWN_TASK" satisfies ExceptionCode;
+export const NEEDS_OWN_TASK =
+  "FLOW_START.NEEDS_OWN_TASK" satisfies ExceptionCode;
 const FLOW_CALL = /^\/(\S+)\s*([\s\S]*)$/u;
 const INPUT = /^([^\s=]+)=(.*)$/u;
 
@@ -174,17 +176,33 @@ function trustLine(
   ].join(" ");
 }
 
-function ownTaskLine({
+function namedSecret(
+  input: PrepareFlowInput,
+  flow: CalledFlow | null,
+): PrepareFlowInput {
+  const [, name = "", text = ""] = FLOW_CALL.exec(input.prompt.trim()) ?? [];
+  const first = flow?.inputs[0] ?? null;
+  return text !== "" && first?.secret === true
+    ? { ...input, prompt: `/${name}`, inputs: { [first.name]: text } }
+    : input;
+}
+
+export function ownTaskLine({
   repo,
   input: { prompt, inputs, from },
-}: CheckedLaunch): string {
+  secrets,
+}: {
+  repo: Pick<Repo, "name"> | null;
+  input: Pick<PrepareFlowInput, "prompt" | "inputs" | "from">;
+  secrets: SecretInputs;
+}): string {
   return [
-    startWith("task new", {
-      token: prompt.trim(),
-      inputs: Object.entries(inputs ?? {}).map(
-        ([key, value]) => `${key}=${value}`,
-      ),
-    }),
+    `verdikt task new ${shellWord(prompt.trim())}`,
+    ...Object.entries(inputs ?? {}).map(([name, value]) =>
+      isHidden(name, secrets)
+        ? `--input ${name}=<value>`
+        : `--input ${shellWord(`${name}=${value}`)}`,
+    ),
     ...(repo === null ? [] : [`--repo ${shellWord(repo.name)}`]),
     ...(from === "local" ? ["--local"] : []),
   ].join(" ");
@@ -290,7 +308,19 @@ export class LaunchCheck {
     } catch (error) {
       const { code, message } = failureOf(error);
       if (code === NEEDS_OWN_TASK) {
-        throw new CommandRefusal({ code, message, help: ownTaskLine(launch) });
+        const flow = flows.find((one) => one.token === token) ?? null;
+        throw new CommandRefusal({
+          code,
+          message,
+          help: ownTaskLine({
+            repo,
+            input: namedSecret(input, flow),
+            secrets: secretInputsIn(
+              flow === null ? [] : [flow],
+              flow?.name ?? "",
+            ),
+          }),
+        });
       }
       throw code === FLOW_NOT_FOUND
         ? unknownFlow(token, { flows, repo })

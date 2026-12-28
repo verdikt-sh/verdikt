@@ -63,6 +63,26 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
             })),
             goal: read.ab.goal,
           },
+    otherLabels: read.otherLabels.map((label) => ({
+      key: label.key,
+      own: label.own,
+      task: label.task,
+      needsOwnTask: label.needsOwnTask,
+    })),
+    newTask: {
+      repoId: read.newTask.repoId,
+      prompt: read.newTask.prompt,
+      inputs: read.newTask.inputs,
+      from: read.newTask.from,
+      choices: {
+        model: read.newTask.choices.model,
+        effort: read.newTask.choices.effort,
+        permissionMode: read.newTask.choices.permissionMode,
+        fastMode: read.newTask.choices.fastMode,
+      },
+      onCheckout: read.newTask.onCheckout,
+      secrets: [...read.newTask.secrets],
+    },
   };
 }
 

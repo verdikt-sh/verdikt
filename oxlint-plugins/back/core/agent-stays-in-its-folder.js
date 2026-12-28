@@ -25,14 +25,14 @@ export const agentStaysInItsFolder = {
     type: "problem",
     docs: {
       description:
-        "Let only `agent-provider.module.ts` and the catalogue beside it import the module of a coding agent they register, so what differs from one agent to the next stays in the folder of that agent and is read through `AgentProviderPort` (ADR-0323).",
+        "Let only `agent-provider.module.ts` and the catalogue beside it import the module of a coding agent they register, so what differs from one agent to the next stays in the folder of that agent and is read through `AgentProviderPort` (ADR-0326).",
     },
     schema: [],
     messages: {
       vendor:
-        "`{{source}}` belongs to the module of one coding agent, `{{module}}`, and only `agent-provider.module.ts` and `agent.catalog.ts` import it. Ask `AgentProviderService` for the agent and read the capability you need on it. When the port has no capability for it, add one there and give it in the folder of the agent (ADR-0323).",
+        "`{{source}}` belongs to the module of one coding agent, `{{module}}`, and only `agent-provider.module.ts` and `agent.catalog.ts` import it. Ask `AgentProviderService` for the agent and read the capability you need on it. When the port has no capability for it, add one there and give it in the folder of the agent (ADR-0326).",
       accounts:
-        "`{{source}}` belongs to the accounts of one coding agent, and only `agent-account.module.ts` and the adapters of `AccountProviderPort` import it. Ask `AgentAccountService` instead (ADR-0323).",
+        "`{{source}}` belongs to the accounts of one coding agent, and only `agent-account.module.ts` and the adapters of `AccountProviderPort` import it. Ask `AgentAccountService` instead (ADR-0326).",
     },
   },
   create(context) {

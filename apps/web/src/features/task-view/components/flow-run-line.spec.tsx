@@ -29,6 +29,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { automation, occurrence } from "~/__tests__/automations";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { resetStores } from "~/__tests__/resettable-stores";
+import { SAME_LABELS } from "~/__tests__/run-again";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import {
   FlowRunLine,
@@ -859,6 +860,7 @@ const NOT_CHANGED: RunAgainView = {
   flowGone: false,
   unchanged: true,
   changed: false,
+  ...SAME_LABELS,
   inWorktree: true,
   code: null,
   ab: null,

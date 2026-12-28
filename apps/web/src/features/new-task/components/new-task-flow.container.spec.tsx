@@ -42,6 +42,7 @@ import {
   taskListQuery,
 } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
+import { startAskAt } from "~/lib/start-ask";
 
 const host = vi.hoisted(() => ({
   create: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -271,7 +272,11 @@ function openNewTask({
   localDetail = detail,
   loading = false,
   skills = [],
+  startRef = null,
+  before = () => undefined,
 }: {
+  startRef?: string | null;
+  before?: () => void;
   skills?: Skill[];
   loading?: boolean;
   flows?: FlowSummary[];
@@ -286,6 +291,7 @@ function openNewTask({
   act(() => {
     clear(SHIP_ID);
     clear(MY_SHIP_ID);
+    before();
   });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -335,6 +341,13 @@ function openNewTask({
       flowQuery(SHIP_ID, { from: "local" }).queryKey,
       localDetail,
     );
+  }
+  if (startRef !== null) {
+    const start = startAskAt(startRef);
+    queryClient.setQueryData(flowQuery(SHIP_ID, { start }).queryKey, detail);
+    queryClient.setQueryData(flowListQuery(PLATFORM.id, start).queryKey, {
+      flows,
+    });
   }
   queryClient.setQueryData(flowQuery(MY_SHIP_ID).queryKey, MY_SHIP);
   queryClient.setQueryData(taskListQuery().queryKey, {
@@ -1904,4 +1917,68 @@ it("launches nothing with a flow whose repository Verdikt no longer has, and say
     target: { value: "Fix the login" },
   });
   expect(within(form).getByRole("button", { name: /^Launch/u })).toBeDisabled();
+});
+
+it("opens filled in like another start, asks for its secret again, and starts from its branch with its choices", async () => {
+  const { change } = renderHook(useFlowFillActions).result.current;
+  const token: FlowSummary["inputs"] = SHIP.inputs.map((input) => ({
+    ...input,
+    name: "token",
+    label: "Token",
+    types: ["text"],
+    secret: true,
+  }));
+  const like = "0190a4c0-0000-7000-8000-0000000000cc";
+  const startRef = "refs/remotes/origin/next";
+  const detail = { ...SHIP, inputs: [...SHIP.inputs, ...token] };
+  const choice = {
+    model: "sonnet",
+    effort: "low",
+    permissionMode: "ask",
+    fastMode: false,
+  } as const;
+  openNewTask({
+    detail,
+    listed: detail,
+    startRef,
+    at: `/new-task?flow=${encodeURIComponent(SHIP_ID)}&like=${like}`,
+    before: () => {
+      change(SHIP_ID, {
+        text: "",
+        values: { goal: "Fix the login" },
+        like: {
+          taskId: like,
+          repoId: PLATFORM.id,
+          branch: { ref: startRef, name: "origin/next" },
+          choice,
+          space: null,
+          secrets: ["token"],
+        },
+      });
+    },
+  });
+
+  const field = await screen.findByLabelText(/^Token/u);
+  expect(field).toHaveValue("");
+  await vi.waitFor(() => {
+    expect(field).toHaveFocus();
+  });
+  expect(screen.getByText(/^Type Token again/u)).toBeVisible();
+  expect(screen.getByLabelText(/^Goal/u)).toHaveValue("Fix the login");
+  expect(
+    screen.getByRole("button", { name: /^Start from: / }),
+  ).toHaveTextContent("origin/next");
+
+  fireEvent.change(field, { target: { value: "s3cret" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Launch/u }));
+
+  await vi.waitFor(() => {
+    expect(host.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        startRef,
+        inputs: { goal: "Fix the login", token: "s3cret" },
+        session: expect.objectContaining(choice),
+      }),
+    );
+  });
 });
