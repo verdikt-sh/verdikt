@@ -153,7 +153,7 @@ The task view shows the agent of each session step, and the sidebar names it aft
 
 A Codex step runs `codex exec` once, in the step's terminal, with nobody to answer it: it reads the `SKILL.md` of its skill, as it was when the flow started, does the step, and ends with its reply and a value for each output the step declares. Once it exits, the outputs are recorded as if the step had posted them, and the reply ends the step as in a session: the step goes on when it carries the done marker, and waits otherwise. A Codex step that fails, or whose skill has no `SKILL.md`, waits; retry it to run it again, since it does not start twice.
 
-A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`.
+A Grok step runs `grok --single` once, in the same way. Its limits are the sandbox of Grok: it writes in the folder of its step and the temporary folders alone, nothing in a locked task folder, and anywhere with `permissions: full-access`. In a folder you never told Grok to trust, Grok skips the project's own instructions, such as `AGENTS.md`: the step's terminal says so on its first line, and running `grok --trust` once in the main folder of the repository has them read. That also lets Grok load the hooks and the MCP servers of the project there, so do it only for a repository you trust.
 
 ## The conversation of a step
 
@@ -800,7 +800,7 @@ steps:
 
 ### A budget for each variant
 
-`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex or Grok, whose tokens Verdikt does not count. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
+`budget:` on a variant step gives each variant a limit, in `minutes` from its start, in `tokens` its session spends (input and output, read from its transcript), or both; an item's own `budget` replaces the step's. A `run:` step reads only `minutes`, and so does a variant that runs with Codex or Grok, whose tokens Verdikt does not count while it runs. A `tool:` step takes no `budget:` of its own, only the `minutes` of an item's, and the time its question waits for your answer does not count, nor does the time the question of a tool waits in a sub-flow the variant plays. A variant still running when Verdikt opens again gets all its minutes again, since Verdikt does not know how long it waited or was closed.
 
 ```yaml
 - id: try

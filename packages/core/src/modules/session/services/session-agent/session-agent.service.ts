@@ -82,6 +82,14 @@ export class SessionAgentService {
     return permissionMode === null ? null : { permissionMode };
   }
 
+  public async noticeIn(
+    session: SessionAggregate,
+    folder: string,
+  ): Promise<string | null> {
+    const runs = this.unattendedOf(session);
+    return runs === null ? null : runs.noticeIn(folder);
+  }
+
   public requireSessionsOf(agent: string): void {
     this.agents.requireSessions(agent);
   }

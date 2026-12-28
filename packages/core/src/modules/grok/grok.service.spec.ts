@@ -1,6 +1,7 @@
 import type {
   AgentEffort,
   AgentHooks,
+  AgentPrintRequest,
   AgentStart,
   AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
@@ -47,6 +48,19 @@ const RUN: AgentUnattendedRun = {
   permissionMode: "ask",
   lockedFolder: null,
   requestsFolder: null,
+};
+
+const PRINT: AgentPrintRequest = {
+  size: "medium",
+  system: "Write a report",
+  answerLanguage: "English",
+  prompt: "The app froze",
+  timeoutMs: 1000,
+  queue: "report",
+  env: {},
+  maxBytes: 100,
+  isolated: true,
+  signal: null,
 };
 
 const PROMPT = ["--rules", "Say hi.", "--", "Fix the login"];
@@ -317,6 +331,45 @@ describe("GrokService", () => {
       });
     },
   );
+
+  it("says before a step that Grok leaves out the instructions of the project, only in a folder it does not trust", async () => {
+    const runs = bed.service.agent().unattended;
+    bed.grok.untrusted.add("/work/repo");
+
+    await expect(runs?.noticeIn("/work/repo")).resolves.toContain("AGENTS.md");
+    await expect(runs?.noticeIn("/work/trusted")).resolves.toBeNull();
+
+    bed.shell.runnables.clear();
+    await expect(runs?.noticeIn("/work/repo")).resolves.toBeNull();
+  });
+
+  it("prints an answer with its instructions in the prompt, deletes the conversation it left, and writes no title", async () => {
+    const { print } = bed.service.agent();
+    bed.grok.printAnswer = "It broke";
+
+    await expect(print?.answer(PRINT)).resolves.toBe("It broke");
+
+    expect(print?.writesTitles).toBe(false);
+    expect(bed.grok.prints).toMatchObject([
+      { timeoutMs: 1000, maxBytes: 100, signal: null },
+    ]);
+    const [asked] = bed.grok.prints;
+    expect(asked?.prompt).toMatch(
+      /Write a report[\s\S]*Answer in English\.[\s\S]*The app froze$/u,
+    );
+    expect(bed.grok.deleted).toEqual([asked?.conversationId]);
+  });
+
+  it("prints nothing without grok, or once the answer is not wanted", async () => {
+    const { print } = bed.service.agent();
+
+    await expect(
+      print?.answer({ ...PRINT, signal: AbortSignal.abort() }),
+    ).resolves.toBeNull();
+    bed.shell.runnables.clear();
+    await expect(print?.answer(PRINT)).resolves.toBeNull();
+    expect(bed.grok.prints).toEqual([]);
+  });
 
   it("says when a step left no closing message, or one that cannot be read", async () => {
     const { closing } = await unattended();

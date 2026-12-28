@@ -4,6 +4,16 @@ const text = z.string().nullable().catch(null);
 
 export const answerIdSchema = z.object({ id: z.number() });
 
+export const printAnswerSchema = z.object({
+  text: z.string().trim().min(1),
+  is_error: z.boolean().default(false),
+});
+
+export const inspectAnswerSchema = z.object({
+  projectTrusted: z.boolean(),
+  projectInstructions: z.array(z.object({ scope: z.string() })),
+});
+
 export const initializeAnswerSchema = z.object({
   result: z.object({
     _meta: z.object({

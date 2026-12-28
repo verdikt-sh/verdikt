@@ -6,8 +6,14 @@ Capability: holds a session with Grok, and runs it once without a terminal user.
 
 The model and the effort of a start are given in `GROK_CONFIG` alone: Grok keeps the ones of its options as the user's own defaults. An unattended run is one `grok --single` in its step's terminal, in a sandbox of Grok; once the process ends, `closingMessage()` reads the session's **Closing message** (see [Session](../session/GLOSSARY.md)) from the last reply of its conversation file.
 
+`GrokTokenSourceAdapter` reads the tokens in the `usage.json` Grok keeps for each conversation: one **Reply** (see [Cost](../cost/GLOSSARY.md)) for each turn and model, written when the turn ends. A fork copies the turns of its parent, under the same ids, so they count once. `GROK_PRICES` holds the public prices. `GrokPrintService` answers a **Print** (see [Agent provider](../agent-provider/GLOSSARY.md)) for a report, never for a title, and deletes the conversation it leaves. Before a step runs, `grok inspect --json` says whether the folder is an **Untrusted folder**.
+
 ## Language
 
 **Hook plugin**:
 The folder beside `app.db` that holds the hooks of Verdikt in the plugin format of Grok, given to one **Start** (see [Session](../session/GLOSSARY.md)) with `--plugin-dir` and the same for all of them (ADR-0328).
 _Avoid_: agent plugin, extension
+
+**Untrusted folder**:
+A folder the user never told Grok to trust, where an unattended run skips the project's own instructions without a word. Verdikt never trusts it for them: the terminal of the step says so (ADR-0328).
+_Avoid_: unsafe folder, blocked folder

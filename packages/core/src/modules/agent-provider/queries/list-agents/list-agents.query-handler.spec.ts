@@ -57,6 +57,8 @@ it("lists each agent with its names, what installs it and what it can do", async
         "status",
         "resume",
         "sign-in",
+        "print",
+        "cost",
       ],
     },
   ]);

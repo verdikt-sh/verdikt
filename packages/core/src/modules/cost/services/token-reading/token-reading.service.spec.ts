@@ -7,6 +7,7 @@ import type {
   AgentTokenSource,
   ReplyTokens,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import {
   COST_ENTRY_REPOSITORY,
@@ -597,6 +598,9 @@ describe("TokenReadingService", () => {
   });
 
   it("says nothing of a session whose agent gives no costs", async () => {
+    vi.spyOn(bed.module.get(AgentProviderService), "costOf").mockReturnValue(
+      null,
+    );
     await startedSession(FIRST, { agent: "grok" });
     hears(FIRST, "Stop");
     await replyEnded(FIRST);

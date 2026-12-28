@@ -20,12 +20,14 @@ import {
   type SessionStart,
   SessionService,
 } from "@repo/core/modules/session/session.service";
+import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import {
   FAKE_CODEX,
   fakeCodexOf,
   fakeMailboxOf,
   fakeShellOf,
 } from "@repo/core/test-utils/codex-testing";
+import { fakeGrokOf } from "@repo/core/test-utils/grok-testing";
 import {
   bootTaskCreation,
   FAKE_CLAUDE,
@@ -322,6 +324,24 @@ describe("SessionAgentService", () => {
     await expect(
       receiver.askTool(token, { words: ["list"], left }),
     ).resolves.toBeNull();
+  });
+
+  it("tells what Grok says of the folder a step runs in, and nothing of an agent that says nothing", async () => {
+    const grok = fakeGrokOf(bed.module);
+    fakeShellOf(bed.module).runnables.add("/usr/bin/grok");
+    vi.spyOn(
+      bed.module.get(ShellEnvironmentService),
+      "locate",
+    ).mockResolvedValue("/usr/bin/grok");
+    grok.untrusted.add("/code/platform");
+    await sessions.create(NEW_SESSION, stepOf("grok"));
+
+    const { noticeIn } = await sessions.startOf(SESSION);
+
+    await expect(noticeIn("/code/platform")).resolves.toContain(
+      "Grok does not trust this folder",
+    );
+    await expect(noticeIn("/code/other")).resolves.toBeNull();
   });
 
   it("says Codex is missing when no codex is on the PATH", async () => {

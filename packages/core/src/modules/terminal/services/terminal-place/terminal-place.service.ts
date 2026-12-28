@@ -48,6 +48,8 @@ const PLACE_REFUSALS: ReadonlySet<string> = new Set([
   EXCEPTION_CODES.SCRIPT_LAUNCH_NOT_PASSED,
 ]);
 
+const ANNOUNCE_THEN_RUN = `printf '%s\\n\\n' "$0"; exec "$@"`;
+
 const PROGRAM_ARGS: Readonly<Record<TerminalProgram, readonly string[]>> = {
   agent: [],
   shell: ["-l"],
@@ -87,8 +89,7 @@ export class TerminalPlaceService {
       }
       return start({
         owner: { kind: "session", id: sessionId },
-        command: session.command,
-        args: session.args,
+        ...this.announced(session, await session.noticeIn(cwd)),
         cwd,
         env: { ...env, ...session.env },
         onStatusReport: (report) => {
@@ -113,6 +114,18 @@ export class TerminalPlaceService {
         error,
       };
     }
+  }
+
+  private announced(
+    { command, args }: Pick<TerminalPlace, "command" | "args">,
+    notice: string | null,
+  ): Pick<TerminalPlace, "command" | "args"> {
+    return notice === null
+      ? { command, args }
+      : {
+          command: "/bin/sh",
+          args: ["-c", ANNOUNCE_THEN_RUN, notice, command, ...args],
+        };
   }
 
   private async placeOf(

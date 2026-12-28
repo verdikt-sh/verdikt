@@ -20,7 +20,7 @@ status: accepted
 
 **The choices of the default agent stay where they were.** Claude Code keeps its model, effort, permission mode and fast mode in the preferences of these names, which tasks started with no page also read, and every other agent has its own row in `agentChoices`. Moving them would rewrite what every device stores for no gain; the day the default agent changes, these preferences move with it.
 
-**No other agent reads the prompt of a session a person starts.** Codex has no print, so such a session keeps the first line of its prompt as title, rather than having Claude Code read it. A step of a flow still asks another agent, since its title names the task.
+**No other agent reads the prompt of a session.** Codex has no print, so such a session keeps the first line of its prompt as title, rather than having Claude Code read it. A flow whose first step runs with such an agent keeps the first line as the title of its task too: the prompt never goes to the account of an agent the user did not choose.
 
 **A flow keeps its agent.** A step without `agent:` runs with Claude Code whatever agent New task proposes, and a Codex step still runs `codex exec` once.
 

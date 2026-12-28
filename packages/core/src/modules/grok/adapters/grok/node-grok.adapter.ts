@@ -4,14 +4,23 @@ import { dirname, join } from "node:path";
 import { isMissing } from "@repo/core/libs/fs/fs-errors";
 import { lineAnswer } from "@repo/core/libs/process/line-answer";
 import {
+  PRINT_ARGS,
+  PRINT_ENV,
+  TRUST_EVERY_FOLDER,
+} from "@repo/core/modules/grok/adapters/grok/grok-print.constants";
+import {
   answerIdIn,
+  folderIn,
+  type GrokFolder,
   listedModelsIn,
   pluginFilesOf,
+  printedTextIn,
 } from "@repo/core/modules/grok/adapters/grok/grok.mapper";
 import type {
   GrokHook,
   GrokListedModel,
   GrokPort,
+  GrokPrintRequest,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   GROK_PROJECTS_FOLDER,
@@ -27,6 +36,7 @@ import type { ShellEnvironmentService } from "@repo/core/modules/shell-environme
 
 export interface NodeGrokOptions {
   pluginFolder: string;
+  printFolder: string;
   processes: Pick<ProcessService, "run" | "openDialogue" | "reap">;
   shell: Pick<ShellEnvironmentService, "agentEnvironment">;
   logger: Pick<LoggerPort, "warn">;
@@ -35,6 +45,10 @@ export interface NodeGrokOptions {
 const VERSION_TIMEOUT_MS = 5000;
 const SIGN_IN_TIMEOUT_MS = 5000;
 const MODELS_TIMEOUT_MS = 10_000;
+const INSPECT_TIMEOUT_MS = 3000;
+const DELETE_TIMEOUT_MS = 30_000;
+const INSPECT_OUTPUT_BYTES = 8 * 1024 * 1024;
+const PRINT_OUTPUT_BYTES = 1024 * 1024;
 const SHORT_OUTPUT_BYTES = 64 * 1024;
 const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
 
@@ -82,7 +96,7 @@ export class NodeGrokAdapter implements GrokPort {
   }
 
   public printedVersion(executable: string): Promise<string | null> {
-    return this.printed(executable, {
+    return this.printedBy(executable, {
       id: "version",
       args: ["--version"],
       timeoutMs: VERSION_TIMEOUT_MS,
@@ -90,7 +104,7 @@ export class NodeGrokAdapter implements GrokPort {
   }
 
   public async isSignedIn(executable: string): Promise<boolean | null> {
-    const said = await this.printed(executable, {
+    const said = await this.printedBy(executable, {
       id: "sign-in",
       args: ["whoami"],
       timeoutMs: SIGN_IN_TIMEOUT_MS,
@@ -147,6 +161,73 @@ export class NodeGrokAdapter implements GrokPort {
     return answer;
   }
 
+  public async skipsInstructions(
+    executable: string,
+    folder: string,
+  ): Promise<boolean> {
+    const found = await this.inspected(executable, { folder, env: {} });
+    if (found === null || found.trusted) {
+      return false;
+    }
+    const trusted = await this.inspected(executable, {
+      folder,
+      env: TRUST_EVERY_FOLDER,
+    });
+    return trusted?.hasInstructions ?? false;
+  }
+
+  public async printed(
+    executable: string,
+    { conversationId, prompt, timeoutMs, maxBytes, signal }: GrokPrintRequest,
+  ): Promise<string | null> {
+    if (signal?.aborted === true) {
+      return null;
+    }
+    const { printFolder } = this.options;
+    try {
+      await mkdir(printFolder, { recursive: true });
+      const { exit, output } = await this.options.processes.run({
+        owner: ownerOf(`print-${conversationId}`),
+        command: executable,
+        args: ["--session-id", conversationId, ...PRINT_ARGS],
+        cwd: printFolder,
+        env: this.options.shell.agentEnvironment(PRINT_ENV),
+        input: new TextEncoder().encode(prompt),
+        maxBytes: PRINT_OUTPUT_BYTES,
+        timeoutMs,
+        ...(signal === null ? {} : { signal }),
+      });
+      const text =
+        exit.code === 0
+          ? printedTextIn(new TextDecoder().decode(output))
+          : null;
+      if (text !== null && Buffer.byteLength(text) <= maxBytes) {
+        return text;
+      }
+      this.options.logger.warn("the grok print ended without an answer", {
+        code: exit.code,
+        signal: exit.signal,
+        error: exit.error,
+      });
+    } catch (error) {
+      this.options.logger.warn("the grok print could not start", {
+        err: error,
+      });
+    }
+    return null;
+  }
+
+  public async deleteConversation(
+    executable: string,
+    conversationId: string,
+  ): Promise<void> {
+    await this.printedBy(executable, {
+      id: `delete-${conversationId}`,
+      args: ["sessions", "delete", conversationId],
+      timeoutMs: DELETE_TIMEOUT_MS,
+    });
+  }
+
   public async keepHooks(hooks: readonly GrokHook[]): Promise<string> {
     const { pluginFolder } = this.options;
     for (const [path, content] of Object.entries(pluginFilesOf(hooks))) {
@@ -189,22 +270,51 @@ export class NodeGrokAdapter implements GrokPort {
     }
   }
 
-  private async printed(
+  private async inspected(
     executable: string,
-    { id, ...run }: { id: string; args: string[]; timeoutMs: number },
+    { folder, env }: { folder: string; env: Readonly<Record<string, string>> },
+  ): Promise<GrokFolder | null> {
+    const printed = await this.printedBy(executable, {
+      id: `inspect-${folder}`,
+      args: ["inspect", "--json"],
+      timeoutMs: INSPECT_TIMEOUT_MS,
+      cwd: folder,
+      env,
+      maxBytes: INSPECT_OUTPUT_BYTES,
+      withErrors: false,
+    });
+    return printed === null ? null : folderIn(printed);
+  }
+
+  private async printedBy(
+    executable: string,
+    {
+      id,
+      env = {},
+      withErrors = true,
+      ...run
+    }: {
+      id: string;
+      args: string[];
+      timeoutMs: number;
+      cwd?: string;
+      env?: Readonly<Record<string, string>>;
+      maxBytes?: number;
+      withErrors?: boolean;
+    },
   ): Promise<string | null> {
     try {
       const { exit, output, stderr } = await this.options.processes.run({
         owner: ownerOf(id),
         command: executable,
         cwd: "/",
-        env: this.options.shell.agentEnvironment({}),
+        env: this.options.shell.agentEnvironment(env),
         maxBytes: SHORT_OUTPUT_BYTES,
         ...run,
       });
       const decoder = new TextDecoder();
       return exit.code === 0
-        ? `${decoder.decode(output)}${decoder.decode(stderr)}`.trim()
+        ? `${decoder.decode(output)}${withErrors ? decoder.decode(stderr) : ""}`.trim()
         : null;
     } catch (error) {
       this.options.logger.warn("a grok command could not run", {

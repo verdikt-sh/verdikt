@@ -27,6 +27,7 @@ interface Opened {
   executable: string;
   home: string;
   wrote: (conversationId: string, lines: readonly string[]) => Promise<void>;
+  untrusted: (name: string) => Promise<string>;
   close: () => Promise<void>;
 }
 
@@ -84,6 +85,20 @@ const { createInterface } = require("node:readline");
 const args = process.argv.slice(2);
 if (${String(told === "failure")}) process.exit(3);
 if (args[0] === "--version") console.log(${JSON.stringify(VERSION)});
+if (args[0] === "inspect") {
+  const { basename } = require("node:path");
+  const trusted = process.env.GROK_FOLDER_TRUST === "0" || basename(process.cwd()) === "trusted";
+  const projectInstructions = [{ scope: "global" }, ...(trusted && basename(process.cwd()) !== "bare" ? [{ scope: "project" }] : [])];
+  console.error("a warning");
+  console.log(JSON.stringify({ projectTrusted: trusted, projectInstructions }));
+}
+if (args[0] === "sessions") require("node:fs").appendFileSync(__filename + ".deleted", args.slice(1).join(" "));
+if (args.includes("--single")) {
+  const asked = require("node:fs").readFileSync(0, "utf8");
+  if (asked === "fail") process.exit(1);
+  console.error("a warning");
+  console.log(JSON.stringify({ text: "Answer to " + asked, is_error: asked === "refuse" }));
+}
 if (args[0] === "whoami") console.log(${JSON.stringify(SAID[told])});
 if (args.join(" ") === "agent --no-leader stdio") {
   createInterface({ input: process.stdin }).on("line", (line) => {
@@ -107,6 +122,7 @@ async function onDisk(told: Told): Promise<Opened> {
   return {
     grok: new NodeGrokAdapter({
       pluginFolder: join(root, "plugin"),
+      printFolder: join(root, "print"),
       processes: bed.service,
       shell: shellOver(shell),
       logger: bed.logger,
@@ -122,6 +138,11 @@ async function onDisk(told: Told): Promise<Opened> {
       await mkdir(folder, { recursive: true });
       await writeFile(join(home, "agent-host/projects/.cleanup"), "");
       await writeFile(join(folder, `${id}.jsonl`), `${lines.join("\n")}\n`);
+    },
+    untrusted: async (name) => {
+      const folder = join(root, name);
+      await mkdir(folder, { recursive: true });
+      return folder;
     },
     close: async () => {
       await bed.close();
@@ -144,6 +165,12 @@ function inMemory(told: Told): Promise<Opened> {
     wrote: (id, lines) => {
       grok.wrote(id, lines);
       return Promise.resolve();
+    },
+    untrusted: (name) => {
+      if (name === "repo") {
+        grok.untrusted.add(`/work/${name}`);
+      }
+      return Promise.resolve(`/work/${name}`);
     },
     close: () => Promise.resolve(),
   });
@@ -211,6 +238,21 @@ describe.each([
     await expect(grok.conversationLines(home, "other")).resolves.toBeNull();
   });
 
+  it.each([
+    { folder: "repo", skips: true },
+    { folder: "trusted", skips: false },
+    { folder: "bare", skips: false },
+  ])(
+    "says whether Grok leaves out the instructions of the project in the folder $folder: $skips",
+    async ({ folder, skips }) => {
+      const { grok, executable, untrusted } = await open();
+
+      await expect(
+        grok.skipsInstructions(executable, await untrusted(folder)),
+      ).resolves.toBe(skips);
+    },
+  );
+
   it("gives the folder of the plugin that holds the hooks", async () => {
     const { grok } = await open();
 
@@ -221,6 +263,34 @@ describe.each([
 });
 
 describe("NodeGrokAdapter", () => {
+  it("prints an answer in a conversation it is given, and nothing when Grok fails, refuses or says too much", async () => {
+    const { grok, executable, close } = await onDisk("in");
+    const printed = (prompt: string, given = {}) =>
+      grok.printed(executable, {
+        conversationId: CONVERSATION,
+        prompt,
+        timeoutMs: 10_000,
+        maxBytes: 100,
+        signal: null,
+        ...given,
+      });
+    try {
+      await expect(printed("this")).resolves.toBe("Answer to this");
+      await expect(printed("fail")).resolves.toBeNull();
+      await expect(printed("refuse")).resolves.toBeNull();
+      await expect(printed("this", { maxBytes: 3 })).resolves.toBeNull();
+      await expect(
+        printed("this", { signal: AbortSignal.abort() }),
+      ).resolves.toBeNull();
+      await grok.deleteConversation(executable, CONVERSATION);
+      await expect(readFile(`${executable}.deleted`, "utf8")).resolves.toBe(
+        `delete ${CONVERSATION}`,
+      );
+    } finally {
+      await close();
+    }
+  });
+
   it("writes the plugin once, and again only when a hook changes", async () => {
     const { grok, executable, close } = await onDisk("in");
     try {

@@ -28,6 +28,8 @@ const WRITING_TOOLS: ReadonlySet<string> = new Set([
 
 const LEAVING = "shutdown";
 
+const IDLE = "idle_prompt";
+
 const RUNNING_TASK = "running";
 
 const text = z.string().nullable().catch(null);
@@ -110,6 +112,7 @@ export class GrokReportService implements AgentStatus {
         toolInputDigest: digestOf(data.tool_input),
         agentId: isSubagent ? data.session_id : data.agent_id,
         asksUser: ask !== null,
+        waitsForUser: data.notification_type === IDLE,
         interrupted: data.is_interrupt,
         writtenFile: writtenFileOf(data),
         lastAssistantMessage: data.last_assistant_message,

@@ -282,6 +282,7 @@ export class SessionProgramService {
     return {
       taskId: session.taskId,
       laneId: session.laneId,
+      noticeIn: (folder) => this.agents.noticeIn(session, folder),
       ...(await this.agents.startOf(session, {
         lock,
         accountEnv: account?.env ?? {},
