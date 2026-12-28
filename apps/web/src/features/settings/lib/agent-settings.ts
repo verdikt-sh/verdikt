@@ -5,9 +5,17 @@ import { AGENT_SEARCH_WORDS } from "~/lib/agents";
 import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
 export const AGENT_SETTINGS = settingsOf("agents", {
+  "default-agent": {
+    title: "Default agent",
+    words: `${AGENT_SEARCH_WORDS} flow step automation command provider`,
+  },
+  "add-agent": {
+    title: "Add an agent",
+    words: `${AGENT_SEARCH_WORDS} install cli provider missing`,
+  },
   "default-effort": {
     title: "Default effort",
-    words: "thinking model low medium high max",
+    words: `${AGENT_SEARCH_WORDS} thinking model low medium high max ultra persistent`,
   },
   "installed-agents": {
     title: "Agents on this device",

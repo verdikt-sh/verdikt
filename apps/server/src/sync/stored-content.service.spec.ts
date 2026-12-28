@@ -35,6 +35,7 @@ import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
 import { DocumentsService } from "~/documents/documents.service";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
+import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
 import type { StorageLimits } from "~/storage/domain/storage-policy";
 import type { StoredKind } from "~/storage/domain/stored-kind";
 import type { StorageService } from "~/storage/storage.service";
@@ -42,8 +43,11 @@ import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutati
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
-import { type Applied, SyncRepository } from "~/sync/database/sync.repository";
-import { SYNC_CHANNEL } from "~/sync/database/sync.tables";
+import { SyncRepository } from "~/sync/database/sync.repository";
+import type {
+  Applied,
+  SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import {
   type Mutation,
   MutationRegistry,
@@ -75,7 +79,7 @@ const NOTHING: StorageLimits = {
 let container: StartedPostgreSqlContainer;
 let db: Kysely<Database>;
 let blobs: InMemoryBlobStoreAdapter;
-let sync: SyncRepository;
+let sync: SyncRepositoryPort;
 let blobsService: DocumentBlobsService;
 let kinds: Map<string, StoredKind>;
 

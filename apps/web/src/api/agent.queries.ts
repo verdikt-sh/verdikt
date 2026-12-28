@@ -4,14 +4,17 @@ import type {
   AgentInstallation,
   FoundAgent,
 } from "@repo/sdk";
+import { defaultAgentAmong } from "@repo/sdk/default-agent";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { usePreferences } from "~/api/preference.queries";
 import {
   agentModelsQuery,
   agentQuery,
   agentSignInQuery,
   agentsQuery,
+  readAgentAgain,
 } from "~/lib/agent-queries";
 import {
   agentCan,
@@ -19,10 +22,10 @@ import {
   agentLabelOf,
   type AgentNameOf,
   agentShortNameOf,
-  TASK_AGENT,
+  playedAgents,
+  UNREAD_AGENT,
 } from "~/lib/agents";
 import { MESSAGES, messageOf } from "~/lib/messages";
-import { reportWriterQuery } from "~/lib/report-writer-query";
 
 export type InstalledAgents = {
   found: readonly Agent[];
@@ -73,18 +76,56 @@ function useAgents(): readonly Agent[] | undefined {
   return useQuery(agentsQuery()).data?.agents;
 }
 
+export function useAgentList(): readonly Agent[] {
+  return useAgents() ?? NO_AGENTS;
+}
+
 export function useAgentNames(): AgentNameOf {
   const agents = useAgents();
   return (id) => agentShortNameOf(agents, id);
 }
 
-export function useAgent(id: string = TASK_AGENT): Agent | null {
+export function useDefaultAgent(): string {
+  const chosen = usePreferences().data?.defaultAgent ?? null;
+  const agents = useAgents() ?? NO_AGENTS;
+  const missing = useQueries({
+    queries: agents.map(({ id }) => agentQuery(id)),
+    combine: (queries) =>
+      queries.map(({ data }) => data?.installation === null),
+  });
+  return (
+    defaultAgentAmong(
+      agents.map(({ id }, index) => ({
+        id,
+        isMissing: missing[index] === true,
+      })),
+      chosen,
+    ) ??
+    agents[0]?.id ??
+    UNREAD_AGENT.id
+  );
+}
+
+export function useAgentsNamed(): (
+  named: readonly (string | null)[],
+) => string[] {
+  const byDefault = useDefaultAgent();
+  return (named) => playedAgents(named, byDefault);
+}
+
+export function useAgent(id: string): Agent | null {
   return agentIn(useAgents(), id);
 }
 
 export function useAgentOf(): (id: string) => Agent | null | undefined {
   const agents = useAgents();
   return (id) => (agents === undefined ? undefined : agentIn(agents, id));
+}
+
+export function useOtherAgent(id: string | null): Agent | null {
+  const byDefault = useDefaultAgent();
+  const agent = agentIn(useAgents(), id ?? byDefault);
+  return agent?.id === byDefault ? null : agent;
 }
 
 export function useAgentLabel(agent: string): string {
@@ -121,7 +162,7 @@ export function useAgentLookups({
               setRelaunched((ids) => [...ids, agent.id]);
               void query.refetch().finally(() => {
                 setRelaunched((ids) => ids.filter((id) => id !== agent.id));
-                void queryClient.invalidateQueries(reportWriterQuery());
+                void readAgentAgain(queryClient, agent.id);
               });
             },
           },
@@ -194,16 +235,17 @@ export function useAgentMark(id: string): Agent | null {
       queries.filter(({ data }) => (data?.installation ?? null) !== null)
         .length,
   });
-  const agent = agentIn(agents, id);
-  return usable > 1 || agent?.startsByDefault === false ? agent : null;
+  const byDefault = useDefaultAgent();
+  return usable > 1 || id !== byDefault ? agentIn(agents, id) : null;
 }
 
-export function useNewLineKeys(agent: string = TASK_AGENT): string | null {
-  return useAgent(agent)?.newLineKeys ?? null;
+export function useNewLineKeys(agent: string | null): string | null {
+  return agentIn(useAgents(), agent ?? "")?.newLineKeys ?? null;
 }
 
-export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {
-  return useAgentLaunchBlocks().of(agent);
+export function useAgentLaunchBlock(agent: string | null): string | null {
+  const blocks = useAgentLaunchBlocks();
+  return agent === null ? null : blocks.of(agent);
 }
 
 export function useAnyAgentLaunchBlock(): string | null {
@@ -217,7 +259,7 @@ export function useAgentSignIn({ agent, lookup }: LookedUpAgent) {
   });
 }
 
-export function useAgentModels(agent: string = TASK_AGENT) {
+export function useAgentModels(agent: string) {
   const agents = useAgents();
   return useQuery({
     ...agentModelsQuery(agent),

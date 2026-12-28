@@ -17,7 +17,6 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type FirstStart,
   type SessionConversation,
@@ -156,10 +155,10 @@ export type {
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 export type { SessionToolGrant } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 export {
+  AGENT_BEFORE_NAMES,
   AGENT_DEFAULT_MODEL,
   AGENT_NAMES,
   type AgentName,
-  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 export { REPORT_ISSUE_SKILL } from "@repo/core/modules/session/domain/session/agent-skill.catalog";
 
@@ -240,10 +239,11 @@ export class SessionService implements OnApplicationBootstrap {
     session: NewSessionInput,
     step: StepStart | null = null,
   ): Promise<SessionView> {
+    const agent = session.agent ?? (await this.agents.defaultAgent());
     if (step === null) {
-      this.agents.requireSessionsOf(session.agent ?? TASK_AGENT);
+      this.agents.requireSessionsOf(agent);
     }
-    return this.opening.create(session, step);
+    return this.opening.create({ ...session, agent }, step);
   }
 
   public forTasks(

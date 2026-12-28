@@ -15,15 +15,18 @@ type Refusal = {
   body: string;
 };
 
-type ThreadRequest = { taskId: string; path: string; threadId: string };
+type RequestedThread = { threadId: string; commentId: string | null };
+
+type ThreadRequest = RequestedThread & { taskId: string; path: string };
 
 type CommentViewActions = {
   select: (key: string, threadId: string | null) => void;
   request: (request: ThreadRequest) => void;
   reveal: (
-    request: ThreadRequest,
+    request: Omit<ThreadRequest, "commentId">,
     shown: { key: string; threadIds: readonly string[] },
   ) => void;
+  pointedOut: (key: string) => void;
   recall: (key: string) => void;
   compose: (key: string, capture: AnchorCapture) => void;
   cancel: (key: string) => void;
@@ -38,7 +41,8 @@ type CommentViewState = {
   selected: ReadonlyMap<string, string>;
   drafts: ReadonlyMap<string, AnchorCapture>;
   sentThreads: ReadonlyMap<string, SentThread>;
-  requested: ReadonlyMap<string, string>;
+  requested: ReadonlyMap<string, RequestedThread>;
+  pointed: ReadonlyMap<string, string>;
   actions: CommentViewActions;
 };
 
@@ -63,19 +67,22 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
     drafts: new Map(),
     sentThreads: new Map(),
     requested: new Map(),
+    pointed: new Map(),
     actions: {
       request: (request) => {
         set({
           requested: changed(get().requested, {
             key: documentOf(request),
-            value: request.threadId,
+            value: {
+              threadId: request.threadId,
+              commentId: request.commentId,
+            },
           }),
         });
       },
       reveal: (request, { key, threadIds }) => {
-        if (get().requested.get(documentOf(request)) !== request.threadId) {
-          return;
-        }
+        const wanted = get().requested.get(documentOf(request));
+        if (wanted?.threadId !== request.threadId) return;
         if (!threadIds.includes(request.threadId)) return;
         set({
           requested: changed(get().requested, {
@@ -84,6 +91,12 @@ const useCommentViewStore = create<CommentViewState>()((set, get) => {
           }),
         });
         get().actions.select(key, request.threadId);
+        set({
+          pointed: changed(get().pointed, { key, value: wanted.commentId }),
+        });
+      },
+      pointedOut: (key) => {
+        set({ pointed: changed(get().pointed, { key, value: null }) });
       },
       select: (key, threadId) => {
         keepText({ key, field: NEW_COMMENT_FIELD, text: "" });
@@ -190,8 +203,13 @@ export function useRequestedThread(
   path: string,
 ): string | null {
   return useCommentViewStore(
-    (state) => state.requested.get(documentOf({ taskId, path })) ?? null,
+    (state) =>
+      state.requested.get(documentOf({ taskId, path }))?.threadId ?? null,
   );
+}
+
+export function useIsPointedComment(key: string, commentId: string): boolean {
+  return useCommentViewStore((state) => state.pointed.get(key) === commentId);
 }
 
 export function useCommentViewActions(): CommentViewActions {

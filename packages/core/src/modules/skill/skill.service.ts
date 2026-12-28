@@ -70,12 +70,16 @@ export { SKILL_LEVELS } from "@repo/core/modules/skill/domain/skill/skill.types"
 const NAMESPACE_SEPARATOR = ":";
 
 export interface OfferedSkillsAsk {
-  agent: string;
+  agent: string | null;
   repoId: string;
   start: StartRefAsk;
 }
 
-const NO_SKILL: OfferedSkills = { skills: [], outranked: [] };
+const NO_SKILL: OfferedSkills = {
+  skills: [],
+  outranked: [],
+  folders: { project: [], personal: [] },
+};
 
 export interface SkillPlace {
   path: string;
@@ -126,6 +130,9 @@ export class SkillService {
     repoId,
     start,
   }: OfferedSkillsAsk): Promise<OfferedSkills> {
+    if (agent === null) {
+      return this.list(repoId, start);
+    }
     const source = this.agents.get(agent).sessions?.skills?.source ?? null;
     if (source === null) {
       return NO_SKILL;
@@ -146,14 +153,19 @@ export class SkillService {
   ): Promise<OfferedSkills> {
     const { root } = await this.repos.get(repoId);
     const ref = await this.repos.startRefOf({ root }, start);
-    const [project, personal] = await Promise.all([
+    const [project, personal, personalFolder] = await Promise.all([
       this.files.projectAtStart({ root, ref }),
       this.files.personal(),
+      this.files.personalFolder(),
     ]);
     const sources = { project, personal };
     return {
       skills: this.catalog.listed(sources),
       outranked: this.catalog.outranked(sources),
+      folders: {
+        project: [PROJECT_SKILLS_FOLDER],
+        personal: [this.files.personalPlace(personalFolder)],
+      },
     };
   }
 

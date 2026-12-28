@@ -14,6 +14,7 @@ it("gives the address of GitHub's form, filled with the report", async () => {
       new BuildBrowserUrlQuery({
         title: "It broke",
         type: "Bug",
+        writer: null,
         sections: [{ kind: "words", text: "It broke." }],
       }),
     ),

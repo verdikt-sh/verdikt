@@ -2,26 +2,29 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import {
   useAgentLaunchBlock,
   useAgentLookups,
   useAnyAgentLaunchBlock,
   useAgentModels,
+  useDefaultAgent,
 } from "~/api/agent.queries";
 import { useReportWriterAgent } from "~/api/report-writer.queries";
-import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
+import { agentModelsQuery, lookForMissingAgents } from "~/lib/agent-queries";
 
 const host = vi.hoisted(() => ({
   find: vi.fn<() => Promise<unknown>>(),
   findCodex: vi.fn<() => Promise<unknown>>(),
   writer: vi.fn<() => Promise<{ agent: string | null }>>(),
+  defaultAgent: null as string | null,
   models: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const { AGENTS } = await import("~/__tests__/agents");
+  const { preferencesShowing } = await import("~/__tests__/server-state");
   const client = {
     agentProvider: {
       list: () => Promise.resolve({ agents: AGENTS }),
@@ -29,12 +32,20 @@ vi.mock("~/lib/host", async () => {
         agent === "claude" ? host.find() : host.findCodex(),
       models: (input: unknown) => host.models(input),
     },
+    preference: {
+      get: () =>
+        Promise.resolve({
+          ...preferencesShowing(null),
+          defaultAgent: host.defaultAgent,
+        }),
+    },
     problemReport: { writer: () => host.writer() },
   };
   return { orpc: createTanstackQueryUtils(client as never) };
 });
 
 beforeEach(() => {
+  host.defaultAgent = null;
   host.find.mockReset();
   host.findCodex.mockReset().mockReturnValue(new Promise(() => undefined));
   host.models.mockReset();
@@ -73,7 +84,7 @@ function useClaudeLookup(options?: { checkOnMount?: boolean }) {
 }
 
 function launchBlock() {
-  return renderHook(() => useAgentLaunchBlock(), {
+  return renderHook(() => useAgentLaunchBlock(CLAUDE.id), {
     wrapper: wrapperOf(newClient()),
   });
 }
@@ -136,7 +147,10 @@ it("blocks everything once no agent is installed, and nothing while one is still
   host.find.mockResolvedValue({ installation: null });
   host.findCodex.mockReturnValue(codex.promise);
   const { result } = renderHook(
-    () => ({ claude: useAgentLaunchBlock(), any: useAnyAgentLaunchBlock() }),
+    () => ({
+      claude: useAgentLaunchBlock(CLAUDE.id),
+      any: useAnyAgentLaunchBlock(),
+    }),
     { wrapper: wrapperOf(newClient()) },
   );
   await waitFor(() => {
@@ -178,7 +192,7 @@ it("blocks nothing when the search fails", async () => {
 it("keeps the block while a background search runs again", async () => {
   host.find.mockResolvedValueOnce({ installation: null });
   const queryClient = newClient();
-  const { result } = renderHook(() => useAgentLaunchBlock(), {
+  const { result } = renderHook(() => useAgentLaunchBlock(CLAUDE.id), {
     wrapper: wrapperOf(queryClient),
   });
   await waitFor(() => {
@@ -344,6 +358,83 @@ it("reuses a known answer, unless asked to look again when it mounts", async () 
   });
 });
 
+it.each([
+  { chosen: null, claude: true, codex: true, id: "claude" },
+  { chosen: "codex", claude: true, codex: true, id: "codex" },
+  { chosen: "codex", claude: true, codex: false, id: "claude" },
+  { chosen: null, claude: false, codex: true, id: "codex" },
+  { chosen: null, claude: false, codex: false, id: "claude" },
+])(
+  "plays with $id what names no agent when $chosen is chosen, claude there: $claude, codex: $codex",
+  async ({ chosen, claude, codex, id }) => {
+    host.defaultAgent = chosen;
+    host.find.mockResolvedValue(claude ? FOUND : { installation: null });
+    host.findCodex.mockResolvedValue(codex ? FOUND : { installation: null });
+    const { result } = renderHook(() => useDefaultAgent(), {
+      wrapper: wrapperOf(newClient()),
+    });
+
+    await waitFor(() => {
+      expect(host.findCodex).toHaveBeenCalled();
+      expect(result.current).toBe(id);
+    });
+  },
+);
+
+it("finds an agent installed since, and looks only for those not found", async () => {
+  host.find.mockResolvedValue({ installation: null });
+  host.findCodex.mockResolvedValue(FOUND);
+  const queryClient = newClient();
+  const { result } = renderHook(
+    () => ({ claude: useClaudeLookup(), byDefault: useDefaultAgent() }),
+    { wrapper: wrapperOf(queryClient) },
+  );
+  await waitFor(() => {
+    expect(result.current.claude.lookup.status).toBe("missing");
+    expect(result.current.byDefault).toBe("codex");
+  });
+  host.find.mockResolvedValue(FOUND);
+
+  await act(() => lookForMissingAgents(queryClient));
+
+  expect(host.findCodex).toHaveBeenCalledOnce();
+  await waitFor(() => {
+    expect(result.current.claude.lookup.status).toBe("found");
+    expect(result.current.byDefault).toBe("claude");
+  });
+});
+
+it("reads the models of an agent again once it is installed", async () => {
+  host.find.mockResolvedValue({ installation: null });
+  host.findCodex.mockResolvedValue(FOUND);
+  host.models.mockResolvedValue({
+    models: [],
+    complete: false,
+    hooksOff: false,
+  });
+  const queryClient = newClient();
+  const { result } = renderHook(
+    () => ({ claude: useClaudeLookup(), models: useAgentModels("claude") }),
+    { wrapper: wrapperOf(queryClient) },
+  );
+  await waitFor(() => {
+    expect(result.current.claude.lookup.status).toBe("missing");
+    expect(result.current.models.data?.models).toEqual([]);
+  });
+  host.find.mockResolvedValue(FOUND);
+  host.models.mockResolvedValue({
+    models: aliasesNamed("opus"),
+    complete: true,
+    hooksOff: false,
+  });
+
+  await act(() => lookForMissingAgents(queryClient));
+
+  await waitFor(() => {
+    expect(result.current.models.data?.models).toHaveLength(1);
+  });
+});
+
 function aliasesNamed(...values: string[]) {
   return values.map((value) => ({
     value,
@@ -381,7 +472,7 @@ function answersFor(fresh: Promise<unknown>): void {
 it("shows the kept model list at once, with its source, then the fresh one Claude Code gives", async () => {
   const fresh = Promise.withResolvers<unknown>();
   answersFor(fresh.promise);
-  const { result } = renderHook(() => useAgentModels(), {
+  const { result } = renderHook(() => useAgentModels(CLAUDE.id), {
     wrapper: wrapperOf(newClient()),
   });
 
@@ -402,7 +493,7 @@ it("shows the kept model list at once, with its source, then the fresh one Claud
 it("keeps the kept model list when the fresh read fails", async () => {
   const fresh = Promise.withResolvers<unknown>();
   answersFor(fresh.promise);
-  const { result } = renderHook(() => useAgentModels(), {
+  const { result } = renderHook(() => useAgentModels(CLAUDE.id), {
     wrapper: wrapperOf(newClient()),
   });
   await waitFor(() => {
@@ -422,9 +513,9 @@ it("never asks Claude Code again on a later navigation, even with no screen show
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
 
-  await queryClient.query(agentModelsQuery(TASK_AGENT));
+  await queryClient.query(agentModelsQuery(CLAUDE.id));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  await queryClient.query(agentModelsQuery(TASK_AGENT));
+  await queryClient.query(agentModelsQuery(CLAUDE.id));
 
   expect(host.models).toHaveBeenCalledTimes(2);
 });

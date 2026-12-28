@@ -54,6 +54,7 @@ type DocumentListProps = {
   readAt: Date;
   unreadComments: ReadonlyMap<string, number>;
   notShared: ReadonlyMap<string, string>;
+  notSent: ReadonlyMap<string, string>;
 };
 
 const LAYOUTS = [
@@ -115,6 +116,7 @@ export function DocumentList({
   readAt,
   unreadComments,
   notShared,
+  notSent,
 }: DocumentListProps) {
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const columns = useCardColumns(column);
@@ -152,6 +154,7 @@ export function DocumentList({
           openComments={openCommentsOf(document)}
           unreadComments={unreadCommentsOf(document)}
           notShared={notSharedOf(document)}
+          notSent={notSent.get(document.front.path) ?? null}
         />
       ))
     ) : (
@@ -173,6 +176,7 @@ export function DocumentList({
             openComments={openCommentsOf(document)}
             unreadComments={unreadCommentsOf(document)}
             notShared={notSharedOf(document)}
+            notSent={notSent.get(document.front.path) ?? null}
           />
         ))}
       </div>

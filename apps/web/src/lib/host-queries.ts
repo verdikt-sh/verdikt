@@ -19,7 +19,6 @@ import {
   skipToken,
 } from "@tanstack/react-query";
 
-import { TASK_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 import { loadQuery } from "~/lib/load-query";
 import { isMissing } from "~/lib/missing-worktree";
@@ -299,7 +298,7 @@ export function skillListQuery(
   ask: SkillAsk = AT_DEFAULT,
 ) {
   return orpc.skill.list.queryOptions({
-    input: repoId === null ? skipToken : { repoId, agent: TASK_AGENT, ...ask },
+    input: repoId === null ? skipToken : { repoId, agent: null, ...ask },
     staleTime: Infinity,
   });
 }

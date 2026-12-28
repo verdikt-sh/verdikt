@@ -54,6 +54,7 @@ export function toReportDraft(draft: DraftReportResponseDto): ReportDraft {
   return {
     title: draft.title,
     type: draft.type,
+    writer: draft.writer,
     sections: draft.sections.map(toRenderedSection),
     marker: draft.marker,
     writingHeadings: draft.writingHeadings,
@@ -97,6 +98,7 @@ export function toCreateIssueCommand(report: Report): CreateIssueCommand {
   return new CreateIssueCommand({
     title: report.title,
     type: report.type,
+    writer: report.writer,
     sections: report.sections,
   });
 }
@@ -109,6 +111,7 @@ export function toBuildBrowserUrlQuery(report: Report): BuildBrowserUrlQuery {
   return new BuildBrowserUrlQuery({
     title: report.title,
     type: report.type,
+    writer: report.writer,
     sections: report.sections,
   });
 }

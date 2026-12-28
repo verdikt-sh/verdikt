@@ -1,8 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import type { DocumentSettings } from "@repo/server-contract/document-path";
 
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
+import {
+  DOCUMENT_SETTINGS_REPOSITORY,
+  type DocumentSettingsRepositoryPort,
+} from "~/documents/database/document-settings.repository.port";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 
 export interface HeldBlob {
@@ -14,7 +17,8 @@ export interface HeldBlob {
 export class DocumentsService {
   public constructor(
     private readonly blobs: BlobStoreService,
-    private readonly kept: DocumentSettingsRepository,
+    @Inject(DOCUMENT_SETTINGS_REPOSITORY)
+    private readonly kept: DocumentSettingsRepositoryPort,
   ) {}
 
   public settings(): Promise<DocumentSettings> {

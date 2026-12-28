@@ -5,7 +5,6 @@ import {
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { SyncPushService } from "@repo/core/modules/sync/services/sync-push/sync-push.service";
-import { SyncRefusalService } from "@repo/core/modules/sync/services/sync-refusal/sync-refusal.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import type {
   SyncAnswer,
@@ -54,6 +53,7 @@ describe("SyncPushService", () => {
   let answers: SyncAnswer<SyncPushed>[];
   let sent: [number, string][][];
   let onServer: Record<string, number> | null;
+  let pulledFrom: number[];
 
   beforeEach(async () => {
     bed = await bootSyncDelivery({ restarts: false });
@@ -68,11 +68,13 @@ describe("SyncPushService", () => {
     answers = [];
     sent = [];
     onServer = {};
+    pulledFrom = [];
     vi.spyOn(
       bed.core.module.get(SyncSessionService),
       "pull",
-    ).mockImplementation(({ window }) =>
-      Promise.resolve(
+    ).mockImplementation(({ window }) => {
+      pulledFrom.push(window.after);
+      return Promise.resolve(
         onServer === null
           ? { ok: false, failure: "unreachable" }
           : {
@@ -88,10 +90,11 @@ describe("SyncPushService", () => {
                 more: false,
                 directory: null,
                 storage: null,
+                history: null,
               },
             },
-      ),
-    );
+      );
+    });
     vi.spyOn(
       bed.core.module.get(SyncSessionService),
       "push",
@@ -106,10 +109,17 @@ describe("SyncPushService", () => {
   });
 
   async function push(versions: Readonly<Record<string, number>>) {
-    return pushes.push(organisation, {
+    const pushed = await pushes.push(organisation, {
       name: "task.save",
       rows: rowsAt(versions),
     });
+    return pushed.ok
+      ? {
+          lastMutationId: pushed.lastMutationId,
+          outcomes: pushed.answers.map(({ outcome }) => outcome),
+          answers: pushed.answers,
+        }
+      : pushed;
   }
 
   it("sends again, under new numbers, only the rows whose number carried another write, and answers each row with its own outcome", async () => {
@@ -137,7 +147,6 @@ describe("SyncPushService", () => {
     expect(pushed).toMatchObject({
       lastMutationId: 6,
       outcomes: ["already-applied", "refused", "refused", "applied"],
-      applied: true,
     });
   });
 
@@ -169,14 +178,16 @@ describe("SyncPushService", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("answers nothing, rather than taking a new write as applied or trying for ever, when the server had seen its second number too", async () => {
+  it("settles nothing, rather than taking a new write as applied or trying for ever, when the server had seen its second number too", async () => {
     answers = [
       answerOf(1, ["already-applied"]),
       answerOf(2, ["already-applied"]),
       answerOf(3, ["applied"]),
     ];
 
-    await expect(push({ a: 1 })).resolves.toBeNull();
+    await expect(push({ a: 1 })).resolves.toMatchObject({
+      failure: "unsettled",
+    });
     expect(sent).toHaveLength(2);
 
     await expect(push({ a: 1 })).resolves.toMatchObject({
@@ -211,17 +222,17 @@ describe("SyncPushService", () => {
     });
   });
 
-  it("answers nothing and gives the same number again when it cannot read what the server holds", async () => {
+  it("says the push is lost and gives the same number again when it cannot read what the server holds", async () => {
     onServer = null;
     answers = [answerOf(1, ["already-applied"])];
 
-    await expect(push({ a: 1 })).resolves.toBeNull();
+    await expect(push({ a: 1 })).resolves.toMatchObject({ failure: "lost" });
     await push({ a: 1 });
 
     expect(sent).toEqual([[[1, "a"]], [[1, "a"]]]);
   });
 
-  it("marks a sync when only the first of the two pushes applied something", async () => {
+  it("keeps what the first of the two pushes applied beside the answers of the second", async () => {
     await push({ a: 1 });
     answers = [
       answerOf(1, ["already-applied", "applied"]),
@@ -230,38 +241,75 @@ describe("SyncPushService", () => {
 
     await expect(push({ a: 2, b: 1 })).resolves.toMatchObject({
       outcomes: ["refused", "applied"],
-      applied: true,
     });
   });
 
-  it("answers nothing when the second push is lost, and keeps the number the server reached", async () => {
+  it("says the push is lost when the second one is, and keeps the number the server reached", async () => {
     await push({ a: 1 });
     answers = [answerOf(1, ["already-applied"])];
 
-    await expect(push({ a: 2 })).resolves.toBeNull();
+    await expect(push({ a: 2 })).resolves.toMatchObject({ failure: "lost" });
 
     const kept = await organisations.getById(organisation.clientId);
     expect(kept?.lastMutationId).toBe(1);
   });
 
-  it("tells a refusal only once it is the answer to the write itself, not to another one sent under its number", async () => {
-    const told = vi.spyOn(bed.core.module.get(SyncRefusalService), "answered");
-    const refusals = () =>
-      told.mock.calls
-        .flatMap(([_orgId, mutations]) => mutations)
-        .filter(({ outcome }) => outcome === "refused")
-        .map(({ id, args }) => [id, args.id]);
+  it("answers each refusal with the number of the write itself, not of another one sent under it", async () => {
     await push({ a: 1, b: 1, c: 1 });
     answers = [
       answerOf(1, ["refused", "refused", "refused"]),
       answerOf(4, ["applied", "refused"]),
     ];
 
-    await push({ a: 1, b: 2, c: 2 });
+    const pushed = await push({ a: 1, b: 2, c: 2 });
 
-    expect(refusals()).toEqual([
-      [1, "a"],
-      [5, "c"],
+    expect(
+      "answers" in pushed
+        ? pushed.answers.map(({ id, args, outcome }) => [id, args.id, outcome])
+        : pushed,
+    ).toEqual([
+      [1, "a", "refused"],
+      [4, "b", "applied"],
+      [5, "c", "refused"],
     ]);
+  });
+
+  it("proves an already applied write from before the pulls made since it left, so it is not sent twice", async () => {
+    organisation.pulled(3, bed.core.clock.now());
+    await push({ a: 1 });
+    organisation.pulled(40, bed.core.clock.now());
+    onServer = { a: 1 };
+    answers = [answerOf(1, ["already-applied"])];
+
+    await expect(push({ a: 1 })).resolves.toMatchObject({
+      outcomes: ["already-applied"],
+    });
+
+    expect(sent).toHaveLength(2);
+    expect(pulledFrom).toEqual([3]);
+  });
+
+  it("says a write the server left without an answer failed, and one it was too slow for", async () => {
+    answers = [
+      { ok: true, value: { lastMutationId: 1, reached: 0, results: [] } },
+      { ok: false, failure: "failed", cause: "timeout" },
+      { ok: false, failure: "busy", retryAfterMs: 3_000 },
+    ];
+
+    await expect(push({ a: 1 })).resolves.toEqual({
+      ok: false,
+      failure: "failed",
+      cause: "error",
+    });
+    await expect(push({ a: 1 })).resolves.toEqual({
+      ok: false,
+      failure: "failed",
+      cause: "timeout",
+    });
+    await expect(push({ a: 1 })).resolves.toEqual({
+      ok: false,
+      failure: "busy",
+      retryAfterMs: 3_000,
+    });
   });
 });

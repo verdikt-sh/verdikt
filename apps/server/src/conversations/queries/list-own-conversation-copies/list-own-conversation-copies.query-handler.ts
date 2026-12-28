@@ -1,8 +1,11 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 
 import { AccountsService } from "~/accounts/accounts.service";
-import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
+import {
+  CONVERSATION_COPY_REPOSITORY,
+  type ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 import { ListOwnConversationCopiesQuery } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.query";
 import type { ListOwnConversationCopiesResponseDto } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.response.dto";
 
@@ -10,7 +13,8 @@ import type { ListOwnConversationCopiesResponseDto } from "~/conversations/queri
 @Injectable()
 export class ListOwnConversationCopiesQueryHandler implements IQueryHandler<ListOwnConversationCopiesQuery> {
   public constructor(
-    private readonly copies: ConversationCopyRepository,
+    @Inject(CONVERSATION_COPY_REPOSITORY)
+    private readonly copies: ConversationCopyRepositoryPort,
     private readonly accounts: AccountsService,
   ) {}
 

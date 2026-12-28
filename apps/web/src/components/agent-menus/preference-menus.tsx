@@ -12,7 +12,7 @@ import { SettingRow } from "~/components/agent-menus/setting-row";
 import { ChoiceMenu } from "~/components/choice-menu";
 import {
   effortChoicesOf,
-  FAST_MODE,
+  fastModeOf,
   modelChoicesOf,
   modelOf,
   olderModelChoicesOf,
@@ -67,9 +67,13 @@ export function PreferenceMenus({
 }: PreferenceMenusProps) {
   const offered = { models, agent };
   const permissions = permissionChoicesOf(agent);
+  const fastMode = fastModeOf(agent);
   const model =
     preferences === null ? null : modelOf(preferences.model, models);
-  const efforts = effortChoicesOf(model, preferences?.effort ?? null);
+  const efforts = effortChoicesOf(model, {
+    kept: preferences?.effort ?? null,
+    models: models ?? [],
+  });
   return (
     <>
       <Preference label="Model" layout={layout}>
@@ -103,8 +107,9 @@ export function PreferenceMenus({
         </Preference>
       ) : null}
       {preferences !== null && model?.supportsFastMode === true ? (
-        <Preference label={FAST_MODE.name} layout={layout}>
+        <Preference label={fastMode.name} layout={layout}>
           <FastModeToggle
+            {...fastMode}
             pressed={preferences.fastMode}
             onPress={(value) => {
               onChoose({ name: "fastMode", value });

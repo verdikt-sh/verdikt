@@ -27,7 +27,7 @@ describe("GetFlowQuery", () => {
   }
 
   it.each([
-    ["  - skill: research\n", ["claude"]],
+    ["  - skill: research\n", [null]],
     ["  - run: ./scripts/a.sh\n", []],
     ["  - skill: research\n    agent: codex\n", ["codex"]],
     [
@@ -36,22 +36,61 @@ describe("GetFlowQuery", () => {
     ],
     [
       '  - skill: research\n    foreach: \'[{ "label": "a", "agent": "codex" }]\'\n',
-      ["codex"],
+      [null],
     ],
-    ["  - flow: ship\n", ["claude", "codex"]],
-  ])("tells the agents that play the steps %j", async (steps, agents) => {
-    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
-      { name: "played", text: `version: 2\nsteps:\n${steps}` },
-      {
-        name: "ship",
-        text: `${SHIP}  - skill: research\n    agent: codex\n`,
-      },
-    ]);
+    ["  - flow: ship\n", [null, "codex"]],
+  ])(
+    "tells the agents the steps name, null for those that name none, in %j",
+    async (steps, agents) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        { name: "played", text: `version: 2\nsteps:\n${steps}` },
+        {
+          name: "ship",
+          text: `${SHIP}  - skill: research\n    agent: codex\n`,
+        },
+      ]);
 
-    const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
 
-    expect(flow?.agents).toEqual(agents);
-  });
+      expect(flow?.agents).toEqual(agents);
+    },
+  );
+
+  it.each([
+    [
+      "  - skill: research\n  - skill: plan\n    model: sonnet\n",
+      ["opus", "sonnet"],
+    ],
+    ["  - skill: research\n    agent: claude\n    model: haiku\n", []],
+    ["  - run: ./scripts/a.sh\n", []],
+    [
+      "  - skill: research\n    agent: codex\n  - merge: all\n    resolve: { model: haiku }\n",
+      ["haiku"],
+    ],
+    [
+      '  - skill: research\n    foreach: \'[{ "label": "a", "model": "sonnet" }, { "label": "b", "agent": "claude", "model": "haiku" }]\'\n',
+      ["sonnet"],
+    ],
+    ["  - flow: ship\n", ["gpt-5.5"]],
+  ])(
+    "tells the models asked beside no agent, in %j",
+    async (steps, modelsAsked) => {
+      bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+        {
+          name: "played",
+          text: `version: 2\nmodel: opus\nsteps:\n${steps}`,
+        },
+        {
+          name: "ship",
+          text: "version: 2\nmodel: gpt-5.5\nsteps:\n  - skill: research\n",
+        },
+      ]);
+
+      const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+
+      expect(flow?.modelsAsked).toEqual(modelsAsked);
+    },
+  );
 
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
@@ -288,7 +327,7 @@ describe("GetFlowQuery", () => {
     ]);
   });
 
-  it("names the agent a step picks when it is not the agent of the task, with the model written on the step", async () => {
+  it("names the agent a step names, with the model written on the step", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       {
         name: "agents",
@@ -313,7 +352,7 @@ describe("GetFlowQuery", () => {
       flow?.steps.map(({ skill, agent, model }) => [skill, agent, model]),
     ).toEqual([
       ["research", null, null],
-      ["plan", null, null],
+      ["plan", "claude", null],
       ["review", "codex", null],
       ["audit", null, "haiku"],
     ]);

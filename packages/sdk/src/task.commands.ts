@@ -7,7 +7,10 @@ const SESSION_CHOICE_OPTIONS = {
     value: "model",
     help: "The model it runs on, one of verdikt agent models",
   },
-  effort: { value: "effort", help: "low, medium, high, xhigh or max" },
+  effort: {
+    value: "effort",
+    help: "low, medium, high, xhigh, max, or another level the model has",
+  },
   permission: {
     value: "mode",
     help: "own, ask, accept-edits, auto or full-access",

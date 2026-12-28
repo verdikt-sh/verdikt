@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { AccountsService } from "~/accounts/accounts.service";
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import type { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
+import type { DocumentSettingsRepositoryPort } from "~/documents/database/document-settings.repository.port";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 
 import { UploadDocumentCommand } from "./upload-document.command";
@@ -32,7 +32,7 @@ function serverWith(settings: DocumentSettings | null): {
           maxBytes: 25 * MIB,
         },
       ),
-  } as unknown as DocumentSettingsRepository;
+  } as unknown as DocumentSettingsRepositoryPort;
   const accounts = {
     organizationId: () => ORGANIZATION,
   } as unknown as AccountsService;

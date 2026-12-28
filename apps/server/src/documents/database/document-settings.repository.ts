@@ -8,6 +8,7 @@ import {
 } from "@repo/server-contract/document-path";
 import { documentSettingsSchema } from "@repo/server-contract/documents.contract";
 
+import type { DocumentSettingsRepositoryPort } from "~/documents/database/document-settings.repository.port";
 import {
   DOCUMENTS_DB,
   type DocumentsDb,
@@ -18,7 +19,7 @@ export const DOCUMENT_SETTINGS = "document-settings";
 const SETTINGS_JSON = versionedJson(documentSettingsSchema);
 
 @Injectable()
-export class DocumentSettingsRepository {
+export class DocumentSettingsRepository implements DocumentSettingsRepositoryPort {
   public constructor(@Inject(DOCUMENTS_DB) private readonly db: DocumentsDb) {}
 
   public async read(): Promise<DocumentSettings> {

@@ -28,6 +28,7 @@ import {
 } from "@repo/core/modules/server/domain/server/server.exceptions";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import { OrganisationReachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-reached.event";
+import { ResendStartedEvent } from "@repo/core/modules/sync/domain/sync-organisation/resend-started.event";
 import { COSTS_FEATURE } from "@repo/server-contract/protocol";
 
 export const COSTS_SENT_EVERY_MS = 10_000;
@@ -41,16 +42,19 @@ interface Lane {
   timer: ClockTimer | null;
   announced: number;
   received: { cursor: number; who: CostsWho } | null;
+  startsOver: boolean;
 }
 
 type CostSyncTrigger =
   | CostsSavedEvent
   | OrganisationReachedEvent
+  | ResendStartedEvent
   | ServerStateChangedEvent;
 
 @EventsHandler(
   CostsSavedEvent,
   OrganisationReachedEvent,
+  ResendStartedEvent,
   ServerStateChangedEvent,
 )
 @Injectable()
@@ -83,6 +87,13 @@ export class CostSyncService
         this.stop(event.orgId);
       }
       this.changes.changed();
+      return;
+    }
+    if (event instanceof ResendStartedEvent) {
+      const lane = this.laneOf(event.orgId);
+      lane.startsOver = true;
+      await lane.receiving.run();
+      await this.send(lane);
       return;
     }
     if (event instanceof OrganisationReachedEvent) {
@@ -148,6 +159,7 @@ export class CostSyncService
       timer: null,
       announced: 0,
       received: null,
+      startsOver: false,
     };
     this.lanes.set(orgId, lane);
     return lane;
@@ -220,9 +232,14 @@ export class CostSyncService
 
   private async receiveAll(orgId: string, lane: Lane): Promise<void> {
     const { announced } = lane;
-    const exchange = await this.exchangeWith(orgId);
-    if (exchange === null) {
+    const known = await this.exchangeWith(orgId);
+    if (known === null) {
       return;
+    }
+    const exchange = lane.startsOver ? await this.startedOver(known) : known;
+    if (lane.startsOver) {
+      lane.startsOver = false;
+      lane.received = null;
     }
     const who = await this.readableIn(orgId);
     const readTo = exchange.cursor;
@@ -293,6 +310,16 @@ export class CostSyncService
     const at = this.clock.now();
     const opened = CostExchangeAggregate.open({ orgId, memberId, at });
     await this.exchanges.open(opened);
+    return opened;
+  }
+
+  private async startedOver({
+    orgId,
+    memberId,
+  }: CostExchangeAggregate): Promise<CostExchangeAggregate> {
+    const at = this.clock.now();
+    const opened = CostExchangeAggregate.open({ orgId, memberId, at });
+    await this.exchanges.openAgain(opened);
     return opened;
   }
 

@@ -19,11 +19,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import { flowGroupsQuery, preferencesQuery } from "~/lib/host-queries";
 import { NO_FLOW, validateNewTaskSearch } from "~/lib/new-task-search";
 
@@ -143,6 +143,7 @@ function detail(name: string): FlowDetail {
     source: null,
     label: "platform",
     path: `.verdikt/flows/${name}.yaml`,
+    modelsAsked: [],
     defaults: {
       model: null,
       effort: null,
@@ -223,7 +224,7 @@ function openNewTask(at = "/new-task", { baseRefMissing = false } = {}) {
     fastMode: false,
     currentOrganisation: null,
   } as never);
-  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, {
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, {
     complete: true,
     hooksOff: false,
     models: [

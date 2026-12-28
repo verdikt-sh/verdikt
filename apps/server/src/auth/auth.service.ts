@@ -1,10 +1,9 @@
 import { randomBytes, randomUUIDv7 } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
-import { DatabaseService } from "@repo/core/modules/database/database.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { ROLES } from "@repo/server-contract/access";
 import type { Auth } from "better-auth";
@@ -13,8 +12,15 @@ import { z } from "zod";
 import type { Viewer, ViewerResolver } from "~/access/viewer";
 import { SESSION_TOKEN_LENGTH } from "~/auth/auth.constants";
 import type { AuthLogLevel } from "~/auth/auth.options";
-import { AuthSecretRepository } from "~/auth/database/auth-secret.repository";
-import { PasswordCredential } from "~/auth/password-credential";
+import {
+  AUTH_DATABASE,
+  type AuthDatabasePort,
+} from "~/auth/database/auth-database.port";
+import {
+  AUTH_SECRET_REPOSITORY,
+  type AuthSecretRepositoryPort,
+} from "~/auth/database/auth-secret.repository.port";
+import type { PasswordCredential } from "~/auth/password-credential";
 import { RolePermissions } from "~/auth/role-permissions";
 import { SessionDevices } from "~/auth/session-device";
 import { SessionGrant } from "~/auth/session-grant";
@@ -60,8 +66,9 @@ export class AuthService implements ViewerResolver {
   readonly #started = Promise.withResolvers<StartedAuth>();
 
   public constructor(
-    private readonly database: DatabaseService,
-    private readonly secrets: AuthSecretRepository,
+    @Inject(AUTH_DATABASE) private readonly database: AuthDatabasePort,
+    @Inject(AUTH_SECRET_REPOSITORY)
+    private readonly secrets: AuthSecretRepositoryPort,
     private readonly config: CoreConfigService,
     private readonly clock: ClockService,
     private readonly logger: LoggingService,
@@ -86,7 +93,7 @@ export class AuthService implements ViewerResolver {
       at: this.clock.now(),
     });
     const options = new AuthOptions({
-      db: this.database.forTables<unknown>(),
+      database: this.database.options(),
       secret,
       publicUrl: this.config.getPublicUrl(),
       log: (level, message) => this.log(level, message),
@@ -151,11 +158,11 @@ export class AuthService implements ViewerResolver {
     at,
   }: CredentialRequest): Promise<PasswordCredential> {
     const { hashPassword } = await this.#started.promise;
-    return new PasswordCredential({
+    return {
       id: randomUUIDv7(),
       passwordHash: await hashPassword(password),
       at,
-    });
+    };
   }
 
   public async grantSession({

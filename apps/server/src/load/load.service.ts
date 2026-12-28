@@ -1,23 +1,27 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import {
+  LOAD_FIGURES_REPOSITORY,
   type LoadFigures,
-  LoadFiguresRepository,
   type LoadFilters,
   type LoadOfSubjects,
-} from "~/load/database/load-figures.repository";
+  type LoadFiguresRepositoryPort,
+} from "~/load/database/load-figures.repository.port";
 import {
+  LOAD_SHARING_REPOSITORY,
   type DeviceLoadSharing,
-  LoadSharingRepository,
-} from "~/load/database/load-sharing.repository";
+  type LoadSharingRepositoryPort,
+} from "~/load/database/load-sharing.repository.port";
 
-export type { LoadFigures } from "~/load/database/load-figures.repository";
+export type { LoadFigures } from "~/load/database/load-figures.repository.port";
 
 @Injectable()
 export class LoadService {
   public constructor(
-    private readonly sharing: LoadSharingRepository,
-    private readonly figures: LoadFiguresRepository,
+    @Inject(LOAD_SHARING_REPOSITORY)
+    private readonly sharing: LoadSharingRepositoryPort,
+    @Inject(LOAD_FIGURES_REPOSITORY)
+    private readonly figures: LoadFiguresRepositoryPort,
   ) {}
 
   public deviceSharing(): Promise<DeviceLoadSharing[]> {

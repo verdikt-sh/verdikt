@@ -11,10 +11,7 @@ import {
   ScriptService,
   type ShellPlaceInput,
 } from "@repo/core/modules/script/script.service";
-import {
-  SessionService,
-  TASK_AGENT,
-} from "@repo/core/modules/session/session.service";
+import { SessionService } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import type { OpenTerminalProps } from "@repo/core/modules/terminal/commands/open-terminal/open-terminal.command";
@@ -152,7 +149,7 @@ export class TerminalPlaceService {
       }
       return {
         owner: { kind: "terminal", id: input.terminalId },
-        command: this.commandOf(program),
+        command: await this.commandOf(program),
         args,
         cwd: input.cwd ?? homedir(),
         taskId: null,
@@ -164,7 +161,7 @@ export class TerminalPlaceService {
     });
     return {
       owner: { kind: "worktree", id: taskId },
-      command: this.commandOf(program),
+      command: await this.commandOf(program),
       args,
       cwd,
       env,
@@ -172,9 +169,9 @@ export class TerminalPlaceService {
     };
   }
 
-  private commandOf(program: TerminalProgram): string {
+  private async commandOf(program: TerminalProgram): Promise<string> {
     return program === "shell"
       ? this.shellEnvironment.loginShell()
-      : this.agents.get(TASK_AGENT).description.command;
+      : this.agents.get(await this.agents.defaultAgent()).description.command;
   }
 }

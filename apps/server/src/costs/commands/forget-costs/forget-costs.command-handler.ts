@@ -1,17 +1,20 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { ForgetCostsCommand } from "~/costs/commands/forget-costs/forget-costs.command";
 import type { ForgetCostsResponseDto } from "~/costs/commands/forget-costs/forget-costs.response.dto";
-import { CostRepository } from "~/costs/database/cost.repository";
+import {
+  COST_REPOSITORY,
+  type CostRepositoryPort,
+} from "~/costs/database/cost.repository.port";
 
 @CommandHandler(ForgetCostsCommand)
 @Injectable()
 export class ForgetCostsCommandHandler implements ICommandHandler<ForgetCostsCommand> {
   public constructor(
-    private readonly costs: CostRepository,
+    @Inject(COST_REPOSITORY) private readonly costs: CostRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
   ) {}

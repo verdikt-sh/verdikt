@@ -95,12 +95,15 @@ export class WriteReportService {
       return this.unavailable("writing", signal);
     }
     const { queries, type, ...texts } = answer;
+    const writer =
+      (await this.agents.printer())?.description.shortLabel ?? null;
     const written = new ProblemReportVO(draft).written({
       title: clean(texts.title),
       type,
       steps: clean(texts.steps),
       expected: clean(texts.expected),
       lead: clean(texts.lead),
+      writer,
     });
     const candidates = await this.candidatesOf(queries.map(clean), signal);
     const numbers =

@@ -20,7 +20,7 @@ status: accepted
 
 **The MCP servers of a step of Grok stay in the user's own home**, whatever the account: the user trusts that one folder once ([ADR-0329](0329-a-step-hands-its-servers-and-its-conversation-to-every-agent.md)), and a conversation that changes account finds its servers again.
 
-The page lists every account in one section, each under its agent, and shows the account of each space only for an agent that has several. With one account for each agent, a start is exactly what it was.
+The page lists every account in one section, each under its agent, and shows the account of each space only for an agent that has several. It is also where the state of a sign-in is said: the line of the agent above it says it only when no account does. With one account for each agent, a start is exactly what it was.
 
 Consequences: an agent that keeps its sign-in in a folder needs a layout and a program, and one that does not needs its own adapter behind the same port. Lists of models, of skills and of what a project trusts are still read in the user's own home, since Verdikt shows one list for each agent. Codex 0.180 holds, turned off, a check that would refuse to resume a conversation on another account than its own; were Codex to turn it on, a session whose space changed account would have to start a new conversation. Codex writes each of its subagents in a file of its own, which stays on the account it was written on: the conversation goes on without them, and what they had not told of their tokens is not counted.
 

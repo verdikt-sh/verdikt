@@ -10,7 +10,6 @@ import type { Budget } from "@repo/core/modules/flow/domain/flow/variant.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
-import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
 import {
   StepIdDomainService,
   stepLabelOf,
@@ -104,7 +103,6 @@ export class FlowDetailService {
     private readonly overrides: ItemOverrideDomainService,
     private readonly asks: LaunchAskDomainService,
     private readonly toolSteps: ToolStepDomainService,
-    private readonly stepAgents: StepAgentDomainService,
   ) {}
 
   public stepsOf({
@@ -132,7 +130,7 @@ export class FlowDetailService {
           step.kind === "tool"
             ? this.toolSteps.writtenOf(step.given)
             : NOTHING_GIVEN,
-        agent: this.stepAgents.otherThanTask(agentIn(step)),
+        agent: agentIn(step),
       }),
     );
   }

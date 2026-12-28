@@ -34,13 +34,25 @@ export type OfferedModels = {
 
 const DEFAULT_CHOICE = "Default";
 
-export const FAST_MODE = {
-  label: "Fast",
-  name: "Fast mode, billed in usage credits",
-  hint: "Faster output, billed in usage credits",
-} as const;
+const COMMON_EFFORTS: readonly Effort[] = [
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
 
 export const NOT_OFFERED = messageOf("AGENT.MODEL_NOT_LISTED");
+
+export function fastModeOf(agent: Agent | null): {
+  name: string;
+  hint: string;
+} {
+  const cost = agent?.fastModeCost ?? null;
+  return cost === null
+    ? { name: "Fast mode", hint: "Faster output" }
+    : { name: `Fast mode, ${cost}`, hint: `Faster output, ${cost}` };
+}
 
 export function permissionChoicesOf(
   agent: Agent | null,
@@ -54,6 +66,9 @@ export function permissionChoicesOf(
 
 function descriptionOf(model: AgentModel, agent: Agent | null): string | null {
   if (!model.isDefault) {
+    return model.description;
+  }
+  if (model.displayName === DEFAULT_CHOICE && model.description !== null) {
     return model.description;
   }
   const byDefault =
@@ -94,18 +109,31 @@ export function modelOf(
   return models === undefined ? null : modelRowOf(value, models);
 }
 
-function effortLevelsOf(model: AgentModel | null): Effort[] {
-  return EFFORTS.filter(
-    (level) => model === null || model.effortLevels.includes(level),
+export function effortLevelsAmong(models: readonly AgentModel[]): Effort[] {
+  return EFFORTS.filter((level) =>
+    models.some(
+      ({ disabled, effortLevels }) => !disabled && effortLevels.includes(level),
+    ),
   );
+}
+
+function effortLevelsOf(
+  model: AgentModel | null,
+  models: readonly AgentModel[],
+): readonly Effort[] {
+  if (model !== null) {
+    return effortLevelsAmong([{ ...model, disabled: false }]);
+  }
+  const levels = effortLevelsAmong(models);
+  return levels.length === 0 ? COMMON_EFFORTS : levels;
 }
 
 export function effortChoicesOf(
   model: AgentModel | null,
-  kept: Effort | null,
+  { kept, models }: { kept: Effort | null; models: readonly AgentModel[] },
 ): Choice<Effort>[] {
   const byDefault = kept === null ? null : effortUsedOf(kept, model);
-  return effortLevelsOf(model).map((level) => ({
+  return effortLevelsOf(model, models).map((level) => ({
     value: level,
     label: EFFORT_LABELS[level],
     description: level === byDefault ? DEFAULT_CHOICE : null,

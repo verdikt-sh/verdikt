@@ -10,11 +10,16 @@ export interface SyncWriter {
   owner: string;
 }
 
+export interface SyncOutboxPageInput extends SyncWriter {
+  ids?: readonly string[];
+}
+
 export interface SyncUploadScope extends SyncWriter {
   since: Date | null;
 }
 
 export interface SyncUploadPageInput extends SyncUploadScope {
+  again?: boolean;
   after: { updatedAt: Date; id: string } | null;
   limit: number;
 }
@@ -24,6 +29,15 @@ export interface SyncOutboxEntry<Args extends SyncRow = SyncRow> {
   revision: number;
 }
 
+export const WITHDRAWN_REVISION = 0;
+
+export function deletesRow({ args, revision }: SyncOutboxEntry): boolean {
+  return (
+    revision === WITHDRAWN_REVISION ||
+    ("deletedAt" in args && typeof args.deletedAt === "string")
+  );
+}
+
 export interface SyncSent {
   id: string;
   revision: number;
@@ -31,17 +45,19 @@ export interface SyncSent {
 
 export interface SyncOutbox<Args extends SyncRow = SyncRow> {
   readonly name: SyncMutationName;
+  readonly pageMax: number | null;
   open(orgId: string): Promise<void>;
   close(orgId: string): Promise<void>;
   waiting(writer: SyncWriter): Promise<number>;
   uploadPage(input: SyncUploadPageInput): Promise<readonly Args[]>;
   uploadCount(scope: SyncUploadScope): Promise<number>;
   outboxPage(
-    writer: SyncWriter,
+    input: SyncOutboxPageInput,
     limit: number,
   ): Promise<readonly SyncOutboxEntry<Args>[]>;
   acknowledge(writer: SyncWriter, sent: readonly SyncSent[]): Promise<void>;
   drop(writer: SyncWriter, ids: readonly string[]): Promise<void>;
+  requeue(writer: SyncWriter, ids: readonly string[]): Promise<void>;
 }
 
 export function syncOutboxNamed(

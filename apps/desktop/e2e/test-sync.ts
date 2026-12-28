@@ -2,14 +2,26 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HOST_ENV } from "@repo/host/host-protocol";
+import type { UnsentElsewhere, UnsentItem } from "@repo/sdk";
 
 type Sent = { sent: number; total: number };
 
+export type TestUnsentItem = Pick<
+  UnsentItem,
+  "id" | "kind" | "rowId" | "title" | "reason" | "since"
+> &
+  Partial<UnsentItem>;
+
 export type TestSyncScript = {
-  upload: { tasks: Sent; documents: Sent } | null;
+  upload: { again: boolean; tasks: Sent; documents: Sent } | null;
   waiting: number;
   behind: boolean;
   lastSyncedAt: string | null;
+  unsent: readonly TestUnsentItem[];
+  trouble: boolean;
+  unsentElsewhere: readonly UnsentElsewhere[];
+  live: boolean;
+  restored: { orgId: string; at: string } | null;
 };
 
 export const NOTHING_TO_SEND: TestSyncScript = {
@@ -17,10 +29,19 @@ export const NOTHING_TO_SEND: TestSyncScript = {
   waiting: 0,
   behind: false,
   lastSyncedAt: null,
+  unsent: [],
+  trouble: false,
+  unsentElsewhere: [],
+  live: true,
+  restored: null,
 };
 
 export function uploadAt(tasks: Sent, documents: Sent): TestSyncScript {
-  return { ...NOTHING_TO_SEND, upload: { tasks, documents } };
+  return { ...NOTHING_TO_SEND, upload: { again: false, tasks, documents } };
+}
+
+export function sendingAgainAt(tasks: Sent, documents: Sent): TestSyncScript {
+  return { ...NOTHING_TO_SEND, upload: { again: true, tasks, documents } };
 }
 
 export class TestSync {

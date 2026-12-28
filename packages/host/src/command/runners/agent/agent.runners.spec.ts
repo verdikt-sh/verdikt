@@ -1,3 +1,7 @@
+import {
+  type FakeShellEnvironmentAdapter,
+  SHELL_ENVIRONMENT_PORT,
+} from "@repo/core/test-utils/fake-adapters";
 import { bootCommands, type CommandBed } from "@repo/host/test/command-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -32,12 +36,13 @@ describe("the commands that name an agent", () => {
           agent: "Claude",
           path: "/usr/bin/claude",
           version: "2.4.1",
+          isDefault: true,
         },
       ],
     });
   });
 
-  it("lists the models of the agent named, and of the one that starts by default without a name", async () => {
+  it("lists the models of the agent named, and of the default agent without a name", async () => {
     const byDefault = await printed("agent", "models");
     const ofCodex = await printed("agent", "models", "--agent", "Codex");
     expect(ofCodex).not.toEqual(byDefault);
@@ -73,6 +78,44 @@ describe("the commands that name an agent", () => {
       ...Object(before),
       agentChoices: expect.anything(),
     });
+  });
+
+  it("chooses the default agent, plays with it what names none, and undoes it", async () => {
+    bed.app
+      .get<symbol, FakeShellEnvironmentAdapter>(SHELL_ENVIRONMENT_PORT, {
+        strict: false,
+      })
+      .runnables.add("/usr/bin/codex");
+
+    await expect(
+      bed.run(["preference", "set", "default-agent", "codex"]),
+    ).resolves.toMatchObject({
+      exit: 0,
+      out: 'Set "defaultAgent" to "codex". Undo: verdikt preference set defaultAgent none',
+    });
+    await expect(printed("agent", "list")).resolves.toMatchObject({
+      agents: [
+        { id: "claude", isDefault: false },
+        { id: "codex", isDefault: true },
+      ],
+    });
+    await expect(printed("agent", "models")).resolves.toEqual(
+      await printed("agent", "models", "--agent", "codex"),
+    );
+    await expect(
+      bed.run(["preference", "set", "effort", "low"]),
+    ).resolves.toMatchObject({
+      out: expect.stringContaining("--agent codex"),
+    });
+
+    await bed.run(["preference", "set", "defaultAgent", "none"]);
+
+    await expect(printed("preference", "list")).resolves.toMatchObject({
+      defaultAgent: null,
+    });
+    await expect(
+      bed.run(["preference", "set", "defaultAgent", "mauve"]),
+    ).resolves.toMatchObject({ exit: 2 });
   });
 
   it.each([

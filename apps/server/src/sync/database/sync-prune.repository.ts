@@ -1,29 +1,21 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
-import {
-  leaving,
-  type RowPrune,
-  type StoredSize,
-} from "~/storage/storage.service";
-import {
-  lockContentToErase,
-  type StoredContent,
-} from "~/sync/database/content-lock.repository";
+import { leaving } from "~/libs/postgres/leaving-rows";
+import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
+import type { StoredSize } from "~/storage/storage.service";
+import { lockContentToErase } from "~/sync/database/content-lock.repository";
+import type {
+  OrganizationPrune,
+  StoredContent,
+  SyncPruneRepositoryPort,
+} from "~/sync/database/sync-prune.repository.port";
 import { PRUNED_ANCHOR } from "~/sync/database/sync-row.mapper";
-import {
-  notifyReached,
-  takeSequence,
-} from "~/sync/database/sync-sequence.repository";
 import {
   SYNC_DB,
   type SyncDb,
   type SyncTransaction,
 } from "~/sync/database/sync.tables";
-
-export interface OrganizationPrune extends RowPrune {
-  organizationId: string;
-}
 
 type PrunedTable = "document" | "comment_thread" | "comment";
 
@@ -117,7 +109,7 @@ function leavingThreads(prune: OrganizationPrune): Rows {
 }
 
 @Injectable()
-export class SyncPruneRepository {
+export class SyncPruneRepository implements SyncPruneRepositoryPort {
   public constructor(@Inject(SYNC_DB) private readonly db: SyncDb) {}
 
   public sizeOfLeavingDocuments(prune: OrganizationPrune): Promise<StoredSize> {

@@ -11,11 +11,11 @@ import {
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
   preferencesQuery,
@@ -74,6 +74,7 @@ const PREFERENCES: Preferences = {
   permissionMode: "own",
   fastMode: false,
   agent: null,
+  defaultAgent: null,
   agentChoices: {},
   notifyReplyFinished: true,
   notifyNeedsYou: true,
@@ -121,8 +122,9 @@ async function openNewTask(models: AgentModels): Promise<void> {
   queryClient.setQueryData(skillListQuery(REPO.id).queryKey, {
     skills: [],
     outranked: [],
+    folders: { project: [], personal: [] },
   });
-  queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
+  queryClient.setQueryData(agentModelsQuery(CLAUDE.id).queryKey, models);
   queryClient.setQueryData(flowListQuery(REPO.id).queryKey, { flows: [] });
   queryClient.setQueryData(taskListQuery().queryKey, {
     tasks: [],

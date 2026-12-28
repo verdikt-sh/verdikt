@@ -3,10 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 import { useAgentMark } from "~/api/agent.queries";
-import { AgentMark } from "~/components/agent-mark";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
-import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
+import { RowMark, useRowName } from "~/features/sidebar/components/row-agent";
 import type { TreeRow } from "~/features/sidebar/lib/tree-rows";
 import { useRenameField } from "~/hooks/use-rename-field";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
@@ -48,7 +47,7 @@ export function SessionRow({
   const emphasis = SESSION_STATUS_LOOK[status].title;
   const off = state === "off";
   const name = useRowName(row);
-  const mark = useAgentMark(row.session.agent);
+  const mark = useAgentMark(row.agent ?? row.session.agent);
   return (
     <div
       id={`row-${row.key}`}
@@ -110,14 +109,7 @@ export function SessionRow({
           >
             {row.label}
           </Link>
-          <RowAgent agent={row.agent} />
-          {row.agent === null && (
-            <AgentMark
-              mark={mark}
-              name="hidden"
-              className="ml-auto text-muted-foreground group-data-dim/row:opacity-65"
-            />
-          )}
+          <RowMark mark={mark} />
         </span>
       )}
     </div>

@@ -5,7 +5,10 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { AccountsService } from "~/accounts/accounts.service";
 import { SetStoragePolicyCommand } from "~/storage/commands/set-storage-policy/set-storage-policy.command";
 import type { SetStoragePolicyResponseDto } from "~/storage/commands/set-storage-policy/set-storage-policy.response.dto";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
 import { StoragePolicyChangedEvent } from "~/storage/domain/storage-policy-changed.event";
 import {
   StorageConfirmationNeededException,
@@ -17,7 +20,8 @@ import { StoredKindsService } from "~/storage/stored-kinds.service";
 @Injectable()
 export class SetStoragePolicyCommandHandler implements ICommandHandler<SetStoragePolicyCommand> {
   public constructor(
-    private readonly policies: StoragePolicyRepository,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: StoragePolicyRepositoryPort,
     private readonly kinds: StoredKindsService,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,

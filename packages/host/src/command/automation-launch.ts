@@ -1,3 +1,4 @@
+import { agentNamed } from "@repo/host/command/agent-names";
 import type { RunnerPlace } from "@repo/host/command/command-plan";
 import { shellWord } from "@repo/host/command/command-text";
 import { startRefOf } from "@repo/host/command/repo-here";
@@ -18,6 +19,7 @@ import type {
   PreparedStart,
   Repo,
 } from "@repo/sdk";
+import { keptChoiceOf } from "@repo/sdk/start-choice";
 
 export interface AutomationStart {
   readonly flowName: string;
@@ -74,10 +76,12 @@ export class AutomationLaunch {
       const { id: _id, ...choices } = agent;
       return { choices, permissionMode: agent.permissionMode };
     }
-    const [choices, { permissionMode }] = await Promise.all([
+    const [choices, preferences, byDefault] = await Promise.all([
       sessionChoices(this.at, AS_PREFERRED),
       this.at.host.preference.get(),
+      agentNamed(this.at.host, null),
     ]);
+    const { permissionMode } = keptChoiceOf(preferences, byDefault);
     return { choices, permissionMode };
   }
 

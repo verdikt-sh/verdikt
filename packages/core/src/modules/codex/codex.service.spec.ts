@@ -328,7 +328,7 @@ describe("CodexService", () => {
     expect(complete).toBe(true);
     expect(models.map(({ value }) => value)).toEqual(["default", "gpt-5.5"]);
     expect(models[1]).toMatchObject({
-      effortLevels: ["low", "medium", "high", "xhigh"],
+      effortLevels: ["low", "medium", "high", "xhigh", "ultra"],
     });
     expect(bed.cli.asked.filter((asked) => asked === "models")).toHaveLength(1);
     bed.files.answersVersion("codex-cli 0.155.0");

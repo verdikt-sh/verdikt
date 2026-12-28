@@ -2,6 +2,7 @@ import type { FlowDetail, FlowSummary, LaunchFrom } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 
+import { useDefaultAgent } from "~/api/agent.queries";
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
@@ -262,12 +263,13 @@ export function FlowForm({
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
   const { agentsOf, chosen, offered, loading, startOf } = useFlowStart(id);
   const agents = agentsOf(flow);
+  const byDefault = useDefaultAgent();
   const skillsRepo = offersSkills(known) ? (chosen.repo?.id ?? null) : null;
   const at = startAskOf(chosen.repo);
   const skills = useSkills(skillsRepo, at);
   const called = useCalledSkills(skillsRepo, {
     start: at,
-    agent: promptAgentOf(agents),
+    agent: promptAgentOf(agents, byDefault),
   });
   const { repo } = useSearch({ from: "/_app/new-task" });
   const kept = useFlowFill(id);

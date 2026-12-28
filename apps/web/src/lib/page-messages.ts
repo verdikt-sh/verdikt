@@ -62,6 +62,7 @@ export type PageCode =
   | "AGENTS.CANNOT_START"
   | "AGENTS.CHOOSE_ANOTHER"
   | "AGENTS.FLOW_RUNS_WITH"
+  | "FLOWS.MODEL_OF_ANOTHER_AGENT"
   | "AGENTS.LOOKING"
   | "AGENTS.LOOKING_FOR_ONE"
   | "AGENTS.MISSING"
@@ -97,6 +98,7 @@ export type PageCode =
   | "MEMBER.REMOVED"
   | "MEMBER.REMOVED_NO_DEVICE"
   | "SYNC.UPLOADED"
+  | "SYNC.RESTORED"
   | "SYNC.DISCONNECTED"
   | "TASK.MOVED"
   | "TASK.MOVED_TO_PERSONAL"
@@ -185,6 +187,11 @@ export const PAGE_MESSAGES = {
   "SYNC.UPLOADED": {
     text: "Everything is on the server",
     detail: "{tasks} and {documents} shared with {organisation}",
+  },
+  "SYNC.RESTORED": {
+    text: "{organisation} was restored from a backup",
+    detail:
+      "This device sent its work again. A colleague's recent work may be missing until they open Verdikt.",
   },
   "SYNC.DISCONNECTED": {
     text: "Disconnected",
@@ -295,6 +302,9 @@ export const PAGE_MESSAGES = {
   "AGENTS.CHOOSE_ANOTHER": { text: "Choose another agent." },
   "AGENTS.FLOW_RUNS_WITH": {
     text: "This flow runs with {agent}. Its steps can name another agent.",
+  },
+  "FLOWS.MODEL_OF_ANOTHER_AGENT": {
+    text: "This flow asks for {models}, which {agent} does not have. It runs with {used} instead.",
   },
   "AGENTS.NO_PICKED_UP_TASK": {
     text: "{agent} can't work in a picked-up task.",

@@ -28,7 +28,23 @@ describe("PREFERENCE_CATALOG", () => {
     expect(() => agentChoices.encode({ "No agent": choice })).toThrow(ZodError);
   });
 
-  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, the agent, the first installed one by default, the choices of each other agent, every notification kind and its sound, on by default, the report a problem defaults, an agent, gh and the recent actions, the load sharing, none until the member says yes, and the shortcuts, unchanged by default", () => {
+  it("keeps the choices of every agent when one holds an effort a newer version wrote", () => {
+    const { agentChoices } = PREFERENCE_CATALOG;
+    const choice = {
+      model: "gpt-5.5",
+      effort: "high" as const,
+      permissionMode: "ask" as const,
+      fastMode: false,
+    };
+    const stored = agentChoices.encode({ codex: choice, grok: choice });
+
+    expect(agentChoices.decode(stored.replace("high", "boundless"))).toEqual({
+      codex: choice,
+      grok: choice,
+    });
+  });
+
+  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, the agent, the first installed one by default, the default agent, the first installed one until chosen, the choices of each other agent, every notification kind and its sound, on by default, the report a problem defaults, an agent, gh and the recent actions, the load sharing, none until the member says yes, and the shortcuts, unchanged by default", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
       "lightTheme",
@@ -44,6 +60,7 @@ describe("PREFERENCE_CATALOG", () => {
       "permissionMode",
       "fastMode",
       "agent",
+      "defaultAgent",
       "agentChoices",
       "notifyReplyFinished",
       "notifyNeedsYou",
@@ -64,6 +81,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.lightTheme.defaultValue).toBe("light");
     expect(PREFERENCE_CATALOG.darkTheme.defaultValue).toBe("dark");
     expect(PREFERENCE_CATALOG.agent.defaultValue).toBeNull();
+    expect(PREFERENCE_CATALOG.defaultAgent.defaultValue).toBeNull();
     expect(PREFERENCE_CATALOG.agentChoices.defaultValue).toEqual({});
     expect(PREFERENCE_CATALOG.openIn.defaultValue).toEqual([]);
     expect(PREFERENCE_CATALOG.firstLaunch.defaultValue).toBe("pending");

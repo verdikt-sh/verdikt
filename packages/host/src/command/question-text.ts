@@ -28,9 +28,7 @@ function reportText(report: ProblemReportFields): string {
   return [
     `Title: ${report.title}`,
     `Kind: ${report.type}`,
-    ...report.sections.map((section) =>
-      reportSectionText(section, report.type),
-    ),
+    ...report.sections.map((section) => reportSectionText(section, report)),
   ].join("\n\n");
 }
 

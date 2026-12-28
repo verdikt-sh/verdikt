@@ -93,6 +93,7 @@ const MARKER = "<!-- verdikt:from-app -->";
 const POSTED: Report = {
   title: WORDS,
   type: "Bug",
+  writer: null,
   sections: [
     { kind: "words", text: WORDS },
     { kind: "diagnostics", text: "DIAG" },
@@ -123,6 +124,7 @@ function draftOf(words: string, diagnostics: string | null): ReportDraft {
   return {
     title: words,
     type: "Bug",
+    writer: null,
     sections: [
       wordsSection(words),
       ...(diagnostics === null ? [] : [diagnosticsSection(diagnostics)]),
@@ -464,6 +466,7 @@ describe("the report", () => {
     expect(host.create).toHaveBeenCalledExactlyOnceWith({
       title: "The list is empty",
       type: "Bug",
+      writer: null,
       sections: [
         { kind: "words", text: "It is empty every time." },
         { kind: "diagnostics", text: "DIAG, trimmed" },
@@ -518,6 +521,7 @@ describe("the report", () => {
     });
     expect(host.create.mock.lastCall?.[0]).toMatchObject({
       type: "Feature",
+      writer: null,
       sections: [{ kind: "words" }, { kind: "diagnostics" }],
     });
   });
@@ -943,6 +947,7 @@ describe("the report", () => {
       expect(host.create).toHaveBeenCalledExactlyOnceWith({
         title: "About the second.",
         type: "Bug",
+        writer: null,
         sections: [
           { kind: "words", text: "About the second." },
           { kind: "diagnostics", text: "SECOND" },
@@ -1131,13 +1136,14 @@ const WRITTEN: Extract<ReportWriting, { kind: "written" }> = {
   draft: {
     title: "The sessions list is empty after a restart",
     type: "Bug",
+    writer: "Claude",
     sections: [
       wordsSection(WORDS),
       {
         kind: "writing",
         author: "agent",
         headings: WRITING_HEADINGS,
-        note: "_Added by an agent._",
+        note: "_Added by Claude._",
         text: STEPS,
       },
       {
@@ -1147,7 +1153,7 @@ const WRITTEN: Extract<ReportWriting, { kind: "written" }> = {
           Bug: "Possible duplicates",
           Feature: "Possible duplicates",
         },
-        note: "_Added by an agent._",
+        note: "_Added by Claude._",
         text: "- #213",
       },
       diagnosticsSection("DIAG"),
@@ -1251,7 +1257,7 @@ describe("the report an agent writes", () => {
 
     expect(shown("Title")).toBe("The sessions list is empty after a restart");
     expect(shown("Steps to reproduce")).toBe(STEPS);
-    expect(screen.getAllByText("_Added by an agent._")).toHaveLength(2);
+    expect(screen.getAllByText("_Added by Claude._")).toHaveLength(2);
     expect(screen.getByText(/1 private value hidden/u)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /#213/u })).toHaveAttribute(
       "href",
@@ -1267,6 +1273,7 @@ describe("the report an agent writes", () => {
     expect(host.create.mock.lastCall?.[0]).toEqual({
       title: "The sessions list is empty after a restart",
       type: "Bug",
+      writer: "Claude",
       sections: [
         { kind: "words", text: WORDS },
         { kind: "writing", text: STEPS },
@@ -1448,6 +1455,7 @@ it("opens with exactly the report a question asks to publish", async () => {
   const report: Report = {
     title: "It closed",
     type: "Bug",
+    writer: null,
     sections: [{ kind: "words", text: "It closed on its own." }],
   };
 

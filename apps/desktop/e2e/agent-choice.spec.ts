@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -177,6 +177,63 @@ test("with Codex alone, First launch lets the user in, New task starts it withou
   );
 });
 
+test("with Codex alone, a flow that names no agent and asks for a model of Claude plays with Codex, and says so before the launch", async () => {
+  const root = repository();
+  writeSkill(root, ".claude/skills/tidy", "Tidies the code.");
+  mkdirSync(join(root, ".verdikt/flows"), { recursive: true });
+  writeFileSync(
+    join(root, ".verdikt/flows/clean.yaml"),
+    "description: Tidy up\nmodel: opus\nsteps:\n  - skill: tidy\n",
+  );
+  commitAll(root, "add the flow");
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await prompt(page).fill("/clean the login");
+      await expect(
+        page.getByText(
+          "This flow asks for opus, which Codex does not have. It runs with its default model instead.",
+        ),
+      ).toBeVisible();
+      await scanBothThemes(page);
+
+      await submitSession(page, "/clean the login");
+      await expect.poll(() => codexRuns().length).toBe(1);
+      expect(codexRuns()[0]?.args).not.toContain("opus");
+    },
+    { env: { PATH: [fakeCodex(), PATH_WITHOUT_AGENTS].join(":") } },
+  );
+});
+
+test("an agent installed while the app runs is found when its window comes back, and can then be the default one", async () => {
+  const bin = test.info().outputPath("bin");
+  mkdirSync(bin, { recursive: true });
+  const env = fakeClaude();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await page.goto(`${APP_URL}settings/agents`);
+      const others = page.getByRole("region", { name: "Add an agent" });
+      await expect(others.getByText("Codex", { exact: true })).toBeVisible();
+      const choice = page.getByRole("radiogroup", { name: "Default agent" });
+      await expect(choice).toHaveCount(0);
+
+      symlinkSync(join(fakeCodex(), "codex"), join(bin, "codex"));
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+      await expect(choice.getByRole("radio", { name: "Claude" })).toBeChecked();
+      await choice.getByRole("radio", { name: "Codex" }).click();
+      await expect(choice.getByRole("radio", { name: "Codex" })).toBeChecked();
+      await scanBothThemes(page);
+    },
+    { env: { ...env, PATH: [bin, env.PATH ?? ""].join(":") } },
+  );
+});
+
 test("with several Claude accounts, New task and a session name an account for Claude and none for Codex", async () => {
   const root = repository();
   const claude = fakeClaudeAccounts();
@@ -231,7 +288,12 @@ test("a Codex that starts without its hooks says No status, is asked about befor
       await dialog.getByRole("button", { name: "Keep working" }).click();
 
       await page.goto(`${APP_URL}settings/agents`);
-      await expect(page.getByText("codex login")).toBeVisible();
+      const accounts = accountsOf(page, "Codex");
+      await expect(accounts).toContainText("Signed out");
+      await expect(
+        accounts.getByRole("button", { name: "Sign in again" }),
+      ).toBeVisible();
+      await expect(page.getByText("codex login")).toHaveCount(0);
       await scanBothThemes(page);
     },
     {
@@ -329,10 +391,8 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
-      const offered = page
-        .getByRole("listbox", { name: "Skills" })
-        .getByRole("option")
-        .locator(".font-mono");
+      const list = page.getByRole("listbox", { name: "Skills" });
+      const offered = list.getByRole("option").locator(".font-mono");
       await openNewTask(app, page);
       await addGitRepository(app, page, root);
       await prompt(page).pressSequentially("/");
@@ -342,6 +402,7 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
       await choose(page, "Agent", /^Codex/u);
       await prompt(page).pressSequentially("/");
       await expect(offered).toHaveText(["$tidy"]);
+      await expect(list).toContainText("This repository .agents/skills/");
       await page.keyboard.press("Enter");
       await expect(prompt(page)).toHaveValue("$tidy ");
       await submitSession(page, "$tidy now");
@@ -352,6 +413,7 @@ test("the prompt lists the skills of the agent chosen, calls them with its own s
       await choose(page, "Agent", /^Grok/u);
       await prompt(page).pressSequentially("/");
       await expect(offered).toHaveText(["/bake"]);
+      await expect(list).toContainText("This repository .claude/skills/");
       await page.keyboard.press("Enter");
       await expect(prompt(page)).toHaveValue("/bake ");
       await submitSession(page, "/bake now");

@@ -1,28 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  StorageSnapshot,
+  TakenSnapshot,
+  SnapshotsSince,
+  StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import { STORAGE_DB, type StorageDb } from "~/storage/database/storage.tables";
-import {
-  STORED_KINDS,
-  type StoredKindName,
-  type StoredSize,
-} from "~/storage/domain/stored-kind";
-
-export interface StorageSnapshot extends StoredSize {
-  day: string;
-  kind: StoredKindName;
-}
-
-export interface TakenSnapshot extends StorageSnapshot {
-  organizationId: string;
-}
-
-export interface SnapshotsSince {
-  organizationId: string;
-  day: string;
-}
+import { STORED_KINDS } from "~/storage/domain/stored-kind";
 
 @Injectable()
-export class StorageSnapshotRepository {
+export class StorageSnapshotRepository implements StorageSnapshotRepositoryPort {
   public constructor(@Inject(STORAGE_DB) private readonly db: StorageDb) {}
 
   public async save({

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { useAgentsNamed } from "~/api/agent.queries";
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
@@ -66,20 +67,21 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
-  const { skills, chosen } = usePromptSkills(
+  const { skills, calling, chosen } = usePromptSkills(
     useAgentChoice(chosenEffort, {
       needs: "sessions",
       flowStart: flowStartOf(prompt, flows),
     }),
     { repoId: repo?.id ?? null, start, prompt, onPrompt: draft.change },
   );
+  const agentsNamed = useAgentsNamed();
   const { choice, problem } = chosen;
   const chooseRepo = useChooseRepo();
   const addRepository = useConnectRepo(({ id }) => {
     chooseRepo(id);
   });
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
-  const agents = version.flow?.agents ?? [chosen.id];
+  const agents = agentsNamed(version.flow?.agents ?? [chosen.id]);
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
@@ -170,7 +172,7 @@ export function PromptForm({
               onChange={draft.change}
               skills={skills.skills}
               flows={flows.flows}
-              calling={chosen.calling}
+              calling={calling}
               onListOpen={() => {
                 skills.reread();
                 flows.reread();

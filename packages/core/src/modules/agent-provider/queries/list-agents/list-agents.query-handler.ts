@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
-import { startsByDefault } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import { keepsOwnPreferences } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import { ListAgentsQuery } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.query";
 import type { ListAgentsResponseDto } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.response.dto";
 
@@ -25,8 +25,9 @@ export class ListAgentsQueryHandler implements IQueryHandler<ListAgentsQuery> {
           permissionModes: [...description.permissionModes],
           newLineKeys: description.newLineKeys,
           skillSign: agent.sessions?.skills?.sign ?? null,
-          skillsFolder: description.skillsFolder,
-          startsByDefault: startsByDefault(description.id),
+          fastModeCost: description.fastModeCost,
+          modelPrefixes: [...description.modelPrefixes],
+          ownPreferences: keepsOwnPreferences(description.id),
         };
       }),
     });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AccountsService } from "~/accounts/accounts.service";
 import type { DocumentsService, HeldBlob } from "~/documents/documents.service";
-import type { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
+import type { SyncPruneRepositoryPort } from "~/sync/database/sync-prune.repository.port";
 
 import { DocumentBlobsService } from "./document-blobs.service";
 
@@ -22,7 +22,7 @@ function blobsOf({ unused, held }: { unused: string[]; held: string[] }) {
           await erase();
         }
       },
-    } as unknown as SyncPruneRepository,
+    } as unknown as SyncPruneRepositoryPort,
     {
       hasBlob: ({ hash }: HeldBlob) => Promise.resolve(store.has(hash)),
       eraseBlob: ({ hash }: HeldBlob) => {

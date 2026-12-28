@@ -1,4 +1,8 @@
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import {
+  type FakeShellEnvironmentAdapter,
+  SHELL_ENVIRONMENT_PORT,
+} from "@repo/core/test-utils/fake-adapters";
 import { fakeFlowDiskOf } from "@repo/core/test-utils/flow-testing";
 import type { Actor } from "@repo/host/command/actor";
 import {
@@ -261,6 +265,30 @@ describe("the automation commands", () => {
       out: expect.stringContaining("changed since. Nothing was done."),
     });
     await expect(lastStatus()).resolves.toBe("held");
+  });
+
+  it("says the permission kept for the default agent, not the one of another", async () => {
+    bed.app
+      .get<symbol, FakeShellEnvironmentAdapter>(SHELL_ENVIRONMENT_PORT, {
+        strict: false,
+      })
+      .runnables.add("/usr/bin/codex");
+    await bed.run(["preference", "set", "permissionMode", "ask"]);
+    await bed.run(["preference", "set", "defaultAgent", "codex"]);
+    await bed.run([
+      "preference",
+      "set",
+      "permissionMode",
+      "full-access",
+      "--agent",
+      "codex",
+    ]);
+    await heldByScript();
+    await approvalAsked();
+
+    expect(bed.questions.open()[0]?.details).toContain(
+      "Permission: full-access",
+    );
   });
 
   it("says that the run it approves leaves the sandbox, and refuses the yes once that changed", async () => {

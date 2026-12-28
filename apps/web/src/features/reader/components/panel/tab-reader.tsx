@@ -30,6 +30,7 @@ import {
 } from "~/features/reader/components/panel/drawn-document";
 import { FileNotShown } from "~/features/reader/components/panel/file-not-shown";
 import { HeaderComments } from "~/features/reader/components/panel/header-comments";
+import { NotSentBanner } from "~/features/reader/components/panel/not-sent-banner";
 import { NotSharedBanner } from "~/features/reader/components/panel/not-shared-banner";
 import {
   type BodyProps,
@@ -279,9 +280,12 @@ export function TabReader({
   const versions = (
     <VersionSelect document={versioned} path={path} onSwap={actions.swap} />
   );
-  const notShared =
+  const notOnServer =
     source.kind === "task" ? (
-      <NotSharedBanner taskId={taskId} name={pathInTaskFolder(path)} />
+      <>
+        <NotSharedBanner taskId={taskId} name={pathInTaskFolder(path)} />
+        <NotSentBanner taskId={taskId} path={path} copyPath={copy.path} />
+      </>
     ) : null;
   if (file.data === undefined) {
     return <NotLoaded error={file.error} source={source} name={name} />;
@@ -324,7 +328,7 @@ export function TabReader({
           onViewChange={actions.setView}
           onClearLines={actions.clearLines}
         />
-        {notShared}
+        {notOnServer}
         <DrawnDocument
           taskId={taskId}
           path={path}
@@ -408,7 +412,7 @@ export function TabReader({
             ) : null
           }
         />
-        {notShared}
+        {notOnServer}
         <div className="relative flex min-h-0 flex-1 flex-col">
           {bar.open && (
             <FindBar

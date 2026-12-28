@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   SyncOutbox,
+  SyncOutboxPageInput,
   SyncSent,
   SyncUploadPageInput,
   SyncUploadScope,
@@ -15,10 +16,13 @@ import type {
   CommentResolutionEntry,
   CommentResolveArgs,
 } from "@repo/core/modules/comment/services/comment-outbox/comment-outbox.types";
+import { sql } from "kysely";
 
 @Injectable()
 export class CommentResolutionOutboxService implements SyncOutbox<CommentResolveArgs> {
   public readonly name = "commentThread.resolve";
+
+  public readonly pageMax = null;
 
   public constructor(
     @Inject(COMMENT_DB) private readonly db: CommentDb,
@@ -42,10 +46,35 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
     return Number(row.waiting);
   }
 
-  public uploadPage(
-    _input: SyncUploadPageInput,
-  ): Promise<CommentResolveArgs[]> {
-    return Promise.resolve([]);
+  public async uploadPage({
+    again = false,
+    after,
+    limit,
+    ...writer
+  }: SyncUploadPageInput): Promise<CommentResolveArgs[]> {
+    if (!again) {
+      return [];
+    }
+    const from = after?.updatedAt ?? new Date(0);
+    const rows = await this.resolvedBy(writer)
+      .select(["id", "resolved_at"])
+      .where((where) =>
+        where.or([
+          where("resolved_at", ">", from),
+          where.and([
+            where("resolved_at", "=", from),
+            where("id", ">", after?.id ?? ""),
+          ]),
+        ]),
+      )
+      .orderBy("resolved_at")
+      .orderBy("id")
+      .limit(limit)
+      .execute();
+    return rows.map(({ id, resolved_at: at }) => {
+      const resolvedAt = (at ?? from).toISOString();
+      return { id, resolvedAt, updatedAt: resolvedAt };
+    });
   }
 
   public uploadCount(_scope: SyncUploadScope): Promise<number> {
@@ -53,13 +82,16 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
   }
 
   public async outboxPage(
-    { orgId }: SyncWriter,
+    { orgId, ids }: SyncOutboxPageInput,
     limit: number,
   ): Promise<CommentResolutionEntry[]> {
     const rows = await this.db
       .selectFrom("comment_resolution_outbox")
       .selectAll()
       .where("org_id", "=", orgId)
+      .$if(ids !== undefined, (query) =>
+        query.where("thread_id", "in", ids ?? []),
+      )
       .orderBy("updated_at")
       .orderBy("thread_id")
       .limit(limit)
@@ -127,5 +159,40 @@ export class CommentResolutionOutboxService implements SyncOutbox<CommentResolve
       .where("org_id", "=", orgId)
       .where("thread_id", "in", ids)
       .execute();
+  }
+
+  public async requeue(
+    writer: SyncWriter,
+    ids: readonly string[],
+  ): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    await this.db
+      .insertInto("comment_resolution_outbox")
+      .columns(["org_id", "thread_id", "resolved_at", "updated_at", "revision"])
+      .expression(
+        this.resolvedBy(writer)
+          .select([
+            "org_id",
+            "id",
+            "resolved_at",
+            "resolved_at as updated_at",
+            sql.lit(1).as("revision"),
+          ])
+          .where("id", "in", ids),
+      )
+      .onConflict((conflict) =>
+        conflict.columns(["org_id", "thread_id"]).doNothing(),
+      )
+      .execute();
+  }
+
+  private resolvedBy({ orgId, owner }: SyncWriter) {
+    return this.db
+      .selectFrom("member_comment_thread")
+      .where("org_id", "=", orgId)
+      .where("resolved_by", "=", owner)
+      .where("resolved_at", "is not", null);
   }
 }

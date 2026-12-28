@@ -73,6 +73,7 @@ export const renderedSectionSchema = z.strictObject({
 export const renderedReportSchema = z.strictObject({
   title: z.string(),
   type: reportTypeSchema,
+  writer: z.string().nullable(),
   sections: z.array(renderedSectionSchema),
   marker: z.string(),
 });
@@ -80,6 +81,7 @@ export const renderedReportSchema = z.strictObject({
 export const reportSchema = z.strictObject({
   title: z.string().max(256).regex(/\S/u),
   type: reportTypeSchema,
+  writer: z.string().nullable(),
   sections: z.array(reportSectionSchema),
 });
 

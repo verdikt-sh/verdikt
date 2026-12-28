@@ -6,7 +6,6 @@ import { hasFolder, segments, toPosix } from "../../kit/paths.js";
 
 const registry =
   "packages/core/src/modules/agent-provider/agent-provider.module.ts";
-const registryModule = "agent-provider";
 const accountsRegistry =
   "packages/core/src/modules/agent-account/agent-account.module.ts";
 const ACCOUNTS_SUFFIX = "-account";
@@ -15,7 +14,8 @@ const catalogue =
 const SPEC = /\.spec\.[cm]?[jt]sx?$/;
 const coreModules = "@repo/core/modules/";
 const coreModulesFolder = "packages/core/src/modules/";
-const registeredModule = /from "@repo\/core\/modules\/([^/"]+)\/\1\.module"/g;
+const importedModule =
+  /import \{ (\w+) \} from "@repo\/core\/modules\/([^/"]+)\/\2\.module"/g;
 const registries = new Map();
 
 export const agentStaysInItsFolder = {
@@ -90,10 +90,13 @@ function registeredAgents(filename) {
   const { mtimeMs } = statSync(file);
   const kept = registries.get(file);
   if (kept?.mtimeMs === mtimeMs) return kept.agents;
+  const source = readFileSync(file, "utf8");
   const agents = new Set(
-    [...readFileSync(file, "utf8").matchAll(registeredModule)]
-      .flatMap(([, module]) => (module === undefined ? [] : [module]))
-      .filter((module) => module !== registryModule),
+    [...source.matchAll(importedModule)].flatMap(([, imported, module]) =>
+      module !== undefined && source.includes(`module: ${imported},`)
+        ? [module]
+        : [],
+    ),
   );
   registries.set(file, { mtimeMs, agents });
   return agents;

@@ -1445,11 +1445,14 @@ describe("FlowResolutionDomainService", () => {
       });
     });
 
-    it("refuses a step that forks the conversation of a step run by another agent, and lets two Claude steps share one", () => {
+    it("refuses a step that forks the conversation of a step another agent is named for, and lets a step that names none wait for the launch", () => {
       expect(
         withScript([
           { ...skillAt("plan", { line: 2, session: "new" }), agent: "codex" },
-          skillAt("review", { line: 3, session: "fork" }),
+          {
+            ...skillAt("review", { line: 3, session: "fork" }),
+            agent: "claude",
+          },
         ]),
       ).toEqual({
         ...stepReason(

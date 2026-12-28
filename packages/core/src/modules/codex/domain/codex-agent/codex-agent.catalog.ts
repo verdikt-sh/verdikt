@@ -32,8 +32,10 @@ export const CODEX_AGENT = {
   newLineKeys: "\n",
   accounts: true,
   environmentPrefix: "CODEX",
+  fastModeCost: "uses more of your allowance",
   skillsFolder: null,
   projectSettings: [],
+  modelPrefixes: ["gpt-", "codex-"],
   modelNameOf: codexModelNameOf,
   step: {
     runs: "unattended",

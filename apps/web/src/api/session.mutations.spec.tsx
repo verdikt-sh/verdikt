@@ -4,7 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AGENTS } from "~/__tests__/agents";
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import {
   useCreateSession,
   useSessionTurning,
@@ -16,7 +16,6 @@ import {
   useSessionWaking,
 } from "~/hooks/use-session-waking";
 import { agentModelsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import { scriptRunQuery, taskListQuery } from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
@@ -403,7 +402,7 @@ function modelsWith(hooksOff: boolean) {
 it("reads Claude Code's settings again when a session is turned on while they turn the hooks off, so the notice goes once they are back", async () => {
   queryClient.setQueryData(taskListQuery().queryKey, list("off"));
   queryClient.setQueryData(
-    agentModelsQuery(TASK_AGENT).queryKey,
+    agentModelsQuery(CLAUDE.id).queryKey,
     modelsWith(true),
   );
   host.turn.mockResolvedValue(null);
@@ -425,7 +424,7 @@ it("reads Claude Code's settings again when a session is turned on while they tu
 
   await vi.waitFor(() => {
     expect(
-      queryClient.getQueryData(agentModelsQuery(TASK_AGENT).queryKey),
+      queryClient.getQueryData(agentModelsQuery(CLAUDE.id).queryKey),
     ).toEqual(modelsWith(false));
   });
   expect(host.models).toHaveBeenCalledWith({
@@ -437,7 +436,7 @@ it("reads Claude Code's settings again when a session is turned on while they tu
 it("reads no settings again when a session is turned on while the hooks are on, or is turned off", async () => {
   queryClient.setQueryData(taskListQuery().queryKey, list("off"));
   queryClient.setQueryData(
-    agentModelsQuery(TASK_AGENT).queryKey,
+    agentModelsQuery(CLAUDE.id).queryKey,
     modelsWith(false),
   );
   host.turn.mockResolvedValue(null);

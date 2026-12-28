@@ -3,7 +3,7 @@ import type { CommandsOf } from "./command-card.js";
 
 export const AGENT_OPTION = {
   value: "agent",
-  help: "The coding agent, one of verdikt agent list, or else the one that starts by default",
+  help: "The coding agent, one of verdikt agent list, or else the default agent",
 } as const;
 
 export const agentProviderCommands = {

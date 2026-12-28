@@ -28,7 +28,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
-import { AGENTS } from "~/__tests__/agents";
+import { CLAUDE, AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   CONNECTED_TO_NORTHWIND,
@@ -44,7 +44,6 @@ import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
-import { TASK_AGENT } from "~/lib/agents";
 import {
   flowQuery,
   preferencesQuery,
@@ -126,6 +125,7 @@ const SHIP: FlowDetail = {
   source: null,
   label: "Personal",
   path: "~/.verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
   problemDetail: null,
   localChanges: null,
@@ -160,8 +160,12 @@ async function openAt(
   seed(preferencesQuery().queryKey, { ...SHOWING_NORTHWIND, agent });
   seed(agentsQuery().queryKey, { agents: AGENTS });
   seed(flowQuery(SHIP.id).queryKey, flow);
-  seed(skillListQuery(PLATFORM.id).queryKey, { skills: [], outranked: [] });
-  seed(agentModelsQuery(TASK_AGENT).queryKey, {
+  seed(skillListQuery(PLATFORM.id).queryKey, {
+    skills: [],
+    outranked: [],
+    folders: { project: [], personal: [] },
+  });
+  seed(agentModelsQuery(CLAUDE.id).queryKey, {
     complete: false,
     hooksOff: false,
     models: [

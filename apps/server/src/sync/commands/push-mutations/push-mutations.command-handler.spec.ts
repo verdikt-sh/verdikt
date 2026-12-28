@@ -11,8 +11,8 @@ import type {
   Applied,
   MutationToApply,
   RefusalToRecord,
-  SyncRepository,
-} from "~/sync/database/sync.repository";
+  SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import { MutationOutOfOrderException } from "~/sync/domain/sync.exceptions";
 import type { DocumentBlobsService } from "~/sync/services/document-blobs.service";
 
@@ -109,7 +109,7 @@ type Pushed = readonly [name: string, args: Record<string, unknown>];
 
 function push(...mutations: readonly Pushed[]) {
   const handler = new PushMutationsCommandHandler(
-    sync as unknown as SyncRepository,
+    sync as unknown as SyncRepositoryPort,
     { organizationId: () => "org-1" } as AccountsService,
     new ClockService({
       now: () => NOW,

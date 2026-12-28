@@ -156,7 +156,7 @@ describe("the task commands", () => {
     await expect(bed.run(["agent", "list"])).resolves.toMatchObject({
       exit: 0,
       out: expect.stringMatching(
-        /^AGENT +VERSION +PATH\nClaude +\S+ +\/\S+claude$/u,
+        /^AGENT +DEFAULT +VERSION +PATH\nClaude +yes +\S+ +\/\S+claude$/u,
       ),
     });
   });

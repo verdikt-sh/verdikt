@@ -6,7 +6,7 @@ import {
   DARK_THEMES,
   LIGHT_THEMES,
 } from "@repo/core/libs/themes/theme-ids.gen";
-import { TASK_AGENT } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import { keepsOwnPreferences } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import { z } from "zod";
 
 const themeModeSchema = z.enum(["system", "light", "dark"]);
@@ -79,7 +79,15 @@ const modelSchema = z
 
 export type Model = z.infer<typeof modelSchema>;
 
-const effortSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
+const effortSchema = z.enum([
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "ultra",
+  "persistent",
+]);
 
 export type Effort = z.infer<typeof effortSchema>;
 
@@ -105,12 +113,12 @@ const agentChoicesSchema = z
     agentIdSchema,
     z.strictObject({
       model: modelSchema,
-      effort: effortSchema.nullable(),
+      effort: effortSchema.catch("high").nullable(),
       permissionMode: permissionModeSchema,
       fastMode: z.boolean(),
     }),
   )
-  .refine((choices) => !(TASK_AGENT in choices));
+  .refine((choices) => !Object.keys(choices).some(keepsOwnPreferences));
 
 export type AgentChoices = z.infer<typeof agentChoicesSchema>;
 
@@ -166,6 +174,7 @@ export interface PreferenceValues {
   permissionMode: PermissionMode;
   fastMode: boolean;
   agent: string | null;
+  defaultAgent: string | null;
   agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;
@@ -233,6 +242,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   permissionMode: new PreferenceDefinition(permissionModeSchema, "own"),
   fastMode: new PreferenceDefinition(z.boolean(), false),
   agent: new PreferenceDefinition(agentIdSchema.nullable(), null),
+  defaultAgent: new PreferenceDefinition(agentIdSchema.nullable(), null),
   agentChoices: new PreferenceDefinition(agentChoicesSchema, {}),
   notifyReplyFinished: new PreferenceDefinition(z.boolean(), true),
   notifyNeedsYou: new PreferenceDefinition(z.boolean(), true),

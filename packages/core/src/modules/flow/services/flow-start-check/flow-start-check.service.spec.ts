@@ -992,7 +992,7 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
       },
       {
         name: "asked-items",
-        text: 'inputs:\n  lanes:\n    default: \'[{ "label": "one", "agent": "claude" }]\'\nsteps:\n  - skill: implement\n    agent: codex\n    foreach: ${{ inputs.lanes }}\n',
+        text: 'inputs:\n  lanes:\n    type: text\n    default: \'[{ "label": "one", "agent": "claude" }]\'\nsteps:\n  - skill: implement\n    agent: codex\n    foreach: ${{ inputs.lanes }}\n',
       },
       {
         name: "later-items",
@@ -1015,12 +1015,12 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
 
   it.each([
     ["/all-codex", []],
-    ["/mixed", [CLAUDE_CODE]],
+    ["/mixed", []],
     ["/codex-items", []],
     ["/claude-item", [CLAUDE_CODE]],
     ["/asked-items", [CLAUDE_CODE]],
     ["/later-items", []],
-    ["/merged", [CLAUDE_CODE]],
+    ["/merged", []],
     ["/merged-by-codex", []],
   ])("names the agents %s misses", async (prompt, missingAgents) => {
     const check = await bed.module.get(FlowService).prepare({
@@ -1033,6 +1033,7 @@ describe("FlowStartCheckService, on a device with Codex and no Claude Code", () 
       choices: CHOICES,
     });
 
+    expect(check?.flow).toBe(prompt.slice(1));
     expect(check?.missingAgents).toEqual(missingAgents);
   });
 });

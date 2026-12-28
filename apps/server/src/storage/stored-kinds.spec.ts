@@ -36,11 +36,11 @@ import { DocumentSettingsRepository } from "~/documents/database/document-settin
 import { DocumentsService } from "~/documents/documents.service";
 import { FrictionRepository } from "~/frictions/database/friction.repository";
 import { StoredFrictionsService } from "~/frictions/stored-frictions.service";
+import { deleteLeavingRows } from "~/libs/postgres/leaving-rows";
 import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
 import { StoredLoadService } from "~/load/stored-load.service";
 import { SkillUseFiguresRepository } from "~/skill-uses/database/skill-use-figures.repository";
 import { StoredSkillUsesService } from "~/skill-uses/stored-skill-uses.service";
-import { deleteLeavingRows } from "~/storage/database/leaving-rows.repository";
 import type { StorageLimits } from "~/storage/domain/storage-policy";
 import {
   type StoredKind,

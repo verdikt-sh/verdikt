@@ -1,7 +1,8 @@
-import type { AutomationAgent } from "@repo/sdk";
+import type { AutomationAgent, FlowDetail } from "@repo/sdk";
 import { useId } from "react";
 
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
+import { FlowModelNote } from "~/components/app-shell/flow-model-note";
 import {
   Field,
   FieldDescription,
@@ -12,14 +13,21 @@ import { useAutomationAgent } from "~/features/automations/hooks/use-automation-
 
 type AgentFieldProps = {
   agent: AutomationAgent | null;
+  flow: FlowDetail | null;
   onChange: (agent: AutomationAgent) => void;
 };
 
-export function AgentField({ agent, onChange }: AgentFieldProps) {
+export function AgentField({ agent, flow, onChange }: AgentFieldProps) {
   const own = useId();
   const choice = useAutomationAgent({ agent, onChange });
+  const note = flow !== null && (
+    <FlowModelNote
+      flow={flow}
+      played={agent === null ? null : { agent: agent.id, model: agent.model }}
+    />
+  );
   if (choice === null) {
-    return null;
+    return note;
   }
   const { chosen, problem } = choice;
   return (
@@ -41,6 +49,7 @@ export function AgentField({ agent, onChange }: AgentFieldProps) {
       ) : (
         <FieldError>{problem}</FieldError>
       )}
+      {note}
     </Field>
   );
 }

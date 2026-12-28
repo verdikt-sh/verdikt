@@ -45,6 +45,13 @@ suite(rule, {
       source: 'import { readLabelParts } from "@repo/sdk/label";',
     },
     {
+      title: "the model of a step, which core, host and UI share",
+      file: core(
+        "flow/domain/services/step-agent/step-agent.domain-service.ts",
+      ),
+      source: 'import { stepModelOf } from "@repo/sdk/step-model";',
+    },
+    {
       title: "a service, outside the domain, reading a port and the contract",
       file: core("task/task.service.ts"),
       source:

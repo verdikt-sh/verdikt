@@ -27,7 +27,6 @@ import {
 } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
 import { StepAgentDomainService } from "@repo/core/modules/flow/domain/services/step-agent/step-agent.domain-service";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { StepConversation } from "@repo/core/modules/session/domain/session/session.types";
 
 const WORKFLOW_FILE = ".js";
@@ -78,8 +77,8 @@ export class WorkflowStepDomainService {
     if (!WORKFLOW_NAME.test(step.workflow)) {
       return `${at}, but a workflow name is a file name of the flows folder: no space, no /, and it does not start with . or __.`;
     }
-    const agent = this.agents.agentOf(step.agent);
-    if (!this.agents.has(agent, "workflow")) {
+    const { agent } = step;
+    if (agent !== null && !this.agents.has(agent, "workflow")) {
       return `${at}, but ${this.agents.labelOf(agent)} can't run a workflow; only ${this.agents.labelsWith("workflow")} does. Use a sub-flow (flow:), whose steps each pick their agent.`;
     }
     return null;
@@ -145,9 +144,7 @@ export class WorkflowStepDomainService {
       script,
       args: step.args,
       agent: step.agent,
-      model: this.agents.isTaskAgent(step.agent)
-        ? (step.model ?? definition.model ?? choices.model)
-        : (step.model ?? AGENT_DEFAULT_MODEL),
+      model: step.model ?? definition.model ?? choices.model,
       effort: step.effort ?? definition.effort ?? choices.effort,
       transition: "goes-on",
       foreach: step.foreach,

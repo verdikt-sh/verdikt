@@ -47,6 +47,7 @@ export function editableReport(
   const report: RenderedReport = {
     title: isLive(edits.title, titles) ? edits.title.value : shown.title,
     type: isLive(edits.type, wordsShown) ? edits.type.value : shown.type,
+    writer: shown.writer,
     sections: shown.sections
       .map((section) => {
         const edit = edits.texts[section.kind];
@@ -84,11 +85,13 @@ export function editableReport(
 export function postedReport({
   title,
   type,
+  writer,
   sections,
 }: RenderedReport): Report {
   return {
     title,
     type,
+    writer,
     sections: sections.map(({ kind, text }) => ({ kind, text })),
   };
 }

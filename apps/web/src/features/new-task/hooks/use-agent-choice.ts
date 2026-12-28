@@ -10,24 +10,16 @@ import {
   useAgentLaunchBlock,
   useAgentLookups,
   useAgentModels,
+  useDefaultAgent,
 } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import type { ChosenInMenus } from "~/components/agent-menus/agent-menus";
-import {
-  agentCan,
-  type ChoosingAgent,
-  TASK_AGENT,
-  UNREAD_TASK_AGENT,
-} from "~/lib/agents";
+import { agentCan, type ChoosingAgent, UNREAD_AGENT } from "~/lib/agents";
 import { startChoiceOf, withEffort } from "~/lib/choices";
 import { MESSAGES, messageOf } from "~/lib/messages";
 import { notifySaveRefused } from "~/lib/notify";
-import {
-  type FlowStart,
-  SKILL_PREFIX,
-  type SkillCalling,
-} from "~/lib/skill-tokens";
+import { type FlowStart, SKILL_PREFIX } from "~/lib/skill-tokens";
 
 export type ChosenEffort = {
   effort: Effort | null;
@@ -38,7 +30,7 @@ export type ChosenAgent = ChosenInMenus & {
   problem: string | null;
   flowNote: string | null;
   listsSkills: boolean;
-  calling: SkillCalling;
+  sign: string;
   choice: StartChoice | null;
 };
 
@@ -47,15 +39,21 @@ type AskedOfAgent = { needs: AgentCapability; flowStart: FlowStart };
 type Proposal = {
   id: string;
   proposed: string;
+  byDefault: string;
   agent: Agent | null;
   choosing: ChoosingAgent | null;
   usable: readonly Agent[];
 };
 
-function proposedAmong(able: readonly LookedUpAgent[]): string {
+function proposedAmong(
+  able: readonly LookedUpAgent[],
+  wanted: readonly (string | null)[],
+): string | null {
+  const there = able.filter(({ lookup }) => lookup.status !== "missing");
   return (
-    able.find(({ lookup }) => lookup.status !== "missing")?.agent.id ??
-    TASK_AGENT
+    wanted.find((id) => there.some(({ agent }) => agent.id === id)) ??
+    there[0]?.agent.id ??
+    null
   );
 }
 
@@ -64,7 +62,7 @@ function choosingAmong(
   { id, asked }: { id: string; asked: string | null },
 ): ChoosingAgent | null {
   const agent = agents.find((one) => one.agent.id === id)?.agent;
-  return agent ?? (asked === null ? UNREAD_TASK_AGENT : null);
+  return agent ?? (asked === null ? UNREAD_AGENT : null);
 }
 
 function useProblem(
@@ -105,12 +103,14 @@ function useProposal(
 ): Proposal {
   const agents = useAgentLookups();
   const able = agents.filter(({ agent }) => agentCan(agent, needs));
-  const proposed = kept ?? proposedAmong(able);
+  const byDefault = useDefaultAgent();
+  const proposed = proposedAmong(able, [kept, byDefault]) ?? kept ?? byDefault;
   const startsFlow = flowStart === "flow";
-  const id = startsFlow ? TASK_AGENT : proposed;
+  const id = startsFlow ? byDefault : proposed;
   return {
     id,
     proposed,
+    byDefault,
     agent: agents.find((one) => one.agent.id === id)?.agent ?? null,
     choosing: choosingAmong(agents, { id, asked: startsFlow ? null : kept }),
     usable: able
@@ -129,10 +129,10 @@ export function useProposedAgent(): string {
 
 function isUnsure(
   flowStart: FlowStart,
-  choosing: ChoosingAgent | null,
+  { choosing, byDefault }: Pick<Proposal, "choosing" | "byDefault">,
 ): boolean {
   return (
-    choosing?.startsByDefault !== true &&
+    choosing?.id !== byDefault &&
     (flowStart === "looking" || flowStart === "unread")
   );
 }
@@ -143,14 +143,14 @@ export function useAgentChoice(
 ): ChosenAgent {
   const preferences = usePreferences();
   const save = useSavePreference(notifySaveRefused);
-  const { id, proposed, agent, choosing, usable } = useProposal(
+  const { id, proposed, byDefault, agent, choosing, usable } = useProposal(
     preferences.data?.agent ?? null,
     { needs, flowStart },
   );
   const startsFlow = flowStart === "flow";
   const models = useAgentModels(id);
   const refusal = useProblem({ id, agent }, needs);
-  const unsure = isUnsure(flowStart, choosing);
+  const unsure = isUnsure(flowStart, { choosing, byDefault });
   const problem = problemOf(flowStart, { refusal, unsure });
   const kept =
     preferences.data === undefined || choosing === null
@@ -169,10 +169,7 @@ export function useAgentChoice(
         ? messageOf("AGENTS.FLOW_RUNS_WITH", { agent: agent.label }).text
         : null,
     listsSkills: agent === null || agentCan(agent, "skills"),
-    calling: {
-      sign: agent?.skillSign ?? SKILL_PREFIX,
-      folder: agent?.skillsFolder ?? null,
-    },
+    sign: agent?.skillSign ?? SKILL_PREFIX,
     kept,
     choice: unsure
       ? null

@@ -25,6 +25,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { preferencesShowing } from "~/__tests__/server-state";
 import { toolGroups, toolRepoId, toolSummary } from "~/__tests__/tools";
 import {
   HeaderSlot,
@@ -66,6 +67,7 @@ vi.mock("~/lib/host", async () => {
     },
     tool: { groups: () => Promise.resolve(TOOLS) },
     agentProvider: { models: () => Promise.resolve(MODELS) },
+    preference: { get: () => Promise.resolve(preferencesShowing(null)) },
     openIn: { list: () => Promise.resolve(OPEN_IN) },
   });
 });
@@ -195,6 +197,7 @@ const SHIP: FlowDetail = {
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
+  modelsAsked: [],
   defaults: {
     model: null,
     effort: "high",
@@ -602,11 +605,11 @@ it("shows a flow read-only: breadcrumb, name, description, place, defaults and s
   ).toHaveTextContent("Flowsship");
   expect(screen.getByText("Research then build.")).toBeVisible();
   expect(screen.getByText("platform · .verdikt/flows/ship.yaml")).toBeVisible();
-  expect(screen.getByText("High · Default permissions")).toBeVisible();
+  expect(await screen.findByText(/High · Default permissions$/u)).toBeVisible();
   expect(screen.queryByText(/^Trusts its tools/u)).not.toBeInTheDocument();
   const steps = screen.getByRole("list", { name: "Steps" });
   expect(steps).toHaveTextContent(
-    "1/researchMap how the code works today.HighSessionGoes on by itself2/implementMediumSession",
+    "1/researchMap how the code works today.Opus · HighSessionGoes on by itself2/implementOpus · MediumSession",
   );
   expect(
     screen.queryByRole("list", { name: "Inputs" }),

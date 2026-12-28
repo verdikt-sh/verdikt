@@ -15,12 +15,17 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { AGENTS } from "~/__tests__/agents";
-import { taskListQuery } from "~/lib/host-queries";
+import {
+  flowRunQuery,
+  stepsOfRunQuery,
+  taskListQuery,
+} from "~/lib/host-queries";
 
 const host = vi.hoisted(() => ({
   open: vi.fn<(options: unknown) => Promise<unknown>>(),
@@ -44,6 +49,8 @@ vi.mock("~/lib/host", async () => {
       lastScreen: (input: unknown) => host.lastScreen(input),
     },
     flow: {
+      run: () => Promise.resolve(null),
+      stepsOfRun: () => Promise.resolve(null),
       prepareStep: (input: unknown) => host.prepareStep(input),
       trustStep: (input: unknown) => host.trustStep(input),
     },
@@ -876,6 +883,34 @@ it("bars a session the host refused to open with the cause, above its last scree
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
   expect(await screen.findByText("terminal")).toBeInTheDocument();
+});
+
+it.each([
+  ["shows no second Retry when the flow already tells why", "No sandbox.", 0],
+  ["keeps its own Retry when the flow tells no reason", null, 1],
+])("%s the step failed", async (_case, keepFailure, bars) => {
+  host.open.mockRejectedValue(new Error("no sandbox"));
+  const runId = "0190a4c0-0000-7000-a000-000000000001";
+  await openSessionRoute("on", (queryClient) => {
+    queryClient.setQueryData(flowRunQuery(SESSION_ID).queryKey, {
+      runId,
+      seq: 0,
+      stepIndex: 0,
+      status: "interrupted",
+      stop: { kind: "failed" },
+      steps: [{ kind: "skill", status: "failed" }],
+      skipTo: null,
+      conflict: null,
+    } as never);
+    queryClient.setQueryData(stepsOfRunQuery(runId).queryKey, {
+      steps: [{ stepRuns: [{ seq: 0, status: "failed", keepFailure }] }],
+    } as never);
+  });
+
+  await waitFor(() => {
+    expect(kept.show).toHaveBeenCalled();
+  });
+  expect(screen.queryAllByRole("button", { name: "Retry" })).toHaveLength(bars);
 });
 
 it("asks to approve what an MCP server of a flow step runs when the host refused it, then starts the step", async () => {

@@ -62,6 +62,22 @@ it("asks to disconnect from the organization and says what comes back to Persona
   });
 });
 
+it("says first how many changes the server does not have", () => {
+  render(
+    <DisconnectDialog
+      organisation="Northwind"
+      notSent={2}
+      busy={false}
+      onCancel={vi.fn<() => void>()}
+      onConfirm={vi.fn<() => void>()}
+    />,
+  );
+
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
+    "2 changes are not on the server yet. They come back to Personal too.",
+  );
+});
+
 it("disconnects on its button and on ⌘↵", () => {
   const { onConfirm, dialog } = openDialog();
 

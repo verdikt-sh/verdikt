@@ -1,8 +1,7 @@
-import type { AgentModel, FlowDetail } from "@repo/sdk";
+import type { FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { useAgent, useAgentModels } from "~/api/agent.queries";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
@@ -28,11 +27,10 @@ import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
   flow: FlowDetail;
-  models: readonly AgentModel[] | undefined;
   readOnly: boolean;
 };
 
-function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
+function FlowSteps({ flow, readOnly }: FlowStepsProps) {
   const [testing, setTesting] = useState<string | null>(null);
   const close = (): void => {
     setTesting(null);
@@ -60,7 +58,6 @@ function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
                 index={index}
                 step={step}
                 defaults={flow.defaults}
-                models={models}
               />
               {step.kind === "script" && testing === step.id && (
                 <StepTestPanel
@@ -92,8 +89,6 @@ function FlowReader({
   readOnly: boolean;
   automations: ReactNode;
 }) {
-  const agent = useAgent();
-  const models = useAgentModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
   const problem = localProblem ?? flow.problemDetail;
   const problemStepCount =
@@ -123,12 +118,8 @@ function FlowReader({
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
           {flow.labels.length > 0 && <FlowLabels flow={flow} />}
-          <FlowDefaults
-            agent={agent}
-            defaults={flow.defaults}
-            models={models}
-          />
-          <FlowSteps flow={flow} models={models} readOnly={readOnly} />
+          <FlowDefaults flow={flow} />
+          <FlowSteps flow={flow} readOnly={readOnly} />
         </>
       )}
     </div>

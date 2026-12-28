@@ -1,6 +1,6 @@
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
 import type { ChosenAgent } from "~/features/new-task/hooks/use-agent-choice";
-import { recalled } from "~/lib/skill-tokens";
+import { recalled, type SkillCalling } from "~/lib/skill-tokens";
 import type { StartAsk } from "~/lib/start-ask";
 
 type PromptPlace = {
@@ -13,14 +13,19 @@ type PromptPlace = {
 export function usePromptSkills(
   chosen: ChosenAgent,
   { repoId, start, prompt, onPrompt }: PromptPlace,
-): { skills: OfferedSkills; chosen: ChosenAgent } {
-  const { id, listsSkills, calling, offered } = chosen;
+): {
+  skills: OfferedSkills;
+  calling: SkillCalling;
+  chosen: ChosenAgent;
+} {
+  const { id, listsSkills, sign, offered } = chosen;
   const skills = useSkills(listsSkills ? repoId : null, {
     ...start,
     agent: id,
   });
   return {
     skills,
+    calling: { sign, folders: skills.folders },
     chosen: {
       ...chosen,
       pick: (picked) => {
@@ -30,7 +35,7 @@ export function usePromptSkills(
             ? prompt
             : recalled(prompt, {
                 skills: skills.skills,
-                from: calling.sign,
+                from: sign,
                 to,
               });
         if (called !== prompt) {

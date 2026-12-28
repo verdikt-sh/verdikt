@@ -1,4 +1,4 @@
-import type { Repo } from "@repo/sdk";
+import type { FlowDetail, Repo } from "@repo/sdk";
 import { automationRunTitle } from "@repo/sdk/automation-title";
 import { MessageSquare } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useState } from "react";
@@ -43,6 +43,8 @@ type AutomationFormProps = {
   onSave: (fields: AutomationFields, repo: Repo) => void;
   onCancel: () => void;
 };
+
+const NO_STEPS: FlowDetail["steps"] = [];
 
 const NO_PROBLEMS: FormProblems = {
   name: null,
@@ -119,7 +121,7 @@ function NameField({
 }
 
 function InputFields({
-  form: { flow, repo, steps, values, skills, called, keptSecrets, changeValue },
+  form: { flow, repo, read, values, skills, called, keptSecrets, changeValue },
   errors,
   idOf,
 }: {
@@ -131,7 +133,7 @@ function InputFields({
     return (
       <LaunchTextField
         key={flow.id}
-        steps={steps}
+        steps={read?.steps ?? NO_STEPS}
         id={idOf(LAUNCH_TEXT)}
         value={values[LAUNCH_TEXT] ?? ""}
         error={errors.inputs[LAUNCH_TEXT]}
@@ -307,6 +309,7 @@ export function AutomationForm({
           <InputFields form={form} errors={shown} idOf={idOf} />
           <AgentField
             agent={draft.agent}
+            flow={form.read}
             onChange={(agent) => {
               change({ agent });
             }}

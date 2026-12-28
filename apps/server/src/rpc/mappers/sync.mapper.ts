@@ -49,6 +49,7 @@ export function toPullChangesQuery(
     after: input.after,
     limit: input.limit,
     kinds: documentKindsRead(input.kinds),
+    seen: input.seen ?? null,
   });
 }
 
@@ -60,5 +61,6 @@ export function toPulled(pulled: PullChangesResponseDto): Pulled {
     more: pulled.more,
     directory: pulled.directory,
     storage: pulled.storage,
+    history: pulled.history,
   };
 }

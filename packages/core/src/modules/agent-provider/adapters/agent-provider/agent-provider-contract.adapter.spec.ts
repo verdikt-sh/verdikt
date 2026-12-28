@@ -4,14 +4,15 @@ import {
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
+  AGENT_BEFORE_NAMES,
   AGENT_DESCRIPTIONS,
   AGENT_NAMES,
-  TASK_AGENT,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 import {
   bootTaskCreation,
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
+import { modelOwnerOf } from "@repo/sdk/step-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const EVENTS = [
@@ -63,6 +64,15 @@ describe.each(AGENT_NAMES.map((name) => ({ name })))(
       expect(agent.description.icon).toMatch(/^M/u);
     });
 
+    it("knows its own models by how they start, and no other agent claims them", () => {
+      const prefixes = agent.description.modelPrefixes;
+
+      expect(prefixes.length).toBeGreaterThan(0);
+      for (const prefix of prefixes) {
+        expect(modelOwnerOf(prefix, AGENT_DESCRIPTIONS)).toBe(name);
+      }
+    });
+
     it("can be started, as a session or unattended", () => {
       expect(agent.sessions ?? agent.unattended).not.toBeNull();
     });
@@ -109,8 +119,8 @@ describe.each(AGENT_NAMES.map((name) => ({ name })))(
   },
 );
 
-describe("the agent of a task", () => {
-  it("is Claude Code, for the flows already written", () => {
-    expect(TASK_AGENT).toBe("claude");
+describe("the agent of the runs kept before a run named one", () => {
+  it("is Claude Code, the only agent there was", () => {
+    expect(AGENT_BEFORE_NAMES).toBe("claude");
   });
 });

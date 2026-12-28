@@ -1,4 +1,4 @@
-import { isInDatabaseModule, locateInCore } from "./core-source.js";
+import { isInDatabaseModule, locateInCoreOrServer } from "./core-source.js";
 
 const DATABASE_TYPES = new Set([
   "Kysely",
@@ -19,7 +19,7 @@ export const portHidesTheDatabase = {
     schema: [],
   },
   create(context) {
-    const place = locateInCore(context.filename);
+    const place = locateInCoreOrServer(context.filename);
     if (!place?.fileName.endsWith(".port.ts") || isInDatabaseModule(place))
       return {};
     const namespaces = new Set();

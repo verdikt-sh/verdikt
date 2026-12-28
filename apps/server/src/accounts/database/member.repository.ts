@@ -5,13 +5,11 @@ import {
   type AccountsDb,
 } from "~/accounts/database/accounts.tables";
 import { LinkMapper } from "~/accounts/database/link.mapper";
+import type {
+  MemberRename,
+  MemberRepositoryPort,
+} from "~/accounts/database/member.repository.port";
 import type { MemberEntity } from "~/accounts/domain/member/member.entity";
-
-export interface MemberRename {
-  memberId: string;
-  name: string;
-  at: Date;
-}
 
 const MEMBER_COLUMNS = [
   "id",
@@ -23,7 +21,7 @@ const MEMBER_COLUMNS = [
 ] as const;
 
 @Injectable()
-export class MemberRepository {
+export class MemberRepository implements MemberRepositoryPort {
   readonly #mapper = new LinkMapper();
 
   public constructor(@Inject(ACCOUNTS_DB) private readonly db: AccountsDb) {}

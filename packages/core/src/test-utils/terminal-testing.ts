@@ -4,11 +4,13 @@ import {
   type AgentProviderPort,
   AgentProviderService,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { DefaultAgentService } from "@repo/core/modules/agent-provider/services/default-agent/default-agent.service";
 import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import type { ProcessService } from "@repo/core/modules/process/process.service";
 import { FakePtyRuntimeAdapter } from "@repo/core/modules/pty/adapters/pty-runtime/fake-pty-runtime.adapter";
 import { PTY_PROCESS_LINK } from "@repo/core/modules/pty/adapters/pty-runtime/pty-process-link.port";
@@ -68,12 +70,14 @@ export function terminalServiceOf(
     sessions,
     tasks,
     flows,
+    preferences,
     graceMs,
   }: {
     scripts: ScriptService;
     sessions: SessionService;
     tasks: TaskService;
     flows: FlowService;
+    preferences: PreferenceService;
     graceMs: number;
   },
 ): TerminalService {
@@ -86,7 +90,10 @@ export function terminalServiceOf(
       tasks,
       bed.module.get(ShellEnvironmentService),
       flows,
-      new AgentProviderService([CLAUDE]),
+      new AgentProviderService(
+        [CLAUDE],
+        new DefaultAgentService([CLAUDE], preferences),
+      ),
     ),
     sessions,
     flows,

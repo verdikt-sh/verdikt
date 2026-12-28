@@ -1,25 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
+import type {
+  LoadFilters,
+  LoadOfSubjects,
+  LoadFigures,
+  LoadFiguresRepositoryPort,
+} from "~/load/database/load-figures.repository.port";
 import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
-
-export interface LoadFilters {
-  since: Date;
-  memberId: string | null;
-}
-
-export interface LoadOfSubjects extends LoadFilters {
-  names: readonly string[];
-}
-
-export interface LoadFigures {
-  key: string;
-  hours: number;
-  cpuMedian: number;
-  cpuPeak: number;
-  memoryPeak: number;
-  lastHour: Date;
-}
 
 interface FiguresRow {
   key: string;
@@ -49,7 +37,7 @@ const EACH_VERSION = eachOf(sql`load.versions_json`);
 const EACH_COMMIT = eachOf(sql`load.commits_json`);
 
 @Injectable()
-export class LoadFiguresRepository {
+export class LoadFiguresRepository implements LoadFiguresRepositoryPort {
   public constructor(@Inject(LOAD_DB) private readonly db: LoadDb) {}
 
   public async lastHours(): Promise<Map<string, Date>> {

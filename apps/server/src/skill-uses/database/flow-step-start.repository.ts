@@ -1,31 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 
+import type {
+  KeptStepStarts,
+  FlowStepStartRepositoryPort,
+} from "~/skill-uses/database/flow-step-start.repository.port";
 import {
   SKILL_USES_DB,
   type SkillUsesDb,
 } from "~/skill-uses/database/skill-uses.tables";
 
-export interface ReceivedFlowStepStart {
-  id: string;
-  at: Date;
-  flow: string;
-  flowLevel: string;
-  run: string;
-  task: string;
-  step: number;
-  steps: number;
-  repo: string | null;
-}
-
-export interface KeptStepStarts {
-  organizationId: string;
-  memberId: string;
-  starts: readonly ReceivedFlowStepStart[];
-  at: Date;
-}
-
 @Injectable()
-export class FlowStepStartRepository {
+export class FlowStepStartRepository implements FlowStepStartRepositoryPort {
   public constructor(@Inject(SKILL_USES_DB) private readonly db: SkillUsesDb) {}
 
   public async insertMany({

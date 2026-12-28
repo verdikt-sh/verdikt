@@ -1,3 +1,4 @@
+import { FlowModelNote } from "~/components/app-shell/flow-model-note";
 import { ErrorLine } from "~/components/error-line";
 import { RunFrom } from "~/components/run-from";
 import type { PickedVersion } from "~/features/new-task/hooks/use-flow-version";
@@ -27,6 +28,7 @@ export function FlowVersion({
           {versionNameOf(flow)}.
         </p>
       )}
+      <FlowModelNote flow={flow} played={null} className="text-center" />
       {problem !== null && (
         <ErrorLine id="flow-version-problem" text={problem} />
       )}

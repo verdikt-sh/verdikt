@@ -1,22 +1,30 @@
-import type { Agent, AgentCapability, Preferences } from "@repo/sdk";
+import type { Agent, AgentCapability } from "@repo/sdk";
 
 import { capitalized } from "~/lib/capitalized";
 
 export const AGENT_SEARCH_WORDS = "claude code codex grok";
 
-export const TASK_AGENT = "claude";
+export type ChoosingAgent = Pick<Agent, "id" | "ownPreferences">;
 
-export type ChoosingAgent = Pick<Agent, "id" | "startsByDefault">;
-
-export const UNREAD_TASK_AGENT: ChoosingAgent = {
-  id: TASK_AGENT,
-  startsByDefault: true,
+export const UNREAD_AGENT: ChoosingAgent = {
+  id: "claude",
+  ownPreferences: true,
 };
 
 export type AgentNameOf = (id: string) => string;
 
-export function promptAgentOf(agents: readonly string[]): string {
-  return agents.includes(TASK_AGENT) ? TASK_AGENT : (agents[0] ?? TASK_AGENT);
+export function promptAgentOf(
+  agents: readonly string[],
+  byDefault: string,
+): string {
+  return agents.includes(byDefault) ? byDefault : (agents[0] ?? byDefault);
+}
+
+export function playedAgents(
+  named: readonly (string | null)[],
+  byDefault: string,
+): string[] {
+  return [...new Set(named.map((agent) => agent ?? byDefault))];
 }
 
 export function agentIn(
@@ -45,10 +53,4 @@ export function agentShortNameOf(
   id: string,
 ): string {
   return agentIn(agents, id)?.shortLabel ?? capitalized(id);
-}
-
-export function agentsPromptedBy(
-  preferences: Pick<Preferences, "agent"> | undefined,
-): string[] {
-  return [...new Set([TASK_AGENT, preferences?.agent ?? TASK_AGENT])];
 }

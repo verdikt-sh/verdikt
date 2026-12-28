@@ -6,15 +6,16 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
   DocumentContent,
-  DocumentUpload,
   PokeClosure,
   PokeListener,
   PokeWatch,
   PullResult,
-  PullWindow,
+  PullWindowInput,
   PushAnswer,
   PushBatch,
+  SentDocument,
   ServerDocument,
+  DocumentUpload,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerAppTooOldException,
@@ -53,15 +54,15 @@ interface ServerState {
   disconnectsOnRead?: boolean;
   sessionReads?: number;
   push?: (batch: PushBatch) => Promise<PushAnswer>;
-  pull?: (window: PullWindow) => Promise<PullResult>;
+  pull?: (window: PullWindowInput) => Promise<PullResult>;
   watch?: (listener: PokeListener) => Promise<PokeWatch | null>;
-  put?: (upload: DocumentUpload) => Promise<boolean>;
+  put?: (upload: DocumentUpload) => Promise<SentDocument>;
   read?: (id: string) => Promise<DocumentContent | null>;
 }
 
 const warnings: { message: string; fields: unknown }[] = [];
 
-function nothingAfter(window: PullWindow): Promise<PullResult> {
+function nothingAfter(window: PullWindowInput): Promise<PullResult> {
   return Promise.resolve({
     changes: [],
     cursor: window.after,
@@ -69,6 +70,7 @@ function nothingAfter(window: PullWindow): Promise<PullResult> {
     more: false,
     directory: null,
     storage: null,
+    history: null,
   });
 }
 
@@ -81,6 +83,7 @@ const CHANGED: PullResult = {
   more: false,
   directory: null,
   storage: null,
+  history: null,
 };
 
 const MEMBERSHIP = {
@@ -193,8 +196,8 @@ function fakeOf(state: ServerState): FakeSyncSessionService {
   return new FakeSyncSessionService({ ...partsOf(state), scriptFile });
 }
 
-function storedByServer(_upload: DocumentUpload): Promise<boolean> {
-  return Promise.resolve(true);
+function storedByServer(_upload: DocumentUpload): Promise<SentDocument> {
+  return Promise.resolve("stored");
 }
 
 const TASK_ID = "0193f5a0-7c1e-7a00-8000-0000000000d1";
@@ -413,6 +416,7 @@ describe.each([
           more: false,
           directory: null,
           storage: null,
+          history: null,
         },
       });
     },
@@ -428,7 +432,7 @@ describe.each([
   });
 
   it("says detached and pulls nothing when the session is another member's", async () => {
-    const pulled: PullWindow[] = [];
+    const pulled: PullWindowInput[] = [];
     const sync = create({
       ...CONNECTED,
       membership: { ...MEMBERSHIP, memberId: LOCAL.owner },
@@ -450,13 +454,13 @@ describe.each([
       ...CONNECTED,
       put: (upload) => {
         uploads.push(upload);
-        return Promise.resolve(true);
+        return Promise.resolve("stored");
       },
     });
 
     await expect(
       sync.putDocument({ identity: MEMBER, upload: UPLOADED }),
-    ).resolves.toEqual({ ok: true, value: true });
+    ).resolves.toEqual({ ok: true, value: "stored" });
     await expect(
       sync.documents({ identity: MEMBER, taskId: TASK_ID }),
     ).resolves.toEqual({ ok: true, value: [SERVER_DOCUMENT] });
@@ -469,13 +473,16 @@ describe.each([
   it("says when the server refused a content or lost a document", async () => {
     const sync = create({
       ...CONNECTED,
-      put: () => Promise.resolve(false),
+      put: () => Promise.resolve("not-text"),
       read: () => Promise.resolve(null),
     });
 
     await expect(
       sync.putDocument({ identity: MEMBER, upload: UPLOADED }),
-    ).resolves.toEqual({ ok: true, value: false });
+    ).resolves.toEqual({
+      ok: true,
+      value: "not-text",
+    });
     await expect(
       sync.readDocument({ identity: MEMBER, id: SERVER_DOCUMENT.id }),
     ).resolves.toEqual({ ok: true, value: null });
@@ -488,7 +495,7 @@ describe.each([
       membership: { ...MEMBERSHIP, memberId: LOCAL.owner },
       put: (upload) => {
         uploads.push(upload);
-        return Promise.resolve(true);
+        return Promise.resolve("stored");
       },
     });
 

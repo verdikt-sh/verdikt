@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { CommandHandler, type ICommandHandler } from "@nestjs/cqrs";
 import {
   documentContentHash,
@@ -19,7 +19,10 @@ import {
   type UploadDocumentProps,
 } from "~/documents/commands/upload-document/upload-document.command";
 import type { UploadDocumentResponseDto } from "~/documents/commands/upload-document/upload-document.response.dto";
-import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
+import {
+  DOCUMENT_SETTINGS_REPOSITORY,
+  type DocumentSettingsRepositoryPort,
+} from "~/documents/database/document-settings.repository.port";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 import {
   DocumentHashMismatchException,
@@ -39,7 +42,8 @@ export class UploadDocumentCommandHandler implements ICommandHandler<UploadDocum
   public constructor(
     private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
-    private readonly settings: DocumentSettingsRepository,
+    @Inject(DOCUMENT_SETTINGS_REPOSITORY)
+    private readonly settings: DocumentSettingsRepositoryPort,
   ) {}
 
   public async execute({

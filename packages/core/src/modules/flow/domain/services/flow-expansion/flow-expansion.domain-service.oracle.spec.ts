@@ -418,7 +418,6 @@ const service = new FlowExpansionDomainService(
     new StepIdDomainService(),
     variants,
     new FlowJoinDomainService(),
-    agents,
     new SubFlowDomainService(references),
     frozen,
     workflows,

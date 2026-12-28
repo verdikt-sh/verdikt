@@ -8,17 +8,25 @@ import { SettingLine } from "~/features/settings/components/setting-line";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
 import { MESSAGES, messageOf } from "~/lib/messages";
 
+type ShownAgent = LookedUpAgent & { saysSignIn: boolean };
+
 const LIMITS: readonly { capability: AgentCapability; text: string }[] = [
-  { capability: "skills", text: "its skills are not listed" },
-  { capability: "locks-folder", text: "no picked-up tasks" },
-  { capability: "accounts", text: "one account" },
+  { capability: "skills", text: "Its skills are not listed." },
+  {
+    capability: "locks-folder",
+    text: "It cannot open a task you picked up from someone else.",
+  },
+  {
+    capability: "accounts",
+    text: "It uses the one account it is signed in to.",
+  },
 ];
 
 function agentLimitsOf({ capabilities }: Agent): string | null {
   const limits = LIMITS.filter(
     ({ capability }) => !capabilities.includes(capability),
   ).map(({ text }) => text);
-  return limits.length === 0 ? null : `In Verdikt: ${limits.join(", ")}.`;
+  return limits.length === 0 ? null : limits.join(" ");
 }
 
 function Command({ children }: { children: string }) {
@@ -29,12 +37,10 @@ function Command({ children }: { children: string }) {
   );
 }
 
-function FoundDetail(found: LookedUpAgent & { place: string }) {
-  const { data: signIn } = useAgentSignIn(found);
-  const limits = agentLimitsOf(found.agent);
+function SignInDetail({ looked }: { looked: LookedUpAgent }) {
+  const { data: signIn } = useAgentSignIn(looked);
   return (
     <>
-      <Command>{found.place}</Command>
       {signIn?.state === "signed-in" && (
         <span className="block">{MESSAGES["AGENTS.SIGNED_IN"].text}</span>
       )}
@@ -44,12 +50,22 @@ function FoundDetail(found: LookedUpAgent & { place: string }) {
           <code className="font-mono text-command">{signIn.command}</code>
         </span>
       )}
+    </>
+  );
+}
+
+function FoundDetail({ looked, place }: { looked: ShownAgent; place: string }) {
+  const limits = agentLimitsOf(looked.agent);
+  return (
+    <>
+      <Command>{place}</Command>
+      {looked.saysSignIn && <SignInDetail looked={looked} />}
       {limits !== null && <span className="block">{limits}</span>}
     </>
   );
 }
 
-function detailOf(looked: LookedUpAgent): ReactNode {
+function detailOf(looked: ShownAgent): ReactNode {
   const { agent, lookup } = looked;
   switch (lookup.status) {
     case "checking": {
@@ -62,25 +78,19 @@ function detailOf(looked: LookedUpAgent): ReactNode {
       const { path, version } = lookup.installation;
       return (
         <FoundDetail
-          {...looked}
+          looked={looked}
           place={version === null ? path : `${version} · ${path}`}
         />
       );
     }
     case "missing": {
-      return (
-        <>
-          {MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text}
-          <Command>{agent.installCommand}</Command>
-        </>
-      );
+      return MESSAGES["AGENTS.NOT_ON_THIS_DEVICE"].text;
     }
   }
 }
 
-export function AgentLine(looked: LookedUpAgent) {
+export function AgentLine(looked: ShownAgent) {
   const { agent, lookup, checkAgain } = looked;
-  const signIn = useAgentSignIn(looked);
   return (
     <SettingLine
       setting={{
@@ -90,19 +100,11 @@ export function AgentLine(looked: LookedUpAgent) {
       icon={<AgentIcon path={agent.icon} className="size-4" />}
       detail={detailOf(looked)}
     >
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={lookup.status === "checking"}
-        onClick={() => {
-          checkAgain();
-          if (signIn.data !== undefined) {
-            void signIn.refetch();
-          }
-        }}
-      >
-        {MESSAGES["AGENTS.NOT_LOOKED"].action}
-      </Button>
+      {lookup.status === "failed" ? (
+        <Button size="sm" variant="outline" onClick={checkAgain}>
+          {MESSAGES["AGENTS.NOT_LOOKED"].action}
+        </Button>
+      ) : undefined}
     </SettingLine>
   );
 }

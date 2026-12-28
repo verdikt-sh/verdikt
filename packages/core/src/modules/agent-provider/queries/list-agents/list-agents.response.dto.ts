@@ -12,8 +12,9 @@ export interface AgentResponseDto {
   permissionModes: AgentPermissionModeOption[];
   newLineKeys: string | null;
   skillSign: string | null;
-  skillsFolder: string | null;
-  startsByDefault: boolean;
+  fastModeCost: string | null;
+  modelPrefixes: string[];
+  ownPreferences: boolean;
 }
 
 export interface ListAgentsResponseDto {

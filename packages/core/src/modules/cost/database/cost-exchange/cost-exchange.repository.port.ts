@@ -10,6 +10,7 @@ export const COST_EXCHANGE_REPOSITORY = Symbol("COST_EXCHANGE_REPOSITORY");
 
 export interface CostExchangeRepositoryPort extends RepositoryPort<CostExchangeAggregate> {
   open(exchange: CostExchangeAggregate): Promise<void>;
+  openAgain(exchange: CostExchangeAggregate): Promise<void>;
   receive(exchange: CostExchangeAggregate, costs: ReceivedCosts): Promise<void>;
   forgetOthers(exchange: CostExchangeAggregate): Promise<void>;
   sent(costs: SentCosts): Promise<void>;

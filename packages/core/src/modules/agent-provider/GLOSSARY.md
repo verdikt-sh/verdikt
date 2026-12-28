@@ -2,7 +2,7 @@
 
 Capability: hands the rest of Verdikt the coding agents it can run.
 
-Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0326). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.missing()` names the agents of a start that are not installed.
+Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0326). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `DefaultAgentService` answers the **Default agent**, and `AgentProviderService.missing()` names the agents of a start that are not installed.
 
 ## Language
 
@@ -17,6 +17,14 @@ _Avoid_: skill provider, skill registry
 **Agent**:
 A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude`, `codex` or `grok`.
 _Avoid_: vendor, engine, assistant
+
+**Default agent**:
+The agent that plays everything that names none, such as a step of a flow, a merge or an automation: the one chosen on this device when it is installed, or else the first one installed in the order of the catalogue (ADR-0333).
+_Avoid_: task agent, main agent, fallback agent
+
+**Model owner**:
+The agent a model belongs to, told by how the name of the model starts, or none for a name no agent owns (ADR-0333).
+_Avoid_: model vendor, model provider
 
 **Agent provider**:
 What one agent gives the rest of Verdikt: its description, how to find it, and each capability it has.

@@ -22,6 +22,7 @@ interface SettableValues {
   permissionMode: PermissionMode;
   fastMode: boolean;
   agent: string | null;
+  defaultAgent: string | null;
   agentChoices: AgentChoices;
   notifyReplyFinished: boolean;
   notifyNeedsYou: boolean;

@@ -1,6 +1,9 @@
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import type {
   SyncPageUploaded,
+  SyncResendHistory,
+  SyncResendState,
+  SyncSeenEpoch,
   SyncStage,
   SyncUnansweredNumber,
   SyncUploadPhase,
@@ -130,6 +133,9 @@ interface Attachment {
   counted: boolean;
   lastMutationId: number;
   cursor: number;
+  seen: SyncSeenEpoch | null;
+  resend: SyncResendState | null;
+  resends: SyncResendHistory;
   lastSyncedAt: number | null;
   detachedAt: number | null;
   leavingAt: number | null;
@@ -154,6 +160,9 @@ function attachedAt(at: number): Attachment {
     counted: false,
     lastMutationId: 0,
     cursor: 0,
+    seen: null,
+    resend: null,
+    resends: { inARow: 0, startedAt: null, owedAt: null, endedAt: null },
     lastSyncedAt: null,
     detachedAt: null,
     leavingAt: null,
@@ -491,7 +500,11 @@ function attachAs(
         upload: walkFromDates(),
         lastMutationId: 0,
         unanswered: [],
+        provenFrom: null,
         cursor: 0,
+        seen: null,
+        resend: null,
+        resends: { inARow: 0, startedAt: null, owedAt: null, endedAt: null },
         lastSyncedAt: null,
         detachedAt: null,
         leavingAt: null,
@@ -893,7 +906,11 @@ function numberRow(row: NumberHistory["row"]): SyncOrganisationAggregate {
       upload: null,
       lastMutationId: 0,
       unanswered: row === "new" ? [] : null,
+      provenFrom: null,
       cursor: 0,
+      seen: null,
+      resend: null,
+      resends: { inARow: 0, startedAt: null, owedAt: null, endedAt: null },
       lastSyncedAt: null,
       detachedAt: null,
       leavingAt: null,

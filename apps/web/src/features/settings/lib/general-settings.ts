@@ -1,4 +1,5 @@
 import { settingsOf } from "~/features/settings/lib/setting";
+import { AGENT_SEARCH_WORDS } from "~/lib/agents";
 
 export const GENERAL_SETTINGS = settingsOf("general", {
   updates: { title: "Updates", words: "version release notes about" },
@@ -8,7 +9,7 @@ export const GENERAL_SETTINGS = settingsOf("general", {
   },
   "report-writer": {
     title: "Who writes the issue",
-    words: "problem report bug agent",
+    words: `${AGENT_SEARCH_WORDS} problem report bug agent`,
   },
   "report-with-gh": {
     title: "Post with the GitHub CLI",

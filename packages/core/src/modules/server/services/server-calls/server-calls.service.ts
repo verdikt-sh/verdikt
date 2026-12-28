@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import { leftOf } from "@repo/core/libs/async/versioned-stream";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -18,6 +19,7 @@ import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/serv
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { sameIdentity } from "@repo/core/modules/server/domain/server/server.catalog";
 import {
+  ServerCallFailedException,
   ServerSessionEndedException,
   ServerTooOldException,
   ServerUnreachableException,
@@ -93,11 +95,19 @@ export class ServerCallsService {
     orgId,
     send,
     refusals,
+    tellsFailures = false,
+    signal,
   }: OrganisationCall<Value, Refusal>): Promise<Value> {
     const known = await this.registry.get(orgId);
     if (known !== null) {
-      await (known.checkedInThisLaunch ??
-        this.check(orgId).catch(() => undefined));
+      const checked =
+        known.checkedInThisLaunch ?? this.check(orgId).catch(() => undefined);
+      await (signal === undefined
+        ? checked
+        : Promise.race([checked, leftOf(signal)]));
+    }
+    if (signal?.aborted === true) {
+      throw new ServerCallFailedException("The call was stopped", "stopped");
     }
     const state = this.registry.peek(orgId);
     if (state === null) {
@@ -111,6 +121,17 @@ export class ServerCallsService {
     if (!answer.ok && answer.failure === "refused") {
       this.setLink(turn, "reachable");
       return this.answers.answered(answer, refusals);
+    }
+    if (
+      tellsFailures &&
+      !answer.ok &&
+      answer.failure === "unreachable" &&
+      "cause" in answer
+    ) {
+      throw new ServerCallFailedException(
+        "The call to the server failed",
+        answer.cause,
+      );
     }
     const answered = await this.settle(turn, answer);
     if (answered === null) {

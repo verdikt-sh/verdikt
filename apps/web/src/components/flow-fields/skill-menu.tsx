@@ -1,6 +1,6 @@
+import type { ListedSkillLevel } from "@repo/sdk";
 import { Fragment, type RefObject } from "react";
 
-import { useAgent } from "~/api/agent.queries";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import {
   FieldList,
@@ -41,11 +41,11 @@ const INSERT_HINT = (
 
 const SECTIONS: Record<
   MenuSection["of"],
-  { title: string; under: string | null }
+  { title: string; level: ListedSkillLevel | null }
 > = {
-  flow: { title: "Flows", under: null },
-  project: { title: SKILL_LEVEL_TITLES.project, under: "" },
-  personal: { title: SKILL_LEVEL_TITLES.personal, under: "~/" },
+  flow: { title: "Flows", level: null },
+  project: { title: SKILL_LEVEL_TITLES.project, level: "project" },
+  personal: { title: SKILL_LEVEL_TITLES.personal, level: "personal" },
 };
 
 type SkillMenuProps = {
@@ -75,11 +75,12 @@ export function SkillMenu({
   optionProps,
   onClose,
 }: SkillMenuProps) {
-  const agent = useAgent();
-  const { folder } = calling ?? { folder: agent?.skillsFolder ?? null };
   const sourceOf = (of: MenuSection["of"]): string | null => {
-    const { under } = SECTIONS[of];
-    return under === null || folder === null ? null : `${under}${folder}/`;
+    const { level } = SECTIONS[of];
+    const folders = level === null ? [] : (calling?.folders[level] ?? []);
+    return folders.length === 0
+      ? null
+      : folders.map((folder) => `${folder}/`).join(", ");
   };
   const sections = menuSectionsOf(rows);
   return (

@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { WarningDot } from "~/components/ui/warning-dot";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import {
   type MenuOrganisation,
@@ -20,10 +21,12 @@ import { cn } from "~/lib/cn";
 import { formatPercent } from "~/lib/format";
 import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
 import { SYNC_STATUS_LABELS } from "~/lib/sync-status-labels";
+import { formatChangesNotSent, formatNotSent } from "~/lib/unsent-item";
 
 export type SidebarFooterStatus =
   | { state: "uploading"; percent: number }
-  | { state: "syncing" | "synced" | "offline" | "paused" };
+  | { state: "not-sent"; count: number; syncing: boolean }
+  | { state: "syncing" | "synced" | "live-off" | "offline" | "paused" };
 
 type SidebarFooterProps = { onReport: (anchor: DOMRect) => void } & (
   | { mode: "solo"; exporting: boolean }
@@ -167,6 +170,9 @@ function SyncNote({
   status: SidebarFooterStatus;
   server: string;
 }) {
+  if (status.state === "not-sent") {
+    return <NotSentNote {...status} server={server} />;
+  }
   const label = SYNC_STATUS_LABELS[status.state];
   if (status.state === "synced" || status.state === "syncing") {
     return (
@@ -199,6 +205,31 @@ function SyncNote({
             </span>
           </>
         )}
+      </Link>
+    </Button>
+  );
+}
+
+function NotSentNote({
+  count,
+  syncing,
+  server,
+}: {
+  count: number;
+  syncing: boolean;
+  server: string;
+}) {
+  return (
+    <Button asChild variant="ghost-muted" size="note" className="shrink-0">
+      <Link
+        to="/settings/organization/not-sent"
+        data-sync="not-sent"
+        title={`${formatChangesNotSent(count)} · ${server}`}
+      >
+        <span className="flex size-3 items-center justify-center">
+          {syncing ? <UploadingSpinner className="size-3" /> : <WarningDot />}
+        </span>
+        <span className="tabular-nums">{formatNotSent(count)}</span>
       </Link>
     </Button>
   );

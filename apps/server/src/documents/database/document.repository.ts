@@ -1,24 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
 
+import type {
+  MemberInOrganization,
+  VisibleDocument,
+  DocumentRepositoryPort,
+} from "~/documents/database/document.repository.port";
 import {
   DOCUMENTS_DB,
   type DocumentsDb,
   type DocumentsTables,
 } from "~/documents/database/document.tables";
-
-export interface MemberInOrganization {
-  organizationId: string;
-  memberId: string;
-}
-
-export interface VisibleDocument {
-  id: string;
-  path: string;
-  contentHash: string;
-  size: number;
-  updatedAt: Date;
-}
 
 function visibleTo(
   eb: ExpressionBuilder<DocumentsTables, "document">,
@@ -53,7 +45,7 @@ function toVisible(row: {
 }
 
 @Injectable()
-export class DocumentRepository {
+export class DocumentRepository implements DocumentRepositoryPort {
   public constructor(@Inject(DOCUMENTS_DB) private readonly db: DocumentsDb) {}
 
   public async ofTask(

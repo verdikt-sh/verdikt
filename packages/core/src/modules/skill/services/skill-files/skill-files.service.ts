@@ -1,10 +1,10 @@
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AgentProviderService,
   PROJECT_SKILLS_FOLDER,
-  TASK_AGENT,
+  SKILL_FILES_AGENT,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   RepoService,
@@ -46,10 +46,17 @@ export class SkillFilesService {
   }
 
   public async personalFolder(): Promise<string> {
-    const source = this.agents.get(TASK_AGENT).sessions?.skills?.source;
+    const source = this.agents.get(SKILL_FILES_AGENT).sessions?.skills?.source;
     return source?.from === "folders"
       ? source.personal(this.disk.home())
       : join(await this.configFolder(), SKILLS_FOLDER);
+  }
+
+  public personalPlace(folder: string): string {
+    const inHome = relative(this.disk.home(), folder);
+    return inHome.startsWith("..") || isAbsolute(inHome)
+      ? folder
+      : join("~", inHome);
   }
 
   public async personal(): Promise<SkillFile[]> {

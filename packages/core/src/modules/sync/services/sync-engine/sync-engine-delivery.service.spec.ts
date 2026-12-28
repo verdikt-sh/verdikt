@@ -800,8 +800,8 @@ describe("SyncEngineService delivers every write as it last was", () => {
     });
     expect(bed.ownersOnServer("comment")).toEqual({ [COMMENT]: member.owner });
     await expect(
-      bed.core.module.get(SyncOutboxesService).pending(member),
-    ).resolves.toBe(false);
+      bed.core.module.get(SyncOutboxesService).waitingInAll(member),
+    ).resolves.toBe(0);
   });
 
   it("finishes a leave cut short only once the keychain can be read, and keeps the sessions of the other organisations", async () => {
@@ -1035,5 +1035,53 @@ describe("SyncEngineService delivers every write as it last was", () => {
     await bed.settle();
 
     expect(bed.contentHashOnServer("notes.md")).not.toBeNull();
+  });
+
+  describe.each([
+    { backup: "that holds the last write", older: false },
+    { backup: "older than the last writes", older: true },
+  ])("once the server came back from a backup $backup", ({ older }) => {
+    beforeEach(async () => {
+      await connectedWithTwoTasks();
+      const restoreOlder = bed.backUpServer();
+      await bed.rename(1, "Renamed since");
+      bed.tick();
+      await bed.createTask(3, "Created since");
+      bed.tick();
+      await bed.settle();
+      const restoreLast = bed.backUpServer();
+      (older ? restoreOlder : restoreLast)();
+      bed.tick(1000);
+    });
+
+    it("holds again every write of this device", async () => {
+      await bed.restart();
+      await bed.settle();
+
+      expect(bed.onServer()).toEqual(await bed.onDevice());
+    });
+
+    it("takes a comment written since on a task of this device", async () => {
+      await bed.restart();
+      await writeCommentThread(bed.core.commands, {
+        threadId: THREAD,
+        taskId: documentTaskId(3),
+        path: ".verdikt/tasks/created-since/plan.md",
+        commentIds: [COMMENT],
+      });
+      await bed.settle();
+
+      expect(bed.commentsOnServer()).toEqual([COMMENT]);
+    });
+
+    it("gives this device what another one wrote before it was back", async () => {
+      bed.renameOnAnotherDevice(2, "From the other device");
+      await bed.restart();
+      await bed.settle();
+
+      expect((await bed.onDevice()).map(({ text }) => text)).toContain(
+        "From the other device",
+      );
+    });
   });
 });

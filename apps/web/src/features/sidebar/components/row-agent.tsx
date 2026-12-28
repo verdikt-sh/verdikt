@@ -1,15 +1,20 @@
-import { useAgentNames } from "~/api/agent.queries";
+import type { Agent } from "@repo/sdk";
+
+import { useAgentNames, useAgentOf } from "~/api/agent.queries";
+import { AgentMark } from "~/components/agent-mark";
 
 export function RowAgent({ agent }: { agent: string | null }) {
-  return agent === null ? null : <AgentShortName agent={agent} />;
+  const agentOf = useAgentOf();
+  return <RowMark mark={agent === null ? null : (agentOf(agent) ?? null)} />;
 }
 
-function AgentShortName({ agent }: { agent: string }) {
-  const nameOf = useAgentNames();
+export function RowMark({ mark }: { mark: Agent | null }) {
   return (
-    <span className="shrink-0 text-row-muted group-data-dim/row:opacity-65">
-      · {nameOf(agent)}
-    </span>
+    <AgentMark
+      mark={mark}
+      name="hidden"
+      className="ml-auto text-muted-foreground group-data-dim/row:opacity-65"
+    />
   );
 }
 

@@ -6,10 +6,8 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  FlowStepStartRepository,
-  type ReceivedFlowStepStart,
-} from "./flow-step-start.repository";
+import { FlowStepStartRepository } from "./flow-step-start.repository";
+import type { ReceivedFlowStepStart } from "./flow-step-start.repository.port";
 import type { SkillUsesTables } from "./skill-uses.tables";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";

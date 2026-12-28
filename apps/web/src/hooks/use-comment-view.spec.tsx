@@ -5,6 +5,7 @@ import {
   NEW_COMMENT_FIELD,
   useCommentDraft,
   useCommentViewActions,
+  useIsPointedComment,
   useRequestedThread,
   useSelectedThread,
   useSentThread,
@@ -293,10 +294,16 @@ it("leaves another open draft and its text alone when a sent draft is refused", 
 });
 
 it("selects a requested thread once the document shows it, then forgets the request", () => {
-  const request = { taskId: "task", path: "plan.md", threadId: "t1" };
+  const request = {
+    taskId: "task",
+    path: "plan.md",
+    threadId: "t1",
+    commentId: "c4",
+  };
   const { result } = renderHook(() => ({
     requested: useRequestedThread("task", "plan.md"),
     selected: useSelectedThread("doc-1"),
+    pointed: useIsPointedComment("doc-1", "c4"),
     actions: useCommentViewActions(),
   }));
 
@@ -319,10 +326,21 @@ it("selects a requested thread once the document shows it, then forgets the requ
   });
   expect(result.current.selected).toBe("t1");
   expect(result.current.requested).toBeNull();
+  expect(result.current.pointed).toBe(true);
+
+  act(() => {
+    result.current.actions.pointedOut("doc-1");
+  });
+  expect(result.current.pointed).toBe(false);
 });
 
 it("leaves the document unselected when the requested thread was deleted", () => {
-  const request = { taskId: "task", path: "gone.md", threadId: "deleted" };
+  const request = {
+    taskId: "task",
+    path: "gone.md",
+    threadId: "deleted",
+    commentId: null,
+  };
   const { result } = renderHook(() => ({
     selected: useSelectedThread("doc-2"),
     actions: useCommentViewActions(),

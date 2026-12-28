@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { FakeSyncScriptInput } from "@repo/core/modules/sync/services/sync-session/fake-sync-session.service";
 import { bootCommands, type CommandBed } from "@repo/host/test/command-testing";
 
 export const MEMBER_PASSWORD = "correct-horse-battery";
@@ -57,19 +58,28 @@ const OPEN_KEYCHAIN = {
 export interface ConnectedBed {
   readonly bed: CommandBed;
   serve(changes: object): Promise<void>;
+  playSync(script: FakeSyncScriptInput): Promise<void>;
   close(): Promise<void>;
 }
 
-export async function bootBesideAServer(): Promise<ConnectedBed> {
+export async function bootBesideAServer({
+  playsSync = false,
+}: { playsSync?: boolean } = {}): Promise<ConnectedBed> {
   const directory = await mkdtemp(join(tmpdir(), "verdikt-command-server-"));
   const testServerFile = join(directory, "test-server.json");
+  const testSyncFile = join(directory, "test-sync.json");
   const serve = (changes: object): Promise<void> =>
     writeFile(testServerFile, JSON.stringify({ ...TEST_SERVER, ...changes }));
   await serve({});
-  const bed = await bootCommands({ testServerFile, cipher: OPEN_KEYCHAIN });
+  const bed = await bootCommands({
+    testServerFile,
+    testSyncFile: playsSync ? testSyncFile : null,
+    cipher: OPEN_KEYCHAIN,
+  });
   return {
     bed,
     serve,
+    playSync: (script) => writeFile(testSyncFile, JSON.stringify(script)),
     close: async () => {
       await bed.close();
       await rm(directory, { recursive: true, force: true });
@@ -77,8 +87,10 @@ export async function bootBesideAServer(): Promise<ConnectedBed> {
   };
 }
 
-export async function bootConnected(): Promise<ConnectedBed> {
-  const connected = await bootBesideAServer();
+export async function bootConnected(
+  options: { playsSync?: boolean } = {},
+): Promise<ConnectedBed> {
+  const connected = await bootBesideAServer(options);
   await connected.bed.run([...CONNECT], { stdin: MEMBER_PASSWORD });
   return connected;
 }

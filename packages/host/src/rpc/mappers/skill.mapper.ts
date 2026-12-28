@@ -23,5 +23,9 @@ export function toSkillList(list: ListSkillsResponseDto): SkillList {
   return {
     skills: list.skills.map(toSkill),
     outranked: list.outranked.map(toSkill),
+    folders: {
+      project: list.folders.project,
+      personal: list.folders.personal,
+    },
   };
 }

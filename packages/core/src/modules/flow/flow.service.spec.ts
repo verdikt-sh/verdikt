@@ -1518,7 +1518,7 @@ describe("FlowService", () => {
       next: { id: "check", does: "check" },
       failure: null,
       resolve: {
-        agent: null,
+        agent: "claude",
         model: "sonnet",
         effort: "medium",
         always: false,

@@ -9,12 +9,14 @@ import { FindAgentQueryHandler } from "@repo/core/modules/agent-provider/queries
 import { ListAgentModelsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agent-models/list-agent-models.query-handler";
 import { ListAgentsQueryHandler } from "@repo/core/modules/agent-provider/queries/list-agents/list-agents.query-handler";
 import { ReadAgentSignInQueryHandler } from "@repo/core/modules/agent-provider/queries/read-agent-sign-in/read-agent-sign-in.query-handler";
+import { DefaultAgentService } from "@repo/core/modules/agent-provider/services/default-agent/default-agent.service";
 import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
 import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CoreGrokModule } from "@repo/core/modules/grok/grok.module";
 import { GrokService } from "@repo/core/modules/grok/grok.service";
+import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 
 interface AgentModule {
   module: Type;
@@ -28,7 +30,10 @@ const AGENTS: Readonly<Record<ListedAgent, AgentModule>> = {
 };
 
 @Module({
-  imports: Object.values(AGENTS).map(({ module }) => module),
+  imports: [
+    ...Object.values(AGENTS).map(({ module }) => module),
+    CorePreferenceModule,
+  ],
   providers: [
     {
       provide: AGENT_PROVIDERS,
@@ -37,6 +42,7 @@ const AGENTS: Readonly<Record<ListedAgent, AgentModule>> = {
       ): AgentProviderPort[] => services.map((service) => service.agent()),
       inject: Object.values(AGENTS).map(({ service }) => service),
     },
+    DefaultAgentService,
     AgentProviderService,
     ListAgentsQueryHandler,
     FindAgentQueryHandler,

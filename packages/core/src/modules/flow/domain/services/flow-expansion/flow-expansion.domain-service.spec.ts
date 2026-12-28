@@ -134,7 +134,6 @@ const expansion = new FlowExpansionDomainService(
     new StepIdDomainService(),
     new VariantStepDomainService(),
     new FlowJoinDomainService(),
-    new StepAgentDomainService(),
     new SubFlowDomainService(new FlowReferenceDomainService()),
     new FrozenStepDomainService(),
     new WorkflowStepDomainService(
@@ -1196,42 +1195,6 @@ describe("FlowExpansionDomainService", () => {
       ["haiku", "high"],
       ["sonnet", "low"],
     ]);
-  });
-
-  it("gives a Codex step its own model or the agent's default, never the flow's nor the toolbar's, and starts it with Codex", () => {
-    const [first, second] = SHIP.steps;
-    const codex = (step: (typeof SHIP.steps)[number] | undefined) =>
-      step?.kind === "skill" ? { ...step, agent: "codex" as const } : step;
-    const launch = expansion.expanded({
-      prompt: "/ship",
-      flows: [
-        flow("ship", {
-          definition: {
-            ...SHIP,
-            steps: [codex(first), codex(second)].filter(
-              (step) => step !== undefined,
-            ),
-          },
-        }),
-      ],
-      choices: TOOLBAR,
-      scripts: NO_SCRIPTS,
-      subFlows: new Map(),
-      servers: NO_SERVERS,
-      tools: [],
-      skills: ["plan", "implement"],
-      filled: null,
-    });
-
-    expect(
-      launch?.flow.steps.map((step) =>
-        step.kind === "skill" ? [step.agent, step.model, step.effort] : [],
-      ),
-    ).toEqual([
-      ["codex", "haiku", "high"],
-      ["codex", "default", "medium"],
-    ]);
-    expect(startOf(launch)).toMatchObject({ agent: "codex", model: "haiku" });
   });
 
   it("gives no instruction to a step that waits for you", () => {

@@ -17,11 +17,12 @@ const NOTHING_SUGGESTED = {
 const NO_SKILLS = {
   skills: [],
   outranked: [],
+  folders: { project: [], personal: [] },
   loading: false,
   failed: false,
   reread: () => {},
 };
-const SLASH = { sign: "/", folder: null };
+const SLASH = { sign: "/", folders: { project: [], personal: [] } };
 const NO_CALLS = { skills: [], reread: () => {}, calling: SLASH };
 
 function listInput(
@@ -324,7 +325,7 @@ it("lists the skills under a / in a prompt input", () => {
 it("offers the skills with the sign of the agent the field is given to", () => {
   typeSlashIn(
     { ...TYPED, types: ["prompt"] },
-    { sign: "$", folder: ".agents/skills" },
+    { sign: "$", folders: { project: [".agents/skills"], personal: [] } },
   );
 
   expect(screen.getByRole("listbox", { name: "Skills" })).toHaveTextContent(

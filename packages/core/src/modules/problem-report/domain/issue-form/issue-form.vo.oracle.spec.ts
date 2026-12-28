@@ -120,7 +120,7 @@ function reportOf({
         : []),
       { kind: "diagnostics", text: diagnostics },
     ];
-    return { title: TITLE, type, sections };
+    return { title: TITLE, type, writer: null, sections };
   };
   if (filled === null) return withTexts("It broke. Twice", "Versions");
   const isWords = filled === "words";

@@ -33,11 +33,12 @@ const SECTION_FORMS: Readonly<Record<ReportSectionKind, SectionForm>> = {
   diagnostics: { author: "verdikt", headings: always("Diagnostics") },
 };
 
-const AUTHOR_NOTES: Readonly<Record<ReportAuthor, string | null>> = {
+const NAMES: Readonly<Record<Exclude<ReportAuthor, "agent">, string | null>> = {
   user: null,
-  agent: "_Added by an agent._",
-  verdikt: "_Added by Verdikt._",
+  verdikt: "Verdikt",
 };
+
+const UNNAMED_WRITER = "an agent";
 
 export const WORDS_HEADINGS = SECTION_FORMS.words.headings;
 
@@ -51,6 +52,7 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
     return new ProblemReportVO({
       title: titleOf(words),
       type: "Bug",
+      writer: null,
       sections: [
         { kind: "words", text: words.trim() },
         ...(diagnostics === null
@@ -74,7 +76,7 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
 
   public get body(): string {
     const texts = this.sections.map((section) =>
-      sectionText(section, this.type),
+      sectionText(section, this.props),
     );
     return `${[...texts, FROM_APP_MARKER].join("\n\n")}\n`;
   }
@@ -83,7 +85,10 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
     return {
       title: this.title,
       type: this.type,
-      sections: this.sections.map(renderedSection),
+      writer: this.props.writer,
+      sections: this.sections.map((section) =>
+        renderedSection(section, this.props.writer),
+      ),
       marker: FROM_APP_MARKER,
     };
   }
@@ -105,6 +110,7 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
     steps,
     expected,
     lead,
+    writer,
   }: WrittenFields): ProblemReportVO {
     const text = [
       steps.trim(),
@@ -117,6 +123,7 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
       ...this.props,
       title: title.trim(),
       type,
+      writer,
     }).with({ kind: "writing", text });
   }
 
@@ -141,8 +148,11 @@ export class ProblemReportVO extends ValueObject<ProblemReportFields> {
   }
 }
 
-export function sectionText(section: ReportSection, type: ReportType): string {
-  const { headings, note, text } = renderedSection(section);
+export function sectionText(
+  section: ReportSection,
+  { type, writer }: Pick<ProblemReportFields, "type" | "writer">,
+): string {
+  const { headings, note, text } = renderedSection(section, writer);
   return [`### ${headings[type]}`, ...(note === null ? [] : [note]), text].join(
     "\n\n",
   );
@@ -152,9 +162,19 @@ export function authorOf({ kind }: ReportSection): ReportAuthor {
   return SECTION_FORMS[kind].author;
 }
 
-function renderedSection({ kind, text }: ReportSection): RenderedSection {
+function renderedSection(
+  { kind, text }: ReportSection,
+  writer: string | null,
+): RenderedSection {
   const { author, headings } = SECTION_FORMS[kind];
-  return { kind, author, headings, note: AUTHOR_NOTES[author], text };
+  const by = author === "agent" ? (writer ?? UNNAMED_WRITER) : NAMES[author];
+  return {
+    kind,
+    author,
+    headings,
+    note: by === null ? null : `_Added by ${by}._`,
+    text,
+  };
 }
 
 function always(heading: string): ReportHeadings {

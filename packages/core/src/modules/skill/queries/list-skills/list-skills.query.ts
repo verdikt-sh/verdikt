@@ -4,7 +4,7 @@ import type { ListSkillsResponseDto } from "@repo/core/modules/skill/queries/lis
 
 export interface ListSkillsProps extends StartRefAsk {
   repoId: string;
-  agent: string;
+  agent: string | null;
 }
 
 export class ListSkillsQuery extends Query<ListSkillsResponseDto> {

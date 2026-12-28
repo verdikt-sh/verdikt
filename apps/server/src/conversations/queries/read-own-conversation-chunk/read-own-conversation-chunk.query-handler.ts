@@ -1,9 +1,12 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
+import {
+  CONVERSATION_COPY_REPOSITORY,
+  type ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 import { chunkKeyOf } from "~/conversations/domain/conversation-copy/chunk-key";
 import {
   ConversationChunkGoneException,
@@ -16,7 +19,8 @@ import type { ReadOwnConversationChunkResponseDto } from "~/conversations/querie
 @Injectable()
 export class ReadOwnConversationChunkQueryHandler implements IQueryHandler<ReadOwnConversationChunkQuery> {
   public constructor(
-    private readonly copies: ConversationCopyRepository,
+    @Inject(CONVERSATION_COPY_REPOSITORY)
+    private readonly copies: ConversationCopyRepositoryPort,
     private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
   ) {}

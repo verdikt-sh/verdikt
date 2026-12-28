@@ -34,8 +34,10 @@ export const CLAUDE_AGENT = {
   newLineKeys: "\u001B\r",
   accounts: true,
   environmentPrefix: "CLAUDE",
+  fastModeCost: "billed in usage credits",
   skillsFolder: ".claude/skills",
   projectSettings: [".claude/settings.json", ".claude/settings.local.json"],
+  modelPrefixes: ["claude-", "fable", "haiku", "mythos", "opus", "sonnet"],
   modelNameOf: claudeModelNameOf,
   step: {
     runs: "session",

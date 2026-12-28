@@ -55,6 +55,7 @@ vi.mock("~/lib/host", async () => {
         Promise.resolve({
           title: words,
           type: "Bug",
+          writer: null,
           sections: [],
           marker: "<!-- verdikt:from-app -->",
           writingHeadings: { Bug: "Steps", Feature: "Proposal" },

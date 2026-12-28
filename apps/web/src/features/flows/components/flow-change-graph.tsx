@@ -1,6 +1,7 @@
 import type { ChangedStep, FlowComparison, ProblemPlace } from "@repo/sdk";
 import { type ReactNode, useState } from "react";
 
+import { StepAgent } from "~/components/app-shell/step-agent";
 import {
   FlowGraphFrame,
   type FlowGraphLayout,
@@ -191,6 +192,7 @@ function ChangeNode({
         <span className="min-w-0 truncate font-mono text-item group-data-[change=removed]/button:line-through">
           {stepNameOf(step)}
         </span>
+        <StepAgent step={step} className="text-muted-foreground last:ml-auto" />
         {step.change !== "same" && (
           <ChangeBadge change={step.change} className="ml-auto">
             {STEP_CHANGE_LABELS[step.change].toLowerCase()}

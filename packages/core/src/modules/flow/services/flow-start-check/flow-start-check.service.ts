@@ -45,10 +45,7 @@ import {
   McpServerService,
   type McpSignInStart,
 } from "@repo/core/modules/mcp-server/mcp-server.service";
-import {
-  type SessionPermissionMode,
-  TASK_AGENT,
-} from "@repo/core/modules/session/session.service";
+import type { SessionPermissionMode } from "@repo/core/modules/session/session.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 import type { ShownTool } from "@repo/core/modules/tool/tool.service";
 import {
@@ -161,7 +158,9 @@ export class FlowStartCheckService {
       permissionMode: null,
       refused: null,
       missing: [],
-      missingAgents: await this.providers.missing([agent ?? TASK_AGENT]),
+      missingAgents: await this.providers.missing([
+        agent ?? (await this.providers.defaultAgent()),
+      ]),
       questions: this.withRoles(
         await this.questionsOf(
           this.asked.unique(

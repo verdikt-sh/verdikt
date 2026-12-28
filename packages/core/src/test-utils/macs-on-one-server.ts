@@ -131,6 +131,10 @@ export class MacsOnOneServer {
     );
   }
 
+  public loseCosts(): void {
+    this.#api.costs.loseAll();
+  }
+
   public holdsNextAppend(until: Promise<void>): Promise<void> {
     const { costs } = this.#api;
     const append = costs.append.bind(costs);

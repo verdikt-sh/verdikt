@@ -1,4 +1,11 @@
-export type AgentEffort = "low" | "medium" | "high" | "xhigh" | "max";
+export type AgentEffort =
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max"
+  | "ultra"
+  | "persistent";
 
 export type AgentPermissionMode =
   | "own"
@@ -34,8 +41,10 @@ export interface AgentDescription {
   newLineKeys: string | null;
   accounts: boolean;
   environmentPrefix: string;
+  fastModeCost: string | null;
   skillsFolder: string | null;
   projectSettings: readonly string[];
+  modelPrefixes: readonly string[];
   modelNameOf: (model: string) => string | null;
   step: AgentStepTraits;
 }

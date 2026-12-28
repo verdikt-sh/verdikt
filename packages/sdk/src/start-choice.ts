@@ -12,6 +12,8 @@ export const EFFORTS: readonly Effort[] = [
   "high",
   "xhigh",
   "max",
+  "ultra",
+  "persistent",
 ];
 
 const ONE_MILLION_CONTEXT = "[1m]";
@@ -67,11 +69,13 @@ export function isModelOffered(model: string, list: StartModels): boolean {
   return row !== null && !row.disabled;
 }
 
-export function effortAmong(
+export function effortAmong<Level extends Effort>(
   wanted: Effort,
-  levels: readonly Effort[],
-): Effort | null {
-  const ordered = EFFORTS.filter((level) => levels.includes(level));
+  levels: readonly Level[],
+): Level | null {
+  const ordered = levels.toSorted(
+    (one, other) => EFFORTS.indexOf(one) - EFFORTS.indexOf(other),
+  );
   const rank = EFFORTS.indexOf(wanted);
   return (
     ordered.findLast((level) => EFFORTS.indexOf(level) <= rank) ??
@@ -98,7 +102,7 @@ export function startChoiceFrom(
   };
 }
 
-export type StartingAgent = Pick<Agent, "id" | "startsByDefault">;
+export type StartingAgent = Pick<Agent, "id" | "ownPreferences">;
 
 type OneOf<Values> = {
   [Name in keyof Values]: { name: Name; value: Values[Name] };
@@ -122,7 +126,7 @@ export function keptChoiceOf(
   preferences: KeptPreferences,
   agent: StartingAgent,
 ): StartPreferences {
-  if (agent.startsByDefault) {
+  if (agent.ownPreferences) {
     return preferences;
   }
   const kept = preferences.agentChoices[agent.id] ?? FIRST_CHOICE;
@@ -133,7 +137,7 @@ export function choiceSettingOf(
   preferences: KeptPreferences,
   { agent, change }: { agent: StartingAgent; change: ChoiceChange },
 ): SetPreferenceInput {
-  if (agent.startsByDefault) {
+  if (agent.ownPreferences) {
     return change;
   }
   return {

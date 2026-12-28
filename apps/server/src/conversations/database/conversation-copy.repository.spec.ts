@@ -6,11 +6,8 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  ConversationCopyRepository,
-  type NewChunk,
-  type NewCopy,
-} from "./conversation-copy.repository";
+import { ConversationCopyRepository } from "./conversation-copy.repository";
+import type { NewChunk, NewCopy } from "./conversation-copy.repository.port";
 import type { ConversationsTables } from "./conversations.tables";
 
 const ORGANIZATION = "0195f0c4-5b7a-7000-8000-000000000001";

@@ -8,7 +8,6 @@ import {
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, bearer } from "better-auth/plugins";
-import type { Kysely } from "kysely";
 import { z } from "zod";
 
 import {
@@ -17,12 +16,13 @@ import {
   SESSION_LIFETIME_SECONDS,
 } from "~/auth/auth.constants";
 import { accessControl, authRoles } from "~/auth/auth.roles";
+import type { AuthDatabaseOptions } from "~/auth/database/auth-database.port";
 import { SessionStamp } from "~/auth/session-stamp";
 
 export type AuthLogLevel = "debug" | "info" | "warn" | "error";
 
 export interface AuthSettings {
-  db: Kysely<unknown>;
+  database: AuthDatabaseOptions;
   secret: string;
   publicUrl: string;
   log: (level: AuthLogLevel, message: string) => void;
@@ -45,7 +45,7 @@ export class AuthOptions {
   public constructor(private readonly settings: AuthSettings) {}
 
   public build(): BetterAuthOptions {
-    const { db, secret, publicUrl, log } = this.settings;
+    const { database, secret, publicUrl, log } = this.settings;
     const stamp = new SessionStamp();
     return {
       appName: "Verdikt",
@@ -53,7 +53,7 @@ export class AuthOptions {
       basePath: AUTH_BASE_PATH,
       trustedOrigins: [publicUrl],
       secret,
-      database: { db, type: "postgres" },
+      ...database,
       telemetry: { enabled: false },
       rateLimit: { enabled: true },
       logger: { level: "warn", log },

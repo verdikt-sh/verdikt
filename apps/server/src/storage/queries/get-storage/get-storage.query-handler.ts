@@ -1,12 +1,18 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { DAYS_IN_PERIOD } from "@repo/server-contract/insights.contract";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { StoragePolicyRepository } from "~/storage/database/storage-policy.repository";
-import { StorageSnapshotRepository } from "~/storage/database/storage-snapshot.repository";
+import {
+  STORAGE_POLICY_REPOSITORY,
+  type StoragePolicyRepositoryPort,
+} from "~/storage/database/storage-policy.repository.port";
+import {
+  STORAGE_SNAPSHOT_REPOSITORY,
+  type StorageSnapshotRepositoryPort,
+} from "~/storage/database/storage-snapshot.repository.port";
 import {
   isLimited,
   limitOf,
@@ -28,8 +34,10 @@ export class GetStorageQueryHandler implements IQueryHandler<GetStorageQuery> {
   public constructor(
     private readonly clock: ClockService,
     private readonly accounts: AccountsService,
-    private readonly policies: StoragePolicyRepository,
-    private readonly snapshots: StorageSnapshotRepository,
+    @Inject(STORAGE_POLICY_REPOSITORY)
+    private readonly policies: StoragePolicyRepositoryPort,
+    @Inject(STORAGE_SNAPSHOT_REPOSITORY)
+    private readonly snapshots: StorageSnapshotRepositoryPort,
     private readonly blobs: BlobStoreService,
   ) {}
 

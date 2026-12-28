@@ -26,6 +26,8 @@ const AGO = new Intl.RelativeTimeFormat("en", {
   numeric: "auto",
 });
 
+const AHEAD = new Intl.RelativeTimeFormat("en", { style: "short" });
+
 export function formatDay(time: number): string {
   return DAY.format(time);
 }
@@ -52,4 +54,11 @@ export function formatAgo(elapsedMs: number): string {
     return AGO.format(-Math.floor(elapsedMs / DAY_MS), "day");
   }
   return AGO.format(-Math.floor(elapsedMs / MONTH_MS), "month");
+}
+
+export function formatMinutesAhead(aheadMs: number): string {
+  return AHEAD.format(Math.ceil(aheadMs / MINUTE_MS), "minute").replace(
+    /\.$/u,
+    "",
+  );
 }

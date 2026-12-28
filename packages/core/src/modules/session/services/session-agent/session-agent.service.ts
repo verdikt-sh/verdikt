@@ -120,6 +120,10 @@ export class SessionAgentService {
     }
   }
 
+  public defaultAgent(): Promise<string> {
+    return this.agents.defaultAgent();
+  }
+
   public requireSessionsOf(agent: string): void {
     this.agents.requireSessions(agent);
   }

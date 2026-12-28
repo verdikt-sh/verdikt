@@ -1,46 +1,23 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import type { loadMachineSchema } from "@repo/server-contract/load.contract";
 import { sql } from "kysely";
 import { z } from "zod";
 
-import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
 import {
   deleteLeavingRows,
-  type RowPrune,
   sizeOfLeavingRows,
-  type StoredSize,
-} from "~/storage/storage.service";
-
-type LoadMachine = z.infer<typeof loadMachineSchema>;
+} from "~/libs/postgres/leaving-rows";
+import { LOAD_DB, type LoadDb } from "~/load/database/load.tables";
+import type {
+  MemberLoadHour,
+  MemberLoadHourRepositoryPort,
+} from "~/load/database/member-load-hour.repository.port";
+import type { RowPrune, StoredSize } from "~/storage/storage.service";
 
 const NAMES = versionedJson(z.array(z.string()));
 
-export interface MemberLoadHour {
-  memberId: string;
-  deviceId: string;
-  hour: Date;
-  subject: string;
-  subjectKey: string;
-  part: string;
-  repoName: string | null;
-  repoRemote: string | null;
-  taskId: string | null;
-  cpuMedian: number;
-  cpuPeak: number;
-  memoryMedian: number;
-  memoryPeak: number;
-  minutes: number;
-  versions: string[];
-  commits: string[];
-  skills: string[];
-  flows: string[];
-  machine: LoadMachine;
-  createdAt: Date;
-}
-
 @Injectable()
-export class MemberLoadHourRepository {
+export class MemberLoadHourRepository implements MemberLoadHourRepositoryPort {
   public constructor(@Inject(LOAD_DB) private readonly db: LoadDb) {}
 
   public async insertMany(hours: readonly MemberLoadHour[]): Promise<number> {

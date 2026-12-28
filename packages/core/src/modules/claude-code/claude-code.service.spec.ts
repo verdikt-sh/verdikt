@@ -222,6 +222,20 @@ describe("ClaudeCodeService", () => {
     await expect(found).resolves.toBeNull();
   });
 
+  it("is not taken for missing as an agent while the shell is still read", async () => {
+    const found = service(new FakeClaudeCodeAdapter([IN_SHELL_PATH]))
+      .agent()
+      .find();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    shellRead.resolve(SHELL_READ);
+
+    await expect(found).resolves.toEqual({
+      path: "/shell/bin/claude",
+      version: "2.4.1",
+    });
+  });
+
   it("answers the installation without a version at 2 s when claude --version never answers", async () => {
     const found = service(
       new CountingClaudeCode(

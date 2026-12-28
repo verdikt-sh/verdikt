@@ -269,6 +269,22 @@ export const SYNCED_TABLE_NAMES = [
 
 export type SyncedTableName = (typeof SYNCED_TABLE_NAMES)[number];
 
+export const syncEpochSchema = z.object({
+  id: z.uuid(),
+  seq: z.number().int().min(0),
+});
+
+export const syncSeenSchema = z.object({
+  clientId: z.uuid(),
+  epoch: syncEpochSchema.nullable(),
+});
+
+export const syncHistorySchema = z.object({
+  epoch: syncEpochSchema,
+  follows: z.boolean(),
+  lastMutationId: z.number().int().min(0),
+});
+
 export const pullInputSchema = z.object({
   after: z.number().int().min(0),
   limit: z
@@ -278,6 +294,7 @@ export const pullInputSchema = z.object({
     .max(SYNC_PULL_MAX_CHANGES)
     .default(SYNC_PULL_DEFAULT_CHANGES),
   kinds: documentKindNamesSchema.optional(),
+  seen: syncSeenSchema.optional(),
 });
 
 export const syncedChangeSchema = z.object({
@@ -293,6 +310,7 @@ export const pullOutputSchema = z.object({
   more: z.boolean(),
   directory: z.number().int().min(0).nullable().default(null),
   storage: z.number().int().min(0).nullable().default(null),
+  history: syncHistorySchema.nullable().default(null),
 });
 
 export const syncContract = {
@@ -338,6 +356,12 @@ export type PushInput = z.infer<typeof pushInputSchema>;
 export type PushResult = z.infer<typeof pushResultSchema>;
 
 export type Pushed = z.infer<typeof pushOutputSchema>;
+
+export type SyncEpoch = z.infer<typeof syncEpochSchema>;
+
+export type SyncSeen = z.infer<typeof syncSeenSchema>;
+
+export type SyncHistory = z.infer<typeof syncHistorySchema>;
 
 export type PullInput = z.infer<typeof pullInputSchema>;
 

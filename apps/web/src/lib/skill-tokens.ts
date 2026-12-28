@@ -3,6 +3,7 @@ import type {
   ListedSkillLevel,
   LocalCopy,
   Skill,
+  SkillFolders,
 } from "@repo/sdk";
 
 import { isLocalDraft } from "~/lib/flow-launch-from";
@@ -17,7 +18,7 @@ export type SkillToken = {
   typed: string;
 };
 
-export type SkillCalling = { sign: string; folder: string | null };
+export type SkillCalling = { sign: string; folders: SkillFolders };
 
 export type PromptEdit = { text: string; caret: number };
 

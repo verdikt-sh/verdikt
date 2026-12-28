@@ -12,8 +12,12 @@ import { useEffect, useEffectEvent } from "react";
 
 import { useAgentCan, useInstalledAgents } from "~/api/agent.queries";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
+import { useWindowFocus } from "~/hooks/use-window-focus";
 import { accountsOfAgent, hasSeveralAccounts } from "~/lib/agent-accounts";
-import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import {
+  accountSignInsReadQuery,
+  agentAccountsQuery,
+} from "~/lib/agent-accounts-query";
 import { agentCan } from "~/lib/agents";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -88,6 +92,34 @@ export function useAccountsOfAgent(): (
     overview === null || !agentHas(agent, "accounts")
       ? null
       : accountsOfAgent(overview, agent);
+}
+
+export function useAccountsSaySignIn(): (agent: Agent) => boolean {
+  const { overview, failed } = useAgentAccounts();
+  return (agent) => {
+    if (failed || !agentCan(agent, "accounts")) {
+      return false;
+    }
+    return (
+      overview === null ||
+      overview.accounts.some(
+        ({ provider, own, state }) =>
+          provider === agent.id && own && state !== "unknown",
+      )
+    );
+  };
+}
+
+export function useSignedOutAccountsReadAgain(): void {
+  const queryClient = useQueryClient();
+  const { overview } = useAgentAccounts();
+  useWindowFocus(() => {
+    if (overview?.accounts.some(({ state }) => state === "signed-out")) {
+      void queryClient
+        .query({ ...accountSignInsReadQuery(), staleTime: 0 })
+        .catch(() => null);
+    }
+  });
 }
 
 export function useAgentsWithAccounts(): readonly Agent[] {

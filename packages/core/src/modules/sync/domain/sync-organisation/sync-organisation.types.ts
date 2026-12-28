@@ -37,6 +37,12 @@ export function nextUploadPhase(
   return SYNC_UPLOAD_PHASES[SYNC_UPLOAD_PHASES.indexOf(phase) + 1] ?? null;
 }
 
+export function receivesIn(phase: SyncUploadPhase): boolean {
+  return (
+    SYNC_UPLOAD_PHASES.indexOf(phase) >= SYNC_UPLOAD_PHASES.indexOf("displayed")
+  );
+}
+
 export function sentIn(
   phase: SyncUploadPhase,
   counted: number,
@@ -65,6 +71,34 @@ export interface SyncCount {
 export interface SyncUploadTotals {
   tasks: number;
   documents: number;
+}
+
+export interface SyncSeenEpoch {
+  id: string;
+  seq: number;
+}
+
+export const SYNC_RESEND_PHASES = ["queueing", "reading", "sending"] as const;
+
+export type SyncResendPhase = (typeof SYNC_RESEND_PHASES)[number];
+
+export interface SyncResendState {
+  phase: SyncResendPhase;
+  total: SyncUploadTotals;
+}
+
+export interface SyncResendHistory {
+  inARow: number;
+  startedAt: Date | null;
+  owedAt: Date | null;
+  endedAt: Date | null;
+}
+
+export interface SyncRollback {
+  epoch: SyncSeenEpoch | null;
+  lastMutationId: number | null;
+  reached: number | null;
+  at: Date;
 }
 
 export interface SyncUploadState extends SyncUploadPosition {

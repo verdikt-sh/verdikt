@@ -43,8 +43,7 @@ export class DocumentSyncOutboxesService {
       open: (orgId) => outbox.open(orgId),
       close: (orgId) => outbox.close(orgId),
       waiting: (writer) => outbox.waiting(writer),
-      outboxPage: (writer, limit) =>
-        outbox.outboxPage(writer, Math.min(limit, DOCUMENT_PAGE_SIZE)),
+      outboxPage: (input, limit) => outbox.outboxPage(input, limit),
     };
     this.#outboxes = [
       this.of("displayed", queue),
@@ -67,22 +66,16 @@ export class DocumentSyncOutboxesService {
     return this.outbox.ofTasks(writer, taskIds);
   }
 
-  public async refused(
-    writer: SyncWriter,
-    sent: readonly SyncSent[],
-  ): Promise<void> {
-    await this.outbox.acknowledge(writer, sent);
-    await this.scans.forget(sent.map(({ id }) => id));
-  }
-
   private of(kind: DocumentUploadKind, queue: Queue): DocumentSyncOutbox {
     return {
       name: "document.save",
+      pageMax: DOCUMENT_PAGE_SIZE,
       ...queue,
       uploadPage: (input) => this.uploadPage(kind, input),
       uploadCount: (scope) => this.uploadCount(kind, scope),
       acknowledge: (writer, sent) => this.acknowledge(writer, sent),
       drop: (writer, ids) => this.drop(writer, ids),
+      requeue: (writer, ids) => this.outbox.requeue(writer, ids),
     };
   }
 

@@ -94,9 +94,9 @@ describe("startChoiceFrom", () => {
   });
 });
 
-const CLAUDE = { id: "claude", startsByDefault: true };
+const CLAUDE = { id: "claude", ownPreferences: true };
 
-const OTHER = { id: "codex", startsByDefault: false };
+const OTHER = { id: "codex", ownPreferences: false };
 
 const PREFERENCES = {
   model: "sonnet",

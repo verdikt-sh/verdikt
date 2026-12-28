@@ -76,6 +76,8 @@ const buttonVariants = cva(
         keys: "text-foreground after:absolute after:-inset-x-2 after:inset-y-0 after:rounded-md hover:after:bg-foreground/5 focus-visible:border-transparent focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/60 active:not-aria-[haspopup]:translate-none data-[recording=true]:after:bg-foreground/5 data-[recording=true]:after:ring-1 data-[recording=true]:after:ring-foreground",
         "picture-tile":
           "text-left font-normal text-muted-foreground focus-visible:border-transparent focus-visible:ring-0 active:not-aria-[haspopup]:translate-y-0 aria-pressed:font-medium aria-pressed:text-foreground",
+        caution:
+          "border-warning/25 bg-warning/8 text-warning hover:border-warning/60 aria-expanded:border-warning/60",
         "table-row":
           "border-0 text-foreground after:absolute after:inset-0 focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none!",
         "chart-bar":

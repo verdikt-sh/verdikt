@@ -332,6 +332,14 @@ export class TeamService {
     return (await this.memberTasks.getById(taskId))?.title ?? null;
   }
 
+  public async titlesOf(
+    orgId: string,
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const tasks = await this.memberTasks.findByIds(orgId, taskIds);
+    return new Map(tasks.map(({ id, title }) => [id, title]));
+  }
+
   public async passed(orgId: string): Promise<ReadonlySet<string>> {
     try {
       this.board.pulse();

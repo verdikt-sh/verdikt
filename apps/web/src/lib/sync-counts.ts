@@ -1,3 +1,5 @@
+import type { SyncStatus } from "@repo/sdk";
+
 import { formatCounted, type Noun } from "~/lib/format";
 
 const TASK: Noun = { one: "task", other: "tasks" };
@@ -10,6 +12,12 @@ const CHANGE_WAITS: Noun = {
   one: "change waits on this device and goes up",
   other: "changes wait on this device and go up",
 };
+
+export function waitingHere(status: SyncStatus): number {
+  return status.state === "offline" || status.state === "paused"
+    ? status.waiting
+    : 0;
+}
 
 export function formatTasks(count: number): string {
   return formatCounted(count, TASK);

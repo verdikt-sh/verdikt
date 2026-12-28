@@ -9,6 +9,7 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { useAgentsNamed, useDefaultAgent } from "~/api/agent.queries";
 import { useFlows } from "~/api/flow.queries";
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -86,7 +87,7 @@ export function SessionComposer({
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
   const tooLong = isTooLong(prompt);
   const [effort, setEffort] = useState<Effort | null>(null);
-  const { skills, chosen } = usePromptSkills(
+  const { skills, calling, chosen } = usePromptSkills(
     useAgentChoice(
       { effort, onEffort: setEffort },
       { needs, flowStart: repo === null ? "none" : flowStartOf(prompt, flows) },
@@ -100,11 +101,13 @@ export function SessionComposer({
       },
     },
   );
+  const agentsNamed = useAgentsNamed();
+  const byDefault = useDefaultAgent();
   const { choice, problem, flowNote } = chosen;
-  const agents = version.flow?.agents ?? [chosen.id];
+  const agents = agentsNamed(version.flow?.agents ?? [chosen.id]);
   const called = useCalledSkills(repo?.id ?? null, {
     start,
-    agent: promptAgentOf(agents),
+    agent: promptAgentOf(agents, byDefault),
   });
   const canCreate =
     prompt.trim() !== "" &&
@@ -287,7 +290,7 @@ export function SessionComposer({
           placeholder={PROMPT_PLACEHOLDER}
           skills={skills.skills}
           flows={flows.flows}
-          calling={chosen.calling}
+          calling={calling}
           onSkillListOpen={() => {
             skills.reread();
             flows.reread();

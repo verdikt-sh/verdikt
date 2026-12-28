@@ -31,12 +31,14 @@ function renderLine({
   retrying = false,
   paused = false,
   sync = SYNCED,
+  live = true,
   onRetry = vi.fn(),
 }: {
   unreachable?: boolean;
   retrying?: boolean;
   paused?: boolean;
   sync?: OrganizationSync;
+  live?: boolean;
   onRetry?: () => void;
 } = {}) {
   render(
@@ -46,11 +48,27 @@ function renderLine({
       retrying={retrying}
       paused={paused}
       sync={sync}
+      live={live}
       onRetry={onRetry}
     />,
   );
   return { onRetry };
 }
+
+it("says the live updates are off, and that changes still arrive", () => {
+  renderLine({ live: false });
+
+  expect(screen.getByText("Live updates off")).toBeInTheDocument();
+  expect(
+    screen.getByText(/changes still arrive, about every two minutes/u),
+  ).toBeInTheDocument();
+});
+
+it("says the server is unreachable rather than its live updates off", () => {
+  renderLine({ live: false, unreachable: true });
+
+  expect(screen.queryByText("Live updates off")).not.toBeInTheDocument();
+});
 
 it("shows the address of the server", () => {
   renderLine();

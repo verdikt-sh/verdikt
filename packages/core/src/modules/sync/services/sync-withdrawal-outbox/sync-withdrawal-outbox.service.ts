@@ -1,12 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import type {
-  SyncOutbox,
-  SyncOutboxEntry,
-  SyncRow,
-  SyncSent,
-  SyncWriter,
+import {
+  type SyncOutbox,
+  type SyncOutboxEntry,
+  type SyncOutboxPageInput,
+  type SyncRow,
+  type SyncSent,
+  type SyncWriter,
+  WITHDRAWN_REVISION,
 } from "@repo/core/libs/sync/sync-outbox";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
 import {
   SYNC_DB,
@@ -18,8 +21,6 @@ import {
   type SyncMutationName,
 } from "@repo/server-contract/sync.contract";
 import { z } from "zod";
-
-const WITHDRAWN_REVISION = 0;
 
 const KEPT_AT_ONCE = 200;
 
@@ -33,6 +34,11 @@ export interface WithdrawnRows {
   at: Date;
 }
 
+interface WithdrawnPage {
+  name: SyncMutationName;
+  limit: number;
+}
+
 function isWithdrawn({ revision }: SyncSent): boolean {
   return revision === WITHDRAWN_REVISION;
 }
@@ -44,6 +50,7 @@ export class SyncWithdrawalOutboxService {
   public constructor(
     @Inject(SYNC_DB) private readonly db: SyncDb,
     private readonly server: ServerService,
+    private readonly clock: ClockService,
   ) {}
 
   public async keep(
@@ -64,6 +71,7 @@ export class SyncWithdrawalOutboxService {
             owner,
             args_json: WITHDRAWN_ROW.stringify(row),
             created_at: at,
+            sent_at: null,
           })),
         )
         .onConflict((conflict) =>
@@ -73,6 +81,7 @@ export class SyncWithdrawalOutboxService {
               owner: update.ref("excluded.owner"),
               args_json: update.ref("excluded.args_json"),
               created_at: update.ref("excluded.created_at"),
+              sent_at: null,
             })),
         )
         .execute();
@@ -84,8 +93,7 @@ export class SyncWithdrawalOutboxService {
     { orgId, owner }: SyncWriter,
     { name, ids }: { name: SyncMutationName; ids: readonly string[] },
   ): Promise<void> {
-    const pending = await this.organisations();
-    if (ids.length === 0 || !pending.has(orgId)) {
+    if (ids.length === 0) {
       return;
     }
     await this.db
@@ -95,14 +103,19 @@ export class SyncWithdrawalOutboxService {
       .where("name", "=", name)
       .where("row_id", "in", ids)
       .execute();
-    const left = await this.db
-      .selectFrom("sync_withdrawal")
-      .select("org_id")
+    await this.noteLeft(orgId);
+  }
+
+  public async sendAgain({ orgId, owner }: SyncWriter): Promise<void> {
+    const queued = await this.db
+      .updateTable("sync_withdrawal")
+      .set({ sent_at: null })
       .where("org_id", "=", orgId)
-      .limit(1)
+      .where("owner", "=", owner)
+      .where("sent_at", "is not", null)
       .executeTakeFirst();
-    if (left === undefined) {
-      pending.delete(orgId);
+    if (queued.numUpdatedRows > 0n) {
+      (await this.organisations()).add(orgId);
     }
   }
 
@@ -118,17 +131,19 @@ export class SyncWithdrawalOutboxService {
     const { name } = outbox;
     return {
       name,
+      pageMax: outbox.pageMax,
       open: (orgId) => outbox.open(orgId),
       close: (orgId) => outbox.close(orgId),
       uploadPage: (input) => outbox.uploadPage(input),
       uploadCount: (scope) => outbox.uploadCount(scope),
       waiting: async (writer) =>
         (await this.waiting(writer, name)) + (await outbox.waiting(writer)),
-      outboxPage: async (writer, limit) => {
-        const withdrawn = await this.page(writer, { name, limit });
-        return withdrawn.length > 0
-          ? withdrawn
-          : outbox.outboxPage(writer, limit);
+      outboxPage: async (input, limit) => {
+        const withdrawn = await this.page(input, { name, limit });
+        const left = limit - withdrawn.length;
+        return left > 0
+          ? [...withdrawn, ...(await outbox.outboxPage(input, left))]
+          : withdrawn;
       },
       acknowledge: async (writer, sent) => {
         await outbox.acknowledge(
@@ -137,6 +152,7 @@ export class SyncWithdrawalOutboxService {
         );
       },
       drop: (writer, ids) => outbox.drop(writer, ids),
+      requeue: (writer, ids) => outbox.requeue(writer, ids),
     };
   }
 
@@ -146,20 +162,50 @@ export class SyncWithdrawalOutboxService {
   ): Promise<SyncSent[]> {
     const ids = sent.filter(isWithdrawn).map(({ id }) => id);
     if (ids.length > 0) {
-      await this.remove(writer, { name, ids });
+      await this.markSent(writer, { name, ids });
     }
     return sent.filter((each) => !isWithdrawn(each));
   }
 
-  private async page(
+  private async markSent(
     writer: SyncWriter,
-    { name, limit }: { name: SyncMutationName; limit: number },
+    { name, ids }: { name: SyncMutationName; ids: readonly string[] },
+  ): Promise<void> {
+    await this.db
+      .updateTable("sync_withdrawal")
+      .set({ sent_at: this.clock.now() })
+      .where("org_id", "=", writer.orgId)
+      .where("owner", "=", writer.owner)
+      .where("name", "=", name)
+      .where("row_id", "in", ids)
+      .where("sent_at", "is", null)
+      .execute();
+    await this.noteLeft(writer.orgId);
+  }
+
+  private async noteLeft(orgId: string): Promise<void> {
+    const left = await this.db
+      .selectFrom("sync_withdrawal")
+      .select("org_id")
+      .where("org_id", "=", orgId)
+      .where("sent_at", "is", null)
+      .limit(1)
+      .executeTakeFirst();
+    if (left === undefined) {
+      (await this.organisations()).delete(orgId);
+    }
+  }
+
+  private async page(
+    { ids, ...writer }: SyncOutboxPageInput,
+    { name, limit }: WithdrawnPage,
   ): Promise<SyncOutboxEntry[]> {
     if (!(await this.sendable(writer.orgId, name))) {
       return [];
     }
     const rows = await this.of(writer, name)
       .select("args_json")
+      .$if(ids !== undefined, (query) => query.where("row_id", "in", ids ?? []))
       .orderBy("row_id")
       .limit(limit)
       .execute();
@@ -205,6 +251,7 @@ export class SyncWithdrawalOutboxService {
     const rows = await this.db
       .selectFrom("sync_withdrawal")
       .select("org_id")
+      .where("sent_at", "is", null)
       .distinct()
       .execute();
     return new Set(rows.map(({ org_id: orgId }) => orgId));
@@ -215,6 +262,7 @@ export class SyncWithdrawalOutboxService {
       .selectFrom("sync_withdrawal")
       .where("org_id", "=", orgId)
       .where("owner", "=", owner)
-      .where("name", "=", name);
+      .where("name", "=", name)
+      .where("sent_at", "is", null);
   }
 }

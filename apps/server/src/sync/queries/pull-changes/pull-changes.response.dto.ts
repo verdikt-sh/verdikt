@@ -1,3 +1,7 @@
-import type { ChangePage } from "~/sync/database/sync.repository";
+import type { SyncHistory } from "@repo/server-contract/sync.contract";
 
-export type PullChangesResponseDto = ChangePage;
+import type { ChangePage } from "~/sync/database/sync.repository.port";
+
+export interface PullChangesResponseDto extends ChangePage {
+  history: SyncHistory | null;
+}

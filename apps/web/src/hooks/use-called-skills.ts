@@ -11,15 +11,9 @@ export type CalledSkills = {
   reread: () => void;
 };
 
-export function useCallingOf(): (agent: string) => SkillCalling {
+export function useSkillSignOf(): (agent: string) => string {
   const agentOf = useAgentOf();
-  return (id) => {
-    const agent = agentOf(id);
-    return {
-      sign: agent?.skillSign ?? SKILL_PREFIX,
-      folder: agent?.skillsFolder ?? null,
-    };
-  };
+  return (id) => agentOf(id)?.skillSign ?? SKILL_PREFIX;
 }
 
 export function useCalledSkills(
@@ -27,10 +21,10 @@ export function useCalledSkills(
   { start, agent }: { start: StartAsk; agent: string },
 ): CalledSkills {
   const agentCan = useAgentCan();
-  const callingOf = useCallingOf();
-  const { skills, reread } = useSkills(
+  const signOf = useSkillSignOf();
+  const { skills, folders, reread } = useSkills(
     agentCan(agent, "skills") ? repoId : null,
     { ...start, agent },
   );
-  return { skills, reread, calling: callingOf(agent) };
+  return { skills, reread, calling: { sign: signOf(agent), folders } };
 }

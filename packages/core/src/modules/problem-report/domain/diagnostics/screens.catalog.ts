@@ -46,6 +46,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/settings/open-in",
   "/settings/organization",
   "/settings/organization/connect",
+  "/settings/organization/not-sent",
   "/settings/scripts",
   "/settings/secrets",
   "/settings/shortcuts",

@@ -29,8 +29,9 @@ it("passes each agent through, field by field", () => {
     ],
     newLineKeys: null,
     skillSign: null,
-    skillsFolder: ".codex/skills",
-    startsByDefault: false,
+    fastModeCost: "uses more of your allowance",
+    modelPrefixes: ["gpt"],
+    ownPreferences: false,
   };
 
   expect(toAgentList({ agents: [codex] })).toEqual({ agents: [codex] });

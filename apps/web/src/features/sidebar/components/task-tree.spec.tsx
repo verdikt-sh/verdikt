@@ -910,6 +910,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
   fireEvent.keyDown(tree, { key: "ArrowDown" });
   fireEvent.keyDown(tree, { key: "ArrowRight" });
 
+  await screen.findAllByTitle("Codex");
   for (const [name, label] of [
     ["Plan · Codex", "Plan"],
     ["review · Codex", "review"],
@@ -918,7 +919,7 @@ it("keeps the agent of a step that differs from the task's in view, apart from t
     expect(within(row).getByRole("link")).toHaveTextContent(
       new RegExp(`^${label}$`, "u"),
     );
-    expect(within(row).getByText("· Codex")).not.toHaveClass("truncate");
+    expect(within(row).getByTitle("Codex")).toHaveTextContent("Codex");
   }
 });
 

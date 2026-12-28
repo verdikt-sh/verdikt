@@ -55,15 +55,19 @@ describe("ProblemReportVO", () => {
     );
   });
 
-  it("says which parts Claude wrote", () => {
+  it.each([
+    ["the agent that wrote", { writer: "Codex", note: "_Added by Codex._" }],
+    ["an unknown agent", { writer: null, note: "_Added by an agent._" }],
+  ])("says %s added a part", (_case, { writer, note }) => {
     const report = new ProblemReportVO({
       title: "It broke",
       type: "Bug",
+      writer,
       sections: [{ kind: "writing", text: "It broke" }],
     });
 
     expect(report.body).toContain(
-      "### Steps to reproduce\n\n_Added by an agent._\n\nIt broke\n",
+      `### Steps to reproduce\n\n${note}\n\nIt broke\n`,
     );
   });
 
@@ -106,11 +110,13 @@ describe("ProblemReportVO", () => {
         steps: " Open a task ",
         expected: " It shows ",
         lead: " The host died ",
+        writer: "Codex",
       })
       .withDuplicates([12, 40]);
 
     expect(report.title).toBe("Terminal freezes");
     expect(report.type).toBe("Feature");
+    expect(report.rendered.writer).toBe("Codex");
     expect(report.sections).toEqual([
       { kind: "words", text: "It broke" },
       {
@@ -130,6 +136,7 @@ describe("ProblemReportVO", () => {
         steps: " ",
         expected: "",
         lead: " ",
+        writer: "Codex",
       })
       .withDuplicates([]);
 

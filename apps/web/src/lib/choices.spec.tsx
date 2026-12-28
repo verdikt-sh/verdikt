@@ -2,10 +2,11 @@ import type { AgentModel, AgentModels } from "@repo/sdk";
 import { effortSchema, permissionModeSchema } from "@repo/sdk/preference";
 import { describe, expect, it } from "vitest";
 
-import { CLAUDE } from "~/__tests__/agents";
+import { CLAUDE, CODEX } from "~/__tests__/agents";
 import {
   effortChoicesOf,
   startChoiceOf,
+  fastModeOf,
   modelChoicesOf,
   modelOf,
   olderModelChoicesOf,
@@ -73,6 +74,25 @@ describe("modelChoicesOf", () => {
         description: "For complex tasks · Default in Claude Code",
       },
       { value: "claude-opus-4-8", label: "Opus 4.8", description: null },
+    ]);
+  });
+
+  it("says once that the model comes from the agent's own settings", () => {
+    expect(
+      newChoicesOf([
+        {
+          ...HAIKU,
+          displayName: "Default",
+          description: "The model of your Codex settings",
+          isDefault: true,
+        },
+      ]),
+    ).toEqual([
+      {
+        value: "haiku",
+        label: "Default",
+        description: "The model of your Codex settings",
+      },
     ]);
   });
 
@@ -170,7 +190,7 @@ describe("modelOf", () => {
 
 describe("effortChoicesOf", () => {
   it("offers only the levels of the chosen model, in order, with no description but Default on the default effort", () => {
-    expect(effortChoicesOf(SONNET, "high")).toEqual([
+    expect(effortChoicesOf(SONNET, { kept: "high", models: [] })).toEqual([
       { value: "medium", label: "Medium", description: null },
       { value: "high", label: "High", description: "Default" },
     ]);
@@ -178,21 +198,27 @@ describe("effortChoicesOf", () => {
 
   it("marks as Default the level a model uses for a default effort it lacks", () => {
     expect(
-      effortChoicesOf(SONNET, "max").map((choice) => choice.description),
+      effortChoicesOf(SONNET, { kept: "max", models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual([null, "Default"]);
   });
 
   it("offers the five levels while the model is unknown, and no Default while the preferences have not arrived", () => {
     expect(
-      effortChoicesOf(null, "low").map((choice) => choice.description),
+      effortChoicesOf(null, { kept: "low", models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual(["Default", null, null, null, null]);
     expect(
-      effortChoicesOf(null, null).map((choice) => choice.description),
+      effortChoicesOf(null, { kept: null, models: [] }).map(
+        (choice) => choice.description,
+      ),
     ).toEqual([null, null, null, null, null]);
   });
 
   it("offers nothing for a model with no levels", () => {
-    expect(effortChoicesOf(HAIKU, "high")).toEqual([]);
+    expect(effortChoicesOf(HAIKU, { kept: "high", models: [] })).toEqual([]);
   });
 });
 
@@ -346,20 +372,25 @@ describe("startChoiceOf", () => {
 });
 
 it("offers every effort and permission mode the host keeps, once each, in order", () => {
-  expect(effortChoicesOf(null, null).map((choice) => choice.value)).toEqual(
-    effortSchema.options,
-  );
+  const row = { ...OPUS, effortLevels: effortSchema.options.toReversed() };
+  for (const [chosen, models] of [
+    [row, []],
+    [null, [HAIKU, row]],
+  ] as const) {
+    expect(
+      effortChoicesOf(chosen, { kept: null, models }).map(({ value }) => value),
+    ).toEqual(effortSchema.options);
+  }
   expect(permissionChoicesOf(CLAUDE).map((choice) => choice.value)).toEqual(
     permissionModeSchema.options,
   );
 });
 
-it("names the five efforts, with nothing under their names", () => {
+it("names the five common efforts while no model says which it has", () => {
   expect(
-    effortChoicesOf(null, null).map(({ label, description }) => [
-      label,
-      description,
-    ]),
+    effortChoicesOf(null, { kept: null, models: [] }).map(
+      ({ label, description }) => [label, description],
+    ),
   ).toEqual([
     ["Low", null],
     ["Medium", null],
@@ -382,4 +413,13 @@ it("names the five permission modes the way the mockup does", () => {
     ["Auto", "Asks only for risky actions"],
     ["Full access", "Never asks"],
   ]);
+});
+
+it.each([
+  [CLAUDE, "Fast mode, billed in usage credits"],
+  [CODEX, "Fast mode, uses more of your allowance"],
+  [{ ...CODEX, fastModeCost: null }, "Fast mode"],
+  [null, "Fast mode"],
+])("names the fast mode with what it costs with the agent", (agent, name) => {
+  expect(fastModeOf(agent).name).toBe(name);
 });

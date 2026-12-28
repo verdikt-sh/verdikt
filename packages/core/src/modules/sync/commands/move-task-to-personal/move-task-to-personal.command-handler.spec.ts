@@ -167,6 +167,7 @@ describe("MoveTaskToPersonalCommandHandler", () => {
     return syncTables()
       .selectFrom("sync_withdrawal")
       .select(["name", "row_id"])
+      .where("sent_at", "is", null)
       .orderBy("name")
       .orderBy("row_id")
       .execute();

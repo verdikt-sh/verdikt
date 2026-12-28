@@ -62,12 +62,12 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
             setRequest(event.target.value);
           }}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-note-muted">
-            {flow.level === "personal"
-              ? "Edits the files in ~/.verdikt/."
-              : "Edits the files in your checkout. Nothing is pushed."}
-          </p>
+        <p className="text-note-muted">
+          {flow.level === "personal"
+            ? "Edits the files in ~/.verdikt/."
+            : "Edits the files in your checkout. Nothing is pushed."}
+        </p>
+        <div className="flex justify-end">
           <AskAgentButton writing={writing} ready={asking} />
         </div>
       </form>

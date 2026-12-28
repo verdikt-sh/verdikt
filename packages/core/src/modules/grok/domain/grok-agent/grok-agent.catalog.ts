@@ -30,8 +30,10 @@ export const GROK_AGENT = {
   newLineKeys: "\u001B\r",
   accounts: true,
   environmentPrefix: "GROK",
+  fastModeCost: null,
   skillsFolder: null,
   projectSettings: [],
+  modelPrefixes: ["grok-", "composer-"],
   modelNameOf: grokModelNameOf,
   step: {
     runs: "unattended",

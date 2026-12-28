@@ -4,14 +4,18 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { StoreLoadHoursCommand } from "~/load/commands/store-load-hours/store-load-hours.command";
 import type { StoreLoadHoursResponseDto } from "~/load/commands/store-load-hours/store-load-hours.response.dto";
-import { MemberLoadHourRepository } from "~/load/database/member-load-hour.repository";
+import {
+  MEMBER_LOAD_HOUR_REPOSITORY,
+  type MemberLoadHourRepositoryPort,
+} from "~/load/database/member-load-hour.repository.port";
 import { StorageService } from "~/storage/storage.service";
 
 @CommandHandler(StoreLoadHoursCommand)
 @Injectable()
 export class StoreLoadHoursCommandHandler implements ICommandHandler<StoreLoadHoursCommand> {
   public constructor(
-    private readonly hours: MemberLoadHourRepository,
+    @Inject(MEMBER_LOAD_HOUR_REPOSITORY)
+    private readonly hours: MemberLoadHourRepositoryPort,
     private readonly clock: ClockService,
     @Inject(StorageService)
     private readonly storage: Pick<StorageService, "keeps">,

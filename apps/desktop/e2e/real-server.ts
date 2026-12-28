@@ -1,7 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -48,7 +50,13 @@ export type RealServerOptions = {
 
 const EXTERNAL_POSTGRES = "VERDIKT_E2E_POSTGRES_URL";
 
-type Postgres = { uri: string; stop: () => Promise<void> };
+type Postgres = {
+  uri: string;
+  stop: () => Promise<void>;
+  run: (command: string[]) => Promise<void>;
+};
+
+export type ServerBackup = { database: string; blobs: string };
 
 const postgres: { server: Promise<Postgres> | null } = { server: null };
 
@@ -77,12 +85,29 @@ async function startContainer(): Promise<StartedPostgreSqlContainer> {
 
 async function startPostgres(): Promise<Postgres> {
   const external = process.env[EXTERNAL_POSTGRES] ?? "";
-  if (external !== "") return { uri: external, stop: async () => {} };
+  if (external !== "") {
+    return {
+      uri: external,
+      stop: async () => {},
+      run: () =>
+        Promise.reject(
+          new Error(
+            `a server is backed up with the tools of the Postgres container: unset ${EXTERNAL_POSTGRES}`,
+          ),
+        ),
+    };
+  }
   const container = await startContainer();
   return {
     uri: container.getConnectionUri(),
     stop: async () => {
       await container.stop();
+    },
+    run: async (command) => {
+      const { exitCode, output } = await container.exec(command);
+      if (exitCode !== 0) {
+        throw new Error(`${command.join(" ")} failed:\n${output}`);
+      }
     },
   };
 }
@@ -155,6 +180,7 @@ export class RealServer {
   private child: ChildProcess | null = null;
   private exited: Promise<void> = Promise.resolve();
   private output = "";
+  private backups = 0;
   private readonly home = mkdtempSync(join(tmpdir(), "verdikt-real-server-"));
 
   private readonly blobDir = join(this.home, "blobs");
@@ -186,6 +212,40 @@ export class RealServer {
       child.kill("SIGKILL");
       await this.exited;
     }
+  }
+
+  public async backUp(): Promise<ServerBackup> {
+    this.backups += 1;
+    const name = `backup-${String(this.backups)}`;
+    const { run } = await postgresOf();
+    const database = `/tmp/${this.databaseName()}-${name}.dump`;
+    await run([
+      "pg_dump",
+      `--username=${new URL(this.databaseUrl).username}`,
+      "--format=custom",
+      `--file=${database}`,
+      this.databaseName(),
+    ]);
+    const blobs = join(this.home, name);
+    if (existsSync(this.blobDir)) {
+      cpSync(this.blobDir, blobs, { recursive: true });
+    } else {
+      mkdirSync(blobs, { recursive: true });
+    }
+    return { database, blobs };
+  }
+
+  public async restore({ database, blobs }: ServerBackup): Promise<void> {
+    await this.stop();
+    rmSync(this.blobDir, { recursive: true, force: true });
+    cpSync(blobs, this.blobDir, { recursive: true });
+    const { run } = await postgresOf();
+    const as = `--username=${new URL(this.databaseUrl).username}`;
+    const name = this.databaseName();
+    await run(["dropdb", as, "--force", name]);
+    await run(["createdb", as, name]);
+    await run(["pg_restore", as, `--dbname=${name}`, database]);
+    await this.launch({});
   }
 
   public async dispose(): Promise<void> {
@@ -527,6 +587,10 @@ export class RealServer {
       child.once("exit", () => resolve());
     });
     await this.answers(awaitReady ? "/ready" : "/health", child);
+  }
+
+  private databaseName(): string {
+    return new URL(this.databaseUrl).pathname.slice(1);
   }
 
   private async holdTable(

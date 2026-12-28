@@ -7,7 +7,11 @@ import { sharedSuffixes } from "./core-surface.js";
 const corePrefix = "@repo/core/";
 const contractPrefix = "@repo/server-contract/";
 const workspacePrefix = "@repo/";
-const sharedRules = new Set(["@repo/sdk/label", "@repo/sdk/variant-path"]);
+const sharedRules = new Set([
+  "@repo/sdk/label",
+  "@repo/sdk/step-model",
+  "@repo/sdk/variant-path",
+]);
 const sourceExtension = /\.(?:[cm]?[jt]sx?)$/;
 const specFile = /\.spec\.[cm]?[jt]sx?$/;
 
@@ -17,7 +21,7 @@ export const domainImportsOnlyDomain = {
     type: "problem",
     docs: {
       description:
-        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, outside libraries, and `@repo/sdk/variant-path` and `@repo/sdk/label`, the variant folder layout and the label grammar core, host and UI share, so dependencies point inward.",
+        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, outside libraries, and `@repo/sdk/variant-path`, `@repo/sdk/label` and `@repo/sdk/step-model`, the variant folder layout, the label grammar and the model of a step core, host and UI share, so dependencies point inward.",
     },
     schema: [],
     messages: {
