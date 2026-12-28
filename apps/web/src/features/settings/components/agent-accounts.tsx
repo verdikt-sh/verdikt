@@ -36,12 +36,14 @@ import { notifySaveRefused } from "~/lib/notify";
 
 type AccountListProps = {
   agent: Agent;
+  namesAgent: boolean;
   overview: AgentAccountOverview;
   add: RefObject<HTMLButtonElement | null>;
 };
 
 type AccountLineProps = {
   account: AgentAccount;
+  agent: string | null;
   icon: ReactNode;
   actionsRef: (button: HTMLButtonElement | null) => void;
   onRemove: () => void;
@@ -89,6 +91,7 @@ export function AgentAccounts({ agents }: { agents: readonly Agent[] }) {
             <AccountList
               key={agent.id}
               agent={agent}
+              namesAgent={agents.length > 1}
               overview={accountsOfAgent(overview, agent.id)}
               add={add}
             />
@@ -99,7 +102,7 @@ export function AgentAccounts({ agents }: { agents: readonly Agent[] }) {
   );
 }
 
-function AccountList({ agent, overview, add }: AccountListProps) {
+function AccountList({ agent, namesAgent, overview, add }: AccountListProps) {
   const { signIn: adding, ...addition } = useSignInAccount({
     key: newAccountKeyOf(agent.id),
     agent: agent.id,
@@ -124,6 +127,7 @@ function AccountList({ agent, overview, add }: AccountListProps) {
           <li key={account.id}>
             <AccountLine
               account={account}
+              agent={namesAgent ? agent.shortLabel : null}
               icon={icon}
               actionsRef={focus.keep(account)}
               onRemove={() => {
@@ -183,6 +187,7 @@ function AccountList({ agent, overview, add }: AccountListProps) {
 
 function AccountLine({
   account,
+  agent,
   icon,
   actionsRef,
   onRemove,
@@ -204,6 +209,7 @@ function AccountLine({
   return (
     <AccountRow
       account={account}
+      agent={agent}
       icon={icon}
       actionsRef={actionsRef}
       onSignIn={actions.onBegin}

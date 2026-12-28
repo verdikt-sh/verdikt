@@ -20,6 +20,7 @@ import { cn } from "~/lib/cn";
 
 type AccountRowProps = {
   account: AgentAccount;
+  agent: string | null;
   icon: ReactNode;
   actionsRef: Ref<HTMLButtonElement>;
   onSignIn: () => void;
@@ -45,13 +46,14 @@ const STATES = {
 
 export function AccountRow({
   account,
+  agent,
   icon,
   actionsRef,
   onSignIn,
   onRemove,
 }: AccountRowProps) {
   const name = accountName(account);
-  const detail = [planOf(account), account.own ? TERMINAL_NOTE : null]
+  const detail = [agent, planOf(account), account.own ? TERMINAL_NOTE : null]
     .filter((part) => part !== null)
     .join(" · ");
   return (

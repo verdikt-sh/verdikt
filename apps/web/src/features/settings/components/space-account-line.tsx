@@ -45,16 +45,14 @@ export function SpaceAccountLine({
   children,
 }: SpaceAccountLineProps) {
   return (
-    <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-2">
-      <span className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
+    <li className="flex min-h-11 flex-wrap items-start gap-x-3 gap-y-2 py-2">
+      <span className="flex min-h-7 min-w-0 flex-[1_1_10rem] items-center gap-2">
         {space === null ? <PersonalTile /> : <OrganisationTile name={name} />}
         <span title={name} className="truncate text-item">
           {name}
         </span>
       </span>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {children}
-      </div>
+      <div className="flex min-w-0 flex-col gap-1.5">{children}</div>
     </li>
   );
 }

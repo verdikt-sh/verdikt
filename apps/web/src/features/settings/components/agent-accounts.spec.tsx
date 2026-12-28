@@ -380,6 +380,8 @@ it("lists the accounts of each agent in its own list, under one title", () => {
   expect(rows()).toHaveLength(2);
   expect(rows("Codex")).toHaveLength(1);
   expect(rows("Codex")[0]).toHaveTextContent("robin@home.example.com");
+  expect(rows("Codex")[0]).toHaveTextContent(/Codex ·/u);
+  expect(rows()[0]).toHaveTextContent(/Claude ·/u);
   expect(
     screen.getAllByRole("heading", { name: "Agent accounts" }),
   ).toHaveLength(1);
