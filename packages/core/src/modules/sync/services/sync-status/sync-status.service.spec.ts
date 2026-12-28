@@ -12,6 +12,7 @@ import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/me
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
 import { CoreServerModule } from "@repo/core/modules/server/server.module";
+import { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/shareable-document.service";
 import type {
   SyncFacts,
   SyncLinkFacts,
@@ -36,6 +37,8 @@ import {
 } from "@repo/core/test-utils/server-testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+const OTHER_ORGANISATION_ID = "0193f5a0-7c1e-7a00-8000-0000000000b2";
+
 const MUTED = {
   encrypt: () => Promise.resolve(null),
   decrypt: () => Promise.resolve(null),
@@ -50,7 +53,8 @@ const SYNCED: SyncFacts = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
-  unsent: { count: 0, version: 0, trouble: false },
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
   live: true,
   restored: null,
 };
@@ -72,7 +76,8 @@ const NO_PROGRESS: SyncProgress = {
   pending: false,
   behind: false,
   lastSyncedAt: null,
-  unsent: { count: 0, version: 0, trouble: false },
+  unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+  unsentElsewhere: [],
   live: true,
   restored: null,
 };
@@ -97,6 +102,7 @@ function playedBy(facts: SyncLinkFacts | SyncFacts): SyncSessionStatus {
             live: facts.live,
             lastSyncedAt: facts.lastSyncedAt,
             unsent: facts.unsent,
+            unsentElsewhere: facts.unsentElsewhere,
             restored: facts.restored,
           }
         : null,
@@ -108,8 +114,10 @@ class ScriptedSyncSession {
   public fails = false;
   public reads = 0;
 
+  public organisation: string | null = null;
+
   public shown(): Promise<string | null> {
-    return Promise.resolve(null);
+    return Promise.resolve(this.organisation);
   }
 
   public status(): Promise<SyncSessionStatus> {
@@ -190,13 +198,44 @@ describe("SyncStatusService", () => {
     await statuses.refresh();
 
     await expect(shown()).resolves.toEqual({
+      orgId: null,
       status: { state: "synced" },
-      unsent: { count: 0, version: 0, trouble: false },
+      unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+      unsentElsewhere: [],
       live: true,
       restored: null,
       pulled: 0,
       next,
     });
+  });
+
+  it("names the organisation the status is of, and streams another one at once", async () => {
+    port.organisation = CONNECTED_ORGANISATION_ID;
+    port.facts = sending(10);
+    const { orgId, next } = await shown();
+    const changes = watchFrom(next);
+
+    port.organisation = OTHER_ORGANISATION_ID;
+    port.facts = sending(20);
+    await statuses.refresh();
+
+    expect(orgId).toBe(CONNECTED_ORGANISATION_ID);
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { orgId: OTHER_ORGANISATION_ID },
+    });
+  });
+
+  it("reads the status twice at most for a burst of changes, the last read after them all", async () => {
+    await shown();
+    port.reads = 0;
+
+    const first = statuses.refresh();
+    const others = Array.from({ length: 20 }, () => statuses.refresh());
+    port.facts = { ...SYNCED, connected: false };
+    await Promise.all([first, ...others]);
+
+    expect(port.reads).toBe(2);
+    await expect(shown()).resolves.toMatchObject({ status: { state: "solo" } });
   });
 
   it("streams each pull that brought rows as a count that grows, under the same status", async () => {
@@ -249,6 +288,20 @@ describe("SyncStatusService", () => {
 
     await expect(changes.next()).resolves.toMatchObject({
       value: { status: { state: "synced" }, pulled: 1 },
+    });
+  });
+
+  it("reads the status again once an organisation holds a document back", async () => {
+    const { next } = await shown();
+    const changes = watchFrom(next);
+    port.facts = { ...SYNCED, unsent: { ...SYNCED.unsent, count: 1 } };
+
+    module
+      .get(EventBus)
+      .publish(new DocumentHeldBackEvent(CONNECTED_ORGANISATION_ID));
+
+    await expect(changes.next()).resolves.toMatchObject({
+      value: { unsent: { count: 1 } },
     });
   });
 

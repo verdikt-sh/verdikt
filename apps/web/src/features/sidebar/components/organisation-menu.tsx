@@ -1,4 +1,3 @@
-import type { UnsentItem } from "@repo/sdk";
 import { ChevronsUpDown } from "lucide-react";
 import {
   type ComponentProps,
@@ -9,22 +8,18 @@ import {
 } from "react";
 
 import { Button } from "~/components/ui/button";
+import { WarningDot } from "~/components/ui/warning-dot";
 import { UnreadDot } from "~/components/unread-dot";
 import { loadedCode, useLoadedCode } from "~/lib/loaded-code";
+import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 export type MenuOrganisation = {
   orgId: string;
   name: string;
   account?: string | null;
   unread: boolean;
+  notSent: number;
   leaving: boolean;
-};
-
-export type MenuNotSent = {
-  count: number;
-  asOne: boolean;
-  items: readonly UnsentItem[] | null;
-  failed: boolean;
 };
 
 export type OrganisationMenuProps = {
@@ -32,7 +27,6 @@ export type OrganisationMenuProps = {
   current: string | null;
   personalUnread: boolean;
   personalAccount?: string | null | undefined;
-  notSent: MenuNotSent;
   onSwitch: (space: string | null) => void;
   children: ReactNode;
 };
@@ -48,9 +42,11 @@ export function OrganisationMenu({ children, ...menu }: OrganisationMenuProps) {
   const loaded = useLoadedCode(ORGANISATION_DROPDOWN);
   const [asked, setAsked] = useState(false);
   const [focused, setFocused] = useState(false);
-  const elsewhere =
-    menu.personalUnread ||
-    menu.organisations.some(({ unread, leaving }) => unread && !leaving);
+  const staying = menu.organisations.filter(({ leaving }) => !leaving);
+  const elsewhere = {
+    unread: menu.personalUnread || staying.some(({ unread }) => unread),
+    notSent: staying.some(({ notSent }) => notSent > 0),
+  };
   if (loaded !== null) {
     return (
       <loaded.OrganisationDropdown
@@ -94,7 +90,9 @@ function MenuTrigger({
   elsewhere,
   children,
   ...props
-}: ComponentProps<typeof Button> & { elsewhere: boolean }) {
+}: ComponentProps<typeof Button> & {
+  elsewhere: { unread: boolean; notSent: boolean };
+}) {
   return (
     <Button
       variant="sidebar-nav"
@@ -107,7 +105,10 @@ function MenuTrigger({
         aria-hidden="true"
         className="hidden size-3 @[15rem]:block"
       />
-      {elsewhere && <UnreadDot aria-label="Unread activity in another space" />}
+      {elsewhere.notSent && <WarningDot label={UNSENT_TEXTS.elsewhere} />}
+      {elsewhere.unread && (
+        <UnreadDot aria-label="Unread activity in another space" />
+      )}
     </Button>
   );
 }

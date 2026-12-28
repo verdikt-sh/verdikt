@@ -196,6 +196,15 @@ export const SCREENS: readonly Reach[] = [
     ],
   },
   {
+    area: "not sent",
+    paths: [
+      ...feature("not-sent"),
+      "apps/web/src/routes/settings/organization_.not-sent",
+    ],
+    words: ["not-sent", "unsent"],
+    specs: ["sync-not-sent"],
+  },
+  {
     area: "reader",
     paths: [...feature("reader"), "packages/passage/"],
     words: [

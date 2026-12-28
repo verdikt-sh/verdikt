@@ -27,7 +27,7 @@ An organisation restores its server from last night's backup. Every app had alre
 
 **Comments are told again from the start.** The numbers of the restored server are below the **Notified comment cursor**, so a reply written after the restore would be told to nobody. `ServerRolledBackEvent`, published as soon as a rollback is found, even when the resend has to wait, sets that cursor to 0. A comment this device holds is no arrival, and a **Notified comment** is told once, so the pull from 0 repeats nothing.
 
-**The members are told.** The colleague whose app is closed is the one whose work is missing, and nobody else can send it. The sync status carries `restored` for a week after a resend ends: the page says so once in a toast, then on the page of the organisation.
+**The members are told.** The colleague whose app is closed is the one whose work is missing, and nobody else can send it. The sync status carries `restored` for a week after a resend ends: the page says so once in a toast, then on the page of the organisation. While a resend runs, the page of what is not sent says "Sending" and lists only the writes that failed, never what is queued again; with the server out of reach, what is left is one number.
 
 The state stays in version 2 of the JSON kept in `upload_json`, as optional fields: they are few, and an earlier version reads the rest.
 

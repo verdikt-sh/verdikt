@@ -8,7 +8,10 @@ import {
   unsentSubject,
   unsentExcerpt,
   unsentHeading,
-  unsentLine,
+  unsentHeadingInTask,
+  notSentSaid,
+  notSentTitle,
+  waitingSaid,
 } from "~/lib/unsent-item";
 
 const COMMENT = {
@@ -74,7 +77,7 @@ it.each([
 it("quotes what was written, and nothing of a deletion", () => {
   expect(unsentExcerpt(COMMENT)).toBe("Per key?");
   expect(unsentExcerpt({ ...COMMENT, deleted: true })).toBeNull();
-  expect(unsentLine({ ...COMMENT, title: "" })).toBe("Comment on plan.md");
+  expect(unsentExcerpt({ ...COMMENT, title: "" })).toBeNull();
 });
 
 it("counts the replies that wait with a thread, without its first comment", () => {
@@ -109,4 +112,54 @@ it("says the replies of a thread wait with it", () => {
   expect(unsentSubject({ kind: "comment", inside: 0 })).toBe(
     "Your team has not received this",
   );
+});
+
+it("names the task by itself under its own title, and still by its title once deleted", () => {
+  const task = { ...COMMENT, kind: "task", title: "Limit the rate" } as const;
+
+  expect(unsentHeadingInTask(task)).toBe("The task itself");
+  expect(unsentHeadingInTask({ ...task, deleted: true })).toBe(
+    "Deletion of “Limit the rate”",
+  );
+  expect(unsentHeadingInTask(COMMENT)).toBe("Comment on plan.md");
+});
+
+it.each([
+  [{}, "Not sent", null, "2 changes have not reached your team."],
+  [
+    { waiting: 5 },
+    "Not sent",
+    "5 more changes wait on this device.",
+    "2 changes have not reached your team. 5 more changes wait on this device.",
+  ],
+  [
+    { trouble: true, waiting: 10 },
+    "The server has trouble saving",
+    "10 more changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
+    "2 changes have not reached your team. 10 more changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
+  ],
+  [
+    { trouble: true, offline: true, count: 0, waiting: 1 },
+    "Not sent",
+    "1 change waits on this device until the server is back.",
+    "1 change waits on this device until the server is back.",
+  ],
+  [
+    { offline: true },
+    "Not sent",
+    null,
+    "2 changes have not reached your team.",
+  ],
+])("sums up %o", (state, title, waits, said) => {
+  const notSent = {
+    count: 2,
+    waiting: 0,
+    trouble: false,
+    offline: false,
+    ...state,
+  };
+
+  expect(notSentTitle(notSent)).toBe(title);
+  expect(waitingSaid(notSent)).toBe(waits);
+  expect(notSentSaid(notSent)).toBe(said);
 });

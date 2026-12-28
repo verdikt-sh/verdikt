@@ -11,7 +11,6 @@ import {
 import { useDevices, useMembers, useServer } from "~/api/server.queries";
 import { useDisconnect, useLeaving } from "~/api/sync.mutations";
 import { useLiveUpdates } from "~/api/sync.queries";
-import { useSyncUnsent } from "~/api/unsent.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { DisconnectDialog } from "~/components/disconnect-dialog";
 import { ExportButton } from "~/components/export-button";
@@ -40,14 +39,12 @@ import {
   memberValuesOf,
   useMemberRefusal,
 } from "~/features/settings/hooks/use-member-refusal";
-import {
-  useOrganizationSync,
-  useServerRowSync,
-} from "~/features/settings/hooks/use-organization-sync";
+import { useServerRowSync } from "~/features/settings/hooks/use-organization-sync";
 import { useReadFailure } from "~/features/settings/hooks/use-read-failure";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShowSpace } from "~/hooks/use-current-organisation";
 import { useExport } from "~/hooks/use-export";
+import { useNotSent } from "~/hooks/use-not-sent";
 import {
   noticeSessionEnded,
   useServerCheck,
@@ -59,6 +56,7 @@ import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
 import { notify, notifyFailure } from "~/lib/notify";
 import { ROLE_LABELS } from "~/lib/role-labels";
+import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
 
 type OrganizationContainerProps = {
   upload: ReactNode;
@@ -102,8 +100,7 @@ function AccountLine({ connection }: { connection: ServerConnection }) {
 
 function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
   const disconnect = useDisconnect();
-  const { count: unsent } = useSyncUnsent();
-  const { waiting } = useOrganizationSync();
+  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
   const [asking, setAsking] = useState(false);
   const confirm = (): void => {
     disconnect.mutateAsync(orgId).then(
@@ -144,7 +141,7 @@ function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
       {asking && (
         <DisconnectDialog
           organisation={organisation}
-          notSent={Math.max(unsent, waiting)}
+          notSent={notSentTotal(notSent)}
           busy={disconnect.isPending}
           onCancel={() => {
             setAsking(false);

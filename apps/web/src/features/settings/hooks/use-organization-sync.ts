@@ -6,12 +6,12 @@ import {
   organizationSync,
 } from "~/features/settings/lib/organization-sync";
 
-export function useOrganizationSync(): OrganizationSync {
+function useOrganizationSync(): OrganizationSync {
   return useSyncStatus(organizationSync).data ?? NOT_SYNCING;
 }
 
 export function useServerRowSync(): OrganizationSync {
   const sync = useOrganizationSync();
-  const { count } = useSyncUnsent();
-  return count > 0 ? { ...sync, waiting: 0 } : sync;
+  const unsent = useSyncUnsent();
+  return unsent !== null && unsent.count > 0 ? { ...sync, waiting: 0 } : sync;
 }

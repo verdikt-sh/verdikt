@@ -157,7 +157,11 @@ beforeEach(() => {
   host.createResetLink.mockReturnValue(new Promise(() => undefined));
   host.notify.mockReset();
   host.syncStatus.mockReset();
-  host.syncStatus.mockResolvedValue({ status: { state: "synced" }, next: 1 });
+  host.syncStatus.mockResolvedValue({
+    orgId: NORTHWIND_ID,
+    status: { state: "synced" },
+    next: 1,
+  });
 });
 
 let leavePage = (): void => undefined;
@@ -825,6 +829,7 @@ describe("connected", () => {
       serverWith({ ...CONNECTION, link: "unreachable" }),
     );
     host.syncStatus.mockResolvedValue({
+      orgId: NORTHWIND_ID,
       status: { state: "offline", waiting: 2, lastSyncedAt: null },
       next: 2,
     });

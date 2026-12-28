@@ -13,6 +13,7 @@ import {
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { connectionOf } from "~/hooks/use-current-connection";
+import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { followAgainOnce } from "~/lib/follow-again-once";
 import { orpc } from "~/lib/host";
@@ -242,12 +243,16 @@ export function useRefusalNotices(onRefused: Refused): void {
   }, [connection, queryClient]);
 }
 
-export function useSyncStatus<Selected>(
-  select: (status: SyncStatus) => Selected,
+export function useShownSnapshot<Selected>(
+  select: (snapshot: SyncStatusSnapshot) => Selected,
+  { enabled = true }: { enabled?: boolean } = {},
 ) {
+  const { current } = useShownSpace();
   return useQuery({
     ...syncStatusQuery(),
-    select: (snapshot) => select(snapshot.status),
+    enabled,
+    select: (snapshot) =>
+      snapshot.orgId === current ? select(snapshot) : null,
   });
 }
 
@@ -260,11 +265,13 @@ export function useSyncRestored(orgId: string | null): SyncRestored | null {
   return data?.orgId === orgId ? (data ?? null) : null;
 }
 
+export function useSyncStatus<Selected>(
+  select: (status: SyncStatus) => Selected,
+) {
+  return useShownSnapshot(({ status }) => select(status));
+}
+
 export function useLiveUpdates(): boolean {
-  const { data } = useQuery({
-    ...syncStatusQuery(),
-    enabled: false,
-    select: (snapshot) => snapshot.live,
-  });
+  const { data } = useShownSnapshot(({ live }) => live, { enabled: false });
   return data ?? true;
 }

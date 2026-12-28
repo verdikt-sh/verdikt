@@ -14,7 +14,6 @@ import {
 import { WarningDot } from "~/components/ui/warning-dot";
 import { UploadingSpinner } from "~/components/uploading-spinner";
 import {
-  type MenuNotSent,
   type MenuOrganisation,
   OrganisationMenu,
 } from "~/features/sidebar/components/organisation-menu";
@@ -37,7 +36,6 @@ type SidebarFooterProps = { onReport: (anchor: DOMRect) => void } & (
       personalUnread: boolean;
       personalAccount?: string | null | undefined;
       shown: ShownOrganisation | null;
-      notSent: MenuNotSent;
       onSwitch: (space: string | null) => void;
     }
 );
@@ -67,7 +65,6 @@ export function SidebarFooter(props: SidebarFooterProps) {
             current={props.shown?.orgId ?? null}
             personalUnread={props.personalUnread}
             personalAccount={props.personalAccount}
-            notSent={props.notSent}
             onSwitch={props.onSwitch}
           >
             {props.shown === null ? (
@@ -225,7 +222,7 @@ function NotSentNote({
   return (
     <Button asChild variant="ghost-muted" size="note" className="shrink-0">
       <Link
-        to="/settings/organization"
+        to="/settings/organization/not-sent"
         data-sync="not-sent"
         title={`${formatChangesNotSent(count)} · ${server}`}
       >

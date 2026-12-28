@@ -3,7 +3,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "~/__tests__/render-at";
-import { SHOWING_NORTHWIND, serverWith } from "~/__tests__/server-state";
+import {
+  NORTHWIND_ID,
+  SHOWING_NORTHWIND,
+  serverWith,
+} from "~/__tests__/server-state";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 
 const CONNECTION = {
@@ -69,7 +73,11 @@ beforeEach(() => {
   host.get.mockResolvedValue(serverWith(CONNECTION));
   host.disconnect.mockReset();
   host.syncStatus.mockReset();
-  host.syncStatus.mockResolvedValue({ status: { state: "synced" }, next: 1 });
+  host.syncStatus.mockResolvedValue({
+    orgId: NORTHWIND_ID,
+    status: { state: "synced" },
+    next: 1,
+  });
   host.notify.mockReset();
 });
 
@@ -114,7 +122,7 @@ it.each([
   "offers Disconnect at the bottom of the page while $state",
   async ({ connection, status }) => {
     host.get.mockResolvedValue(serverWith(connection));
-    host.syncStatus.mockResolvedValue({ status, next: 1 });
+    host.syncStatus.mockResolvedValue({ orgId: NORTHWIND_ID, status, next: 1 });
     openOrganization();
 
     const last = await screen.findByRole("region", { name: "Join or leave" });

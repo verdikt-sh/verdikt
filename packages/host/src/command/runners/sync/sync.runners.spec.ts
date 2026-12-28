@@ -109,6 +109,44 @@ describe("the commands of what is not sent", () => {
     });
   });
 
+  it("lists a document over the limit, and forgets it no more than it sends it", async () => {
+    await connected.playSync({
+      upload: null,
+      unsent: [
+        {
+          id: `too-large:${RATE}:plan.md`,
+          kind: "document",
+          rowId: `too-large:${RATE}:plan.md`,
+          title: "plan.md",
+          reason: "too-large",
+          since: SINCE,
+          retries: false,
+          retryable: false,
+          tooLarge: { size: 2048, maxBytes: 1024 },
+        },
+      ],
+    });
+    const { bed } = connected;
+
+    await expect(bed.run(["sync", "unsent"])).resolves.toMatchObject({
+      out: expect.stringMatching(/document\s+plan\.md\s+too-large/u),
+    });
+    await expect(
+      bed.run(["sync", "dismiss", "plan.md", "--yes"]),
+    ).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining("Make it smaller."),
+    });
+    await expect(bed.run(["sync", "retry", "plan.md"])).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining("Make it smaller."),
+    });
+    await expect(bed.run(["sync", "retry"])).resolves.toMatchObject({
+      exit: 0,
+      out: "Nothing here can be sent again. See why: verdikt sync unsent",
+    });
+  });
+
   it("says when a change has no text to keep, and when none has that name", async () => {
     await failing();
     const { bed } = connected;

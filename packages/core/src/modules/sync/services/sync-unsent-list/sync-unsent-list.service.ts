@@ -5,6 +5,10 @@ import {
   type SyncWriter,
 } from "@repo/core/libs/sync/sync-outbox";
 import {
+  ShareableDocumentService,
+  type TooLargeDocument,
+} from "@repo/core/modules/shareable-document/shareable-document.service";
+import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
@@ -46,11 +50,46 @@ const NOTHING_SHOWN: ShownUnsent = {
 
 export interface UnsentCounts {
   unsent: SyncUnsent;
+  waiting: number;
   pending: boolean;
+}
+
+function tooLargeIdOf({ taskId, path }: TooLargeDocument): string {
+  return `too-large:${taskId}:${path}`;
+}
+
+function tooLargeItemOf(
+  document: TooLargeDocument,
+  titles: ReadonlyMap<string, string>,
+): UnsentItemResponseDto {
+  const { taskId, path, size, maxBytes, since } = document;
+  const id = tooLargeIdOf(document);
+  return {
+    id,
+    kind: "document",
+    rowId: id,
+    taskId,
+    taskTitle: titles.get(taskId) ?? null,
+    title: path.slice(path.lastIndexOf("/") + 1),
+    path,
+    threadId: null,
+    deleted: false,
+    reason: "too-large",
+    since: since.toISOString(),
+    nextAttemptAt: null,
+    retries: false,
+    retryable: false,
+    copies: false,
+    inside: 0,
+    tooLarge: { size, maxBytes },
+  };
 }
 
 @Injectable()
 export class SyncUnsentListService implements UnsentListPort {
+  private readonly tooLargeSeen = new Map<string, string>();
+  private tooLargeChanges = 0;
+
   public constructor(
     @Inject(UNSENT_SUBJECTS) private readonly subjects: UnsentSubjects,
     @Inject(SYNC_ORGANISATION_REPOSITORY)
@@ -60,22 +99,49 @@ export class SyncUnsentListService implements UnsentListPort {
     private readonly retries: SyncRetryService,
     private readonly tasks: TaskService,
     private readonly team: TeamService,
+    private readonly documents: ShareableDocumentService,
   ) {}
 
+  private get version(): number {
+    return this.unsent.version + this.tooLargeChanges;
+  }
+
+  public none(): SyncUnsent {
+    return { count: 0, waiting: 0, version: this.version, trouble: false };
+  }
+
   public async counts(writer: SyncWriter): Promise<UnsentCounts> {
-    const waiting = await this.outboxes.waitingInAll(writer);
-    const { version } = this.unsent;
-    if (this.retries.inTrouble(writer.orgId)) {
-      return {
-        unsent: { count: waiting, version, trouble: true },
-        pending: false,
-      };
-    }
-    const shown = await this.shown(writer);
+    const [waiting, shown, tooLarge] = await Promise.all([
+      this.outboxes.waitingInAll(writer),
+      this.shown(writer),
+      this.tooLarge(writer),
+    ]);
+    const unlisted = Math.max(0, waiting - shown.waiting);
+    const trouble = this.retries.inTrouble(writer.orgId);
     return {
-      unsent: { count: shown.causes.length, version, trouble: false },
-      pending: waiting > shown.waiting,
+      unsent: {
+        count: shown.causes.length + tooLarge.length,
+        waiting: unlisted,
+        version: this.version,
+        trouble,
+      },
+      waiting,
+      pending: !trouble && unlisted > 0,
     };
+  }
+
+  public async failuresOf(writer: SyncWriter): Promise<number> {
+    const trouble = this.retries.inTrouble(writer.orgId);
+    const [shown, tooLarge, waiting] = await Promise.all([
+      this.shown(writer),
+      this.documents.tooLarge(writer),
+      trouble ? this.outboxes.waitingInAll(writer) : 0,
+    ]);
+    return (
+      shown.causes.length +
+      tooLarge.length +
+      Math.max(0, waiting - shown.waiting)
+    );
   }
 
   public async list(orgId: string): Promise<UnsentItemResponseDto[]> {
@@ -83,13 +149,16 @@ export class SyncUnsentListService implements UnsentListPort {
     if (organisation === null) {
       return [];
     }
-    const { causes, inside } = await this.shown(organisation.writer);
+    const [{ causes, inside }, tooLarge] = await Promise.all([
+      this.shown(organisation.writer),
+      this.documents.tooLarge(organisation.writer),
+    ]);
     const subjects = await this.described(causes);
-    const titles = await this.titlesOf(
-      orgId,
-      [...subjects.values()].flatMap(({ taskId }) => taskId ?? []),
-    );
-    return causes.flatMap(({ unsent, entry }) => {
+    const titles = await this.titlesOf(orgId, [
+      ...[...subjects.values()].flatMap(({ taskId }) => taskId ?? []),
+      ...tooLarge.map(({ taskId }) => taskId),
+    ]);
+    const writes = causes.flatMap(({ unsent, entry }) => {
       const subject = subjects.get(unsent.id);
       return subject === undefined
         ? []
@@ -102,12 +171,18 @@ export class SyncUnsentListService implements UnsentListPort {
               deleted: deletesRow(entry),
               reason: unsent.reason,
               since: unsent.firstFailedAt.toISOString(),
+              nextAttemptAt: unsent.nextAttemptAt?.toISOString() ?? null,
               retries: unsent.retriesAlone,
               retryable: unsent.retryable,
               inside: inside.get(unsent.id) ?? 0,
+              tooLarge: null,
             },
           ];
     });
+    return [
+      ...writes,
+      ...tooLarge.map((document) => tooLargeItemOf(document, titles)),
+    ].toSorted((left, right) => right.since.localeCompare(left.since));
   }
 
   public async textOf({
@@ -132,6 +207,17 @@ export class SyncUnsentListService implements UnsentListPort {
     return held === undefined
       ? null
       : this.subjects[unsent.name].textOf(held.entry);
+  }
+
+  private async tooLarge(writer: SyncWriter): Promise<TooLargeDocument[]> {
+    const documents = await this.documents.tooLarge(writer);
+    const seen = JSON.stringify(documents);
+    const before = this.tooLargeSeen.get(writer.orgId) ?? "[]";
+    if (before !== seen) {
+      this.tooLargeSeen.set(writer.orgId, seen);
+      this.tooLargeChanges += 1;
+    }
+    return documents;
   }
 
   private async held(

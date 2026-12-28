@@ -1,4 +1,9 @@
-import type { ServerConnection, SyncStatus, SyncUnsent } from "@repo/sdk";
+import type {
+  ServerConnection,
+  SyncStatus,
+  SyncUnsent,
+  UnsentElsewhere,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -90,12 +95,28 @@ type Seed = {
   status?: SyncStatus;
   unsent?: SyncUnsent;
   live?: boolean;
+  orgId?: string | null;
+  unsentElsewhere?: UnsentElsewhere[];
 };
 
-const NOTHING_UNSENT: SyncUnsent = { count: 0, version: 0, trouble: false };
+const OTHER_ID = "0193f5a0-7c1e-7a00-8000-0000000000b2";
+
+const NOTHING_UNSENT: SyncUnsent = {
+  count: 0,
+  waiting: 0,
+  version: 0,
+  trouble: false,
+};
 
 async function mount(
-  { connection, status, unsent = NOTHING_UNSENT, live = true }: Seed,
+  {
+    connection,
+    status,
+    unsent = NOTHING_UNSENT,
+    unsentElsewhere = [],
+    live = true,
+    orgId = connection?.orgId ?? null,
+  }: Seed,
   at = "/settings",
 ) {
   const queryClient = new QueryClient();
@@ -104,8 +125,10 @@ async function mount(
   }
   if (status !== undefined) {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
+      orgId,
       status,
       unsent,
+      unsentElsewhere,
       live,
       restored: null,
       pulled: 0,
@@ -154,6 +177,18 @@ it("shows the organisation with no status until the status is read", async () =>
   expect(shownStatus()).toBeNull();
 });
 
+it("says nothing of the shown organisation while the status is still of another one", async () => {
+  await mount({
+    connection: CONNECTION,
+    status: { state: "synced" },
+    unsent: { count: 4, waiting: 0, version: 1, trouble: false },
+    orgId: OTHER_ID,
+  });
+
+  expect(screen.getByText("Northwind")).toBeInTheDocument();
+  expect(shownStatus()).toBeNull();
+});
+
 it("shows no status while the host still says solo", async () => {
   await mount({ connection: CONNECTION, status: { state: "solo" } });
 
@@ -192,7 +227,7 @@ it.each([
     await mount({
       connection: CONNECTION,
       status,
-      unsent: { count: 4, version: 1, trouble },
+      unsent: { count: 4, waiting: 0, version: 1, trouble },
     });
 
     expect(shownStatus()).toMatch(label);
@@ -210,7 +245,8 @@ it.each([
     await mount({
       connection: CONNECTION,
       status,
-      unsent: { count, version: 1, trouble: false },
+      unsent: { count, waiting: 0, version: 1, trouble: false },
+      unsentElsewhere: [],
       live: false,
     });
 
@@ -218,21 +254,28 @@ it.each([
   },
 );
 
-it("says in the menu how many changes wait while the server is unreachable", async () => {
+it("counts what failed and what waits together while the server is in trouble", async () => {
   await mount({
     connection: CONNECTION,
-    status: { state: "offline", waiting: 1, lastSyncedAt: null },
+    status: { state: "synced" },
+    unsent: { count: 3, waiting: 9, version: 1, trouble: true },
   });
 
-  fireEvent.keyDown(screen.getByRole("button", { name: /^Northwind/u }), {
-    key: "Enter",
+  expect(shownStatus()).toBe("12 not sent");
+});
+
+it("keeps the menu to the spaces, whatever is not sent", async () => {
+  await mount({
+    connection: CONNECTION,
+    status: { state: "synced" },
+    unsent: { count: 6, waiting: 0, version: 1, trouble: false },
   });
+
+  await openMenu(/^Northwind/u);
 
   expect(
-    await screen.findByRole("menuitem", {
-      name: "1 change waits on this device",
-    }),
-  ).toBeInTheDocument();
+    screen.getAllByRole("menuitem").map((entry) => entry.textContent),
+  ).toEqual(["Join another organization"]);
 });
 
 it("says Syncing, never Synced, while the server is unreachable within the grace, then Offline", async () => {
@@ -244,8 +287,10 @@ it("says Syncing, never Synced, while the server is unreachable within the grace
 
   act(() => {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
-      status: { state: "offline", waiting: 0, lastSyncedAt: null },
-      unsent: { count: 0, version: 0, trouble: false },
+      orgId: NORTHWIND_ID,
+      status: { state: "offline", waiting: 2, lastSyncedAt: null },
+      unsent: { count: 0, waiting: 2, version: 0, trouble: false },
+      unsentElsewhere: [],
       live: true,
       restored: null,
       pulled: 0,
@@ -273,8 +318,10 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
   const seen = (state: SyncStatus, next: number) => {
     act(() => {
       queryClient.setQueryData(syncStatusQuery().queryKey, {
+        orgId: NORTHWIND_ID,
         status: state,
-        unsent: { count: 0, version: 0, trouble: false },
+        unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+        unsentElsewhere: [],
         live: true,
         restored: null,
         pulled: 0,
@@ -541,4 +588,28 @@ it("marks no space for a session that failed or only works, nor the footer", asy
 
   expect(screen.queryByLabelText("Unread activity")).not.toBeInTheDocument();
   expect(screen.queryByLabelText(ELSEWHERE)).not.toBeInTheDocument();
+});
+
+it("says while Personal is shown that an organisation could not send, on its line and on the switcher", async () => {
+  const { queryClient } = await mount({
+    connection: CONNECTION,
+    status: { state: "solo" },
+    orgId: null,
+    unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 2 }],
+  });
+  act(() => {
+    queryClient.setQueryData(serverQuery().queryKey, {
+      connections: [CONNECTION],
+      shown: null,
+    });
+  });
+
+  expect(
+    await screen.findByRole("img", { name: "Not sent in another space" }),
+  ).toBeInTheDocument();
+  await openMenu(/Personal/u);
+
+  expect(
+    screen.getByRole("menuitemradio", { name: /^Northwind\s*2 not sent$/u }),
+  ).toBeInTheDocument();
 });

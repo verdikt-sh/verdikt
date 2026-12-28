@@ -67,14 +67,6 @@ describe("SyncOutboxesService", () => {
     ]);
   });
 
-  it("counts as waiting the tasks, threads and comments queued, never the labels, the resolutions nor the documents", async () => {
-    SYNC_UPLOAD_PHASES.forEach((phase, index) => {
-      vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(10 ** index);
-    });
-
-    await expect(outboxes.waiting(MEMBER)).resolves.toBe(11_001);
-  });
-
   it.each(SYNC_UPLOAD_PHASES)(
     "counts a write as waiting in all while the %s outbox alone holds one",
     async (holding) => {

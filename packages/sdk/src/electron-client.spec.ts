@@ -1240,10 +1240,12 @@ describe("the request of a failed call", () => {
       sync: {
         watchStatus: os.sync.watchStatus.handler(async function* () {
           yield {
+            orgId: null,
             status: { state: "solo" as const },
             pulled: 0,
             next: 1,
-            unsent: { count: 0, version: 0, trouble: false },
+            unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+            unsentElsewhere: [],
             live: true,
             restored: null,
           };
@@ -1366,10 +1368,12 @@ function streamingHost(): ServedHost {
     sync: {
       watchStatus: os.sync.watchStatus.handler(async function* () {
         yield {
+          orgId: null,
           status: { state: "solo" as const },
           pulled: 0,
           next: 1,
-          unsent: { count: 0, version: 0, trouble: false },
+          unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+          unsentElsewhere: [],
           live: true,
           restored: null,
         };

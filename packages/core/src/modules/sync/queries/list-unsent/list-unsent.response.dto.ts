@@ -3,6 +3,11 @@ import type {
   UnsentReason,
 } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 
+export interface UnsentSize {
+  size: number;
+  maxBytes: number | null;
+}
+
 export interface UnsentItemResponseDto {
   id: string;
   kind: UnsentKind;
@@ -15,8 +20,10 @@ export interface UnsentItemResponseDto {
   deleted: boolean;
   reason: UnsentReason;
   since: string;
+  nextAttemptAt: string | null;
   retries: boolean;
   retryable: boolean;
   copies: boolean;
   inside: number;
+  tooLarge: UnsentSize | null;
 }

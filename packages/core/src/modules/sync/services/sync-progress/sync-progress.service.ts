@@ -10,14 +10,13 @@ import type {
   SyncProgress,
   SyncRestored,
   SyncUpload,
+  UnsentElsewhere,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
 import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-unsent-list/sync-unsent-list.service";
 
 const NOTHING_SENT = { sent: 0, total: 0 };
-
-const NOTHING_UNSENT = { count: 0, version: 0, trouble: false };
 
 @Injectable()
 export class SyncProgressService {
@@ -31,8 +30,11 @@ export class SyncProgressService {
   ) {}
 
   public async progress(orgId: string | null): Promise<SyncProgress> {
-    const attached =
-      orgId === null ? null : await this.organisations.findAttachedTo(orgId);
+    const all = await this.organisations.findAttached();
+    const attached = all.find((each) => each.orgId === orgId) ?? null;
+    const unsentElsewhere = await this.elsewhere(
+      all.filter((each) => each !== attached),
+    );
     if (attached === null) {
       return {
         upload: null,
@@ -41,23 +43,25 @@ export class SyncProgressService {
         behind: true,
         live: true,
         lastSyncedAt: null,
-        unsent: NOTHING_UNSENT,
+        unsent: this.unsent.none(),
+        unsentElsewhere,
         restored: null,
       };
     }
     const { writer } = attached;
-    const { unsent, pending } = await this.unsent.counts(writer);
+    const { unsent, waiting, pending } = await this.unsent.counts(writer);
     return {
       upload:
         attached.resend === null
           ? this.uploadOf(attached)
           : await this.resendOf(attached),
-      waiting: await this.outboxes.waiting(writer),
+      waiting,
       pending: pending || attached.owesResend,
       behind: this.pokes.behind(attached.orgId, attached.cursor),
       live: this.pokes.hears(attached.orgId),
       lastSyncedAt: attached.lastSyncedAt?.toISOString() ?? null,
       unsent,
+      unsentElsewhere,
       restored: this.restoredOf(attached),
     };
   }
@@ -108,5 +112,17 @@ export class SyncProgressService {
       now - endedAt.getTime() > RESTORE_TOLD_FOR_MS
       ? null
       : { orgId, at: endedAt.toISOString() };
+  }
+
+  private async elsewhere(
+    organisations: readonly SyncOrganisationAggregate[],
+  ): Promise<UnsentElsewhere[]> {
+    const counted = await Promise.all(
+      organisations.map(async ({ orgId, writer }) => ({
+        orgId,
+        count: await this.unsent.failuresOf(writer),
+      })),
+    );
+    return counted.filter(({ count }) => count > 0);
   }
 }

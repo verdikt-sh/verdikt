@@ -32,8 +32,10 @@ let logged: MockInstance<typeof console.error>;
 const host = vi.hoisted(() => ({
   status: "connected",
   snapshot: {
+    orgId: null,
     status: { state: "solo" },
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     pulled: 0,
@@ -93,8 +95,10 @@ let queryClient: QueryClient;
 
 function snapshot(status: SyncStatus, next: number): SyncStatusSnapshot {
   return {
+    orgId: null,
     status,
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     pulled: 0,
@@ -384,6 +388,7 @@ it("reads the status from the host for a reader with no stream yet", async () =>
 });
 
 function heldLists(): readonly (readonly unknown[])[] {
+  host.server.mockReturnValue(new Promise(() => undefined));
   const keys: readonly (readonly unknown[])[] = [
     taskListQuery().queryKey,
     commentThreadsQuery("task-1", "plan.md").queryKey,
@@ -408,7 +413,8 @@ it("reads the tasks, the comments, their author, the unread comments and the ser
   const keys = heldLists();
   streams(snapshot({ state: "synced" }, 4), {
     ...snapshot({ state: "synced" }, 5),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     pulled: 1,
@@ -436,7 +442,8 @@ it("reads the lists again when the status the page holds already counts a pull, 
   const keys = heldLists();
   queryClient.setQueryData(syncStatusQuery().queryKey, {
     ...snapshot({ state: "synced" }, 4),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     pulled: 3,
@@ -465,7 +472,8 @@ it("writes the status of a pull only once the task list shown was read again", a
   });
   streams(snapshot({ state: "syncing" }, 4), {
     ...snapshot({ state: "synced" }, 5),
-    unsent: { count: 0, version: 0, trouble: false },
+    unsent: { count: 0, waiting: 0, version: 0, trouble: false },
+    unsentElsewhere: [],
     live: true,
     restored: null,
     pulled: 1,
