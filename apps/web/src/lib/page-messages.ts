@@ -178,7 +178,7 @@ export const PAGE_MESSAGES = {
   "SYNC.RESTORED": {
     text: "{organisation} was restored from a backup",
     detail:
-      "This device sent its work again. A colleague's recent work is back once they open Verdikt.",
+      "This device sent its work again. A colleague's recent work may be missing until they open Verdikt.",
   },
   "SYNC.DISCONNECTED": {
     text: "Disconnected",

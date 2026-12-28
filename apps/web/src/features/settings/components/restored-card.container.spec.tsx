@@ -62,7 +62,7 @@ it("says that the server was restored, and that a colleague's work may be missin
   expect(
     screen.getByRole("note", { name: "Northwind was restored from a backup" }),
   ).toHaveTextContent(
-    "this device sent its work again. What a colleague did since the backup is back once they open Verdikt.",
+    "this device sent its work again. A colleague's work since the backup may be missing until they open Verdikt.",
   );
 });
 

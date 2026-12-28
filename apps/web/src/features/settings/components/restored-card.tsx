@@ -26,9 +26,9 @@ export function RestoredCard({ organisation, at }: RestoredCardProps) {
         <div className="min-w-0">
           <p className="font-medium wrap-anywhere">{title}</p>
           <p className="mt-1 text-note-muted">
-            On {formatDay(Date.parse(at))}, this device sent its work again.
-            What a colleague did since the backup is back once they open
-            Verdikt.
+            On {formatDay(Date.parse(at))}, this device sent its work again. A
+            colleague&apos;s work since the backup may be missing until they
+            open Verdikt.
           </p>
         </div>
       </div>
