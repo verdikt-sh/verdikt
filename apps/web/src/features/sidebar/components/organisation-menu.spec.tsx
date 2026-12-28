@@ -18,8 +18,14 @@ const NORTHWIND = "0193f5a0-7c1e-7a00-8000-000000000001";
 const CONTOSO = "0193f5a0-7c1e-7a00-8000-000000000002";
 
 const ORGANISATIONS = [
-  { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
-  { orgId: CONTOSO, name: "Contoso", unread: true, leaving: false },
+  {
+    orgId: NORTHWIND,
+    name: "Northwind",
+    unread: false,
+    notSent: 0,
+    leaving: false,
+  },
+  { orgId: CONTOSO, name: "Contoso", unread: true, notSent: 0, leaving: false },
 ];
 
 function pageSaying(text: string) {
@@ -40,7 +46,7 @@ async function showTrigger(
         organisations={ORGANISATIONS}
         current={NORTHWIND}
         personalUnread={false}
-        notSent={{ count: 0, asOne: false, items: [], failed: false }}
+        notSent={{ count: 0, waiting: 0, items: [], failed: false }}
         onSwitch={onSwitch}
         {...props}
       >
@@ -150,8 +156,20 @@ it.each([
 it("leaves the trigger unmarked when no other space has unread activity, nor one being left", async () => {
   await renderMenu({
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
-      { orgId: CONTOSO, name: "Contoso", unread: true, leaving: true },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
+      {
+        orgId: CONTOSO,
+        name: "Contoso",
+        unread: true,
+        notSent: 0,
+        leaving: true,
+      },
     ],
   });
 
@@ -160,11 +178,59 @@ it("leaves the trigger unmarked when no other space has unread activity, nor one
   ).not.toBeInTheDocument();
 });
 
+it("counts on its line what another organisation could not send, and marks the trigger, but not for one being left", async () => {
+  await renderMenu({
+    organisations: [
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
+      {
+        orgId: CONTOSO,
+        name: "Contoso",
+        unread: false,
+        notSent: 3,
+        leaving: false,
+      },
+      {
+        orgId: "fabrikam",
+        name: "Fabrikam",
+        unread: false,
+        notSent: 4,
+        leaving: true,
+      },
+    ],
+  });
+
+  expect(
+    screen.getByRole("menuitemradio", { name: /^Contoso\s*3 not sent$/u }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("4 not sent")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Northwind/ })).toContainElement(
+    screen.getByRole("img", { name: "Not sent in another space" }),
+  );
+});
+
 it("shows an organisation being left as Leaving…, and lets nobody switch to it", async () => {
   const { onSwitch } = await renderMenu({
     organisations: [
-      { orgId: NORTHWIND, name: "Northwind", unread: false, leaving: false },
-      { orgId: CONTOSO, name: "Contoso", unread: false, leaving: true },
+      {
+        orgId: NORTHWIND,
+        name: "Northwind",
+        unread: false,
+        notSent: 0,
+        leaving: false,
+      },
+      {
+        orgId: CONTOSO,
+        name: "Contoso",
+        unread: false,
+        notSent: 0,
+        leaving: true,
+      },
     ],
   });
 
@@ -254,6 +320,7 @@ it("shows the Claude account of each space under its name", async () => {
         name: "Northwind",
         account: "robin@acme.example.com",
         unread: false,
+        notSent: 0,
         leaving: false,
       },
     ],

@@ -24,11 +24,15 @@ import { SyncSessionService } from "@repo/core/modules/sync/services/sync-sessio
 import { documentContentHash } from "@repo/server-contract/document-content";
 import { documentKindOf } from "@repo/server-contract/document-path";
 
-const REFUSED_CONTENTS: Record<PutDocumentRefusal, UnsentReason | null> = {
-  "hash-mismatch": "content-missing",
-  "not-text": "invalid",
-  "kind-not-kept": null,
-  "too-large": null,
+type RefusedContent =
+  | { reason: UnsentReason }
+  | { reason: null; notShared: "kind" | "size" };
+
+const REFUSED_CONTENTS: Record<PutDocumentRefusal, RefusedContent> = {
+  "hash-mismatch": { reason: "content-missing" },
+  "not-text": { reason: "invalid" },
+  "kind-not-kept": { reason: null, notShared: "kind" },
+  "too-large": { reason: null, notShared: "size" },
 };
 
 export type CarryOutcome =
@@ -182,11 +186,15 @@ export class SyncDocumentCarryService {
       id: row.id,
       reason: sent,
     });
-    const reason = REFUSED_CONTENTS[sent];
-    if (reason !== null) {
-      return { kind: "unsent", reason };
+    const refused = REFUSED_CONTENTS[sent];
+    if (refused.reason !== null) {
+      return { kind: "unsent", reason: refused.reason };
     }
-    await this.documents.refuse({ taskId: row.taskId, path: row.path });
+    await this.documents.refuse({
+      taskId: row.taskId,
+      path: row.path,
+      notShared: refused.notShared,
+    });
     return { kind: "held-back" };
   }
 }

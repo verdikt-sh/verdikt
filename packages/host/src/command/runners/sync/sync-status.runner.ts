@@ -34,16 +34,17 @@ function statusText(status: SyncStatus): string {
 
 function outputOf({
   status,
-  unsent: { count },
+  unsent: { count, waiting, trouble },
   restored,
 }: SyncStatusSnapshot): CommandOutput {
+  const notSent = trouble ? count + waiting : count;
   return {
-    data: { ...status, notSent: count, restored },
+    data: { ...status, notSent, restored },
     text: [
       statusText(status),
-      ...(count === 0
+      ...(notSent === 0
         ? []
-        : [`${String(count)} not sent. See why: verdikt sync unsent`]),
+        : [`${String(notSent)} not sent. See why: verdikt sync unsent`]),
       ...(restored === null
         ? []
         : [

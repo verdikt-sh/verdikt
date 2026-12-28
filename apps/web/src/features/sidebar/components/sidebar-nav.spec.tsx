@@ -28,6 +28,7 @@ async function renderNav(
     showBoard = false,
     insights = { runningOut: false },
     automationsToLookAt = 0,
+    notSent = null,
     path = "/",
   }: Partial<ComponentProps<typeof SidebarNav>> & { path?: string } = {},
 ) {
@@ -39,6 +40,7 @@ async function renderNav(
           showBoard={showBoard}
           insights={insights}
           automationsToLookAt={automationsToLookAt}
+          notSent={notSent}
         />
       </TooltipProvider>
     ),
@@ -56,6 +58,7 @@ async function renderNav(
       createRoute({ getParentRoute: () => rootRoute, path: "/flows" }),
       createRoute({ getParentRoute: () => rootRoute, path: "/insights" }),
       createRoute({ getParentRoute: () => rootRoute, path: "/automations" }),
+      createRoute({ getParentRoute: () => rootRoute, path: "/not-sent" }),
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/flows/$flowId",
@@ -245,4 +248,24 @@ it("leaves the count out when no automation asks for the user", async () => {
   await renderNav(null);
 
   expect(screen.getByRole("link", { name: "Automations" })).toBeVisible();
+});
+
+it("leads to what is not sent, last and with its count, only when told of it", async () => {
+  const { pathname } = await renderNav(null, { notSent: 3 });
+
+  expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
+    /InsightsNot sent 3 to look at$/u,
+  );
+  fireEvent.click(screen.getByRole("link", { name: /^Not sent/u }));
+  await vi.waitFor(() => {
+    expect(pathname()).toBe("/not-sent");
+  });
+});
+
+it("leaves Not sent out while everything is sent", async () => {
+  await renderNav(null);
+
+  expect(
+    screen.queryByRole("link", { name: /^Not sent/u }),
+  ).not.toBeInTheDocument();
 });

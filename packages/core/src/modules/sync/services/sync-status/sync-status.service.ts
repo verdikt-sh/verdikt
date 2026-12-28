@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -10,11 +11,13 @@ import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/pre
 import { MemberDirectoryChangedEvent } from "@repo/core/modules/server/domain/member-directory/member-directory-changed.event";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import { DocumentHeldBackEvent } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { SyncStatusDomainService } from "@repo/core/modules/sync/domain/services/sync-status/sync-status.domain-service";
 import type {
   SyncRestored,
   SyncStatus,
   SyncUnsent,
+  UnsentElsewhere,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 import type { GetSyncStatusResponseDto } from "@repo/core/modules/sync/queries/get-sync-status/get-sync-status.response.dto";
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
@@ -32,8 +35,10 @@ export interface WatchSyncStatusOptions {
 }
 
 interface ShownStatus {
+  orgId: string | null;
   status: SyncStatus;
   unsent: SyncUnsent;
+  unsentElsewhere: UnsentElsewhere[];
   restored: SyncRestored | null;
   live: boolean;
   pulled: number;
@@ -54,6 +59,7 @@ function stepOfSameUpload(shown: SyncStatus, status: SyncStatus): boolean {
 }
 
 type SyncStatusTrigger =
+  | DocumentHeldBackEvent
   | ServerStateChangedEvent
   | ServerCheckedEvent
   | MemberDirectoryChangedEvent
@@ -61,6 +67,7 @@ type SyncStatusTrigger =
   | PreferenceChangedEvent;
 
 @EventsHandler(
+  DocumentHeldBackEvent,
   ServerStateChangedEvent,
   ServerCheckedEvent,
   MemberDirectoryChangedEvent,
@@ -75,7 +82,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   private readonly logger: LoggerPort;
   private publishedAt = 0;
   private pulled = 0;
-  private refreshing: Promise<void> = Promise.resolve();
+  private readonly reads = new CoalescedRun(() => this.read());
 
   public constructor(
     private readonly sync: SyncSessionService,
@@ -110,9 +117,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   }
 
   public refresh(): Promise<void> {
-    const turn = this.refreshing.then(() => this.read());
-    this.refreshing = turn.catch(() => undefined);
-    return turn;
+    return this.reads.run();
   }
 
   public notePulled(): void {
@@ -159,13 +164,16 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     ]);
     const facts = { ...link, ...(played ?? progress) };
     const status = this.statuses.statusOf(facts);
-    const { unsent, live, restored } = facts;
+    const { unsentElsewhere, live, restored } = facts;
+    const unsent = this.statuses.unsentOf(facts, status);
     const shown = this.stream.latest?.value ?? null;
     const now = this.clock.now().getTime();
     if (
       shown?.pulled === this.pulled &&
+      shown.orgId === orgId &&
       shown.live === live &&
       isDeepStrictEqual(shown.unsent, unsent) &&
+      isDeepStrictEqual(shown.unsentElsewhere, unsentElsewhere) &&
       isDeepStrictEqual(shown.restored, restored) &&
       stepOfSameUpload(shown.status, status) &&
       now - this.publishedAt < PROGRESS_INTERVAL_MS
@@ -174,8 +182,10 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     }
     if (
       this.stream.publish({
+        orgId,
         status,
         unsent,
+        unsentElsewhere,
         live,
         restored,
         pulled: this.pulled,

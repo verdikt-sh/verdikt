@@ -32,7 +32,7 @@ function Said({
       title={`${UNSENT_TEXTS.mark}.`}
       note={triedAgain ? `${reason} ${UNSENT_TEXTS.triedAgain}` : reason}
       actions={[
-        main,
+        ...(main === null ? [] : [main]),
         ...(copyPath === null
           ? []
           : [

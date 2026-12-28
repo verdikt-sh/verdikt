@@ -10,6 +10,7 @@ type ServerDisk = { total: number; free: number };
 export type TestServerScript = {
   answers: "ok" | "unreachable";
   organisation: string;
+  documents: { keptKinds: string[]; maxBytes: number };
   release: string;
   protocol: number;
   appFloor: { protocol: number; release: string };
@@ -173,6 +174,10 @@ export type TestServerScript = {
 export const NORTHWIND: TestServerScript = {
   answers: "ok",
   organisation: "Northwind",
+  documents: {
+    keptKinds: ["markdown", "html", "image", "pdf"],
+    maxBytes: 25 * 1024 * 1024,
+  },
   release: "0.1.0",
   protocol: 1,
   appFloor: { protocol: 1, release: "0.1.0" },

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type {
   SyncFacts,
   SyncStatus,
+  SyncUnsent,
   SyncUpload,
 } from "@repo/core/modules/sync/domain/sync-status/sync-status.types";
 
@@ -26,6 +27,11 @@ function uploadingOf(upload: SyncUpload | null): SyncStatus | null {
 
 @Injectable()
 export class SyncStatusDomainService {
+  public unsentOf({ unsent }: SyncFacts, { state }: SyncStatus): SyncUnsent {
+    const stuck = unsent.trouble || state === "offline" || state === "paused";
+    return stuck ? unsent : { ...unsent, waiting: 0 };
+  }
+
   public statusOf(facts: SyncFacts): SyncStatus {
     if (!facts.connected) {
       return { state: "solo" };

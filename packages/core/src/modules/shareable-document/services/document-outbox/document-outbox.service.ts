@@ -7,6 +7,7 @@ import {
 import type {
   DocumentOutboxEntry,
   DocumentPageInput,
+  DocumentReadInput,
   DocumentSaveArgs,
   DocumentSent,
   DocumentUploadKind,
@@ -206,6 +207,18 @@ export class DocumentOutboxService {
       .select((eb) => eb.fn.countAll<number | string>().as("count"))
       .executeTakeFirstOrThrow();
     return Number(row.count);
+  }
+
+  public tooLarge(scope: DocumentUploadScope): Promise<DocumentReadInput[]> {
+    const { keptKinds, maxBytes } = this.settings.of(scope.orgId);
+    return this.inScope(scope)
+      .select(["document.task_id as taskId", "document.path"])
+      .where("document.deleted_at", "is", null)
+      .where("document.size", ">", maxBytes)
+      .where((where) =>
+        where.or(keptKinds.map((kind) => ofDocumentKind(where, kind))),
+      )
+      .execute();
   }
 
   public async outboxPage(
