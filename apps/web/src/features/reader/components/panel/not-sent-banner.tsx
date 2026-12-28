@@ -1,10 +1,11 @@
-import type { UnsentItem } from "@repo/sdk";
+import type { ServerConnection, UnsentItem } from "@repo/sdk";
 import { CloudOff } from "lucide-react";
 
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useUnsentDocuments } from "~/api/unsent.queries";
 import { Banner } from "~/components/ui/banner";
 import type { CopyControl } from "~/features/reader/hooks/use-reader-copy";
+import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useUnsentActions } from "~/hooks/use-unsent-actions";
 import { pathInTaskFolder } from "~/lib/task-folder";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
@@ -17,12 +18,14 @@ type NotSentBannerProps = {
 
 function Said({
   item,
+  connection,
   copyPath,
 }: {
   item: UnsentItem;
+  connection: ServerConnection;
   copyPath: CopyControl | null;
 }) {
-  const { reason, triedAgain, main } = useUnsentActions(item);
+  const { reason, triedAgain, main } = useUnsentActions(item, connection);
   return (
     <Banner
       tone="warning"
@@ -50,7 +53,11 @@ export function NotSentBanner({ taskId, path, copyPath }: NotSentBannerProps) {
   const item =
     useUnsentDocuments(taskId).find((unsent) => unsent.path === path) ?? null;
   const heldBack = useNotShared(taskId).has(pathInTaskFolder(path) ?? "");
-  return item === null || item.deleted || heldBack ? null : (
-    <Said item={item} copyPath={copyPath} />
+  const { connection } = useCurrentConnection();
+  return item === null ||
+    connection === null ||
+    item.deleted ||
+    heldBack ? null : (
+    <Said item={item} connection={connection} copyPath={copyPath} />
   );
 }

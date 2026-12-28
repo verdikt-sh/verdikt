@@ -30,7 +30,7 @@ export function UnsentLink({ item, onClick, ...props }: UnsentLinkProps) {
     );
   }
   if (taskId === null || deleted) {
-    return <Link {...props} to="/settings/organization" onClick={onClick} />;
+    return <Link {...props} to="/not-sent" onClick={onClick} />;
   }
   const to = mine ? "/tasks/$taskId" : "/board/tasks/$taskId";
   if (path === null) {

@@ -57,8 +57,13 @@ async function renderFooter(props: ComponentProps<typeof SidebarFooter>) {
     path: "/settings/organization",
     component: () => <p>Organization settings</p>,
   });
+  const notSent = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/not-sent",
+    component: () => <p>What is not sent</p>,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, organization]),
+    routeTree: rootRoute.addChildren([home, organization, notSent]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(<RouterProvider router={router} />);
@@ -250,4 +255,12 @@ it("shows no tooltip when the focus comes back to the icon from a dialog that cl
     icon.focus();
   });
   expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+});
+
+it("leads from the count of what is not sent to its page", async () => {
+  await connected({ state: "not-sent", count: 3, syncing: false });
+
+  fireEvent.click(screen.getByRole("link", { name: "3 not sent" }));
+
+  expect(await screen.findByText("What is not sent")).toBeInTheDocument();
 });

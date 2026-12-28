@@ -8,6 +8,13 @@ type Named = Pick<
   "kind" | "title" | "path" | "taskTitle" | "deleted"
 >;
 
+export type UnsentCounts = {
+  count: number;
+  waiting: number;
+  trouble: boolean;
+  offline: boolean;
+};
+
 const REPLY: Noun = { one: "reply waits", other: "replies wait" };
 
 const WITH_REPLIES: Noun = { one: "reply", other: "replies" };
@@ -34,11 +41,6 @@ const NAMED_BY_TITLE: ReadonlySet<UnsentItem["kind"]> = new Set([
   "document",
   "automation",
 ]);
-
-const PLACES: Partial<Record<UnsentItem["kind"], string>> = {
-  task: "Task",
-  automation: "Automation",
-};
 
 const MOST_SHOWN = 99;
 const NUMBER = new Intl.NumberFormat("en");
@@ -100,8 +102,10 @@ export function unsentExcerpt({ kind, title, deleted }: Named): string | null {
   return deleted || title === "" || NAMED_BY_TITLE.has(kind) ? null : title;
 }
 
-export function unsentPlace({ kind, taskTitle }: Named): string | null {
-  return PLACES[kind] ?? taskTitle;
+export function unsentHeadingInTask(item: Named): string {
+  return item.kind === "task" && !item.deleted
+    ? "The task itself"
+    : unsentHeading(item);
 }
 
 export function unsentLine(item: Named): string {
@@ -149,7 +153,7 @@ export function formatChangesNotSent(count: number): string {
   return `${formatCounted(count, CHANGE)} not sent`;
 }
 
-export function formatNotReached(count: number): string {
+function formatNotReached(count: number): string {
   return formatCounted(count, REACH);
 }
 
@@ -159,4 +163,29 @@ export function formatWaitingHere(count: number): string {
 
 export function formatUnsentReturns(count: number): string {
   return `${formatCounted(count, RETURN)} to Personal too.`;
+}
+
+export function unsentSummary({
+  count,
+  waiting,
+  trouble,
+  offline,
+}: UnsentCounts): { title: string; said: string } {
+  const waits = formatWaitingHere(Math.max(count, waiting));
+  if (offline) {
+    return {
+      title: UNSENT_TEXTS.mark,
+      said: `${waits} until the server is back.`,
+    };
+  }
+  if (trouble) {
+    return {
+      title: "The server has trouble saving",
+      said: `${waits}. Verdikt keeps trying, and still receives your team’s work.`,
+    };
+  }
+  return {
+    title: UNSENT_TEXTS.mark,
+    said: waiting > count ? `${waits}.` : `${formatNotReached(count)}.`,
+  };
 }

@@ -478,12 +478,13 @@ it("finds the sections of the settings, four at most, the typed letters in bold"
 
   expect(rows()).toEqual([
     "Settings",
+    "Not sent",
     "General",
     "Appearance",
     "Notifications",
     "Shortcuts",
   ]);
-  const [settings, general] = screen.getAllByRole("option");
+  const [settings, , general] = screen.getAllByRole("option");
   expect(
     within(settings ?? document.body).getByText("Sett", { selector: "mark" }),
   ).toBeInTheDocument();
@@ -520,7 +521,7 @@ it("selects the first row again at each keystroke, and wraps from the first to t
   const { field } = await renderMenu();
   type(field, "sett");
   fireEvent.keyDown(field, { key: "ArrowDown" });
-  expect(selected()).toBe("General");
+  expect(selected()).toBe("Not sent");
 
   type(field, "setti");
   expect(selected()).toBe("Settings");

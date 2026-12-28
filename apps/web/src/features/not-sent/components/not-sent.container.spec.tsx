@@ -1,4 +1,11 @@
-import type { ServerConnection, SyncUnsent, UnsentItem } from "@repo/sdk";
+import type {
+  Server,
+  ServerConnection,
+  SyncStatus,
+  SyncUnsent,
+  UnsentItem,
+  UnsentList,
+} from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -9,10 +16,13 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { seedCurrentConnection } from "~/__tests__/current-connection";
 import { NORTHWIND_ID } from "~/__tests__/server-state";
-import { NotSentCardContainer } from "~/features/settings/not-sent-card.container";
-import { syncStatusQuery } from "~/lib/host-queries";
+import {
+  HeaderSlot,
+  HeaderSlotProvider,
+} from "~/components/app-shell/header-slot";
+import { NotSentContainer } from "~/features/not-sent/not-sent.container";
+import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
 
 const CONNECTION = {
   orgId: NORTHWIND_ID,
@@ -29,47 +39,40 @@ const CONNECTION = {
   membersReadInsights: true,
 } as const satisfies ServerConnection;
 
+const CONTOSO_ID = "0193f5a0-7c1e-7a00-8000-0000000000c0";
+
+const CONTOSO = {
+  ...CONNECTION,
+  orgId: CONTOSO_ID,
+  organisation: { name: "Contoso" },
+} as const satisfies ServerConnection;
+
 const host = vi.hoisted(() => ({
-  never: () => new Promise(() => undefined),
-  listUnsent: vi.fn<(input: unknown) => Promise<unknown>>(),
-  retryUnsent: vi.fn<(input: unknown) => Promise<unknown>>(),
-  server: vi.fn<() => Promise<unknown>>(),
-  dismissUnsent: vi.fn<(input: unknown) => Promise<unknown>>(),
-  check: vi.fn<(input: unknown) => Promise<unknown>>(),
-  unsentText: vi.fn<(input: unknown) => Promise<unknown>>(),
+  listUnsent: vi.fn<(input: { orgId: string }) => Promise<UnsentList>>(),
+  retryUnsent: vi.fn<(input: unknown) => Promise<null>>(),
+  server: vi.fn<() => Promise<Server>>(),
+  dismissUnsent: vi.fn<(input: unknown) => Promise<null>>(),
+  check: vi.fn<(input: unknown) => Promise<null>>(),
+  unsentText: vi.fn<(input: unknown) => Promise<{ text: string | null }>>(),
   writeText: vi.fn<(text: string) => Promise<void>>(),
 }));
 
-vi.mock("~/lib/host", async () => {
-  const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
-  const { never } = host;
-  const client = {
-    server: {
-      get: () => host.server(),
-      check: (input: unknown) => host.check(input),
-    },
-    preference: { get: never },
-    task: { list: never },
+vi.mock("~/lib/host", async () =>
+  (await import("~/__tests__/fake-host")).fakeHost({
+    server: { get: host.server, check: host.check },
     sync: {
-      status: never,
-      listUnsent: (input: unknown) => host.listUnsent(input),
-      retryUnsent: (input: unknown) => host.retryUnsent(input),
-      dismissUnsent: (input: unknown) => host.dismissUnsent(input),
-      unsentText: (input: unknown) => host.unsentText(input),
+      listUnsent: host.listUnsent,
+      retryUnsent: host.retryUnsent,
+      dismissUnsent: host.dismissUnsent,
+      unsentText: host.unsentText,
     },
-  };
-  return {
-    orpc: createTanstackQueryUtils(client as never),
-    hostPlatform: "darwin",
-    hostConnectionStatus: () => "connected",
-    onHostConnectionChange: () => () => undefined,
-  };
-});
+  }),
+);
 
 beforeEach(() => {
   host.listUnsent.mockReset();
   host.retryUnsent.mockReset().mockResolvedValue(null);
-  host.server.mockReset().mockImplementation(host.never);
+  host.server.mockReset().mockReturnValue(new Promise(() => undefined));
   host.dismissUnsent.mockReset().mockResolvedValue(null);
   host.check.mockReset().mockResolvedValue(null);
   host.unsentText.mockReset();
@@ -93,6 +96,7 @@ function comment(index: number): UnsentItem {
     deleted: false,
     reason: "server-error",
     since: "2026-11-14T10:00:00.000Z",
+    nextAttemptAt: null,
     retries: true,
     retryable: true,
     copies: true,
@@ -102,15 +106,26 @@ function comment(index: number): UnsentItem {
 
 async function mount(
   unsent: SyncUnsent,
-  connection: ServerConnection = CONNECTION,
+  {
+    connections = [CONNECTION],
+    shown = NORTHWIND_ID,
+    status = { state: "synced" },
+  }: {
+    connections?: readonly ServerConnection[];
+    shown?: string | null;
+    status?: SyncStatus;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  seedCurrentConnection(queryClient, connection);
+  queryClient.setQueryData(serverQuery().queryKey, {
+    connections: [...connections],
+    shown,
+  });
   const say = (next: SyncUnsent) => {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
-      status: { state: "synced" },
+      status,
       unsent: next,
       live: true,
       pulled: 0,
@@ -119,7 +134,17 @@ async function mount(
   };
   say(unsent);
   const router = createRouter({
-    routeTree: createRootRoute({ component: NotSentCardContainer }),
+    routeTree: createRootRoute({
+      component: () => (
+        <HeaderSlotProvider>
+          <header>
+            <HeaderSlot name="title" />
+            <HeaderSlot name="actions" />
+          </header>
+          <NotSentContainer />
+        </HeaderSlotProvider>
+      ),
+    }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   render(
@@ -131,12 +156,10 @@ async function mount(
   return { say };
 }
 
-it("asks for nothing and shows nothing when everything was sent", async () => {
+it("says everything is sent, and asks for no list", async () => {
   await mount({ count: 0, version: 0, trouble: false });
 
-  expect(
-    screen.queryByRole("group", { name: "Not sent" }),
-  ).not.toBeInTheDocument();
+  expect(screen.getByText("Everything is sent")).toBeInTheDocument();
   expect(host.listUnsent).not.toHaveBeenCalled();
 });
 
@@ -198,16 +221,18 @@ it("says offline on Retry without the server, and never that it tried", async ()
     connections: [unreachable],
     shown: NORTHWIND_ID,
   });
-  await mount({ count: 2, version: 1, trouble: false }, unreachable);
-  const card = screen.getByRole("group", { name: "Not sent" });
+  await mount(
+    { count: 2, version: 1, trouble: false },
+    { connections: [unreachable] },
+  );
   expect(
     await screen.findAllByText(
       /You are offline. It leaves when the server is back./u,
     ),
   ).toHaveLength(2);
-  expect(card).toHaveTextContent(
-    "2 changes wait on this device until the server is back.",
-  );
+  expect(
+    screen.queryByRole("button", { name: "Retry all" }),
+  ).not.toBeInTheDocument();
   const [retry] = screen.getAllByRole("button", { name: "Retry" });
   if (retry === undefined) throw new Error("no Retry");
 
@@ -219,7 +244,7 @@ it("says offline on Retry without the server, and never that it tried", async ()
   await vi.waitFor(() => {
     expect(retry).not.toHaveAttribute("aria-busy");
   });
-  expect(card).not.toHaveTextContent("Tried again");
+  expect(screen.getByRole("main")).not.toHaveTextContent("Tried again");
 });
 
 it("dismisses a change nothing can send again once confirmed, and offers no Retry for it", async () => {
@@ -272,12 +297,123 @@ it("offers to read the list again when it could not be read", async () => {
   expect(await screen.findByText("“Question 1”")).toBeInTheDocument();
 });
 
-it("shows one line, and no list, when the server saves nothing", async () => {
+it("shows one line with its Retry, and no list, when the server saves nothing", async () => {
   host.listUnsent.mockResolvedValue({ items: [] });
   await mount({ count: 12, version: 1, trouble: true });
 
-  const card = screen.getByRole("group", { name: "Not sent" });
-  expect(card).toHaveTextContent("The server has trouble saving");
-  expect(card).toHaveTextContent("12 changes wait on this device.");
+  const page = screen.getByRole("main", { name: "Not sent" });
+  expect(page).toHaveTextContent("The server has trouble saving");
+  expect(page).toHaveTextContent("12 changes wait on this device.");
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  fireEvent.click(within(page).getByRole("button", { name: "Retry" }));
+  await vi.waitFor(() => {
+    expect(host.retryUnsent).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND_ID,
+      ids: null,
+    });
+  });
+});
+
+it("says what waits for the server, and not that everything is sent", async () => {
+  await mount(
+    { count: 0, version: 0, trouble: false },
+    {
+      connections: [{ ...CONNECTION, link: "unreachable" }],
+      status: { state: "offline", waiting: 3, lastSyncedAt: null },
+    },
+  );
+
+  expect(screen.getByRole("main")).toHaveTextContent(
+    "3 changes wait on this device until the server is back.",
+  );
+  expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
+});
+
+it("lists every connected organization, the shown one first, and retries them all", async () => {
+  const lists: Record<string, UnsentItem[]> = {
+    [CONTOSO_ID]: [comment(1), comment(2)],
+    [NORTHWIND_ID]: [
+      { ...comment(3), taskId: "rate", taskTitle: "Limit the rate" },
+    ],
+  };
+  host.listUnsent.mockImplementation(({ orgId }) =>
+    Promise.resolve({ items: lists[orgId] ?? [] }),
+  );
+  await mount(
+    { count: 1, version: 1, trouble: false },
+    { connections: [CONTOSO, CONNECTION] },
+  );
+
+  const regions = await screen.findAllByRole("region");
+  expect(regions.map((region) => region.textContent)).toEqual([
+    expect.stringMatching(/^Limit the rateNorthwind/u),
+    expect.stringMatching(/^Outside a taskContoso/u),
+  ]);
+  expect(screen.getByRole("banner")).toHaveTextContent("Not sent3");
+  fireEvent.click(screen.getByRole("button", { name: "Retry all" }));
+  await vi.waitFor(() => {
+    expect(host.retryUnsent).toHaveBeenCalledTimes(2);
+  });
+  expect(host.retryUnsent.mock.calls).toEqual([
+    [{ orgId: NORTHWIND_ID, ids: null }],
+    [{ orgId: CONTOSO_ID, ids: null }],
+  ]);
+});
+
+it("lists what the one organization lacks while Personal is shown, and says it tried again", async () => {
+  host.listUnsent.mockResolvedValue({ items: [comment(1)] });
+  const { say } = await mount(
+    { count: 0, version: 1, trouble: false },
+    { shown: null },
+  );
+  await screen.findByText("“Question 1”");
+
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await vi.waitFor(() => {
+    expect(host.retryUnsent).toHaveBeenCalledExactlyOnceWith({
+      orgId: NORTHWIND_ID,
+      ids: ["c1"],
+    });
+  });
+  act(() => {
+    say({ count: 0, version: 2, trouble: false });
+  });
+
+  expect(await screen.findByText("Tried again just now.")).toBeInTheDocument();
+});
+
+it("shows fifty changes at a time, and moves the focus to the first one added", async () => {
+  host.listUnsent.mockResolvedValue({
+    items: Array.from({ length: 60 }, (_item, index) => comment(index)),
+  });
+  await mount({ count: 60, version: 1, trouble: false });
+  expect(await screen.findAllByRole("listitem")).toHaveLength(50);
+
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+
+  const rows = screen.getAllByRole("listitem");
+  expect(rows).toHaveLength(60);
+  expect(
+    within(rows[50] ?? document.body).getByRole("button", {
+      name: "Copy text",
+    }),
+  ).toHaveFocus();
+  expect(
+    screen.queryByRole("button", { name: "Show more" }),
+  ).not.toBeInTheDocument();
+});
+
+it("gives the focus to the page once the last change left", async () => {
+  host.listUnsent.mockResolvedValue({ items: [comment(1)] });
+  const { say } = await mount({ count: 1, version: 1, trouble: false });
+  (await screen.findByRole("button", { name: "Retry" })).focus();
+
+  act(() => {
+    say({ count: 0, version: 2, trouble: false });
+  });
+
+  expect(await screen.findByText("Everything is sent")).toBeInTheDocument();
+  await vi.waitFor(() => {
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
 });

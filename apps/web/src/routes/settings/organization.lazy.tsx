@@ -1,6 +1,6 @@
 import { createLazyFileRoute } from "@tanstack/react-router";
 
-import { NotSentCardContainer } from "~/features/settings/not-sent-card.container";
+import { NotSentLineContainer } from "~/features/settings/not-sent-line.container";
 import { OrganizationContainer } from "~/features/settings/organization.container";
 import { UploadCardContainer } from "~/features/settings/upload-card.container";
 
@@ -12,7 +12,7 @@ function OrganizationRoute() {
   return (
     <OrganizationContainer
       upload={<UploadCardContainer />}
-      notSent={<NotSentCardContainer />}
+      notSent={<NotSentLineContainer />}
     />
   );
 }

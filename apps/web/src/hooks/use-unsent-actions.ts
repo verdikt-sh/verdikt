@@ -1,4 +1,4 @@
-import type { UnsentItem } from "@repo/sdk";
+import type { ServerConnection, UnsentItem } from "@repo/sdk";
 
 import {
   type RetryOfUnsent,
@@ -8,7 +8,6 @@ import {
   useUnsentText,
 } from "~/api/unsent.mutations";
 import { useCopied } from "~/hooks/use-copied";
-import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { writeClipboard } from "~/lib/clipboard";
 import { notifyFailure } from "~/lib/notify";
@@ -39,22 +38,28 @@ function failed(error: unknown): void {
   notifyFailure(error, "UNEXPECTED");
 }
 
-export function useUnsentReason(): (item: UnsentItem) => string {
-  const { connection } = useCurrentConnection();
+export function useUnsentReason(
+  connection: ServerConnection | null,
+): (item: UnsentItem) => string {
   const offline = useShownUnreachable(connection?.link ?? null);
   const server = connection?.server.host ?? "The server";
   return (item) => unsentReasonText(item, { server, offline });
 }
 
-export function useUnsentActions(item: UnsentItem): UnsentActions {
-  const reasonOf = useUnsentReason();
+export function useUnsentActions(
+  item: UnsentItem,
+  connection: ServerConnection,
+): UnsentActions {
+  const { orgId } = connection;
+  const { id } = item;
+  const reasonOf = useUnsentReason(connection);
   const retry = useRetryUnsent();
-  const { retrying, triedAgain } = useRetriesOfUnsent()(item.id);
+  const { retrying, triedAgain } = useRetriesOfUnsent()({ orgId, id });
   const dismiss = useDismissUnsent();
   const text = useUnsentText();
   const { copied, markCopied } = useCopied();
   const copy = async (): Promise<void> => {
-    const read = await text.mutateAsync(item.id);
+    const read = await text.mutateAsync({ orgId, id });
     if (read !== null && (await writeClipboard({ text: read, html: null }))) {
       markCopied();
       return;
@@ -72,7 +77,7 @@ export function useUnsentActions(item: UnsentItem): UnsentActions {
           busy: retrying,
           onClick: () => {
             if (!retrying) {
-              retry.mutate([item.id], { onError: failed });
+              retry.mutate({ orgId, ids: [id] }, { onError: failed });
             }
           },
         }
@@ -81,7 +86,7 @@ export function useUnsentActions(item: UnsentItem): UnsentActions {
           busy: dismiss.isPending,
           onClick: () => {
             if (!dismiss.isPending) {
-              dismiss.mutate(item.id, { onError: failed });
+              dismiss.mutate({ orgId, id }, { onError: failed });
             }
           },
         },

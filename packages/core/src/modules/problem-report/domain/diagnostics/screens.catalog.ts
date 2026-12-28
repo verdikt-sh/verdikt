@@ -36,6 +36,7 @@ export const SCREENS: ReadonlySet<string> = new Set([
   "/insights",
   "/join",
   "/new-task",
+  "/not-sent",
   "/settings",
   "/settings/",
   "/settings/$section",

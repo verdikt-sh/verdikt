@@ -38,7 +38,7 @@ export function NotSentSection({ count, asOne, items, failed }: MenuNotSent) {
         <DropdownMenuLabel>{UNSENT_TEXTS.mark}</DropdownMenuLabel>
         {!asOne && !failed && <Rows count={count} items={items} />}
         <DropdownMenuItem asChild variant="muted">
-          <Link to="/settings/organization">
+          <Link to="/not-sent">
             {asOne
               ? formatWaitingHere(count)
               : count === 1

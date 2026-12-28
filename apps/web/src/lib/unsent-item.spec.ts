@@ -8,6 +8,8 @@ import {
   unsentSubject,
   unsentExcerpt,
   unsentHeading,
+  unsentHeadingInTask,
+  unsentSummary,
   unsentLine,
 } from "~/lib/unsent-item";
 
@@ -109,4 +111,39 @@ it("says the replies of a thread wait with it", () => {
   expect(unsentSubject({ kind: "comment", inside: 0 })).toBe(
     "Your team has not received this",
   );
+});
+
+it("names the task by itself under its own title, and still by its title once deleted", () => {
+  const task = { ...COMMENT, kind: "task", title: "Limit the rate" } as const;
+
+  expect(unsentHeadingInTask(task)).toBe("The task itself");
+  expect(unsentHeadingInTask({ ...task, deleted: true })).toBe(
+    "Deletion of “Limit the rate”",
+  );
+  expect(unsentHeadingInTask(COMMENT)).toBe("Comment on plan.md");
+});
+
+it.each([
+  [{}, "Not sent", "2 changes have not reached your team."],
+  [{ waiting: 5 }, "Not sent", "5 changes wait on this device."],
+  [
+    { trouble: true },
+    "The server has trouble saving",
+    "2 changes wait on this device. Verdikt keeps trying, and still receives your team’s work.",
+  ],
+  [
+    { trouble: true, offline: true },
+    "Not sent",
+    "2 changes wait on this device until the server is back.",
+  ],
+])("sums up %o", (state, title, said) => {
+  expect(
+    unsentSummary({
+      count: 2,
+      waiting: 0,
+      trouble: false,
+      offline: false,
+      ...state,
+    }),
+  ).toEqual({ title, said });
 });

@@ -225,7 +225,7 @@ function NotSentNote({
   return (
     <Button asChild variant="ghost-muted" size="note" className="shrink-0">
       <Link
-        to="/settings/organization"
+        to="/not-sent"
         data-sync="not-sent"
         title={`${formatChangesNotSent(count)} · ${server}`}
       >
