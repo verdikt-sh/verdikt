@@ -12,6 +12,10 @@ export class FindClaudeCodeQueryHandler implements IQueryHandler<FindClaudeCodeQ
   public async execute(
     _query: FindClaudeCodeQuery,
   ): Promise<FindClaudeCodeResponseDto> {
-    return { installation: await this.claudeCode.find() };
+    const found = await this.claudeCode.find();
+    return {
+      installation:
+        found === null ? null : { agent: this.claudeCode.label, ...found },
+    };
   }
 }

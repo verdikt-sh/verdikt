@@ -184,6 +184,13 @@ export async function moveToOrganization(
   await sidebar(page)
     .getByRole("tree", { name: "Tasks" })
     .getByRole("treeitem", { level: 1, name: title, exact: true })
+    .or(
+      sidebar(page).getByRole("treeitem", {
+        level: 1,
+        name: `${title}, off`,
+        exact: true,
+      }),
+    )
     .click({ button: "right" });
   await page
     .getByRole("menu")

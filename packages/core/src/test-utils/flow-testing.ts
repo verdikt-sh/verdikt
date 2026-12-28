@@ -8,16 +8,27 @@ import { FLOW_DISK_PORT } from "@repo/core/modules/flow/adapters/flow-disk/flow-
 import { FsFlowDiskAdapter } from "@repo/core/modules/flow/adapters/flow-disk/fs-flow-disk.adapter";
 import { DeleteFlowCommand } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.command";
 import type { DeleteFlowResponseDto } from "@repo/core/modules/flow/commands/delete-flow/delete-flow.response.dto";
+import { RunFlowAgainCommand } from "@repo/core/modules/flow/commands/run-flow-again/run-flow-again.command";
+import { StopRunCommand } from "@repo/core/modules/flow/commands/stop-run/stop-run.command";
 import { TrustStepTestCommand } from "@repo/core/modules/flow/commands/trust-step-test/trust-step-test.command";
 import {
   FLOW_CONVERSATION_REPOSITORY,
   type FlowConversationRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-conversation/flow-conversation.repository.port";
 import { FlowConversationAggregate } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.aggregate";
-import type { FlowStart } from "@repo/core/modules/flow/flow.service";
+import { FlowService } from "@repo/core/modules/flow/flow.service";
+import type {
+  FlowStart,
+  PreparedStart,
+} from "@repo/core/modules/flow/flow.service";
 import { GetFlowChangesQuery } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.query";
 import type { FlowChangesResponseDto } from "@repo/core/modules/flow/queries/get-flow-changes/get-flow-changes.response.dto";
 import { GetFlowDeletionQuery } from "@repo/core/modules/flow/queries/get-flow-deletion/get-flow-deletion.query";
+import {
+  GetRunAgainQuery,
+  type GetRunAgainResult,
+} from "@repo/core/modules/flow/queries/get-run-again/get-run-again.query";
+import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { PrepareStepTestQuery } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.query";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import type {
@@ -198,10 +209,15 @@ export function fakeFlowDiskOf(
 export function createFlowTask(
   bed: Pick<FlowBed, "commands" | "repoId">,
   {
+    labels = [],
     withoutTools = [],
     askToolsOf = [],
     ...props
-  }: Omit<CreateTaskProps, "repoId" | "withoutTools" | "askToolsOf"> & {
+  }: Omit<
+    CreateTaskProps,
+    "repoId" | "labels" | "withoutTools" | "askToolsOf"
+  > & {
+    labels?: CreateTaskProps["labels"];
     withoutTools?: CreateTaskProps["withoutTools"];
     askToolsOf?: CreateTaskProps["askToolsOf"];
   },
@@ -209,6 +225,7 @@ export function createFlowTask(
   return bed.commands.execute(
     new CreateTaskCommand({
       ...props,
+      labels,
       withoutTools,
       askToolsOf,
       repoId: bed.repoId,
@@ -261,6 +278,40 @@ export async function deleteFlow(
 
 export function archivedOf(bed: FlowBed): Promise<ListArchivedResponseDto> {
   return bed.queries.execute(new ListArchivedQuery());
+}
+
+export function runAgainView(
+  bed: Pick<FlowBed, "queries">,
+  runId: string,
+): Promise<GetRunAgainResult> {
+  return bed.queries.execute(new GetRunAgainQuery({ runId, from: "base" }));
+}
+
+export function prepareRunAgain(
+  bed: Pick<FlowBed, "queries">,
+  runId: string,
+): Promise<PreparedStart> {
+  return bed.queries.execute(
+    new PrepareFlowQuery({ runId, from: "base", ab: null }),
+  );
+}
+
+export async function stopThenRunAgain(
+  bed: Pick<FlowBed, "module" | "commands">,
+  taskId: string,
+): Promise<void> {
+  const [run] = await bed.module.get(FlowService).taskRuns([taskId]);
+  const runId = run?.runId ?? "";
+  await bed.commands.execute(new StopRunCommand({ runId }));
+  await bed.commands.execute(
+    new RunFlowAgainCommand({
+      withoutTools: [],
+      askToolsOf: [],
+      runId,
+      from: "base",
+      ab: null,
+    }),
+  );
 }
 
 export async function askFlowCheckFrom(
@@ -329,17 +380,28 @@ export function addFlowSession(
   bed: Pick<FlowBed, "commands">,
   {
     from = "base",
+    inputs = null,
     withoutTools = [],
     askToolsOf = [],
     ...props
-  }: Omit<AddSessionProps, "from" | "withoutTools" | "askToolsOf"> & {
+  }: Omit<
+    AddSessionProps,
+    "from" | "inputs" | "withoutTools" | "askToolsOf"
+  > & {
     from?: AddSessionProps["from"];
+    inputs?: AddSessionProps["inputs"];
     withoutTools?: AddSessionProps["withoutTools"];
     askToolsOf?: AddSessionProps["askToolsOf"];
   },
 ): Promise<FlowStart> {
   return bed.commands.execute(
-    new AddSessionCommand({ from, withoutTools, askToolsOf, ...props }),
+    new AddSessionCommand({
+      from,
+      inputs,
+      withoutTools,
+      askToolsOf,
+      ...props,
+    }),
   );
 }
 

@@ -3,7 +3,10 @@ import { Link } from "@tanstack/react-router";
 
 import { ScriptCardHead } from "~/components/script-card-head";
 import { ScriptLines } from "~/components/script-lines";
-import { ScriptQuestionDialog } from "~/components/script-question-dialog";
+import {
+  type FocusTarget,
+  ScriptQuestionDialog,
+} from "~/components/script-question-dialog";
 import { Card } from "~/components/ui/card";
 import { formatCount } from "~/lib/format";
 import { scriptFileName } from "~/lib/script-file";
@@ -13,6 +16,8 @@ type ScriptTrustDialogProps = {
   question: TrustQuestion;
   onTrust: () => void;
   onDecline: () => void;
+  onClose?: () => void;
+  focusWithoutOpener?: FocusTarget;
 };
 
 const DESCRIPTIONS = {
@@ -28,6 +33,8 @@ export function ScriptTrustDialog({
   question,
   onTrust,
   onDecline,
+  onClose,
+  focusWithoutOpener,
 }: ScriptTrustDialogProps) {
   const file = scriptFileName(run);
   const changed = question.kind === "changed";
@@ -49,6 +56,8 @@ export function ScriptTrustDialog({
       description={DESCRIPTIONS[question.kind]}
       safe={{ label: "Don't run", onClick: onDecline }}
       trust={{ label: "Trust and run", onClick: onTrust }}
+      onClose={onClose}
+      focusWithoutOpener={focusWithoutOpener}
     >
       <Card tone="code" size="list" className="mx-5 min-h-0">
         <ScriptCardHead

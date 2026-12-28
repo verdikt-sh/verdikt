@@ -1,5 +1,8 @@
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import {
   SessionAggregate,
   type SessionChoices,
@@ -49,6 +52,10 @@ function session(
 
 const builder = new SessionStartDomainService();
 
+function settingsOf(args: string[]): unknown {
+  return JSON.parse(args[args.indexOf("--settings") + 1] ?? "null");
+}
+
 describe("SessionStartDomainService", () => {
   it("carries the settings of the account beside its own, and none for the terminal's", () => {
     const accountSettings = {
@@ -66,6 +73,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     };
 
     const args = builder.argumentsOf(session(), {
@@ -94,6 +102,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: { folder: "/runs/r1", skills: ["judge", "acme:research"] },
+      hasCommand: false,
     } as const;
 
     const args = builder.argumentsOf(
@@ -128,6 +137,7 @@ describe("SessionStartDomainService", () => {
         mcpConfig: null,
         workflowScript: null,
         skills: null,
+        hasCommand: false,
       }),
     ).toEqual([
       "--session-id",
@@ -158,6 +168,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: config,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(args).toContain("--mcp-config");
@@ -181,6 +192,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     };
     const started = session();
     started.start(AT);
@@ -230,6 +242,7 @@ describe("SessionStartDomainService", () => {
         mcpConfig: null,
         workflowScript: null,
         skills: null,
+        hasCommand: false,
       }),
     ).toEqual([
       "--resume",
@@ -268,6 +281,7 @@ describe("SessionStartDomainService", () => {
         mcpConfig: null,
         workflowScript: null,
         skills: null,
+        hasCommand: false,
       });
 
       expect(args.slice(2, -6)).toEqual(flags);
@@ -287,6 +301,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(args).not.toContain("--effort");
@@ -315,6 +330,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
     const refused = builder.argumentsOf(session({ fastMode: true }), {
       effort: "high",
@@ -328,6 +344,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(fast.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -348,6 +365,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
     const plain = builder.argumentsOf(session(), {
       effort: "high",
@@ -361,6 +379,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(themed.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -368,6 +387,49 @@ describe("SessionStartDomainService", () => {
       '{"fastMode":true,"theme":"auto"}',
     );
     expect(plain).not.toContain("--settings");
+  });
+
+  describe("with the verdikt command", () => {
+    const given = {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: ["/data/agent-plugin"],
+      mcpConfig: null,
+      workflowScript: null,
+      skills: null,
+      hasCommand: true,
+      accountSettings: {},
+    };
+
+    it("says so in the text the agent receives, and lets it run without Claude Code asking first", () => {
+      const args = builder.argumentsOf(session(), given);
+
+      expect(args[args.indexOf("--append-system-prompt") + 1]).toBe(
+        COMMANDING_AGENT_INSTRUCTION,
+      );
+      expect(settingsOf(args)).toEqual({
+        permissions: { allow: ["Bash(verdikt)", "Bash(verdikt *)"] },
+      });
+    });
+
+    it("keeps it out of the sandbox of a locked folder, which stops it from reaching Verdikt", () => {
+      const args = builder.argumentsOf(session(), {
+        ...given,
+        lockedFolder: "/worktrees/platform/t1",
+      });
+
+      expect(settingsOf(args)).toMatchObject({
+        permissions: {
+          deny: ["Edit(//worktrees/platform/t1/**)"],
+          allow: ["Bash(verdikt)", "Bash(verdikt *)"],
+        },
+        sandbox: { excludedCommands: ["verdikt", "verdikt *"] },
+      });
+    });
   });
 
   it("locks the folder it is given against edits, in one Edit rule and in a sandbox that leaves the network open, in the one --settings", () => {
@@ -385,6 +447,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -422,6 +485,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: copy,
       skills: null,
+      hasCommand: false,
     });
 
     const settings: unknown = JSON.parse(
@@ -456,6 +520,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: copy,
       skills: null,
+      hasCommand: false,
     });
 
     const settings: unknown = JSON.parse(
@@ -479,6 +544,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(args.filter((arg) => arg === "--settings")).toHaveLength(1);
@@ -521,6 +587,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     const settings = z
@@ -558,6 +625,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     const settings: unknown = JSON.parse(
@@ -580,6 +648,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     } as const;
     const first = builder.argumentsOf(session(), options);
     const started = session();
@@ -619,6 +688,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     });
 
     expect(args.slice(-2)).toEqual(["--", prompt]);
@@ -637,6 +707,7 @@ describe("SessionStartDomainService", () => {
       mcpConfig: null,
       workflowScript: null,
       skills: null,
+      hasCommand: false,
     } as const;
     const step = {
       seq: 1,

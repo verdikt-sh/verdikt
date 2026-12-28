@@ -20,6 +20,7 @@ export type CommentSaveArgs = SyncedArgs & {
   threadId: string;
   body: string;
   editedAt: string | null;
+  writtenWith: string | null;
 };
 
 export type CommentArgs = {

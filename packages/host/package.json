@@ -37,6 +37,7 @@
     "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/logging": "workspace:*",
+    "@repo/passage": "workspace:*",
     "@repo/sdk": "workspace:*",
     "@vscode/ripgrep": "catalog:",
     "better-sqlite3": "catalog:",

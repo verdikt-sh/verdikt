@@ -21,6 +21,7 @@ import { sqliteMigrations } from "@repo/db/sqlite/sqlite.migrations";
 import {
   CONVERSATION_DELETION_FEATURE,
   CONVERSATIONS_FEATURE,
+  INSIGHTS_MINE_FEATURE,
   MEMBER_NAMES_FEATURE,
 } from "@repo/server-contract/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,6 +101,7 @@ describe("GetServerQueryHandler", () => {
           incompatibility: null,
           copiesConversations: false,
           deletesConversations: false,
+          membersReadInsights: false,
         },
       ],
       shown: ORG,
@@ -225,6 +227,22 @@ describe("GetServerQueryHandler", () => {
         module.get(QueryBus).execute(new GetServerQuery()),
       ).resolves.toMatchObject({
         connections: [{ deletesConversations: deletes }],
+      });
+    },
+  );
+
+  it.each([
+    { named: [INSIGHTS_MINE_FEATURE], read: true },
+    { named: [], read: false },
+  ])(
+    "says whether members read their own part of Insights, from the features $named it names",
+    async ({ named, read }) => {
+      await connectedThenScripted({ features: named });
+
+      await expect(
+        module.get(QueryBus).execute(new GetServerQuery()),
+      ).resolves.toMatchObject({
+        connections: [{ membersReadInsights: read }],
       });
     },
   );

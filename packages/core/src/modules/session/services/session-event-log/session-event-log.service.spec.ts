@@ -11,6 +11,7 @@ import {
 import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import type { SessionEventAggregate } from "@repo/core/modules/session/domain/session-event/session-event.aggregate";
+import type { SessionConversationPlace } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SESSION_EVENT_LOG_LIMITS,
   type SessionEventLogLimits,
@@ -93,6 +94,18 @@ function record(index: number): SessionEventRecord {
   };
 }
 
+function at(minute: number): Date {
+  return new Date(START + minute * 60_000);
+}
+
+async function lastReplies(
+  log: SessionEventLogService,
+  places: SessionConversationPlace[],
+): Promise<unknown[]> {
+  const heard = await log.lastRepliesOf(places);
+  return heard.map(({ lastReplyAt }) => lastReplyAt);
+}
+
 async function boot(limits: Partial<SessionEventLogLimits> = {}): Promise<{
   module: TestingModule;
   log: SessionEventLogService;
@@ -134,6 +147,45 @@ async function settled(): Promise<void> {
   for (let turn = 0; turn < 20; turn += 1) {
     await vi.advanceTimersByTimeAsync(0);
   }
+}
+
+async function heardBy(
+  limits: Partial<SessionEventLogLimits>,
+  events: [
+    sessionId: string,
+    conversationId: string | null,
+    event: string,
+    minute: number,
+  ][],
+): Promise<Awaited<ReturnType<typeof boot>>> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const booted = await boot(limits);
+  for (const [sessionId, conversationId, event, minute] of events) {
+    booted.log.record({
+      ...record(minute),
+      sessionId,
+      conversationId,
+      event,
+      at: at(minute),
+    });
+  }
+  return booted;
+}
+
+function place(
+  sessionId: string,
+  given: Partial<SessionConversationPlace> = {},
+): SessionConversationPlace {
+  return {
+    sessionId,
+    taskId: "task",
+    agent: "claude",
+    conversationId: "first",
+    conversationFile: null,
+    startedAt: at(0),
+    lastActiveAt: at(9),
+    ...given,
+  };
 }
 
 describe("SessionEventLogService", () => {
@@ -416,5 +468,95 @@ describe("SessionEventLogService", () => {
       "a batch of session events could not be written",
     );
     expect(await booted.repository.findAll()).toHaveLength(100);
+  });
+
+  describe("the last reply of a conversation", () => {
+    it("is the last sign of one in that conversation, one still to write included", async () => {
+      const { log, module } = await heardBy({}, [
+        ["replied", "first", "Stop", 1],
+        ["replied", "first", "Stop", 2],
+        ["replied", "second", "UserPromptSubmit", 3],
+        ["cut", "first", "UserPromptSubmit", 1],
+        ["cut", "first", "PreToolUse", 2],
+        ["again", "first", "Stop", 1],
+      ]);
+      opened.push(module);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+      log.record({
+        ...record(4),
+        sessionId: "again",
+        conversationId: "first",
+        event: "Stop",
+        at: at(4),
+      });
+
+      expect(
+        await lastReplies(log, [
+          place("replied"),
+          place("replied", { conversationId: "second" }),
+          place("cut"),
+          place("again"),
+        ]),
+      ).toEqual([at(2), "never", at(2), at(4)]);
+    });
+
+    it("tells apart the last end of a reply from a later sign of one", async () => {
+      const { log, module } = await heardBy({}, [
+        ["working", "first", "Stop", 1],
+        ["working", "first", "PostToolUse", 2],
+        ["cut", "first", "PostToolUse", 1],
+      ]);
+      opened.push(module);
+
+      const waiting = await log.lastRepliesOf([place("working"), place("cut")]);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+
+      expect(waiting).toMatchObject([
+        { lastReplyAt: at(2), lastEndAt: at(1) },
+        { lastReplyAt: at(1), lastEndAt: null },
+      ]);
+      expect(await log.lastRepliesOf([place("working"), place("cut")])).toEqual(
+        waiting,
+      );
+    });
+
+    it("is never for a session only opened, whatever else was heard, but unknown for an agent with no hooks", async () => {
+      const { log, module } = await heardBy({}, [
+        ["opened", null, "StatusReport", 1],
+        ["opened", "first", "SessionEnd", 2],
+        ["opened", "first", "ProcessExit", 2],
+      ]);
+      opened.push(module);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+
+      expect(
+        await lastReplies(log, [
+          place("opened"),
+          place("silent"),
+          place("codex", { agent: "codex" }),
+        ]),
+      ).toEqual(["never", "never", "unknown"]);
+    });
+
+    it("is unknown once the log no longer goes back to the start of the session", async () => {
+      const { log, module } = await heardBy({ kept: 2, trimEvery: 1 }, [
+        ["old", "first", "Stop", 1],
+        ["new", "first", "UserPromptSubmit", 5],
+        ["new", "first", "SessionEnd", 6],
+      ]);
+      opened.push(module);
+      await vi.advanceTimersByTimeAsync(LIMITS.waitMs);
+      await settled();
+
+      expect(
+        await lastReplies(log, [
+          place("old"),
+          place("new", { startedAt: at(5) }),
+        ]),
+      ).toEqual(["unknown", "never"]);
+    });
   });
 });

@@ -19,6 +19,8 @@ export const SYNC_MUTATION_NAMES = {
   DOCUMENT_SAVE: "document.save",
   TASK_ACTIVITY_SAVE: "taskActivity.save",
   AUTOMATION_SAVE: "automation.save",
+  TASK_LABEL: "task.label",
+  LABEL_NAME_SAVE: "labelName.save",
 } as const;
 
 export type SyncMutationName =
@@ -97,6 +99,7 @@ export const commentSaveArgsSchema = z.object({
   threadId: syncedIdSchema,
   body: z.string().max(SYNC_COMMENT_BODY_MAX),
   editedAt: instantSchema.nullable(),
+  writtenWith: z.string().max(SYNC_NAME_MAX).nullable().optional(),
 });
 
 export const documentSaveArgsSchema = z.object({
@@ -168,6 +171,42 @@ export const automationSaveArgsSchema = z.object({
   takeOvers: z.number().int().min(0).max(SYNC_TAKE_OVERS_MAX),
 });
 
+export const SYNC_LABEL_KEY_MAX = 64;
+
+export const SYNC_LABEL_VALUE_MAX = 256;
+
+export const SYNC_LABEL_ORIGIN_MAX = 32;
+
+const labelKeySchema = z.string().min(1).max(SYNC_LABEL_KEY_MAX);
+
+const labelValueSchema = z.string().min(1).max(SYNC_LABEL_VALUE_MAX).nullable();
+
+const pushedLabelSchema = z.object({
+  key: labelKeySchema,
+  value: labelValueSchema,
+  originKind: z.string().min(1).max(SYNC_LABEL_ORIGIN_MAX),
+  originName: z.string().min(1).max(SYNC_NAME_MAX).nullable(),
+  setAt: instantSchema,
+});
+
+export const taskLabelArgsSchema = z.object({
+  id: syncedIdSchema,
+  updatedAt: instantSchema,
+  set: z.array(pushedLabelSchema),
+  remove: z.array(labelKeySchema),
+});
+
+const remoteLabelSchema = pushedLabelSchema.extend({ setBy: memberIdSchema });
+
+export const labelNameSaveArgsSchema = z.object({
+  ...syncedRowSchema,
+  key: labelKeySchema,
+  value: labelValueSchema,
+  toKey: labelKeySchema.nullable(),
+  toValue: labelValueSchema,
+  hiddenBefore: instantSchema.nullable(),
+});
+
 export const syncMutationArgs = {
   [SYNC_MUTATION_NAMES.TASK_SAVE]: taskSaveArgsSchema,
   [SYNC_MUTATION_NAMES.COMMENT_THREAD_SAVE]: commentThreadSaveArgsSchema,
@@ -176,6 +215,8 @@ export const syncMutationArgs = {
   [SYNC_MUTATION_NAMES.DOCUMENT_SAVE]: documentSaveArgsSchema,
   [SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE]: taskActivitySaveArgsSchema,
   [SYNC_MUTATION_NAMES.AUTOMATION_SAVE]: automationSaveArgsSchema,
+  [SYNC_MUTATION_NAMES.TASK_LABEL]: taskLabelArgsSchema,
+  [SYNC_MUTATION_NAMES.LABEL_NAME_SAVE]: labelNameSaveArgsSchema,
 } as const;
 
 export const pushedMutationSchema = z.object({
@@ -212,6 +253,7 @@ export const SYNCED_TABLE_NAMES = [
   "document",
   "task_activity",
   "automation_copy",
+  "label_name",
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLE_NAMES)[number];
@@ -289,6 +331,12 @@ export type DocumentSaveArgs = z.infer<typeof documentSaveArgsSchema>;
 export type TaskActivitySaveArgs = z.infer<typeof taskActivitySaveArgsSchema>;
 
 export type AutomationSaveArgs = z.infer<typeof automationSaveArgsSchema>;
+
+export type TaskLabelArgs = z.infer<typeof taskLabelArgsSchema>;
+
+export type RemoteLabel = z.infer<typeof remoteLabelSchema>;
+
+export type LabelNameSaveArgs = z.infer<typeof labelNameSaveArgsSchema>;
 
 export type PushedMutation = z.infer<typeof pushedMutationSchema>;
 

@@ -22,6 +22,7 @@ import type {
   VariantPlace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
 import type { WorkflowResume } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
+import type { Label } from "@repo/sdk/label";
 
 export interface RunParent {
   runId: string;
@@ -53,6 +54,7 @@ export interface StartAgainInput extends Omit<StartFlowRunInput, "parent"> {
   kept: readonly StepRunEntity[];
   keptResults: KeptResults | null;
   index: number;
+  labels: readonly Label[];
 }
 
 export type VariantRequest =

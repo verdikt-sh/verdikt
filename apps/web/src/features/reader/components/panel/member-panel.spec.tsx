@@ -126,6 +126,7 @@ function serverState() {
         incompatibility: host.incompatibility,
         copiesConversations: true,
         deletesConversations: true,
+        membersReadInsights: true,
       },
     ],
     shown: NORTHWIND,

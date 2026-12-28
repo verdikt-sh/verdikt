@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0097](0097-the-sync-engine-runs-only-on-triggers-and-numbers-only-on-an-answer.md) lists the triggers of `SyncEngineService`, all of them on the sending side. [ADR-0093](0093-the-server-pokes-over-a-versioned-websocket-outside-openapi.md) has the server poke a connected app over a WebSocket, and [ADR-0034](0034-the-app-learns-the-server-s-state-when-it-calls-it-or-comes-to-the-front.md) rules out a timer. This ADR replaces the trigger list of ADR-0097, its section "The engine runs only on a trigger", and fixes how the engine receives: when it pulls, how a pulled row meets what this Mac holds, and where the cursor lives. The rest of ADR-0097 stands.
 
-The engine opens the socket and pulls beside its sends, not after them, since [ADR-0311](0311-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+The engine opens the socket and pulls beside its sends, not after them, since [ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
 
 **The triggers.** The engine runs when the host starts, on `ServerStateChangedEvent`, `ServerCheckedEvent`, `TaskSavedEvent` and `CommentThreadSavedEvent`, as before, and now also on a poke and on `WakeSyncCommand`. The desktop sends `WakeSyncCommand` when the Mac wakes from sleep (`powerMonitor` `resume`, through the host's `HOST_WAKE` message), and the page sends it through `sync.wake` when the browser says the network came back (`online`). The command closes the poke socket it presumes dead and checks the server; a check that fails is logged, and the socket stays closed until the next trigger. One run goes at a time, as ADR-0097 says.
 

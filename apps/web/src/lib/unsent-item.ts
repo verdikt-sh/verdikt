@@ -71,6 +71,15 @@ const HEADINGS: Record<
     written: ({ title }) => title,
     deleted: ({ title }) => (title === "" ? "an automation" : `“${title}”`),
   },
+  label: {
+    written: () => "Labels of the task",
+    deleted: () => "the labels of a task",
+  },
+  "label-name": {
+    written: () => "Name of a label",
+    deleted: ({ title }) =>
+      title === "" ? "the name of a label" : `the name of ${title}`,
+  },
   activity: {
     written: () => "Activity of the task",
     deleted: () => "the activity of a task",

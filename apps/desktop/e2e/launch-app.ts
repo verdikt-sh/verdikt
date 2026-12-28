@@ -23,6 +23,7 @@ import { putFakeGhFirst } from "./fake-gh.js";
 import { shadowLinuxApps } from "./fake-open.js";
 import { killProcessGroup, recordLaunch } from "./launched-processes.js";
 import { annotateMachineLoad } from "./machine-load.js";
+import { type SeedCostsInput, seedCosts } from "./seed-costs.js";
 import { SEED_DATABASE, type SeedTaskInput, seedTasks } from "./seed-tasks.js";
 
 export const appDir = fileURLToPath(new URL("..", import.meta.url));
@@ -59,6 +60,7 @@ export type LaunchOptions = {
   followSystemTheme?: boolean;
   home?: TestHome;
   seed?: readonly SeedTaskInput[];
+  costs?: SeedCostsInput;
 };
 
 function appEnv(
@@ -181,6 +183,9 @@ export async function withApp<T>(
 ): Promise<T> {
   if (options.seed !== undefined) {
     await seedBeforeLaunch(userData, options.seed);
+    if (options.costs !== undefined) {
+      seedCosts(userData, options.costs);
+    }
   }
   annotateMachineLoad();
   const testHome = options.home ?? prepareTestHome();

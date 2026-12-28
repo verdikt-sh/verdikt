@@ -57,6 +57,7 @@ const US: Layout = {
   yields: {},
   presses: {
     "command-menu": [command("k", "KeyK")],
+    "label-task": [command("l", "KeyL")],
     "new-task": [command("n", "KeyN")],
     "toggle-sidebar": [command("b", "KeyB")],
     "toggle-right-panel": [{ key: "∫", code: "KeyB", with: ["meta", "alt"] }],
@@ -73,6 +74,7 @@ const US: Layout = {
     "copy-contents": [{ key: "C", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "ç", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("w", "KeyW")],
+    "answer-question": [{ key: "å", code: "KeyA", with: ["meta", "alt"] }],
     "open-file": [command("t", "KeyT"), command("p", "KeyP")],
     "reopen-tab": [shiftCommand("T", "KeyT")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("}", "BracketRight")],
@@ -123,6 +125,7 @@ const RUSSIAN: Layout = {
   yields: {},
   presses: {
     "command-menu": [command("л", "KeyK")],
+    "label-task": [command("д", "KeyL")],
     "new-task": [command("т", "KeyN")],
     "toggle-sidebar": [command("и", "KeyB")],
     "toggle-right-panel": [{ key: "≠", code: "KeyB", with: ["meta", "alt"] }],
@@ -137,6 +140,7 @@ const RUSSIAN: Layout = {
     "copy-contents": [{ key: "С", code: "KeyC", with: ["meta", "shift"] }],
     "copy-path": [{ key: "≈", code: "KeyC", with: ["meta", "alt"] }],
     "close-tab": [command("ц", "KeyW")],
+    "answer-question": [{ key: "ф", code: "KeyA", with: ["meta", "alt"] }],
     "open-file": [command("е", "KeyT"), command("з", "KeyP")],
     "reopen-tab": [shiftCommand("Е", "KeyT")],
     "next-tab": [control("Tab", "Tab"), shiftCommand("Ъ", "BracketRight")],
@@ -316,6 +320,7 @@ const LINUX_US: Layout = {
   yields: {},
   presses: {
     "command-menu": [controlShift("K", "KeyK")],
+    "label-task": [controlShift("L", "KeyL")],
     "new-task": [controlShift("N", "KeyN")],
     "toggle-sidebar": [controlShift("B", "KeyB")],
     "toggle-right-panel": [
@@ -334,6 +339,7 @@ const LINUX_US: Layout = {
     ],
     "copy-path": [{ key: "c", code: "KeyC", with: ["control", "alt"] }],
     "close-tab": [controlShift("W", "KeyW")],
+    "answer-question": [{ key: "a", code: "KeyA", with: ["control", "alt"] }],
     "open-file": [controlShift("T", "KeyT"), controlShift("P", "KeyP")],
     "reopen-tab": [
       { key: "T", code: "KeyT", with: ["control", "alt", "shift"] },
@@ -374,6 +380,7 @@ const LINUX_RUSSIAN: Layout = {
   presses: {
     ...LINUX_US.presses,
     "command-menu": [controlShift("Л", "KeyK")],
+    "label-task": [controlShift("Д", "KeyL")],
     "new-task": [controlShift("Т", "KeyN")],
     "toggle-sidebar": [controlShift("И", "KeyB")],
     "toggle-right-panel": [

@@ -45,6 +45,10 @@ import {
   PtySnapshot,
 } from "@repo/core/modules/pty/services/pty-runner/pty-snapshot.service";
 import { PtyStatusFollower } from "@repo/core/modules/pty/services/pty-runner/pty-status-report.service";
+import {
+  PtyTypist,
+  typingAnswered,
+} from "@repo/core/modules/pty/services/pty-runner/pty-typing.service";
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -90,6 +94,7 @@ export class PtyRunnerService {
       onStatusReport === undefined
         ? null
         : new PtyStatusFollower(pty, onStatusReport);
+    const typist = new PtyTypist(pty);
     const screen = this.screens.open(spawn.size);
     const output: PageOutput = {
       terminalId,
@@ -115,7 +120,10 @@ export class PtyRunnerService {
     } else {
       this.connect(output, terminalPort);
     }
+    const takesInput = (): boolean =>
+      output.exit === null && !output.disposed && !output.frozen;
     pty.onData((text) => {
+      typist.follow(text);
       followStatus?.follow(text);
       this.receive(output, text);
     });
@@ -146,6 +154,8 @@ export class PtyRunnerService {
         output.disposed = true;
         this.settle(output);
       },
+      type: async (typing) =>
+        takesInput() ? typist.type(typing, takesInput) : "gone",
     };
   }
 
@@ -174,6 +184,12 @@ export class PtyRunnerService {
         return;
       }
       const spawned = running.get(request.terminalId)?.spawned ?? null;
+      if (request.type === "type") {
+        void typingAnswered(request, { spawned, logger: this.logger }).then(
+          reply,
+        );
+        return;
+      }
       if (request.type === "resize") {
         spawned?.resize(request.size);
       } else if (request.type === "freeze") {

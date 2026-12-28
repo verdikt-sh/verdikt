@@ -17,6 +17,7 @@ import { ServerService } from "@repo/core/modules/server/server.service";
 import { ServerRolledBackEvent } from "@repo/core/modules/sync/domain/sync-organisation/server-rolled-back.event";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { TeamService } from "@repo/core/modules/team/team.service";
+import { authorLine } from "@repo/sdk/author-line";
 
 const UNNAMED_AUTHOR = "Someone";
 
@@ -112,7 +113,10 @@ export class CommentNotificationService implements IEventHandler<CommentNews> {
           ...arrival,
           orgId,
           task: task ?? "",
-          author: names.get(arrival.author) ?? UNNAMED_AUTHOR,
+          author: authorLine({
+            author: { name: names.get(arrival.author) ?? UNNAMED_AUTHOR },
+            writtenWith: arrival.writtenWith,
+          }),
           sound,
         }),
       );

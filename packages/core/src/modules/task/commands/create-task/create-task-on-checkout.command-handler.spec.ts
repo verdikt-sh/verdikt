@@ -40,6 +40,7 @@ describe("CreateTaskCommand, for a flow that says task: false", () => {
   function launch(prompt: string) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,

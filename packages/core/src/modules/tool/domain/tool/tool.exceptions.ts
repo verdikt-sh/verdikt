@@ -36,3 +36,7 @@ export class ToolFileNotOpenedException extends ExceptionBase {
 export class ToolCallNotFoundException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TOOL_CALL_NOT_FOUND;
 }
+
+export class ToolTrustNeedsPersonException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.TOOL_TRUST_NEEDS_PERSON;
+}

@@ -56,6 +56,7 @@ type FlowInputRowProps = {
   onChange: (value: string) => void;
   error: string | undefined;
   suggested: InputSuggestions;
+  feedsLabel?: boolean;
   skills: OfferedSkills;
   flowLevel: FlowSummary["level"];
   kept?: boolean;
@@ -179,6 +180,7 @@ function lineTypeOf(input: FlowInput): "number" | "date" | "url" | "text" {
 function LineControl({
   input,
   suggested,
+  feedsLabel = false,
   kept = false,
   onEdited,
   onChange,
@@ -191,7 +193,7 @@ function LineControl({
     max: input.max ?? undefined,
     spellCheck: controlOf(input) === "text",
   } as const;
-  if (offersValues(input)) {
+  if (feedsLabel || offersValues(input)) {
     return (
       <SuggestInput
         {...line}
@@ -275,7 +277,12 @@ function Control(props: ControlProps) {
       />
     );
   }
-  if (control === "text" && !input.suggests && !input.secret) {
+  if (
+    control === "text" &&
+    props.feedsLabel !== true &&
+    !input.suggests &&
+    !input.secret
+  ) {
     return (
       <Textarea
         {...shared}

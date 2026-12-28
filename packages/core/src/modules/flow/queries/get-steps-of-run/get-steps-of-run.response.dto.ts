@@ -51,5 +51,6 @@ export interface StepWithRunsResponseDto {
 export interface StepsOfRunResponseDto {
   startedAt: string;
   source: FlowSourceResponseDto | null;
+  inputs: { name: string; value: string }[];
   steps: StepWithRunsResponseDto[];
 }

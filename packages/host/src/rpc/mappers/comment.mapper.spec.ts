@@ -27,6 +27,7 @@ describe("the comment mapper", () => {
       resolvedAt: EDITED,
       comments: [
         {
+          writtenWith: null,
           id: "0190a3c2-7b1e-7c00-8000-0000000000b2",
           author: {
             id: "0190a3c2-7b1e-7c00-8000-0000000000a2",

@@ -10,6 +10,7 @@ interface PushedMutationProps {
 
 export interface PushMutationsProps {
   memberId: string;
+  managesLabels: boolean;
   clientId: string;
   mutations: readonly PushedMutationProps[];
 }

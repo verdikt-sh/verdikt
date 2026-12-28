@@ -7,6 +7,7 @@ import {
   type LucideIcon,
   MessageSquare,
   SquareCheck,
+  Tag,
 } from "lucide-react";
 
 const ICONS: Record<UnsentKind, LucideIcon> = {
@@ -17,6 +18,8 @@ const ICONS: Record<UnsentKind, LucideIcon> = {
   document: FileText,
   activity: Activity,
   automation: CalendarClock,
+  label: Tag,
+  "label-name": Tag,
 };
 
 export function UnsentKindIcon({ kind }: { kind: UnsentKind }) {

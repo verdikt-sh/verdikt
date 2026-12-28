@@ -20,6 +20,7 @@ const CONNECTION = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 } as const;
 
 const RESTORED = { orgId: NORTHWIND_ID, at: "2026-12-28T09:00:00.000Z" };

@@ -1,24 +1,24 @@
 import type { Task, TaskRun, TaskState, WorktreePresence } from "@repo/sdk";
-import { TASK_TITLE_LENGTH } from "@repo/sdk/task-title";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
+import { useTaskCost } from "~/api/cost.queries";
 import { useNotShared } from "~/api/document-sharing.queries";
 import { useDocumentList } from "~/api/document.queries";
 import { useTaskRuns } from "~/api/flow.queries";
-import { useRenameTask } from "~/api/task.mutations";
 import { useTaskList } from "~/api/task.queries";
 import { useVersionedDocuments } from "~/api/versioned-document.queries";
 import { useWorktreePresence } from "~/api/worktree-presence.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LeftConflictBanner } from "~/components/app-shell/left-conflict-banner";
 import { NotSentMark } from "~/components/app-shell/not-sent-mark";
-import { Page, PageHeader, PageTitle } from "~/components/app-shell/page";
+import { Page } from "~/components/app-shell/page";
 import { PutBackBanner } from "~/components/app-shell/put-back-banner";
 import { TaskOpenIn } from "~/components/app-shell/task-open-in";
+import { TitleDetails } from "~/components/app-shell/title-details";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { DocumentList } from "~/features/task-view/components/document-list";
 import {
@@ -26,7 +26,6 @@ import {
   type GraphAskProps,
 } from "~/features/task-view/components/flow-run-line";
 import { HeaderOutputs } from "~/features/task-view/components/header-outputs";
-import { MemberOwner } from "~/features/task-view/components/member-owner";
 import { MissingTask } from "~/features/task-view/components/missing-task";
 import {
   PickedUpActivity,
@@ -42,12 +41,14 @@ import {
   readingOf,
   TaskStateSwitch,
 } from "~/features/task-view/components/task-state-switch";
+import { TaskTitle } from "~/features/task-view/components/task-title";
 import { TaskViewColumns } from "~/features/task-view/components/task-view-columns";
 import { WorktreeLine } from "~/features/task-view/components/worktree-line";
 import { WorktreeMissing } from "~/features/task-view/components/worktree-missing";
 import { useDocumentsNotSent } from "~/features/task-view/hooks/use-documents-not-sent";
 import { useViewPosition } from "~/features/task-view/hooks/use-view-position";
 import { useArchiveRequestActions } from "~/hooks/use-archive-request";
+import { useAskLabel } from "~/hooks/use-ask-label";
 import { useFlowEntries } from "~/hooks/use-flow-entries";
 import { useNow } from "~/hooks/use-now";
 import { useRestore } from "~/hooks/use-restore";
@@ -66,7 +67,6 @@ import {
   showsOff,
 } from "~/lib/missing-worktree";
 import { startsStandalone } from "~/lib/new-session-label";
-import { notifySaveRefused } from "~/lib/notify";
 import {
   isPickedUp,
   pickedUpEndingOf,
@@ -117,6 +117,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
     task === null || pickedUp ? null : taskId,
   );
   const runs = useTaskRuns([taskId]);
+  const cost = useTaskCost(taskId);
   const runAsked = useSearch({
     from: "/_app/tasks/$taskId/",
     select: (search) => search.run ?? null,
@@ -130,6 +131,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
   const turnTask = useTurnTaskWithNotice();
   const agentLaunchBlock = useAgentLaunchBlock();
   const archiveRequest = useArchiveRequestActions();
+  const askLabel = useAskLabel(taskId);
   const moves = useTaskMoves();
   const [renaming, setRenaming] = useState(renameAsked);
   const [askSeen, setAskSeen] = useState(renameAsked);
@@ -187,6 +189,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   setRenaming(true);
                 }
           }
+          onAddLabel={askLabel}
           onCopyBranch={(branch) => {
             void copyBranch(branch);
           }}
@@ -226,6 +229,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
             />
             <NotSentMark kind="task" rowId={task.id} />
           </TaskMeta>
+          <TitleDetails taskId={taskId} />
           {pickedUp && <PickedUpActivity taskId={task.id} />}
           <HeaderOutputs run={shownRun} />
           <div className="mt-4 flex flex-col gap-2 empty:hidden">
@@ -285,6 +289,7 @@ export function TaskViewContainer({ question }: { question: React.ReactNode }) {
                   now={new Date(taskList.dataUpdatedAt)}
                   standalone={startsStandalone(task, runs)}
                   note={pickedUpNoteOf(task)}
+                  cost={cost}
                 />
               }
             />
@@ -346,45 +351,6 @@ function LastRunLine({
       now={now}
       graphAsk={graphAsk}
       onGraphAsked={onGraphAsked}
-    />
-  );
-}
-
-function TaskTitle({
-  task,
-  renaming,
-  onRenamingChange,
-}: {
-  task: Task;
-  renaming: boolean;
-  onRenamingChange: (renaming: boolean) => void;
-}) {
-  const renameTask = useRenameTask();
-  if (task.pickedUp !== null) {
-    return (
-      <>
-        <MemberOwner name={task.pickedUp.memberName} readOnly={false} />
-        <PageHeader title={task.title} scale="view" />
-      </>
-    );
-  }
-  return (
-    <PageTitle
-      title={task.title}
-      fieldLabel="Task title"
-      maxLength={TASK_TITLE_LENGTH}
-      renaming={renaming}
-      onRenamingChange={onRenamingChange}
-      onRename={(title) => {
-        renameTask.mutate(
-          { taskId: task.id, title },
-          {
-            onError: (error) => {
-              notifySaveRefused(error);
-            },
-          },
-        );
-      }}
     />
   );
 }

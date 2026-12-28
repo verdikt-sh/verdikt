@@ -20,6 +20,11 @@ import {
 import { type PokeAttachOptions, PokeGateway } from "~/sync/poke/poke.gateway";
 import { SyncEpochService } from "~/sync/services/sync-epoch.service";
 
+export {
+  notifyReached,
+  reachedSequence,
+  takeSequence,
+} from "~/sync/database/sync-sequence.repository";
 export type {
   SharedTask,
   StartedThreads,
@@ -58,8 +63,11 @@ export class SyncService
     });
   }
 
-  public sharedRepoNames(): Promise<string[]> {
-    return this.sharedContent.repoNames(this.accounts.organizationId());
+  public sharedRepoNames(memberId: string | null): Promise<string[]> {
+    return this.sharedContent.repoNames({
+      organizationId: this.accounts.organizationId(),
+      memberId,
+    });
   }
 
   public startedThreads(

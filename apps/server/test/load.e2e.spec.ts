@@ -227,9 +227,17 @@ describe("the hourly load a member's devices send to the server, one way", () =>
     });
   });
 
-  it("refuses the load of the organization to a member", async () => {
+  it("shows a member their own load, even when they ask for another's", async () => {
+    const { members } = await owner.members.list();
+    const other = members.find(({ id }) => id !== alex.memberId);
+
+    const own = await alex.client.insights.load({ period: "30d" });
+
+    expect(own.sharing.map(({ memberId }) => memberId)).toEqual([
+      alex.memberId,
+    ]);
     await expect(
-      alex.client.insights.load({ period: "30d" }),
-    ).rejects.toMatchObject({ status: 403 });
+      alex.client.insights.load({ period: "30d", member: other?.id }),
+    ).resolves.toEqual(own);
   });
 });

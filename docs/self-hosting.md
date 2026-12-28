@@ -308,6 +308,14 @@ docker compose exec postgres psql -U verdikt verdikt -c \
   "select reported_at, repo_name, sentence from friction order by reported_at desc limit 100"
 ```
 
+### Costs
+
+The apps send what the work of the agents cost on the tasks of the organization: for each quarter of an hour of a session, the task, the step and flow, the skill, the agent and model, the tokens, and the cost at public prices, which is an estimate and not a bill. They also send the title of each session, and what could not be counted. The server keeps this in the `member_cost_slot` and `member_cost_session` tables, with the member it comes from; it holds nothing of what the conversations say, and never the name of a personal flow or skill, only that it is personal.
+
+An owner or an admin can read the costs of everyone, titles of the sessions included; a member only their own. The server always keeps the costs: [what the server keeps](#what-the-server-keeps) does not limit them. A member can have it delete theirs for given tasks, through `POST /api/v1/costs/forget`; `member_cost_forgotten` then keeps the ids of the task and the member, so that the other devices delete them too. The deletion does not reach your backups.
+
+No version of the app sends costs yet.
+
 ## The first admin link
 
 The server writes its logs as JSON lines, one object per line, with the text in `msg`, its level in `level` and the same level in `severity`, the field Google Cloud Logging reads. After its first start, it writes one line that carries the first admin link:

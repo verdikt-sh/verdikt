@@ -40,6 +40,11 @@ suite(rule, {
       source: 'import { variantDirOf } from "@repo/sdk/variant-path";',
     },
     {
+      title: "the grammar of a label, which core, host and UI share",
+      file: core("label/domain/label-set/label-set.aggregate.ts"),
+      source: 'import { readLabelParts } from "@repo/sdk/label";',
+    },
+    {
       title: "a service, outside the domain, reading a port and the contract",
       file: core("task/task.service.ts"),
       source:

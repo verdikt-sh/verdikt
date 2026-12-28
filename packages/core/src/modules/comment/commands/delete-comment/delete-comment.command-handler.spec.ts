@@ -57,6 +57,7 @@ describe("DeleteCommentCommandHandler", () => {
     bed.clock.set(OPENED);
     await bed.commands.execute(
       new CreateCommentThreadCommand({
+        writtenWith: null,
         id: THREAD_ID,
         taskId: COMMENT_TASK_ID,
         path: "docs/plan.md",
@@ -92,6 +93,7 @@ describe("DeleteCommentCommandHandler", () => {
   it("keeps a deleted comment emptied while a reply follows it, and leaves the thread row alone", async () => {
     await bed.commands.execute(
       new ReplyToCommentThreadCommand({
+        writtenWith: null,
         threadId: THREAD_ID,
         id: REPLY_ID,
         body: "Because.",
@@ -123,6 +125,7 @@ describe("DeleteCommentCommandHandler", () => {
   it("refuses to delete a comment twice, and a comment of a thread that is not here", async () => {
     await bed.commands.execute(
       new ReplyToCommentThreadCommand({
+        writtenWith: null,
         threadId: THREAD_ID,
         id: REPLY_ID,
         body: "Because.",

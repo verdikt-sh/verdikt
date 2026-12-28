@@ -3,6 +3,7 @@ import type { FlowInput, FlowSummary, Repo, SuggestAnswer } from "@repo/sdk";
 import type { OfferedSkills } from "~/api/skill.queries";
 import { FlowInputRow } from "~/components/flow-fields/flow-input-row";
 import { FieldGroup } from "~/components/ui/field";
+import { type FedLabel, useFedLabel } from "~/hooks/use-fed-label";
 import { useInputSuggestions } from "~/hooks/use-input-suggestions";
 import type { FormValues } from "~/lib/flow-form";
 import { MESSAGES } from "~/lib/messages";
@@ -22,6 +23,16 @@ function SuggestNote({ answer }: { answer: SuggestAnswer | null }) {
   ) : null;
 }
 
+function FedLabelNote({ fed, value }: { fed: FedLabel; value: string }) {
+  return (
+    <p className="text-detail-muted">
+      {fed.isNew(value)
+        ? `New ${fed.key}: no task has it yet.`
+        : `Sets the label ${fed.key} of the task.`}
+    </p>
+  );
+}
+
 function SuggestedInputRow({
   id,
   repo,
@@ -36,7 +47,7 @@ function SuggestedInputRow({
 }: {
   id: string;
   repo: Repo | null;
-  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs" | "labels">;
   input: FlowInput;
   value: string;
   error: string | undefined;
@@ -50,6 +61,8 @@ function SuggestedInputRow({
     flow: flow.name,
     input: input.name,
   });
+  const fed = useFedLabel(flow, input);
+  const known = suggested.suggestions;
   return (
     <FlowInputRow
       id={id}
@@ -57,12 +70,30 @@ function SuggestedInputRow({
       value={value}
       onChange={onChange}
       error={error}
-      suggested={suggested}
+      suggested={
+        fed === null
+          ? suggested
+          : {
+              ...suggested,
+              suggestions: [
+                ...known,
+                ...fed.values
+                  .filter((one) => !known.some(({ value: had }) => had === one))
+                  .map((one) => ({ value: one, label: one })),
+              ],
+            }
+      }
+      feedsLabel={fed !== null}
       skills={skills}
       flowLevel={flow.level}
       kept={kept}
       onEdited={onEdited}
-      note={<SuggestNote answer={answer} />}
+      note={
+        <>
+          <SuggestNote answer={answer} />
+          {fed !== null && <FedLabelNote fed={fed} value={value} />}
+        </>
+      }
     />
   );
 }
@@ -78,7 +109,7 @@ export function FlowFields({
   onChange,
   onEdited,
 }: {
-  flow: Pick<FlowSummary, "name" | "level" | "inputs">;
+  flow: Pick<FlowSummary, "name" | "level" | "inputs" | "labels">;
   repo: Repo | null;
   values: FormValues;
   errors: Readonly<Record<string, string | undefined>>;

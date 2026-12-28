@@ -93,6 +93,7 @@ export async function bootScripts({
     createTask: ({ index, title, repoId = repo.id }) =>
       bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -207,6 +208,7 @@ export async function seedFlowRun(
         name: "checked",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [],
         launch: null,

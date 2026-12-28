@@ -131,6 +131,7 @@ export const stepWithRunsSchema = z.strictObject({
 export const stepsOfRunSchema = z.strictObject({
   startedAt: z.string(),
   source: flowSourceSchema.nullable(),
+  inputs: z.array(z.strictObject({ name: z.string(), value: z.string() })),
   steps: z.array(stepWithRunsSchema),
 });
 
@@ -138,3 +139,5 @@ export const stepsOfRunReadSchema = stepsOfRunSchema.nullable();
 
 export type ChangedStep = z.infer<typeof changedStepSchema>;
 export type ChangedEdge = z.infer<typeof changedEdgeSchema>;
+
+export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;

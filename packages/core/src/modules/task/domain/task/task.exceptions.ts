@@ -16,3 +16,7 @@ export class TaskFolderMissingException extends ExceptionBase {
 export class OrganisationNotConnectedException extends ExceptionBase {
   public readonly code = EXCEPTION_CODES.TASK_ORGANISATION_NOT_CONNECTED;
 }
+
+export class TaskLabelRefusedException extends ExceptionBase {
+  public readonly code = EXCEPTION_CODES.LABEL_REFUSED;
+}

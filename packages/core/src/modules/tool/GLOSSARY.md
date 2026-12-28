@@ -87,7 +87,7 @@ Who asks for a tool call: a person, an agent in its session or a step of a flow,
 _Avoid_: author, requester, source
 
 **Tool command**:
-What an agent or a script of a flow types to find, read and run tools: `"$VERDIKT_COMMAND" tool` and its words. Its **Caller** comes from the token of the session or of the step, never from a word, and it answers no **Tool question** (ADR-0307).
+What an agent or a script of a flow types to find, read and run tools: `"$VERDIKT_COMMAND" tool`, or `verdikt tool`, and its words. Its **Caller** comes from the token of the session or of the step, never from a word, and it answers no **Tool question** (ADR-0307, ADR-0311).
 _Avoid_: tool CLI, tool API
 
 **Tool gate**:

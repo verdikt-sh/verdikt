@@ -1,15 +1,8 @@
-import type { AnchorUnit } from "~/features/reader/lib/anchor/quote-anchor";
-
-export type LineSpan = readonly [start: number, end: number];
+import type { DiffLine, LineSpan } from "@repo/passage/diff-lines";
+import type { FrontmatterField } from "@repo/passage/frontmatter";
+import type { AnchorUnit } from "@repo/passage/quote-anchor";
 
 export type CalloutTone = "note" | "tip" | "important" | "warning" | "caution";
-
-export type DiffLine = {
-  kind: "hunk" | "added" | "removed" | "context";
-  before: number | null;
-  after: number | null;
-  text: string;
-};
 
 type BlockBase = {
   lines: LineSpan;
@@ -56,8 +49,6 @@ export type OutlineEntry = {
   text: string;
   block: number;
 };
-
-export type FrontmatterField = { key: string; value: string };
 
 export type ParsedDocument = {
   blocks: readonly Block[];

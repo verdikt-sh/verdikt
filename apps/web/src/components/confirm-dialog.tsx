@@ -33,6 +33,7 @@ type ConfirmDialogProps = {
   variant?: ConfirmVariant;
   ready?: boolean;
   focus: ConfirmFocus;
+  other?: { label: string; onPick: () => void } | null;
   children?: ReactNode;
   initialFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
@@ -47,6 +48,7 @@ export function ConfirmDialog({
   variant = "destructive",
   ready = true,
   focus,
+  other = null,
   children,
   initialFocus,
   onClose,
@@ -56,10 +58,13 @@ export function ConfirmDialog({
   const filled = children !== undefined && children !== false;
   const cancel = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
-  const confirm = (): void => {
+  const goOnWith = (act: () => void): void => {
     confirmed.current = true;
     onClose();
-    onConfirm();
+    act();
+  };
+  const confirm = (): void => {
+    goOnWith(onConfirm);
   };
   useConfirmDialog(confirm, ready);
 
@@ -96,6 +101,17 @@ export function ConfirmDialog({
               Cancel
             </Button>
           </DialogClose>
+          {other === null ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                goOnWith(other.onPick);
+              }}
+            >
+              {other.label}
+            </Button>
+          )}
           <Button
             variant={variant}
             size="sm"

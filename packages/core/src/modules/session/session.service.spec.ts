@@ -1346,6 +1346,7 @@ describe("SessionService", () => {
 
     it("gives a script the command, the receiver and a token of its own, which records its outputs", async () => {
       const channel = await sessions.commandChannel({
+        step: null,
         declared: null,
         onAnswer: null,
         onTool: null,
@@ -1369,6 +1370,7 @@ describe("SessionService", () => {
 
     async function opened(): Promise<(text: string) => unknown> {
       const channel = await sessions.commandChannel({
+        step: null,
         declared: null,
         onAnswer: null,
         onTool: null,
@@ -1450,6 +1452,7 @@ describe("SessionService", () => {
 
     it("refuses a key its step does not declare, naming the ones it does", async () => {
       const channel = await sessions.commandChannel({
+        step: null,
         declared: ["pr_url", "summary"],
         onAnswer: null,
         onTool: null,
@@ -1480,6 +1483,7 @@ describe("SessionService", () => {
             Promise.resolve(
               sessionId === SECOND
                 ? {
+                    labels: new Map(),
                     declared: ["pr_url"],
                     recorded: recorded.map(({ output }) => output.key),
                   }
@@ -1570,6 +1574,7 @@ describe("SessionService", () => {
 
     it("revokes its token once closed", async () => {
       const channel = await sessions.commandChannel({
+        step: null,
         declared: null,
         onAnswer: null,
         onTool: null,
@@ -1592,6 +1597,7 @@ describe("SessionService", () => {
       receiver.listen = () => Promise.reject(new Error("no port left"));
 
       const channel = await sessions.commandChannel({
+        step: null,
         declared: null,
         onAnswer: null,
         onTool: null,
@@ -1867,6 +1873,19 @@ describe("SessionService", () => {
         "taskId",
         TASK,
       );
+    });
+
+    it("keeps the end of each claude the app quits in the events", async () => {
+      deliver("UserPromptSubmit");
+      await settled("working");
+      await sessions.quitting();
+
+      expect(
+        bed.module
+          .get(SessionEventLogService)
+          .waitingOf([FIRST])
+          .map(({ event }) => event),
+      ).toEqual(["UserPromptSubmit", "ProcessExit"]);
     });
 
     it("keeps unread and failed when the host starts again, and puts working back to idle", async () => {

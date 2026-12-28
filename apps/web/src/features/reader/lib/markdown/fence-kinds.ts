@@ -1,10 +1,8 @@
+import { isDiagram } from "@repo/passage/tokens";
+
 export type FenceKind = "code" | "tree" | "diagram";
 
 export type Fence = { language: string; code: string };
-
-const FENCE_KINDS: Readonly<Record<string, FenceKind>> = {
-  mermaid: "diagram",
-};
 
 const PLAIN = new Set(["", "text"]);
 
@@ -15,8 +13,7 @@ const TREE_LINE_IN_DIFF = /^[+-]?\s*[├└│]/m;
 const SIGNED_LINE = /^[+-]/m;
 
 export function fenceKindOf(fence: Fence): FenceKind {
-  const kind = FENCE_KINDS[fence.language];
-  if (kind !== undefined) return kind;
+  if (isDiagram(fence.language)) return "diagram";
   return drawsTree(fence) ? "tree" : "code";
 }
 

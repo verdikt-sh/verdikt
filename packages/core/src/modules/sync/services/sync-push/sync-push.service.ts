@@ -197,6 +197,9 @@ export class SyncPushService {
     { name, rows, signal }: PushInput,
   ): Promise<Set<string> | SendFailure> {
     const held = new Set<string>();
+    if (!SYNCED_KINDS[name].dated) {
+      return held;
+    }
     const writtenAt = new Map(
       rows.map(({ id, updatedAt }) => [id, Date.parse(updatedAt)]),
     );

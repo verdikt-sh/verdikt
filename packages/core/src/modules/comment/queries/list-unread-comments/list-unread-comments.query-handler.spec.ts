@@ -96,6 +96,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
 
       await bed.commands.execute(
         new ReplyToCommentThreadCommand({
+          writtenWith: null,
           threadId: id(30),
           id: id(32),
           body: "Agreed.",

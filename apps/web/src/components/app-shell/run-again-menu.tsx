@@ -1,4 +1,4 @@
-import type { FlowRun, RunAgainInput } from "@repo/sdk";
+import type { FlowRun, RunAgainInput, RunAgainView } from "@repo/sdk";
 
 import { useRunAgainView, useTaskRuns } from "~/api/flow.queries";
 import { ModifiedAgainItem } from "~/components/app-shell/modified-again-item";
@@ -48,7 +48,7 @@ export function RunAgainDialogs({
   run: Pick<FlowRun, "runId" | "flowName">;
   kind: "ab" | "modified";
   starting: boolean;
-  onStart: (input: RunAgainInput) => void;
+  onStart: (input: RunAgainInput, view: RunAgainView) => void;
   onClose: () => void;
 }) {
   const runs = useTaskRuns([taskId]);
@@ -60,8 +60,8 @@ export function RunAgainDialogs({
       flowName={run.flowName}
       earlier={earlier}
       starting={starting}
-      onStart={(from, ab) => {
-        onStart({ runId: run.runId, from, ab });
+      onStart={(view, chosen) => {
+        onStart({ runId: run.runId, ...chosen }, view);
       }}
       onClose={onClose}
     />
@@ -70,8 +70,8 @@ export function RunAgainDialogs({
       runId={run.runId}
       earlier={earlier}
       starting={starting}
-      onStart={() => {
-        onStart({ runId: run.runId, from: "worktree", ab: null });
+      onStart={(view) => {
+        onStart({ runId: run.runId, from: "worktree", ab: null }, view);
       }}
       onClose={onClose}
     />

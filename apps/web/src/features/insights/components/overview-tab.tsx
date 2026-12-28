@@ -106,6 +106,7 @@ function UsesCard({ days }: { days: readonly InsightsDay[] }) {
 function TabLink({ tab, children }: { tab: InsightsTab; children: string }) {
   return (
     <Link
+      from="/insights"
       to="/insights"
       search={(search) => ({ ...search, tab })}
       replace

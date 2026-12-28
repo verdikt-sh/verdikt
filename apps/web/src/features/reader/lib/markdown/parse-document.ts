@@ -1,43 +1,41 @@
+import { type ChangeCard, changeAt } from "@repo/passage/change-card";
+import type { LineSpan } from "@repo/passage/diff-lines";
+import { blockUnits } from "@repo/passage/document-units";
+import { frontmatterOf } from "@repo/passage/frontmatter";
+import { markdownParser } from "@repo/passage/markdown-parser";
+import type { AnchorUnit } from "@repo/passage/quote-anchor";
+import {
+  type Group,
+  groupsOf,
+  inlineText,
+  inlineTexts,
+  spanOf,
+} from "@repo/passage/tokens";
 import type { Env, Token } from "markdown-it";
 
-import type { AnchorUnit } from "~/features/reader/lib/anchor/quote-anchor";
 import { lineRangeText } from "~/features/reader/lib/line-range";
 import type {
   Block,
   BlockBody,
   CalloutTone,
-  LineSpan,
   OutlineEntry,
   ParsedDocument,
 } from "~/features/reader/lib/markdown/block";
-import {
-  CHANGE_LANGUAGE,
-  CHANGE_NOTES,
-  isPathHeading,
-  tableShape,
-} from "~/features/reader/lib/markdown/conventions";
-import { diffLines } from "~/features/reader/lib/markdown/diff-lines";
+import { tableShape } from "~/features/reader/lib/markdown/conventions";
 import {
   blockGap,
   type BlockShape,
   estimateHeight,
 } from "~/features/reader/lib/markdown/estimate-height";
-import {
-  codeOf,
-  fencePiece,
-  languageOf,
-} from "~/features/reader/lib/markdown/fence-piece";
+import { fencePiece } from "~/features/reader/lib/markdown/fence-piece";
 import {
   fileReference,
   linkedPath,
 } from "~/features/reader/lib/markdown/file-reference";
-import { frontmatterOf } from "~/features/reader/lib/markdown/frontmatter";
 import {
   createSlugger,
   type Slugger,
 } from "~/features/reader/lib/markdown/slugger";
-import { diffUnit, unitsOf } from "~/features/reader/lib/markdown/units";
-import { markdownParser } from "~/lib/markdown-parser";
 import { isOutsideLink } from "~/lib/open-outside";
 
 type Heading = { level: number; text: string };
@@ -51,16 +49,12 @@ type Piece = {
   units: readonly AnchorUnit[];
 };
 
-type Group = { first: Token; tokens: Token[] };
-
 type Context = {
   slugger: Slugger;
   env: Env;
   paths: Set<string>;
   diagrams: number;
 };
-
-type Taken = { piece: Piece; next: number };
 
 type References = {
   paths: Set<string>;
@@ -171,53 +165,6 @@ function anchorsOf(tokens: readonly Token[]): Set<string> {
   );
 }
 
-function groupsOf(tokens: readonly Token[]): Group[] {
-  const groups: Group[] = [];
-  let group: Group | null = null;
-  let depth = 0;
-  for (const token of tokens) {
-    if (group === null) {
-      group = { first: token, tokens: [] };
-      groups.push(group);
-    }
-    group.tokens.push(token);
-    depth += token.nesting;
-    if (depth === 0) group = null;
-  }
-  return groups;
-}
-
-function inlineText(token: Token): string {
-  return (token.children ?? [])
-    .map((child) => {
-      switch (child.type) {
-        case "text":
-        case "code_inline": {
-          return child.content;
-        }
-        case "softbreak":
-        case "hardbreak": {
-          return " ";
-        }
-        default: {
-          return "";
-        }
-      }
-    })
-    .join("");
-}
-
-function inlineTexts(group: readonly Token[]): string[] {
-  return group
-    .filter((token) => token.type === "inline")
-    .map((token) => inlineText(token).trim());
-}
-
-function spanOf(token: Token): LineSpan {
-  const [start = 0, end = start] = token.map ?? [];
-  return [start, end];
-}
-
 function toneOf(markup: string): CalloutTone {
   return TONES.find((tone) => tone === markup.toLowerCase()) ?? "note";
 }
@@ -248,7 +195,7 @@ function proseOf(group: Group, html: string): Piece {
   const { first, tokens } = group;
   const lines = spanOf(first);
   const text = inlineTexts(tokens).join("\n");
-  const units = unitsOf(tokens);
+  const units = blockUnits(group);
   switch (first.type) {
     case "heading_open": {
       const level = headingLevel(first);
@@ -314,7 +261,7 @@ function pieceOf(group: Group, context: Context): Piece {
       ...fence,
       lines: spanOf(first),
       heading: null,
-      units: fence.body.kind === "diagram" ? [] : unitsOf(tokens),
+      units: blockUnits(group),
     };
   }
   const html = render(tokens, context);
@@ -328,7 +275,7 @@ function pieceOf(group: Group, context: Context): Piece {
         lines: [Math.max(0, lines[0] - 1), lines[1]],
         text: calloutText(html, text),
         heading: null,
-        units: unitsOf(tokens),
+        units: blockUnits(group),
       };
     }
     case "table_open": {
@@ -339,7 +286,7 @@ function pieceOf(group: Group, context: Context): Piece {
         lines,
         text,
         heading: null,
-        units: unitsOf(tokens),
+        units: blockUnits(group),
       };
     }
     default: {
@@ -354,54 +301,26 @@ function changeHeadingHtml(heading: Heading): string {
   return `<${tag}><span class="dir">${escapeHtml(folder)}</span>${escapeHtml(name)}</${tag}>`;
 }
 
-function changeAt(groups: readonly Group[], context: Context): Taken | null {
-  const [head, ...rest] = groups;
-  if (head?.first.type !== "heading_open") return null;
-  const path = inlineTexts(head.tokens).join("");
-  if (!isPathHeading(path)) return null;
-  const notes = rest.slice(0, CHANGE_NOTES + 1);
-  const fenceAt = notes.findIndex(
-    (group) => group.first.type !== "paragraph_open",
-  );
-  const fence = fenceAt === -1 ? null : notes[fenceAt];
-  if (
-    fence === undefined ||
-    fence === null ||
-    fence.first.type !== "fence" ||
-    languageOf(fence.first) !== CHANGE_LANGUAGE
-  ) {
-    return null;
-  }
-  const noteGroups = notes.slice(0, fenceAt);
-  const noteTexts = noteGroups.map((group) =>
-    inlineTexts(group.tokens).join(" "),
-  );
-  const code = codeOf(fence.first);
-  const diff = diffLines(code);
+function changePiece(change: ChangeCard, context: Context): Piece {
+  const { path, head, notes, fence, code, diff, units } = change;
+  const noteTexts = notes.map((group) => inlineTexts(group.tokens).join(" "));
   const heading = { level: headingLevel(head.first), text: path };
   context.paths.add(path);
   return {
-    piece: {
-      shape: { kind: "change", notes: noteTexts, lines: diff.lines.length },
-      body: {
-        kind: "change",
-        path,
-        headingHtml: changeHeadingHtml(heading),
-        notesHtml: noteGroups.map((group) => render(group.tokens, context)),
-        diff: diff.lines,
-        added: diff.added,
-        removed: diff.removed,
-      },
-      lines: [spanOf(head.first)[0], spanOf(fence.first)[1]],
-      text: [path, ...noteTexts, code].join("\n"),
-      heading,
-      units: [
-        ...unitsOf(head.tokens),
-        ...noteGroups.flatMap((group) => unitsOf(group.tokens)),
-        diffUnit({ diff: diff.lines, lines: spanOf(fence.first) }),
-      ],
+    shape: { kind: "change", notes: noteTexts, lines: diff.lines.length },
+    body: {
+      kind: "change",
+      path,
+      headingHtml: changeHeadingHtml(heading),
+      notesHtml: notes.map((group) => render(group.tokens, context)),
+      diff: diff.lines,
+      added: diff.added,
+      removed: diff.removed,
     },
-    next: fenceAt + 2,
+    lines: [spanOf(head.first)[0], spanOf(fence.first)[1]],
+    text: [path, ...noteTexts, code].join("\n"),
+    heading,
+    units,
   };
 }
 
@@ -431,12 +350,10 @@ export function parseDocument(text: string, folder = ""): ParsedDocument {
   for (let index = 0; index < groups.length;) {
     const group = groups[index];
     if (group === undefined) break;
-    const change = changeAt(
-      groups.slice(index, index + CHANGE_NOTES + 2),
-      context,
-    );
-    const piece = change?.piece ?? pieceOf(group, context);
-    index += change?.next ?? 1;
+    const change = changeAt(groups, index);
+    const piece =
+      change === null ? pieceOf(group, context) : changePiece(change, context);
+    index = change?.next ?? index + 1;
     const anchor =
       piece.heading === null ? null : context.slugger.slug(piece.heading.text);
     const level = outlineLevel(piece.heading);

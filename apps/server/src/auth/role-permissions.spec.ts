@@ -15,13 +15,6 @@ const policy = new AccessPolicy();
 const PUBLIC = ["compatibility.get", "links.accept", "links.inspect"];
 
 const FOR_THE_OWNER_AND_ADMINS = [
-  "insights.comments",
-  "insights.conversations",
-  "insights.filters",
-  "insights.frictions",
-  "insights.load",
-  "insights.overview",
-  "insights.skills",
   "links.createInvitation",
   "links.createReset",
   "links.revoke",

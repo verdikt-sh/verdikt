@@ -9,6 +9,7 @@ import {
   type FlowRunRepositoryPort,
 } from "@repo/core/modules/flow/database/flow-run/flow-run.repository.port";
 import type { FlowTarget } from "@repo/core/modules/flow/domain/flow-conversation/flow-conversation.types";
+import type { LaunchLabels } from "@repo/core/modules/flow/domain/flow/flow-label.types";
 import type {
   FlowLaunch,
   NewFlowLevel,
@@ -36,6 +37,7 @@ import {
   LaunchNoteDomainService,
   type LaunchNoteInput,
 } from "@repo/core/modules/flow/domain/services/launch-note/launch-note.domain-service";
+import type { ChildRunStart } from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { StepDoneMarkerVO } from "@repo/core/modules/flow/domain/step-done-marker/step-done-marker.vo";
 import type { PrepareStepTestResponseDto } from "@repo/core/modules/flow/queries/prepare-step-test/prepare-step-test.response.dto";
 import {
@@ -53,7 +55,10 @@ import {
   FlowKeptRunService,
   type ScriptBegan,
 } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
-import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
+import {
+  FlowLaunchService,
+  type TaskLabelsReader,
+} from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   FlowLeftConflictService,
   type LeftConflictInput,
@@ -102,7 +107,9 @@ import type {
   OutputRefresher,
   PlayedStep,
   RunningStep,
+  RunStanding,
   RunStepInput,
+  FlowCostStep,
   SessionPlayView,
   StepPlayPlace,
   StepsOfRunView,
@@ -117,7 +124,7 @@ import { FlowSessionStartService } from "@repo/core/modules/flow/services/flow-s
 import {
   FlowStartCheckService,
   type McpSignInStart,
-  type StartCheck,
+  type PreparedStart,
   type TaskStartInput,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
 import type {
@@ -248,6 +255,7 @@ export type {
   WatchRunsOptions,
 } from "@repo/core/modules/flow/services/flow-run-notice/flow-run-notice.service";
 export type {
+  FlowCostStep,
   FlowRunStepRead,
   FlowRunScriptStepView,
   FlowRunSkillStepView,
@@ -278,6 +286,7 @@ export type { ScriptStepEndInput } from "@repo/core/modules/flow/services/flow-s
 export type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export type {
   McpSignInStart,
+  PreparedStart,
   StartCheck,
   StartQuestion,
 } from "@repo/core/modules/flow/services/flow-start-check/flow-start-check.service";
@@ -445,7 +454,15 @@ export class FlowService implements OnApplicationBootstrap {
     return this.launches.expand(input);
   }
 
-  public async prepare(input: ExpandInput): Promise<StartCheck> {
+  public previewed(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launches.previewed(input);
+  }
+
+  public readTaskLabelsWith(read: TaskLabelsReader): void {
+    this.launches.readTaskLabelsWith(read);
+  }
+
+  public async prepare(input: ExpandInput): Promise<PreparedStart> {
     const launch = await this.expand(input);
     return launch === null
       ? this.startCheck.prepareTask(await this.byHand(input))
@@ -556,10 +573,26 @@ export class FlowService implements OnApplicationBootstrap {
     return this.reads.run(sessionId);
   }
 
+  public startLabelsOf({ labels, ref }: FlowLaunch): LaunchLabels | null {
+    return labels.length === 0 ? null : { name: ref.name, labels };
+  }
+
   public playsOf(
     sessionIds: readonly string[],
   ): Promise<ReadonlyMap<string, SessionPlayView>> {
     return this.reads.playsOf(sessionIds);
+  }
+
+  public costStepsOf(
+    sessionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, FlowCostStep>> {
+    return this.reads.costStepsOf(sessionIds);
+  }
+
+  public childRunsOf(
+    taskId: string,
+  ): Promise<ReadonlyMap<string, ChildRunStart>> {
+    return this.reads.childRunsOf(taskId);
   }
 
   public flowNamesOf(
@@ -668,6 +701,10 @@ export class FlowService implements OnApplicationBootstrap {
 
   public trailOf(input: RunStepInput): Promise<string[]> {
     return this.reads.trailOf(input);
+  }
+
+  public standingOf(runId: string): Promise<RunStanding | null> {
+    return this.reads.standingOf(runId);
   }
 
   public waitsOnFailedStep(runId: string): Promise<boolean> {

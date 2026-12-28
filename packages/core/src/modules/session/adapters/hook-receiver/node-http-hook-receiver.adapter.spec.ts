@@ -6,6 +6,7 @@ import type {
   HookReport,
   OutputVerdict,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { COMMAND_BODY_LIMIT_BYTES } from "@repo/core/modules/session/adapters/hook-receiver/node-http-command-exchange.client";
 import {
   FRICTION_BODY_LIMIT_BYTES,
   HOOK_BODY_LIMIT_BYTES,
@@ -52,10 +53,12 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     frictions = [];
     url = new URL(
       await receiver.listen({
+        commandOf: () => null,
         onReport: (report) => {
           reports.push(report);
         },
         onDiagnostics: () => Promise.resolve("all is well"),
+        onLabel: () => Promise.resolve(null),
         onFlowCheck: () => Promise.resolve(null),
         onTool: async (_token, { words }) => {
           if (words[0] === "slow") await sleep(50);
@@ -142,6 +145,14 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       );
       sent.on("error", reject);
       sent.end(input.body ?? '{"session_id":"s"}');
+    });
+  }
+
+  function postCommand(token: string, body = "{}"): Promise<Answer> {
+    return post({
+      path: "/command",
+      body,
+      headers: { authorization: `Bearer ${token}` },
     });
   }
 
@@ -326,10 +337,12 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
 
     await expect(post()).rejects.toThrow(/ECONNREFUSED/u);
     const again = await receiver.listen({
+      commandOf: () => null,
       onReport: () => undefined,
       onFriction: () => ({ accepted: true, refusal: null }),
       onDiagnostics: () => Promise.resolve(null),
       onOutput: () => Promise.resolve(null),
+      onLabel: () => Promise.resolve(null),
       onFlowCheck: () => Promise.resolve(null),
       onTool: () => Promise.resolve(null),
     });
@@ -440,6 +453,58 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     );
   });
 
+  describe("a command", () => {
+    const STEP = "a-token-of-a-script-step";
+    const NOTIFY = "a-token-of-a-notify-script-with-no-door";
+
+    beforeEach(() => {
+      const channel = {
+        onLabel: null,
+        onOutput: () => ({ accepted: true, refusal: null }) as const,
+        onAnswer: null,
+        onTool: null,
+      };
+      receiver.admitChannel(NOTIFY, { ...channel, onCommand: null });
+      receiver.admitChannel(STEP, {
+        ...channel,
+        onCommand: ({ text, write }) => {
+          write(`{"heard":${text}}`);
+          write('{"kind":"exit","code":0}');
+          return Promise.resolve();
+        },
+      });
+    });
+
+    it("streams one line per frame to the step that runs it", async () => {
+      await expect(postCommand(STEP, "[1]")).resolves.toEqual({
+        status: 200,
+        body: '{"heard":[1]}\n{"kind":"exit","code":0}\n',
+      });
+    });
+
+    it("refuses a notify script, an unknown token and a page", async () => {
+      await expect(postCommand(NOTIFY)).resolves.toMatchObject({ status: 403 });
+      await expect(postCommand("unknown")).resolves.toMatchObject({
+        status: 403,
+      });
+      await expect(
+        post({
+          path: "/command",
+          headers: {
+            authorization: `Bearer ${STEP}`,
+            origin: "https://example.com",
+          },
+        }),
+      ).resolves.toMatchObject({ status: 403 });
+    });
+
+    it("refuses a request over its size limit", async () => {
+      await expect(
+        postCommand(STEP, "x".repeat(COMMAND_BODY_LIMIT_BYTES + 1)),
+      ).resolves.toMatchObject({ status: 413 });
+    });
+  });
+
   describe("a tool command", () => {
     it("answers 200 with the reply as JSON, numbering no hook report", async () => {
       await expect(tool('["list","videos"]')).resolves.toEqual({
@@ -484,6 +549,8 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       receiver.admitChannel("a-notify-script", {
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
+        onCommand: null,
+        onLabel: null,
         onTool: null,
       });
       await expect(
@@ -500,6 +567,8 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
     beforeEach(() => {
       answers = [];
       receiver.admitChannel(RELAY, {
+        onCommand: null,
+        onLabel: null,
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: (text) => {
           answers.push(text);
@@ -516,6 +585,8 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         onTool: null,
       });
       receiver.admitChannel(QUIET, {
+        onCommand: null,
+        onLabel: null,
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
         onTool: null,
@@ -564,6 +635,8 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       outputs = [];
       verdict = { accepted: true, refusal: null };
       receiver.admitChannel(CHANNEL, {
+        onCommand: null,
+        onLabel: null,
         onOutput: (text) => {
           outputs.push(text);
           return verdict;

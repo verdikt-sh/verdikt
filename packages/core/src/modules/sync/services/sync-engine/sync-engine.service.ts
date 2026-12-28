@@ -9,6 +9,7 @@ import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import { AutomationSavedEvent } from "@repo/core/modules/automation/automation.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CommentThreadSavedEvent } from "@repo/core/modules/comment/domain/comment-thread/comment-thread-saved.event";
+import { LabelsSavedEvent } from "@repo/core/modules/label/label.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -22,6 +23,7 @@ import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import { OrganisationReachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/organisation-reached.event";
 import { SyncOrganisationAttachedEvent } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation-attached.event";
 import { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import { RESTED_AFTER_MS } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
@@ -54,7 +56,8 @@ type SyncTrigger =
   | CommentThreadSavedEvent
   | DocumentSavedEvent
   | TaskActivitySavedEvent
-  | AutomationSavedEvent;
+  | AutomationSavedEvent
+  | LabelsSavedEvent;
 
 @EventsHandler(
   ServerStateChangedEvent,
@@ -64,6 +67,7 @@ type SyncTrigger =
   DocumentSavedEvent,
   TaskActivitySavedEvent,
   AutomationSavedEvent,
+  LabelsSavedEvent,
 )
 @Injectable()
 export class SyncEngineService
@@ -318,6 +322,15 @@ export class SyncEngineService
     const failed = lanes.find((lane) => lane.status === "rejected");
     if (failed !== undefined) {
       throw failed.reason;
+    }
+    this.tellReached(pass);
+  }
+
+  private tellReached({ orgId, organisation, signal }: SyncPass): void {
+    if (!signal.aborted && !this.pokes.behind(orgId, organisation.cursor)) {
+      this.events.publish(
+        new OrganisationReachedEvent(orgId, organisation.cursor),
+      );
     }
   }
 

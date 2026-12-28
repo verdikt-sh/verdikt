@@ -119,9 +119,19 @@ export class ClaudeAccountService {
   public async conversationsOf(
     account: ClaudeAccount,
   ): Promise<AccountConversations> {
-    if (!account.own) {
-      return this.folders.conversationsOf(account.id);
-    }
+    return account.own
+      ? this.ownConversations()
+      : this.folders.conversationsOf(account.id);
+  }
+
+  public async everyConversations(): Promise<AccountConversations[]> {
+    return [
+      await this.ownConversations(),
+      ...(await this.folders.everyConversations()),
+    ];
+  }
+
+  private async ownConversations(): Promise<AccountConversations> {
     await this.shellEnvironment.whenUsable();
     const folder = join(
       this.shellEnvironment.claudeCodeFolder().folder,

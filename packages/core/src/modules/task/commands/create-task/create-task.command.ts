@@ -5,6 +5,7 @@ import type {
   SessionPermissionMode,
 } from "@repo/core/modules/session/session.service";
 import type { CreateTaskResponseDto } from "@repo/core/modules/task/commands/create-task/create-task.response.dto";
+import type { Label } from "@repo/sdk/label";
 
 export interface CreateTaskSession {
   id: string;
@@ -22,6 +23,7 @@ export interface CreateTaskProps {
   startRef: string | null;
   orgId: string | null;
   session: CreateTaskSession;
+  labels: readonly Label[];
   from: FlowLaunchFrom;
   withoutTools: readonly string[];
   askToolsOf: readonly string[];

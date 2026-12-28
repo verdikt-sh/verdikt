@@ -1,3 +1,3 @@
 export interface FindClaudeCodeResponseDto {
-  installation: { path: string; version: string | null } | null;
+  installation: { agent: string; path: string; version: string | null } | null;
 }

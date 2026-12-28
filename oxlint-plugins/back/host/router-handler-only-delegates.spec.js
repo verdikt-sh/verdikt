@@ -39,6 +39,13 @@ suite(rule, {
       ),
     },
     {
+      title: "a command given who runs it, after its input",
+      file,
+      source: router(
+        "  reply: os.comment.reply.handler(async ({ context, input }) => toCommentThread(await context.commandBus.execute(toReplyCommand(input, context.actor)))),",
+      ),
+    },
+    {
       title: "a block body reaching the context through the options",
       file,
       source: router(
@@ -92,6 +99,30 @@ suite(rule, {
     },
   ],
   rejects: [
+    {
+      title: "a command given another value of the context",
+      file,
+      source: router(
+        "  reply: os.comment.reply.handler(async ({ context, input }) => toCommentThread(await context.commandBus.execute(toReplyCommand(input, context.logger)))),",
+      ),
+      problems: [{ says: says.notTheInput }],
+    },
+    {
+      title: "a command given who runs it in the place of its input",
+      file,
+      source: router(
+        "  reply: os.comment.reply.handler(async ({ context, input }) => toCommentThread(await context.commandBus.execute(toReplyCommand(context.actor)))),",
+      ),
+      problems: [{ says: says.notTheInput }],
+    },
+    {
+      title: "a query given who runs it",
+      file,
+      source: router(
+        "  reply: os.comment.reply.handler(async ({ context, input }) => toCommentThread(await context.queryBus.execute(toGetThreadQuery(input, context.actor)))),",
+      ),
+      problems: [{ says: says.notTheInput }],
+    },
     {
       title: "a handler calling a service directly",
       file,

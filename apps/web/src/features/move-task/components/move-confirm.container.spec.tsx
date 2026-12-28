@@ -92,6 +92,7 @@ function answerCopies(
         incompatibility: null,
         copiesConversations,
         deletesConversations: copiesConversations,
+        membersReadInsights: null,
       },
       null,
     ),

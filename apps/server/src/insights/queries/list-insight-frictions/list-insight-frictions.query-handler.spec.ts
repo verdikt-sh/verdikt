@@ -17,6 +17,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { AccountsService } from "~/accounts/accounts.service";
 import { FrictionRepository } from "~/frictions/database/friction.repository";
 import { FrictionsService } from "~/frictions/frictions.service";
+import { ListInsightFiltersQuery } from "~/insights/queries/list-insight-filters/list-insight-filters.query";
 import { ListInsightFiltersQueryHandler } from "~/insights/queries/list-insight-filters/list-insight-filters.query-handler";
 import type { ChangeFeedLifecycle } from "~/sync/adapters/change-feed/change-feed.port";
 import { SharedContentRepository } from "~/sync/database/shared-content.repository";
@@ -271,11 +272,19 @@ describe("ListInsightFiltersQueryHandler", () => {
     await addFriction("billing", { repoName: "billing" });
 
     const { accounts, frictions, sync } = services();
+    const handler = new ListInsightFiltersQueryHandler(
+      accounts,
+      frictions,
+      sync,
+    );
     await expect(
-      new ListInsightFiltersQueryHandler(accounts, frictions, sync).execute(),
+      handler.execute(new ListInsightFiltersQuery({ member: null })),
     ).resolves.toEqual({
       members: [{ id: ALEX, name: "Alex Martin" }],
       repos: ["billing", "shop"],
     });
+    await expect(
+      handler.execute(new ListInsightFiltersQuery({ member: "someone-else" })),
+    ).resolves.toEqual({ members: [], repos: [] });
   });
 });

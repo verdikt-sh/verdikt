@@ -36,6 +36,7 @@ export class ListFlowsQueryHandler implements IQueryHandler<ListFlowsQuery> {
           stepCount: steps.length,
           launchAsk: this.asks.askOf({ inputs, steps }),
           inputs: this.details.inputsOf(inputs, steps),
+          labels: definition?.labels ?? [],
           onCheckout: definition?.onCheckout === true,
           launchable: problem === null,
           problem:

@@ -39,7 +39,7 @@ function isIdentity(value: unknown): value is Identity {
   );
 }
 
-function localIdentityOf(database: DatabaseSync, at: string): Identity {
+export function localIdentityOf(database: DatabaseSync, at: string): Identity {
   const row = database
     .prepare("select value from preference where name = ?")
     .get(LOCAL_IDENTITY);

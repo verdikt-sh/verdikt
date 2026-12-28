@@ -36,7 +36,11 @@ describe("FindClaudeCodeQueryHandler", () => {
     await expect(
       module.get(QueryBus).execute(new FindClaudeCodeQuery()),
     ).resolves.toEqual({
-      installation: { path: "/usr/bin/claude", version: "2.4.1" },
+      installation: {
+        agent: "Claude",
+        path: "/usr/bin/claude",
+        version: "2.4.1",
+      },
     });
   });
 

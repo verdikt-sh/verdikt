@@ -10,6 +10,8 @@ import { ipcMain, type IpcMainEvent } from "electron";
 
 import { isTrustedSender } from "./ipc-sender.js";
 
+const AGREEMENT_MS = 5000;
+
 export type QuitBrokerOptions = {
   logger: Pick<Logger, "warn">;
   isTrustedOrigin(origin: string): boolean;
@@ -35,6 +37,7 @@ type Question = {
 export class QuitBroker {
   private contents: QuitContents | null = null;
   private question: Question | null = null;
+  private agreement: NodeJS.Timeout | null = null;
 
   public constructor(private readonly options: QuitBrokerOptions) {}
 
@@ -61,7 +64,20 @@ export class QuitBroker {
     });
   }
 
+  public agree(): void {
+    if (this.agreement !== null) {
+      clearTimeout(this.agreement);
+    }
+    this.agreement = setTimeout(() => {
+      this.agreement = null;
+    }, AGREEMENT_MS);
+  }
+
   public ask(subject: QuitSubject): Promise<QuitDecision> {
+    if (this.agreement !== null && subject === "app") {
+      this.settle("keep");
+      return Promise.resolve("quit");
+    }
     if (this.question?.subject === subject) {
       return this.question.decision;
     }

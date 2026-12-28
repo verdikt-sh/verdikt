@@ -19,6 +19,7 @@ import {
 } from "@repo/core/modules/flow/mappers/flow-snapshot-step.mapper";
 import { flowSourceSchema } from "@repo/core/modules/flow/mappers/flow-source.mapper";
 import { TOOL_CONFIRMS } from "@repo/core/modules/tool/tool.service";
+import type { FlowLabel } from "@repo/sdk/label";
 import { z } from "zod";
 
 const flowInputSchema: z.ZodType<FlowInput> = z.object({
@@ -65,6 +66,19 @@ const toolTrustSchema: z.ZodType<ToolTrust | null> = z
   })
   .nullable()
   .default(null);
+
+const flowLabelSchema: z.ZodType<FlowLabel> = z.object({
+  key: z.string(),
+  value: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("text"), text: z.string().nullable() }),
+    z.object({ kind: z.literal("input"), name: z.string() }),
+    z.object({
+      kind: z.literal("output"),
+      step: z.string(),
+      key: z.string(),
+    }),
+  ]),
+});
 
 type FlowStepOf<Step> = Omit<SnapshotFlowStep, "flow"> & {
   flow: Omit<FrozenFlow, "steps"> & { steps: Step[] };
@@ -116,6 +130,7 @@ export const flowSnapshotSchema: z.ZodType<FlowSnapshot> = z.object({
   ),
   skills: z.array(z.string()).nullable(),
   argumentSecret: z.boolean(),
+  labels: z.array(flowLabelSchema).default([]),
   brought: z
     .array(
       z.union([

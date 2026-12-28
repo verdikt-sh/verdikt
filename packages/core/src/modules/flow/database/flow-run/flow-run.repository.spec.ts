@@ -105,6 +105,7 @@ function run(
       name: "ship",
       argument: "add a button",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [
         step("research", "research"),
@@ -136,6 +137,7 @@ function secretRun(index: number): FlowRunAggregate {
       name: "audit",
       argument: TYPED,
       argumentSecret: true,
+      labels: [],
       inputs: [
         { name: "repos", value: TYPED, type: "list", secret: true },
         { name: "note", value: "read only", type: "text", secret: false },
@@ -326,6 +328,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           name: "ship",
           argument: "add a button",
           argumentSecret: false,
+          labels: [],
           inputs: [],
           steps: [
             {
@@ -386,6 +389,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
           name: "try-ab",
           argument: "",
           argumentSecret: false,
+          labels: [],
           inputs: [],
           steps: [
             {

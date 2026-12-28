@@ -1,6 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
+import { useCommandWriteFeed } from "~/api/command-write.queries";
 import { useViewSession } from "~/api/session-status.mutations";
 import { useSessionStatusFeed } from "~/api/session-status.queries";
 import { useSessionTitleFeed } from "~/api/session-title.queries";
@@ -22,6 +23,7 @@ function isDue(opening: string | null, sessionId: string | null): boolean {
 export function SessionStatusContainer() {
   useSessionStatusFeed();
   useSessionTitleFeed();
+  useCommandWriteFeed();
   const shown = useShownSessionId();
   const pathname = useLocation({ select: (location) => location.pathname });
   const focused = useWindowFocused();

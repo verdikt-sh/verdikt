@@ -11,7 +11,10 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SyncPushPageDomainService } from "@repo/core/modules/sync/domain/services/sync-push-page/sync-push-page.domain-service";
 import { SERVER_TROUBLE_AFTER } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 import { SYNCED_KINDS } from "@repo/core/modules/sync/domain/synced-kind/synced-kind.catalog";
-import { isIgnored } from "@repo/core/modules/sync/domain/unsent-write/unsent-rules.catalog";
+import {
+  isIgnored,
+  UNSENT_RULES,
+} from "@repo/core/modules/sync/domain/unsent-write/unsent-rules.catalog";
 import type { UnsentReason } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 import {
   type CarriedEntry,
@@ -45,6 +48,7 @@ export interface SendTarget {
   outbox: SyncOutbox;
   passed(entries: readonly SyncOutboxEntry[]): Promise<void>;
   dropped(entries: readonly SyncOutboxEntry[]): Promise<void>;
+  givenBack(refused: readonly UnsentEntry[]): Promise<void>;
   unsent(unsent: readonly UnsentEntry[]): Promise<void>;
   answered(): void;
   saved(): Promise<void>;
@@ -251,12 +255,19 @@ export class SyncIsolateService {
     const dropped: SyncOutboxEntry[] = [];
     const unsent: UnsentEntry[] = [];
     const threads = await this.threadsHere(name, sent);
+    const givenBack: UnsentEntry[] = [];
+    const { whenRefused } = SYNCED_KINDS[name];
     for (const [index, entry] of sent.entries()) {
       const answer = pushed.answers[index] ?? null;
       const reason =
         answer?.outcome === "refused" ? refusalReasonOf(answer.code) : null;
       if (reason === null) {
         passed.push(entry);
+      } else if (
+        whenRefused === "given-back" &&
+        !UNSENT_RULES[reason].waitsForParent
+      ) {
+        givenBack.push({ entry, reason, answer });
       } else if (
         isIgnored({
           name,
@@ -277,6 +288,10 @@ export class SyncIsolateService {
     await target.unsent(unsent);
     await target.passed(passed);
     await target.dropped(dropped);
+    if (givenBack.length > 0) {
+      await target.givenBack(givenBack);
+      organisation.replay(at);
+    }
     if (saves) {
       await target.saved();
     }

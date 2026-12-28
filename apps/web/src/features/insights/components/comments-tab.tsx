@@ -25,7 +25,9 @@ import { InsightsNotice } from "~/features/insights/components/insights-notice";
 import { MemberCell } from "~/features/insights/components/member-cell";
 import { ShareBar } from "~/features/insights/components/share-bar";
 import { StatTile } from "~/features/insights/components/stat-tile";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { useNow } from "~/hooks/use-now";
+import { cn } from "~/lib/cn";
 import { formatAgo } from "~/lib/date-format";
 import { formatAverage, formatCount } from "~/lib/format";
 
@@ -45,6 +47,7 @@ function fileNameOf(path: string): string {
 }
 
 export function CommentsTab({ comments: found, narrowed }: CommentsTabProps) {
+  const showsMembers = useShowsMembers();
   if (found.threads === 0 && found.comments === 0) {
     return (
       <InsightsNotice
@@ -52,7 +55,7 @@ export function CommentsTab({ comments: found, narrowed }: CommentsTabProps) {
         title={narrowed ? "No comment matches" : "No comments yet"}
       >
         {narrowed
-          ? "No comment matches these filters. Try a longer period, or all repos and members."
+          ? "No comment matches these filters. Try a longer period, or all repos."
           : "When a member comments a document of a task the organization shares, it counts here."}
       </InsightsNotice>
     );
@@ -78,8 +81,10 @@ export function CommentsTab({ comments: found, narrowed }: CommentsTabProps) {
           value={formatCount(found.documents)}
         />
       </div>
-      <div className="grid gap-4 @4xl:grid-cols-[5fr_7fr]">
-        <MembersCard rows={found.byMember} />
+      <div
+        className={cn("grid gap-4", showsMembers && "@4xl:grid-cols-[5fr_7fr]")}
+      >
+        {showsMembers && <MembersCard rows={found.byMember} />}
         <DocumentsCard rows={found.byDocument} />
       </div>
     </div>

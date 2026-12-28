@@ -12,6 +12,9 @@ const popoverContentVariants = cva(
         default: "w-72 gap-2.5 p-2.5 text-body",
         files: "max-h-[min(440px,70vh)] w-90 gap-0 p-0",
         comments: "w-90 gap-0 p-0",
+        choices:
+          "max-h-[min(28rem,var(--radix-popover-content-available-height))] w-60 gap-0 overflow-hidden p-0",
+        dates: "w-auto max-w-[calc(100vw-1.5rem)] flex-row flex-wrap gap-0 p-0",
         branches:
           "max-h-[min(22rem,var(--radix-popover-content-available-height))] w-80 gap-0 p-0",
         skills:
@@ -48,6 +51,7 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  collisionPadding = 8,
   size = "default",
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content> &
@@ -58,6 +62,7 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(popoverContentVariants({ size }), className)}
         {...props}
       />

@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import {
   FlowService,
-  type StartCheck,
+  type PreparedStart,
 } from "@repo/core/modules/flow/flow.service";
 import { PrepareFlowQuery } from "@repo/core/modules/flow/queries/prepare-flow/prepare-flow.query";
 import { FlowRunAgainService } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.service";
@@ -15,7 +15,7 @@ export class PrepareFlowQueryHandler implements IQueryHandler<PrepareFlowQuery> 
     private readonly again: FlowRunAgainService,
   ) {}
 
-  public async execute(query: PrepareFlowQuery): Promise<StartCheck> {
+  public async execute(query: PrepareFlowQuery): Promise<PreparedStart> {
     return this.flows.prepare(await this.again.startOf(query.props));
   }
 }

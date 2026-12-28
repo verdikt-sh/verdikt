@@ -76,6 +76,7 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      labels: [],
       withoutTools: [],
       askToolsOf: [],
       startRef: null,
@@ -167,10 +168,12 @@ export async function writeCommentThread(
     taskId,
     path,
     commentIds: [first, ...replies],
-  }: CommentThreadWriting,
+    writtenWith = null,
+  }: CommentThreadWriting & { writtenWith?: string | null },
 ): Promise<void> {
   await commands.execute(
     new CreateCommentThreadCommand({
+      writtenWith,
       id: threadId,
       taskId,
       path,
@@ -189,6 +192,7 @@ export async function replyInThread(
 ): Promise<void> {
   await commands.execute(
     new ReplyToCommentThreadCommand({
+      writtenWith: null,
       threadId,
       id: commentId,
       body: "Because.",

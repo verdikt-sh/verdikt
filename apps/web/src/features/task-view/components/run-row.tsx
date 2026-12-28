@@ -1,9 +1,11 @@
+import type { Amount } from "@repo/sdk";
 import type { RunCodeAt, RunCodeCounts } from "@repo/sdk/checkpoint";
 import { GitBranch } from "lucide-react";
 import { useRef } from "react";
 
 import { ChangeCounts } from "~/components/change-counts";
 import { EllipsisMenu } from "~/components/ellipsis-menu";
+import { RowAmount } from "~/components/row-amount";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
@@ -42,6 +44,7 @@ function RunCounts({ counts }: { counts: RunCodeCounts }) {
 
 export function RunRow({
   title,
+  amount,
   code,
   counts,
   uncounted,
@@ -51,6 +54,7 @@ export function RunRow({
   onWorkFrom,
 }: {
   title: string;
+  amount: Amount | null;
   code: RunCodeAt | null;
   counts: RunCodeCounts | null;
   uncounted: boolean;
@@ -87,6 +91,9 @@ export function RunRow({
           {!isLost && counts !== null && <RunCounts counts={counts} />}
         </div>
       </div>
+      <span className="mr-2 flex shrink-0">
+        <RowAmount amount={amount} />
+      </span>
       {!isLost && (
         <Button
           variant="outline"

@@ -129,6 +129,7 @@ function looped(source: FlowSource): FlowRunAggregate {
       name: "ship",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [
         skill("build", "new"),
@@ -185,6 +186,7 @@ function launchedWith(
       name: "upgrade",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [hosts],
       steps: [UPGRADE],
       launch: null,
@@ -359,6 +361,7 @@ describe("FlowRunViewService", () => {
         name: "ship",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         skills: null,
         brought: [],
@@ -449,6 +452,7 @@ describe("FlowRunViewService", () => {
         name: "one",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [skill("only", "new")],
         launch: null,
@@ -496,6 +500,7 @@ describe("FlowRunViewService", () => {
           name: "ship",
           argument: "",
           argumentSecret: false,
+          labels: [],
           inputs: [],
           steps: [
             {
@@ -740,6 +745,7 @@ describe("FlowRunViewService, a suspended step", () => {
         name: "ship",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [
           skill("build", "new"),
@@ -819,6 +825,7 @@ function launched(
       name: "try-ab",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps,
       launch: null,
@@ -1165,6 +1172,7 @@ describe("FlowRunViewService, a flow: step", () => {
         name: "ship",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [
           {
             name: "variants",
@@ -1203,6 +1211,7 @@ describe("FlowRunViewService, a flow: step", () => {
         name: "final",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [skill("open-pr", "new"), skill("tell", "new")],
         launch: null,

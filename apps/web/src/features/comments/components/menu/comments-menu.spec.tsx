@@ -33,6 +33,7 @@ function threadOf(
     createdAt: "2026-11-20T10:00:00.000Z",
     resolvedAt: null,
     comments: bodies.map((body, index) => ({
+      writtenWith: null,
       id: `${id}-${index}`,
       author: { id: ADA, name: "Ada" },
       body,

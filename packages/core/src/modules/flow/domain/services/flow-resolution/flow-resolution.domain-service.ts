@@ -29,6 +29,7 @@ import {
   foreachOf,
   FlowJoinDomainService,
 } from "@repo/core/modules/flow/domain/services/flow-join/flow-join.domain-service";
+import { FlowLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-label/flow-label.domain-service";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
@@ -112,6 +113,7 @@ export class FlowResolutionDomainService {
     private readonly forks: ForkNestingDomainService,
     private readonly workflowSteps: WorkflowStepDomainService,
     private readonly toolSteps: ToolStepDomainService,
+    private readonly labels: FlowLabelDomainService,
   ) {}
 
   public doesOf(step: SnapshotStep): string {
@@ -393,19 +395,19 @@ export class FlowResolutionDomainService {
       };
     }
     const ids = this.ids.idsOf(sources);
+    const referring = definition.steps.map((step, index) => ({
+      id: ids[index] ?? "",
+      args: argsOf(step),
+      foreach: foreachOf(step),
+      outputs: declaredOf(step),
+      answers: answersOf(step, { steps: definition.steps, ids }),
+      chooses: step.kind === "choose" ? step.variants : null,
+      anyOutput:
+        step.kind === "flow" || (step.kind === "tool" && step.outputs === null),
+    }));
     const wrong = this.references.problem({
       inputs: definition.inputs,
-      steps: definition.steps.map((step, index) => ({
-        id: ids[index] ?? "",
-        args: argsOf(step),
-        foreach: foreachOf(step),
-        outputs: declaredOf(step),
-        answers: answersOf(step, { steps: definition.steps, ids }),
-        chooses: step.kind === "choose" ? step.variants : null,
-        anyOutput:
-          step.kind === "flow" ||
-          (step.kind === "tool" && step.outputs === null),
-      })),
+      steps: referring,
     });
     if (wrong !== null) {
       return {
@@ -418,6 +420,7 @@ export class FlowResolutionDomainService {
       };
     }
     const unchosen =
+      this.labels.problem(definition.labels, referring) ??
       this.joins.problemOf(definition.steps, ids) ??
       this.forkProblem(definition.steps, ids);
     if (unchosen !== null) {

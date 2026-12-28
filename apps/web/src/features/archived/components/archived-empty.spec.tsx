@@ -22,7 +22,7 @@ it("says what the search found nothing for, and what it covers", () => {
   ).toBeInTheDocument();
   expect(
     screen.getByText(
-      "The search covers the names of archived tasks, automations, flow conversations and sessions, and the dates of runs.",
+      "The search covers the names of archived tasks, automations, flow conversations and sessions, the labels of tasks, and the dates of runs.",
     ),
   ).toBeInTheDocument();
 });

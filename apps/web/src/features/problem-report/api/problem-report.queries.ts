@@ -25,9 +25,11 @@ export function useGatherDiagnostics() {
     });
 }
 
-export function useReportDiagnostics(input: DiagnosticsInput) {
+export function useReportDiagnostics(input: DiagnosticsInput | null) {
   return useQuery({
-    ...orpc.problemReport.diagnostics.queryOptions({ input }),
+    ...orpc.problemReport.diagnostics.queryOptions({
+      input: input ?? skipToken,
+    }),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,

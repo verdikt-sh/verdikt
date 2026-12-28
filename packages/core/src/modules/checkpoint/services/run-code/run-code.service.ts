@@ -171,7 +171,7 @@ export class RunCodeService {
     return {
       from,
       to,
-      files: this.filesIn(workspace, { changed, loose }),
+      files: this.filesIn(workspace, { changed, loose, written }),
       documents: await this.documentsOf(workspace, {
         code,
         written,
@@ -185,13 +185,23 @@ export class RunCodeService {
     {
       changed,
       loose,
-    }: { changed: readonly GitChange[]; loose: readonly GitChange[] },
+      written,
+    }: Readonly<Record<"changed" | "loose" | "written", readonly GitChange[]>>,
   ): RunCodeFile[] {
     const uncommitted = new Set(loose.map(({ path }) => path));
+    const own = new Set(written.map(({ path }) => path));
     return this.names
       .codeIn(changed, taskFolder)
       .toSorted((one, next) => one.path.localeCompare(next.path))
-      .map((file) => ({ ...file, committed: !uncommitted.has(file.path) }));
+      .map((file) => ({
+        ...file,
+        committed:
+          file.change === "deleted" &&
+          !own.has(file.path) &&
+          !uncommitted.has(file.path)
+            ? null
+            : !uncommitted.has(file.path),
+      }));
   }
 
   private async countsOf(
@@ -209,12 +219,16 @@ export class RunCodeService {
       this.changes(workspace, { from: start, to: commit }),
       this.changes(workspace, { from: head, to: commit }),
     ]);
-    const files = this.filesIn(workspace, { changed, loose });
+    const files = this.filesIn(workspace, {
+      changed,
+      loose,
+      written: changed,
+    });
     const counts = {
       files: files.length,
       added: total(files, "added"),
       removed: total(files, "removed"),
-      uncommitted: files.filter(({ committed }) => !committed).length,
+      uncommitted: files.filter(({ committed }) => committed === false).length,
       documents: this.names.documentsIn(changed, { taskFolder, runKey }).length,
     };
     this.counted.set(key, { value: counts, size: 1 });

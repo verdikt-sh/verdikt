@@ -105,6 +105,7 @@ function launched(
     name: "upgrade-all",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs,
     steps,
     launch: null,

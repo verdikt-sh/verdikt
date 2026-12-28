@@ -64,6 +64,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     name: "ship",
     argument: "v2",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,
@@ -240,6 +241,33 @@ describe("FlowRunAggregate, on a flow step whose child run ends", () => {
     expect(
       subFlows.childOf({ runId: rerun.id, step }, [first, again])?.id,
     ).toBe("run-4");
+  });
+
+  it("tells which attempt of its step started each child run", () => {
+    const subFlows = new SubFlowDomainService(new FlowReferenceDomainService());
+    const second = new Date(LATER.getTime() + 60_000);
+    const third = new Date(LATER.getTime() + 120_000);
+    const run = failedOnFinal();
+    run.rerun({ seq: 1, sessionId: null, at: second });
+    run.childEnded({
+      seq: 1,
+      status: "failed",
+      failure: null,
+      nextSessionId: null,
+      outputs: {},
+      at: third,
+    });
+    run.rerun({ seq: 1, sessionId: null, at: third });
+    const children = [HANDED, second, third].map((at, index) =>
+      childOf({ id: `child-${String(index)}`, seq: 1 }, at),
+    );
+
+    expect(children.map((child) => subFlows.startedBy(child, [run]))).toEqual([
+      { runId: "run-1", seq: 1, attempt: 0 },
+      { runId: "run-1", seq: 1, attempt: 1 },
+      { runId: "run-1", seq: 1, attempt: 2 },
+    ]);
+    expect(subFlows.startedBy(run, [run])).toBeNull();
   });
 
   it("keeps the parent of a child run", () => {

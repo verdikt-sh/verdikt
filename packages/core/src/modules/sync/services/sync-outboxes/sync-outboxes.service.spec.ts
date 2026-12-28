@@ -36,7 +36,7 @@ describe("SyncOutboxesService", () => {
   });
 
   it("uploads the document kinds after the comments, the displayed ones first, then markdown, html, images, PDFs and other files, the activity of tasks after them, and the automations last", () => {
-    expect(SYNC_UPLOAD_PHASES.slice(4)).toEqual([
+    expect(SYNC_UPLOAD_PHASES.slice(6)).toEqual([
       "displayed",
       "markdown",
       "html",
@@ -51,6 +51,8 @@ describe("SyncOutboxesService", () => {
   it("hands out one outbox per upload phase, each sending its own mutation", () => {
     expect(SYNC_UPLOAD_PHASES.map((phase) => outboxes.of(phase).name)).toEqual([
       "task.save",
+      "task.label",
+      "labelName.save",
       "commentThread.save",
       "comment.save",
       "commentThread.resolve",
@@ -65,12 +67,12 @@ describe("SyncOutboxesService", () => {
     ]);
   });
 
-  it("counts as waiting the tasks, threads and comments queued, never the resolutions nor the documents", async () => {
+  it("counts as waiting the tasks, threads and comments queued, never the labels, the resolutions nor the documents", async () => {
     SYNC_UPLOAD_PHASES.forEach((phase, index) => {
       vi.spyOn(outboxes.of(phase), "waiting").mockResolvedValue(10 ** index);
     });
 
-    await expect(outboxes.waiting(MEMBER)).resolves.toBe(111);
+    await expect(outboxes.waiting(MEMBER)).resolves.toBe(11_001);
   });
 
   it.each(SYNC_UPLOAD_PHASES)(

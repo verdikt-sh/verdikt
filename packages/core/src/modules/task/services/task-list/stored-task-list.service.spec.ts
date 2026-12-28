@@ -75,6 +75,7 @@ describe("StoredTaskListService", () => {
     for (const id of [LOWEST, HIGHEST]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           orgId: null,
@@ -210,6 +211,7 @@ describe("StoredTaskListService", () => {
     };
     const created = bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         orgId: null,

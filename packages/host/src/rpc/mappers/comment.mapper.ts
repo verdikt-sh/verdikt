@@ -15,8 +15,10 @@ import { GetCommentAuthorQuery } from "@repo/core/modules/comment/queries/get-co
 import type { GetCommentAuthorResponseDto } from "@repo/core/modules/comment/queries/get-comment-author/get-comment-author.response.dto";
 import { ListCommentThreadsQuery } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.query";
 import type { ListCommentThreadsResponseDto } from "@repo/core/modules/comment/queries/list-comment-threads/list-comment-threads.response.dto";
+import { ListTaskCommentThreadsQuery } from "@repo/core/modules/comment/queries/list-task-comment-threads/list-task-comment-threads.query";
 import { ListUnreadCommentsQuery } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.query";
 import type { ListUnreadCommentsResponseDto } from "@repo/core/modules/comment/queries/list-unread-comments/list-unread-comments.response.dto";
+import type { CallingActor } from "@repo/host/command/actor";
 import type {
   CommentAuthor,
   CommentReadDone,
@@ -29,6 +31,7 @@ import type {
   DeletedComment,
   EditCommentInput,
   ListCommentThreadsInput,
+  ListTaskCommentThreadsInput,
   MarkCommentsReadInput,
   MarkCommentThreadReadInput,
   MarkCommentUnreadInput,
@@ -50,8 +53,15 @@ export function toListCommentThreadsQuery(
   });
 }
 
+export function toListTaskCommentThreadsQuery(
+  input: ListTaskCommentThreadsInput,
+): ListTaskCommentThreadsQuery {
+  return new ListTaskCommentThreadsQuery({ taskIds: input.taskIds });
+}
+
 export function toCreateCommentThreadCommand(
   input: CreateCommentThreadInput,
+  { writesWith }: CallingActor,
 ): CreateCommentThreadCommand {
   return new CreateCommentThreadCommand({
     id: input.id,
@@ -64,26 +74,31 @@ export function toCreateCommentThreadCommand(
       suffix: input.anchor.suffix,
     },
     comment: { id: input.comment.id, body: input.comment.body },
+    writtenWith: writesWith,
   });
 }
 
 export function toReplyToCommentThreadCommand(
   input: ReplyToCommentThreadInput,
+  { writesWith }: CallingActor,
 ): ReplyToCommentThreadCommand {
   return new ReplyToCommentThreadCommand({
     threadId: input.threadId,
     id: input.id,
     body: input.body,
+    writtenWith: writesWith,
   });
 }
 
 export function toEditCommentCommand(
   input: EditCommentInput,
+  { writesWith }: CallingActor,
 ): EditCommentCommand {
   return new EditCommentCommand({
     threadId: input.threadId,
     commentId: input.commentId,
     body: input.body,
+    writtenWith: writesWith,
   });
 }
 
@@ -145,6 +160,7 @@ export function toCommentThread(
       id: comment.id,
       author: { id: comment.author.id, name: comment.author.name },
       body: comment.body,
+      writtenWith: comment.writtenWith,
       createdAt: comment.createdAt.toISOString(),
       editedAt: comment.editedAt?.toISOString() ?? null,
       deleted: comment.deleted,

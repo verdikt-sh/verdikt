@@ -38,6 +38,10 @@ export class InMemoryScriptDiskAdapter implements ScriptDiskPort {
     });
   }
 
+  public remove(path: string): void {
+    this.entries.delete(path);
+  }
+
   public modeOf(path: string): number | null {
     return this.modes.get(path) ?? null;
   }

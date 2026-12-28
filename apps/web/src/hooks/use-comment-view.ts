@@ -1,6 +1,7 @@
+import type { Placement } from "@repo/passage/resolve";
 import { create } from "zustand";
 
-import type { AnchorCapture, Placement } from "~/lib/comment-anchor";
+import type { AnchorCapture } from "~/lib/comment-anchor";
 import { keptThread, rememberThread } from "~/lib/task-panels";
 
 type KeptText = { key: string; field: string; text: string };

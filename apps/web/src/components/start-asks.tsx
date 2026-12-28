@@ -56,7 +56,7 @@ function QuestionCard({ question }: { question: StartQuestion }) {
 function Questions({ questions }: { questions: readonly StartQuestion[] }) {
   return questions.map((question) => (
     <QuestionCard
-      key={`${question.root}:${question.script}`}
+      key={`${question.root}:${question.script}:${question.fingerprint}`}
       question={question}
     />
   ));

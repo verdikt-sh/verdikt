@@ -1,6 +1,6 @@
+import type { QuoteAnchor } from "@repo/passage/quote-anchor";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { QuoteAnchor } from "~/features/reader/lib/anchor/quote-anchor";
 import { createEngineClient } from "~/features/reader/lib/engine/engine-client";
 import { createEngineHandler } from "~/features/reader/lib/engine/engine-handler";
 import type {

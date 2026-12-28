@@ -16,6 +16,7 @@ import {
   TASK_REPOSITORY,
   type TaskRepositoryPort,
 } from "@repo/core/modules/task/database/task/task.repository.port";
+import { TaskLabelsAskedEvent } from "@repo/core/modules/task/domain/task/task-labels-asked.event";
 import { ListTasksQuery } from "@repo/core/modules/task/queries/list-tasks/list-tasks.query";
 import { TaskService } from "@repo/core/modules/task/task.service";
 import { WorktreeReadyEvent } from "@repo/core/modules/worktree/domain/worktree/worktree-ready.event";
@@ -30,6 +31,7 @@ import {
   type TaskCreationBed,
 } from "@repo/core/test-utils/task-creation-testing";
 import { leaveWhileSessionStarts } from "@repo/core/test-utils/task-leave-testing";
+import type { Label } from "@repo/sdk/label";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = "/code/platform";
@@ -65,6 +67,7 @@ describe("CreateTaskCommandHandler", () => {
   function create(id = TASK_ID, prompt = PROMPT) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -87,6 +90,32 @@ describe("CreateTaskCommandHandler", () => {
       return add(input);
     });
     return commits;
+  }
+
+  function createLabelled(...labels: Label[]) {
+    return bed.commands.execute(
+      new CreateTaskCommand({
+        startRef: null,
+        inputs: null,
+        from: "base",
+        orgId: null,
+        id: TASK_ID,
+        prompt: PROMPT,
+        repoId,
+        session: firstSessionOf(TASK_ID),
+        labels,
+        withoutTools: [],
+        askToolsOf: [],
+      }),
+    );
+  }
+
+  function labelsAsked(): TaskLabelsAskedEvent[] {
+    const asked: TaskLabelsAskedEvent[] = [];
+    bed.events.pipe(ofType(TaskLabelsAskedEvent)).subscribe((event) => {
+      asked.push(event);
+    });
+    return asked;
   }
 
   async function failedWith(): Promise<unknown> {
@@ -145,6 +174,7 @@ describe("CreateTaskCommandHandler", () => {
     });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -176,6 +206,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -231,6 +262,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -299,6 +331,7 @@ describe("CreateTaskCommandHandler", () => {
         new CreateTaskCommand({
           startRef: "refs/heads/main",
           inputs: null,
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           from: "base",
@@ -395,6 +428,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -428,6 +462,7 @@ describe("CreateTaskCommandHandler", () => {
 
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -499,10 +534,57 @@ describe("CreateTaskCommandHandler", () => {
     );
   });
 
+  it("asks for the labels it was given only once the task is saved", async () => {
+    const asked = labelsAsked();
+    const tasks = bed.module.get<symbol, TaskRepositoryPort>(TASK_REPOSITORY);
+    const save = tasks.save.bind(tasks);
+    const before: number[] = [];
+    vi.spyOn(tasks, "save").mockImplementation(async (task) => {
+      before.push(asked.length);
+      await save(task);
+    });
+
+    await createLabelled({ key: "Client", value: " Acme " });
+
+    expect(before[0]).toBe(0);
+    expect(asked).toEqual([
+      new TaskLabelsAskedEvent({
+        taskId: TASK_ID,
+        labels: [{ key: "client", value: "Acme" }],
+        flow: null,
+      }),
+    ]);
+  });
+
+  it("asks for no label when the task has none, or cannot be saved", async () => {
+    const asked = labelsAsked();
+    const tasks = bed.module.get<symbol, TaskRepositoryPort>(TASK_REPOSITORY);
+    vi.spyOn(tasks, "save").mockRejectedValueOnce(new Error("disk full"));
+    await expect(
+      createLabelled({ key: "client", value: "Acme" }),
+    ).rejects.toThrow("disk full");
+
+    await create(OTHER_ID);
+
+    expect(asked).toEqual([]);
+  });
+
+  it("refuses to start on a label that cannot be written, before writing anything", async () => {
+    await expect(
+      createLabelled({ key: "9 lives", value: null }),
+    ).rejects.toMatchObject({ code: "LABEL.REFUSED" });
+    await expect(bed.queries.execute(new ListTasksQuery())).resolves.toEqual({
+      tasks: [],
+      flowConversations: [],
+      toolConversations: [],
+    });
+  });
+
   it("refuses a repo that is gone, before writing anything", async () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -543,6 +625,7 @@ describe("CreateTaskCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,

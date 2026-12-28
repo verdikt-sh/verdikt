@@ -35,6 +35,7 @@ function comment({
   return new CommentEntity({
     id,
     props: {
+      writtenWith: null,
       orgId: ORG,
       owner,
       visibility: "organization",
@@ -121,6 +122,7 @@ describe("CommentArrivalDomainService", () => {
         path: PATH,
         author: GRACE,
         body: "said by c1",
+        writtenWith: null,
         isReply: false,
         iWroteInThread: false,
         documentMine: true,

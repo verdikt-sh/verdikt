@@ -83,7 +83,7 @@ export const runCodeCountsReadSchema = z.strictObject({
 });
 
 export const runCodeFileSchema = variantChangedFileSchema.extend({
-  committed: z.boolean(),
+  committed: z.boolean().nullable(),
 });
 
 export const runDocumentSchema = z.strictObject({

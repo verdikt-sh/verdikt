@@ -24,4 +24,4 @@ Set aside: writing the rows of others into `task` and `comment_thread` with an o
 
 [ADR-0111](0111-member-documents-are-kept-as-files-on-this-mac.md) replaces the sentence saying another member's document is read on demand into a disposable cache by content hash: each document of a live member task is now kept as a read-only file under its own name, downloaded in the background or when it is read.
 
-[ADR-0311](0311-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md) narrows "a refused entry is dropped": a resolution refused as another member's, or on a thread that is gone, still is; one refused for another reason stays, as an **Unsent write**.
+[ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md) narrows "a refused entry is dropped": a resolution refused as another member's, or on a thread that is gone, still is; one refused for another reason stays, as an **Unsent write**.

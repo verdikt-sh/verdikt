@@ -20,9 +20,11 @@ function quoted(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-const RECORDER = `const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
-const [state, answer, ...args] = process.argv.slice(2);
+const RECORDER = `const { spawnSync } = require("node:child_process");
+const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
+const [state, answer, shell, ...args] = process.argv.slice(2);
 appendFileSync(state, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
+if (shell !== "") spawnSync("/bin/sh", ["-c", shell], { stdio: "inherit" });
 const at = args.indexOf("-o");
 if (at !== -1) writeFileSync(args[at + 1], process.env.FAKE_CODEX_ANSWER ?? readFileSync(answer, "utf8"));
 `;
@@ -30,7 +32,7 @@ if (at !== -1) writeFileSync(args[at + 1], process.env.FAKE_CODEX_ANSWER ?? read
 function installFakeCodex(
   directory: string,
   stateFile: string,
-  answer: unknown,
+  { answer, shell }: { answer: unknown; shell: string },
 ): string {
   const bin = join(directory, "fake-codex-bin");
   mkdirSync(bin, { recursive: true });
@@ -44,7 +46,7 @@ function installFakeCodex(
     [
       "#!/bin/sh",
       `if [ "$1" = "--version" ]; then echo '${FAKE_CODEX_VERSION}'; exit 0; fi`,
-      `exec ${quoted(process.execPath)} ${quoted(recorder)} ${quoted(stateFile)} ${quoted(answerFile)} "$@"`,
+      `exec ${quoted(process.execPath)} ${quoted(recorder)} ${quoted(stateFile)} ${quoted(answerFile)} ${quoted(shell)} "$@"`,
       "",
     ].join("\n"),
   );
@@ -57,10 +59,13 @@ function fakeCodexState(): string {
   return test.info().outputPath("codex-runs.ndjson");
 }
 
-export function fakeCodex(answer: unknown): string {
+export function fakeCodex(
+  answer: unknown,
+  { shell = "" }: { shell?: string } = {},
+): string {
   const directory = test.info().outputPath("fake-codex");
   mkdirSync(directory, { recursive: true });
-  return installFakeCodex(directory, fakeCodexState(), answer);
+  return installFakeCodex(directory, fakeCodexState(), { answer, shell });
 }
 
 export function codexRuns(): CodexRun[] {

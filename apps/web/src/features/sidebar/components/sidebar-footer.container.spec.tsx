@@ -40,6 +40,7 @@ const CONNECTION = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 } as const satisfies ServerConnection;
 
 const host = vi.hoisted(() => ({
@@ -381,15 +382,18 @@ it("stays on Insights when it switches to another organisation, with its tab and
   expect(router.state.location.pathname).toBe("/insights");
 });
 
-it("leaves Insights for the home page when it switches to Personal", async () => {
-  const { router } = await inNorthwindAndContoso("/insights");
+it("stays on Insights when it switches to Personal, whose costs it shows", async () => {
+  const { router } = await inNorthwindAndContoso(
+    `/insights?period=7d&repo=widget&where=${JSON.stringify([{ by: "task", in: ["t1"] }])}`,
+  );
 
   await openMenu(/Northwind/);
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Personal" }));
 
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.search).toEqual({ period: "7d" });
   });
+  expect(router.state.location.pathname).toBe("/insights");
 });
 
 it("shows an organisation being left as Leaving… in the footer's menu", async () => {

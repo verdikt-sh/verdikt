@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import {
   SESSION_DB,
@@ -55,6 +56,32 @@ export class SessionRepository implements SessionRepositoryPort {
       .orderBy("created_at", "desc")
       .orderBy("id", "desc")
       .execute();
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<SessionAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("session")
+        .selectAll()
+        .where("id", "in", asked)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
+  }
+
+  public async findByConversations(
+    conversationIds: readonly string[],
+  ): Promise<SessionAggregate[]> {
+    const rows = await readList(conversationIds, (asked) =>
+      this.db
+        .selectFrom("session")
+        .selectAll()
+        .where("conversation_id", "in", asked)
+        .execute(),
+    );
     return rows.map((row) => this.#mapper.toDomain(row));
   }
 

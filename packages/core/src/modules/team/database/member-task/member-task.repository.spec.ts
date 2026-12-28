@@ -123,11 +123,13 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(first).toEqual({
         touched: new Set(["task-1"]),
         dropped: new Set(),
+        withdrawn: new Set(),
         replay: false,
       });
       expect(replayed).toEqual({
         touched: new Set(),
         dropped: new Set(),
+        withdrawn: new Set(),
         replay: false,
       });
       await expect(rows()).resolves.toEqual(stored);
@@ -295,6 +297,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(empty).toEqual({
         touched: new Set(),
         dropped: new Set(),
+        withdrawn: new Set(),
         replay: false,
       });
       expect(broken).toEqual(empty);
@@ -391,6 +394,7 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(applied).toEqual({
         touched: new Set(),
         dropped: new Set(["task-1", "task-2"]),
+        withdrawn: new Set(),
         replay: false,
       });
       await expect(rows()).resolves.toEqual({

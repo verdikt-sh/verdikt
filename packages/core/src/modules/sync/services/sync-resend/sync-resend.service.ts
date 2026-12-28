@@ -1,9 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { EventBus } from "@nestjs/cqrs";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import {
   SYNC_ORGANISATION_REPOSITORY,
   type SyncOrganisationRepositoryPort,
 } from "@repo/core/modules/sync/database/sync-organisation/sync-organisation.repository.port";
+import { ResendStartedEvent } from "@repo/core/modules/sync/domain/sync-organisation/resend-started.event";
 import type { SyncOrganisationAggregate } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.aggregate";
 import {
   afterRow,
@@ -33,6 +35,7 @@ export class SyncResendService {
     private readonly returned: SyncReturnedTaskService,
     private readonly statuses: SyncStatusService,
     private readonly clock: ClockService,
+    private readonly events: EventBus,
   ) {}
 
   public async queue(pass: SyncPass): Promise<void> {
@@ -49,6 +52,7 @@ export class SyncResendService {
     }
     await this.withdrawals.sendAgain(organisation.writer);
     await this.returned.deleteCopiesAgain(organisation.writer);
+    this.events.publish(new ResendStartedEvent(organisation.orgId));
     organisation.queuedAgain(this.clock.now());
     await this.organisations.save(organisation);
   }

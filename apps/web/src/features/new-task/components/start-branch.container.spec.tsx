@@ -133,6 +133,7 @@ function summary(name: string): FlowSummary {
     problem: null,
     local: null,
     deletedLocally: false,
+    labels: [],
   };
 }
 

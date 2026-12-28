@@ -78,6 +78,8 @@ export interface Pulling {
   reaches: (after: number) => boolean;
 }
 
+type RemoteWrite = Pick<SyncMutation, "name" | "args">;
+
 export class SyncDeliveryBed {
   public readonly orgId = CONNECTED_ORGANISATION_ID;
   public mostInFlight = 0;
@@ -131,12 +133,6 @@ export class SyncDeliveryBed {
 
   public runsAnOlderServer(): void {
     this.ledger.runsAnOlderServer();
-  }
-
-  public writeOnAnotherDevice(
-    writes: readonly Pick<SyncMutation, "name" | "args">[],
-  ): void {
-    this.pushFromElsewhere(this.owner, writes);
   }
 
   public restoreBackup(): Promise<void> {
@@ -254,16 +250,23 @@ export class SyncDeliveryBed {
     );
   }
 
-  public writeAsAColleague(
-    writes: readonly Pick<SyncMutation, "name" | "args">[],
-  ): void {
-    this.pushFromElsewhere(COLLEAGUE_ID, writes);
+  public writeAsAColleague(writes: readonly RemoteWrite[]): void {
+    this.writeAs(COLLEAGUE_ID, writes);
     this.poke();
+  }
+
+  public writeOnAnotherDevice(writes: readonly RemoteWrite[]): void {
+    this.writeAs(this.owner, writes);
+    this.poke();
+  }
+
+  public letManageLabels(): void {
+    this.ledger.labelManagers.add(this.owner);
   }
 
   public resolveAsAColleague(threadId: string): void {
     const at = this.app.clock.now().toISOString();
-    this.pushFromElsewhere(COLLEAGUE_ID, [
+    this.writeAs(COLLEAGUE_ID, [
       {
         name: "commentThread.resolve",
         args: { id: threadId, resolvedAt: at, updatedAt: at },
@@ -279,7 +282,7 @@ export class SyncDeliveryBed {
     if (row === undefined) throw new Error(`no task ${id} on the server`);
     const { owner, ...args } = row;
     const updatedAt = this.app.clock.now().toISOString();
-    this.pushFromElsewhere(String(owner), [
+    this.writeAs(String(owner), [
       { name: "task.save", args: { ...args, id, title, updatedAt } },
     ]);
     this.poke();
@@ -350,10 +353,7 @@ export class SyncDeliveryBed {
     return join(this.outside.directory, `${DATABASE_FILE}.bak`);
   }
 
-  private pushFromElsewhere(
-    owner: string,
-    writes: readonly Pick<SyncMutation, "name" | "args">[],
-  ): void {
+  private writeAs(owner: string, writes: readonly RemoteWrite[]): void {
     this.ledger.push({
       orgId: this.orgId,
       owner,

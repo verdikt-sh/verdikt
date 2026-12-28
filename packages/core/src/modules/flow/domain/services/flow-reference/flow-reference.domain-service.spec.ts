@@ -40,6 +40,21 @@ const VALUES = {
 };
 
 describe("FlowReferenceDomainService", () => {
+  it("shows the inputs a run started with, a secret one masked and an empty one left out", () => {
+    const shown = references.shownInputs({
+      argument: "",
+      argumentSecret: false,
+      inputs: [
+        { name: "who", value: "Zoe", secret: false, type: "text" },
+        { name: "token", value: "xoxb-planted", secret: true, type: "text" },
+        { name: "note", value: "", secret: false, type: "text" },
+      ],
+    });
+    expect(shown.map(({ name }) => name)).toEqual(["who", "token"]);
+    expect(shown[0]?.value).toBe("Zoe");
+    expect(shown[1]?.value).not.toContain("planted");
+  });
+
   it("reads the folder and the variants of an earlier variant step", () => {
     expect(
       references.problem({

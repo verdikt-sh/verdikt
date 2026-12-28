@@ -6,7 +6,7 @@ status: accepted
 
 [ADR-0093](0093-the-server-pokes-over-a-versioned-websocket-outside-openapi.md) has the server poke the app over one WebSocket, and [ADR-0098](0098-the-sync-engine-also-runs-on-a-poke-and-a-wake-and-yields-to-what-waits.md) has the app ask `ServerService.check()` once when that socket closes. Three cases left a connected Mac deaf to the others' writes until its next trigger: a socket a proxy or a sleeping network left half-open, which looks open forever; a proxy that drops the `Upgrade` header, which turns the socket into a plain request; and a server restart, which the one check meets while the server is still down or migrating.
 
-The checks no longer stop after six, and follow every closure, since [ADR-0311](0311-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+The checks no longer stop after six, and follow every closure, since [ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
 
 This replaces two parts of ADR-0098, which otherwise stands: its section "The socket is not a timer", and the clause of "Set aside" that rules out every timer. It replaces the sentence of [ADR-0034](0034-the-app-learns-the-server-s-state-when-it-calls-it-or-comes-to-the-front.md) "Nothing in the host or the page runs on a timer; the page's only timer is the 2 s it waits before it shows a server that stopped answering", and adds to ADR-0093's sections "The bearer travels in the header" and "Pings find dead sockets". Both stay accepted.
 

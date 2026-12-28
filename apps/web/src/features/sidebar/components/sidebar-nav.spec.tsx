@@ -26,7 +26,7 @@ async function renderNav(
   newTaskDisabledReason: string | null,
   {
     showBoard = false,
-    insights = null,
+    insights = { runningOut: false },
     automationsToLookAt = 0,
     path = "/",
   }: Partial<ComponentProps<typeof SidebarNav>> & { path?: string } = {},
@@ -138,7 +138,7 @@ it("shows Board between New task and Archived when asked to", async () => {
   await renderNav(null, { showBoard: true });
 
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskBoardArchivedFlowsAutomations$/u,
+    /^New taskBoardArchivedFlowsAutomationsInsights$/u,
   );
 });
 
@@ -170,7 +170,7 @@ it("leaves Board out of the page when not asked to", async () => {
   expect(screen.queryByRole("link", { name: "Board" })).not.toBeInTheDocument();
   expect(screen.queryByText("Board")).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
-    /^New taskArchivedFlowsAutomations$/u,
+    /^New taskArchivedFlowsAutomationsInsights$/u,
   );
 });
 
@@ -200,7 +200,6 @@ it("keeps Flows marked as the current page on one flow", async () => {
 it("leads to Insights, last, still marked as the current page with a filter", async () => {
   const { pathname } = await renderNav(null, {
     showBoard: true,
-    insights: { runningOut: false },
     path: "/insights?period=7d",
   });
 
@@ -217,14 +216,6 @@ it("leads to Insights, last, still marked as the current page with a filter", as
   await vi.waitFor(() => {
     expect(pathname()).toBe("/insights");
   });
-});
-
-it("has no Insights row where the user cannot read them", async () => {
-  await renderNav(null, { showBoard: true });
-
-  expect(
-    screen.queryByRole("link", { name: /Insights/u }),
-  ).not.toBeInTheDocument();
 });
 
 it("warns on Insights when the organisation runs out of storage, and says why in its tooltip", async () => {

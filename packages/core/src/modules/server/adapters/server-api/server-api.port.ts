@@ -1,4 +1,3 @@
-import type { SyncTable } from "@repo/core/libs/sync/sync-table";
 import type {
   AppendedSkillUses,
   AppendSkillUsesRefusal,
@@ -24,6 +23,14 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/domain/server/server-answer.types";
+import type { DocumentUpload } from "@repo/core/modules/server/domain/server/server-call.types";
+import type {
+  PulledCosts,
+  RemoteCostSlot,
+  ServerCosts,
+  SharedCostSession,
+  SharedCostSlot,
+} from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
   InsightsComments,
   InsightsConversations,
@@ -44,6 +51,10 @@ import type {
   StoragePolicySet,
   StorageStatus,
 } from "@repo/core/modules/server/domain/server/server-insights.types";
+import type {
+  PullWindowInput,
+  PullResult,
+} from "@repo/core/modules/server/domain/server/server-sync.types";
 import type { ServerRole } from "@repo/core/modules/server/domain/server/server.catalog";
 import type {
   ServerAnswer,
@@ -67,6 +78,17 @@ import type { SharedFlowStepStart } from "@repo/server-contract/shared-flow-step
 import type { z } from "zod";
 
 export const SERVER_API_PORT = Symbol("SERVER_API_PORT");
+
+export type { DocumentUpload };
+
+export type {
+  SyncChange,
+  SyncEpoch,
+  PullSeen,
+  PullWindowInput,
+  SyncHistory,
+  PullResult,
+} from "@repo/core/modules/server/domain/server/server-sync.types";
 
 export type {
   AppendedSkillUses,
@@ -110,6 +132,10 @@ export type {
   StoragePolicyPreview,
   StoragePolicySet,
   StorageStatus,
+  PulledCosts,
+  RemoteCostSlot,
+  SharedCostSession,
+  SharedCostSlot,
 };
 
 export type InspectAccessLinkRefusal = "link-unknown";
@@ -179,7 +205,9 @@ export type SyncMutationName =
   | "comment.save"
   | "document.save"
   | "taskActivity.save"
-  | "automation.save";
+  | "automation.save"
+  | "task.label"
+  | "labelName.save";
 
 export type SyncMutation = {
   id: number;
@@ -211,45 +239,7 @@ export type PushAnswer =
     }
   | { kind: "out-of-order"; lastMutationId: number };
 
-export type SyncChange = {
-  seq: number;
-  table: SyncTable;
-  row: Readonly<Record<string, unknown>>;
-};
-
-export type SyncEpoch = { id: string; seq: number };
-
-export type PullSeen = { clientId: string; epoch: SyncEpoch | null };
-
-export type PullWindowInput = {
-  after: number;
-  limit: number;
-  seen?: PullSeen | undefined;
-};
-
-export type SyncHistory = {
-  epoch: SyncEpoch;
-  follows: boolean;
-  lastMutationId: number;
-};
-
 export type PullCall = PullWindowInput & ServerCallOptions;
-
-export type PullResult = {
-  changes: readonly SyncChange[];
-  cursor: number;
-  reached: number;
-  more: boolean;
-  directory: number | null;
-  storage: number | null;
-  history: SyncHistory | null;
-};
-
-export type DocumentUpload = {
-  hash: string;
-  kind: DocumentKind;
-  bytes: Uint8Array;
-};
 
 export type UploadCall = DocumentUpload & UploadCallOptions;
 
@@ -412,6 +402,7 @@ export interface ServerInsightsPort {
 }
 
 export interface ServerApiPort {
+  readonly costs: ServerCosts;
   readonly insights: ServerInsightsPort;
   readonly load: ServerLoadPort;
   readonly skillUses: ServerSkillUsesPort;
