@@ -1,14 +1,18 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
-import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
+import {
+  CONVERSATION_COPY_REPOSITORY,
+  type ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 import { StorageService } from "~/storage/storage.service";
 
 @Injectable()
 export class StoredConversationsService implements OnModuleInit {
   public constructor(
-    private readonly copies: ConversationCopyRepository,
+    @Inject(CONVERSATION_COPY_REPOSITORY)
+    private readonly copies: ConversationCopyRepositoryPort,
     private readonly pruning: ConversationPruningService,
     private readonly accounts: AccountsService,
     private readonly storage: StorageService,

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { type IQueryHandler, QueryHandler } from "@nestjs/cqrs";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -16,7 +16,10 @@ import {
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
-import { DocumentRepository } from "~/documents/database/document.repository";
+import {
+  DOCUMENT_REPOSITORY,
+  type DocumentRepositoryPort,
+} from "~/documents/database/document.repository.port";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 import { DocumentNotFoundException } from "~/documents/domain/document/document.exceptions";
 import { ReadDocumentQuery } from "~/documents/queries/read-document/read-document.query";
@@ -35,7 +38,8 @@ export class ReadDocumentQueryHandler implements IQueryHandler<ReadDocumentQuery
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly documents: DocumentRepository,
+    @Inject(DOCUMENT_REPOSITORY)
+    private readonly documents: DocumentRepositoryPort,
     private readonly blobs: BlobStoreService,
     private readonly accounts: AccountsService,
     logging: LoggingService,

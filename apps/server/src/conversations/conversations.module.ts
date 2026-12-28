@@ -8,7 +8,9 @@ import { DeleteConversationCopiesCommandHandler } from "~/conversations/commands
 import { ConversationPruningService } from "~/conversations/conversation-pruning.service";
 import { ConversationsService } from "~/conversations/conversations.service";
 import { ConversationCopyRepository } from "~/conversations/database/conversation-copy.repository";
+import { CONVERSATION_COPY_REPOSITORY } from "~/conversations/database/conversation-copy.repository.port";
 import { ConversationPruningRepository } from "~/conversations/database/conversation-pruning.repository";
+import { CONVERSATION_PRUNING_REPOSITORY } from "~/conversations/database/conversation-pruning.repository.port";
 import { CONVERSATIONS_DB } from "~/conversations/database/conversations.tables";
 import { ChunkDomainService } from "~/conversations/domain/services/chunk/chunk.domain-service";
 import { ListOwnConversationCopiesQueryHandler } from "~/conversations/queries/list-own-conversation-copies/list-own-conversation-copies.query-handler";
@@ -20,8 +22,14 @@ import { StorageModule } from "~/storage/storage.module";
   imports: [AccountsModule, BlobStoreModule, StorageModule],
   providers: [
     CoreDatabaseModule.provideTables(CONVERSATIONS_DB),
-    ConversationCopyRepository,
-    ConversationPruningRepository,
+    {
+      provide: CONVERSATION_COPY_REPOSITORY,
+      useClass: ConversationCopyRepository,
+    },
+    {
+      provide: CONVERSATION_PRUNING_REPOSITORY,
+      useClass: ConversationPruningRepository,
+    },
     ConversationPruningService,
     ConversationsService,
     StoredConversationsService,

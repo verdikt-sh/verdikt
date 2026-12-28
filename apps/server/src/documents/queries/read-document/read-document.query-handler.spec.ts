@@ -7,9 +7,9 @@ import type { AccountsService } from "~/accounts/accounts.service";
 import { InMemoryBlobStoreAdapter } from "~/blob-store/adapters/blob-store/in-memory-blob-store.adapter";
 import { BlobStoreService } from "~/blob-store/blob-store.service";
 import type {
-  DocumentRepository,
   VisibleDocument,
-} from "~/documents/database/document.repository";
+  DocumentRepositoryPort,
+} from "~/documents/database/document.repository.port";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
 import { ReadDocumentQuery } from "~/documents/queries/read-document/read-document.query";
 import { ReadDocumentQueryHandler } from "~/documents/queries/read-document/read-document.query-handler";
@@ -35,7 +35,7 @@ function reading(path: string | null, kinds: readonly DocumentKind[]) {
       : { id: "d1", path, contentHash: HASH, size: 6, updatedAt: new Date() };
   const visible = vi.fn(() => Promise.resolve(document));
   const handler = new ReadDocumentQueryHandler(
-    { visible } as unknown as DocumentRepository,
+    { visible } as unknown as DocumentRepositoryPort,
     new BlobStoreService(store),
     { organizationId: () => "org-1" } as AccountsService,
     new LoggingService(new FakeLoggerAdapter()),

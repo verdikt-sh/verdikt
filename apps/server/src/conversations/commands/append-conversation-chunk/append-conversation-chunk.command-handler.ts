@@ -13,10 +13,11 @@ import {
   ConversationPruningService,
 } from "~/conversations/conversation-pruning.service";
 import {
-  ConversationCopyRepository,
+  CONVERSATION_COPY_REPOSITORY,
   type LockedCopy,
   type NewChunk,
-} from "~/conversations/database/conversation-copy.repository";
+  type ConversationCopyRepositoryPort,
+} from "~/conversations/database/conversation-copy.repository.port";
 import { chunkKeyOf } from "~/conversations/domain/conversation-copy/chunk-key";
 import {
   ConversationConflictException,
@@ -36,7 +37,8 @@ function isOutOfSpace(error: unknown): boolean {
 export class AppendConversationChunkCommandHandler implements ICommandHandler<AppendConversationChunkCommand> {
   public constructor(
     private readonly blobs: BlobStoreService,
-    private readonly copies: ConversationCopyRepository,
+    @Inject(CONVERSATION_COPY_REPOSITORY)
+    private readonly copies: ConversationCopyRepositoryPort,
     private readonly chunks: ChunkDomainService,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
