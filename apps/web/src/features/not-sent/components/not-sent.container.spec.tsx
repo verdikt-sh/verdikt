@@ -17,10 +17,6 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { NORTHWIND_ID } from "~/__tests__/server-state";
-import {
-  HeaderSlot,
-  HeaderSlotProvider,
-} from "~/components/app-shell/header-slot";
 import { NotSentContainer } from "~/features/not-sent/not-sent.container";
 import { serverQuery, syncStatusQuery } from "~/lib/host-queries";
 
@@ -144,13 +140,9 @@ async function mount(
   const router = createRouter({
     routeTree: createRootRoute({
       component: () => (
-        <HeaderSlotProvider>
-          <header>
-            <HeaderSlot name="title" />
-            <HeaderSlot name="actions" />
-          </header>
+        <main tabIndex={-1}>
           <NotSentContainer />
-        </HeaderSlotProvider>
+        </main>
       ),
     }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -320,7 +312,9 @@ it("keeps the rows under the line that says the server saves nothing, and counts
   await mount({ count: 2, waiting: 10, version: 1, trouble: true });
 
   expect(await screen.findAllByRole("listitem")).toHaveLength(2);
-  expect(screen.getByRole("banner")).toHaveTextContent("Not sent12");
+  expect(
+    screen.getByText("2 changes have not reached your team."),
+  ).toBeInTheDocument();
   const line = screen
     .getAllByRole("status")
     .find((each) => each.textContent.includes("trouble saving"));
@@ -382,7 +376,9 @@ it.each<[string, { status?: null; orgId?: string }]>([
   async (_when, held) => {
     await mount({ count: 3, waiting: 0, version: 1, trouble: false }, held);
 
-    expect(screen.getByRole("banner")).toHaveTextContent(/^Not sent$/u);
+    expect(
+      screen.queryByText("3 changes have not reached your team."),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
     expect(
       screen.queryByText("Nothing waits to be sent"),

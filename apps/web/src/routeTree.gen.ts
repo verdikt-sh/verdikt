@@ -17,7 +17,6 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppInsightsRouteImport } from './routes/_app/insights'
 import { Route as AppNewTaskRouteImport } from './routes/_app/new-task'
-import { Route as AppNotSentRouteImport } from './routes/_app/not-sent'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsSectionRouteImport } from './routes/settings/$section'
 import { Route as SettingsAgentsRouteImport } from './routes/settings/agents'
@@ -72,6 +71,9 @@ const SettingsShortcutsLazyRouteImport = createFileRoute(
 const SettingsOrganizationConnectLazyRouteImport = createFileRoute(
   '/settings/organization_/connect',
 )()
+const SettingsOrganizationNotSentLazyRouteImport = createFileRoute(
+  '/settings/organization_/not-sent',
+)()
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -112,11 +114,6 @@ const AppNewTaskRoute = AppNewTaskRouteImport.update({
   path: '/new-task',
   getParentRoute: () => AppRoute,
 } as any).lazy(() => import('./routes/_app/new-task.lazy').then((d) => d.Route))
-const AppNotSentRoute = AppNotSentRouteImport.update({
-  id: '/not-sent',
-  path: '/not-sent',
-  getParentRoute: () => AppRoute,
-} as any).lazy(() => import('./routes/_app/not-sent.lazy').then((d) => d.Route))
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -249,6 +246,16 @@ const SettingsOrganizationConnectLazyRoute =
     getParentRoute: () => SettingsRoute,
   } as any).lazy(() =>
     import('./routes/settings/organization_.connect.lazy').then((d) => d.Route),
+  )
+const SettingsOrganizationNotSentLazyRoute =
+  SettingsOrganizationNotSentLazyRouteImport.update({
+    id: '/organization_/not-sent',
+    path: '/organization/not-sent',
+    getParentRoute: () => SettingsRoute,
+  } as any).lazy(() =>
+    import('./routes/settings/organization_.not-sent.lazy').then(
+      (d) => d.Route,
+    ),
   )
 const AppArchivedFlowConversationsArchivedTaskIdRoute =
   AppArchivedFlowConversationsArchivedTaskIdRouteImport.update({
@@ -446,7 +453,6 @@ export interface FileRoutesByFullPath {
   '/$': typeof AppSplatRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
-  '/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -462,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
   '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/archived/': typeof AppArchivedIndexRoute
   '/automations/': typeof AppAutomationsIndexRoute
   '/board/': typeof AppBoardIndexRoute
@@ -495,7 +502,6 @@ export interface FileRoutesByTo {
   '/$': typeof AppSplatRoute
   '/insights': typeof AppInsightsRoute
   '/new-task': typeof AppNewTaskRoute
-  '/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -512,6 +518,7 @@ export interface FileRoutesByTo {
   '/automations/new': typeof AppAutomationsNewRoute
   '/flows/$flowId': typeof AppFlowsFlowIdRoute
   '/settings/organization/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/archived': typeof AppArchivedIndexRoute
   '/automations': typeof AppAutomationsIndexRoute
   '/board': typeof AppBoardIndexRoute
@@ -547,7 +554,6 @@ export interface FileRoutesById {
   '/_app/$': typeof AppSplatRoute
   '/_app/insights': typeof AppInsightsRoute
   '/_app/new-task': typeof AppNewTaskRoute
-  '/_app/not-sent': typeof AppNotSentRoute
   '/settings/$section': typeof SettingsSectionRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/open-in': typeof SettingsOpenInRoute
@@ -564,6 +570,7 @@ export interface FileRoutesById {
   '/_app/automations/new': typeof AppAutomationsNewRoute
   '/_app/flows/$flowId': typeof AppFlowsFlowIdRoute
   '/settings/organization_/connect': typeof SettingsOrganizationConnectLazyRoute
+  '/settings/organization_/not-sent': typeof SettingsOrganizationNotSentLazyRoute
   '/_app/archived/': typeof AppArchivedIndexRoute
   '/_app/automations/': typeof AppAutomationsIndexRoute
   '/_app/board/': typeof AppBoardIndexRoute
@@ -601,7 +608,6 @@ export interface FileRouteTypes {
     | '/$'
     | '/insights'
     | '/new-task'
-    | '/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -617,6 +623,7 @@ export interface FileRouteTypes {
     | '/automations/new'
     | '/flows/$flowId'
     | '/settings/organization/connect'
+    | '/settings/organization/not-sent'
     | '/archived/'
     | '/automations/'
     | '/board/'
@@ -650,7 +657,6 @@ export interface FileRouteTypes {
     | '/$'
     | '/insights'
     | '/new-task'
-    | '/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -667,6 +673,7 @@ export interface FileRouteTypes {
     | '/automations/new'
     | '/flows/$flowId'
     | '/settings/organization/connect'
+    | '/settings/organization/not-sent'
     | '/archived'
     | '/automations'
     | '/board'
@@ -701,7 +708,6 @@ export interface FileRouteTypes {
     | '/_app/$'
     | '/_app/insights'
     | '/_app/new-task'
-    | '/_app/not-sent'
     | '/settings/$section'
     | '/settings/agents'
     | '/settings/open-in'
@@ -718,6 +724,7 @@ export interface FileRouteTypes {
     | '/_app/automations/new'
     | '/_app/flows/$flowId'
     | '/settings/organization_/connect'
+    | '/settings/organization_/not-sent'
     | '/_app/archived/'
     | '/_app/automations/'
     | '/_app/board/'
@@ -809,13 +816,6 @@ declare module '@tanstack/react-router' {
       path: '/new-task'
       fullPath: '/new-task'
       preLoaderRoute: typeof AppNewTaskRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/not-sent': {
-      id: '/_app/not-sent'
-      path: '/not-sent'
-      fullPath: '/not-sent'
-      preLoaderRoute: typeof AppNotSentRouteImport
       parentRoute: typeof AppRoute
     }
     '/settings/': {
@@ -949,6 +949,13 @@ declare module '@tanstack/react-router' {
       path: '/organization/connect'
       fullPath: '/settings/organization/connect'
       preLoaderRoute: typeof SettingsOrganizationConnectLazyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/organization_/not-sent': {
+      id: '/settings/organization_/not-sent'
+      path: '/organization/not-sent'
+      fullPath: '/settings/organization/not-sent'
+      preLoaderRoute: typeof SettingsOrganizationNotSentLazyRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/_app/archived/flow-conversations/$archivedTaskId': {
@@ -1136,7 +1143,6 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppInsightsRoute: typeof AppInsightsRoute
   AppNewTaskRoute: typeof AppNewTaskRoute
-  AppNotSentRoute: typeof AppNotSentRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAutomationsAutomationIdRoute: typeof AppAutomationsAutomationIdRoute
   AppAutomationsNewRoute: typeof AppAutomationsNewRoute
@@ -1169,7 +1175,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppInsightsRoute: AppInsightsRoute,
   AppNewTaskRoute: AppNewTaskRoute,
-  AppNotSentRoute: AppNotSentRoute,
   AppIndexRoute: AppIndexRoute,
   AppAutomationsAutomationIdRoute: AppAutomationsAutomationIdRoute,
   AppAutomationsNewRoute: AppAutomationsNewRoute,
@@ -1218,6 +1223,7 @@ interface SettingsRouteChildren {
   SettingsShortcutsLazyRoute: typeof SettingsShortcutsLazyRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsOrganizationConnectLazyRoute: typeof SettingsOrganizationConnectLazyRoute
+  SettingsOrganizationNotSentLazyRoute: typeof SettingsOrganizationNotSentLazyRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -1233,6 +1239,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsShortcutsLazyRoute: SettingsShortcutsLazyRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsOrganizationConnectLazyRoute: SettingsOrganizationConnectLazyRoute,
+  SettingsOrganizationNotSentLazyRoute: SettingsOrganizationNotSentLazyRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

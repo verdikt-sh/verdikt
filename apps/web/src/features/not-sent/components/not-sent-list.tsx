@@ -57,22 +57,20 @@ export function NotSentList({ groups }: NotSentListProps) {
   const { near } = useFocusMovesOn(mainOf);
   const count = groups.reduce((sum, { items }) => sum + items.length, 0);
   return (
-    <div ref={near} className="min-h-0 flex-1 overflow-y-auto pb-10">
-      <div ref={list} onFocus={onFocus}>
+    <div ref={near}>
+      <div ref={list} onFocus={onFocus} className="space-y-9">
         {firstNotSent(groups, most).map(({ key, title, items }) => (
-          <div key={key} className="px-4 pt-4">
-            <PageSection title={title}>
-              <ul aria-label={title} className="-mx-4 border-t">
-                {items.map((item) => (
-                  <NotSentRow key={item.id} item={item} />
-                ))}
-              </ul>
-            </PageSection>
-          </div>
+          <PageSection key={key} look="ruled" title={title} titleRole="group">
+            <ul aria-label={title} className="divide-y divide-border/60">
+              {items.map((item) => (
+                <NotSentRow key={item.id} item={item} />
+              ))}
+            </ul>
+          </PageSection>
         ))}
       </div>
       {most < count && (
-        <div className="flex items-center justify-between gap-4 px-4 py-2">
+        <div className="flex items-center justify-between gap-4 py-2">
           <span className="text-item-detail-muted tabular-nums">
             {formatCount(most)} of {formatCount(count)} shown
           </span>

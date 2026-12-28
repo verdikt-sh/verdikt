@@ -12,7 +12,6 @@ import {
   notSentSaid,
   notSentTitle,
   waitingSaid,
-  unsentLine,
 } from "~/lib/unsent-item";
 
 const COMMENT = {
@@ -78,7 +77,7 @@ it.each([
 it("quotes what was written, and nothing of a deletion", () => {
   expect(unsentExcerpt(COMMENT)).toBe("Per key?");
   expect(unsentExcerpt({ ...COMMENT, deleted: true })).toBeNull();
-  expect(unsentLine({ ...COMMENT, title: "" })).toBe("Comment on plan.md");
+  expect(unsentExcerpt({ ...COMMENT, title: "" })).toBeNull();
 });
 
 it("counts the replies that wait with a thread, without its first comment", () => {
