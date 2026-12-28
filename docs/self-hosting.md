@@ -224,7 +224,7 @@ docker compose up --detach --wait
 To copy the `blob-data` volume to a Google Cloud Storage bucket, run the command from the server's image, with the volume read-only:
 
 ```bash
-docker run --rm --volume verdikt-server_blob-data:/var/lib/verdikt/blobs:ro \
+docker run --rm --volume verdikt_blob-data:/var/lib/verdikt/blobs:ro \
   --volume "$HOME/.config/gcloud/application_default_credentials.json:/run/secrets/google.json:ro" \
   --env GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/google.json \
   ghcr.io/verdikt-sh/verdikt-server:<version> \
