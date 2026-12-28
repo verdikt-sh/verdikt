@@ -12,6 +12,8 @@ export const bundledModelsSchema = z.object({
       supported_reasoning_levels: z
         .array(z.object({ effort: z.string() }))
         .catch([]),
+      service_tiers: z.array(z.object({ id: z.string() })).catch([]),
+      default_service_tier: text,
     }),
   ),
 });
@@ -37,7 +39,11 @@ export const hooksListAnswerSchema = z.object({
 export const configAnswerSchema = z.object({
   id: z.number(),
   result: z.object({
-    config: z.object({ developer_instructions: z.string().nullish() }),
+    config: z.object({
+      developer_instructions: z.string().nullish(),
+      model: text,
+      service_tier: text,
+    }),
   }),
 });
 

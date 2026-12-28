@@ -1,7 +1,11 @@
+import type {
+  CodexModelTiers,
+  CodexOwnSpeed,
+} from "@repo/core/modules/codex/domain/codex-speed/codex-speed.types";
+
 export const CODEX_CLI_PORT = Symbol("CODEX_CLI_PORT");
 
-export interface CodexListedModel {
-  slug: string;
+export interface CodexListedModel extends CodexModelTiers {
   displayName: string;
   description: string | null;
   efforts: readonly string[];
@@ -19,8 +23,8 @@ export interface CodexHook {
   timeoutSeconds: number;
 }
 
-export interface CodexInstructions {
-  text: string | null;
+export interface CodexSettings extends CodexOwnSpeed {
+  instructions: string | null;
 }
 
 export interface CodexCliPort {
@@ -30,5 +34,5 @@ export interface CodexCliPort {
     executable: string,
     hooks: readonly CodexHook[],
   ): Promise<readonly CodexHookTrust[] | null>;
-  ownInstructions(executable: string): Promise<CodexInstructions | null>;
+  ownSettings(executable: string): Promise<CodexSettings | null>;
 }

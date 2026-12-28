@@ -1,9 +1,12 @@
 import type { INestApplicationContext } from "@nestjs/common";
+import { FakeClockAdapter } from "@repo/core/modules/clock/adapters/clock/fake-clock.adapter";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { CODEX_PORT } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
@@ -25,6 +28,7 @@ export interface CodexBed {
   service: CodexService;
   conversation: CodexConversationService;
   cli: FakeCodexCliAdapter;
+  clock: FakeClockAdapter;
   files: FakeCodexAdapter;
   shell: FakeShellEnvironmentAdapter;
 }
@@ -46,20 +50,25 @@ export function codexBed(): CodexBed {
   const cli = new FakeCodexCliAdapter();
   const files = new FakeCodexAdapter();
   const home = new CodexHomeService(environment);
+  const speeds = new CodexSpeedDomainService();
+  const clock = new FakeClockAdapter();
   const conversation = new CodexConversationService(home);
   return {
     service: new CodexService(
       files,
       new FakeCodexTokenSourceAdapter(),
       new CodexStartDomainService(),
-      new CodexInstallationService(files, cli, environment, home),
+      new CodexInstallationService(files, cli, environment, home, speeds),
       new CodexLaunchService(),
+      speeds,
       new CodexReportService(),
       conversation,
+      new ClockService(clock),
       new LoggingService(new FakeLoggerAdapter()),
     ),
     conversation,
     cli,
+    clock,
     files,
     shell,
   };

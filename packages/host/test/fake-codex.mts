@@ -42,6 +42,8 @@ const MODELS = [
     supported_reasoning_levels: ["low", "medium", "high", "xhigh"].map(
       (effort) => ({ effort, description: effort }),
     ),
+    service_tiers: [{ id: "priority", name: "Fast" }],
+    default_service_tier: null,
   },
   {
     slug: "gpt-5.5-mini",
@@ -108,7 +110,13 @@ function serveHooks(): void {
     if (id === undefined) return;
     const result =
       method === "config/read"
-        ? { config: { developer_instructions: null } }
+        ? {
+            config: {
+              developer_instructions: null,
+              model: null,
+              service_tier: null,
+            },
+          }
         : method === "hooks/list" && process.env.FAKE_CODEX_NO_TRUST !== "1"
           ? {
               data: [

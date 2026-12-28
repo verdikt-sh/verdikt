@@ -8,6 +8,7 @@ import {
   codexAnswerSchema,
   codexGuardianMarkSchema,
   codexGuardianSchema,
+  codexInstructionSchema,
   type CodexLine,
   codexLineSchema,
   codexOwnerSchema,
@@ -22,6 +23,7 @@ import {
   type CodexUntold,
   type CodexUsage,
 } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.schema";
+import { tierMarkedIn } from "@repo/core/modules/codex/domain/codex-speed/codex-speed.catalog";
 
 export const RECORD_MARK = '"token_usage_record"';
 const LINE_MARKS = [
@@ -177,6 +179,7 @@ export class CodexRolloutMapper {
         if (codexToolOutputSchema.safeParse(line.data.payload).success) {
           this.giveUpPending(place);
         }
+        this.readInstruction(line.data, place);
         this.readAnswer(line.data, place);
         break;
       case "token_usage_record":
@@ -201,6 +204,31 @@ export class CodexRolloutMapper {
     state.own = true;
     state.model = applied.model;
     state.speed = speedOf(applied.service_tier ?? null);
+  }
+
+  private readInstruction(
+    { payload }: CodexLine,
+    { rollout: { meta, subagent }, state }: RolloutPlace,
+  ): void {
+    const startedAt = meta?.timestamp ?? null;
+    if (
+      state.speed !== UNKNOWN_SPEED ||
+      startedAt === null ||
+      subagent !== null ||
+      this.isFork(meta)
+    ) {
+      return;
+    }
+    const instruction = codexInstructionSchema.safeParse(payload);
+    const tier = instruction.success
+      ? tierMarkedIn(
+          instruction.data.content.map(({ text }) => text ?? "").join("\n"),
+          new Date(startedAt),
+        )
+      : null;
+    if (tier !== null) {
+      state.speed = speedOf(tier);
+    }
   }
 
   private readGuardian(

@@ -18,6 +18,7 @@ import { CodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
@@ -82,6 +83,7 @@ const HOME_FOLDER = "codex-home";
       inject: [CoreConfigService, ShellEnvironmentService],
     },
     CodexStartDomainService,
+    CodexSpeedDomainService,
     CodexHomeService,
     CodexInstallationService,
     CodexLaunchService,

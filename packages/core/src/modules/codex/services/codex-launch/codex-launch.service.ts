@@ -7,6 +7,7 @@ import type {
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   hookArgumentsOf,
+  tierArgumentsOf,
   trustArgumentsOf,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
@@ -17,10 +18,15 @@ import {
   CODEX_HOOK_EVENTS,
   CODEX_HOOK_MATCHERS,
 } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
+import {
+  type CodexSpeedMark,
+  speedMarkOf,
+} from "@repo/core/modules/codex/domain/codex-speed/codex-speed.catalog";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
   trusted: TrustedHooks | null;
+  tier: string | null;
   instruction: string | null;
 }
 
@@ -52,13 +58,21 @@ export class CodexLaunchService {
     }));
   }
 
-  public joinedInstruction(own: string | null, added: string): string {
-    return own === null || own.trim() === "" ? added : `${own}\n\n${added}`;
+  public instructionOf(
+    { instruction, conversation, prompt }: AgentStart,
+    { own, speed }: { own: string | null; speed: CodexSpeedMark | null },
+  ): string {
+    const turnsAtOnce = conversation.kind === "new" && prompt !== null;
+    return [
+      ...(own === null || own.trim() === "" ? [] : [own]),
+      instruction,
+      ...(speed === null || !turnsAtOnce ? [] : [speedMarkOf(speed)]),
+    ].join("\n\n");
   }
 
   public argumentsOf(
     start: AgentStart,
-    { effort, trusted, instruction }: CodexLaunchOptions,
+    { effort, trusted, tier, instruction }: CodexLaunchOptions,
   ): string[] {
     const options = [
       ...PERMISSION_MODE_FLAGS[start.permissionMode],
@@ -66,6 +80,7 @@ export class CodexLaunchService {
       ...(effort === null
         ? []
         : ["-c", `model_reasoning_effort=${JSON.stringify(effort)}`]),
+      ...(tier === null ? [] : tierArgumentsOf(tier)),
       ...(instruction === null
         ? []
         : ["-c", `developer_instructions=${JSON.stringify(instruction)}`]),

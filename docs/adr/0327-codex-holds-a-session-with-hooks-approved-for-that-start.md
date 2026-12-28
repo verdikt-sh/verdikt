@@ -16,7 +16,9 @@ status: accepted
 
 **A subagent and a conversation left behind do not speak for the session.** The hooks of a subagent carry its own id: its prompt, its stop and its file are not those of the session. Codex tells the end of every conversation of a session at its exit, so the end of one left with `/new` or `/clear` is written in the event log and changes nothing.
 
-**A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. The instructions the user wrote in their settings are the one thing read in their own home: `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read. `app-server` leaves there the files Codex makes in every session, so this question is asked only as a session starts, never ahead.
+**A question to Codex is asked in a home of Verdikt.** The models and the hashes are read with `CODEX_HOME` on an empty folder beside the database, so reading them neither starts the MCP servers of the user nor leaves a file among theirs. Their settings are the one thing read in their own home: their speed and their model, and the instructions they wrote, as `developer_instructions` replaces, so Verdikt's instruction is added after theirs, or left out when theirs could not be read. `app-server` leaves there the files Codex makes in every session, so this question is asked only as a session starts, never ahead.
+
+**The fast mode of a model is its service tier.** The models say which have it (`service_tiers`), and Verdikt passes `priority` or `default` for a model the person names, so what New task shows is what runs. The model of their own settings keeps the speed they set.
 
 **A start never waits more than three seconds for each of these answers**, the models included. Without the hashes the session starts without hooks, and says **No status**: the last status would be a guess. It is then counted as maybe at work, when the app quits and when a flow would change the code of its task.
 

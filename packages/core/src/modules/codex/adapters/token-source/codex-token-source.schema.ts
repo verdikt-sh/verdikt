@@ -30,6 +30,7 @@ export const codexMetaSchema = z.object({
     agent_role: z.string().nullish(),
     agent_nickname: z.string().nullish(),
     cli_version: z.string().nullish(),
+    timestamp: z.iso.datetime().nullish().catch(null),
   }),
 });
 
@@ -62,6 +63,12 @@ export const codexGuardianSchema = z.object({
   response_id: z.string().min(1),
   guardian: z.object({ model: z.string().min(1) }),
   token_usage: usageSchema,
+});
+
+export const codexInstructionSchema = z.object({
+  type: z.literal("message"),
+  role: z.literal("developer"),
+  content: z.array(z.object({ text: z.string().nullish() })),
 });
 
 export const codexAnswerSchema = z.union([

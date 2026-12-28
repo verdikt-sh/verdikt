@@ -20,6 +20,8 @@ import {
   AGENT_COMMAND_VARIABLE,
   AGENT_DEFAULT_MODEL,
 } from "@repo/core/modules/agent-provider/agent-provider.service";
+import { ClockService } from "@repo/core/modules/clock/clock.service";
+import type { CodexListedModel } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
   CODEX_PORT,
   CodexMissingException,
@@ -29,6 +31,7 @@ import {
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
+import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
@@ -42,6 +45,13 @@ import { effortUsedOf } from "@repo/sdk/start-choice";
 
 const ANSWER_WAIT_MS = 3000;
 
+interface PreparedLaunch {
+  start: AgentStart;
+  effort: AgentEffort | null;
+  listed: readonly CodexListedModel[] | null;
+  fastMode: boolean;
+}
+
 @Injectable()
 export class CodexService implements OnApplicationBootstrap {
   public constructor(
@@ -50,8 +60,10 @@ export class CodexService implements OnApplicationBootstrap {
     private readonly starts: CodexStartDomainService,
     private readonly installation: CodexInstallationService,
     private readonly launches: CodexLaunchService,
+    private readonly speeds: CodexSpeedDomainService,
     private readonly status: CodexReportService,
     private readonly conversation: CodexConversationService,
+    private readonly clock: ClockService,
     private readonly logger: LoggingService,
   ) {}
 
@@ -116,43 +128,44 @@ export class CodexService implements OnApplicationBootstrap {
 
   private async ready(choice: AgentChoice): Promise<ReadyAgent> {
     const { path, version } = this.required(await this.installation.find());
-    const effort = await this.effortOf(path, choice);
+    const listed = await this.inTime(this.installation.modelsOf(path));
+    const effort = this.effortOf(listed, choice);
     return {
       version,
       effort,
-      launch: (start) => this.launch(path, { start, effort }),
+      launch: (start) =>
+        this.launch(path, { start, effort, listed, fastMode: choice.fastMode }),
     };
   }
 
-  private async effortOf(
-    path: string,
+  private effortOf(
+    listed: readonly CodexListedModel[] | null,
     { model, effort }: AgentChoice,
-  ): Promise<AgentEffort | null> {
+  ): AgentEffort | null {
     if (model === AGENT_DEFAULT_MODEL) {
       return null;
     }
-    const listed = await this.inTime(this.installation.modelsOf(path));
     if (listed === null) {
       return effort;
     }
-    const row = listed.find(({ value }) => value === model) ?? null;
+    const row = listed.find(({ slug }) => slug === model) ?? null;
     if (row === null) {
       throw new CodexModelNotListedException(
         "the list Codex gave does not hold this model",
         { metadata: { agent: CODEX_AGENT.label, model } },
       );
     }
-    return effortUsedOf(effort, row);
+    return effortUsedOf(effort, this.installation.modelOf(row));
   }
 
   private async launch(
     command: string,
-    { start, effort }: { start: AgentStart; effort: AgentEffort | null },
+    { start, effort, listed, fastMode }: PreparedLaunch,
   ): Promise<AgentSessionLaunch> {
     const variable = start.hooks?.commandVariable ?? null;
     const [trusted, own] = await Promise.all([
       variable === null ? null : this.inTime(this.trusted(command, variable)),
-      this.inTime(this.installation.instructionsOf(command)),
+      this.inTime(this.installation.settingsOf(command)),
     ]);
     if (trusted === null) {
       this.logger.warn("a Codex session starts without its hooks");
@@ -162,19 +175,33 @@ export class CodexService implements OnApplicationBootstrap {
         "a Codex session starts without the Verdikt instruction",
       );
     }
+    const tier = this.speeds.tierOf({
+      model: this.namedModel(start.model),
+      fastMode,
+      own,
+      listed,
+    });
     return {
       command,
       args: this.launches.argumentsOf(start, {
         effort,
         trusted,
+        tier,
         instruction:
           own === null
             ? null
-            : this.launches.joinedInstruction(own.text, start.instruction),
+            : this.launches.instructionOf(start, {
+                own: own.instructions,
+                speed: tier === null ? null : { tier, from: this.clock.now() },
+              }),
       }),
       env: {},
       tellsStatus: trusted !== null,
     };
+  }
+
+  private namedModel(model: string): string | null {
+    return model === AGENT_DEFAULT_MODEL ? null : model;
   }
 
   private async readAhead(): Promise<void> {
@@ -220,7 +247,24 @@ export class CodexService implements OnApplicationBootstrap {
       run.runId,
       JSON.stringify(this.starts.schemaOf(run.outputs)),
     );
-    return { command, args: this.starts.argumentsOf(run, files), env: {} };
+    const [listed, own] = await Promise.all([
+      this.inTime(this.installation.modelsOf(command)),
+      this.inTime(this.installation.settingsOf(command)),
+    ]);
+    const tier = this.speeds.tierOf({
+      model: this.namedModel(run.model),
+      fastMode: null,
+      own,
+      listed,
+    });
+    return {
+      command,
+      args: this.starts.argumentsOf(run, {
+        ...files,
+        speed: tier === null ? null : { tier, from: this.clock.now() },
+      }),
+      env: {},
+    };
   }
 
   private async closingMessage(runId: string): Promise<ClosingMessageReading> {

@@ -5,14 +5,14 @@ import {
   answerIdIn,
   hookArgumentsOf,
   hookTrustIn,
-  instructionsIn,
+  settingsIn,
   listedModelsIn,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.mapper";
 import type {
   CodexCliPort,
   CodexHook,
   CodexHookTrust,
-  CodexInstructions,
+  CodexSettings,
   CodexListedModel,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -111,16 +111,14 @@ export class NodeCodexCliAdapter implements CodexCliPort {
     });
   }
 
-  public ownInstructions(
-    executable: string,
-  ): Promise<CodexInstructions | null> {
+  public ownSettings(executable: string): Promise<CodexSettings | null> {
     return this.answered(executable, {
-      id: "instructions",
+      id: "settings",
       args: [],
       env: this.options.shell.agentEnvironment({}),
       method: "config/read",
       params: { includeLayers: false },
-      read: instructionsIn,
+      read: settingsIn,
     });
   }
 

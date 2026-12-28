@@ -1,7 +1,7 @@
 import type {
   CodexHook,
   CodexHookTrust,
-  CodexInstructions,
+  CodexSettings,
   CodexListedModel,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
@@ -33,6 +33,8 @@ export function listedModelsIn(text: string): CodexListedModel[] | null {
           displayName: model.display_name,
           description: model.description,
           efforts: model.supported_reasoning_levels.map(({ effort }) => effort),
+          tiers: model.service_tiers.map(({ id }) => id),
+          defaultTier: model.default_service_tier,
         }))
     : null;
 }
@@ -63,11 +65,18 @@ export function hookTrustIn(
   return trusted.length === hooks.length ? trusted : null;
 }
 
-export function instructionsIn(line: string): CodexInstructions | null {
+export function settingsIn(line: string): CodexSettings | null {
   const read = configAnswerSchema.safeParse(parsed(line));
-  return read.success
-    ? { text: read.data.result.config.developer_instructions ?? null }
-    : null;
+  if (!read.success) {
+    return null;
+  }
+  const { developer_instructions, model, service_tier } =
+    read.data.result.config;
+  return {
+    instructions: developer_instructions ?? null,
+    model,
+    serviceTier: service_tier,
+  };
 }
 
 export function hookArgumentsOf(hooks: readonly CodexHook[]): string[] {
@@ -85,4 +94,8 @@ export function trustArgumentsOf(trust: readonly CodexHookTrust[]): string[] {
     )
     .join(",");
   return ["-c", `hooks.state={${table}}`];
+}
+
+export function tierArgumentsOf(tier: string): string[] {
+  return ["-c", `service_tier=${JSON.stringify(tier)}`];
 }

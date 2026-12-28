@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type {
   CodexCliPort,
   CodexHook,
+  CodexSettings,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { NodeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/node-codex-cli.adapter";
@@ -27,6 +28,11 @@ interface Opened {
 }
 
 const SOUND: Codex = { signedIn: true, trusts: true, broken: false };
+const SETTINGS: CodexSettings = {
+  instructions: "Answer in haiku.",
+  model: "gpt-5.5",
+  serviceTier: "fast",
+};
 const USERS_HOME = "/home/ada/.codex";
 
 const HOOKS: readonly CodexHook[] = ["SessionStart", "Stop"].map((event) => ({
@@ -45,6 +51,7 @@ const LISTED = {
   supported_reasoning_levels: ["low", "medium", "high", "xhigh", "ultra"].map(
     (effort) => ({ effort, description: effort }),
   ),
+  service_tiers: [{ id: "priority", name: "Fast" }],
 };
 
 function programOf({ signedIn, trusts, broken }: Codex, homes: string): string {
@@ -63,7 +70,7 @@ if (asked === "debug") {
 } else if (asked === "instructions") {
   createInterface({ input: process.stdin }).on("line", (line) => {
     const { id, method } = JSON.parse(line);
-    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: null, developer_instructions: "Answer in haiku." } } }));
+    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", developer_instructions: "Answer in haiku." } } }));
   });
 } else if (asked === "trust") {
   const given = args.flatMap((arg) => {
@@ -124,7 +131,7 @@ function inMemory(codex: Codex): Promise<Opened> {
   cli.trust = Promise.resolve(
     codex.trusts && !codex.broken ? "given" : "refused",
   );
-  cli.instructions = codex.broken ? null : { text: "Answer in haiku." };
+  cli.settings = codex.broken ? null : SETTINGS;
   if (codex.broken) {
     cli.models = null;
   }
@@ -161,6 +168,8 @@ describe.each([
         displayName: "GPT-5.5",
         description: "Frontier model for complex coding.",
         efforts: ["low", "medium", "high", "xhigh", "ultra"],
+        tiers: ["priority"],
+        defaultTier: null,
       },
     ]);
   });
@@ -193,12 +202,10 @@ describe.each([
     await expect(cli.trustOf(executable, HOOKS)).resolves.toBeNull();
   });
 
-  it("reads the instructions the user set in Codex", async () => {
+  it("reads the settings the user made in Codex", async () => {
     const { cli, executable } = await open();
 
-    await expect(cli.ownInstructions(executable)).resolves.toEqual({
-      text: "Answer in haiku.",
-    });
+    await expect(cli.ownSettings(executable)).resolves.toEqual(SETTINGS);
   });
 
   it("answers nothing when the program fails", async () => {
@@ -207,7 +214,7 @@ describe.each([
     await expect(cli.listedModels(executable)).resolves.toBeNull();
     await expect(cli.isSignedIn(executable)).resolves.toBeNull();
     await expect(cli.trustOf(executable, HOOKS)).resolves.toBeNull();
-    await expect(cli.ownInstructions(executable)).resolves.toBeNull();
+    await expect(cli.ownSettings(executable)).resolves.toBeNull();
   });
 });
 
@@ -218,7 +225,7 @@ describe("NodeCodexCliAdapter", () => {
       await cli.listedModels(executable);
       await cli.trustOf(executable, HOOKS);
       await cli.isSignedIn(executable);
-      await cli.ownInstructions(executable);
+      await cli.ownSettings(executable);
 
       await expect(homes()).resolves.toEqual({
         debug: "/codex-home",

@@ -18,6 +18,7 @@ const SKILL_FILE = "/work/repo/.claude/skills/review/SKILL.md";
 const FILES = {
   messageFile: "/data/codex-sessions/s1.message.json",
   schemaFile: "/data/codex-sessions/s1.schema.json",
+  speed: null,
 };
 const UNATTENDED =
   "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for. reply holds your answer to the step: when the step asks for a last line once it is done, that line ends reply. outputs holds a text for each output of the step, or null for one you have no value for. This message alone records the outputs of this run: where the step says to record them with a command, leave that command out, and the step is done without it.";
@@ -87,6 +88,18 @@ describe("CodexStartDomainService", () => {
       "--",
       PROMPT,
     ]);
+  });
+
+  it("gives the speed of the user's settings, and writes it beside the mark of the session", () => {
+    const args = codex.argumentsOf(codexStep(), {
+      ...FILES,
+      speed: { tier: "priority", from: AT },
+    });
+
+    expect(args).toContain('service_tier="priority"');
+    expect(args.join(" ")).toContain(
+      String.raw`Verdikt speed: priority from ${AT.toISOString()}\n\nVerdikt session: ${STARTING_SESSION}`,
+    );
   });
 
   it.each<[AgentPermissionMode, string]>([
