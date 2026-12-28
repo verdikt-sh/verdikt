@@ -1,49 +1,22 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
 
+import type {
+  SharedTask,
+  SharedTasks,
+  CommentFilters,
+  StartedThreads,
+  WrittenComments,
+  SharedContentRepositoryPort,
+} from "~/sync/database/shared-content.repository.port";
 import { SYNC_DB, type SyncDb } from "~/sync/database/sync.tables";
-
-export interface SharedTask {
-  id: string;
-  title: string;
-  repoName: string;
-}
-
-export interface SharedTasks {
-  organizationId: string;
-  ids: readonly string[];
-}
-
-export interface CommentFilters {
-  organizationId: string;
-  since: Date;
-  until: Date | null;
-  repoName: string | null;
-  memberId: string | null;
-}
-
-interface MemberOnDocument {
-  memberId: string;
-  task: SharedTask;
-  path: string;
-  lastAt: Date;
-}
-
-export interface StartedThreads extends MemberOnDocument {
-  threads: number;
-  open: number;
-}
-
-export interface WrittenComments extends MemberOnDocument {
-  comments: number;
-}
 
 function shared(organizationId: string): RawBuilder<SqlBool> {
   return sql<SqlBool>`org_id = ${organizationId} and visibility = 'organization' and deleted_at is null`;
 }
 
 @Injectable()
-export class SharedContentRepository {
+export class SharedContentRepository implements SharedContentRepositoryPort {
   public constructor(@Inject(SYNC_DB) private readonly db: SyncDb) {}
 
   public async tasks({

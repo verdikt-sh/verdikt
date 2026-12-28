@@ -42,7 +42,11 @@ import { PushMutationsCommand } from "~/sync/commands/push-mutations/push-mutati
 import { PushMutationsCommandHandler } from "~/sync/commands/push-mutations/push-mutations.command-handler";
 import { StoredContentRepository } from "~/sync/database/stored-content.repository";
 import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
-import { type Applied, SyncRepository } from "~/sync/database/sync.repository";
+import { SyncRepository } from "~/sync/database/sync.repository";
+import type {
+  Applied,
+  SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import { SYNC_CHANNEL } from "~/sync/database/sync.tables";
 import {
   type Mutation,
@@ -75,7 +79,7 @@ const NOTHING: StorageLimits = {
 let container: StartedPostgreSqlContainer;
 let db: Kysely<Database>;
 let blobs: InMemoryBlobStoreAdapter;
-let sync: SyncRepository;
+let sync: SyncRepositoryPort;
 let blobsService: DocumentBlobsService;
 let kinds: Map<string, StoredKind>;
 

@@ -12,7 +12,11 @@ import type {
   PushMutationsResponseDto,
   PushResultDto,
 } from "~/sync/commands/push-mutations/push-mutations.response.dto";
-import { type Applied, SyncRepository } from "~/sync/database/sync.repository";
+import {
+  SYNC_REPOSITORY,
+  type Applied,
+  type SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import {
   type Mutation,
   MutationRegistry,
@@ -28,7 +32,7 @@ const COMMENT_SAVES: ReadonlySet<string> = new Set([
 @Injectable()
 export class PushMutationsCommandHandler implements ICommandHandler<PushMutationsCommand> {
   public constructor(
-    private readonly sync: SyncRepository,
+    @Inject(SYNC_REPOSITORY) private readonly sync: SyncRepositoryPort,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,
     private readonly documents: DocumentsService,

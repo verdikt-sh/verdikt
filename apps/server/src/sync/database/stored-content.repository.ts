@@ -2,10 +2,11 @@ import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 
 import type { StoredSize } from "~/storage/storage.service";
+import type { StoredContentRepositoryPort } from "~/sync/database/stored-content.repository.port";
 import { SYNC_DB, type SyncDb } from "~/sync/database/sync.tables";
 
 @Injectable()
-export class StoredContentRepository {
+export class StoredContentRepository implements StoredContentRepositoryPort {
   public constructor(@Inject(SYNC_DB) private readonly db: SyncDb) {}
 
   public async documents(organizationId: string): Promise<StoredSize> {

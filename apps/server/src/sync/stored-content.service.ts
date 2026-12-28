@@ -1,20 +1,26 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { type StorageLimits, StorageService } from "~/storage/storage.service";
-import { StoredContentRepository } from "~/sync/database/stored-content.repository";
 import {
+  STORED_CONTENT_REPOSITORY,
+  type StoredContentRepositoryPort,
+} from "~/sync/database/stored-content.repository.port";
+import {
+  SYNC_PRUNE_REPOSITORY,
   type OrganizationPrune,
-  SyncPruneRepository,
-} from "~/sync/database/sync-prune.repository";
+  type SyncPruneRepositoryPort,
+} from "~/sync/database/sync-prune.repository.port";
 import { DocumentBlobsService } from "~/sync/services/document-blobs.service";
 
 @Injectable()
 export class StoredContentService implements OnModuleInit {
   public constructor(
-    private readonly content: StoredContentRepository,
-    private readonly pruned: SyncPruneRepository,
+    @Inject(STORED_CONTENT_REPOSITORY)
+    private readonly content: StoredContentRepositoryPort,
+    @Inject(SYNC_PRUNE_REPOSITORY)
+    private readonly pruned: SyncPruneRepositoryPort,
     private readonly blobs: DocumentBlobsService,
     private readonly accounts: AccountsService,
     private readonly clock: ClockService,

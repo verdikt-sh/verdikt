@@ -8,7 +8,10 @@ import {
   SYNC_EPOCH_REPOSITORY,
   type SyncEpochRepositoryPort,
 } from "~/sync/database/sync-epoch.repository.port";
-import { SyncRepository } from "~/sync/database/sync.repository";
+import {
+  SYNC_REPOSITORY,
+  type SyncRepositoryPort,
+} from "~/sync/database/sync.repository.port";
 import { PullChangesQuery } from "~/sync/queries/pull-changes/pull-changes.query";
 import type { PullChangesResponseDto } from "~/sync/queries/pull-changes/pull-changes.response.dto";
 
@@ -16,7 +19,7 @@ import type { PullChangesResponseDto } from "~/sync/queries/pull-changes/pull-ch
 @Injectable()
 export class PullChangesQueryHandler implements IQueryHandler<PullChangesQuery> {
   public constructor(
-    private readonly sync: SyncRepository,
+    @Inject(SYNC_REPOSITORY) private readonly sync: SyncRepositoryPort,
     @Inject(SYNC_EPOCH_REPOSITORY)
     private readonly epochs: SyncEpochRepositoryPort,
     private readonly accounts: AccountsService,

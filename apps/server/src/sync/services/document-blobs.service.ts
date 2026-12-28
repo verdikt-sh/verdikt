@@ -1,13 +1,17 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { AccountsService } from "~/accounts/accounts.service";
 import { DocumentsService } from "~/documents/documents.service";
-import { SyncPruneRepository } from "~/sync/database/sync-prune.repository";
+import {
+  SYNC_PRUNE_REPOSITORY,
+  type SyncPruneRepositoryPort,
+} from "~/sync/database/sync-prune.repository.port";
 
 @Injectable()
 export class DocumentBlobsService {
   public constructor(
-    private readonly pruned: SyncPruneRepository,
+    @Inject(SYNC_PRUNE_REPOSITORY)
+    private readonly pruned: SyncPruneRepositoryPort,
     private readonly documents: DocumentsService,
     private readonly accounts: AccountsService,
   ) {}
