@@ -264,22 +264,18 @@ it("counts what failed and what waits together while the server is in trouble", 
   expect(shownStatus()).toBe("12 not sent");
 });
 
-it("says in the menu how many changes wait while the server is unreachable", async () => {
+it("keeps the menu to the spaces, whatever is not sent", async () => {
   await mount({
     connection: CONNECTION,
-    status: { state: "offline", waiting: 1, lastSyncedAt: null },
-    unsent: { count: 0, waiting: 1, version: 0, trouble: false },
+    status: { state: "synced" },
+    unsent: { count: 6, waiting: 0, version: 1, trouble: false },
   });
 
-  fireEvent.keyDown(screen.getByRole("button", { name: /^Northwind/u }), {
-    key: "Enter",
-  });
+  await openMenu(/^Northwind/u);
 
   expect(
-    await screen.findByRole("menuitem", {
-      name: "1 change waits on this device",
-    }),
-  ).toBeInTheDocument();
+    screen.getAllByRole("menuitem").map((entry) => entry.textContent),
+  ).toEqual(["Join another organization"]);
 });
 
 it("says Syncing, never Synced, while the server is unreachable within the grace, then Offline", async () => {

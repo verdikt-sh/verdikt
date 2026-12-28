@@ -7,7 +7,7 @@ import { useServer } from "~/api/server.queries";
 import { useLeaving } from "~/api/sync.mutations";
 import { useLiveUpdates, useSyncStatus } from "~/api/sync.queries";
 import { useTaskList } from "~/api/task.queries";
-import { useUnsentElsewhere, useUnsentItems } from "~/api/unsent.queries";
+import { useUnsentElsewhere } from "~/api/unsent.queries";
 import {
   SidebarFooter,
   type SidebarFooterStatus,
@@ -100,11 +100,9 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const graced = status?.state === "offline" && !offline ? SYNCING : status;
   const syncing = useShownSyncing(graced?.state === "syncing");
   const shownStatus = graced?.state === "synced" && syncing ? SYNCING : graced;
-  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
-  const count = notSentTotal(notSent);
+  const count = notSentTotal(useNotSent() ?? NOTHING_NOT_SENT);
   const elsewhere = useUnsentElsewhere();
   const live = useLiveUpdates();
-  const { items, failed } = useUnsentItems();
   const shown = connections.find(({ orgId }) => orgId === space.current);
   return (
     <SidebarFooter
@@ -128,12 +126,6 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
               status: withTrouble(shownStatus, { count, live }),
             }
       }
-      notSent={{
-        count: notSent.count,
-        waiting: notSent.waiting,
-        items,
-        failed,
-      }}
       personalAccount={accountIn(null)}
       personalUnread={space.current !== null && unread.has(null)}
       onSwitch={(next) => {

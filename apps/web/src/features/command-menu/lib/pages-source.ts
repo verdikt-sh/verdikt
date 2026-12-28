@@ -34,7 +34,7 @@ type PageRow = {
     | "/automations"
     | "/flows"
     | "/insights"
-    | "/not-sent"
+    | "/settings/organization/not-sent"
     | "/flows/tools"
     | "/settings"
     | `/settings/${SettingsSection}`;
@@ -97,7 +97,7 @@ const NOT_SENT_PAGE: PageRow = {
   title: UNSENT_TEXTS.mark,
   context: "sync errors offline retry",
   icon: CloudOff,
-  to: "/not-sent",
+  to: "/settings/organization/not-sent",
   shortcut: null,
 };
 

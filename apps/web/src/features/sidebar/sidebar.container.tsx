@@ -26,7 +26,6 @@ import { TaskTree } from "~/features/sidebar/components/task-tree";
 import { ToolConversations } from "~/features/sidebar/components/tool-conversations";
 import { useAutomationsToLookAt } from "~/features/sidebar/hooks/use-automations-to-look-at";
 import { useInsightsEntry } from "~/features/sidebar/hooks/use-insights-entry";
-import { useNotSentEntry } from "~/features/sidebar/hooks/use-not-sent-entry";
 import { useOpenAutomationId } from "~/features/sidebar/hooks/use-open-automation-id";
 import { useTaskPlaces } from "~/features/sidebar/hooks/use-task-places";
 import {
@@ -295,7 +294,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
 
   const insights = useInsightsEntry();
   const automationsToLookAt = useAutomationsToLookAt();
-  const notSent = useNotSentEntry();
 
   useSelectedSessionKeptAwake(
     rows.find((row) => row.key === active),
@@ -312,7 +310,6 @@ export function SidebarContainer({ footer }: SidebarContainerProps) {
         showBoard={space !== null}
         insights={insights}
         automationsToLookAt={automationsToLookAt}
-        notSent={notSent}
         automationShown={automationShown}
         ofArchivedRun={ofArchivedRun}
       />

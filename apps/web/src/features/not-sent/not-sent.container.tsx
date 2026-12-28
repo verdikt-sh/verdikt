@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import { useSyncStatus } from "~/api/sync.queries";
 import { useRetriesOfUnsent, useRetryUnsent } from "~/api/unsent.mutations";
 import { useUnsentItems } from "~/api/unsent.queries";
-import { HeaderPortal } from "~/components/app-shell/header-slot";
-import { HeaderTitle } from "~/components/app-shell/page";
+import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { RetryButton } from "~/components/retry-button";
 import { Button } from "~/components/ui/button";
@@ -20,8 +19,7 @@ import { useNotSent } from "~/hooks/use-not-sent";
 import { useShownOffline } from "~/hooks/use-shown-offline";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { notifyFailure } from "~/lib/notify";
-import { formatCount } from "~/lib/number-format";
-import { notSentTotal } from "~/lib/unsent-item";
+import { formatNotReached, notSentTotal } from "~/lib/unsent-item";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
 type Quiet = "sending" | "offline" | "paused" | "sent";
@@ -133,6 +131,8 @@ export function NotSentContainer() {
     }
   };
 
+  const listed = items !== null && items.length > 0;
+
   let body: ReactNode = null;
   if (orgId === null) {
     body = <PersonalStaysHere />;
@@ -146,20 +146,16 @@ export function NotSentContainer() {
   }
 
   return (
-    <main
-      aria-label={UNSENT_TEXTS.mark}
-      tabIndex={-1}
-      className="flex h-full min-w-0 flex-1 flex-col bg-background outline-none"
-    >
-      <HeaderPortal slot="title">
-        <HeaderTitle tone="current">{UNSENT_TEXTS.mark}</HeaderTitle>
-        {total > 0 && (
-          <span className="text-count-muted tabular-nums">
-            {formatCount(total)}
-          </span>
-        )}
-      </HeaderPortal>
-      <HeaderPortal slot="actions">
+    <Page height={listed ? "content" : "fill"}>
+      <div className="flex items-start justify-between gap-4">
+        <PageHeader
+          title={UNSENT_TEXTS.mark}
+          description={
+            notSent !== null && notSent.count > 0
+              ? `${formatNotReached(notSent.count)}.`
+              : undefined
+          }
+        />
         {retryable.length > 1 &&
           notSent?.offline === false &&
           !notSent.trouble && (
@@ -167,7 +163,7 @@ export function NotSentContainer() {
               Retry all
             </RetryButton>
           )}
-      </HeaderPortal>
+      </div>
       {notSent !== null && (
         <NotSentNotice
           notSent={notSent}
@@ -176,6 +172,6 @@ export function NotSentContainer() {
         />
       )}
       {body}
-    </main>
+    </Page>
   );
 }
