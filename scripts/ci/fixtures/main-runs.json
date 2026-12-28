@@ -1,0 +1,296 @@
+{
+  "52094068653": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "ci-ok",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "end-to-end macOS",
+      "integration tests",
+      "lint and typecheck",
+      "performance report",
+      "plan",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["record performance on main", "renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "performance",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      }
+    ]
+  },
+  "52028669704": {
+    "attempt": 3,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "ci-ok",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "end-to-end macOS",
+      "integration tests",
+      "lint and typecheck",
+      "performance report",
+      "plan",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["record performance on main", "renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "performance",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      }
+    ]
+  },
+  "52022596951": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "lint and typecheck",
+      "performance",
+      "plan",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": [
+      "performance report",
+      "record performance on main",
+      "renumber colliding ADRs"
+    ],
+    "stopped": [
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  },
+  "51982646140": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "lint and typecheck",
+      "performance",
+      "performance report",
+      "plan",
+      "record performance on main",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  },
+  "52171951208": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "performance",
+      "performance report",
+      "plan",
+      "record performance on main",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "lint and typecheck",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      },
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  },
+  "51983697554": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "lint and typecheck",
+      "performance",
+      "performance report",
+      "plan",
+      "record performance on main",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "end-to-end core (2/3)",
+        "conclusion": "failure",
+        "annotations": [
+          "Process completed with exit code 1.",
+          "command (/home/runner/work/verdikt/verdikt/apps/desktop) /home/runner/setup-pnpm/pnpm run test:e2e --shard=2/3 exited (1)",
+          "  10 passed (8.4s)"
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  },
+  "52027739151": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "lint and typecheck",
+      "performance report",
+      "plan",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["record performance on main", "renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "performance",
+        "conclusion": "cancelled",
+        "annotations": [
+          "The job was not acquired by Runner of type hosted even after multiple attempts",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "failure",
+        "annotations": [
+          "Process completed with exit code 1.",
+          "command (/Users/runner/work/verdikt/verdikt/packages/core) /Users/runner/setup-pnpm/pnpm run test exited (1)",
+          "Error: git -c protocol.file.allow=always submodule --quiet update --init failed: undefined",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  },
+  "51980583860": {
+    "attempt": 1,
+    "passed": [
+      "ADR numbers",
+      "bundle size",
+      "end-to-end core (1/3)",
+      "end-to-end core (2/3)",
+      "end-to-end core (3/3)",
+      "integration tests",
+      "lint and typecheck",
+      "performance",
+      "performance report",
+      "plan",
+      "record performance on main",
+      "unit tests (1/3)",
+      "unit tests (2/3)",
+      "unit tests (3/3)"
+    ],
+    "skipped": ["renumber colliding ADRs"],
+    "stopped": [
+      {
+        "name": "end-to-end macOS",
+        "conclusion": "failure",
+        "annotations": [
+          "Process completed with exit code 1.",
+          "command (/Users/runner/work/verdikt/verdikt/packages/core) /Users/runner/setup-pnpm/pnpm run test exited (1)",
+          "AssertionError: expected [ …(2) ] to deeply equal [ { …(2) }, { …(2) } ]",
+          "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        ]
+      },
+      {
+        "name": "ci-ok",
+        "conclusion": "failure",
+        "annotations": ["Process completed with exit code 1."]
+      }
+    ]
+  }
+}

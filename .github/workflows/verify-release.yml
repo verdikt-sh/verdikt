@@ -58,13 +58,13 @@ jobs:
           echo "go=true" >> "$GITHUB_OUTPUT"
 
   # A called workflow's jobs cannot ask for more than the caller grants, even
-  # those that are skipped here, such as the performance record.
+  # those that are skipped here.
   suites:
     name: suites
     needs: [start]
     if: ${{ needs.start.outputs.go == 'true' }}
     permissions:
-      contents: write
+      contents: read
       actions: read
       checks: read
     uses: ./.github/workflows/ci.yml

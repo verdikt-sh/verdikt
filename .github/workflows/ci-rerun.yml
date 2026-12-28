@@ -1,54 +1,51 @@
 # GitHub's macOS runners are often short: a job then waits, gets no runner,
 # and fails with "The job was not acquired by Runner", which says nothing of
-# the change. This reruns the failed jobs of a CI, Release or release
-# verification run when such a job stranded it, at most twice per run. It never reruns a run whose other
-# jobs failed on their own, nor one a newer run of the same branch or tag
-# replaced, since the rerun would cancel the newer one. It runs none of the
-# pull request's code.
+# the change. This reruns the failed jobs of a CI, Performance, Release or
+# release verification run when such a job stranded it, at most twice per run.
+# After that, or once a newer commit took over, a CI or Performance run of main
+# is closed: its gate runs again, the macOS job is skipped, and the run says in
+# words that it did not run, without a failure and without a verdict (ADR-0311).
+# scripts/ci/stranded.mts decides; it never touches a run whose other jobs failed
+# on their own. It runs none of the pull request's code: a workflow_run event
+# checks out the default branch.
 name: Rerun stranded jobs
 
 on:
   workflow_run:
-    workflows: [CI, Release, Verify the release]
+    workflows: [CI, Performance, Release, Verify the release]
     types: [completed]
 
 permissions: {}
 
 jobs:
+  # A CI of main that passes on a second try, or by hand, may verify a commit
+  # marked as not verified: the mark is then taken back.
   rerun:
     name: rerun jobs no runner took
-    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3 && !github.event.repository.private }}
+    if: >-
+      ${{ !github.event.repository.private
+      && (github.event.workflow_run.conclusion == 'failure'
+      || (github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.name == 'CI'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.event != 'pull_request'
+      && (github.event.workflow_run.run_attempt > 1 || github.event.workflow_run.event == 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
       checks: read
+      contents: read
+      statuses: write
     steps:
-      - name: Rerun the failed jobs when no runner took one
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Node.js
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+      - name: Rerun or close the run when no runner took a job
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
-        run: |
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs" \
-            -f branch="$BRANCH" -f per_page=1 -X GET --jq '.workflow_runs[0].id')"
-          [ "$latest" = "$RUN_ID" ] || { echo "run $latest replaced run $RUN_ID"; exit 0; }
-          stranded=0
-          while IFS=$'\t' read -r id name; do
-            [ -n "$id" ] || continue
-            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' \
-              | grep -qF "was not acquired by Runner"; then
-              echo "no runner took: $name"
-              stranded=$((stranded + 1))
-            else
-              case "$name" in
-                ci-ok | *" / ci-ok" | release-ok) ;;
-                *) echo "$name failed on its own: no rerun"; exit 0 ;;
-              esac
-            fi
-          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
-            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv')
-          [ "$stranded" -gt 0 ] || { echo "every job got a runner"; exit 0; }
-          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+        run: node scripts/ci/stranded.mts

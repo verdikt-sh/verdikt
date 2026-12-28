@@ -1,4 +1,11 @@
-import { isJsonObject, type JsonObject } from "../lib/json.mts";
+import {
+  isJsonObject,
+  type JsonObject,
+  objectField,
+  stringField,
+} from "../lib/json.mts";
+
+export const BENCHMARK = "Verdikt";
 
 export interface BenchmarkEntry {
   name: string;
@@ -147,10 +154,7 @@ export const RECENT_RUNS = 5;
 
 const MISSING_RUNS = 20;
 
-function runsIn(
-  dataJs: string,
-  { benchmark, count }: { benchmark: string; count: number },
-): Figure[][] {
+function recordedRuns(dataJs: string, benchmark: string): JsonObject[] {
   let data: unknown;
   try {
     data = JSON.parse(dataJs.replace(BENCHMARK_DATA, "").replace(/;\s*$/u, ""));
@@ -159,12 +163,24 @@ function runsIn(
   }
   if (!isJsonObject(data) || !isJsonObject(data.entries)) return [];
   const runs = data.entries[benchmark];
-  if (!Array.isArray(runs)) return [];
-  return runs
+  return Array.isArray(runs) ? runs.filter(isJsonObject) : [];
+}
+
+export function recordedCommits(dataJs: string, benchmark: string): string[] {
+  return recordedRuns(dataJs, benchmark).flatMap(
+    (run) => stringField(objectField(run, "commit"), "id") ?? [],
+  );
+}
+
+function runsIn(
+  dataJs: string,
+  { benchmark, count }: { benchmark: string; count: number },
+): Figure[][] {
+  return recordedRuns(dataJs, benchmark)
     .slice(-count)
-    .map((run: unknown) =>
-      isJsonObject(run) && Array.isArray(run.benches)
-        ? run.benches.flatMap((entry: unknown) => figureOfEntry(entry) ?? [])
+    .map(({ benches }) =>
+      Array.isArray(benches)
+        ? benches.flatMap((entry: unknown) => figureOfEntry(entry) ?? [])
         : [],
     );
 }

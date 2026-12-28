@@ -11,6 +11,7 @@ export type StepConfig = {
   run?: string;
   uses?: string;
   with?: Record<string, string>;
+  env?: Record<string, string>;
 };
 
 type PlayedStep = {
