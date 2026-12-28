@@ -37,7 +37,7 @@ function RequiredMark() {
   );
 }
 
-export function AsksNothing() {
+function AsksNothing() {
   return <p className="truncate text-note-muted">Asks for nothing.</p>;
 }
 

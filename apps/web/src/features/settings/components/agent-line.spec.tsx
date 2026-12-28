@@ -60,7 +60,10 @@ it("gives the version and the path of Claude Code, and checks again in place", a
   await renderLine(
     {
       status: "found",
-      installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+      installation: {
+        path: "/opt/homebrew/bin/claude",
+        version: "2.4.1",
+      },
     },
     { onCheckAgain },
   );
@@ -75,7 +78,10 @@ it("gives the version and the path of Claude Code, and checks again in place", a
 it("shows the path alone when Claude Code gave no version", async () => {
   await renderLine({
     status: "found",
-    installation: { path: "/opt/homebrew/bin/claude", version: null },
+    installation: {
+      path: "/opt/homebrew/bin/claude",
+      version: null,
+    },
   });
 
   expect(screen.getByText("/opt/homebrew/bin/claude")).toBeInTheDocument();

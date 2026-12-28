@@ -74,7 +74,11 @@ describe("StepTestService", () => {
       root: FLOW_BED_ROOT,
       script: "scripts/notify.sh",
       content,
-      fingerprint: trust.fingerprintOf(content),
+      secrets: ["SLACK_BOT_TOKEN"],
+      fingerprint: trust.approvalFingerprintOf({
+        content,
+        secrets: ["SLACK_BOT_TOKEN"],
+      }),
     });
   }
 

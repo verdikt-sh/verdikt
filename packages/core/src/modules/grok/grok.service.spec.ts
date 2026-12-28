@@ -26,6 +26,7 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: "Say hi.",
   isStep: false,
+  hasCommand: false,
   accountEnv: {},
   lockedFolder: null,
   hooks: null,
@@ -45,6 +46,7 @@ const RUN: AgentUnattendedRun = {
   effort: "high",
   permissionMode: "ask",
   lockedFolder: null,
+  requestsFolder: null,
 };
 
 const PROMPT = ["--rules", "Say hi.", "--", "Fix the login"];

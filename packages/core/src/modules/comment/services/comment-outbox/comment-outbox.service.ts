@@ -27,6 +27,7 @@ const COMMENT_FIELDS = [
   "comment.thread_id",
   "comment.body",
   "comment.edited_at",
+  "comment.written_with",
 ] as const;
 
 function commentArgsOf(
@@ -41,6 +42,7 @@ function commentArgsOf(
     threadId: row.thread_id,
     body: row.body,
     editedAt: row.edited_at?.toISOString() ?? null,
+    writtenWith: row.written_with,
   };
 }
 

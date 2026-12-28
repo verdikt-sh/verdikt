@@ -59,12 +59,15 @@ export class GrokService {
         start: (run) => this.start(run),
         closingMessage: (runId) => this.closingMessage(runId),
         discard: () => Promise.resolve(),
+        confinesOf: (mode) => this.starts.confinesOf(mode),
+        runsCommand: false,
       },
       signIn: {
         command: "grok login",
         state: () => this.installation.signInState(),
       },
       print: null,
+      cost: null,
     };
   }
 

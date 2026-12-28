@@ -112,8 +112,9 @@ const TASKS_ONLY: MenuContext = {
   onScreen: null,
   recent: [],
   rowContext: ROW_CONTEXT,
+  labels: false,
   shownDocument: null,
-  spaces: { organisations: [], current: null, insightsOf: null },
+  spaces: { organisations: [], current: null },
   flow: null,
   keymap: null,
   flows: [],
@@ -180,7 +181,7 @@ function rowsFor(query: string, context = TASKS_ONLY): [string, string[]][] {
   ]);
 }
 
-it("offers Archived, Settings, Flows, Tools and Automations under Go to and New task under Create while nothing is typed and nothing was visited", () => {
+it("offers Archived, Settings, Flows, Tools, Automations and Insights under Go to and New task under Create while nothing is typed and nothing was visited", () => {
   expect(rowsFor(" ")).toEqual([
     [
       "Go to",
@@ -190,6 +191,7 @@ it("offers Archived, Settings, Flows, Tools and Automations under Go to and New 
         "Flows → /flows",
         "Tools → /flows/tools",
         "Automations → /automations",
+        "Insights → /insights",
       ],
     ],
     ["Create", ["New task → /new-task"]],
@@ -260,6 +262,7 @@ it("lists the places visited last under Recent, without the one on screen nor th
         "Flows → /flows",
         "Tools → /flows/tools",
         "Automations → /automations",
+        "Insights → /insights",
       ],
     ],
     [
@@ -344,6 +347,7 @@ it("ends a row with its shortcut, its repository, its status or Off", () => {
   expect(ends("")).toEqual([
     null,
     { kind: "shortcut", shortcut: "settings" },
+    null,
     null,
     null,
     null,
@@ -549,6 +553,38 @@ it("lists Mark as unread greyed when the session on screen already shows as unre
     ["Rename", false],
     ["Archive…", false],
   ]);
+});
+
+it("offers Label this task before Archive…, only where I may change its labels", () => {
+  const onTask: MenuContext = {
+    ...TASKS_ONLY,
+    onScreen: { taskId: "t1", sessionId: null },
+  };
+  expect(actionRows({ ...onTask, labels: true })?.slice(-2)).toEqual([
+    ["Label this task", false],
+    ["Archive…", false],
+  ]);
+  expect(actionRows(onTask)).not.toContainEqual(["Label this task", false]);
+  expect(
+    menuGroups("label", { ...TASKS_ONLY, labels: true }).flatMap(({ items }) =>
+      items.map(({ name }) => name.text),
+    ),
+  ).not.toContain("Label this task");
+});
+
+it("asks for the label once the menu closed, as its shortcut does", async () => {
+  const fireShortcut = vi
+    .fn<MenuEffects["fireShortcut"]>()
+    .mockResolvedValue("stayed");
+  const [group] = menuGroups("label this", {
+    ...TASKS_ONLY,
+    onScreen: { taskId: "t1", sessionId: null },
+    labels: true,
+  });
+
+  await group?.items[0]?.run({ fireShortcut } as unknown as MenuEffects);
+
+  expect(fireShortcut).toHaveBeenCalledWith("label-task");
 });
 
 it("leaves Archive… out while the task's worktree is being created", () => {
@@ -860,6 +896,7 @@ function flowSummary(name: string, launchable = true): FlowSummary {
     problem: launchable ? null : "Its step 2 is missing",
     local: null,
     deletedLocally: false,
+    labels: [],
   };
 }
 
@@ -969,11 +1006,13 @@ it("offers a flow whose working tree differs from its base twice, the base first
         ...flowSummary("ship"),
         local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
+        labels: [],
       },
       {
         ...flowSummary("spike"),
         local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
         deletedLocally: false,
+        labels: [],
       },
     ],
   };

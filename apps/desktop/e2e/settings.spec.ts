@@ -478,7 +478,7 @@ test(
       await nav.getByRole("link", { name: "Shortcuts" }).click();
       const shortcuts = page.getByRole("region", { name: "Settings" });
       await expect(shortcuts.getByRole("listitem")).toHaveCount(
-        process.platform === "darwin" ? 26 : 28,
+        process.platform === "darwin" ? 28 : 30,
       );
       await expect(shortcuts.getByText("Fixed", { exact: true })).toHaveCount(
         process.platform === "darwin" ? 5 : 7,

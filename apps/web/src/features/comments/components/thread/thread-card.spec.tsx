@@ -33,6 +33,7 @@ function commentOf({
   body: string;
 }): Comment {
   return {
+    writtenWith: null,
     id,
     author: { id: `0190a4c0-0000-7000-8000-0000000000${id}`, name },
     body,
@@ -721,4 +722,21 @@ it("greys out Mark as unread on my own comment", async () => {
   fireEvent.click(item);
 
   expect(onMarkUnread).not.toHaveBeenCalled();
+});
+
+it("names the AI that wrote a comment after its author", () => {
+  const byAgent = commentOf({ id: "c1", name: "Marie", body: "Fixed." });
+  render(
+    cardOf({
+      expanded: true,
+      thread: threadOf([
+        { ...byAgent, writtenWith: "Claude" },
+        commentOf({ id: "c2", name: "Grace", body: "Thanks" }),
+      ]),
+    }),
+  );
+
+  const card = screen.getByRole("article");
+  expect(within(card).getByText("via Claude")).toBeInTheDocument();
+  expect(within(card).getByText("Grace")).toBeInTheDocument();
 });

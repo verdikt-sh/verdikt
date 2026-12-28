@@ -73,7 +73,19 @@ export type NotificationAppLink = {
   target: NotificationTarget;
 };
 
-export type AppLink = AccessAppLink | DocAppLink | NotificationAppLink;
+export type PlaceAppLink = {
+  kind: "place";
+  taskId: string;
+  path: string | null;
+  orgId: string | null;
+  memberTask: boolean;
+};
+
+export type AppLink =
+  | AccessAppLink
+  | DocAppLink
+  | NotificationAppLink
+  | PlaceAppLink;
 
 const DOC_APP_LINK_FIELDS = ["kind", "server", "taskId", "path"] as const;
 
@@ -194,6 +206,21 @@ function isNotificationAppLink(value: object): boolean {
   );
 }
 
+const PLACE_APP_LINK_FIELDS = 5;
+
+function isPlaceAppLink(value: object): boolean {
+  const path: unknown = Reflect.get(value, "path");
+  const orgId: unknown = Reflect.get(value, "orgId");
+  return (
+    Reflect.get(value, "kind") === "place" &&
+    Object.keys(value).length === PLACE_APP_LINK_FIELDS &&
+    isText(Reflect.get(value, "taskId")) &&
+    (path === null || isText(path)) &&
+    (orgId === null || isText(orgId)) &&
+    typeof Reflect.get(value, "memberTask") === "boolean"
+  );
+}
+
 export function isAppLink(value: unknown): value is AppLink {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -201,7 +228,8 @@ export function isAppLink(value: unknown): value is AppLink {
   return (
     isAccessAppLink(value) ||
     isDocAppLink(value) ||
-    isNotificationAppLink(value)
+    isNotificationAppLink(value) ||
+    isPlaceAppLink(value)
   );
 }
 
@@ -215,6 +243,10 @@ export function readAppLink(value: unknown): AppLink | null {
   }
   if (value.kind === "notification") {
     return { kind: value.kind, target: { ...value.target } };
+  }
+  if (value.kind === "place") {
+    const { kind, taskId, path, orgId, memberTask } = value;
+    return { kind, taskId, path, orgId, memberTask };
   }
   return { kind: value.kind, server: value.server, token: value.token };
 }
@@ -252,4 +284,5 @@ export function isQuitAnswer(value: unknown): value is QuitAnswer {
 }
 
 export * from "./keymap.js";
+export * from "./shortcut-changes.js";
 export * from "./shortcuts.js";

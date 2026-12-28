@@ -1,6 +1,7 @@
 import { RestoreSessionCommand } from "@repo/core/modules/archive/commands/restore-session/restore-session.command";
 import { ArchiveSessionCommand } from "@repo/core/modules/session/commands/archive-session/archive-session.command";
 import type { CreateSessionResponseDto } from "@repo/core/modules/session/commands/create-session/create-session.response.dto";
+import { MarkSessionReadCommand } from "@repo/core/modules/session/commands/mark-session-read/mark-session-read.command";
 import { MarkSessionUnreadCommand } from "@repo/core/modules/session/commands/mark-session-unread/mark-session-unread.command";
 import { RenameSessionCommand } from "@repo/core/modules/session/commands/rename-session/rename-session.command";
 import { TurnSessionCommand } from "@repo/core/modules/session/commands/turn-session/turn-session.command";
@@ -13,6 +14,11 @@ import { AddSessionCommand } from "@repo/core/modules/task/commands/add-session/
 import type { AddSessionResponseDto } from "@repo/core/modules/task/commands/add-session/add-session.response.dto";
 import { GetSessionAdditionsQuery } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.query";
 import type { GetSessionAdditionsResponseDto } from "@repo/core/modules/task/queries/get-session-additions/get-session-additions.response.dto";
+import { PressInSessionCommand } from "@repo/core/modules/terminal/commands/press-in-session/press-in-session.command";
+import { SendToSessionCommand } from "@repo/core/modules/terminal/commands/send-to-session/send-to-session.command";
+import { StartSessionCommand } from "@repo/core/modules/terminal/commands/start-session/start-session.command";
+import { AwaitSessionStartQuery } from "@repo/core/modules/terminal/queries/await-session-start/await-session-start.query";
+import type { AwaitSessionStartResponseDto } from "@repo/core/modules/terminal/queries/await-session-start/await-session-start.response.dto";
 import {
   toSessionTarget,
   toStepRunTarget,
@@ -32,7 +38,15 @@ import type {
   TurnSessionInput,
   ViewSessionInput,
 } from "@repo/sdk";
-import type { SessionAdditions } from "@repo/sdk/session";
+import type {
+  InterruptSessionInput,
+  MarkSessionReadInput,
+  PressInSessionInput,
+  SendToSessionInput,
+  SessionAdditions,
+  SessionStartOutcome,
+  StartSessionInput,
+} from "@repo/sdk/session";
 
 export function toAddSessionCommand(
   input: CreateSessionInput,
@@ -41,6 +55,7 @@ export function toAddSessionCommand(
     id: input.id,
     taskId: input.taskId,
     prompt: input.prompt,
+    inputs: input.inputs,
     from: input.from,
     withoutTools: input.withoutTools,
     askToolsOf: input.askToolsOf,
@@ -112,6 +127,58 @@ export function toMarkSessionUnreadCommand(
   return new MarkSessionUnreadCommand({
     sessionId: input.sessionId,
   });
+}
+
+export function toMarkSessionReadCommand(
+  input: MarkSessionReadInput,
+): MarkSessionReadCommand {
+  return new MarkSessionReadCommand({ sessionId: input.sessionId });
+}
+
+export function toSendToSessionCommand(
+  input: SendToSessionInput,
+): SendToSessionCommand {
+  return new SendToSessionCommand({
+    sessionId: input.sessionId,
+    text: input.text,
+  });
+}
+
+export function toPressInSessionCommand(
+  input: PressInSessionInput,
+): PressInSessionCommand {
+  return new PressInSessionCommand({
+    sessionId: input.sessionId,
+    keys: input.keys,
+  });
+}
+
+export function toInterruptSessionCommand(
+  input: InterruptSessionInput,
+): PressInSessionCommand {
+  return new PressInSessionCommand({
+    sessionId: input.sessionId,
+    keys: ["Escape"],
+  });
+}
+
+export function toStartSessionCommand(
+  input: StartSessionInput,
+): StartSessionCommand {
+  return new StartSessionCommand({ sessionId: input.sessionId });
+}
+
+export function toAwaitSessionStartQuery(
+  input: StartSessionInput,
+): AwaitSessionStartQuery {
+  return new AwaitSessionStartQuery({ sessionId: input.sessionId });
+}
+
+export function toSessionStartOutcome(
+  outcome: AwaitSessionStartResponseDto | null,
+): SessionStartOutcome {
+  if (outcome === null) return null;
+  return { kind: outcome.kind, code: outcome.code };
 }
 
 export function toArchiveSessionCommand(

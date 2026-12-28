@@ -1,4 +1,5 @@
-import { resolveAnchors } from "~/features/reader/lib/anchor/resolve";
+import { resolveAnchors } from "@repo/passage/resolve";
+
 import type {
   AnchorRequest,
   EngineReply,

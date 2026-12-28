@@ -36,6 +36,7 @@ export interface AgentDescription {
   environmentPrefix: string;
   skillsFolder: string | null;
   projectSettings: readonly string[];
+  modelNameOf: (model: string) => string | null;
   step: AgentStepTraits;
 }
 
@@ -64,8 +65,10 @@ export type AgentEvent =
   | "session-ended";
 
 export interface HookFacts {
+  permissionMode: AgentPermissionMode | null;
   conversationId: string | null;
   conversationFile: string | null;
+  conversationCleared: boolean;
   toolUseId: string | null;
   toolName: string | null;
   toolInputDigest: string | null;
@@ -126,6 +129,7 @@ export interface AgentStart {
   permissionMode: AgentPermissionMode;
   instruction: string;
   isStep: boolean;
+  hasCommand: boolean;
   accountEnv: Readonly<Record<string, string>>;
   lockedFolder: string | null;
   hooks: AgentHooks | null;
@@ -143,6 +147,7 @@ export interface AgentUnattendedRun {
   permissionMode: AgentPermissionMode;
   instruction: string;
   lockedFolder: string | null;
+  requestsFolder: string | null;
   skillFile: string;
   outputs: readonly string[];
 }

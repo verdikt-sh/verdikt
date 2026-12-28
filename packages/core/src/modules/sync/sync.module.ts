@@ -8,6 +8,7 @@ import { CoreAutomationModule } from "@repo/core/modules/automation/automation.m
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
+import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -92,6 +93,7 @@ export class CoreSyncModule {
         CoreTeamModule,
         CoreShareableDocumentModule,
         CoreCommentModule,
+        CoreLabelModule,
         CorePreferenceModule,
         CoreWorktreeModule,
       ],

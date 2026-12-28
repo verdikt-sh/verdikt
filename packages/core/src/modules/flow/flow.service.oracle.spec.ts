@@ -33,6 +33,7 @@ import {
   oracleSuite,
 } from "@repo/core/test-utils/oracle";
 import { exhaustiveSuite } from "@repo/core/test-utils/oracle-exhaustive-suite";
+import { sessionCreationOf } from "@repo/core/test-utils/session-creation-testing";
 import { firstSessionOf } from "@repo/core/test-utils/task-creation-testing";
 import * as fc from "fast-check";
 import { afterAll, vi } from "vitest";
@@ -618,10 +619,11 @@ async function bootBed(): Promise<Bed> {
     FLOW_RUN_REPOSITORY,
   );
   const sessions = flows.module.get(SessionService);
-  const create = sessions.create.bind(sessions);
+  const creation = sessionCreationOf(flows.module);
+  const create = creation.create.bind(creation);
   const saveRun = runs.save.bind(runs);
   const saves = vi.spyOn(runs, "save").mockImplementation(saveRun);
-  vi.spyOn(sessions, "create").mockImplementation(async (session, step) => {
+  vi.spyOn(creation, "create").mockImplementation(async (session, step) => {
     if (faulted(faults, "creations")) {
       if (faulted(faults, "failures")) {
         saves.mockImplementationOnce(() =>

@@ -66,9 +66,12 @@ describe("MarkSessionUnreadCommandHandler", () => {
     return bed.module.get(SessionWriteService).run(SESSION, (queued) =>
       bed.module.get(SessionStatusService).report(queued, {
         event: "prompt-submitted",
+        ask: null,
         facts: {
+          permissionMode: null,
           conversationId: null,
           conversationFile: null,
+          conversationCleared: false,
           toolUseId: null,
           toolName: null,
           toolInputDigest: null,

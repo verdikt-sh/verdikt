@@ -43,6 +43,7 @@ export class ReplyToCommentThreadCommandHandler implements ICommandHandler<Reply
     thread.reply({
       id: props.id,
       body: props.body,
+      writtenWith: props.writtenWith,
       author: writer,
       at,
     });

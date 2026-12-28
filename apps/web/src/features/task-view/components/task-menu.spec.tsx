@@ -42,6 +42,7 @@ function openMenu({
   const handlers = {
     onFlowEntry: vi.fn<(id: FlowEntryId) => void>(),
     onRename: vi.fn<() => void>(),
+    onAddLabel: vi.fn<(opener: HTMLElement | null) => void>(),
     onCopyBranch: vi.fn<(branch: string) => void>(),
     onArchive: vi.fn<() => void>(),
     onMove: vi.fn<(target: MoveTarget, opener: HTMLElement | null) => void>(),
@@ -71,8 +72,18 @@ it("ends with Archive, after a separator, as the mockup does", () => {
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Rename", "Copy branch name", "Archive"]);
+  ).toEqual(["Rename", "Add a label", "Copy branch name", "Archive"]);
   expect(within(menu).getByRole("separator")).toBeInTheDocument();
+});
+
+it("hands Add a label to its caller, with the button to come back to", () => {
+  const { menu, onAddLabel } = openMenu({ canArchive: true });
+
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Add a label" }));
+
+  expect(onAddLabel).toHaveBeenCalledWith(
+    screen.getByLabelText("More actions"),
+  );
 });
 
 it("hands Archive to its caller", () => {
@@ -102,7 +113,13 @@ it("offers Move to the one organisation connected, before Archive", () => {
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Rename", "Copy branch name", "Move to Northwind", "Archive"]);
+  ).toEqual([
+    "Rename",
+    "Add a label",
+    "Copy branch name",
+    "Move to Northwind",
+    "Archive",
+  ]);
 
   fireEvent.click(
     within(menu).getByRole("menuitem", { name: "Move to Northwind" }),
@@ -125,7 +142,13 @@ it("offers Move to Personal for a task of an organisation, before Archive", () =
     within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Rename", "Copy branch name", "Move to Personal", "Archive"]);
+  ).toEqual([
+    "Rename",
+    "Add a label",
+    "Copy branch name",
+    "Move to Personal",
+    "Archive",
+  ]);
 
   fireEvent.click(
     within(menu).getByRole("menuitem", { name: "Move to Personal" }),
@@ -167,6 +190,7 @@ it("puts the flow's entries after a separator, before Archive, without icons", (
       .map((item) => item.textContent),
   ).toEqual([
     "Rename",
+    "Add a label",
     "Copy branch name",
     "Next step: /open-pr",
     "Open flow graph",

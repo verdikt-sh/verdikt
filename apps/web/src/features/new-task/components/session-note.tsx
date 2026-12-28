@@ -1,6 +1,7 @@
 import type { Task } from "@repo/sdk";
 import { Power } from "lucide-react";
 
+import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { TOO_LONG } from "~/features/new-task/lib/composer";
 import { MESSAGES } from "~/lib/messages";
 import { memberTaskNoteOf } from "~/lib/picked-up-task";
@@ -9,16 +10,45 @@ const LAUNCH_SCRIPT = "{script}";
 
 const REPO_NAME = "{repoName}";
 
-export function Note({ children }: { children: React.ReactNode }) {
+function Note({ children }: { children: React.ReactNode }) {
   return <p className="mt-3 text-center text-note-muted">{children}</p>;
 }
 
-export function TooLongNote() {
+function TooLongNote() {
   return (
     <p role="alert" className="mt-3 text-center text-note-muted">
       {TOO_LONG.text} {TOO_LONG.detail}
     </p>
   );
+}
+
+export function ComposerNote({
+  problem,
+  offered,
+  tooLong,
+  flowNote,
+  children,
+}: {
+  problem: string | null;
+  offered: boolean;
+  tooLong: boolean;
+  flowNote: string | null;
+  children: React.ReactNode;
+}) {
+  if (problem !== null) {
+    return (
+      <p role="alert" className="text-note-muted">
+        {problem}
+      </p>
+    );
+  }
+  if (!offered) {
+    return <ModelNotOffered />;
+  }
+  if (tooLong) {
+    return <TooLongNote />;
+  }
+  return flowNote === null ? children : <Note>{flowNote}</Note>;
 }
 
 export function TaskSessionNote({

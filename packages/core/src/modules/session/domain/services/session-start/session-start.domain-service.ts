@@ -6,7 +6,10 @@ import type {
   AgentUnattendedRun,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   SessionLockNotReadyException,
@@ -27,10 +30,12 @@ export interface StartOptions {
   workflowScript: string | null;
   skills: FrozenSkillsPlugin | null;
   conversationNamedBy: "verdikt" | "agent";
+  hasCommand: boolean;
 }
 
 export interface UnattendedOptions {
   lockedFolder: string | null;
+  requestsFolder: string | null;
   skillFile: string;
   outputs: readonly string[];
 }
@@ -80,7 +85,7 @@ export class SessionStartDomainService {
       prompt: prompt === null ? null : this.calling(prompt, skills),
       model: session.model,
       permissionMode: session.permissionMode,
-      instruction: this.instructionOf(session),
+      instruction: this.instructionOf(session, options.hasCommand),
       isStep: this.isStep(session),
       skillsFolder: skills?.folder ?? null,
     };
@@ -97,14 +102,20 @@ export class SessionStartDomainService {
       model: session.model,
       effort: session.effort,
       permissionMode: session.permissionMode,
-      instruction: this.instructionOf(session),
+      instruction: this.instructionOf(session, options.requestsFolder !== null),
     };
   }
 
-  private instructionOf({ stepInstruction }: SessionAggregate): string {
+  private instructionOf(
+    { stepInstruction }: SessionAggregate,
+    hasCommand: boolean,
+  ): string {
+    const instruction = hasCommand
+      ? COMMANDING_AGENT_INSTRUCTION
+      : AGENT_INSTRUCTION;
     return stepInstruction === null
-      ? AGENT_INSTRUCTION
-      : `${AGENT_INSTRUCTION}\n\n${stepInstruction}`;
+      ? instruction
+      : `${instruction}\n\n${stepInstruction}`;
   }
 
   private calling(prompt: string, plugin: FrozenSkillsPlugin | null): string {

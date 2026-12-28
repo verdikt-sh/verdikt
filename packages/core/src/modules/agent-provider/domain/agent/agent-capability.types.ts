@@ -8,4 +8,5 @@ export type AgentCapability =
   | "skills"
   | "accounts"
   | "sign-in"
-  | "print";
+  | "print"
+  | "cost";

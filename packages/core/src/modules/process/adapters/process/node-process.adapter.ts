@@ -34,6 +34,7 @@ import type {
 } from "@repo/core/modules/process/adapters/process/process.port";
 import { ProcfsProcessTableClient } from "@repo/core/modules/process/adapters/process/procfs-process-table.client";
 import { PsProcessTableClient } from "@repo/core/modules/process/adapters/process/ps-process-table.client";
+import { SocketPeerClient } from "@repo/core/modules/process/adapters/process/socket-peer.client";
 import { SysctlProcessTableClient } from "@repo/core/modules/process/adapters/process/sysctl-process-table.client";
 
 const NO_DETAILS: ProcessDetails = { command: null, cwd: null, marker: null };
@@ -61,12 +62,15 @@ function isClosedInput(error: NodeJS.ErrnoException): boolean {
 
 export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
   private readonly ps = new PsProcessTableClient();
+  private readonly peers: SocketPeerClient;
   private native: NativeProcessTable | null = null;
 
   public constructor(
     private readonly logger: Pick<LoggerPort, "warn">,
     private readonly platform: HostPlatform,
-  ) {}
+  ) {
+    this.peers = new SocketPeerClient(platform);
+  }
 
   public async onModuleInit(): Promise<void> {
     const client = NATIVE_TABLES[this.platform]();
@@ -166,6 +170,15 @@ export class NodeProcessAdapter implements ProcessPort, OnModuleInit {
 
   public inspect(pid: number, markerName: string): ProcessDetails {
     return this.native?.inspect(pid, markerName) ?? NO_DETAILS;
+  }
+
+  public async peerOf(socketFd: number): Promise<number | null> {
+    try {
+      return await this.peers.read(socketFd);
+    } catch (error) {
+      this.logger.warn("the peer of a socket cannot be named", { err: error });
+      return null;
+    }
   }
 
   public async isDirectory(path: string): Promise<boolean> {

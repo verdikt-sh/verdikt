@@ -12,6 +12,7 @@ import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
+import { FlowLabels } from "~/features/flows/components/flow-labels";
 import { FlowMenu } from "~/features/flows/components/flow-menu";
 import { FlowNotReady } from "~/features/flows/components/flow-not-ready";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
@@ -121,6 +122,7 @@ function FlowReader({
       {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
+          {flow.labels.length > 0 && <FlowLabels flow={flow} />}
           <FlowDefaults
             agent={agent}
             defaults={flow.defaults}

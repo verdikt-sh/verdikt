@@ -46,6 +46,7 @@ function stepsWith(...stepRuns: StepRun[]): StepsOfRun {
   return {
     startedAt: "2026-12-18T10:00:00.000Z",
     source: null,
+    inputs: [],
     steps: [
       {
         id: "parts",

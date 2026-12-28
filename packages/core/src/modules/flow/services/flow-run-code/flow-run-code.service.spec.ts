@@ -301,8 +301,11 @@ describe("the code of a flow run, on this device's git and disk", () => {
       prompt: "Tidy up",
     });
     const sessions = bed.module.get(SessionService);
-    const views = (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
-    vi.spyOn(sessions, "busyIn").mockResolvedValue(views[0] ?? null);
+    const [working = null] =
+      (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
+    vi.spyOn(sessions, "busyIn").mockResolvedValue(
+      working && { ...working, status: "working" },
+    );
 
     await expect(again(first)).rejects.toThrow(
       "The session “Tidy up” is at work in this task: wait for its end or stop it first.",

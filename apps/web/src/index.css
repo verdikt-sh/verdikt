@@ -464,6 +464,58 @@
   animation: appear 150ms ease-out 300ms backwards;
 }
 
+@property --more-before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --more-after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes more-to-scroll {
+  0% {
+    --more-before: 0px;
+    --more-after: 3rem;
+  }
+  10%,
+  90% {
+    --more-before: 3rem;
+    --more-after: 3rem;
+  }
+  100% {
+    --more-before: 3rem;
+    --more-after: 0px;
+  }
+}
+
+@utility more-to-scroll-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--more-before),
+    black calc(100% - var(--more-after)),
+    transparent
+  );
+  animation: more-to-scroll linear both;
+  animation-timeline: scroll(self inline);
+}
+
+@utility more-to-scroll-y {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--more-before),
+    black calc(100% - var(--more-after)),
+    transparent
+  );
+  animation: more-to-scroll linear both;
+  animation-timeline: scroll(self block);
+}
+
 @utility pl-window-controls-* {
   padding-left: max(
     --spacing(--value(number)),

@@ -20,14 +20,22 @@ import {
   SessionRunsOnceException,
   SessionSkillFileMissingException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
-import type { SessionExit } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  SessionExit,
+  SessionPermissionMode,
+} from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import type { StepOutputSink } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionLaunchService } from "@repo/core/modules/session/services/session-launch/session-launch.service";
+import { SessionMailboxService } from "@repo/core/modules/session/services/session-mailbox/session-mailbox.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 
 export interface SessionSkillFiles {
   fileOf(sessionId: string): Promise<string | null>;
+}
+
+export interface AgentConfines {
+  readonly permissionMode: SessionPermissionMode;
 }
 
 interface AgentStartInput {
@@ -50,6 +58,7 @@ export class SessionAgentService {
     private readonly sessionStart: SessionStartDomainService,
     private readonly outputs: StepOutputDomainService,
     private readonly environments: SessionEnvironmentService,
+    private readonly mailboxes: SessionMailboxService,
     private readonly writer: SessionWriteService,
     private readonly events: EventBus,
     private readonly logger: LoggingService,
@@ -61,6 +70,16 @@ export class SessionAgentService {
 
   public skillFilesWith(skillFiles: SessionSkillFiles): void {
     this.skillFiles = skillFiles;
+  }
+
+  public labelOf(agent: string): string {
+    return this.agents.find(agent)?.description.shortLabel ?? agent;
+  }
+
+  public confinesOf(session: SessionAggregate): AgentConfines | null {
+    const permissionMode =
+      this.unattendedOf(session)?.confinesOf(session.permissionMode) ?? null;
+    return permissionMode === null ? null : { permissionMode };
   }
 
   public requireSessionsOf(agent: string): void {
@@ -77,7 +96,10 @@ export class SessionAgentService {
   ): Promise<AgentSessionLaunch> {
     const agent = this.agents.get(session.agent);
     const { sessions } = agent;
-    if (sessions === null || this.runsUnattended(session, agent)) {
+    if (
+      sessions === null ||
+      this.agents.runsUnattended(agent, session.stepIndex)
+    ) {
       return this.unattendedStartOf(session, { agent, lock });
     }
     const ready = await sessions.prepare({
@@ -108,7 +130,10 @@ export class SessionAgentService {
   public async unstarted(sessionId: string): Promise<void> {
     try {
       const session = await this.writer.found(sessionId);
-      await this.unattendedOf(session)?.discard(sessionId);
+      const runs = this.unattendedOf(session);
+      if (runs !== null) {
+        await this.unattendedGone(session, runs);
+      }
     } catch (error) {
       this.logger.error(
         "the session that did not start could not be cleaned up",
@@ -119,19 +144,10 @@ export class SessionAgentService {
 
   private unattendedOf(session: SessionAggregate): AgentUnattendedRuns | null {
     const agent = this.agents.find(session.agent);
-    return agent !== null && this.runsUnattended(session, agent)
+    return agent !== null &&
+      this.agents.runsUnattended(agent, session.stepIndex)
       ? agent.unattended
       : null;
-  }
-
-  private runsUnattended(
-    { stepIndex }: SessionAggregate,
-    { description, sessions }: AgentProviderPort,
-  ): boolean {
-    return (
-      sessions === null ||
-      (stepIndex !== null && description.step.runs === "unattended")
-    );
   }
 
   private async unattendedStartOf(
@@ -156,27 +172,41 @@ export class SessionAgentService {
     }
     const keys = (await this.sink?.keysOf(sessionId)) ?? null;
     const version = (await agent.find())?.version ?? null;
-    const launch = await runs.start(
-      this.sessionStart.unattendedRunOf(session, {
-        lockedFolder,
-        skillFile,
-        outputs: keys?.declared ?? [],
-      }),
-    );
+    const mailbox =
+      lockedFolder === null && runs.runsCommand
+        ? await this.mailboxes.open({ taskId: session.taskId, sessionId })
+        : null;
     try {
+      const launch = await runs.start(
+        this.sessionStart.unattendedRunOf(session, {
+          lockedFolder,
+          requestsFolder: mailbox?.requestsFolder ?? null,
+          skillFile,
+          outputs: keys?.declared ?? [],
+        }),
+      );
       return {
         ...launch,
         env: this.environments.give(sessionId, {
           ...(await this.launches.commandEnvOf(session, version)),
+          ...mailbox?.env,
           ...session.stepEnvironment,
           ...launch.env,
         }),
         tellsStatus: true,
       };
     } catch (error) {
-      await runs.discard(sessionId);
+      await this.unattendedGone(session, runs);
       throw error;
     }
+  }
+
+  private async unattendedGone(
+    { id, taskId }: SessionAggregate,
+    runs: AgentUnattendedRuns,
+  ): Promise<void> {
+    await this.mailboxes.close({ taskId, sessionId: id });
+    await runs.discard(id);
   }
 
   private async unattendedEnded(
@@ -184,6 +214,7 @@ export class SessionAgentService {
     { runs, exit }: { runs: AgentUnattendedRuns; exit: SessionExit | null },
   ): Promise<void> {
     const sessionId = session.id;
+    await this.mailboxes.close({ taskId: session.taskId, sessionId });
     if (exit === null || !this.isClean(exit)) {
       await runs.discard(sessionId);
       this.logger.info("an unattended run ended without a closing message", {

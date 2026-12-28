@@ -23,7 +23,7 @@ export const routerHandlerOnlyDelegates = {
     type: "problem",
     docs: {
       description:
-        "Require every .handler() callback of an rpc/*.router.ts to send one query or command an input mapper builds on a bus from the oRPC context and map its result, or, for a watch… or on… procedure, to return one stream from a service of the context, given the input and the handler's abort signal as they are.",
+        "Require every .handler() callback of an rpc/*.router.ts to send one query or command an input mapper builds, a command from the input and at most `context.actor`, on a bus from the oRPC context and map its result, or, for a watch… or on… procedure, to return one stream from a service of the context, given the input and the handler's abort signal as they are.",
     },
     schema: [],
     messages: {
@@ -38,7 +38,7 @@ export const routerHandlerOnlyDelegates = {
       notFromContext:
         "Take the bus from the oRPC context, as in `({ context }) => context.queryBus.execute(...)`: the router is one constant, and each port's context carries what it calls.",
       notTheInput:
-        "Pass the input mapper the handler's `input` as it is, and nothing else: picking and defaulting fields is the mapper's job, so it happens in one place.",
+        "Pass the input mapper the handler's `input` as it is, and nothing else but `context.actor` after it for a command that says who runs it: picking and defaulting fields is the mapper's job, so it happens in one place.",
       computedArgument:
         "Pass the handler's input to the message as it is, or pick fields from it, with the handler's `signal` for a stream, because computing an argument here is logic that belongs in the message's handler.",
       streamUsesBus:
@@ -104,6 +104,14 @@ function inspectMessage(context, callback) {
     });
     return;
   }
+  const [input, actor, ...more] = message.arguments;
+  const givesActor =
+    kind === "Command" &&
+    more.length === 0 &&
+    actor !== undefined &&
+    isInput(input, callback) &&
+    isActor(actor, callback);
+  if (givesActor) return;
   for (const argument of message.arguments) {
     if (!isInput(argument, callback))
       context.report({ node: argument, messageId: "notTheInput" });
@@ -167,6 +175,14 @@ function isContextMember(member, callback) {
     object.object.type === "Identifier" &&
     object.object.name === binding.name &&
     readStaticKey(object) === "context"
+  );
+}
+
+function isActor(node, callback) {
+  return (
+    node.type === "MemberExpression" &&
+    readStaticKey(node) === "actor" &&
+    isContextMember(node, callback)
   );
 }
 

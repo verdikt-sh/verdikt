@@ -387,23 +387,45 @@ describe("the insights of the organisation", () => {
     });
   });
 
-  it("refuses them to a member", async () => {
+  it.each([
+    ["overview"],
+    ["frictions"],
+    ["conversations"],
+    ["comments"],
+    ["skills"],
+    ["load"],
+  ] as const)(
+    "answers a member with their own %s, whoever they ask for",
+    async (read) => {
+      const ownerId = (await owner.account.me()).member.id;
+      const period = "30d";
+      const own = await owner.insights[read]({
+        period,
+        member: alex.memberId,
+      });
+      const ofOwner = await owner.insights[read]({ period, member: ownerId });
+      expect(ofOwner).not.toEqual(own);
+
+      for (const member of [ownerId, null, alex.memberId]) {
+        const answered = await alex.client.insights[read]({ period, member });
+        expect(answered).toEqual(
+          read === "overview" ? { ...own, stored: null } : own,
+        );
+      }
+    },
+  );
+
+  it("gives a member no name of a colleague, and only their own repositories", async () => {
+    await expect(alex.client.insights.filters()).resolves.toEqual({
+      members: [],
+      repos: ["billing"],
+    });
+    const { sharing } = await alex.client.insights.load({ period: "30d" });
+    expect(sharing.map(({ memberId }) => memberId)).toEqual([alex.memberId]);
+  });
+
+  it("refuses a member what the server stores", async () => {
     const refusal = { code: "AUTH.FORBIDDEN", status: 403 };
-    await expect(
-      alex.client.insights.frictions({ period: "30d" }),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      alex.client.insights.conversations({ period: "30d" }),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      alex.client.insights.comments({ period: "30d" }),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      alex.client.insights.skills({ period: "30d" }),
-    ).rejects.toMatchObject(refusal);
-    await expect(
-      alex.client.insights.overview({ period: "30d" }),
-    ).rejects.toMatchObject(refusal);
     await expect(
       alex.client.storage.read({ period: "30d" }),
     ).rejects.toMatchObject(refusal);
@@ -423,10 +445,6 @@ describe("the insights of the organisation", () => {
         revision: 1,
       }),
     ).rejects.toMatchObject(refusal);
-    await expect(
-      owner.insights.frictions({ period: "30d" }),
-    ).resolves.not.toMatchObject({ total: 0 });
-    await expect(alex.client.insights.filters()).rejects.toMatchObject(refusal);
   });
 
   it("counts a run finished once the app said its last flow step started, though no skill ran in it", async () => {

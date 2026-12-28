@@ -39,6 +39,7 @@ interface StartingTerminal {
 export interface UnwatchedTerminalInput {
   sessionId: string;
   runId: string | null;
+  kept: boolean;
   signal: AbortSignal;
 }
 
@@ -115,13 +116,12 @@ export class TerminalService {
   public async startUnwatched({
     sessionId,
     runId,
+    kept,
     signal,
   }: UnwatchedTerminalInput): Promise<void> {
-    const held = this.terminals.ofSession(sessionId).at(-1) ?? null;
-    if (held?.closing === null && (await this.terminals.arrives(held))) {
+    if (await this.terminals.alreadyRuns(sessionId, { kept })) {
       return;
     }
-    await held?.closing;
     signal.throwIfAborted();
     this.terminals.requireRoom();
     const terminalId = randomUUID();
@@ -131,6 +131,7 @@ export class TerminalService {
       at: this.clock.now(),
     });
     const entry = this.terminals.opened(terminal, sessionId);
+    entry.kept = kept;
     const giveUp = (): void => {
       entry.starting.abort(signal.reason);
     };
@@ -156,7 +157,7 @@ export class TerminalService {
   public async stepChanged(sessionId: string): Promise<void> {
     await Promise.all(
       this.terminals.ofSession(sessionId).map(async (entry) => {
-        if (this.isLeft(entry) && !(await this.isKeptByStep(entry))) {
+        if (this.isLeft(entry) && !(await this.outlivesPage(entry))) {
           this.startGrace(entry);
         }
       }),
@@ -347,7 +348,7 @@ export class TerminalService {
     if (entry.sessionId !== null && entry.closing === null) {
       this.stopGrace(entry);
       entry.terminal.detach(this.clock.now());
-      if ((await this.isKeptByStep(entry)) || !this.isLeft(entry)) {
+      if ((await this.outlivesPage(entry)) || !this.isLeft(entry)) {
         return;
       }
     }
@@ -423,7 +424,7 @@ export class TerminalService {
   private async graceEnded(entry: TerminalEntry): Promise<void> {
     if (
       entry.sessionId !== null &&
-      ((await this.isKeptByStep(entry)) || !this.isLeft(entry))
+      ((await this.outlivesPage(entry)) || !this.isLeft(entry))
     ) {
       return;
     }
@@ -441,13 +442,13 @@ export class TerminalService {
     );
   }
 
-  private async isKeptByStep(entry: TerminalEntry): Promise<boolean> {
+  private async outlivesPage(entry: TerminalEntry): Promise<boolean> {
     const { sessionId } = entry;
     if (sessionId === null || entry.programEnded) {
       return false;
     }
     try {
-      return (await this.flows.stepPlayedBy(sessionId)) !== null;
+      return entry.kept || (await this.flows.stepPlayedBy(sessionId)) !== null;
     } catch (error) {
       this.logger.error("the flow step of a session could not be read", {
         sessionId,

@@ -93,6 +93,7 @@ describe("TaskCreationService, with no page", () => {
         startRef: null,
         orgId: null,
         from: "base",
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         session: firstSessionOf(id),

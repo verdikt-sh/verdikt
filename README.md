@@ -84,6 +84,7 @@ docker compose up --detach --build --wait
 
 - [Roadmap](https://verdikt-sh.github.io/verdikt/): where Verdikt is going, track by track, with the issue behind each step.
 - [`docs/flows.md`](docs/flows.md): chain skills into a flow.
+- [`docs/commands.md`](docs/commands.md): everything the app does, as commands of the terminal.
 - [`docs/self-hosting.md`](docs/self-hosting.md): run the server for your organization.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to report a bug, propose a change and send a pull request.
 - [`docs/agents/`](docs/agents/): how the repo is tested and linted, and how its domain is documented.

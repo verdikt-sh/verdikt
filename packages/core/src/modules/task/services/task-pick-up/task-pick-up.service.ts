@@ -26,7 +26,10 @@ import {
 } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.aggregate";
 import { PickedUpWorktreeNotReadyException } from "@repo/core/modules/task/domain/picked-up-task/picked-up-task.exceptions";
 import { TaskStateChangedEvent } from "@repo/core/modules/task/domain/task/task-state-changed.event";
-import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
+import type {
+  TaskFacts,
+  TaskState,
+} from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import type { TaskTurn } from "@repo/core/modules/task/services/task-list/task-list.port";
@@ -252,6 +255,27 @@ export class TaskPickUpService implements OnModuleInit {
         title,
         taskFolder,
       }));
+  }
+
+  public async factsOf(
+    taskIds: readonly string[] | null,
+  ): Promise<Map<string, TaskFacts>> {
+    const tasks = await (taskIds === null
+      ? this.pickedUp.findAll()
+      : this.pickedUp.findByIds(taskIds));
+    return new Map(
+      tasks.map((task) => [
+        task.taskId,
+        {
+          orgId: task.orgId,
+          owner: task.memberId,
+          mine: false,
+          title: task.title,
+          repoName: task.repoName,
+          listed: !task.isPutDown(),
+        },
+      ]),
+    );
   }
 
   public async putDown(taskId: string): Promise<boolean> {

@@ -74,11 +74,26 @@ export interface StepSessionInput {
   laneId?: string | null;
 }
 
+export const REPLY_END_EVENT = "reply-ended" satisfies AgentEvent;
+
+export const REPLY_EVENTS: readonly AgentEvent[] = [
+  "tool-started",
+  "permission-asked",
+  "tool-ended",
+  "tool-failed",
+  "subagent-ended",
+  REPLY_END_EVENT,
+];
+
 export const HOOK_TOKEN_VARIABLE = "VERDIKT_HOOK_TOKEN";
 
 export const HOOK_URL_VARIABLE = "VERDIKT_HOOK_URL";
 
 export { AGENT_COMMAND_VARIABLE } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+
+export const COMMAND_REQUESTS_VARIABLE = "VERDIKT_COMMAND_REQUESTS";
+
+export const COMMAND_ANSWERS_VARIABLE = "VERDIKT_COMMAND_ANSWERS";
 
 export const SKILL_CALLERS = ["person", "flow", "agent"] as const;
 
@@ -87,13 +102,6 @@ export type SkillCaller = (typeof SKILL_CALLERS)[number];
 export interface SkillCall {
   skill: string;
   caller: SkillCaller;
-}
-
-export const SESSION_ASKS = ["permission", "answer"] as const;
-
-export interface SessionAsk {
-  ask: (typeof SESSION_ASKS)[number];
-  request: string;
 }
 
 export interface SessionExit {
@@ -137,6 +145,7 @@ export type StatusChange =
   | { kind: "exited"; exit: SessionExit | null; asked: boolean }
   | { kind: "viewed"; opened: boolean }
   | { kind: "marked-unread" }
+  | { kind: "marked-read" }
   | { kind: "blocked" }
   | { kind: "went-on" }
   | { kind: "interrupted" }
@@ -161,6 +170,43 @@ export function isSessionPermissionMode(
 ): value is SessionPermissionMode {
   return SESSION_PERMISSION_MODES.some((mode) => mode === value);
 }
+
+export interface SessionConversationPlace {
+  sessionId: string;
+  taskId: string;
+  agent: AgentName;
+  stepIndex: number | null;
+  conversationId: string;
+  conversationFile: string | null;
+  startedAt: Date;
+  lastActiveAt: Date;
+}
+
+export interface ConversationHold {
+  sessionId: string;
+  conversationId: string;
+  from: Date;
+  to: Date | null;
+}
+
+export interface HeardConversation {
+  sessionId: string;
+  conversationId: string;
+  lastReplyAt: Date | "never" | "unknown";
+  lastEndAt: Date | null;
+}
+
+export interface ChangedConversation {
+  sessionId: string;
+  taskId: string;
+  conversationId: string;
+  conversationFile: string | null;
+  changedAt: Date;
+}
+
+export type ConversationPlacesAsk =
+  | { sessionIds: readonly string[] }
+  | { conversationIds: readonly string[] };
 
 export interface SessionConversation {
   sessionId: string;

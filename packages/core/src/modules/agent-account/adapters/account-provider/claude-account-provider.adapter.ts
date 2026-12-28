@@ -51,4 +51,8 @@ export class ClaudeAccountProviderAdapter implements AccountProviderPort {
   ): Promise<AccountConversations> {
     return this.claude.conversationsOf(account);
   }
+
+  public everyConversations(): Promise<AccountConversations[]> {
+    return this.claude.everyConversations();
+  }
 }

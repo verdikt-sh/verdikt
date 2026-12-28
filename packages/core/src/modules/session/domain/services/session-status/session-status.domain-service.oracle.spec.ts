@@ -611,8 +611,10 @@ function simulate({ stored, actions }: History): Simulation {
 }
 
 const NO_FACTS: HookFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,

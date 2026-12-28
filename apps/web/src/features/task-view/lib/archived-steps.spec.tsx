@@ -1,4 +1,4 @@
-import type { StepWithRuns, SubFlowRun } from "@repo/sdk";
+import type { StepWithRuns, SubFlowRun, TaskCost } from "@repo/sdk";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +10,14 @@ import {
 import { stepLines } from "~/lib/step-runs";
 
 const MINUTE = 60_000;
+
+const NOTHING_KEPT = keptOfRun(new Map(), { scripts: [], toolSteps: [] });
+
+type Reads = { kept: typeof NOTHING_KEPT; cost: TaskCost | null };
+
+function usd(amount: number) {
+  return { usd: amount, notKnown: [] };
+}
 
 function played(from: number, to: number | null) {
   return {
@@ -34,8 +42,6 @@ describe("spentMs", () => {
     expect(spentMs([])).toBeNull();
   });
 });
-
-const NOTHING_KEPT = keptOfRun(new Map(), { scripts: [], toolSteps: [] });
 
 type StepRun = StepWithRuns["stepRuns"][number];
 
@@ -68,7 +74,10 @@ function stepRun(overrides: Partial<StepRun>): StepRun {
   };
 }
 
-function rowsOf(overrides: Partial<StepWithRuns>, kept = NOTHING_KEPT) {
+function rowsOf(
+  overrides: Partial<StepWithRuns>,
+  { kept = NOTHING_KEPT, cost = null }: Partial<Reads> = {},
+) {
   const step: StepWithRuns = {
     id: "write",
     kind: "skill",
@@ -85,16 +94,42 @@ function rowsOf(overrides: Partial<StepWithRuns>, kept = NOTHING_KEPT) {
     run: {
       startedAt: "2026-11-12T10:00:00.000Z",
       source: null,
+      inputs: [],
       steps: [step],
     },
     scripts: [],
     runSteps: [],
   });
   if (line === undefined) throw new Error("the step has no line");
-  return archivedStepRows({ step, line, kept });
+  return archivedStepRows({
+    step,
+    line,
+    kept,
+    spent: { runId: "run", cost },
+  });
 }
 
 describe("archivedStepRows", () => {
+  it("gives a step the amount of all its rounds, and each round its own", () => {
+    const place = { runId: "run", attempt: 0 };
+    const cost: TaskCost = {
+      total: usd(3),
+      runs: [],
+      steps: [
+        { ...place, seq: 0, amount: usd(1) },
+        { ...place, seq: 1, amount: usd(2) },
+      ],
+      sessions: [],
+    };
+
+    const rows = rowsOf(
+      { stepRuns: [stepRun({ seq: 0 }), stepRun({ seq: 1, round: 1 })] },
+      { cost },
+    );
+
+    expect(rows.map(({ amount }) => amount?.usd)).toEqual([3, 1, 2]);
+  });
+
   it("does not call lost the rounds of an approval, which keep no log", () => {
     const rows = rowsOf({
       kind: "ask",
@@ -126,7 +161,7 @@ describe("archivedStepRows", () => {
     } satisfies Partial<StepWithRuns>;
     const kept = keptOfRun(new Map(), { scripts: [], toolSteps: [3] });
 
-    expect(rowsOf(tool, kept)[0]).toMatchObject({
+    expect(rowsOf(tool, { kept })[0]).toMatchObject({
       lost: null,
       opens: { target: { kind: "step", seq: 3 } },
     });
@@ -145,7 +180,12 @@ describe("archivedStepRows", () => {
 
       const [row] = rowsOf(
         { stepRuns: [stepRun({ target })] },
-        keptOfRun(new Map([["one", place]]), { scripts: [], toolSteps: [] }),
+        {
+          kept: keptOfRun(new Map([["one", place]]), {
+            scripts: [],
+            toolSteps: [],
+          }),
+        },
       );
 
       expect(row).toMatchObject({
@@ -206,7 +246,7 @@ describe("subStepRows", () => {
       ],
     };
 
-    expect(subStepRows(sub, NOTHING_KEPT)).toMatchObject([
+    expect(subStepRows(sub, { kept: NOTHING_KEPT, cost: null })).toMatchObject([
       { key: "sub/0", lost: "not-here" },
       { key: "sub/0/first", lost: "not-here", state: "Earlier session" },
     ]);

@@ -11,12 +11,17 @@ import {
   type StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.domain-service";
+import {
+  type ChildRunStart,
+  SubFlowDomainService,
+} from "@repo/core/modules/flow/domain/services/sub-flow/sub-flow.domain-service";
 import { suspensionQuestionOf } from "@repo/core/modules/flow/mappers/suspension-question.mapper";
 import { FlowHeldStepViewService } from "@repo/core/modules/flow/services/flow-held-step-view/flow-held-step-view.service";
 import { FlowRunLaneViewService } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
 import { FlowRunViewService } from "@repo/core/modules/flow/services/flow-run-view/flow-run-view.service";
 import type {
   AwaitsScriptInput,
+  FlowCostStep,
   FlowRunStepRead,
   FlowRunView,
   FlowStepOf,
@@ -24,6 +29,7 @@ import type {
   OutputRefresher,
   PlayedStep,
   RunningStep,
+  RunStanding,
   RunStepInput,
   SessionPlayView,
   StepPlayPlace,
@@ -45,6 +51,33 @@ function playOf(run: FlowRunAggregate, seq: number): SessionPlayView {
   };
 }
 
+function costStepOf(
+  run: FlowRunAggregate,
+  sessionId: string,
+): FlowCostStep | null {
+  const played = run.runs().playedIn(sessionId);
+  if (played === null) {
+    return null;
+  }
+  const { seq, stepId, earlier } = played;
+  const step = run.path().snapshotStep(seq);
+  const skill = step?.kind === "skill" ? step.skill : null;
+  return {
+    runId: run.id,
+    seq,
+    attempt:
+      earlier.find((attempt) => attempt.sessionId === sessionId)?.attempt ??
+      played.attempt,
+    flow: run.ref.name,
+    flowPersonal: run.ref.level === "personal",
+    name: stepId,
+    skill,
+    skillPersonal:
+      run.snapshot.skillVersions.find((version) => version.skill === skill)
+        ?.level === "personal",
+  };
+}
+
 @Injectable()
 export class FlowRunReadService {
   public constructor(
@@ -52,6 +85,7 @@ export class FlowRunReadService {
     private readonly views: FlowRunViewService,
     private readonly laneViews: FlowRunLaneViewService,
     private readonly references: FlowReferenceDomainService,
+    private readonly subFlows: SubFlowDomainService,
     private readonly held: FlowHeldStepViewService,
     private readonly toolAsks: FlowToolAskService,
   ) {}
@@ -166,6 +200,33 @@ export class FlowRunReadService {
     );
   }
 
+  public async costStepsOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, FlowCostStep>> {
+    const runs = await this.runs.bySessionIds(sessionIds);
+    return new Map(
+      sessionIds.flatMap((sessionId): [string, FlowCostStep][] => {
+        const [step = null] = runs.flatMap(
+          (run) => costStepOf(run, sessionId) ?? [],
+        );
+        return step === null ? [] : [[sessionId, step]];
+      }),
+    );
+  }
+
+  public async childRunsOf(
+    taskId: string,
+  ): Promise<Map<string, ChildRunStart>> {
+    const runs = await this.runs.ofTasks([taskId]);
+    const children = await this.runs.childrenOf(runs.map(({ id }) => id));
+    return new Map(
+      children.flatMap((child): [string, ChildRunStart][] => {
+        const start = this.subFlows.startedBy(child, runs);
+        return start === null ? [] : [[child.id, start]];
+      }),
+    );
+  }
+
   public async runStep({
     runId,
     seq,
@@ -208,6 +269,19 @@ export class FlowRunReadService {
       return [];
     }
     return run.parent() === null ? [] : this.labelsUp(run, seq);
+  }
+
+  public async standingOf(runId: string): Promise<RunStanding | null> {
+    const run = await this.runs.getById(runId);
+    return (
+      run && {
+        taskId: run.taskId,
+        flowName: run.snapshot.name,
+        waitsForPerson: run.waitsForPerson(),
+        hasOpenLanes: run.hasOpenLanes(),
+        permissionMode: run.snapshot.launch?.permissionMode ?? null,
+      }
+    );
   }
 
   public async waitsOnFailedStep(runId: string): Promise<boolean> {

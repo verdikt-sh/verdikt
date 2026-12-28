@@ -1,13 +1,14 @@
+import type { Placement } from "@repo/passage/resolve";
+import { sourceLineOf } from "@repo/passage/source-line";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import type { SourceMark } from "~/features/reader/lib/anchor/line-marks";
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
 import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
-import { sourceLineOf } from "~/features/reader/lib/anchor/source-line";
 import { readerEngine } from "~/features/reader/lib/engine/reader-engine";
 import type { ParsedDocument } from "~/features/reader/lib/markdown/block";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
-import type { AnchoredThread, Placement } from "~/lib/comment-anchor";
+import type { AnchoredThread } from "~/lib/comment-anchor";
 
 type Threads = ReaderComments["threads"];
 

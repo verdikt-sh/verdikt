@@ -179,7 +179,11 @@ export class SessionProgramService {
   public async quitting(): Promise<void> {
     this.quits = true;
     this.reports.stop();
-    await this.conversations.quit(QUIT_COPY_TIMEOUT_MS);
+    const at = this.clock.now();
+    await Promise.all([
+      this.conversations.quit(QUIT_COPY_TIMEOUT_MS),
+      ...this.hooks.openSessions().map((id) => this.leftByQuit(id, at)),
+    ]);
   }
 
   public isQuitting(): boolean {
@@ -212,6 +216,18 @@ export class SessionProgramService {
 
   public isLive(sessionId: string): boolean {
     return this.processes.isOwnerLive({ kind: "session", id: sessionId });
+  }
+
+  private async leftByQuit(id: string, at: Date): Promise<void> {
+    try {
+      const session = await this.writer.found(id);
+      this.log.recordExit(session, { exit: null, status: session.status, at });
+    } catch (error) {
+      this.logger.warn("the end of a program the app quits was not kept", {
+        sessionId: id,
+        err: error,
+      });
+    }
   }
 
   private async left(

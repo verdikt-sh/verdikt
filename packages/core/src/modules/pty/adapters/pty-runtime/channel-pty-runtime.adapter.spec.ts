@@ -30,6 +30,19 @@ function answeringChannel() {
   return channel;
 }
 
+function sentOfType(
+  channel: ReturnType<typeof answeringChannel>,
+  type: string,
+): unknown[] {
+  return channel.postMessage.mock.calls
+    .map(([message]: unknown[]) => message)
+    .filter((message) => Reflect.get(Object(message), "type") === type);
+}
+
+function requestIdOf(message: unknown): unknown {
+  return Reflect.get(Object(message), "requestId");
+}
+
 function keepsProcessAlive(timer: unknown): boolean {
   const hasRef: unknown = Reflect.get(Object(timer), "hasRef");
   return typeof hasRef !== "function" || hasRef.call(timer) !== false;
@@ -406,6 +419,161 @@ describe("ChannelPtyRuntimeAdapter", () => {
       expect(closed).toBe(true);
     });
     expect(channel.postMessage).not.toHaveBeenCalled();
+  });
+
+  describe("typing", () => {
+    it("types in the pty process and passes its outcome on", async () => {
+      const ptys = new FakePtyAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      runtime.connect(ptyProcess(ptys));
+      const spawned = await runtime.spawn(spawnInput());
+
+      await expect(
+        spawned.type({ kind: "message", text: "hello" }),
+      ).resolves.toBe("not-ready");
+      ptys.spawned[0]?.emit("\u001B[?2004h");
+      await queuedMessagesRead();
+
+      await expect(
+        spawned.type({ kind: "message", text: "hello\r" }),
+      ).resolves.toBe("typed");
+      expect(ptys.spawned[0]?.written).toEqual([
+        "\u001B[200~hello\n\u001B[201~",
+        "\r",
+      ]);
+    });
+
+    it("fails a message the pty process does not answer in time", async () => {
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter(), {
+        waitMs: WAIT_MS,
+      });
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput());
+
+      await expect(
+        spawned.type({ kind: "message", text: "hello" }),
+      ).rejects.toThrow(
+        `the pty process did not answer within ${String(WAIT_MS)} ms`,
+      );
+      expect(sentOfType(channel, "type")).toEqual([
+        {
+          type: "type",
+          requestId: expect.any(String),
+          terminalId: "terminal-1",
+          typing: { kind: "message", text: "hello" },
+        },
+      ]);
+    });
+
+    it("fails a message waiting for its answer when the pty process goes", async () => {
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput());
+
+      const typing = spawned.type({ kind: "message", text: "hello" });
+      channel.emit("close");
+
+      await expect(typing).rejects.toThrow(PTY_PROCESS_GONE);
+    });
+
+    it("answers gone without sending anything once the channel closed", async () => {
+      const runtime = new ChannelPtyRuntimeAdapter(new FakeLoggerAdapter());
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput());
+      channel.emit("close");
+      channel.postMessage.mockClear();
+
+      await expect(
+        spawned.type({ kind: "message", text: "hello" }),
+      ).resolves.toBe("gone");
+      expect(channel.postMessage).not.toHaveBeenCalled();
+    });
+
+    it("warns about a typing answer no one waits for", () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger);
+      const channel = answeringChannel();
+      runtime.connect(channel);
+
+      channel.emit("message", {
+        data: { type: "typed", requestId: "nobody", outcome: "typed" },
+      });
+
+      expect(logger.entries).toContainEqual(
+        expect.objectContaining({
+          message: "the pty process answered a request no one waits for",
+          fields: { type: "typed" },
+        }),
+      );
+    });
+
+    it("fails at once a request answered with the wrong type, and warns", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger);
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput("terminal-1"));
+      channel.postMessage.mockImplementation(() => {});
+      const spawning = runtime.spawn(spawnInput("terminal-2"));
+      const typing = spawned.type({ kind: "message", text: "hello" });
+      const spawnId = requestIdOf(sentOfType(channel, "spawn").at(-1));
+      const typeId = requestIdOf(sentOfType(channel, "type").at(-1));
+
+      channel.emit("message", {
+        data: { type: "typed", requestId: spawnId, outcome: "typed" },
+      });
+      channel.emit("message", {
+        data: { type: "spawned", requestId: typeId, pid: 9 },
+      });
+
+      await expect(spawning).rejects.toThrow(
+        "the pty process answered a spawn request with typed",
+      );
+      await expect(typing).rejects.toThrow(
+        "the pty process answered a type request with spawned",
+      );
+      expect(logger.entries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            message: "the pty process answered a request with the wrong type",
+            fields: { request: "spawn", type: "typed" },
+          }),
+          expect.objectContaining({
+            message: "the pty process answered a request with the wrong type",
+            fields: { request: "type", type: "spawned" },
+          }),
+        ]),
+      );
+    });
+
+    it("keeps a spawn and a message waiting together apart", async () => {
+      const logger = new FakeLoggerAdapter();
+      const runtime = new ChannelPtyRuntimeAdapter(logger);
+      const channel = answeringChannel();
+      runtime.connect(channel);
+      const spawned = await runtime.spawn(spawnInput("terminal-1"));
+      channel.postMessage.mockImplementation(() => {});
+      const spawning = runtime.spawn(spawnInput("terminal-2"));
+      const typing = spawned.type({ kind: "message", text: "hello" });
+      const spawnId = requestIdOf(sentOfType(channel, "spawn").at(-1));
+      const typeId = requestIdOf(sentOfType(channel, "type").at(-1));
+
+      channel.emit("message", {
+        data: { type: "typed", requestId: typeId, outcome: "gone" },
+      });
+      channel.emit("message", {
+        data: { type: "spawned", requestId: spawnId, pid: 5 },
+      });
+
+      await expect(spawning).resolves.toMatchObject({ pid: 5 });
+      await expect(typing).resolves.toBe("gone");
+      expect(logger.entries.filter(({ level }) => level === "warn")).toEqual(
+        [],
+      );
+    });
   });
 
   describe("watching the pty process's beats", () => {

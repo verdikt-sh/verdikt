@@ -17,6 +17,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
+import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
@@ -24,6 +25,7 @@ import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/sessio
 import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
 import { SessionReplyFinishedEvent } from "@repo/core/modules/session/domain/session/session-reply-finished.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
+import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import { WorkflowRunStartedEvent } from "@repo/core/modules/session/domain/session/workflow-run-started.event";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
 import { REPLY_FINISH_TIMINGS } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.config";
@@ -974,6 +976,46 @@ describe("SessionHooksService, with the real receiver", () => {
         expect(store.kept).toEqual([SESSION]);
       });
       await expect(storedConversationFile()).resolves.toBe(file);
+    });
+
+    it("says which conversation a session left with /clear, and nothing for the one it starts with", async () => {
+      const moved = "9d2c1b0a-1111-4222-8333-444455556666";
+      const left: SessionConversationLeftEvent[] = [];
+      bed.events
+        .pipe(ofType(SessionConversationLeftEvent))
+        .subscribe((event) => left.push(event));
+      await post("UserPromptSubmit", {
+        session_id: conversation,
+        transcript_path: file,
+      });
+      await vi.waitFor(async () => {
+        await expect(storedConversationFile()).resolves.toBe(file);
+      });
+      expect(left).toEqual([]);
+
+      await post("UserPromptSubmit", {
+        session_id: moved,
+        transcript_path: `/home/fake/.claude/projects/-work-repo/${moved}.jsonl`,
+      });
+
+      await vi.waitFor(() => {
+        expect(left).toEqual([
+          new SessionConversationLeftEvent(TASK, SESSION, conversation, file),
+        ]);
+      });
+    });
+
+    it("says a subagent of a session ended", async () => {
+      const ended: SessionSubagentEndedEvent[] = [];
+      bed.events
+        .pipe(ofType(SessionSubagentEndedEvent))
+        .subscribe((event) => ended.push(event));
+
+      await post("SubagentStop", { session_id: conversation, agent_id: "a1" });
+
+      await vi.waitFor(() => {
+        expect(ended).toEqual([new SessionSubagentEndedEvent(TASK, SESSION)]);
+      });
     });
 
     it("lets go of the file of a conversation Claude Code moved away from, even when the new file is not accepted", async () => {

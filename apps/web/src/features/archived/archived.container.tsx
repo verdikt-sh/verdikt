@@ -8,6 +8,7 @@ import {
   useArchivedAutomations,
   useConversationsHere,
 } from "~/api/archive.queries";
+import { type LabelsByTask, useLabelsByTask } from "~/api/label.queries";
 import { useSessionsBeingRestored } from "~/api/session.mutations";
 import { useTasksBeingRestored } from "~/api/task.mutations";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -44,6 +45,7 @@ import { formatCount } from "~/lib/number-format";
 
 function ArchivedBody({
   archived,
+  labels,
   automations,
   folds,
   onFold,
@@ -52,6 +54,7 @@ function ArchivedBody({
   onShow,
 }: {
   archived: Archived;
+  labels: LabelsByTask;
   automations: ArchivedAutomations;
   folds: ArchivedFolds;
   onFold: (automationId: string, folded: boolean) => void;
@@ -86,7 +89,13 @@ function ArchivedBody({
       restore({ kind: "task", taskId: id, title });
     },
   };
-  const rows = archivedRows(archived, { query, show, automations, folds });
+  const rows = archivedRows(archived, {
+    query,
+    show,
+    automations,
+    folds,
+    labels,
+  });
   const searched = automations.search === query.trim();
   const [openAt] = useState(() => keptArchivedOffset({ aq: query, show }));
   return (
@@ -130,7 +139,12 @@ export function ArchivedContainer() {
     rememberArchivedPlace({ search, offset: keptArchivedOffset(search) });
   }, [query, show]);
 
-  useEffect(() => (data === null ? undefined : prepareWhenIdle(data)), [data]);
+  const labels = useLabelsByTask();
+
+  useEffect(
+    () => (data === null ? undefined : prepareWhenIdle(data, labels)),
+    [data, labels],
+  );
 
   return (
     <main
@@ -161,6 +175,7 @@ export function ArchivedContainer() {
       {data !== null && automations !== null ? (
         <ArchivedBody
           archived={data}
+          labels={labels}
           query={deferredQuery}
           show={show}
           automations={automations}

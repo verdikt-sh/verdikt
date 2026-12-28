@@ -9,12 +9,25 @@ const SKILL_FILE = "/work/repo/.claude/skills/review/SKILL.md";
 
 describe("unattendedInstructionOf", () => {
   it("puts the last line of the step in reply, and the outputs in the final message rather than in a command", () => {
-    const told = unattendedInstructionOf("Say hi.", "one JSON object");
+    const told = unattendedInstructionOf(
+      { instruction: "Say hi.", requestsFolder: null },
+      "one JSON object",
+    );
 
     expect(told).toMatch(/^Say hi\.\n\nNobody is at the terminal/u);
     expect(told).toContain("then end with one JSON object. reply holds");
     expect(told).toContain("that line ends reply");
     expect(told).toContain("leave that command out");
+    expect(told).not.toContain("the command waits for the answer");
+  });
+
+  it("says a question of the command is answered once the run can write its requests", () => {
+    const told = unattendedInstructionOf(
+      { instruction: "Say hi.", requestsFolder: "/requests" },
+      "one JSON object",
+    );
+
+    expect(told).toContain("the command waits for the answer");
   });
 });
 

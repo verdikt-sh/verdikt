@@ -17,7 +17,9 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import type {
+  FirstStart,
   SessionState,
+  StepSessionInput,
   StepStart,
   TurnedSession,
 } from "@repo/core/modules/session/domain/session/session.types";
@@ -50,6 +52,20 @@ export class SessionOpeningService {
     this.logger = logging.child({ context: "session" });
   }
 
+  public get folders(): LockedFolders {
+    return this.locks;
+  }
+
+  public async turnEveryOff(): Promise<void> {
+    try {
+      await this.sessions.turnEveryOff(this.clock.now());
+    } catch (error) {
+      this.logger.error("the sessions left on could not be turned off", {
+        err: error,
+      });
+    }
+  }
+
   public lockWith(locks: LockedFolders): void {
     this.locks = locks;
   }
@@ -80,6 +96,33 @@ export class SessionOpeningService {
     return this.views.viewOf(created, created);
   }
 
+  public async startStep(
+    fromSessionId: string,
+    { sessionId, step, laneId = null }: StepSessionInput,
+  ): Promise<SessionView> {
+    const from = await this.writer.found(fromSessionId);
+    const created = await this.create(
+      {
+        id: sessionId,
+        taskId: from.taskId,
+        laneId,
+        prompt: step.prompt,
+        model: step.model,
+        effort: step.effort,
+        permissionMode: from.permissionMode,
+        fastMode: from.fastMode,
+      },
+      step,
+    );
+    await this.programs.turnOff(fromSessionId).catch((error: unknown) => {
+      this.logger.warn("the session of the previous step stays on", {
+        sessionId: fromSessionId,
+        err: error,
+      });
+    });
+    return created;
+  }
+
   public async turn(id: string, state: SessionState): Promise<TurnedSession> {
     if (state === "off") {
       return this.programs.turnOff(id);
@@ -90,6 +133,17 @@ export class SessionOpeningService {
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
     return { taskId: session.taskId, gone: false };
+  }
+
+  public async firstStartOf(sessionId: string): Promise<FirstStart> {
+    const session = await this.sessions.getById(sessionId);
+    if (
+      session?.awaitsFirstStart() !== true ||
+      this.programs.isLive(sessionId)
+    ) {
+      return "none";
+    }
+    return session.isOn() ? "awaited" : "turned-off";
   }
 
   public async continueStep(sessionId: string, prompt: string): Promise<void> {

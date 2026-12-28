@@ -126,6 +126,10 @@ function serveHooks(): void {
 
 function runOnce(): void {
   record({ args, cwd: process.cwd() });
+  const shell = process.env.FAKE_CODEX_SHELL ?? "";
+  if (shell !== "") {
+    spawnSync("/bin/sh", ["-c", shell], { stdio: "inherit" });
+  }
   const at = args.indexOf("-o");
   if (at !== -1) {
     writeFileSync(

@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import {
   activitiesIn,
+  costGapsIn,
   keepOneUnreadableActivity,
   queriesOfStart,
   recordedTasksIn,
@@ -84,6 +85,7 @@ describe("a start with many tasks", { timeout: 60_000 }, () => {
       );
 
     await expect(grown()).resolves.toEqual([]);
+    expect(costGapsIn(many.filename)).toBe(MANY * 2);
     await expect(grown()).resolves.toEqual([]);
   });
 

@@ -37,7 +37,7 @@ export interface FrictionRepositoryPort {
   insertMany(frictions: readonly MemberFriction[]): Promise<number>;
   page(filters: FrictionFilters, limit: number): Promise<ReadFriction[]>;
   count(filters: FrictionFilters): Promise<number>;
-  repoNames(orgId: string): Promise<string[]>;
+  repoNames(orgId: string, memberId: string | null): Promise<string[]>;
   stored(orgId: string): Promise<StoredSize>;
   leaving(orgId: string, prune: RowPrune): Promise<StoredSize>;
   deleteLeaving(orgId: string, prune: RowPrune): Promise<void>;

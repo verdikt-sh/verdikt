@@ -21,6 +21,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -31,6 +32,7 @@ import {
 } from "~/components/app-shell/header-slot";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { SessionWorkContainer } from "~/features/task-work/session-work.container";
+import { useCommandQuestionActions } from "~/hooks/use-command-questions";
 import { endWaking } from "~/hooks/use-session-waking";
 import {
   invalidatePresence,
@@ -237,7 +239,11 @@ beforeEach(() => {
   takeWake(SESSION_ID);
   endWaking(SESSION_ID);
   host.find.mockResolvedValue({
-    installation: { path: "/usr/local/bin/claude", version: "2.4.1" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.4.1",
+    },
   });
   host.models.mockResolvedValue({
     models: [],
@@ -344,11 +350,12 @@ it("marks in the header a session whose Claude Code has its hooks off, and says 
   });
 
   const banner = await screen.findByRole("banner");
-  const mark = await within(banner).findByText("No status");
+  await within(banner).findByText("No status");
   expect(within(banner).queryByText(NO_STATUS)).not.toBeInTheDocument();
   act(() => {
-    mark.focus();
+    within(banner).getByRole("link", { name: "Fix the login" }).focus();
   });
+  await userEvent.tab();
 
   expect(await screen.findByRole("tooltip")).toHaveTextContent(NO_STATUS);
 });
@@ -1154,7 +1161,11 @@ it("forgets a wake asked for a session that is on, so it stays off when it goes 
   expect(host.turnSession).not.toHaveBeenCalled();
 });
 
-const INSTALLED = { path: "/usr/local/bin/claude", version: "2.4.1" };
+const INSTALLED = {
+  agent: "Claude",
+  path: "/usr/local/bin/claude",
+  version: "2.4.1",
+};
 
 it.each([
   { title: "is on", asked: session("on"), installation: INSTALLED },
@@ -1375,3 +1386,45 @@ it("keeps the bar of a task that is off for its session that failed", async () =
   ).toBeInTheDocument();
   expect(await resumeButton()).toBeInTheDocument();
 });
+
+it.each(["waiting", "declined", "running", "failed", "passed"] as const)(
+  "shows the question of its agent while launch is %s",
+  async (status) => {
+    host.get.mockResolvedValue(scriptRun(status));
+    let store: ReturnType<typeof useCommandQuestionActions> | null = null;
+    function Asker() {
+      store = useCommandQuestionActions();
+      return null;
+    }
+    render(<Asker />);
+    openSession({
+      tasks: [task()],
+      flowConversations: [],
+      toolConversations: [],
+    });
+    act(() => {
+      store?.replace([
+        {
+          id: SESSION_ID,
+          owner: { kind: "session", taskId: TASK_ID, sessionId: SESSION_ID },
+          asker: "Claude",
+          action: "run on this device the script",
+          subjects: ['"launch"'],
+          details: [],
+          cannotUndo: false,
+          lasting: null,
+          shown: null,
+          hidden: null,
+          askedAt: "2026-11-16T10:00:00.000Z",
+        },
+      ]);
+    });
+
+    expect(
+      await screen.findByText(/Claude wants to run on this device/u),
+    ).toBeInTheDocument();
+    act(() => {
+      store?.replace([]);
+    });
+  },
+);

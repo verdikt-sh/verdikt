@@ -131,6 +131,7 @@ const SHIP_ENTRY: FlowEntry = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 
 const GROUPS: FlowGroups = {
@@ -169,6 +170,7 @@ const GROUPS: FlowGroups = {
           problem: "Step 1 calls /deploy, a skill this repo does not have.",
           local: null,
           deletedLocally: false,
+          labels: [],
         },
       ],
     },
@@ -189,6 +191,7 @@ const SHIP: FlowDetail = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
   source: { kind: "base", ref: "origin/main", commit: "a1b2c3d4e5f60718" },
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
@@ -672,6 +675,35 @@ it("lists the inputs a flow asks at launch, with their types and whether each is
   );
 });
 
+it("lists the labels a flow puts on its task, and where each comes from", async () => {
+  host.get.mockResolvedValue({
+    ...SHIP,
+    inputs: INPUTS,
+    labels: [
+      { key: "project", value: { kind: "text", text: "reports" } },
+      { key: "internal", value: { kind: "text", text: null } },
+      { key: "client", value: { kind: "input", name: "goal" } },
+      {
+        key: "owner",
+        value: { kind: "output", step: "research", key: "owner" },
+      },
+    ],
+  });
+  renderAt(detailOf(SHIP_ID));
+
+  const labels = await screen.findByRole("list", { name: "Labels" });
+  expect(
+    within(labels)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    "projectreports",
+    "internal",
+    "clientfrom the input goal",
+    "ownerfound by research",
+  ]);
+});
+
 it("names a script step by its script, as a script, with no model", async () => {
   host.get.mockResolvedValue({
     ...SHIP,
@@ -783,6 +815,7 @@ const LOCAL_SHIP: FlowDetail = {
   ...SHIP,
   local: { files: 2, only: false, outdated: false, branch: "feat/ship" },
   deletedLocally: false,
+  labels: [],
   deletable: false,
   notReadyIn: [],
   localChanges: {
@@ -916,6 +949,7 @@ it("shows a flow the base ref lacks like any other, with no local changes to com
     ...LOCAL_SHIP,
     local: { files: 2, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
+    labels: [],
   });
   renderAt(detailOf(SHIP_ID));
 

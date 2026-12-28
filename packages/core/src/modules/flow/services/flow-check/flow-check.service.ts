@@ -50,7 +50,7 @@ export class FlowCheckService implements OnModuleInit {
     const place =
       conversation === null ? null : this.entries.refOf(conversation.flowId);
     if (conversation === null || place === null) {
-      return { passed: false, text: NOT_WRITING_A_FLOW };
+      return { checked: false, passed: false, text: NOT_WRITING_A_FLOW };
     }
     const name = asked.trim().replace(/^\//u, "");
     const found = await this.catalog.workingTreeFlowOf(
@@ -58,6 +58,7 @@ export class FlowCheckService implements OnModuleInit {
     );
     if (found === null) {
       return {
+        checked: false,
         passed: false,
         text:
           name === conversation.flowName
@@ -72,6 +73,7 @@ export class FlowCheckService implements OnModuleInit {
     const { problem } = flow;
     return problem === null
       ? {
+          checked: true,
           passed: true,
           text:
             notReadyIn.length === 0
@@ -84,6 +86,7 @@ export class FlowCheckService implements OnModuleInit {
                 ].join("\n"),
         }
       : {
+          checked: true,
           passed: false,
           text: [
             `/${name} cannot be launched: ${new FlowProblemVO(problem).fullReason()}`,

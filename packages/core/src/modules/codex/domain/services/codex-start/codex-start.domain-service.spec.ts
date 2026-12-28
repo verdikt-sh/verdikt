@@ -7,6 +7,8 @@ import {
   type StartingChoices,
   startingSession,
   unattendedRunOf,
+  STARTING_SESSION,
+  VERDIKT_COMMANDING_INSTRUCTION,
   VERDIKT_INSTRUCTION as AGENT_INSTRUCTION,
 } from "@repo/core/test-utils/agent-start-testing";
 import { describe, expect, it } from "vitest";
@@ -23,11 +25,16 @@ const UNATTENDED =
 interface CodexStepOptions {
   instruction?: string | null;
   lockedFolder?: string | null;
+  requestsFolder?: string | null;
 }
 
 function codexStep(
   choices: Partial<StartingChoices> = {},
-  { instruction = null, lockedFolder = null }: CodexStepOptions = {},
+  {
+    instruction = null,
+    lockedFolder = null,
+    requestsFolder = null,
+  }: CodexStepOptions = {},
 ): AgentUnattendedRun {
   const session = startingSession(AT, {
     model: "gpt-6.2-sol",
@@ -50,6 +57,7 @@ function codexStep(
   );
   return unattendedRunOf(session, {
     lockedFolder,
+    requestsFolder,
     skillFile: SKILL_FILE,
     outputs: [],
   });
@@ -71,7 +79,7 @@ describe("CodexStartDomainService", () => {
       "-c",
       'model_reasoning_effort="high"',
       "-c",
-      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\n${UNATTENDED}`)}`,
+      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\n${UNATTENDED}\n\nVerdikt session: ${STARTING_SESSION}`)}`,
       "--output-schema",
       FILES.schemaFile,
       "-o",
@@ -108,6 +116,29 @@ describe("CodexStartDomainService", () => {
     expect(args.slice(2, 4)).toEqual(["--sandbox", "read-only"]);
   });
 
+  it("lets the agent write its requests in their folder, and says what the command does, once it has the command", () => {
+    const args = codex.argumentsOf(
+      codexStep({}, { requestsFolder: "/data/command-mailbox/s1/requests" }),
+      FILES,
+    );
+
+    expect(args.slice(2, 6)).toEqual([
+      "--sandbox",
+      "workspace-write",
+      "--add-dir",
+      "/data/command-mailbox/s1/requests",
+    ]);
+    const instruction = args.find((arg) =>
+      arg.startsWith("developer_instructions="),
+    );
+    expect(instruction).toContain(
+      JSON.stringify(VERDIKT_COMMANDING_INSTRUCTION).slice(1, -1),
+    );
+    expect(instruction).toContain(
+      "Only a question the `verdikt` command puts to the user is answered",
+    );
+  });
+
   it("leaves the model to Codex when the step names none, and passes the effort it asks", () => {
     const args = codex.argumentsOf(
       codexStep({ model: "default", effort: "max" }),
@@ -125,7 +156,7 @@ describe("CodexStartDomainService", () => {
     );
 
     expect(args).toContain(
-      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\nAnswer in "French".\n\n${UNATTENDED}`)}`,
+      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\nAnswer in "French".\n\n${UNATTENDED}\n\nVerdikt session: ${STARTING_SESSION}`)}`,
     );
   });
 

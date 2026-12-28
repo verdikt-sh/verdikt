@@ -1,6 +1,9 @@
 import { setImmediate } from "node:timers/promises";
 
-import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentAsk,
+  AgentEvent,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -22,8 +25,10 @@ const TASK = "0190a3c2-7b1e-7c00-8000-000000000001";
 const SESSION = "0190a3c2-7b1e-7c00-9000-000000000001";
 const OTHER = "0190a3c2-7b1e-7c00-9000-000000000002";
 const NO_FACTS: HookFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
@@ -76,14 +81,17 @@ describe("SessionStatusService", () => {
     event: AgentEvent,
     {
       session = SESSION,
+      ask = null,
       ...facts
-    }: Partial<HookFacts> & { session?: string } = {},
+    }: Partial<HookFacts> & { session?: string; ask?: AgentAsk | null } = {},
   ) {
-    return bed.module
-      .get(SessionWriteService)
-      .run(session, (queued) =>
-        status.report(queued, { event, facts: { ...NO_FACTS, ...facts } }),
-      );
+    return bed.module.get(SessionWriteService).run(session, (queued) =>
+      status.report(queued, {
+        event,
+        facts: { ...NO_FACTS, ...facts },
+        ask,
+      }),
+    );
   }
 
   function settle(id: string, told: SettledStatusReport) {
@@ -91,6 +99,27 @@ describe("SessionStatusService", () => {
       .get(SessionWriteService)
       .run(id, (queued) => status.settled(queued, told));
   }
+
+  it("tells two requests apart, even when both ask the same thing", async () => {
+    const asks = (toolUseId: string) =>
+      report("permission-asked", {
+        toolUseId,
+        ask: { ask: "permission", request: "Bash: ls" },
+      });
+    await report("prompt-submitted");
+    expect(status.awaitedAnswersOf(SESSION)).toEqual([]);
+
+    await asks("a");
+    const [first] = status.awaitedAnswersOf(SESSION);
+    expect(first?.request).toBe("Bash: ls");
+    await report("tool-ended", { toolUseId: "a" });
+    expect(status.awaitedAnswersOf(SESSION)).toEqual([]);
+
+    await asks("b");
+    const [second] = status.awaitedAnswersOf(SESSION);
+    expect(second?.request).toBe("Bash: ls");
+    expect(second?.id).not.toBe(first?.id);
+  });
 
   it("writes the status only when it changes, never for each tool", async () => {
     const save = vi.spyOn(repository, "save");

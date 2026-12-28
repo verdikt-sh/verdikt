@@ -42,6 +42,8 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     automation: { list: never },
+    cost: { ofTask: never },
+    label: { tasks: never, used: never },
     team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: never,
@@ -169,7 +171,11 @@ beforeEach(() => {
   host.restoreRun.mockResolvedValue({ run: null, next: 0 });
   host.worktreePresence.mockResolvedValue(KEPT);
   host.find.mockResolvedValue({
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   vi.stubGlobal(
     "ResizeObserver",

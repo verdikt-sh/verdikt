@@ -11,6 +11,7 @@ export const SERVER_CALLS: ServerCalls = {
     "conversation-download":
       "brings back a conversation of the member that this machine no longer holds, when asked for it",
     "conversation-upload": "sends the conversations, in the background",
+    cost: "sends what the member's agents cost and brings back what the organisation may see, in the background",
     friction: "sends the frictions, in the background",
     insights:
       "shows what the server counts over every member, which no machine holds",
@@ -59,5 +60,7 @@ export const SERVER_CALLS: ServerCalls = {
       "the socket the server pokes the sync through",
     [`${MODULES}/session/adapters/hook-receiver/node-http-hook-receiver.adapter.ts`]:
       "receives on this machine what the agents report",
+    "packages/host/src/transport/command-socket.ts":
+      "serves the verdikt command of this machine's user through a socket file",
   },
 };

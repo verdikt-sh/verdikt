@@ -1,7 +1,6 @@
-import type { ShortcutId } from "@repo/sdk/electron-bridge";
+import { listedOn, type ShortcutId } from "@repo/sdk/electron-bridge";
 
 import { type Setting, settingsOf } from "~/features/settings/lib/setting";
-import { listedOn } from "~/features/settings/lib/shortcut-changes";
 
 export function shortcutSettings(platform: string | null): Setting[] {
   return Object.values(

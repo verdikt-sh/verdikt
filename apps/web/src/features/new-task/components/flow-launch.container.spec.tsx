@@ -154,6 +154,7 @@ const SHIP_SUMMARY: FlowSummary = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,

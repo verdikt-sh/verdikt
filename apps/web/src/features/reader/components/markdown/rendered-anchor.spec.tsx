@@ -1,3 +1,4 @@
+import type { QuoteAnchor } from "@repo/passage/quote-anchor";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import {
   afterEach,
@@ -9,7 +10,6 @@ import {
   vi,
 } from "vitest";
 
-import type { QuoteAnchor } from "~/features/reader/lib/anchor/quote-anchor";
 import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import {
   unitRootsOf,

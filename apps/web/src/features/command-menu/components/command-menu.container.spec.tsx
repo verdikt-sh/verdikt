@@ -130,8 +130,9 @@ function workOn(tasks: readonly Task[]): number {
     onScreen: null,
     recent: [],
     rowContext: ROW_CONTEXT,
+    labels: false,
     shownDocument: null,
-    spaces: { organisations: [], current: null, insightsOf: null },
+    spaces: { organisations: [], current: null },
     flow: null,
     keymap: null,
     flows: [],
@@ -439,6 +440,7 @@ const CONNECTION = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 } as const;
 
 const PLAN_DOCUMENT = {
@@ -512,30 +514,17 @@ it("offers the path alone of a document that is not shared, solo or a plain file
   expect(copyRows()).toEqual(["Copy path"]);
 });
 
-it("goes to the Insights of the organisation an admin shows", async () => {
-  await renderHome("/", {
-    seed: (queryClient) => {
-      seedCurrentConnection(queryClient, {
-        orgId: "0193f5a0-7c1e-7a00-8000-000000000001",
-        organisation: { name: "Northwind" },
-        server: {
-          origin: "https://verdikt.northwind.dev",
-          host: "verdikt.northwind.dev",
-        },
-        account: { email: "alex@northwind.dev", role: "admin", name: null },
-        link: "reachable",
-        incompatibility: null,
-        copiesConversations: true,
-        deletesConversations: true,
-      });
-    },
-  });
+it.each([
+  ["insights", /Insights/],
+  ["costs", /Costs/],
+])("goes to Insights when it searches for %s", async (word, name) => {
+  await renderHome("/");
   pressCommandK();
   fireEvent.change(await screen.findByRole("combobox"), {
-    target: { value: "insights" },
+    target: { value: word },
   });
 
-  fireEvent.click(await screen.findByRole("option", { name: /Insights/ }));
+  fireEvent.click(await screen.findByRole("option", { name }));
 
   expect(await screen.findByText("Insights page")).toBeInTheDocument();
 });

@@ -41,7 +41,11 @@ const MISSING_REASON =
   "Needs Claude Code, which is not installed on this device.";
 
 const FOUND = {
-  installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+  installation: {
+    agent: "Claude",
+    path: "/opt/homebrew/bin/claude",
+    version: "2.4.1",
+  },
 };
 
 function newClient() {
@@ -78,7 +82,11 @@ it("blocks nothing while the search has not answered", () => {
 
 it("blocks nothing when Claude Code is installed", async () => {
   host.find.mockResolvedValue({
-    installation: { path: "/opt/homebrew/bin/claude", version: null },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: null,
+    },
   });
   const { result } = launchBlock();
 

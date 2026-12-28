@@ -40,6 +40,7 @@ export const sessionAccountSchema = z.strictObject({
 
 export const agentAccountOverviewSchema = z.strictObject({
   accounts: z.array(agentAccountSchema),
+  adding: z.array(agentAccountIdSchema),
   spaces: z.array(spaceAccountSchema),
   sessions: z.array(sessionAccountSchema),
 });

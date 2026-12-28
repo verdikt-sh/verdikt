@@ -32,7 +32,11 @@ vi.mock("~/lib/host", async () => {
     agentProvider: {
       find: () =>
         Promise.resolve({
-          installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+          installation: {
+            agent: "Claude",
+            path: "/usr/local/bin/claude",
+            version: "2.1.0",
+          },
         }),
     },
   });

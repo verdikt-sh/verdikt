@@ -31,8 +31,9 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
       .getAnimations()
       .filter(
         (animation) =>
+          animation.timeline instanceof DocumentTimeline &&
           animation.effect?.getComputedTiming().endTime !==
-          Number.POSITIVE_INFINITY,
+            Number.POSITIVE_INFINITY,
       );
     await Promise.allSettled(finite.map(({ finished }) => finished));
   });

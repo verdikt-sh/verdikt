@@ -1,4 +1,5 @@
 import type {
+  PreparedStart as PreparedStartDto,
   StartCheck as StartCheckDto,
   StartFlowTrust as StartFlowTrustDto,
   StartQuestion as StartQuestionDto,
@@ -6,6 +7,8 @@ import type {
 import { toScriptDiff } from "@repo/host/rpc/mappers/script.mapper";
 import { toToolDiff } from "@repo/host/rpc/mappers/tool.mapper";
 import type {
+  MissingAgent,
+  PreparedStart,
   StartCheck,
   StartFlowTrust,
   StartQuestion,
@@ -71,16 +74,20 @@ export function toStartFlowTrust(question: StartFlowTrustDto): StartFlowTrust {
   };
 }
 
+function toMissingAgent({
+  id,
+  label,
+  installCommand,
+}: StartCheckDto["missingAgents"][number]): MissingAgent {
+  return { id, label, installCommand };
+}
+
 export function toStartCheck(check: StartCheckDto): StartCheck {
   return {
     flow: check.flow,
     refused: check.refused,
     missing: [...check.missing],
-    missingAgents: check.missingAgents.map(({ id, label, installCommand }) => ({
-      id,
-      label,
-      installCommand,
-    })),
+    missingAgents: check.missingAgents.map(toMissingAgent),
     secrets: check.secrets.map(toSecret),
     signIns: check.signIns.map(({ server, url, signedIn }) => ({
       server,
@@ -90,6 +97,25 @@ export function toStartCheck(check: StartCheckDto): StartCheck {
     questions: check.questions.map(toStartQuestion),
     tools: check.tools === null ? null : toStartTools(check.tools),
     flowTrusts: check.flowTrusts.map(toStartFlowTrust),
+  };
+}
+
+export function toPreparedStart(prepared: PreparedStartDto): PreparedStart {
+  return {
+    flow: prepared.flow,
+    refused: prepared.refused,
+    missing: [...prepared.missing],
+    missingAgents: prepared.missingAgents.map(toMissingAgent),
+    secrets: prepared.secrets.map(toSecret),
+    signIns: prepared.signIns.map(({ server, url, signedIn }) => ({
+      server,
+      url,
+      signedIn,
+    })),
+    questions: prepared.questions.map(toStartQuestion),
+    tools: prepared.tools === null ? null : toStartTools(prepared.tools),
+    flowTrusts: prepared.flowTrusts.map(toStartFlowTrust),
+    permissionMode: prepared.permissionMode,
   };
 }
 

@@ -163,9 +163,10 @@ describe("the code a flow run comes back to, on this device's git and disk", () 
       prompt: "Tidy up",
     });
     const sessions = open.bed.module.get(SessionService);
-    const views = (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
+    const [first = null] =
+      (await sessions.forTasks([TASK_ID])).get(TASK_ID) ?? [];
     vi.spyOn(sessions, "busyIn").mockResolvedValue(
-      views.find(({ title }) => title === "Tidy up") ?? null,
+      first && { ...first, status: "working" },
     );
   }
 

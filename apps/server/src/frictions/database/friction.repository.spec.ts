@@ -94,7 +94,7 @@ describe("FrictionRepository", () => {
       { id: "b", repoName: "shop" },
     ]);
     await expect(repository.count(filters)).resolves.toBe(2);
-    expect((await repository.repoNames("org-1")).toSorted()).toEqual([
+    expect((await repository.repoNames("org-1", null)).toSorted()).toEqual([
       "billing",
       "shop",
     ]);

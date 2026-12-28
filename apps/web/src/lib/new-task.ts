@@ -5,7 +5,7 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { startRefOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
-type Given = Pick<NewTask, "prompt" | "inputs" | "from"> & {
+type Given = Pick<NewTask, "prompt" | "inputs" | "from" | "labels"> & {
   flow: Pick<FlowDetail, "token" | "inputs" | "onCheckout"> | null;
 };
 

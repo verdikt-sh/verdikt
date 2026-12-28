@@ -36,6 +36,8 @@ const PERMISSION_MODE_FLAGS: Readonly<
   "full-access": "bypassPermissions",
 };
 
+const COMMAND_RULES = ["verdikt", "verdikt *"] as const;
+
 const HOOK_TIMEOUT_SECONDS = 2;
 
 @Injectable()
@@ -86,6 +88,7 @@ export class ClaudeLaunchService {
       lockedFolder,
       workflowScript,
       skillsFolder,
+      hasCommand,
     }: AgentStart,
     { fastMode, theme, hookEvents }: AcceptedLaunch,
   ): string[] {
@@ -97,17 +100,20 @@ export class ClaudeLaunchService {
       Object.keys(accountSettings).length === 0 &&
       lockedFolder === null &&
       workflowScript === null &&
-      skillsFolder === null
+      skillsFolder === null &&
+      !hasCommand
     ) {
       return [];
     }
     const allow = [
+      ...(hasCommand ? COMMAND_RULES.map((rule) => `Bash(${rule})`) : []),
       ...(workflowScript === null
         ? []
         : ["Workflow", `Read(/${workflowScript})`]),
       ...(skillsFolder === null ? [] : [`Read(/${skillsFolder}/**)`]),
     ];
-    const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
+    const lock =
+      lockedFolder === null ? null : this.lockOf(lockedFolder, hasCommand);
     const settings = {
       ...(fastMode ? { fastMode: true } : {}),
       ...(theme === null ? {} : { theme }),
@@ -121,7 +127,10 @@ export class ClaudeLaunchService {
     return ["--settings", JSON.stringify(settings)];
   }
 
-  private lockOf(folder: string): {
+  private lockOf(
+    folder: string,
+    hasCommand: boolean,
+  ): {
     permissions: { deny: string[] };
     sandbox: Record<string, unknown>;
   } {
@@ -132,6 +141,7 @@ export class ClaudeLaunchService {
       sandbox: {
         enabled: true,
         allowUnsandboxedCommands: false,
+        ...(hasCommand ? { excludedCommands: [...COMMAND_RULES] } : {}),
         failIfUnavailable: true,
         filesystem: { denyWrite: [folder] },
         network: { allowedDomains: ["*"] },

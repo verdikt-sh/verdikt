@@ -2,6 +2,7 @@ import type { INestApplicationContext } from "@nestjs/common";
 import { FakeCodexCliAdapter } from "@repo/core/modules/codex/adapters/codex-cli/fake-codex-cli.adapter";
 import { CODEX_PORT } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
+import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
@@ -12,6 +13,8 @@ import { CodexReportService } from "@repo/core/modules/codex/services/codex-repo
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import { COMMAND_MAILBOX_PORT } from "@repo/core/modules/session/adapters/command-mailbox/command-mailbox.port";
+import { FakeCommandMailboxAdapter } from "@repo/core/modules/session/adapters/command-mailbox/fake-command-mailbox.adapter";
 import { FakeShellEnvironmentAdapter } from "@repo/core/modules/shell-environment/adapters/shell-environment/fake-shell-environment.adapter";
 import { SHELL_ENVIRONMENT_PORT } from "@repo/core/modules/shell-environment/adapters/shell-environment/shell-environment.port";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
@@ -47,6 +50,7 @@ export function codexBed(): CodexBed {
   return {
     service: new CodexService(
       files,
+      new FakeCodexTokenSourceAdapter(),
       new CodexStartDomainService(),
       new CodexInstallationService(files, cli, environment, home),
       new CodexLaunchService(),
@@ -65,6 +69,18 @@ export function fakeCodexOf(app: INestApplicationContext): FakeCodexAdapter {
   const adapter = app.get<symbol, unknown>(CODEX_PORT, { strict: false });
   if (!(adapter instanceof FakeCodexAdapter)) {
     throw new TypeError("the app does not run FakeCodexAdapter");
+  }
+  return adapter;
+}
+
+export function fakeMailboxOf(
+  app: INestApplicationContext,
+): FakeCommandMailboxAdapter {
+  const adapter = app.get<symbol, unknown>(COMMAND_MAILBOX_PORT, {
+    strict: false,
+  });
+  if (!(adapter instanceof FakeCommandMailboxAdapter)) {
+    throw new TypeError("the app does not run FakeCommandMailboxAdapter");
   }
   return adapter;
 }

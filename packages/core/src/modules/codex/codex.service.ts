@@ -11,6 +11,7 @@ import type {
   AgentProviderPort,
   AgentSessionLaunch,
   AgentStart,
+  AgentTokenSource,
   AgentUnattendedRun,
   ClosingMessageReading,
   ReadyAgent,
@@ -25,7 +26,9 @@ import {
   CodexModelNotListedException,
   type CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
+import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import { CODEX_PRICES } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
@@ -43,6 +46,7 @@ const ANSWER_WAIT_MS = 3000;
 export class CodexService implements OnApplicationBootstrap {
   public constructor(
     @Inject(CODEX_PORT) private readonly port: CodexPort,
+    @Inject(CODEX_TOKEN_SOURCE) private readonly tokens: AgentTokenSource,
     private readonly starts: CodexStartDomainService,
     private readonly installation: CodexInstallationService,
     private readonly launches: CodexLaunchService,
@@ -78,12 +82,18 @@ export class CodexService implements OnApplicationBootstrap {
         start: (run) => this.start(run),
         closingMessage: (runId) => this.closingMessage(runId),
         discard: (runId) => this.discard(runId),
+        confinesOf: (mode) => this.starts.confinesOf(mode),
+        runsCommand: true,
       },
       signIn: {
         command: "codex login",
         state: () => this.installation.signInState(),
       },
       print: null,
+      cost: {
+        tokens: this.tokens,
+        prices: CODEX_PRICES,
+      },
     };
   }
 

@@ -26,6 +26,7 @@ const START: AgentStart = {
   permissionMode: "own",
   instruction: 'Say "hi".',
   isStep: false,
+  hasCommand: false,
   accountEnv: {},
   lockedFolder: null,
   hooks: null,

@@ -2,12 +2,14 @@ import type { FlowDetail, LaunchFrom } from "@repo/sdk";
 
 import { useAgentModels } from "~/api/agent.queries";
 import { useTaskRepo } from "~/features/new-task/hooks/use-task-repo";
+import { useNewTaskLabels } from "~/hooks/use-new-task-labels";
 import { TASK_AGENT } from "~/lib/agents";
 import { startChoiceOf } from "~/lib/choices";
 import { type FlowFill, filledOf } from "~/lib/flow-form";
 import { launchFromOf } from "~/lib/flow-launch-from";
 import { launchPromptOf } from "~/lib/launch-ask";
 import { newTaskOf } from "~/lib/new-task";
+import { pickedBeside, takenKeys } from "~/lib/new-task-labels";
 import type { NewTask } from "~/lib/task-cache";
 
 type FlowStart = {
@@ -24,6 +26,7 @@ export function useFlowStart(flowId: string): FlowStart {
   const chosen = useTaskRepo(flowId);
   const { repo, repos, preferences } = chosen;
   const models = useAgentModels();
+  const labels = useNewTaskLabels(flowId);
   const choice = startChoiceOf(preferences.data, models.data);
   return {
     chosen,
@@ -40,6 +43,7 @@ export function useFlowStart(flowId: string): FlowStart {
           inputs: text === null ? filledOf(flow.inputs, fill.values) : null,
           from: launchFromOf(flow, from),
           flow,
+          labels: pickedBeside(labels, takenKeys(flow)),
         },
         {
           repo,

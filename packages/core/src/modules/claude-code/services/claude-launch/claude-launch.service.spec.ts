@@ -9,6 +9,7 @@ import {
   type StartingChoices,
   type StartingSession,
   startingSession,
+  VERDIKT_COMMANDING_INSTRUCTION,
   VERDIKT_INSTRUCTION as AGENT_INSTRUCTION,
 } from "@repo/core/test-utils/agent-start-testing";
 import { describe, expect, it } from "vitest";
@@ -51,6 +52,7 @@ interface AcceptedForLaunch {
   mcpConfig: string | null;
   workflowScript: string | null;
   skills: SessionStartOptions["skills"];
+  hasCommand?: boolean;
 }
 
 const builder = {
@@ -63,12 +65,14 @@ const builder = {
       hookEvents,
       hooksUrl,
       pluginDirs,
+      hasCommand = false,
       ...options
     }: AcceptedForLaunch,
   ): string[] {
     return launches.argumentsOf(
       agentStartOf(started, {
         ...options,
+        hasCommand,
         pluginFolders: pluginDirs,
         conversationNamedBy: "verdikt",
         hooks:
@@ -84,6 +88,10 @@ const builder = {
     );
   },
 };
+
+function settingsOf(args: string[]): unknown {
+  return JSON.parse(args[args.indexOf("--settings") + 1] ?? "null");
+}
 
 describe("ClaudeLaunchService", () => {
   it("carries the settings of the account beside its own, and none for the terminal's", () => {
@@ -404,6 +412,49 @@ describe("ClaudeLaunchService", () => {
       '{"fastMode":true,"theme":"auto"}',
     );
     expect(plain).not.toContain("--settings");
+  });
+
+  describe("with the verdikt command", () => {
+    const given = {
+      effort: null,
+      fastMode: false,
+      hooksUrl: null,
+      hookEvents: [],
+      theme: null,
+      lockedFolder: null,
+      pluginDirs: ["/data/agent-plugin"],
+      mcpConfig: null,
+      workflowScript: null,
+      skills: null,
+      hasCommand: true,
+      accountEnv: {},
+    };
+
+    it("says so in the text the agent receives, and lets it run without Claude Code asking first", () => {
+      const args = builder.argumentsOf(session(), given);
+
+      expect(args[args.indexOf("--append-system-prompt") + 1]).toBe(
+        VERDIKT_COMMANDING_INSTRUCTION,
+      );
+      expect(settingsOf(args)).toEqual({
+        permissions: { allow: ["Bash(verdikt)", "Bash(verdikt *)"] },
+      });
+    });
+
+    it("keeps it out of the sandbox of a locked folder, which stops it from reaching Verdikt", () => {
+      const args = builder.argumentsOf(session(), {
+        ...given,
+        lockedFolder: "/worktrees/platform/t1",
+      });
+
+      expect(settingsOf(args)).toMatchObject({
+        permissions: {
+          deny: ["Edit(//worktrees/platform/t1/**)"],
+          allow: ["Bash(verdikt)", "Bash(verdikt *)"],
+        },
+        sandbox: { excludedCommands: ["verdikt", "verdikt *"] },
+      });
+    });
   });
 
   it("locks the folder it is given against edits, in one Edit rule and in a sandbox that leaves the network open, in the one --settings", () => {

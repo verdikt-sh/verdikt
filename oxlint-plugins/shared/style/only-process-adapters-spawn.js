@@ -15,7 +15,7 @@ export const onlyProcessAdaptersSpawn = {
     type: "problem",
     docs: {
       description:
-        "Allow `child_process` and `node-pty` only in the adapters that start a process (process, watchdog, pty and the login shell read), because every process needs an owner that kills it.",
+        "Allow `child_process` and `node-pty` only in the adapters that start a process (process, watchdog, pty and the login shell read) and in the entry of the `verdikt` command, which hands its terminal to one child and ends with it, because every process needs an owner that kills it.",
     },
     schema: [],
     messages: {
@@ -28,6 +28,7 @@ export const onlyProcessAdaptersSpawn = {
     if (
       filename.endsWith(".spec.ts") ||
       filename.endsWith("apps/desktop/src/main/utility-child-supervisor.ts") ||
+      filename.endsWith("packages/cli/src/main.ts") ||
       allowedFolders.some((folder) => hasFolder(filename, folder))
     )
       return {};

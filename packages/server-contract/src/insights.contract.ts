@@ -199,36 +199,36 @@ export const insightsLoadSchema = z.object({
 
 export const insightsContract = {
   filters: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/filters" })
     .output(insightsFilterChoicesSchema),
   frictions: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/frictions" })
     .input(insightsFrictionsInputSchema)
     .output(insightsFrictionsSchema),
   conversations: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/conversations" })
     .input(insightsFiltersSchema)
     .output(insightsConversationsSchema),
   comments: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/comments" })
     .input(insightsFiltersSchema)
     .output(insightsCommentsSchema),
   skills: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/skills" })
     .input(insightsSkillsInputSchema)
     .output(insightsSkillsSchema),
   overview: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/overview" })
     .input(insightsFiltersSchema)
     .output(insightsOverviewSchema),
   load: serverProcedure
-    .meta({ access: { permission: "insights:read" } })
+    .meta({ access: "member" })
     .route({ method: "GET", path: "/insights/load" })
     .input(insightsFiltersSchema)
     .output(insightsLoadSchema),

@@ -1,4 +1,5 @@
-import type { CommentThread } from "@repo/sdk";
+import type { Comment, CommentThread } from "@repo/sdk";
+import { authorLine } from "@repo/sdk/author-line";
 
 import { firstNameOf } from "~/lib/member-document";
 import { neutralisePasteControls } from "~/lib/paste-controls";
@@ -15,6 +16,13 @@ function lines(text: string): string[] {
   return text.replaceAll(/\r\n?/gu, "\n").split("\n");
 }
 
+function agentFacingName({ author, writtenWith }: Comment): string {
+  return authorLine({
+    author: { ...author, name: firstNameOf(author.name) },
+    writtenWith,
+  });
+}
+
 function threadText(
   thread: CommentThread,
   outdated: ReadonlySet<string>,
@@ -26,7 +34,7 @@ function threadText(
     .filter((comment) => !comment.deleted)
     .map((comment) => {
       const body = lines(comment.body).join("\n");
-      return named ? `${firstNameOf(comment.author.name)}: ${body}` : body;
+      return named ? `${agentFacingName(comment)}: ${body}` : body;
     });
   return `${[...quote, ...changed].join("\n")}\n${comments.join("\n")}`;
 }

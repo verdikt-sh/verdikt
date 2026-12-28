@@ -86,6 +86,7 @@ export interface ProcessPort {
   readTable(): Promise<ProcessRow[]>;
   signal(target: SignalTarget, signal: ProcessSignal): SignalOutcome;
   inspect(pid: number, markerName: string): ProcessDetails;
+  peerOf(socketFd: number): Promise<number | null>;
   isDirectory(path: string): Promise<boolean>;
   selfPid(): number;
   bootTimeSeconds(): number;

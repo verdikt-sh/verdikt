@@ -14,14 +14,14 @@ export const agentIsReadByCapability = {
     type: "problem",
     docs: {
       description:
-        "Refuse to compare the agent of a session with a name written in the code or held by a constant, so what an agent can do is read from the capabilities it declares and a new agent needs no edit elsewhere (ADR-0313).",
+        "Refuse to compare the agent of a session with a name written in the code or held by a constant, so what an agent can do is read from the capabilities it declares and a new agent needs no edit elsewhere (ADR-0323).",
     },
     schema: [],
     messages: {
       constant:
-        "`{{name}}` holds the name of one coding agent, so the next agent would fall on the wrong side of this test. Read what it can do instead. When nothing says it, add a capability to `AgentProviderPort` (ADR-0313).",
+        "`{{name}}` holds the name of one coding agent, so the next agent would fall on the wrong side of this test. Read what it can do instead. When nothing says it, add a capability to `AgentProviderPort` (ADR-0323).",
       named:
-        '`"{{name}}"` names one coding agent, so the next agent would fall on the wrong side of this test. Read what it can do instead: `capabilities` on the agents the host lists, or the capability itself on an `Agent` of the core. When none says it, add one to `AgentProviderPort` (ADR-0313).',
+        '`"{{name}}"` names one coding agent, so the next agent would fall on the wrong side of this test. Read what it can do instead: `capabilities` on the agents the host lists, or the capability itself on an `Agent` of the core. When none says it, add one to `AgentProviderPort` (ADR-0323).',
     },
   },
   create(context) {

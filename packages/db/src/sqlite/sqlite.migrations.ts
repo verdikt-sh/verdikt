@@ -87,6 +87,14 @@ import * as nameToolCaller from "@repo/db/sqlite/migrations/0085-name-tool-calle
 import * as createLeftOutTool from "@repo/db/sqlite/migrations/0086-create-left-out-tool";
 import * as placeToolCall from "@repo/db/sqlite/migrations/0087-place-tool-call";
 import * as addFlowConversationKind from "@repo/db/sqlite/migrations/0088-add-flow-conversation-kind";
+import * as addCommentWrittenWith from "@repo/db/sqlite/migrations/0089-add-comment-written-with";
+import * as createTaskLabel from "@repo/db/sqlite/migrations/0090-create-task-label";
+import * as createCosts from "@repo/db/sqlite/migrations/0091-create-costs";
+import * as createCostGap from "@repo/db/sqlite/migrations/0092-create-cost-gap";
+import * as createCostConversationFile from "@repo/db/sqlite/migrations/0093-create-cost-conversation-file";
+import * as createKnownLabelName from "@repo/db/sqlite/migrations/0094-create-known-label-name";
+import * as createLabelAndCostOutboxes from "@repo/db/sqlite/migrations/0095-create-label-and-cost-outboxes";
+import * as queueLabelsAndCosts from "@repo/db/sqlite/migrations/0096-queue-labels-and-costs";
 
 export const sqliteMigrations: Migrations = {
   "0001-create-preference": createPreference,
@@ -182,4 +190,12 @@ export const sqliteMigrations: Migrations = {
   "0086-create-left-out-tool": createLeftOutTool,
   "0087-place-tool-call": placeToolCall,
   "0088-add-flow-conversation-kind": addFlowConversationKind,
+  "0089-add-comment-written-with": addCommentWrittenWith,
+  "0090-create-task-label": createTaskLabel,
+  "0091-create-costs": createCosts,
+  "0092-create-cost-gap": createCostGap,
+  "0093-create-cost-conversation-file": createCostConversationFile,
+  "0094-create-known-label-name": createKnownLabelName,
+  "0095-create-label-and-cost-outboxes": createLabelAndCostOutboxes,
+  "0096-queue-labels-and-costs": queueLabelsAndCosts,
 };

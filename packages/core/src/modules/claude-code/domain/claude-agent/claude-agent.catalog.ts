@@ -1,4 +1,5 @@
 import type { AgentDescription } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import { claudeModelNameOf } from "@repo/core/modules/claude-code/domain/claude-price/claude-price.catalog";
 
 export const CLAUDE_AGENT = {
   id: "claude",
@@ -35,6 +36,7 @@ export const CLAUDE_AGENT = {
   environmentPrefix: "CLAUDE",
   skillsFolder: ".claude/skills",
   projectSettings: [".claude/settings.json", ".claude/settings.local.json"],
+  modelNameOf: claudeModelNameOf,
   step: {
     runs: "session",
     capabilities: ["mcp", "resume", "workflow", "usage"],

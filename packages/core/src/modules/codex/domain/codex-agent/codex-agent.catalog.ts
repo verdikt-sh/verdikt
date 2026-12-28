@@ -1,4 +1,7 @@
 import type { AgentDescription } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import { codexModelNameOf } from "@repo/core/modules/codex/domain/codex-price/codex-price.catalog";
+
+export const CODEX_SESSION_MARK = "Verdikt session: ";
 
 export const CODEX_AGENT = {
   id: "codex",
@@ -31,6 +34,7 @@ export const CODEX_AGENT = {
   environmentPrefix: "CODEX",
   skillsFolder: null,
   projectSettings: [],
+  modelNameOf: codexModelNameOf,
   step: {
     runs: "unattended",
     capabilities: [],

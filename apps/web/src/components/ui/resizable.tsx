@@ -10,7 +10,7 @@ function ResizablePanelGroup({
     <ResizablePrimitive.Group
       data-slot="resizable-panel-group"
       disableCursor
-      className={cn("size-full", className)}
+      className={cn("size-full overflow-clip!", className)}
       {...props}
     />
   );

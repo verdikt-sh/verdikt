@@ -462,6 +462,7 @@ describe("useCreateSession", () => {
     id: NEW_ID,
     taskId: TASK_ID,
     prompt: "\n  Add a test for the expiry\nthen more",
+    inputs: null,
     from: "base" as const,
     withoutTools: [],
     askToolsOf: [],

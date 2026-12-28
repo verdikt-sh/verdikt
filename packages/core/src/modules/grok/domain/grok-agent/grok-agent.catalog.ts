@@ -31,6 +31,7 @@ export const GROK_AGENT = {
   environmentPrefix: "GROK",
   skillsFolder: null,
   projectSettings: [],
+  modelNameOf: () => null,
   step: {
     runs: "unattended",
     capabilities: [],

@@ -162,6 +162,7 @@ const SHIP_SUMMARY: FlowSummary = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 const SHIP: FlowDetail = {
   ...SHIP_SUMMARY,
@@ -869,7 +870,7 @@ it("stays on the list on ↵ over a flow that asks for nothing, with the focus o
   await screen.findByRole("list", { name: "Steps" });
 
   expect(launch).toHaveFocus();
-  expect(screen.getByText("Asks for nothing.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add a label" })).toBeVisible();
   expect(view.search()).toMatchObject({ flow: "" });
   expect(host.create).not.toHaveBeenCalled();
 });

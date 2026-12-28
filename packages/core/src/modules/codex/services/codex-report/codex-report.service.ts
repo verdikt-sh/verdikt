@@ -3,10 +3,14 @@ import { createHash } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import type {
   AgentAsk,
+  AgentEvent,
   AgentReport,
   AgentStatus,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { NO_HOOK_FACTS } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  eventNamesIn,
+  NO_HOOK_FACTS,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   CODEX_HOOK_EVENTS,
   CODEX_PERMISSION_REQUEST,
@@ -52,6 +56,10 @@ function digestOf(input: unknown): string | null {
 
 @Injectable()
 export class CodexReportService implements AgentStatus {
+  public namesOf(event: AgentEvent): readonly string[] {
+    return eventNamesIn(CODEX_HOOK_EVENTS, event);
+  }
+
   public read(event: string, body: unknown): AgentReport {
     const read = hookBodySchema.safeParse(body);
     const data = read.success ? read.data : EMPTY_BODY;

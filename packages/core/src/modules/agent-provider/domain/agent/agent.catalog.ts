@@ -1,6 +1,7 @@
 import type {
   AgentDescription,
   AgentEffort,
+  AgentEvent,
   HookFacts,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
@@ -27,6 +28,8 @@ export const AGENT_BEFORE_NAMES: AgentName = "claude";
 
 export const AGENT_DEFAULT_MODEL = "default";
 
+export const TOKEN_SOURCE_LINES_AT_ONCE = 200;
+
 export const AGENT_COMMAND_VARIABLE = "VERDIKT_COMMAND";
 
 export const AGENT_EFFORTS: readonly AgentEffort[] = [
@@ -38,8 +41,10 @@ export const AGENT_EFFORTS: readonly AgentEffort[] = [
 ];
 
 export const NO_HOOK_FACTS: HookFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
@@ -57,6 +62,13 @@ export const NO_HOOK_FACTS: HookFacts = {
   workflowScriptPath: null,
   workflowRunning: false,
 };
+
+export function eventNamesIn(
+  events: ReadonlyMap<string, AgentEvent>,
+  event: AgentEvent,
+): string[] {
+  return [...events].flatMap(([name, told]) => (told === event ? [name] : []));
+}
 
 export function startsByDefault(id: AgentName): boolean {
   return id === TASK_AGENT;

@@ -22,6 +22,7 @@ import { NewConversationLink } from "~/components/new-conversation-link";
 import { SessionFailedBar } from "~/components/session-failed-bar";
 import { SessionOffBar } from "~/components/session-off-bar";
 import { WakingBar } from "~/components/waking-bar";
+import { CommandQuestionBar } from "~/features/task-work/components/command-question-bar";
 import { ConversationNotFound } from "~/features/task-work/components/conversation-not-found";
 import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { PhaseAgents } from "~/features/task-work/components/phase-agents";
@@ -316,6 +317,7 @@ function SessionWork({
           ))
         }
       />
+      <CommandQuestionBar place={{ kind: "session", sessionId }} />
       {account.dialog}
     </>
   );

@@ -22,6 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { PERIODS } from "~/features/insights/lib/periods";
 import {
   INSIGHTS_SEARCH_LENGTH,
@@ -89,6 +90,7 @@ export function InsightsFilters({
 }: InsightsFiltersProps) {
   const { members, repos } = choices ?? NO_CHOICES;
   const { tab, period, repo, member, search } = chosen;
+  const showsMembers = useShowsMembers();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <FilterSelect
@@ -107,7 +109,6 @@ export function InsightsFilters({
         </>
       ) : (
         <>
-          {" "}
           <FilterSelect
             label="Repo"
             value={valueOf(repo)}
@@ -119,22 +120,24 @@ export function InsightsFilters({
               onChange({ repo: chosenOf(value) });
             }}
           />
-          <FilterSelect
-            label="Member"
-            value={valueOf(member)}
-            choices={withAll(
-              members.map(({ id, name }) => ({ value: id, label: name })),
-              member === undefined
-                ? null
-                : {
-                    value: member,
-                    label: choices === null ? "One member" : "Former member",
-                  },
-            )}
-            onChoose={(value) => {
-              onChange({ member: chosenOf(value) });
-            }}
-          />
+          {showsMembers && (
+            <FilterSelect
+              label="Member"
+              value={valueOf(member)}
+              choices={withAll(
+                members.map(({ id, name }) => ({ value: id, label: name })),
+                member === undefined
+                  ? null
+                  : {
+                      value: member,
+                      label: choices === null ? "One member" : "Former member",
+                    },
+              )}
+              onChoose={(value) => {
+                onChange({ member: chosenOf(value) });
+              }}
+            />
+          )}
         </>
       )}
       {tab === "skills" && <SkillFilters chosen={chosen} onChange={onChange} />}

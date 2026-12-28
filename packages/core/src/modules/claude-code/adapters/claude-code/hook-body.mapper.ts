@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isAbsolute } from "node:path";
 
 import type {
+  AgentPermissionMode,
   HookFacts,
   SkillCallFacts,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
@@ -17,6 +18,8 @@ const WORKFLOW_TOOL = "Workflow";
 
 const WORKFLOW_TASK = /workflow/iu;
 
+const CLEARED = "clear";
+
 const RUNNING_TASK = "running";
 
 const text = z.string().nullable().catch(null);
@@ -30,6 +33,7 @@ const hookBodySchema = z.object({
   tool_response: z.unknown().optional(),
   background_tasks: z.unknown().optional(),
   agent_id: text,
+  permission_mode: text,
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
@@ -39,6 +43,7 @@ const hookBodySchema = z.object({
   command_name: text,
   command_source: text,
   to_model: text,
+  reason: text,
   requested_model: text,
 });
 
@@ -64,9 +69,20 @@ const backgroundTasksSchema = z
 
 export type BodyFacts = Omit<HookFacts, "asksUser">;
 
+const PERMISSION_MODES: ReadonlyMap<string, AgentPermissionMode> = new Map([
+  ["default", "ask"],
+  ["plan", "ask"],
+  ["dontAsk", "ask"],
+  ["acceptEdits", "accept-edits"],
+  ["auto", "auto"],
+  ["bypassPermissions", "full-access"],
+]);
+
 const NO_FACTS: BodyFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
+  conversationCleared: false,
   toolUseId: null,
   toolName: null,
   toolInputDigest: null,
@@ -91,8 +107,13 @@ export function hookFactsOf(body: unknown): BodyFacts {
   }
   const { data } = read;
   return {
+    permissionMode:
+      data.agent_id === null
+        ? (PERMISSION_MODES.get(data.permission_mode ?? "") ?? null)
+        : null,
     conversationId: data.session_id,
     conversationFile: data.transcript_path,
+    conversationCleared: data.reason === CLEARED,
     toolUseId: data.tool_use_id,
     toolName: data.tool_name,
     toolInputDigest:

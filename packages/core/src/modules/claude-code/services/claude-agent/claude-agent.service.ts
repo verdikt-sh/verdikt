@@ -1,8 +1,9 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import type {
   AgentChoice,
   AgentPrintRequest,
   AgentProviderPort,
+  AgentTokenSource,
   ReadyAgent,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type {
@@ -16,7 +17,9 @@ import {
   CLAUDE_HAIKU,
   CLAUDE_SONNET,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
+import { CLAUDE_TOKEN_SOURCE } from "@repo/core/modules/claude-code/adapters/token-source/claude-token-source.port";
 import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
+import { CLAUDE_PRICES } from "@repo/core/modules/claude-code/domain/claude-price/claude-price.catalog";
 import { ClaudeConversationService } from "@repo/core/modules/claude-code/services/claude-conversation/claude-conversation.service";
 import { ClaudeLaunchService } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
 import { ClaudeReportService } from "@repo/core/modules/claude-code/services/claude-report/claude-report.service";
@@ -36,6 +39,7 @@ const PRINT_MODELS: Readonly<Record<AgentPrintRequest["size"], string>> = {
 @Injectable()
 export class ClaudeAgentService {
   public constructor(
+    @Inject(CLAUDE_TOKEN_SOURCE) private readonly tokens: AgentTokenSource,
     private readonly launches: ClaudeLaunchService,
     private readonly status: ClaudeReportService,
     private readonly conversation: ClaudeConversationService,
@@ -58,6 +62,10 @@ export class ClaudeAgentService {
       signIn: null,
       print: ({ size, ...request }) =>
         claude.print({ ...request, model: PRINT_MODELS[size] }),
+      cost: {
+        tokens: this.tokens,
+        prices: CLAUDE_PRICES,
+      },
     };
   }
 

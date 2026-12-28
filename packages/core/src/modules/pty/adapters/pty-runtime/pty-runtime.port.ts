@@ -18,6 +18,42 @@ export const PTY_STATUS_REPORTS = [
 
 export type PtyStatusReport = (typeof PTY_STATUS_REPORTS)[number];
 
+export const PTY_KEYS = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "Enter",
+  "Escape",
+  "Tab",
+  "Shift+Tab",
+  "Space",
+  "Up",
+  "Down",
+  "Left",
+  "Right",
+] as const;
+
+export type PtyKey = (typeof PTY_KEYS)[number];
+
+export type PtyTyping =
+  | { kind: "message"; text: string }
+  | { kind: "keys"; keys: PtyKey[] };
+
+export const PTY_TYPING_OUTCOMES = [
+  "typed",
+  "not-ready",
+  "gone",
+  "unsafe",
+] as const;
+
+export type PtyTypingOutcome = (typeof PTY_TYPING_OUTCOMES)[number];
+
 export interface PtyExitFrame {
   exit: { code: number | null; signal: string | null };
 }
@@ -37,6 +73,7 @@ export interface SpawnedPty {
   resize(size: PtySize): void;
   attach(terminalPort: TerminalPort): void;
   dispose(): void;
+  type(typing: PtyTyping): Promise<PtyTypingOutcome>;
 }
 
 export interface PtyRuntimePort {

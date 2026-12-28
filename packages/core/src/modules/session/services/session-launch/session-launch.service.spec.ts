@@ -44,6 +44,7 @@ describe("a session of Codex", () => {
           useValue: new FakeAgentPluginAdapter({
             folder: "/plugin",
             executable,
+            client: null,
           }),
         },
       ],

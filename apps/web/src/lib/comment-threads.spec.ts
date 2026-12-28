@@ -29,6 +29,7 @@ const LATER = "2026-11-20T11:00:00.000Z";
 
 function commentOf(id: string, body: string): Comment {
   return {
+    writtenWith: null,
     id,
     author: ALICE,
     body,

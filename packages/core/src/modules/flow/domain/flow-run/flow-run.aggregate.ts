@@ -1,5 +1,9 @@
 /* oxlint-disable max-lines -- every command of a flow run changes its private state and pending events, and verdikt-ddd forbids a base class to split it; a split waits for its own design */
 import { Entity } from "@repo/core/libs/ddd/entity.base";
+import {
+  FlowLabelsFoundEvent,
+  type RunLabel,
+} from "@repo/core/modules/flow/domain/flow-run/flow-labels-found.event";
 import { FlowRunEndedEvent } from "@repo/core/modules/flow/domain/flow-run/flow-run-ended.event";
 import {
   FlowChildRunOverException,
@@ -100,6 +104,7 @@ import {
   type VariantPlaces,
   VariantStepDomainService,
 } from "@repo/core/modules/flow/domain/services/variant-step/variant-step.domain-service";
+import { filledLabels } from "@repo/sdk/label";
 
 const RUN_KEY = /^r(\d+)$/u;
 
@@ -182,8 +187,14 @@ interface LanesStart {
   at: Date;
 }
 
+function playOf({ seq, attempt }: StepRunEntity): string {
+  return `${String(seq)}/${String(attempt)}`;
+}
+
 export class FlowRunAggregate extends Entity<FlowRunProps> {
   #pending = PendingEndsVO.none();
+  #endedWell: ReadonlySet<string> = this.playsEndedWell();
+  #startsAgain = false;
 
   public static keyAfter(last: string | null): string {
     const number = Number(RUN_KEY.exec(last ?? "")?.[1] ?? 0);
@@ -236,6 +247,7 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
       createdAt: input.at,
       updatedAt: input.at,
     });
+    run.#startsAgain = true;
     run.entersStep({
       index: input.index,
       sessionId: input.sessionId,
@@ -1440,6 +1452,26 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
     return OVER.has(this.props.status);
   }
 
+  public waitsForPerson(): boolean {
+    if (this.isOver()) {
+      return false;
+    }
+    const stop = this.path().stop();
+    return (
+      this.isPaused() ||
+      this.props.status === "suspended" ||
+      (stop !== null && stop.kind !== "failed") ||
+      this.props.steps.some(
+        (step) => step.isHeld() || step.isIn("suspended"),
+      ) ||
+      this.unresolvedConflict() !== null
+    );
+  }
+
+  public hasOpenLanes(): boolean {
+    return !this.isOver() && this.props.steps.some((step) => this.isLane(step));
+  }
+
   public choiceAt(seq: number): Choice | null {
     const step = this.path().snapshotStep(seq);
     return step?.kind === "choose" ? this.runs().choiceOf(step, seq) : null;
@@ -1462,6 +1494,8 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
   public saved(): void {
     this.props.version += 1;
     this.#pending = PendingEndsVO.none();
+    this.#endedWell = this.playsEndedWell();
+    this.#startsAgain = false;
   }
 
   public isPast(sessionId: string): boolean {
@@ -1519,6 +1553,53 @@ export class FlowRunAggregate extends Entity<FlowRunProps> {
             : null,
       }),
     ];
+  }
+
+  public labelsFound(): FlowLabelsFoundEvent[] {
+    const labels = [
+      ...(this.#startsAgain ? this.givenLabels() : []),
+      ...this.snapshot.labels.flatMap(({ key, value }): RunLabel[] => {
+        if (value.kind !== "output") {
+          return [];
+        }
+        const play = this.runs().lastPlayOf(value.step);
+        const found = play?.outputs[value.key]?.trim() ?? "";
+        return play?.isIn("success") === true &&
+          !this.#endedWell.has(playOf(play)) &&
+          found !== ""
+          ? [{ key, value: found, step: value.step }]
+          : [];
+      }),
+    ];
+    return labels.length === 0
+      ? []
+      : [
+          new FlowLabelsFoundEvent({
+            runId: this.id,
+            taskId: this.taskId,
+            flow: this.snapshot.name,
+            labels,
+          }),
+        ];
+  }
+
+  private playsEndedWell(): ReadonlySet<string> {
+    return new Set(
+      this.props.steps
+        .filter((step) => step.parentSeq === null && step.isIn("success"))
+        .map(playOf),
+    );
+  }
+
+  private givenLabels(): RunLabel[] {
+    const { labels, inputs } = this.snapshot;
+    const values = Object.fromEntries(
+      inputs.map(({ name, value }) => [name, value]),
+    );
+    return filledLabels(labels, values).labels.map((label) => ({
+      ...label,
+      step: null,
+    }));
   }
 
   public advance({

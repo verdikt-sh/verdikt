@@ -19,6 +19,12 @@ import type {
   StepArgument,
 } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
 
+export interface ChildRunStart {
+  runId: string;
+  seq: number;
+  attempt: number;
+}
+
 export interface SubFlowCheck {
   flow: Flow;
   offered: readonly Flow[];
@@ -79,6 +85,24 @@ export class SubFlowDomainService {
         ? child
         : latest;
     }, null);
+  }
+
+  public startedBy(
+    child: FlowRunAggregate,
+    runs: readonly FlowRunAggregate[],
+  ): ChildRunStart | null {
+    const parent = child.parent();
+    const step =
+      runs.find(({ id }) => id === parent?.runId)?.stepAt(parent?.seq ?? 0) ??
+      null;
+    if (parent === null || step === null) {
+      return null;
+    }
+    const attempt = step.rerunAfter(child.startedAt)
+      ? step.earlier.findLast(({ startedAt }) => startedAt <= child.startedAt)
+          ?.attempt
+      : step.attempt;
+    return { runId: parent.runId, seq: parent.seq, attempt: attempt ?? 0 };
   }
 
   private startsAfter(one: FlowRunAggregate, other: FlowRunAggregate): boolean {

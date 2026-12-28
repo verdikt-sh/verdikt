@@ -32,7 +32,7 @@ export interface RunCodeFile {
   change: "added" | "modified" | "deleted";
   added: number | null;
   removed: number | null;
-  committed: boolean;
+  committed: boolean | null;
 }
 
 export interface RunDocument {

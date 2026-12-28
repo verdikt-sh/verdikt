@@ -40,6 +40,7 @@ const NORTHWIND: ServerConnection = {
   incompatibility: null,
   copiesConversations: false,
   deletesConversations: false,
+  membersReadInsights: false,
 };
 
 const SCREENS = [

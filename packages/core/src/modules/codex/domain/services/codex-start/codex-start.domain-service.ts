@@ -9,7 +9,10 @@ import {
   skillPromptOf,
   unattendedInstructionOf,
 } from "@repo/core/modules/agent-provider/domain/agent/unattended-run.catalog";
-import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import {
+  CODEX_AGENT,
+  CODEX_SESSION_MARK,
+} from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
 
 export interface CodexStartOptions {
   messageFile: string;
@@ -43,11 +46,12 @@ export class CodexStartDomainService {
       run.lockedFolder === null
         ? SANDBOXES[run.permissionMode]
         : LOCKED_SANDBOX,
+      ...(run.requestsFolder === null ? [] : ["--add-dir", run.requestsFolder]),
       ...(run.model === OWN_MODEL ? [] : ["-m", run.model]),
       "-c",
       `model_reasoning_effort=${JSON.stringify(run.effort)}`,
       "-c",
-      `developer_instructions=${JSON.stringify(unattendedInstructionOf(run.instruction, FINAL_MESSAGE))}`,
+      `developer_instructions=${JSON.stringify(this.instructionOf(run))}`,
       "--output-schema",
       schemaFile,
       "-o",
@@ -78,5 +82,13 @@ export class CodexStartDomainService {
 
   public closingMessageOf(text: string | null): ClosingMessageReading {
     return closingMessageIn(text, CODEX_AGENT.label);
+  }
+
+  public confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null {
+    return mode === "full-access" ? null : "auto";
+  }
+
+  private instructionOf(run: AgentUnattendedRun): string {
+    return `${unattendedInstructionOf(run, FINAL_MESSAGE)}\n\n${CODEX_SESSION_MARK}${run.runId}`;
   }
 }

@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
+import type { AgentTokenSource } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   CODEX_CLI_PORT,
   type CodexCliPort,
@@ -13,6 +14,9 @@ import {
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-codex.adapter";
+import { CodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.adapter";
+import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
+import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
@@ -65,6 +69,17 @@ const HOME_FOLDER = "codex-home";
         ShellEnvironmentService,
         LoggingService,
       ],
+    },
+    {
+      provide: CODEX_TOKEN_SOURCE,
+      useFactory: (
+        config: CoreConfigService,
+        shell: ShellEnvironmentService,
+      ): AgentTokenSource =>
+        config.getAdapterMode() === "fake"
+          ? new FakeCodexTokenSourceAdapter()
+          : new CodexTokenSourceAdapter(shell),
+      inject: [CoreConfigService, ShellEnvironmentService],
     },
     CodexStartDomainService,
     CodexHomeService,

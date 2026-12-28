@@ -1,9 +1,11 @@
 import type {
+  Amount,
   StepRun,
   StepScriptRunRow,
   StepTarget,
   StepWithRuns,
   SubFlowRun,
+  TaskCost,
   TaskRunStep,
 } from "@repo/sdk";
 
@@ -24,6 +26,7 @@ import {
   type StepLine,
   subFlowAt,
 } from "~/lib/step-runs";
+import { attemptAmount, lineAmounts, summedAmount } from "~/lib/task-amount";
 
 export type KeptOfRun = {
   sessions: ReadonlyMap<string, ConversationPlace>;
@@ -42,11 +45,19 @@ export type ArchivedStepRow = {
   look: RunLook | null;
   agent: string | null;
   spentMs: number | null;
+  amount: Amount | null;
   opens: { target: StepTarget; attempt: number | null } | null;
   lost: ConversationLoss | null;
 };
 
-type StepShown = { step: StepWithRuns; line: StepLine; kept: KeptOfRun };
+type RunCost = { runId: string; cost: TaskCost | null };
+
+type StepShown = {
+  step: StepWithRuns;
+  line: StepLine;
+  kept: KeptOfRun;
+  spent: RunCost;
+};
 
 type SessionRow = Pick<ArchivedStepRow, "key" | "level" | "name" | "state"> & {
   sessionId: string;
@@ -144,6 +155,7 @@ function sessionRow(
     agent: null,
     look: null,
     spentMs: null,
+    amount: null,
     ...opensOf(
       { target: { kind: "session", sessionId }, attempt: null },
       { kept, writesLog: false },
@@ -163,7 +175,7 @@ function playedAt(
 }
 
 function unlistedSessionRows(
-  { step, line, kept }: StepShown,
+  { step, line, kept }: Omit<StepShown, "spent">,
   opened: StepTarget | null,
 ): ArchivedStepRow[] {
   const listed = [
@@ -191,11 +203,17 @@ function unlistedSessionRows(
   );
 }
 
-function runRowsOf({ step, line, kept }: StepShown): ArchivedStepRow[] {
+function runRowsOf({
+  step,
+  line,
+  kept,
+  spent: { runId, cost },
+}: StepShown): ArchivedStepRow[] {
   const reads = { kept, writesLog: keepsLog(step) };
+  const amounts = lineAmounts(cost, { runId, stepRuns: line.stepRuns });
   const none = { number: null, kind: null, agent: null } as const;
   const runs = line.listsRuns
-    ? line.stepRuns.map((stepRun): ArchivedStepRow => ({
+    ? line.stepRuns.map((stepRun, index): ArchivedStepRow => ({
         ...none,
         key: `${line.id}/${stepRun.key}`,
         level: "run",
@@ -203,11 +221,12 @@ function runRowsOf({ step, line, kept }: StepShown): ArchivedStepRow[] {
         state: stepRun.note,
         look: stepRun.look,
         spentMs: spentMs(playedAt(step.stepRuns, stepRun)),
+        amount: amounts[index] ?? null,
         ...opensOf(stepRun, reads),
       }))
     : [];
   const variants = (line.variants ?? []).map(
-    ({ rank, label, note, look, target }): ArchivedStepRow => ({
+    ({ rank, label, note, look, target, seq }): ArchivedStepRow => ({
       ...none,
       key: `${line.id}/variant/${String(rank)}`,
       level: "run",
@@ -219,6 +238,10 @@ function runRowsOf({ step, line, kept }: StepShown): ArchivedStepRow[] {
           (stepRun) => target !== null && sameTarget(stepRun.target, target),
         ),
       ),
+      amount:
+        seq === null
+          ? null
+          : attemptAmount(cost, { runId, seq, attempt: null, earlier: [] }),
       ...opensOf({ target, attempt: null }, reads),
     }),
   );
@@ -229,9 +252,10 @@ export function archivedStepRows({
   step,
   line,
   kept,
+  spent,
 }: StepShown): ArchivedStepRow[] {
   const kind = kindOf(step, line);
-  const inside = runRowsOf({ step, line, kept });
+  const inside = runRowsOf({ step, line, kept, spent });
   const opened =
     kind === "approval" || step.kind === "flow" || step.kind === "merge"
       ? null
@@ -247,6 +271,12 @@ export function archivedStepRows({
       look: line.look,
       agent: step.agent,
       spentMs: kind === "approval" ? null : spentMs(step.stepRuns),
+      amount: summedAmount(
+        lineAmounts(spent.cost, {
+          runId: spent.runId,
+          stepRuns: line.stepRuns,
+        }),
+      ),
       ...opensOf(
         { target: opened, attempt: null },
         { kept, writesLog: keepsLog(step) },
@@ -266,7 +296,7 @@ export function subFlowsOf(
 
 export function subStepRows(
   sub: SubFlowRun,
-  kept: KeptOfRun,
+  { kept, cost }: { kept: KeptOfRun; cost: TaskCost | null },
 ): ArchivedStepRow[] {
   return sub.steps.flatMap((step) => {
     const look = statusLook(step.status);
@@ -281,6 +311,12 @@ export function subStepRows(
       look,
       agent: step.agent,
       spentMs: null,
+      amount: attemptAmount(cost, {
+        runId: sub.runId,
+        seq: step.seq,
+        attempt: null,
+        earlier: [],
+      }),
       ...opensOf(
         { target: step.target, attempt: null },
         { kept, writesLog: false },

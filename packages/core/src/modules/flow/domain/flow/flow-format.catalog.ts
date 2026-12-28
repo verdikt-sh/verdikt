@@ -16,6 +16,7 @@ A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digit
 - \`version: 2\`: always write it. It lets a step say where the run goes next.
 - \`description:\`: one short sentence, shown in the list of flows.
 - \`title:\`: the title of the task the flow starts, in quotes: \`title: "Fix #\${{ inputs.issue }}"\`. Text and \`\${{ inputs.<name> }}\` only.
+- \`labels:\`: the labels of the task the flow starts, one key and its value a line: \`client: \${{ inputs.client }}\`, \`client: \${{ steps.identify.outputs.client }}\`, \`project: reports\`, or \`urgent:\` alone. A value is a text, one whole input or one whole step output, never a secret one. A flow does not start in a task that has another value for a label written as a text; an input the launch does not name takes the value of the task.
 - \`inputs:\`: the values asked at launch, see below.
 - \`model:\`, \`effort:\` (low, medium, high, xhigh, max) and \`permissions:\` (default, ask, accept-edits, auto, full-access): the defaults of every step. Leave out what the user did not ask for.
 - \`requires: [jq, gh]\`: the commands the flow's scripts call.

@@ -40,6 +40,7 @@ const host = vi.hoisted(() => ({
   foundAgent: { installation: { path: "/usr/local/bin/claude" } } as unknown,
   task: vi.fn<(input: { taskId: string }) => Promise<unknown>>(),
   tasks: [] as unknown[],
+  labels: vi.fn<() => Promise<unknown>>(),
   watchTask:
     vi.fn<
       (
@@ -54,6 +55,11 @@ vi.mock("~/lib/host", async () => {
   const { serverWith, SHOWING_NORTHWIND } =
     await import("~/__tests__/server-state");
   const client = {
+    cost: { ofTask: () => new Promise(() => undefined) },
+    label: {
+      tasks: () => host.labels(),
+      used: () => new Promise(() => undefined),
+    },
     preference: { get: () => Promise.resolve(SHOWING_NORTHWIND) },
     comment: { listUnread: () => new Promise(() => undefined) },
     server: {
@@ -237,6 +243,7 @@ beforeEach(() => {
   host.foundAgent = { installation: { path: "/usr/local/bin/claude" } };
   host.task.mockReset();
   host.tasks = [];
+  host.labels.mockReset().mockReturnValue(new Promise(() => undefined));
   host.task.mockResolvedValue(VIEW);
   host.watchTask.mockReset();
   host.watchTask.mockReturnValue(new Promise(() => undefined));
@@ -296,6 +303,29 @@ it("offers no rename, no menu and no Open in: its only action starts a session o
   expect(within(main).queryByRole("button")).not.toBeInTheDocument();
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();
   expect(main).not.toHaveTextContent(/pick(ed)? up/iu);
+});
+
+it("shows the labels of a member's task, with none to add, change or remove", async () => {
+  host.labels.mockResolvedValue({
+    tasks: [
+      {
+        taskId: TASK_ID,
+        editable: false,
+        labels: [
+          { key: "client", value: "acme", origin: "hand", by: "Léa Moreau" },
+        ],
+      },
+    ],
+  });
+  openTask();
+
+  const main = await screen.findByRole("main", { name: "Léa Moreau's task" });
+  const labels = await within(main).findByRole("group", { name: "Labels" });
+  expect(
+    within(labels).getByTitle("client=acme, set by Léa Moreau"),
+  ).toBeVisible();
+  expect(within(main).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(main).queryByText("Add a label")).not.toBeInTheDocument();
 });
 
 const SHIP: ActivityFlow = {

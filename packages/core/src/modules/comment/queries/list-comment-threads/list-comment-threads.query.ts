@@ -3,7 +3,7 @@ import type { ListCommentThreadsResponseDto } from "@repo/core/modules/comment/q
 
 export interface ListCommentThreadsProps {
   taskId: string;
-  path: string;
+  path: string | null;
 }
 
 export class ListCommentThreadsQuery extends Query<ListCommentThreadsResponseDto> {

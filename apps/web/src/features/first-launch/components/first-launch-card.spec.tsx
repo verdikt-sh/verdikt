@@ -103,7 +103,10 @@ it("names the version and the path found, and opens Verdikt with ⌘↵ shown", 
   await renderCard(
     {
       status: "found",
-      installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+      installation: {
+        path: "/opt/homebrew/bin/claude",
+        version: "2.4.1",
+      },
     },
     { onEnter },
   );

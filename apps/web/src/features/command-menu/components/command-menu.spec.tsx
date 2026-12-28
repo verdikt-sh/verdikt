@@ -68,6 +68,10 @@ vi.mock("~/lib/notify", async () => {
 vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
+    label: {
+      tasks: () => new Promise(() => undefined),
+      used: () => new Promise(() => undefined),
+    },
     comment: { listUnread: () => new Promise(() => undefined) },
     server: { get: () => new Promise(() => undefined) },
     preference: {
@@ -451,7 +455,7 @@ function selected(): string | null {
   );
 }
 
-it("offers Archived, Settings, Flows, Tools and Automations under Go to before anything is typed, the first selected", async () => {
+it("offers Archived, Settings, Flows, Tools, Automations and Insights under Go to before anything is typed, the first selected", async () => {
   const { field } = await renderMenu();
 
   expect(field).toHaveAttribute(
@@ -465,6 +469,7 @@ it("offers Archived, Settings, Flows, Tools and Automations under Go to before a
     "Flows",
     "Tools",
     "Automations",
+    "Insights",
     "New task",
   ]);
   expect(selected()).toBe("Archived");
@@ -570,6 +575,7 @@ it("lists the recent places but the one on screen and the ones gone, before Go t
     "Flows",
     "Tools",
     "Automations",
+    "Insights",
   ]);
 });
 
@@ -585,6 +591,7 @@ it("leaves Recent out before any visit", async () => {
     "Flows",
     "Tools",
     "Automations",
+    "Insights",
     "New task",
   ]);
 });

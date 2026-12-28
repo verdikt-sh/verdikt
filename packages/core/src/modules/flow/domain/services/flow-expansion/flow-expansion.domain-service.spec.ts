@@ -34,6 +34,7 @@ const TOOLBAR: FlowChoices = {
 
 const SHIP: FlowDefinition = {
   version: 1,
+  labels: [],
   description: null,
   title: null,
   inputs: [],
@@ -193,6 +194,7 @@ function promptOf(args: string | null, argument: string): string {
     name: "rpi-flow",
     argument,
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps: [
       {
@@ -860,6 +862,7 @@ describe("FlowExpansionDomainService", () => {
           name: "",
           argument: "",
           argumentSecret: false,
+          labels: [],
           inputs: [],
           steps: [],
           launch: null,
@@ -1081,6 +1084,7 @@ describe("FlowExpansionDomainService", () => {
       onCheckout: false,
       flow: {
         name: "ship",
+        labels: [],
         skills: ["implement"],
         brought: [],
         skillVersions: [],
@@ -1235,6 +1239,7 @@ describe("FlowExpansionDomainService", () => {
         name: "ship",
         argument: "x",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         steps: [
           {
@@ -1281,6 +1286,7 @@ describe("FlowExpansionDomainService", () => {
       name: "ship",
       argument: "x",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [
         {
@@ -1567,6 +1573,7 @@ describe("FlowExpansionDomainService, what a suspended step shows", () => {
     name: "ship",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     launch: null,
     skills: null,
@@ -1771,6 +1778,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
     name: "ship",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     launch: null,
     skills: null,
@@ -1853,6 +1861,7 @@ describe("FlowExpansionDomainService, the secrets of a sub-flow", () => {
       name: "final",
       argument: "s3cret",
       argumentSecret: true,
+      labels: [],
       inputs: [
         { name: "version", value: "s3cret", type: "text", secret: true },
       ],

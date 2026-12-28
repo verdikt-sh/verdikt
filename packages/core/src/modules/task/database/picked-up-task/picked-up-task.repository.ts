@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import type { AggregateID } from "@repo/core/libs/ddd/entity.base";
 import type { PickedUpTaskRepositoryPort } from "@repo/core/modules/task/database/picked-up-task/picked-up-task.repository.port";
 import {
@@ -32,6 +33,19 @@ export class PickedUpTaskRepository implements PickedUpTaskRepositoryPort {
       .where("task_id", "=", id)
       .executeTakeFirst();
     return row === undefined ? null : this.#mapper.toDomain(row);
+  }
+
+  public async findByIds(
+    ids: readonly AggregateID[],
+  ): Promise<PickedUpTaskAggregate[]> {
+    const rows = await readList(ids, (asked) =>
+      this.db
+        .selectFrom("picked_up_task")
+        .selectAll()
+        .where("task_id", "in", asked)
+        .execute(),
+    );
+    return rows.map((row) => this.#mapper.toDomain(row));
   }
 
   public async save(

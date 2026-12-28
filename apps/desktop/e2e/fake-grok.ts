@@ -17,6 +17,7 @@ export function fakeGrok(answer: unknown = {}): string {
       command: COMMAND,
       program: fakeGrokProgram,
       version: "grok 2.0.25 (d45bc0d81417) [unified]",
+      env: {},
     },
     answer,
   );

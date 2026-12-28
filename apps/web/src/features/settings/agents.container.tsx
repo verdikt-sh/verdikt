@@ -1,4 +1,4 @@
-import { EFFORTS } from "@repo/sdk/start-choice";
+import { choiceSettingOf, EFFORTS, keptChoiceOf } from "@repo/sdk/start-choice";
 import { useQuery } from "@tanstack/react-query";
 
 import { type LookedUpAgent, useAgentLookups } from "~/api/agent.queries";
@@ -19,7 +19,6 @@ import {
 import { SettingChoice } from "~/features/settings/components/setting-line";
 import { SpaceAccounts } from "~/features/settings/components/space-accounts";
 import { AGENT_SETTINGS } from "~/features/settings/lib/agent-settings";
-import { choiceSettingOf, keptChoiceOf } from "~/lib/agent-choices";
 import { EFFORT_LABELS } from "~/lib/effort";
 import {
   agentInstructionQuery,

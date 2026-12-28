@@ -69,6 +69,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -93,6 +94,7 @@ describe("TaskService", () => {
     bed.git.removeRepository("/code/platform");
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -115,6 +117,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -153,6 +156,49 @@ describe("TaskService", () => {
     await expect(tasks.stateOf(TASK_ID)).resolves.toBe("off");
   });
 
+  it("says the organisation and the member of each task, and which are mine, one put down included", async () => {
+    const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
+    await bed.commands.execute(
+      new CreateTaskCommand({
+        startRef: null,
+        inputs: null,
+        labels: [],
+        withoutTools: [],
+        askToolsOf: [],
+        from: "base",
+        orgId: null,
+        id: id(1),
+        prompt: "Fix the login",
+        repoId: repo.id,
+        session: firstSessionOf(id(1)),
+      }),
+    );
+    await pickUpATask(bed, { taskId: id(2), repoId: repo.id });
+    const tasks = bed.module.get(TaskService);
+    await tasks.putDown(id(2));
+    const me = await bed.module
+      .get(PreferenceService)
+      .writeIdentity(new Date(), null);
+
+    const facts = await tasks.factsOf([id(1), id(2), id(3)]);
+    expect(Object.fromEntries(facts)).toEqual({
+      [id(1)]: {
+        orgId: me.orgId,
+        owner: me.owner,
+        mine: true,
+        title: "Fix the login",
+        repoName: "platform",
+        listed: true,
+      },
+      [id(2)]: expect.objectContaining({
+        orgId: "org-1",
+        owner: "member-grace",
+        mine: false,
+        listed: false,
+      }),
+    });
+  });
+
   it("reads a task I picked up as off once its member task has ended", async () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await pickUpATask(bed, { taskId: TASK_ID, repoId: repo.id });
@@ -168,6 +214,7 @@ describe("TaskService", () => {
     for (const index of [1, 2, 3]) {
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -198,6 +245,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform", userName: "Ada" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -226,6 +274,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/platform" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -304,6 +353,7 @@ describe("TaskService", () => {
     const tasks = await created();
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: null,
@@ -437,6 +487,7 @@ describe("TaskService", () => {
       await tasks.archive(TASK_ID, { documents: 2 });
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,
@@ -578,6 +629,7 @@ describe("TaskService", () => {
     const repo = await bed.addRepo({ root: "/code/other" });
     await bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         orgId: null,
@@ -604,6 +656,23 @@ describe("TaskService", () => {
     await expect(tasks.titleOf(TASK_ID)).resolves.toBe("Fix the login");
     await expect(tasks.ownerOf(id(9))).resolves.toBeNull();
     await expect(tasks.titleOf(id(9))).resolves.toBeNull();
+  });
+
+  it("tells of a task its title, its repository, whose it is and whether it is listed", async () => {
+    const tasks = await created();
+    const platform = await bed.addRepo({ root: "/code/platform" });
+    await pickUpATask(bed, { taskId: id(2), repoId: platform.id });
+    const own = { mine: true, title: "Fix the login" };
+
+    const known = await tasks.factsOf([TASK_ID, id(2), id(9)]);
+    expect(known.get(TASK_ID)).toMatchObject({ ...own, listed: true });
+    expect(known.get(id(2))).toMatchObject({ mine: false, listed: true });
+    expect(known.has(id(9))).toBe(false);
+
+    await tasks.archive(TASK_ID, { documents: 0 });
+    const every = await tasks.factsOf(null);
+    expect(every.get(TASK_ID)).toMatchObject({ ...own, listed: false });
+    expect([...every.keys()].toSorted()).toEqual([TASK_ID, id(2)].toSorted());
   });
 
   it("starts, and logs, when the branches of new tasks cannot be read", async () => {

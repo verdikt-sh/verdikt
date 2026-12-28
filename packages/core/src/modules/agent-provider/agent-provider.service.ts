@@ -1,6 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   AGENT_PROVIDERS,
+  type AgentCost,
+  type AgentEvent,
   type AgentProviderPort,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { AgentCapability } from "@repo/core/modules/agent-provider/domain/agent/agent-capability.types";
@@ -14,11 +16,14 @@ export {
   AGENT_DEFAULT_MODEL,
   AGENT_DESCRIPTIONS,
   AGENT_EFFORTS,
+  eventNamesIn,
   NO_HOOK_FACTS,
   PROJECT_SKILLS_FOLDER,
+  TOKEN_SOURCE_LINES_AT_ONCE,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 export type {
+  AgentCost,
   AgentEvent,
   AgentConversation,
   AgentInstallation,
@@ -53,6 +58,7 @@ const CAPABILITIES: readonly AgentCapability[] = [
   "accounts",
   "sign-in",
   "print",
+  "cost",
 ];
 
 @Injectable()
@@ -115,6 +121,7 @@ export class AgentProviderService {
     unattended,
     signIn,
     print,
+    cost,
   }: AgentProviderPort): AgentCapability[] {
     const has: Readonly<Record<AgentCapability, boolean>> = {
       sessions: sessions !== null,
@@ -127,8 +134,33 @@ export class AgentProviderService {
       accounts: description.accounts,
       "sign-in": signIn !== null,
       print: print !== null,
+      cost: cost !== null,
     };
     return CAPABILITIES.filter((capability) => has[capability]);
+  }
+
+  public runsUnattended(
+    { description, sessions }: AgentProviderPort,
+    stepIndex: number | null,
+  ): boolean {
+    return (
+      sessions === null ||
+      (stepIndex !== null && description.step.runs === "unattended")
+    );
+  }
+
+  public costOf(id: string): AgentCost | null {
+    return this.find(id)?.cost ?? null;
+  }
+
+  public eventNamesOf(events: readonly AgentEvent[]): string[] {
+    return [
+      ...new Set(
+        this.providers.flatMap(({ sessions }) =>
+          events.flatMap((event) => sessions?.status?.namesOf(event) ?? []),
+        ),
+      ),
+    ];
   }
 
   public printerFor(id: string): AgentProviderPort | null {

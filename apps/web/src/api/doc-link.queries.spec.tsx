@@ -55,6 +55,7 @@ function connected(
         incompatibility,
         copiesConversations: true,
         deletesConversations: true,
+        membersReadInsights: true,
       },
     ],
     shown: NORTHWIND,

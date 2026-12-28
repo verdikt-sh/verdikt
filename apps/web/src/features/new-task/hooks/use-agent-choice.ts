@@ -1,5 +1,11 @@
 import type { Agent, AgentCapability, Effort } from "@repo/sdk";
-import type { StartChoice, StartPreferences } from "@repo/sdk/start-choice";
+import {
+  type ChoiceChange,
+  choiceSettingOf,
+  keptChoiceOf,
+  type StartChoice,
+  type StartPreferences,
+} from "@repo/sdk/start-choice";
 
 import {
   type LookedUpAgent,
@@ -9,11 +15,6 @@ import {
 } from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
-import {
-  type ChoiceChange,
-  choiceSettingOf,
-  keptChoiceOf,
-} from "~/lib/agent-choices";
 import {
   agentCan,
   type ChoosingAgent,

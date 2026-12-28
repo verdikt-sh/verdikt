@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useSkills } from "~/api/skill.queries";
+import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { PromptField } from "~/components/flow-fields/prompt-field";
 import { ShortcutHint } from "~/components/shortcut-hint";
@@ -32,10 +33,11 @@ import { branchGoneOf } from "~/features/new-task/lib/start-branch-problem";
 import { useDraft, useDraftActions } from "~/features/new-task/stores/draft";
 import { useConfirm } from "~/hooks/use-confirm";
 import { useConnectRepo } from "~/hooks/use-connect-repo";
+import { useNewTaskLabels } from "~/hooks/use-new-task-labels";
 import { pathOfFile } from "~/lib/dropped-file";
 import { MESSAGES } from "~/lib/messages";
 import { newTaskOf } from "~/lib/new-task";
-import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
+import { NO_FLOW, NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
 import { flowNamedIn, localDraftOf, flowStartOf } from "~/lib/skill-tokens";
@@ -57,6 +59,7 @@ export function PromptForm({
 }: PromptFormProps) {
   const prompt = useDraft();
   const draft = useDraftActions();
+  const labels = useNewTaskLabels(NO_FLOW);
   const field = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
   const [tried, setTried] = useState(false);
@@ -104,6 +107,7 @@ export function PromptForm({
           inputs: null,
           from: version.from,
           flow: version.flow,
+          labels: [...labels],
         },
         {
           repo,
@@ -152,7 +156,7 @@ export function PromptForm({
         }
       >
         <div className="flex h-full flex-col">
-          <div className="min-h-0 flex-1">
+          <div className="min-h-22 flex-1">
             <PromptField
               ref={field}
               size="fill"
@@ -179,6 +183,9 @@ export function PromptForm({
               <FlowVersion version={version} />
             </div>
           )}
+          <div className="px-4 pb-3">
+            <DraftLabels draft={NO_FLOW} />
+          </div>
           {gone !== null && (
             <div className="px-4 pb-3">
               <ErrorLine id="start-branch-gone" text={gone} />

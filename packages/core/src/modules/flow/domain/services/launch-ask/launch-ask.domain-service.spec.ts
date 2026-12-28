@@ -1,4 +1,7 @@
-import type { AskStep } from "@repo/core/modules/flow/domain/flow/flow.types";
+import type {
+  AskStep,
+  SkillStep,
+} from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { FlowStep } from "@repo/core/modules/flow/domain/flow/sub-flow.types";
 import type { FlowWorkflowStep } from "@repo/core/modules/flow/domain/flow/workflow-step.types";
 import { LaunchAskDomainService } from "@repo/core/modules/flow/domain/services/launch-ask/launch-ask.domain-service";
@@ -46,6 +49,40 @@ function question(): AskStep {
   };
 }
 
+function skill(more: Partial<SkillStep> = {}): SkillStep {
+  return {
+    kind: "skill",
+    id: null,
+    skill: "research",
+    args: null,
+    transition: "waits",
+    model: null,
+    effort: null,
+    session: "new",
+    foreach: null,
+    outputs: null,
+    confirm: false,
+    mcp: [],
+    tools: [],
+    agent: null,
+    notify: null,
+    place: null,
+    route: null,
+    keep: null,
+    state: [],
+    budget: null,
+    workspace: "shared",
+    ...more,
+  };
+}
+
+const TO_THE_END = {
+  answer: null,
+  next: { kind: "jump", to: { kind: "end" } },
+  max: null,
+  place: null,
+} as const;
+
 describe("LaunchAskDomainService", () => {
   it("asks for nothing when the flow declares no input and no step takes the launch text", () => {
     expect(asks.askOf({ inputs: [], steps: [workflow(null)] })).toBe("nothing");
@@ -90,5 +127,21 @@ describe("LaunchAskDomainService", () => {
       asks.firstAskIn({ steps: [workflow(null), subFlow(null)] }),
     ).toBeNull();
     expect(asks.firstAskIn({ steps: [workflow(null), question()] })).toBe(2);
+  });
+
+  it("waits for nobody at a skill that ends the flow, only at one with a step after it", () => {
+    expect(asks.firstAskIn({ steps: [skill()] })).toBeNull();
+    expect(asks.firstAskIn({ steps: [workflow(null), skill()] })).toBeNull();
+    expect(
+      asks.firstAskIn({
+        steps: [skill({ route: TO_THE_END }), workflow(null)],
+      }),
+    ).toBeNull();
+    expect(asks.firstAskIn({ steps: [skill(), workflow(null)] })).toBe(1);
+  });
+
+  it("still waits at a last skill that asks for a yes, or plays once per item", () => {
+    expect(asks.firstAskIn({ steps: [skill({ confirm: true })] })).toBe(1);
+    expect(asks.firstAskIn({ steps: [skill({ foreach: "files" })] })).toBe(1);
   });
 });

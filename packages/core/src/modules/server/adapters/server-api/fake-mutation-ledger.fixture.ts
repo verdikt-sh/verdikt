@@ -10,6 +10,14 @@ import type {
   SyncMutation,
   SyncTable,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import { z } from "zod";
+
+const keyedSchema = z.looseObject({ key: z.string() });
+
+const labelChangeSchema = z.object({
+  set: z.array(keyedSchema),
+  remove: z.array(z.string()),
+});
 
 const PARENT_NOT_FOUND = "SYNC.PARENT_NOT_FOUND";
 
@@ -47,6 +55,8 @@ const TABLES: Record<SyncMutation["name"], SyncTable> = {
   "document.save": "document",
   "taskActivity.save": "task_activity",
   "automation.save": "automation_copy",
+  "task.label": "task",
+  "labelName.save": "label_name",
 };
 
 interface Written {
@@ -61,6 +71,7 @@ const PARENTS: Partial<
   "comment.save": { table: "comment_thread", key: "threadId" },
   "document.save": { table: "task", key: "taskId" },
   "taskActivity.save": { table: "task", key: "id" },
+  "task.label": { table: "task", key: "id" },
 };
 
 const ATTACHED_BY_OWNER: ReadonlySet<SyncMutation["name"]> = new Set([
@@ -78,8 +89,26 @@ function idOf(mutation: SyncMutation): string {
 }
 
 export class FakeMutationLedger {
+  public readonly labelManagers = new Set<string>();
   private readonly clients = new Map<string, Client>();
   private readonly organisations = new Map<string | null, Organisation>();
+
+  public takeSequence(orgId: string): number {
+    const organisation = this.organisationOf(orgId);
+    organisation.reached += 1;
+    return organisation.reached;
+  }
+
+  public reachedBy(orgId: string): number {
+    return this.organisationOf(orgId).reached;
+  }
+
+  public announce(orgId: string): void {
+    const { reached, watchers } = this.organisationOf(orgId);
+    for (const watcher of watchers) {
+      watcher.poke(reached);
+    }
+  }
 
   public constructor(private readonly hasBlob: FakeBlobCheck = () => true) {}
 
@@ -202,15 +231,51 @@ export class FakeMutationLedger {
     organisation.reached += 1;
     const table = TABLES[mutation.name];
     const key = `${table}:${idOf(mutation)}`;
-    const row =
-      mutation.name === "commentThread.resolve"
-        ? this.resolved(organisation.journal.get(key), { mutation, owner })
-        : { ...mutation.args, owner };
+    const row = this.written(organisation.journal.get(key), {
+      mutation,
+      owner,
+    });
     organisation.journal.delete(key);
     organisation.journal.set(key, { seq: organisation.reached, table, row });
     for (const watcher of organisation.watchers) {
       watcher.poke(organisation.reached);
     }
+  }
+
+  private written(
+    known: SyncChange | undefined,
+    { mutation, owner }: Written,
+  ): SyncChange["row"] {
+    if (mutation.name === "commentThread.resolve") {
+      return this.resolved(known, { mutation, owner });
+    }
+    if (mutation.name === "task.label") {
+      return this.labelled(known, { mutation, owner });
+    }
+    if (mutation.name !== "task.save") {
+      return { ...mutation.args, owner };
+    }
+    const isDeleted = (mutation.args.deletedAt ?? null) !== null;
+    const labels = isDeleted ? [] : (known?.row.labels ?? []);
+    return { ...mutation.args, owner, labels };
+  }
+
+  private labelled(
+    task: SyncChange | undefined,
+    { mutation, owner }: Written,
+  ): SyncChange["row"] {
+    const { set, remove } = labelChangeSchema.parse(mutation.args);
+    const written = new Set([...set.map(({ key }) => key), ...remove]);
+    return {
+      ...task?.row,
+      labels: [
+        ...z
+          .array(keyedSchema)
+          .parse(task?.row.labels ?? [])
+          .filter(({ key }) => !written.has(key)),
+        ...set.map((label) => ({ ...label, setBy: owner })),
+      ],
+    };
   }
 
   private resolved(
@@ -248,6 +313,14 @@ export class FakeMutationLedger {
     if (row === undefined || !isSeenBy(row, owner)) {
       return PARENT_NOT_FOUND;
     }
+    if (mutation.name === "task.label") {
+      if ((row.deletedAt ?? null) !== null) {
+        return PARENT_NOT_FOUND;
+      }
+      return row.owner === owner || this.labelManagers.has(owner)
+        ? null
+        : NOT_OWNER;
+    }
     return ATTACHED_BY_OWNER.has(mutation.name) && row.owner !== owner
       ? NOT_OWNER
       : null;
@@ -259,6 +332,8 @@ export class FakeMutationLedger {
   ): string | null {
     const row = journal.get(`${TABLES[mutation.name]}:${idOf(mutation)}`)?.row;
     return mutation.name === "commentThread.resolve" ||
+      mutation.name === "task.label" ||
+      mutation.name === "labelName.save" ||
       row === undefined ||
       row.owner === owner
       ? null

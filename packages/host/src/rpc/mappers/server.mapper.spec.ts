@@ -51,6 +51,7 @@ it("passes each organisation, its server and its account through", () => {
     incompatibility: null,
     copiesConversations: true,
     deletesConversations: false,
+    membersReadInsights: false,
   };
 
   expect(
@@ -78,6 +79,7 @@ it.each([
     incompatibility,
     copiesConversations: null,
     deletesConversations: null,
+    membersReadInsights: null,
   };
 
   expect(

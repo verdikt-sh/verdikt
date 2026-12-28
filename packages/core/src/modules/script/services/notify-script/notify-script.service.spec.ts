@@ -91,12 +91,15 @@ describe("NotifyScriptService", () => {
     await bed.module.close();
   });
 
-  async function trusted(): Promise<void> {
-    await bed.module.get(TrustService).approve({
-      root: script.root,
-      script: script.path,
-      content: script.content,
-      fingerprint: script.fingerprint,
+  async function trusted(secrets: string[] = []): Promise<void> {
+    const trust = bed.module.get(TrustService);
+    const { root, path, content } = script;
+    await trust.approve({
+      root,
+      script: path,
+      content,
+      secrets,
+      fingerprint: trust.approvalFingerprintOf({ content, secrets }),
     });
   }
 
@@ -276,7 +279,7 @@ describe("NotifyScriptService", () => {
   });
 
   it("marks the notify failed when a secret it names is missing", async () => {
-    await trusted();
+    await trusted(["SLACK_WEBHOOK"]);
 
     open(["SLACK_WEBHOOK"]);
 

@@ -1,3 +1,4 @@
+import type { DynamicModule, Type } from "@nestjs/common";
 import { CqrsModule } from "@nestjs/cqrs";
 import type { TestingModule } from "@nestjs/testing";
 import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
@@ -13,18 +14,22 @@ export {
   FakeClaudeCodeAdapter,
 } from "@repo/core/modules/claude-code/adapters/claude-code/fake-claude-code.adapter";
 
+export function agentProviderImports(): (DynamicModule | Type)[] {
+  return [
+    CqrsModule.forRoot(),
+    CoreShellEnvironmentModule,
+    CoreProcessModule.forRoot({ watchdogArgs: [] }),
+    CoreAgentProviderModule,
+  ];
+}
+
 export async function bootAgentProviders(
   claudeCode: FakeClaudeCodeAdapter = new FakeClaudeCodeAdapter(),
 ): Promise<TestingModule> {
   const { module } = await createCoreTestingModule({
     dialect: new InMemoryDatabaseDialectAdapter(),
     env: { VERDIKT_HOST_ADAPTERS: "fake" },
-    imports: [
-      CqrsModule.forRoot(),
-      CoreShellEnvironmentModule,
-      CoreProcessModule.forRoot({ watchdogArgs: [] }),
-      CoreAgentProviderModule,
-    ],
+    imports: agentProviderImports(),
     overrides: [{ provide: CLAUDE_CODE_PORT, useValue: claudeCode }],
   });
   await module.init();

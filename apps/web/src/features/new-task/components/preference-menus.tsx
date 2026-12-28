@@ -1,5 +1,9 @@
 import type { Agent, AgentModel, Effort } from "@repo/sdk";
-import { effortUsedOf, type StartPreferences } from "@repo/sdk/start-choice";
+import {
+  type ChoiceChange,
+  effortUsedOf,
+  type StartPreferences,
+} from "@repo/sdk/start-choice";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,7 +11,6 @@ import { ChoiceMenu } from "~/components/choice-menu";
 import { FastModeToggle } from "~/features/new-task/components/fast-mode-toggle";
 import { SettingRow } from "~/features/new-task/components/setting-row";
 import type { MenuExtra } from "~/features/new-task/lib/composer";
-import type { ChoiceChange } from "~/lib/agent-choices";
 import {
   effortChoicesOf,
   FAST_MODE,

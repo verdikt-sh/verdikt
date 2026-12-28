@@ -1,9 +1,7 @@
-import type { QuoteAnchor } from "~/features/reader/lib/anchor/quote-anchor";
-import type {
-  AnchorCapture,
-  AnchoredThread,
-  Placement,
-} from "~/lib/comment-anchor";
+import type { QuoteAnchor } from "@repo/passage/quote-anchor";
+import type { Placement } from "@repo/passage/resolve";
+
+import type { AnchorCapture, AnchoredThread } from "~/lib/comment-anchor";
 
 export type ReaderComments = {
   threads: readonly { id: string; anchor: QuoteAnchor }[];

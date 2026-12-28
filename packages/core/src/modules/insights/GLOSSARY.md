@@ -1,11 +1,11 @@
 # Insights
 
-What an owner or an admin reads about the work of the organisation they show. The module keeps nothing on this device: each view is a query that reads the organisation's server through `ServerService.callInsights`. `StorageStatusService` keeps in memory the **Storage status** of each connected organisation: it reads it again at each check of the server and each time a pull shows the server's **Storage number** moved, streams them, with that number, to the screen through `InsightsService`, and publishes `StorageStatusReadEvent`. The page reads the storage it shows again when that number moves (ADR-0095).
+What a member reads about the work of the organisation they show: an owner or an admin everyone's, anyone else their own, which the server decides and announces with the feature `insights-mine`. The module keeps nothing on this device: each view is a query that reads the organisation's server through `ServerService.callInsights`. `StorageStatusService` keeps in memory the **Storage status** of each connected organisation: it reads it again at each check of the server and each time a pull shows the server's **Storage number** moved, streams them, with that number, to the screen through `InsightsService`, and publishes `StorageStatusReadEvent`. The page reads the storage it shows again when that number moves (ADR-0095).
 
 ## Language
 
 **Insights**:
-What the organisation's data says about its members' work, gathered for its owners and admins.
+What the organisation's data says about its members' work, a member reads their own part, an owner or an admin everyone's.
 _Avoid_: analytics, dashboard, statistics, report
 
 **Period**:

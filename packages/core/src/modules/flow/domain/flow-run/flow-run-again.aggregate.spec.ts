@@ -75,6 +75,7 @@ function snapshotOf(variants: string, steps: SnapshotStep[]): FlowSnapshot {
     name: "plan-ab",
     argument: "Add billing",
     argumentSecret: false,
+    labels: [],
     inputs: [
       { name: "variants", value: variants, type: "list", secret: false },
     ],

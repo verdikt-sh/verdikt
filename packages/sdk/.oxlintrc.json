@@ -76,6 +76,7 @@
     "verdikt-sdk/contract-output-fields-required": "error",
     "verdikt-sdk/no-reserved-contract-key": "error",
     "verdikt-sdk/procedure-declares-an-output": "error",
+    "verdikt-sdk/procedure-has-a-command": "error",
     "verdikt-sdk/src-holds-only-known-files": "error",
     "verdikt-style/absence-is-null": "error"
   },

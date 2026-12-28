@@ -118,6 +118,7 @@ function newTask(id: string): NewTask {
       permissionMode: "own",
       fastMode: false,
     },
+    labels: [],
   };
 }
 

@@ -20,6 +20,7 @@ import {
   findLaunchScriptInputSchema,
   launchScriptFoundSchema,
   prepareFlowInputSchema,
+  startQuestionSchema,
   notReadyInSchema,
   offeredFlowLevelSchema,
   runAgainInputSchema,
@@ -29,7 +30,6 @@ import {
   askToolsOfSchema,
   shownFlowTrustsSchema,
   startFlowTrustSchema,
-  startQuestionSchema,
   launchFromSchema,
   inputTypeSchema,
 } from "./flow-local.js";
@@ -80,6 +80,7 @@ import {
   stepsOfRunReadSchema,
   type stepWithRunsSchema,
 } from "./flow-step.js";
+import { flowLabelSchema } from "./label.contract.js";
 import { startSignInSchema } from "./mcp-server.contract.js";
 import { effortSchema } from "./preference.contract.js";
 import { startAskSchema } from "./repo.contract.js";
@@ -133,6 +134,7 @@ export const flowSummarySchema = z.strictObject({
   stepCount: z.number().int().nonnegative(),
   launchAsk: launchAskSchema,
   inputs: z.array(flowInputSchema),
+  labels: z.array(flowLabelSchema),
   onCheckout: z.boolean(),
   launchable: z.boolean(),
   problem: z.string().nullable(),
@@ -313,6 +315,10 @@ export const startCheckSchema = z.strictObject({
   flowTrusts: z.array(startFlowTrustSchema),
 });
 
+export const preparedStartSchema = startCheckSchema.extend({
+  permissionMode: prepareFlowInputSchema.shape.permissionMode.nullable(),
+});
+
 export const trustFlowInputSchema = prepareFlowInputSchema.extend({
   questions: z.array(startQuestionSchema),
   tools: shownToolsSchema,
@@ -377,7 +383,7 @@ export const flowContract = {
   resumeRun: oc.input(runInputSchema).output(stepRerunSchema),
   runAgainView: oc.input(runAgainPreviewSchema).output(runAgainViewSchema),
   runAgain: oc.input(startRunAgainInputSchema).output(stepRerunSchema),
-  prepareAgain: oc.input(runAgainInputSchema).output(startCheckSchema),
+  prepareAgain: oc.input(runAgainInputSchema).output(preparedStartSchema),
   trustAgain: oc.input(trustRunAgainInputSchema).output(flowTrustedSchema),
   prepareStep: oc.input(flowRunInputSchema).output(startCheckSchema),
   trustStep: oc.input(trustStepInputSchema).output(flowTrustedSchema),
@@ -392,7 +398,7 @@ export const flowContract = {
   get: oc.input(getFlowInputSchema).output(flowDetailReadSchema),
   open: oc.input(flowIdInputSchema).output(flowOpenedSchema),
   watchCatalog: oc.output(eventIterator(flowCatalogChangeSchema)),
-  prepare: oc.input(prepareFlowInputSchema).output(startCheckSchema),
+  prepare: oc.input(prepareFlowInputSchema).output(preparedStartSchema),
   findLaunchScript: oc
     .input(findLaunchScriptInputSchema)
     .output(launchScriptFoundSchema),
@@ -472,8 +478,8 @@ export type FlowStep = z.infer<typeof flowStepSchema>;
 export type FlowStepEdge = z.infer<typeof flowStepEdgeSchema>;
 export type FlowInput = z.infer<typeof flowInputSchema>;
 export type FlowFileExtension = z.infer<typeof flowFileExtensionSchema>;
-export type StartQuestion = z.infer<typeof startQuestionSchema>;
 export type StartCheck = z.infer<typeof startCheckSchema>;
+export type PreparedStart = z.infer<typeof preparedStartSchema>;
 export type TrustFlowInput = z.infer<typeof trustFlowInputSchema>;
 export type StartRunAgainInput = z.infer<typeof startRunAgainInputSchema>;
 export type TrustRunAgainInput = z.infer<typeof trustRunAgainInputSchema>;
@@ -486,4 +492,3 @@ export type StepRerun = z.infer<typeof stepRerunSchema>;
 export type FlowChanges = z.infer<typeof flowChangesSchema>;
 export type FlowChangesRead = z.infer<typeof flowChangesReadSchema>;
 export type FlowComparison = z.infer<typeof flowComparisonSchema>;
-export type FlowChangesInput = z.infer<typeof flowChangesInputSchema>;

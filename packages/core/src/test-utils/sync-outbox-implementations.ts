@@ -10,6 +10,8 @@ import { ReopenCommentThreadCommand } from "@repo/core/modules/comment/commands/
 import { ResolveCommentThreadCommand } from "@repo/core/modules/comment/commands/resolve-comment-thread/resolve-comment-thread.command";
 import { CoreCommentModule } from "@repo/core/modules/comment/comment.module";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { CoreLabelModule } from "@repo/core/modules/label/label.module";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
 import { ShareableDocumentService } from "@repo/core/modules/shareable-document/shareable-document.service";
 import { CoreTaskActivityModule } from "@repo/core/modules/task-activity/task-activity.module";
@@ -37,6 +39,11 @@ import {
   documentTaskId,
 } from "@repo/core/test-utils/document-testing";
 import {
+  nameLabel,
+  labelRenamer,
+  writeSyncedLabel,
+} from "@repo/core/test-utils/label-sync-testing";
+import {
   seeServerFeatures,
   soloServerModules,
 } from "@repo/core/test-utils/server-testing";
@@ -56,6 +63,7 @@ import {
 } from "@repo/core/test-utils/task-activity-testing";
 import {
   AUTOMATIONS_FEATURE,
+  LABELS_FEATURE,
   TASK_ACTIVITY_FEATURE,
 } from "@repo/server-contract/protocol";
 import type { SyncMutationName } from "@repo/server-contract/sync.contract";
@@ -95,6 +103,7 @@ function outboxesOf(bed: DocumentBed): readonly SyncOutbox[] {
     ...bed.module.get(ShareableDocumentService).syncOutboxes(),
     ...bed.module.get(TaskActivityService).syncOutboxes(),
     ...bed.module.get(AutomationService).syncOutboxes(),
+    ...bed.module.get(LabelService).syncOutboxes(),
   ];
 }
 
@@ -138,6 +147,7 @@ async function bootWith({
       CoreCommentModule,
       CoreTaskActivityModule,
       CoreAutomationModule,
+      CoreLabelModule,
     ],
   });
   let watching = new AbortController();
@@ -156,7 +166,7 @@ async function bootWith({
       writer = attached;
       seeServerFeatures(bed.module, {
         orgId: attached.orgId,
-        features: [TASK_ACTIVITY_FEATURE, AUTOMATIONS_FEATURE],
+        features: [TASK_ACTIVITY_FEATURE, AUTOMATIONS_FEATURE, LABELS_FEATURE],
       });
       await bed.module.get(PreferenceService).attachOrganisation(attached);
     },
@@ -238,6 +248,7 @@ function threadToggler(kind: number, theirs: boolean): Rewriter {
 async function editComment({ bed, index }: WriteContext): Promise<void> {
   await bed.commands.execute(
     new EditCommentCommand({
+      writtenWith: null,
       threadId: rowId(1, index),
       commentId: rowId(2, index),
       body: `Edited at ${bed.clock.now().toISOString()}`,
@@ -340,6 +351,40 @@ export const SYNC_OUTBOX_IMPLEMENTATIONS: SyncOutboxImplementation[] = [
         write: writeSyncedAutomation,
         rewrite: renameSyncedAutomation,
         erase: removeSyncedAutomation,
+      }),
+  },
+  {
+    name: "the task label outbox",
+    queues: true,
+    writableWhenClosed: false,
+    uploads: false,
+    byMember: true,
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: named("task.label"),
+        write: writeSyncedLabel,
+        rewrite: labelRenamer(),
+      }),
+  },
+  {
+    name: "the label name outbox",
+    queues: true,
+    writableWhenClosed: false,
+    uploads: false,
+    byMember: true,
+    writeTakesMs: 0,
+    sendsDroppedAgain: false,
+    erases: false,
+    boot: () =>
+      bootWith({
+        choose: named("labelName.save"),
+        write: nameLabel,
+        rewrite: async (context) => {
+          await nameLabel(context);
+        },
       }),
   },
   {

@@ -8,7 +8,10 @@ import type {
   AgentReport,
   AgentStatus,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { NO_HOOK_FACTS } from "@repo/core/modules/agent-provider/agent-provider.service";
+import {
+  eventNamesIn,
+  NO_HOOK_FACTS,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   GROK_ASKS,
   GROK_HOOK_EVENTS,
@@ -87,6 +90,10 @@ function writtenFileOf({
 
 @Injectable()
 export class GrokReportService implements AgentStatus {
+  public namesOf(event: AgentEvent): readonly string[] {
+    return eventNamesIn(GROK_HOOK_EVENTS, event);
+  }
+
   public read(event: string, body: unknown): AgentReport {
     const read = hookBodySchema.safeParse(body);
     const data = read.success ? read.data : EMPTY_BODY;

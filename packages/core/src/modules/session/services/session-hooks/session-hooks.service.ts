@@ -23,22 +23,26 @@ import {
   type HookReceiverPort,
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   SkillCallDomainService,
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
-import { FrictionReportedEvent } from "@repo/core/modules/session/domain/session/friction-reported.event";
-import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
+import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
+import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
   HOOK_URL_VARIABLE,
+  type SessionPermissionMode,
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
-import { hookEventsOf } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
+import {
+  hookEventsOf,
+  inputNeededBy,
+} from "@repo/core/modules/session/mappers/session-hook-events.mapper";
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionEventLogService } from "@repo/core/modules/session/services/session-event-log/session-event-log.service";
+import { SessionFrictionService } from "@repo/core/modules/session/services/session-friction/session-friction.service";
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
@@ -90,7 +94,7 @@ interface StartHooks extends HooksOwner {
   lastN: number;
   reportedConversationId: string | null;
   conversationId: string | null;
-  frictionsAt: Date[];
+  permissionMode: SessionPermissionMode | null;
 }
 
 @Injectable()
@@ -111,7 +115,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly finishes: SessionReplyFinishService,
     private readonly lastReplies: SessionLastReplyService,
     private readonly skillCalls: SkillCallDomainService,
-    private readonly sentences: FrictionSentenceDomainService,
+    private readonly frictions: SessionFrictionService,
     private readonly answers: SessionHookAnswersService,
     private readonly usage: SessionUsageService,
     private readonly workflowRuns: SessionWorkflowRunService,
@@ -140,11 +144,17 @@ export class SessionHooksService implements BeforeApplicationShutdown {
             text,
           });
         },
+        commandOf: (token) => {
+          const actor = this.actorOf(token);
+          return actor === null ? null : this.answers.commandOf(actor);
+        },
         onFlowCheck: ({ token, name }) =>
           this.answers.flowCheckOf(
             this.sessionOfToken.get(token) ?? null,
             name,
           ),
+        onLabel: ({ token, text }) =>
+          this.answers.labelOf(this.actorOf(token), text),
         onTool: (token, arrival) =>
           this.answers.toolOf(this.sessionOfToken.get(token) ?? null, arrival),
       });
@@ -172,13 +182,17 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       lastN: 0,
       reportedConversationId: null,
       conversationId: null,
-      frictionsAt: [],
+      permissionMode: null,
     });
     this.sessionOfToken.set(token, sessionId);
     return {
       url,
       env: { [HOOK_TOKEN_VARIABLE]: token, [HOOK_URL_VARIABLE]: url },
     };
+  }
+
+  public permissionModeOf(sessionId: string): SessionPermissionMode | null {
+    return this.starts.get(sessionId)?.permissionMode ?? null;
   }
 
   public close(sessionId: string): void {
@@ -189,13 +203,26 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.receiver.revoke(start.token);
     this.sessionOfToken.delete(start.token);
     this.starts.delete(sessionId);
+    this.frictions.forget(sessionId);
     this.finishes.forget(sessionId);
     this.lastReplies.close(sessionId);
     this.usage.forget(sessionId);
   }
 
+  public openSessions(): string[] {
+    return [...this.starts.keys()];
+  }
+
   public async beforeApplicationShutdown(): Promise<void> {
     await this.receiver.close();
+  }
+
+  private actorOf(token: string): CommandActor | null {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const taskId = this.starts.get(sessionId ?? "")?.taskId ?? null;
+    return sessionId === null || taskId === null
+      ? null
+      : { kind: "session", taskId, sessionId };
   }
 
   private reported(arrival: FrictionArrival): FrictionVerdict {
@@ -210,28 +237,14 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         reason: "invalid",
       };
     }
-    const reportedAt = this.clock.now();
-    const read = this.sentences.read({
+    return this.frictions.report({
+      taskId: start.taskId,
+      sessionId,
+      model: start.model,
+      agent: start.agentId,
+      agentVersion: start.agentVersion,
       text: arrival.text,
-      earlier: start.frictionsAt,
-      now: reportedAt,
     });
-    if (read.sentence === null) {
-      return { accepted: false, refusal: read.refusal, reason: read.reason };
-    }
-    start.frictionsAt = read.earlier;
-    this.events.publish(
-      new FrictionReportedEvent({
-        taskId: start.taskId,
-        sessionId,
-        sentence: read.sentence,
-        reportedAt,
-        model: start.model,
-        agent: start.agentId,
-        agentVersion: start.agentVersion,
-      }),
-    );
-    return { accepted: true, refusal: null };
   }
 
   private received(told: HookReport): void {
@@ -253,6 +266,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     const fresh = told.n > start.lastN;
     if (fresh) {
       start.lastN = told.n;
+      start.permissionMode = facts.permissionMode ?? start.permissionMode;
       const startsWork = this.status.startsWork({ event, facts });
       if (startsWork) {
         this.reports.forget(sessionId);
@@ -295,26 +309,21 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     read,
     at,
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
-    const { facts } = read;
+    const { facts, ask } = read;
     const conversation = start.agent?.conversation ?? null;
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: read.event,
       facts,
+      ask,
     });
     this.record({ queued, report, facts, at }, status);
     if (status === "needs-input" && before !== "needs-input") {
-      const ask = read.ask ?? {
-        ask: "permission",
-        request: "",
-      };
       this.events.publish(
-        new SessionInputNeededEvent(
-          start.taskId,
-          queued.sessionId,
-          ask.ask,
-          ask.request,
-        ),
+        inputNeededBy(ask, {
+          taskId: start.taskId,
+          sessionId: queued.sessionId,
+        }),
       );
     }
     if (
@@ -463,10 +472,24 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     conversationId: string;
   }): Promise<void> {
     try {
-      await this.writer.write(queued, (session, at) =>
-        session.converse(conversationId, at),
-      );
+      const left: SessionConversationLeftEvent[] = [];
+      await this.writer.write(queued, (session, at) => {
+        const { conversationId: earlier, conversationFile } = session;
+        const moved = session.converse(conversationId, at);
+        if (moved && conversationFile !== null) {
+          left.push(
+            new SessionConversationLeftEvent(
+              start.taskId,
+              queued.sessionId,
+              earlier,
+              conversationFile,
+            ),
+          );
+        }
+        return moved;
+      });
       start.conversationId = conversationId;
+      this.events.publishAll(left);
     } catch (error) {
       this.logger.warn("the conversation a session moved to was not kept", {
         sessionId: queued.sessionId,

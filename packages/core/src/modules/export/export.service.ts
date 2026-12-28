@@ -1,6 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
-import { CommentService } from "@repo/core/modules/comment/comment.service";
+import {
+  type CommentThreadResponseDto,
+  CommentService,
+} from "@repo/core/modules/comment/comment.service";
 import {
   ARCHIVE_WRITER_PORT,
   type ArchiveWriterPort,
@@ -14,6 +17,7 @@ import type {
   Exported,
   ExportedDocument,
   ExportTaskEntry,
+  ExportThreadSource,
 } from "@repo/core/modules/export/domain/export/export.types";
 import { ExportManifestDomainService } from "@repo/core/modules/export/domain/services/export-manifest/export-manifest.domain-service";
 import { ExportNameDomainService } from "@repo/core/modules/export/domain/services/export-name/export-name.domain-service";
@@ -26,6 +30,7 @@ import {
   TaskService,
 } from "@repo/core/modules/task/task.service";
 import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
+import { authorLine } from "@repo/sdk/author-line";
 import { documentContentHash } from "@repo/server-contract/document-content";
 
 const MANIFEST_FILE = "manifest.json";
@@ -34,6 +39,16 @@ const MANIFEST_INDENT = 2;
 interface DocumentSource {
   paths: string[];
   read: (path: string) => Promise<Uint8Array | null>;
+}
+
+function threadSourceOf(thread: CommentThreadResponseDto): ExportThreadSource {
+  return {
+    ...thread,
+    comments: thread.comments.map((comment) => ({
+      ...comment,
+      author: { name: authorLine(comment) },
+    })),
+  };
 }
 
 export type { Exported } from "@repo/core/modules/export/domain/export/export.types";
@@ -131,7 +146,13 @@ export class ExportService {
         });
       }
     }
-    return { folder, task, files, documents, threads };
+    return {
+      folder,
+      task,
+      files,
+      documents,
+      threads: threads.map(threadSourceOf),
+    };
   }
 
   private async sourceOf(task: TaskSummary): Promise<DocumentSource> {

@@ -36,6 +36,11 @@ export const FLOW_START_EXCEPTION_MESSAGES = {
     text: "An MCP server this flow uses is not signed in",
     detail: "Sign in to it, then start the flow again.",
   },
+  "FLOW_START.NEEDS_OWN_TASK": {
+    text: "This flow needs a task of its own",
+    detail:
+      "This task has another value for a label the flow always sets. Start it in a new task.",
+  },
   "FLOW_START.REFUSED": {
     text: "This flow cannot start as it is",
     detail: "Settle what stops it, then start it again.",

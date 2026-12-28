@@ -1,4 +1,4 @@
-import type { Session, TaskRun, TaskRunStep } from "@repo/sdk";
+import type { Session, TaskCost, TaskRun, TaskRunStep } from "@repo/sdk";
 import type * as ReactQuery from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -42,6 +42,7 @@ type Showing = {
   runs?: readonly TaskRun[];
   standalone?: boolean;
   note?: string | null;
+  cost?: TaskCost | null;
 };
 
 const TASK_ID = "0190a4c0-0000-7000-8000-0000000000aa";
@@ -86,6 +87,7 @@ async function showList({
   runs = [],
   standalone = false,
   note = null,
+  cost = null,
 }: Showing = {}): Promise<HTMLElement> {
   const rootRoute = createRootRoute({
     component: () => (
@@ -101,6 +103,7 @@ async function showList({
           now={NOW}
           standalone={standalone}
           note={note}
+          cost={cost}
         />
       </TooltipProvider>
     ),
@@ -168,6 +171,28 @@ function lines(section: HTMLElement): string[] {
     .getAllByRole("link")
     .map((link) => link.textContent ?? "");
 }
+
+it("says what a session cost before its last activity, and nothing beside one that cost nothing", async () => {
+  const list = await showList({
+    sessions: [PLAN, TESTS],
+    cost: {
+      total: { usd: 3, notKnown: [] },
+      runs: [],
+      steps: [],
+      sessions: [
+        { sessionId: PLAN.id, amount: { usd: 3, notKnown: [] } },
+        { sessionId: TESTS.id, amount: { usd: 0, notKnown: [] } },
+      ],
+    },
+  });
+
+  expect(
+    within(list).getByRole("link", { name: /Plan the fix/ }),
+  ).toHaveTextContent("Plan the fixCost $3.00Last activity");
+  expect(
+    within(list).getByRole("link", { name: /Write the tests/ }),
+  ).not.toHaveTextContent("Cost");
+});
 
 it("lists the task's sessions, the most recently active first, each with its age, and counts them", async () => {
   const section = await showList();

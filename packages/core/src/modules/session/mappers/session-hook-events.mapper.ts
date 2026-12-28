@@ -1,8 +1,13 @@
-import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentAsk,
+  AgentEvent,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { SessionFileWrittenEvent } from "@repo/core/modules/session/domain/session/session-file-written.event";
+import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionPromptSubmittedEvent } from "@repo/core/modules/session/domain/session/session-prompt-submitted.event";
 import { SessionReplyEndedEvent } from "@repo/core/modules/session/domain/session/session-reply-ended.event";
 import { SessionReplyFailedEvent } from "@repo/core/modules/session/domain/session/session-reply-failed.event";
+import { SessionSubagentEndedEvent } from "@repo/core/modules/session/domain/session/session-subagent-ended.event";
 import type { HookFacts } from "@repo/core/modules/session/domain/session/session.types";
 
 export interface HookEventSource {
@@ -16,7 +21,20 @@ export type HookEvent =
   | SessionFileWrittenEvent
   | SessionPromptSubmittedEvent
   | SessionReplyEndedEvent
-  | SessionReplyFailedEvent;
+  | SessionReplyFailedEvent
+  | SessionSubagentEndedEvent;
+
+export function inputNeededBy(
+  asked: AgentAsk | null,
+  { taskId, sessionId }: Pick<HookEventSource, "taskId" | "sessionId">,
+): SessionInputNeededEvent {
+  return new SessionInputNeededEvent(
+    taskId,
+    sessionId,
+    asked?.ask ?? "permission",
+    asked?.request ?? "",
+  );
+}
 
 export function hookEventsOf(
   event: AgentEvent,
@@ -43,6 +61,9 @@ export function hookEventsOf(
         stepIndex,
       ),
     ];
+  }
+  if (event === "subagent-ended") {
+    return [new SessionSubagentEndedEvent(taskId, sessionId)];
   }
   if (event === "reply-failed") {
     return [new SessionReplyFailedEvent(taskId, sessionId, stepIndex)];

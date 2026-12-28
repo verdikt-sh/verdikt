@@ -1,4 +1,7 @@
-import type { ClosingMessageReading } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import type {
+  AgentUnattendedRun,
+  ClosingMessageReading,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { z } from "zod";
 
 const closingMessageSchema = z.object({
@@ -6,11 +9,18 @@ const closingMessageSchema = z.object({
   outputs: z.record(z.string(), z.string().nullable()),
 });
 
+const COMMAND_NOTE =
+  "Only a question the `verdikt` command puts to the user is answered, in the app: the command waits for the answer.";
+
 export function unattendedInstructionOf(
-  instruction: string,
+  {
+    instruction,
+    requestsFolder,
+  }: Pick<AgentUnattendedRun, "instruction" | "requestsFolder">,
   finalMessage: string,
 ): string {
-  return `${instruction}\n\nNobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with ${finalMessage}. reply holds your answer to the step: when the step asks for a last line once it is done, that line ends reply. outputs holds a text for each output of the step, or null for one you have no value for. This message alone records the outputs of this run: where the step says to record them with a command, leave that command out, and the step is done without it.`;
+  const commandNote = requestsFolder === null ? "" : ` ${COMMAND_NOTE}`;
+  return `${instruction}\n\nNobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with ${finalMessage}. reply holds your answer to the step: when the step asks for a last line once it is done, that line ends reply. outputs holds a text for each output of the step, or null for one you have no value for. This message alone records the outputs of this run: where the step says to record them with a command, leave that command out, and the step is done without it.${commandNote}`;
 }
 
 export function skillPromptOf({

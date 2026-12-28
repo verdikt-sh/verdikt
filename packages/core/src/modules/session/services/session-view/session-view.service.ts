@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
@@ -31,6 +32,12 @@ export interface SessionView {
   agent: string;
 }
 
+export interface SessionCaller {
+  taskId: string;
+  laneId: string | null;
+  agent: string;
+}
+
 @Injectable()
 export class SessionViewService {
   public constructor(
@@ -38,6 +45,7 @@ export class SessionViewService {
     private readonly sessions: SessionRepositoryPort,
     private readonly status: SessionStatusService,
     private readonly conversations: SessionConversationService,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async forTasks(
@@ -69,6 +77,26 @@ export class SessionViewService {
         .filter((view) => this.mayBeBusy(view))
         .map(({ id }) => id),
     );
+  }
+
+  public async titlesOf(
+    sessionIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const sessions = await this.sessions.findByIds(sessionIds);
+    return new Map(sessions.map(({ id, title }) => [id, title]));
+  }
+
+  public async callerOf(sessionId: string): Promise<SessionCaller | null> {
+    const session = await this.sessions.getById(sessionId);
+    return session === null
+      ? null
+      : {
+          taskId: session.taskId,
+          laneId: session.laneId,
+          agent:
+            this.agents.find(session.agent)?.description.shortLabel ??
+            session.agent,
+        };
   }
 
   public async countsFor(

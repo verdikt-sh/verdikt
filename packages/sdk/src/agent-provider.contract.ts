@@ -18,6 +18,7 @@ export const agentCapabilitySchema = z.enum([
   "accounts",
   "sign-in",
   "print",
+  "cost",
 ]);
 
 export const agentPermissionModeSchema = z.strictObject({
@@ -110,6 +111,8 @@ export type AgentInstallation = z.infer<typeof agentInstallationSchema>;
 export type FoundAgent = z.infer<typeof foundAgentSchema>;
 
 export type AgentSignIn = z.infer<typeof agentSignInSchema>;
+
+export type MissingAgent = z.infer<typeof missingAgentSchema>;
 
 export type AgentModel = z.infer<typeof agentModelSchema>;
 

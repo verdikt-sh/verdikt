@@ -336,7 +336,11 @@ export class StepTestService implements OnModuleDestroy {
     { plan, cwd }: { plan: StepTestPlan; cwd: string },
   ): Promise<TestEnd> {
     const { script } = plan;
-    const verdict = await this.gate.verdictIn({ script, place: cwd });
+    const verdict = await this.gate.verdictIn({
+      script,
+      place: cwd,
+      secrets: plan.secrets,
+    });
     if (verdict.kind !== "open") {
       return { failure: { kind: verdict.kind }, ...NOT_RUN };
     }
@@ -359,6 +363,7 @@ export class StepTestService implements OnModuleDestroy {
       return { failure: null, ...NOT_RUN };
     }
     const channel = await this.sessions.commandChannel({
+      step: null,
       declared: plan.declared,
       onAnswer: null,
       onTool: null,

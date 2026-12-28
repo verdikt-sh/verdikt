@@ -34,7 +34,11 @@ export interface RunAgainInput extends RunAgainTarget {
   ab: AbAgain | null;
 }
 
-export type FlowStartTarget = ExpandInput | RunAgainInput;
+export interface FlowStartAsked extends Omit<ExpandInput, "repoId"> {
+  repoId: string | null;
+}
+
+export type FlowStartTarget = FlowStartAsked | RunAgainInput;
 
 export interface AbAgainView extends AbTarget {
   goal: string;

@@ -6,6 +6,11 @@ import { sql } from "kysely";
 
 import { lockContentInUse } from "~/sync/database/content-lock.repository";
 import {
+  forgetTaskLabels,
+  saveLabelName,
+  saveTaskLabels,
+} from "~/sync/database/label-write.repository";
+import {
   type PrunableUpsert,
   staysPruned,
   upsertPruned,
@@ -51,9 +56,21 @@ export async function writeSynced(
       ? PLAIN
       : { status: "refused", code: SYNC_REFUSAL_CODES.PARENT_NOT_FOUND };
   }
+  if (write.kind === "label") {
+    return (await saveTaskLabels(trx, write.labels))
+      ? PLAIN
+      : { status: "refused", code: SYNC_REFUSAL_CODES.PARENT_NOT_FOUND };
+  }
   const { upsert } = write;
   if (upsert.table === "task") {
-    return writtenIf(await saveTask(trx, upsert));
+    const saved = await saveTask(trx, upsert);
+    if (saved && upsert.fields.deleted_at !== null) {
+      await forgetTaskLabels(trx, upsert.key.id);
+    }
+    return writtenIf(saved);
+  }
+  if (upsert.table === "label_name") {
+    return writtenIf(await saveLabelName(trx, upsert));
   }
   if (upsert.table === "task_activity") {
     return writtenIf(await saveTaskActivity(trx, upsert));
@@ -324,13 +341,19 @@ function savePrunable(
     }
     case "comment": {
       const fields = { pruned_through: null, ...upsert.fields };
+      const { written_with } = fields;
       return trx
         .insertInto("comment")
         .values({ ...upsert.key, ...fields, sync_seq: UNNUMBERED })
         .onConflict((conflict) =>
           conflict
             .column("id")
-            .doUpdateSet(fields)
+            .doUpdateSet({
+              ...fields,
+              written_with: sql<
+                string | null
+              >`coalesce(${written_with}::text, case when comment.body = excluded.body then comment.written_with end)`,
+            })
             .whereRef("comment.owner", "=", "excluded.owner")
             .whereRef("comment.org_id", "=", "excluded.org_id"),
         )

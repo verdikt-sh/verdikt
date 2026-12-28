@@ -142,6 +142,62 @@ describe("SessionConversationService", () => {
     );
   }
 
+  it("tells where the conversation of a started session is, and nothing for one never started", async () => {
+    await boot();
+    await locate();
+    await expect(
+      conversations.placesOf({ sessionIds: [SESSION] }),
+    ).resolves.toEqual([]);
+    const startedAt = new Date("2026-12-24T09:00:00.000Z");
+    await writer.change(SESSION, (session) => {
+      session.start(startedAt);
+      return true;
+    });
+
+    const places = [
+      {
+        sessionId: SESSION,
+        taskId: TASK,
+        agent: "claude",
+        stepIndex: null,
+        conversationId: CONVERSATION,
+        conversationFile: PLACE.file,
+        startedAt,
+        lastActiveAt: startedAt,
+      },
+    ];
+    await expect(
+      conversations.placesOf({ sessionIds: [SESSION, "unknown"] }),
+    ).resolves.toEqual(places);
+    await expect(
+      conversations.placesOf({ conversationIds: [CONVERSATION] }),
+    ).resolves.toEqual(places);
+  });
+
+  it("lists the started sessions changed since a date, with their conversation", async () => {
+    await boot();
+    await locate();
+    const { updatedAt } = await stored();
+    await expect(conversations.changedSince(updatedAt)).resolves.toEqual([]);
+    await writer.change(SESSION, (session) => {
+      session.start(updatedAt);
+      return true;
+    });
+
+    await expect(conversations.changedSince(updatedAt)).resolves.toEqual([
+      {
+        sessionId: SESSION,
+        taskId: TASK,
+        conversationId: CONVERSATION,
+        conversationFile: PLACE.file,
+        changedAt: updatedAt,
+      },
+    ]);
+    await expect(
+      conversations.changedSince(new Date(updatedAt.getTime() + 1)),
+    ).resolves.toEqual([]);
+  });
+
   function keptEvents(): ConversationKeptEvent[] {
     const heard: ConversationKeptEvent[] = [];
     bed.module.get(EventBus).subscribe((event) => {

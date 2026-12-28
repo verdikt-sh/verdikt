@@ -9,9 +9,12 @@ import type { ContractRouterClient } from "@orpc/contract";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
+import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import { CostService } from "@repo/core/modules/cost/cost.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -27,6 +30,8 @@ import {
   type FakeTaskCreation,
   fakeTaskCreationOf,
 } from "@repo/core/test-utils/task-creation-testing";
+import { CommandQuestionFeed } from "@repo/host/command/command-question-feed";
+import { CommandWrites } from "@repo/host/command/command-writes";
 import { HostModule } from "@repo/host/host.module";
 import { hostRouter } from "@repo/host/rpc/host.router";
 import { HostRpcServer } from "@repo/host/rpc/rpc.server";
@@ -68,10 +73,15 @@ async function start(): Promise<void> {
     commandBus: app.get(CommandBus),
     scripts: app.get(ScriptService),
     sessions: app.get(SessionService),
+    commandQuestions: app.get(CommandQuestionService),
+    questionFeed: new CommandQuestionFeed(app.get(CommandQuestionService)),
+    commandWrites: new CommandWrites(),
     documents: app.get(DocumentService),
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    labels: app.get(LabelService),
+    costs: app.get(CostService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
     tools: app.get(ToolService),
@@ -185,6 +195,13 @@ describe("the repos and the real tasks over the host router", () => {
     const { code } = asError(error);
     expect(code).toBe("REPO.NOT_A_REPOSITORY");
     expect(isExceptionCode(code)).toBe(true);
+  });
+
+  it("takes no folder from the window, which has the picker", async () => {
+    const { error } = await safe(client.repo.addFolder({ path: ROOT }));
+
+    expect(asError(error).code).toBe("FORBIDDEN");
+    await expect(client.repo.list()).resolves.toEqual({ repos: [] });
   });
 
   it("creates a task in a repo, with its worktree, and lists it first", async () => {

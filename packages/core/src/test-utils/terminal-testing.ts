@@ -56,6 +56,7 @@ const CLAUDE: AgentProviderPort = {
   unattended: null,
   signIn: null,
   print: null,
+  cost: null,
 };
 
 export const TERMINAL_SIZE = { cols: 80, rows: 24 };

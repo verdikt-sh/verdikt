@@ -8,6 +8,10 @@ import { z } from "zod";
 
 const PAYLOAD = versionedJson<JsonValue>(z.json());
 
+export function sessionEventPayloadOf(json: string): JsonValue {
+  return PAYLOAD.parse(json);
+}
+
 export class SessionEventMapper implements PersistenceMapper<
   SessionEventAggregate,
   SessionEventTable
@@ -21,7 +25,7 @@ export class SessionEventMapper implements PersistenceMapper<
         n: row.n,
         event: row.event,
         status: row.status,
-        payload: PAYLOAD.parse(row.payload_json),
+        payload: sessionEventPayloadOf(row.payload_json),
         payloadBytes: row.payload_bytes,
       },
       createdAt: row.created_at,

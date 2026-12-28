@@ -302,6 +302,7 @@ const PLATFORM_FLOWS: FlowGroups = {
           problem: null,
           local: null,
           deletedLocally: false,
+          labels: [],
         },
       ],
     },

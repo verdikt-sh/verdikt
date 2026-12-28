@@ -69,6 +69,9 @@ export class SessionStatusDomainService {
     if (change.kind === "marked-unread") {
       return live.markedUnread ? live : { ...live, markedUnread: true };
     }
+    if (change.kind === "marked-read") {
+      return this.viewed(live, true);
+    }
     return this.viewed(live, change.opened);
   }
 

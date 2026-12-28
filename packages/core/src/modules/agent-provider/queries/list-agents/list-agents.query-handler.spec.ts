@@ -29,6 +29,7 @@ it("lists each agent with its names, what installs it and what it can do", async
         "skills",
         "accounts",
         "print",
+        "cost",
       ],
     },
     {
@@ -42,6 +43,7 @@ it("lists each agent with its names, what installs it and what it can do", async
         "status",
         "resume",
         "sign-in",
+        "cost",
       ],
     },
     {

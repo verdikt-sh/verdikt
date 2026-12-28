@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquare } from "lucide-react";
 import { type ReactNode, type RefObject, useRef } from "react";
 
+import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { RunFrom } from "~/components/run-from";
 import { RunsWhere } from "~/components/runs-where";
@@ -11,7 +12,6 @@ import { Button } from "~/components/ui/button";
 import { Kbd } from "~/components/ui/kbd";
 import {
   AsksFor,
-  AsksNothing,
   FlowNotLoaded,
 } from "~/features/new-task/components/flow-asks";
 import { FlowList } from "~/features/new-task/components/flow-list";
@@ -36,9 +36,12 @@ import { useConfirm } from "~/hooks/use-confirm";
 import { continuesWith, launchProblemOf } from "~/lib/flow-launch-from";
 import { launchesFromList } from "~/lib/launch-ask";
 import { MESSAGES } from "~/lib/messages";
+import { flowSetLabels, takenKeys } from "~/lib/new-task-labels";
 import { NO_FLOW, NO_FLOW_NAME } from "~/lib/new-task-search";
 import { AT_DEFAULT } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
+
+const NO_VALUES: Readonly<Record<string, string>> = {};
 
 type FlowChoiceProps = {
   pick: string;
@@ -129,7 +132,14 @@ function PickedAction({
   }
   return (
     <>
-      {known.onCheckout ? <RunsWhere onCheckout /> : <AsksNothing />}
+      {known.onCheckout && <RunsWhere onCheckout />}
+      <div className="-my-1 -mr-1 -ml-2.5 max-h-28 min-w-0 overflow-y-auto py-1 pr-1 pl-2.5">
+        <DraftLabels
+          draft={known.id}
+          fromFlow={flowSetLabels(known, NO_VALUES)}
+          taken={takenKeys(known)}
+        />
+      </div>
       <Button
         ref={button}
         size="sm"

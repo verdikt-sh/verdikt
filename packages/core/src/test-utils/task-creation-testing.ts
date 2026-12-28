@@ -345,12 +345,16 @@ export function firstSessionIdOf(taskId: string): string {
 
 export function pickUpATask(
   bed: TaskCreationBed,
-  { taskId, repoId }: { taskId: string; repoId: string },
+  {
+    taskId,
+    repoId,
+    orgId = "org-1",
+  }: { taskId: string; repoId: string; orgId?: string },
 ): Promise<TaskResponseDto> {
   return bed.module.get(TaskService).pickUp({
     taskId,
     repoId,
-    orgId: "org-1",
+    orgId,
     memberId: "member-grace",
     memberName: "Grace",
     title: "Their task",
@@ -396,6 +400,7 @@ export async function createTaskInRepo(
   const repo = await bed.addRepo({ root, originUrl });
   await bed.commands.execute(
     new CreateTaskCommand({
+      labels: [],
       withoutTools: [],
       askToolsOf: [],
       startRef: null,

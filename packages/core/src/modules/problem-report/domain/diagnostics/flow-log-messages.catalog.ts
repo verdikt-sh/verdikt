@@ -46,7 +46,6 @@ export const FLOW_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "an archive run could not be written again",
   "an archive run ended with no failure written",
   "an unfinished run stays as the app left it",
-  "claude --version could not run",
   "flow file unreadable",
   "flow step starts are left behind, the server does not take them",
   "flow step starts wait for the server",

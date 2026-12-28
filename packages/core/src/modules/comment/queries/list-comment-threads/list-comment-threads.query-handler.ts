@@ -30,7 +30,9 @@ export class ListCommentThreadsQueryHandler implements IQueryHandler<ListComment
         at: this.clock.now(),
         taskId: props.taskId,
       }),
-      this.threads.findByDocument(props.taskId, props.path),
+      props.path === null
+        ? this.threads.findByTasks([props.taskId])
+        : this.threads.findByDocument(props.taskId, props.path),
     ]);
     return {
       threads: threads.map((thread) => this.#mapper.toResponse(thread, naming)),

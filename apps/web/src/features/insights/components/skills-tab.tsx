@@ -18,6 +18,7 @@ import {
 import { InsightsNotice } from "~/features/insights/components/insights-notice";
 import { ShareBar } from "~/features/insights/components/share-bar";
 import { SkillName } from "~/features/insights/components/skill-name";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { formatCount, formatPercent } from "~/lib/format";
 
 type SkillsTabProps = { skills: InsightsSkills; narrowed: boolean };
@@ -66,13 +67,16 @@ export function SkillsTab({ skills: found, narrowed }: SkillsTabProps) {
 
 function SkillsTable({ rows }: { rows: readonly InsightsSkill[] }) {
   const most = Math.max(0, ...rows.map(({ uses }) => uses));
+  const showsMembers = useShowsMembers();
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Skill</TableHead>
           <SortedHead>Uses</SortedHead>
-          <TableHead className="text-right">Members</TableHead>
+          {showsMembers && (
+            <TableHead className="text-right">Members</TableHead>
+          )}
           <WideHead>By a person</WideHead>
           <WideHead>By a flow</WideHead>
           <WideHead>By the agent</WideHead>
@@ -90,9 +94,11 @@ function SkillsTable({ rows }: { rows: readonly InsightsSkill[] }) {
             <TableCell>
               <ShareBar count={row.uses} most={most} />
             </TableCell>
-            <TableCell className="text-right">
-              {formatCount(row.members)}
-            </TableCell>
+            {showsMembers && (
+              <TableCell className="text-right">
+                {formatCount(row.members)}
+              </TableCell>
+            )}
             <WideCell>{formatCount(row.byPerson)}</WideCell>
             <WideCell>{formatCount(row.byFlow)}</WideCell>
             <WideCell>{formatCount(row.byAgent)}</WideCell>
@@ -105,6 +111,7 @@ function SkillsTable({ rows }: { rows: readonly InsightsSkill[] }) {
 
 function FlowsTable({ rows }: { rows: readonly InsightsFlow[] }) {
   const most = Math.max(0, ...rows.map(({ starts }) => starts));
+  const showsMembers = useShowsMembers();
   return (
     <Table>
       <TableHeader>
@@ -112,7 +119,7 @@ function FlowsTable({ rows }: { rows: readonly InsightsFlow[] }) {
           <TableHead>Flow</TableHead>
           <WideHead>Steps</WideHead>
           <SortedHead>Runs</SortedHead>
-          <WideHead>Members</WideHead>
+          {showsMembers && <WideHead>Members</WideHead>}
           <TableHead className="text-right whitespace-normal">
             Reached the last step
           </TableHead>
@@ -134,7 +141,7 @@ function FlowsTable({ rows }: { rows: readonly InsightsFlow[] }) {
             <TableCell>
               <ShareBar count={starts} most={most} />
             </TableCell>
-            <WideCell>{formatCount(members)}</WideCell>
+            {showsMembers && <WideCell>{formatCount(members)}</WideCell>}
             <TableCell className="text-right">
               {formatPercent(reachedLast / starts)}
             </TableCell>

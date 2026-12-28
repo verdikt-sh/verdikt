@@ -1,9 +1,7 @@
+import type { AnchorUnit, UnitKind } from "@repo/passage/quote-anchor";
+import type { Placement } from "@repo/passage/resolve";
+
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
-import type {
-  AnchorUnit,
-  UnitKind,
-} from "~/features/reader/lib/anchor/quote-anchor";
-import type { Placement } from "~/lib/comment-anchor";
 
 export type OpenUnit = { unit: number; kind: UnitKind };
 

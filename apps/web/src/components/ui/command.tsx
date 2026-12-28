@@ -101,13 +101,15 @@ function CommandInput({
 
 function CommandList({
   className,
+  fades = false,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) {
+}: React.ComponentProps<typeof CommandPrimitive.List> & { fades?: boolean }) {
   return (
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
         "no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
+        fades && "more-to-scroll-y",
         className,
       )}
       {...props}

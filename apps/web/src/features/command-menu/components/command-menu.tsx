@@ -8,6 +8,7 @@ import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useAgentLaunchBlocks } from "~/api/agent.queries";
 import { useDocLinkTarget } from "~/api/doc-link.queries";
 import { useTaskRuns } from "~/api/flow.queries";
+import { useTaskLabels } from "~/api/label.queries";
 import { useCachedOpenIn } from "~/api/open-in.queries";
 import { useServer } from "~/api/server.queries";
 import { useCachedTasksIn } from "~/api/task-list.queries";
@@ -39,7 +40,6 @@ import type {
 } from "~/features/command-menu/lib/sources";
 import type { SpaceChoices } from "~/features/command-menu/lib/switch-source";
 import { useChosenRepo } from "~/hooks/use-chosen-repo";
-import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useShownSpace, useShowSpace } from "~/hooks/use-current-organisation";
 import { useDocumentCopy } from "~/hooks/use-document-copy";
 import { type FlowEntries, useFlowEntries } from "~/hooks/use-flow-entries";
@@ -47,7 +47,6 @@ import { useRunRowAction } from "~/hooks/use-row-actions";
 import { trackCommand } from "~/lib/activity";
 import { type DocLink, type DocLinkTarget, parseDocUrl } from "~/lib/doc-link";
 import { chooseShortcut } from "~/lib/host";
-import { readsInsights } from "~/lib/insights-access";
 import { describeMenu } from "~/lib/open-in-menu";
 import { type Place, recentPlaces } from "~/lib/recent-places";
 import {
@@ -80,6 +79,7 @@ type CommandMenuBodyProps = {
   flow: FlowEntries;
   shownDocument: ShownDocument | null;
   rowContext: RowContext;
+  labels: boolean;
   archived: ArchivedList | null;
   onSearch: () => void;
   onFieldFocus: () => void;
@@ -103,7 +103,6 @@ export function keepMenuPrepared(queryClient: QueryClient): () => void {
 
 function useSpaceChoices(): SpaceChoices {
   const { current } = useShownSpace();
-  const { connection } = useCurrentConnection();
   const connections = useServer().data?.connections ?? [];
   return {
     organisations: connections.map(({ orgId, organisation }) => ({
@@ -111,10 +110,6 @@ function useSpaceChoices(): SpaceChoices {
       name: organisation.name,
     })),
     current,
-    insightsOf:
-      connection !== null && readsInsights(connection)
-        ? connection.organisation.name
-        : null,
   };
 }
 
@@ -203,10 +198,13 @@ export function CommandMenu({
       }),
   });
 
+  const labels = useTaskLabels(onScreen?.taskId ?? null)?.editable ?? false;
+
   const body = {
     onScreen,
     flow,
     rowContext,
+    labels,
     archived,
     onSearch,
     onFieldFocus,
@@ -308,6 +306,7 @@ function CommandMenuBody({
   flow,
   shownDocument,
   rowContext,
+  labels,
   archived,
   onSearch,
   onFieldFocus,
@@ -338,6 +337,7 @@ function CommandMenuBody({
     onScreen,
     recent,
     rowContext,
+    labels,
     shownDocument,
     spaces,
     flow,

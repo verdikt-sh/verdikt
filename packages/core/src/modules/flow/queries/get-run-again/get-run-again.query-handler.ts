@@ -32,7 +32,7 @@ export class GetRunAgainQueryHandler implements IQueryHandler<GetRunAgainQuery> 
 
   private async launchOf(input: ExpandInput): Promise<FlowLaunch | null> {
     try {
-      return await this.flows.expand(input);
+      return await this.flows.expandAgain(input);
     } catch (error) {
       if (error instanceof FlowNotFoundException) {
         return null;

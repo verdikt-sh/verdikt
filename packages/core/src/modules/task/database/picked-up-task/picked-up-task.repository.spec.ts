@@ -161,6 +161,16 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(all.map(({ state }) => state)).toEqual(["off", "off", "on"]);
     });
 
+    it("finds the picked up tasks among some ids", async () => {
+      const saved = pickedUp(1, "2026-11-20T10:00:00.000Z");
+      await tasks.save([saved, pickedUp(2, "2026-11-21T10:00:00.000Z")]);
+
+      const found = await tasks.findByIds([saved.taskId, "unknown"]);
+
+      expect(found.map(shown)).toEqual([shown(saved)]);
+      await expect(tasks.findByIds([])).resolves.toEqual([]);
+    });
+
     it("lists the tasks picked up from the oldest", async () => {
       await tasks.save([
         pickedUp(2, "2026-11-21T10:00:00.000Z"),

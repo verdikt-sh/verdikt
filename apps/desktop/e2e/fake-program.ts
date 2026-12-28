@@ -23,6 +23,7 @@ export interface FakeProgram {
   command: string;
   program: string;
   version: string;
+  env: Readonly<Record<string, string>>;
 }
 
 function quoted(value: string): string {
@@ -34,7 +35,7 @@ function stateOf(command: string): string {
 }
 
 export function installFakeProgram(
-  { command, program, version }: FakeProgram,
+  { command, program, version, env }: FakeProgram,
   answer: unknown,
 ): string {
   const directory = test.info().outputPath(`fake-${command}`);
@@ -48,6 +49,9 @@ export function installFakeProgram(
     [
       "#!/bin/sh",
       `if [ "$1" = "--version" ]; then echo '${version}'; exit 0; fi`,
+      ...Object.entries(env).map(
+        ([name, value]) => `export ${name}=${quoted(value)}`,
+      ),
       `exec ${quoted(process.execPath)} ${quoted(program)} ${quoted(stateOf(command))} ${quoted(answerFile)} "$@"`,
       "",
     ].join("\n"),

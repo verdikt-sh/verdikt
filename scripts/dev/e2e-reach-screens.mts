@@ -148,6 +148,12 @@ export const SCREENS: readonly Reach[] = [
     ],
   },
   {
+    area: "labels",
+    paths: [...core("label"), ...feature("labels")],
+    words: ["label", "labels"],
+    specs: ["costs", "flow-labels", "labels", "server-live-costs"],
+  },
+  {
     area: "moving a task",
     paths: feature("move-task"),
     words: ["move", "task-move", "in-space"],
@@ -192,12 +198,11 @@ export const SCREENS: readonly Reach[] = [
   },
   {
     area: "reader",
-    paths: feature("reader"),
+    paths: [...feature("reader"), "packages/passage/"],
     words: [
       "file-diff",
       "find-bar",
       "full-screen",
-      "markdown",
       "reader",
       "show-in-reader",
       "zoom",

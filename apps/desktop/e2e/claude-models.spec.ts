@@ -277,7 +277,9 @@ test("a session whose Claude Code has every hook turned off is marked in its hea
       await submitSession(page, PROMPT);
       await nextClaudeStart(0);
       const banner = page.getByRole("banner");
-      const mark = banner.getByText("No status", { exact: true });
+      const mark = banner
+        .locator('[data-slot="tooltip-trigger"]')
+        .filter({ hasText: /^No status$/u });
       const cutTitles = (): Promise<string[]> =>
         banner
           .locator("a, h1")

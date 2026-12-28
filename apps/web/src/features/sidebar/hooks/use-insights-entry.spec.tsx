@@ -39,6 +39,7 @@ function entryOf(
           incompatibility: null,
           copiesConversations: false,
           deletesConversations: false,
+          membersReadInsights: false,
         },
   );
   queryClient.setQueryData<InsightsStorageStatuses>(
@@ -55,15 +56,20 @@ function entryOf(
   }).result.current;
 }
 
-it.each(["owner", "admin"] as const)("offers Insights to an %s", (role) => {
-  expect(entryOf(role)).toEqual({ runningOut: false });
-});
+it.each(["owner", "admin", "member", null] as const)(
+  "offers Insights to everyone, here a role of %s",
+  (role) => {
+    expect(entryOf(role)).toEqual({ runningOut: false });
+  },
+);
 
-it("offers no Insights to a member, nor in Personal", () => {
-  expect(entryOf("member")).toBeNull();
-  expect(entryOf(null)).toBeNull();
-});
-
-it("says when the organisation shown runs out of storage", () => {
-  expect(entryOf("owner", true)).toEqual({ runningOut: true });
-});
+it.each([
+  ["owner", true],
+  ["admin", true],
+  ["member", false],
+] as const)(
+  "tells an %s that the organisation runs out of storage: %s",
+  (role, told) => {
+    expect(entryOf(role, true)).toEqual({ runningOut: told });
+  },
+);

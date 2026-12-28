@@ -37,6 +37,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetStores } from "~/__tests__/resettable-stores";
 import { preferencesShowing } from "~/__tests__/server-state";
 import { ProblemReportContainer } from "~/features/problem-report/problem-report.container";
+import { useProblemReportActions } from "~/hooks/use-problem-report";
 import { askProblemReport } from "~/lib/problem-report-ask";
 
 await import("~/features/problem-report/components/report-flow");
@@ -1412,6 +1413,46 @@ describe("the report an agent writes", () => {
     expect(
       await screen.findByText(/duplicates were not searched/u),
     ).toBeInTheDocument();
+  });
+});
+
+it("opens with exactly the report a question asks to publish", async () => {
+  let review: ReturnType<typeof useProblemReportActions>["review"] | null =
+    null;
+  function Asker() {
+    review = useProblemReportActions().review;
+    return null;
+  }
+  const toSession = vi.fn();
+  await showAt("/settings");
+  render(<Asker />);
+  const report: Report = {
+    title: "It closed",
+    type: "Bug",
+    sections: [{ kind: "words", text: "It closed on its own." }],
+  };
+
+  act(() => {
+    review?.({
+      questionId: SESSION,
+      report,
+      asker: "Claude",
+      opener: null,
+      toSession,
+    });
+  });
+  expect(await screen.findByText("written by Claude")).toBeInTheDocument();
+  expect(screen.queryByText("your words")).not.toBeInTheDocument();
+  expect(screen.getByText("This can't be undone.")).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: CREATE }));
+
+  await waitFor(() => {
+    expect(host.create).toHaveBeenCalledExactlyOnceWith(report);
+  });
+  expect(host.diagnostics).not.toHaveBeenCalled();
+  expect(screen.queryByText(/diagnostics/iu)).not.toBeInTheDocument();
+  await waitFor(() => {
+    expect(toSession).toHaveBeenCalledTimes(1);
   });
 });
 

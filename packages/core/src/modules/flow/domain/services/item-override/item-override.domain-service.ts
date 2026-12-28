@@ -1,11 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  FlowSnapshot,
   InputValue,
   ItemValue,
   SnapshotSkillStep,
   SnapshotStep,
   Step,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
+import { runsInSession } from "@repo/core/modules/flow/domain/flow/session-step.types";
 import {
   type Budget,
   type ItemOverride,
@@ -20,6 +22,7 @@ import {
   AGENT_NAMES,
   type AgentName,
   isAgentName,
+  TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   SESSION_EFFORTS,
@@ -134,7 +137,28 @@ export class ItemOverrideDomainService {
       : `The item ${label} has a wrong budget: ${budget.error}.`;
   }
 
-  public agentsPlaying(
+  public agentsOf(flow: Pick<FlowSnapshot, "steps" | "inputs">): AgentName[] {
+    return [
+      ...this.agentsIn(flow.steps, flow.inputs),
+      ...flow.steps.flatMap((step) =>
+        step.kind === "flow" ? this.agentsIn(step.flow.steps, []) : [],
+      ),
+    ];
+  }
+
+  private agentsIn(
+    steps: readonly SnapshotStep[],
+    inputs: readonly InputValue[],
+  ): AgentName[] {
+    return steps.flatMap((step) => {
+      if (step.kind === "merge") {
+        return [TASK_AGENT];
+      }
+      return runsInSession(step) ? this.agentsPlaying(step, inputs) : [];
+    });
+  }
+
+  private agentsPlaying(
     step: Pick<SnapshotSkillStep, "agent" | "foreach">,
     inputs: readonly InputValue[],
   ): AgentName[] {

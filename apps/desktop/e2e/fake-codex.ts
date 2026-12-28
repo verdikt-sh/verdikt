@@ -6,12 +6,16 @@ const COMMAND = "codex";
 
 export type CodexRun = { args: string[]; cwd: string };
 
-export function fakeCodex(answer: unknown = {}): string {
+export function fakeCodex(
+  answer: unknown = {},
+  { shell = null }: { shell?: string | null } = {},
+): string {
   return installFakeProgram(
     {
       command: COMMAND,
       program: fakeCodexProgram,
       version: "codex-cli 0.179.0",
+      env: shell === null ? {} : { FAKE_CODEX_SHELL: shell },
     },
     answer,
   );

@@ -27,6 +27,10 @@ export const NAMES_ALLOWED = [
     reason: "an old address of the settings, which still opens them",
   },
   {
+    files: String.raw`/packages/sdk/src/agent-(?:provider|account)\.commands\.ts$`,
+    reason: "the words a command is searched by, and an example that runs",
+  },
+  {
     files: String.raw`${CORE}flow/domain/(?:flow/flow-format\.catalog|services/workflow-step/workflow-step\.domain-service)\.ts$`,
     reason: "a `workflow:` step runs a workflow of Claude Code",
   },
@@ -47,7 +51,7 @@ export const NAMES_ALLOWED = [
     reason: "a value kept before agents had names",
   },
   {
-    files: String.raw`${CORE}problem-report/domain/diagnostics/(?:flow-)?log-messages\.catalog\.ts$`,
+    files: String.raw`${CORE}problem-report/domain/diagnostics/agent-log-messages\.catalog\.ts$`,
     reason: "the log lines the module of one agent writes",
   },
   {
@@ -72,12 +76,12 @@ export const agentIsNotNamed = {
     type: "problem",
     docs: {
       description:
-        "Refuse the name of one coding agent in the texts, and in the screens in the names of things too, outside a short list of files that each say why, so nothing assumes which agent runs (ADR-0313).",
+        "Refuse the name of one coding agent in the texts, and in the screens in the names of things too, outside a short list of files that each say why, so nothing assumes which agent runs (ADR-0323).",
     },
     schema: [],
     messages: {
       named:
-        "`{{text}}` names one coding agent, but another one may be running. Show the name of the agent really used (`useAgentLabel(session.agent)` in a screen, its description in the core), or write `the agent` when it is not known. When the fact is about that agent alone, add the file and the reason to `NAMES_ALLOWED` in `oxlint-plugins/shared/style/agent-is-not-named.js` (ADR-0313).",
+        "`{{text}}` names one coding agent, but another one may be running. Show the name of the agent really used (`useAgentLabel(session.agent)` in a screen, its description in the core), or write `the agent` when it is not known. When the fact is about that agent alone, add the file and the reason to `NAMES_ALLOWED` in `oxlint-plugins/shared/style/agent-is-not-named.js` (ADR-0323).",
     },
   },
   create(context) {

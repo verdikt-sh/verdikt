@@ -6,6 +6,10 @@ export const AGENT_PLUGIN_MANIFEST = ".claude-plugin/plugin.json";
 
 export const AGENT_COMMAND_PATH = "lib/verdikt";
 
+export const SESSION_COMMAND_FOLDER = "bin";
+
+export const SESSION_COMMAND_PATH = `${SESSION_COMMAND_FOLDER}/verdikt`;
+
 export const AGENT_COMMAND_SCRIPT_PATH = "lib/verdikt.cjs";
 
 export const REPORT_ISSUE_SKILL_PATH = `skills/${REPORT_ISSUE_SKILL_NAME}/SKILL.md`;
@@ -23,4 +27,5 @@ export interface AgentPluginFile {
 export interface AgentPluginPlace {
   folder: string;
   executable: string;
+  client: string | null;
 }

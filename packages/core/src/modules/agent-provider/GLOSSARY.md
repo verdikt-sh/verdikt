@@ -2,7 +2,7 @@
 
 Capability: hands the rest of Verdikt the coding agents it can run.
 
-Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0313). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.missing()` names the agents of a start that are not installed.
+Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0323). `ListAgentsQuery` answers the descriptions and the capabilities without starting a program; `FindAgentQuery` looks for one agent and `ListAgentModelsQuery` reads its models and `ReadAgentSignInQuery` asks an agent whether it is signed in, each agent asked by itself so a slow program delays only its own answer. `AgentProviderService.missing()` names the agents of a start that are not installed.
 
 ## Language
 
@@ -15,16 +15,20 @@ What one agent gives the rest of Verdikt: its description, how to find it, and e
 _Avoid_: driver, integration, backend
 
 **Description**:
-What is known of an agent before anything runs: its id, its names, its icon, how it is installed, its permission modes, where its skills and settings are and what a step of a flow may ask of it.
+What is known of an agent before anything runs: its id, its names, its icon, how it is installed, its permission modes, where its skills and settings are, how the name of a model is written and what a step of a flow may ask of it.
 _Avoid_: manifest, metadata
 
 **Capability**:
-Something an agent can do for Verdikt that another one may lack, such as holding a session, listing its models or offering accounts.
+Something an agent can do for Verdikt that another one may lack, such as holding a session, listing its models, offering accounts or having its cost counted.
 _Avoid_: feature flag, support level
 
 **Step capability**:
 What an agent can do in a step of a flow: take MCP servers, go on from a conversation, run a workflow, or have its usage counted.
 _Avoid_: feature, support, permission
+
+**Token source**:
+What an agent leaves on this device that says how many tokens each reply took. An agent gives it with the public prices of its models, or gives neither and has no cost (ADR-0295).
+_Avoid_: usage source, spend source, transcript
 
 **Ready agent**:
 An agent whose program was found and whose options were accepted, which can be given one start.

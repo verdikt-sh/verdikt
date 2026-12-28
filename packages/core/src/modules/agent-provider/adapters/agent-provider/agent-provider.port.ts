@@ -1,8 +1,13 @@
 import type {
+  AgentPrices,
+  TokenReading,
+} from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
+import type {
   AgentAsk,
   AgentDescription,
   AgentEffort,
   AgentEvent,
+  AgentPermissionMode,
   AgentStart,
   AgentStop,
   AgentUnattendedRun,
@@ -13,6 +18,15 @@ import type {
   TranscriptMessage,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 
+export type {
+  AgentPrices,
+  ReplyTokens,
+  TokenCounts,
+  TokenReading,
+  UnreadReplies,
+  MissingConversation,
+  ModelPrice,
+} from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
 export type {
   AgentAsk,
   AgentEffort,
@@ -111,6 +125,7 @@ export interface AgentReport {
 }
 
 export interface AgentStatus {
+  namesOf(event: AgentEvent): readonly string[];
   read(event: string, body: unknown): AgentReport;
 }
 
@@ -136,6 +151,28 @@ export interface AgentUnattendedRuns {
   start(run: AgentUnattendedRun): Promise<AgentLaunch>;
   closingMessage(runId: string): Promise<ClosingMessageReading>;
   discard(runId: string): Promise<void>;
+  confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null;
+  readonly runsCommand: boolean;
+}
+
+export interface UnlocatedSession {
+  sessionId: string;
+  startedAt: Date;
+}
+
+export interface AgentTokenSource {
+  conversationFilesOf(
+    sessions: readonly UnlocatedSession[],
+  ): Promise<ReadonlyMap<string, string>>;
+  readings(
+    conversationFile: string,
+    cursor: string | null,
+  ): AsyncIterable<TokenReading>;
+}
+
+export interface AgentCost {
+  readonly tokens: AgentTokenSource;
+  readonly prices: AgentPrices;
 }
 
 export type AgentPrint = (request: AgentPrintRequest) => Promise<string | null>;
@@ -148,4 +185,5 @@ export interface AgentProviderPort {
   readonly unattended: AgentUnattendedRuns | null;
   readonly signIn: AgentSignIn | null;
   readonly print: AgentPrint | null;
+  readonly cost: AgentCost | null;
 }

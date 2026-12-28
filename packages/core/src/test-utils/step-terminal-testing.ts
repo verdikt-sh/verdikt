@@ -23,6 +23,7 @@ import { CoreScriptModule } from "@repo/core/modules/script/script.module";
 import { ScriptViewService } from "@repo/core/modules/script/services/script-view/script-view.service";
 import { CONVERSATION_QUEUE_TIMINGS } from "@repo/core/modules/session/services/conversation-queue/conversation-queue.config";
 import { TurnTaskCommand } from "@repo/core/modules/task/commands/turn-task/turn-task.command";
+import type { SessionTypingTimings } from "@repo/core/modules/terminal/services/session-typing/session-typing.config";
 import { CoreTerminalModule } from "@repo/core/modules/terminal/terminal.module";
 import { TerminalService } from "@repo/core/modules/terminal/terminal.service";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
@@ -57,10 +58,12 @@ export function modelNotListed(): Error {
 export async function bootStepTerminals({
   graceMs,
   idleMs,
+  typing,
   overrides = [],
 }: {
   graceMs: number;
   idleMs: number;
+  typing?: Partial<SessionTypingTimings>;
   overrides?: { provide: symbol; useValue: unknown }[];
 }): Promise<StepTerminalBed> {
   const ptys = new FakePtyAdapter();
@@ -73,7 +76,10 @@ export async function bootStepTerminals({
     imports: [
       CorePtyModule,
       CoreScriptModule,
-      CoreTerminalModule.forRoot({ timings: { graceMs } }),
+      CoreTerminalModule.forRoot({
+        timings: { graceMs },
+        ...(typing === undefined ? {} : { typing }),
+      }),
     ],
     overrides: [
       { provide: PTY_RUNTIME_PORT, useValue: runtime },

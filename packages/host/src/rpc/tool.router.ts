@@ -64,7 +64,9 @@ export const toolRouter = {
     toToolFiles(await context.queryBus.execute(toListToolFilesQuery(input))),
   ),
   run: os.tool.run.handler(async ({ context, input }) =>
-    toToolRunAnswer(await context.commandBus.execute(toRunToolCommand(input))),
+    toToolRunAnswer(
+      await context.commandBus.execute(toRunToolCommand(input, context.actor)),
+    ),
   ),
   watchCall: os.tool.watchCall.handler(({ context, input, signal }) =>
     context.tools.watchCall(input, { signal }),

@@ -41,6 +41,14 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "SESSION.ALREADY_RUNNING": {
     text: "This session's agent is still running.",
   },
+  "SESSION.WAITING_FOR_INPUT": {
+    text: "This session waits for an answer to what its screen asks.",
+    detail: "Answer it first, then send the message.",
+  },
+  "SESSION.NOT_READY": {
+    text: "This session is not ready to be typed in yet.",
+    detail: "Its agent is still starting. Try again in a moment.",
+  },
   "SESSION.CONVERSATION_NOT_FOUND": {
     text: "Conversation not found",
     detail:

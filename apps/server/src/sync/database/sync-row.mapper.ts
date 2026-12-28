@@ -1,6 +1,8 @@
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
+import { writtenWithOf } from "@repo/core/libs/text/written-with";
 import { VISIBILITY } from "@repo/db/synced-table/synced-table";
 import {
+  type RemoteLabel,
   SYNC_MUTATION_NAMES,
   type SyncedChange,
   type SyncedTableName,
@@ -11,6 +13,7 @@ import { z } from "zod";
 
 import type { SyncTables } from "~/sync/database/sync.tables";
 import type { Mutation } from "~/sync/domain/mutation/mutation";
+import type { TaskLabelMutation } from "~/sync/domain/mutation/task-label.mutation";
 
 const ANCHOR = versionedJson(commentAnchorSchema);
 
@@ -62,7 +65,8 @@ export type SyncedUpsert =
       table: "automation_copy";
       key: RowKey;
       fields: RowFields<"automation_copy">;
-    };
+    }
+  | { table: "label_name"; key: RowKey; fields: RowFields<"label_name"> };
 
 export interface SyncedResolution {
   table: "comment_thread";
@@ -74,12 +78,27 @@ export interface SyncedResolution {
   };
 }
 
+export interface SyncedLabels {
+  table: "task";
+  key: RowKey;
+  set: Insertable<SyncTables["member_task_label"]>[];
+  remove: readonly string[];
+}
+
 export type SyncedWrite =
   | { kind: "upsert"; upsert: SyncedUpsert }
-  | { kind: "resolve"; resolution: SyncedResolution };
+  | { kind: "resolve"; resolution: SyncedResolution }
+  | { kind: "label"; labels: SyncedLabels };
+
+export type StoredTaskLabel = Selectable<SyncTables["member_task_label"]>;
 
 export type SyncedRow =
-  | { table: "task"; row: Selectable<SyncTables["task"]> }
+  | {
+      table: "task";
+      row: Selectable<SyncTables["task"]>;
+      labels: readonly StoredTaskLabel[];
+    }
+  | { table: "label_name"; row: Selectable<SyncTables["label_name"]> }
   | { table: "comment_thread"; row: Selectable<SyncTables["comment_thread"]> }
   | { table: "comment"; row: Selectable<SyncTables["comment"]> }
   | { table: "document"; row: Selectable<SyncTables["document"]> }
@@ -112,6 +131,34 @@ function syncedArgs(row: Selectable<SyncTables[SyncedTableName]>) {
   };
 }
 
+function toRemoteLabel(row: StoredTaskLabel): RemoteLabel {
+  return {
+    key: row.key,
+    value: row.value,
+    originKind: row.origin_kind,
+    originName: row.origin_name,
+    setBy: row.set_by,
+    setAt: row.set_at.toISOString(),
+  };
+}
+
+export function writtenRow(
+  write: SyncedWrite,
+): Pick<SyncedUpsert, "table" | "key"> {
+  switch (write.kind) {
+    case "upsert":
+      return write.upsert;
+    case "resolve":
+      return write.resolution;
+    case "label":
+      return write.labels;
+    default:
+      throw new TypeError("No row for an unknown write", {
+        cause: write satisfies never,
+      });
+  }
+}
+
 export class SyncRowMapper {
   public toWrite(mutation: Mutation, stamp: RowStamp): SyncedWrite {
     const key = {
@@ -133,6 +180,9 @@ export class SyncRowMapper {
           },
         },
       };
+    }
+    if (mutation.name === SYNC_MUTATION_NAMES.TASK_LABEL) {
+      return { kind: "label", labels: this.toLabels(mutation, key) };
     }
     return { kind: "upsert", upsert: this.toUpsert(mutation, key) };
   }
@@ -156,6 +206,7 @@ export class SyncRowMapper {
             pinned: row.pinned,
             archivedAt: iso(row.archived_at),
             archivedDocuments: row.archived_documents,
+            labels: synced.labels.map(toRemoteLabel),
           },
         };
       }
@@ -184,6 +235,9 @@ export class SyncRowMapper {
             threadId: row.thread_id,
             body: row.body,
             editedAt: iso(row.edited_at),
+            ...(row.written_with === null
+              ? {}
+              : { writtenWith: row.written_with }),
           },
         };
       }
@@ -245,6 +299,21 @@ export class SyncRowMapper {
           },
         };
       }
+      case "label_name": {
+        const { row } = synced;
+        return {
+          seq,
+          table: "label_name",
+          row: {
+            ...syncedArgs(row),
+            key: row.key,
+            value: row.value,
+            toKey: row.to_key,
+            toValue: row.to_value,
+            hiddenBefore: iso(row.hidden_before),
+          },
+        };
+      }
       default:
         throw new TypeError("No change for a row of an unknown table", {
           cause: synced satisfies never,
@@ -252,10 +321,32 @@ export class SyncRowMapper {
     }
   }
 
+  private toLabels({ args }: TaskLabelMutation, key: RowKey): SyncedLabels {
+    return {
+      table: "task",
+      key,
+      remove: args.remove,
+      set: args.set.map((label) => ({
+        task_id: key.id,
+        key: label.key,
+        org_id: key.org_id,
+        value: label.value,
+        origin_kind: label.originKind,
+        origin_name: label.originName,
+        set_by: key.owner,
+        set_at: instant(label.setAt),
+      })),
+    };
+  }
+
   private toUpsert(
     mutation: Exclude<
       Mutation,
-      { name: typeof SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE }
+      {
+        name:
+          | typeof SYNC_MUTATION_NAMES.COMMENT_THREAD_RESOLVE
+          | typeof SYNC_MUTATION_NAMES.TASK_LABEL;
+      }
     >,
     key: RowKey,
   ): SyncedUpsert {
@@ -355,6 +446,21 @@ export class SyncRowMapper {
         },
       };
     }
+    if (mutation.name === SYNC_MUTATION_NAMES.LABEL_NAME_SAVE) {
+      return {
+        table: "label_name",
+        key,
+        fields: {
+          ...synced,
+          visibility: VISIBILITY.ORGANIZATION,
+          key: mutation.args.key,
+          value: mutation.args.value,
+          to_key: mutation.args.toKey,
+          to_value: mutation.args.toValue,
+          hidden_before: instantOrNull(mutation.args.hiddenBefore),
+        },
+      };
+    }
     return {
       table: "comment",
       key,
@@ -363,6 +469,7 @@ export class SyncRowMapper {
         thread_id: mutation.args.threadId,
         body: mutation.args.body,
         edited_at: instantOrNull(mutation.args.editedAt),
+        written_with: writtenWithOf(mutation.args.writtenWith),
       },
     };
   }

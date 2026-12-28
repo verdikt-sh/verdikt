@@ -22,6 +22,13 @@ export function hostSamples(pkg: HostPackage): Sample[] {
       silent: [],
     },
     {
+      guards: "a file with no slot among the commands",
+      path: `${src}/command/lint-fixture/lint-fixture-helpers.ts`,
+      source: lines(`export const lintFixtureHostLabel = "host";`),
+      fires: ["verdikt-host/src-holds-only-known-files"],
+      silent: [],
+    },
+    {
       guards: "a folder the host does not have",
       path: `${src}/lint-fixture/lint-fixture.router.ts`,
       source: lines(`export const lintFixtureHostLabel = "host";`),

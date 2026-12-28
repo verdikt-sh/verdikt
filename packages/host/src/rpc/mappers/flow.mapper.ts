@@ -127,6 +127,7 @@ export function toFlowList(list: ListFlowsResponseDto): FlowList {
       stepCount: flow.stepCount,
       launchAsk: flow.launchAsk,
       inputs: flow.inputs.map(toFlowInput),
+      labels: flow.labels.map(({ key, value }) => ({ key, value })),
       onCheckout: flow.onCheckout,
       launchable: flow.launchable,
       problem: flow.problem,
@@ -247,6 +248,7 @@ export function toFlowGroups(list: ListFlowGroupsResponseDto): FlowGroups {
         notReadyIn: flow.notReadyIn.map(toNotReadyIn),
         launchAsk: flow.launchAsk,
         inputs: flow.inputs.map(toFlowInput),
+        labels: flow.labels.map(({ key, value }) => ({ key, value })),
         onCheckout: flow.onCheckout,
         launchable: flow.launchable,
         problem: flow.problem,
@@ -323,6 +325,7 @@ export function toFlowDetailRead(
     stepCount: flow.stepCount,
     launchAsk: flow.launchAsk,
     inputs: flow.inputs.map(toFlowInput),
+    labels: flow.labels.map(({ key, value }) => ({ key, value })),
     onCheckout: flow.onCheckout,
     launchable: flow.launchable,
     problem: flow.problem,
@@ -462,7 +465,10 @@ export {
   toLaunchScriptFound,
 } from "@repo/host/rpc/mappers/flow-launch-script.mapper";
 
-export { toStartCheck } from "@repo/host/rpc/mappers/start-check.mapper";
+export {
+  toPreparedStart,
+  toStartCheck,
+} from "@repo/host/rpc/mappers/start-check.mapper";
 
 export {
   toPrepareStepTestQuery,

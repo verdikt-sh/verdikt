@@ -35,10 +35,7 @@ export class GrokStartDomainService {
         ? SANDBOXES[run.permissionMode]
         : LOCKED_SANDBOX),
       "--rules",
-      unattendedInstructionOf(
-        run.instruction,
-        this.finalMessageOf(run.outputs),
-      ),
+      unattendedInstructionOf(run, this.finalMessageOf(run.outputs)),
       "--single",
       skillPromptOf(run),
     ];
@@ -49,6 +46,10 @@ export class GrokStartDomainService {
       text === null ? null : this.objectIn(text),
       GROK_AGENT.label,
     );
+  }
+
+  public confinesOf(mode: AgentPermissionMode): AgentPermissionMode | null {
+    return mode === "full-access" ? null : "auto";
   }
 
   private finalMessageOf(keys: readonly string[]): string {

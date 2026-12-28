@@ -138,6 +138,7 @@ export class SessionLaunchService {
           mcpConfig: tools?.config ?? null,
           workflowScript: tools?.workflowScript ?? null,
           skills: tools?.skills ?? null,
+          hasCommand: hooks !== null && plugins.hasCommand,
           conversationNamedBy: agent.conversation?.namedBy ?? "verdikt",
         }),
       );

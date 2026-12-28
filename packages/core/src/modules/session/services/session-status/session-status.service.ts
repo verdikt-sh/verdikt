@@ -1,13 +1,18 @@
 import { Injectable } from "@nestjs/common";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
-import type { AgentEvent } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type {
+  AgentAsk,
+  AgentEvent,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
+import { SessionWaitingForInputException } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
   HookFacts,
   LiveStatus,
   MarkedStatus,
+  PendingRequest,
   SessionExit,
   SessionStatus,
   SettledStatusReport,
@@ -47,11 +52,28 @@ function freshLive(stored: MarkedStatus): LiveStatus {
   };
 }
 
+export interface AwaitedAnswer {
+  id: number;
+  request: string;
+}
+
+interface HeardRequest extends AwaitedAnswer {
+  pending: PendingRequest;
+}
+
+export interface TypingInput<T> {
+  answersOnly: boolean;
+  type: () => Promise<T>;
+}
+
 @Injectable()
 export class SessionStatusService {
   private readonly lives = new Map<string, LiveStatus>();
   private readonly latest = new Map<string, LatestStatus>();
   private readonly silent = new Set<string>();
+  private readonly awaitsPerson = new Set<string>();
+  private readonly heard = new Map<string, HeardRequest[]>();
+  private requests = 0;
   private readonly toolQuestions = new Map<string, ReadonlySet<string>>();
   private changes = 0;
   private wake = Promise.withResolvers<void>();
@@ -71,11 +93,36 @@ export class SessionStatusService {
   }
 
   public markedStatusOf(sessionId: string, stored: MarkedStatus): MarkedStatus {
-    const { status, markedUnread } = this.lives.get(sessionId) ?? stored;
-    return {
-      status: this.toolQuestions.has(sessionId) ? "needs-input" : status,
-      markedUnread,
-    };
+    return this.shownOf(sessionId, this.lives.get(sessionId) ?? stored);
+  }
+
+  public async awaitPerson(sessionId: string, awaits: boolean): Promise<void> {
+    if (this.awaitsPerson.has(sessionId) === awaits) {
+      return;
+    }
+    if (awaits) {
+      this.awaitsPerson.add(sessionId);
+    } else {
+      this.awaitsPerson.delete(sessionId);
+    }
+    const known =
+      this.lives.get(sessionId) ??
+      (await this.writer.found(sessionId).catch((error: unknown) => {
+        if (error instanceof ArgumentInvalidException) {
+          return null;
+        }
+        throw error;
+      }));
+    if (known !== null) {
+      this.changed(sessionId, known);
+    }
+  }
+
+  public awaitedAnswersOf(sessionId: string): AwaitedAnswer[] {
+    return (this.heard.get(sessionId) ?? []).map(({ id, request }) => ({
+      id,
+      request,
+    }));
   }
 
   public async current(queued: QueuedSession): Promise<SessionStatus> {
@@ -109,15 +156,43 @@ export class SessionStatusService {
     );
   }
 
-  public report(
+  public async awaitsAnswer(queued: QueuedSession): Promise<boolean> {
+    return (
+      this.isAwaited(queued.sessionId) ||
+      (await this.current(queued)) === "needs-input"
+    );
+  }
+
+  public typeInto<T>(
+    sessionId: string,
+    { answersOnly, type }: TypingInput<T>,
+  ): Promise<T> {
+    return this.writer.run(sessionId, async (queued) => {
+      await this.writer.foundOn(sessionId);
+      if (!answersOnly && (await this.awaitsAnswer(queued))) {
+        throw new SessionWaitingForInputException(
+          "the session waits for an answer to what its screen asks",
+          { metadata: { sessionId } },
+        );
+      }
+      return type();
+    });
+  }
+
+  public async report(
     queued: QueuedSession,
-    report: { event: AgentEvent; facts: HookFacts },
+    {
+      ask,
+      ...report
+    }: { event: AgentEvent; facts: HookFacts; ask: AgentAsk | null },
   ): Promise<SessionStatus> {
-    return this.apply(queued, {
+    const status = await this.apply(queued, {
       kind: "report",
       ...report,
       viewed: queued.sessionId === this.viewedId,
     });
+    this.hear(queued.sessionId, ask);
+    return status;
   }
 
   public startsWork(report: { event: AgentEvent; facts: HookFacts }): boolean {
@@ -197,6 +272,12 @@ export class SessionStatusService {
     );
   }
 
+  public async markRead(sessionId: string): Promise<void> {
+    await this.writer.run(sessionId, (queued) =>
+      this.apply(queued, { kind: "marked-read" }),
+    );
+  }
+
   public async *watch({
     signal,
   }: WatchStatusesOptions): AsyncGenerator<SessionStatusChanges> {
@@ -218,11 +299,10 @@ export class SessionStatusService {
       const woken = this.wake.promise;
       const changes = [...this.latest]
         .filter(([, latest]) => latest.change > shown)
-        .map(([sessionId, { status, markedUnread, silent }]) => ({
+        .map(([sessionId, latest]) => ({
           sessionId,
-          status,
-          markedUnread,
-          silent,
+          ...this.shownOf(sessionId, latest),
+          silent: latest.silent,
         }));
       shown = this.changes;
       if (first || changes.length > 0) {
@@ -240,6 +320,46 @@ export class SessionStatusService {
     return this.silent.has(sessionId);
   }
 
+  private hear(sessionId: string, ask: AgentAsk | null): void {
+    const known = this.heard.get(sessionId) ?? [];
+    const pending = this.lives.get(sessionId)?.pending ?? [];
+    if (pending.length === 0) {
+      return;
+    }
+    this.heard.set(
+      sessionId,
+      pending.map(
+        (one) =>
+          known.find((request) => request.pending === one) ??
+          this.newlyHeard(one, ask),
+      ),
+    );
+  }
+
+  private newlyHeard(
+    pending: PendingRequest,
+    ask: AgentAsk | null,
+  ): HeardRequest {
+    this.requests += 1;
+    return { pending, id: this.requests, request: ask?.request ?? "" };
+  }
+
+  private isAwaited(sessionId: string): boolean {
+    return (
+      this.awaitsPerson.has(sessionId) || this.toolQuestions.has(sessionId)
+    );
+  }
+
+  private shownOf(
+    sessionId: string,
+    { status, markedUnread }: MarkedStatus,
+  ): MarkedStatus {
+    return {
+      status: this.isAwaited(sessionId) ? "needs-input" : status,
+      markedUnread,
+    };
+  }
+
   private async apply(
     queued: QueuedSession,
     change: StatusChange,
@@ -250,6 +370,9 @@ export class SessionStatusService {
       freshLive(await this.writer.found(sessionId));
     const next = this.rule.next(live, change);
     this.lives.set(sessionId, next);
+    if (next.pending.length === 0) {
+      this.heard.delete(sessionId);
+    }
     if (
       next.status !== live.status ||
       next.markedUnread !== live.markedUnread

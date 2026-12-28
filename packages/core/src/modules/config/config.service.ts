@@ -141,6 +141,10 @@ export class CoreConfigService extends ConfigService<CoreEnvironmentVariables> {
     );
   }
 
+  public getCommandClient(): string | null {
+    return this.get("VERDIKT_COMMAND_CLIENT", { infer: true }) ?? null;
+  }
+
   public getCompatibilityOverride(): CompatibilityOverride {
     return {
       protocol: this.readCount("VERDIKT_COMPAT_PROTOCOL"),

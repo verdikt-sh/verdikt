@@ -5,6 +5,9 @@ import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { useCheckReleasesNow } from "~/api/release.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
+import { useChangeCommandInstall } from "~/features/settings/api/command-install.mutations";
+import { useCommandInstall } from "~/features/settings/api/command-install.queries";
+import { CommandLineRow } from "~/features/settings/components/command-line-row";
 import {
   SettingGroup,
   SettingNote,
@@ -29,6 +32,8 @@ function About() {
   const { data: app } = useQuery(hostInfoQuery());
   const update = useUpdateState();
   const checkNow = useCheckReleasesNow();
+  const { data: install = null } = useCommandInstall();
+  const change = useChangeCommandInstall();
   return (
     <SettingGroup title="About">
       <UpdatesRow
@@ -38,6 +43,11 @@ function About() {
         }}
         onInstall={installUpdate}
         onMove={moveToApplications}
+      />
+      <CommandLineRow
+        install={install}
+        changing={change.isPending}
+        onChange={change.mutate}
       />
       {app !== undefined && (
         <SettingNote>

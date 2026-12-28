@@ -1,4 +1,10 @@
-import type { Effort, PermissionMode } from "./preference.contract.js";
+import type { Agent } from "./agent-provider.contract.js";
+import type {
+  Effort,
+  PermissionMode,
+  Preferences,
+  SetPreferenceInput,
+} from "./preference.contract.js";
 
 export const EFFORTS: readonly Effort[] = [
   "low",
@@ -89,5 +95,55 @@ export function startChoiceFrom(
     effort: effortUsedOf(preferences.effort, row),
     fastMode: preferences.fastMode && row?.supportsFastMode === true,
     offered: list === null || isModelOffered(preferences.model, list),
+  };
+}
+
+export type StartingAgent = Pick<Agent, "id" | "startsByDefault">;
+
+type OneOf<Values> = {
+  [Name in keyof Values]: { name: Name; value: Values[Name] };
+}[keyof Values];
+
+export type KeptPreferences = StartPreferences &
+  Pick<Preferences, "agentChoices">;
+
+export type ChoiceChange = OneOf<StartPreferences>;
+
+const FIRST_EFFORT = "high";
+
+const FIRST_CHOICE = {
+  model: "default",
+  effort: null,
+  permissionMode: "own",
+  fastMode: false,
+} as const;
+
+export function keptChoiceOf(
+  preferences: KeptPreferences,
+  agent: StartingAgent,
+): StartPreferences {
+  if (agent.startsByDefault) {
+    return preferences;
+  }
+  const kept = preferences.agentChoices[agent.id] ?? FIRST_CHOICE;
+  return { ...kept, effort: kept.effort ?? FIRST_EFFORT };
+}
+
+export function choiceSettingOf(
+  preferences: KeptPreferences,
+  { agent, change }: { agent: StartingAgent; change: ChoiceChange },
+): SetPreferenceInput {
+  if (agent.startsByDefault) {
+    return change;
+  }
+  return {
+    name: "agentChoices",
+    value: {
+      ...preferences.agentChoices,
+      [agent.id]: {
+        ...(preferences.agentChoices[agent.id] ?? FIRST_CHOICE),
+        [change.name]: change.value,
+      },
+    },
   };
 }

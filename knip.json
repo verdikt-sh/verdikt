@@ -26,6 +26,7 @@
       "entry": ["**/*.spec.js", "*/*/index.js"]
     },
     "apps/desktop": {
+      "ignoreDependencies": ["@repo/cli"],
       "entry": [
         "electron-builder.config.cjs",
         "e2e/**/*.spec.ts",

@@ -396,6 +396,7 @@ it("warns that a local draft may be missing from the task's worktree, and still 
     problem: null,
     local: { files: 1, only: true, outdated: false, branch: "feat/ship" },
     deletedLocally: false,
+    labels: [],
   } satisfies FlowSummary;
   host.create.mockReturnValue(new Promise(() => undefined));
   const { prompt } = await openNewTask({
@@ -429,6 +430,7 @@ const CHECKED: FlowSummary = {
   problem: null,
   local: null,
   deletedLocally: false,
+  labels: [],
 };
 
 it("says a prompt that starts a flow of the checkout runs there, not in a worktree", async () => {
@@ -1220,6 +1222,7 @@ it("launches with ⌘↵: the task is at the top of the list at once with its fi
       permissionMode: "own",
       fastMode: false,
     },
+    labels: [],
   });
   expect(tasks()?.tasks).toEqual([
     {
