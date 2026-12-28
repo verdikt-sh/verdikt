@@ -1,4 +1,4 @@
-import { ReleaseVersionVO } from "@repo/core/modules/release/domain/release-version/release-version.vo";
+import { ReleaseVersionVO } from "@repo/core/libs/value-objects/release-version.vo";
 import {
   type Driver,
   type Law,
@@ -204,9 +204,7 @@ function withoutPreRelease(version: string): string {
 
 const ORACLE: Oracle<History> = {
   name: "release version",
-  owns: [
-    "packages/core/src/modules/release/domain/release-version/release-version.vo.ts",
-  ],
+  owns: ["packages/core/src/libs/value-objects/release-version.vo.ts"],
   laws: LAWS,
   limits: LIMITS,
   checkpoints: {

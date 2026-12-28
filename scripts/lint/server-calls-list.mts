@@ -18,6 +18,8 @@ export const SERVER_CALLS: ServerCalls = {
     load: "sends the load, in the background",
     server:
       "owns the calls, and what only the server does: signing in, members, devices, access links",
+    "server-update":
+      "tells an admin how the server updates itself and has it do so, which only the server knows, beside a screen that already shows",
     "skill-use": "sends the uses of skills, in the background",
     sync: "carries every synced write and brings back those of others",
   },

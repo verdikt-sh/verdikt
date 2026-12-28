@@ -1,13 +1,15 @@
+import { ReleaseVersionVO } from "@repo/core/libs/value-objects/release-version.vo";
 import type { HostPlatform } from "@repo/core/modules/config/config.config";
 import type {
   CheckedChannel,
   PublishedRelease,
   ReleasePort,
 } from "@repo/core/modules/release/adapters/release/release.port";
-import { ReleaseVersionVO } from "@repo/core/modules/release/domain/release-version/release-version.vo";
+import type { ReleaseHistory } from "@repo/core/modules/release/domain/breaking-changes/breaking-changes.types";
 import { z } from "zod";
 
 const NOT_FOUND = 404;
+const HISTORY_LENGTH = 50;
 const DOWNLOAD_SUFFIXES: Readonly<Record<HostPlatform, readonly string[]>> = {
   darwin: ["-arm64.dmg", "-x64.dmg"],
   linux: ["-arm64.deb", "-amd64.deb"],
@@ -21,6 +23,8 @@ const releaseSchema = z.object({
   tag_name: z.string(),
   html_url: z.url(),
   draft: z.boolean().optional(),
+  prerelease: z.boolean().optional(),
+  body: z.string().nullish(),
   assets: z.array(z.object({ name: z.string() })),
 });
 type GithubRelease = z.infer<typeof releaseSchema>;
@@ -33,6 +37,7 @@ interface Candidate {
 export interface GithubReleaseAdapterOptions {
   latestUrl: string;
   releasesUrl: string;
+  historyUrl: string;
   timeoutMs: number;
   fetch?: typeof fetch;
   platform: HostPlatform;
@@ -68,6 +73,25 @@ export class GithubReleaseAdapter implements ReleasePort {
     return highest === null
       ? null
       : { version: highest.version.toString(), url: highest.url };
+  }
+
+  public async history(): Promise<ReleaseHistory> {
+    const url = new URL(this.options.historyUrl);
+    url.searchParams.set("per_page", String(HISTORY_LENGTH));
+    const releases = await this.read(url.toString(), z.array(releaseSchema));
+    return {
+      releases: releases
+        .filter(({ draft }) => draft !== true)
+        .map((release) => ({
+          version: release.tag_name,
+          url: release.html_url,
+          notes: release.body ?? "",
+          isInstallable:
+            release.prerelease !== true &&
+            this.installable(release, "stable") !== null,
+        })),
+      isWhole: releases.length < HISTORY_LENGTH,
+    };
   }
 
   private async read(

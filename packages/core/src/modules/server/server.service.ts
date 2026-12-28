@@ -44,11 +44,13 @@ import {
   type DocumentCall,
   keyOf,
   type OrganisationCall,
+  type OrgCall,
   type OriginCall,
   type PortCall,
   type SyncCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
+import type { ServerUpdateStatus } from "@repo/core/modules/server/domain/server/server-update.types";
 import type {
   ServerConnection,
   ServerIncompatibility,
@@ -76,6 +78,7 @@ import { MemberDirectoryService } from "@repo/core/modules/server/services/membe
 import {
   type InsightsCall,
   ServerCallsService,
+  type UpdatesCall,
 } from "@repo/core/modules/server/services/server-calls/server-calls.service";
 import {
   type ConnectionState,
@@ -96,7 +99,10 @@ export type {
   ServerIncompatibility,
   ServerLink,
   ServerSession,
+  ServerUpdateStatus,
 };
+
+type NamesOfDevice = { account: string | null; device: string };
 
 function connectionOf(state: ConnectionState): ServerConnection {
   const { orgId, session, link, incompatibility } = state;
@@ -157,10 +163,7 @@ export class ServerService {
     return this.directory.names(await this.membership(orgId));
   }
 
-  public async namesOfDevice(): Promise<{
-    account: string | null;
-    device: string;
-  }> {
+  public async namesOfDevice(): Promise<NamesOfDevice> {
     const [account, device] = await Promise.all([
       this.accountNames.read(),
       this.deviceNames.read(),
@@ -309,10 +312,9 @@ export class ServerService {
   public putConversationChunk({
     orgId,
     chunk,
-  }: {
-    orgId: string;
+  }: OrgCall<{
     chunk: ConversationChunkUpload;
-  }): Promise<SentConversationChunk> {
+  }>): Promise<SentConversationChunk> {
     return this.call({
       orgId,
       send: async (session) => {
@@ -327,11 +329,10 @@ export class ServerService {
     orgId,
     taskId,
     beforeSend,
-  }: {
-    orgId: string;
+  }: OrgCall<{
     taskId: string;
     beforeSend: () => Promise<boolean>;
-  }): Promise<ConversationCopiesDeletion> {
+  }>): Promise<ConversationCopiesDeletion> {
     return this.call({
       orgId,
       send: async (session) => {
@@ -396,10 +397,9 @@ export class ServerService {
   public putFrictions({
     orgId,
     frictions,
-  }: {
-    orgId: string;
+  }: OrgCall<{
     frictions: readonly FrictionUpload[];
-  }): Promise<SentFrictions> {
+  }>): Promise<SentFrictions> {
     return this.call({
       orgId,
       send: (session) => this.api.putFrictions(session, frictions),
@@ -410,10 +410,7 @@ export class ServerService {
   public async watchPokes({
     orgId,
     listener,
-  }: {
-    orgId: string;
-    listener: PokeListener;
-  }): Promise<PokeWatch | null> {
+  }: OrgCall<{ listener: PokeListener }>): Promise<PokeWatch | null> {
     const state = await this.registry.get(orgId);
     return state === null
       ? null
@@ -423,10 +420,7 @@ export class ServerService {
   public async signOutDevice({
     orgId,
     deviceId,
-  }: {
-    orgId: string;
-    deviceId: string;
-  }): Promise<void> {
+  }: OrgCall<{ deviceId: string }>): Promise<void> {
     await this.call({
       orgId,
       send: (session) => this.api.signOutDevice(session, deviceId),
@@ -490,6 +484,12 @@ export class ServerService {
     call: InsightsCall<Value, Refusal>,
   ): Promise<Value> {
     return this.calls.callInsights(call);
+  }
+
+  public callUpdates<Value, Refusal extends string = never>(
+    call: UpdatesCall<Value, Refusal>,
+  ): Promise<Value> {
+    return this.calls.callUpdates(call);
   }
 
   public call<Value, Refusal extends string = never>(

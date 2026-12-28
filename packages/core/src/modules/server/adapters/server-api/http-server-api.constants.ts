@@ -17,6 +17,7 @@ import type {
   SignInRefusal,
   SignOutDeviceRefusal,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
+import type { StartServerUpdateRefusal } from "@repo/core/modules/server/domain/server/server-update.types";
 import { SIGN_IN_INVALID_EMAIL_CODE } from "@repo/server-contract/sign-in";
 
 interface NamedRefusalRule<Refusal extends string> {
@@ -87,6 +88,18 @@ export const SET_STORAGE_POLICY_REFUSALS: readonly RefusalRule<SetStoragePolicyR
   [
     { when: "STORAGE.CONFIRMATION_NEEDED", reason: "confirmation-needed" },
     { when: "STORAGE.POLICY_CHANGED", reason: "policy-changed" },
+    { when: FORBIDDEN_STATUS, reason: "forbidden" },
+  ];
+
+export const START_SERVER_UPDATE_REFUSALS: readonly RefusalRule<StartServerUpdateRefusal>[] =
+  [
+    { when: "SERVER_UPDATE.NOT_OFFERED", reason: "not-offered" },
+    { when: "SERVER_UPDATE.VERSION_REFUSED", reason: "version-refused" },
+    { when: "SERVER_UPDATE.RUNNING", reason: "running" },
+    { when: "SERVER_UPDATE.NOT_ALLOWED", reason: "not-allowed" },
+    { when: "SERVER_UPDATE.PINNED", reason: "pinned" },
+    { when: "SERVER_UPDATE.OTHER_IMAGE", reason: "other-image" },
+    { when: "SERVER_UPDATE.HOST_UNREACHABLE", reason: "host-unreachable" },
     { when: FORBIDDEN_STATUS, reason: "forbidden" },
   ];
 

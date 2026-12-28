@@ -1,4 +1,4 @@
-import { ReleaseVersionVO } from "@repo/core/modules/release/domain/release-version/release-version.vo";
+import { ReleaseVersionVO } from "@repo/core/libs/value-objects/release-version.vo";
 import { describe, expect, it } from "vitest";
 
 function isAbove(candidate: string, current: string): boolean {

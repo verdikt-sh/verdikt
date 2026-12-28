@@ -14,6 +14,8 @@ const RELEASE = {
   url: "https://github.com/verdikt-sh/verdikt/releases/tag/v0.3.0",
 };
 
+const NEWER = { ...RELEASE, breaking: { changes: [], isComplete: true } };
+
 describe("CheckReleasesNowQueryHandler", () => {
   let module: TestingModule;
   let releases: FakeReleaseAdapter;
@@ -48,7 +50,7 @@ describe("CheckReleasesNowQueryHandler", () => {
 
     await expect(
       queryBus.execute(new CheckReleasesNowQuery()),
-    ).resolves.toEqual({ status: "newer", release: RELEASE });
+    ).resolves.toEqual({ status: "newer", release: NEWER });
     expect(releases.asked).toBe(2);
   });
 
@@ -86,7 +88,7 @@ describe("CheckReleasesNowQueryHandler", () => {
 
     await expect(
       queryBus.execute(new FindNewerReleaseQuery()),
-    ).resolves.toEqual(RELEASE);
+    ).resolves.toEqual(NEWER);
     expect(releases.asked).toBe(1);
   });
 });

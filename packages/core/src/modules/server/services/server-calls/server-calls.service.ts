@@ -17,6 +17,7 @@ import {
 } from "@repo/core/modules/server/domain/server/server-call.types";
 import { ServerCheckedEvent } from "@repo/core/modules/server/domain/server/server-checked.event";
 import { ServerStateChangedEvent } from "@repo/core/modules/server/domain/server/server-state-changed.event";
+import type { ServerUpdatesPort } from "@repo/core/modules/server/domain/server/server-update.types";
 import { sameIdentity } from "@repo/core/modules/server/domain/server/server.catalog";
 import {
   ServerCallFailedException,
@@ -41,15 +42,36 @@ import { MemberDirectoryService } from "@repo/core/modules/server/services/membe
 import { ServerConnectionsService } from "@repo/core/modules/server/services/server-connections/server-connections.service";
 import { ServerFeaturesService } from "@repo/core/modules/server/services/server-features/server-features.service";
 import { SessionSecretService } from "@repo/core/modules/server/services/session-secret/session-secret.service";
-import { INSIGHTS_FEATURE } from "@repo/server-contract/protocol";
+import {
+  INSIGHTS_FEATURE,
+  SERVER_UPDATE_FEATURE,
+} from "@repo/server-contract/protocol";
 
-export interface InsightsCall<Value, Refusal extends string> {
+interface OfferedCall<Port, Value, Refusal extends string> {
   orgId: string;
   send: (
-    insights: ServerInsightsPort,
+    port: Port,
     session: SessionKey,
   ) => Promise<ServerAnswer<Value, Refusal>>;
   refusals: Refusals<Value, Refusal>;
+}
+
+export type InsightsCall<Value, Refusal extends string> = OfferedCall<
+  ServerInsightsPort,
+  Value,
+  Refusal
+>;
+
+export type UpdatesCall<Value, Refusal extends string> = OfferedCall<
+  ServerUpdatesPort,
+  Value,
+  Refusal
+>;
+
+interface OfferedFeature<Port> {
+  feature: string;
+  port: Port;
+  missing: string;
 }
 
 export type FeatureOffer = "not-offered" | "offered" | "unreachable";
@@ -270,20 +292,39 @@ export class ServerCallsService {
       : "unreachable";
   }
 
-  public callInsights<Value, Refusal extends string = never>({
-    orgId,
-    send,
-    refusals,
-  }: InsightsCall<Value, Refusal>): Promise<Value> {
+  public callInsights<Value, Refusal extends string = never>(
+    call: InsightsCall<Value, Refusal>,
+  ): Promise<Value> {
+    return this.callOffered(call, {
+      feature: INSIGHTS_FEATURE,
+      port: this.api.insights,
+      missing: "The server does not offer Insights",
+    });
+  }
+
+  public callUpdates<Value, Refusal extends string = never>(
+    call: UpdatesCall<Value, Refusal>,
+  ): Promise<Value> {
+    return this.callOffered(call, {
+      feature: SERVER_UPDATE_FEATURE,
+      port: this.api.updates,
+      missing: "The server cannot be updated from the app",
+    });
+  }
+
+  private callOffered<Port, Value, Refusal extends string>(
+    { orgId, send, refusals }: OfferedCall<Port, Value, Refusal>,
+    { feature, port, missing }: OfferedFeature<Port>,
+  ): Promise<Value> {
     return this.call({
       orgId,
       send: async (session) => {
-        const offer = await this.offer(orgId, INSIGHTS_FEATURE);
+        const offer = await this.offer(orgId, feature);
         if (offer === "offered") {
-          return send(this.api.insights, session);
+          return send(port, session);
         }
         if (offer === "not-offered") {
-          throw new ServerTooOldException("The server does not offer Insights");
+          throw new ServerTooOldException(missing);
         }
         return { ok: false, failure: "unreachable" };
       },

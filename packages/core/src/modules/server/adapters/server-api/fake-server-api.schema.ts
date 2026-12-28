@@ -10,6 +10,10 @@ import {
 } from "@repo/server-contract/document-path";
 import { documentSettingsSchema } from "@repo/server-contract/documents.contract";
 import { insightsLoadSchema } from "@repo/server-contract/insights.contract";
+import {
+  serverUpdateRunSchema,
+  serverUpdateSchema,
+} from "@repo/server-contract/server-update.contract";
 import { signInRequestSchema } from "@repo/server-contract/sign-in";
 import { z } from "zod";
 
@@ -241,6 +245,32 @@ export const fakeServerScriptSchema = z.object({
       storageNumber: null,
       alerts: [],
       leaving: { bytes: 0, count: 0 },
+    }),
+  serverUpdate: z
+    .object({
+      way: z.enum(["none", "compose", "cloud-run"]).default("none"),
+      run: serverUpdateRunSchema.nullable().default(null),
+      appVersions: serverUpdateSchema.shape.appVersions.default([]),
+      refusal: z
+        .enum([
+          "not-offered",
+          "version-refused",
+          "running",
+          "not-allowed",
+          "pinned",
+          "other-image",
+          "host-unreachable",
+        ])
+        .nullable()
+        .default(null),
+      migrating: z.boolean().default(false),
+    })
+    .default({
+      way: "none",
+      run: null,
+      appVersions: [],
+      refusal: null,
+      migrating: false,
     }),
   issues: z
     .object({
