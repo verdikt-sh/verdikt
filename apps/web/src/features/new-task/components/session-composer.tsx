@@ -104,6 +104,7 @@ export function SessionComposer({
     };
     arrive({
       space,
+      agent: chosen.id,
       at: { taskId, sessionId },
       flowWaitsOn: "this-page",
       asks:
@@ -113,6 +114,7 @@ export function SessionComposer({
               prompt,
               inputs: null,
               from: version.from,
+              agent: chosen.id,
               ...start,
               ...started,
             }

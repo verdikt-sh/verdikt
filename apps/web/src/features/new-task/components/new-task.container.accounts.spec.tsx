@@ -28,6 +28,7 @@ import {
   overviewOf,
   WORK_ACCOUNT,
 } from "~/__tests__/agent-accounts";
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import {
   CONNECTED_TO_NORTHWIND,
@@ -42,7 +43,7 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
-import { agentModelsQuery } from "~/lib/agent-queries";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import { TASK_AGENT } from "~/lib/agents";
 import {
   preferencesQuery,
@@ -106,7 +107,10 @@ const NOT_CHOSEN = overviewOf({
   spaces: { personal: HOME_ACCOUNT.id, [NORTHWIND_ID]: null },
 });
 
-async function openNewTask(overview: AgentAccountOverview | null) {
+async function openNewTask(
+  overview: AgentAccountOverview | null,
+  agent: string | null = null,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -115,7 +119,8 @@ async function openNewTask(overview: AgentAccountOverview | null) {
   };
   seed(repoListQuery().queryKey, { repos: [PLATFORM] });
   seed(serverQuery().queryKey, CONNECTED_TO_NORTHWIND);
-  seed(preferencesQuery().queryKey, SHOWING_NORTHWIND);
+  seed(preferencesQuery().queryKey, { ...SHOWING_NORTHWIND, agent });
+  seed(agentsQuery().queryKey, { agents: AGENTS });
   seed(skillListQuery(PLATFORM.id).queryKey, { skills: [], outranked: [] });
   seed(agentModelsQuery(TASK_AGENT).queryKey, {
     complete: false,
@@ -385,6 +390,17 @@ it("stops the sign-in it started when it is left", async () => {
     expect(host.cancelSignIn).toHaveBeenCalledExactlyOnceWith({
       accountId: "globex",
     });
+  });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("asks for no account when the chosen agent has none", async () => {
+  await openNewTask(NOT_CHOSEN, "codex");
+
+  await launch();
+
+  await waitFor(() => {
+    expect(host.create).toHaveBeenCalledOnce();
   });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

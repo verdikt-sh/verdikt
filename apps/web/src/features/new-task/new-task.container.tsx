@@ -27,6 +27,7 @@ import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
 import { useShownSpace } from "~/hooks/use-current-organisation";
+import { TASK_AGENT } from "~/lib/agents";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
   NO_FLOW,
@@ -80,6 +81,7 @@ function useLaunch(): Launch {
     launch: ({ start, onSent, onRefused, back }) => {
       arrive({
         space: start.orgId,
+        agent: start.session.agent ?? TASK_AGENT,
         at: { taskId: start.id, sessionId: start.session.id },
         flowWaitsOn: "task-page",
         asks: {
@@ -87,6 +89,7 @@ function useLaunch(): Launch {
           prompt: start.prompt,
           inputs: start.inputs,
           from: start.from,
+          agent: start.session.agent,
           startRef: start.startRef,
           taskId: null,
           model: start.session.model,

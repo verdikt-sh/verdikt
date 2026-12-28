@@ -1,4 +1,9 @@
-import type { Agent, AgentInstallation, FoundAgent } from "@repo/sdk";
+import type {
+  Agent,
+  AgentCapability,
+  AgentInstallation,
+  FoundAgent,
+} from "@repo/sdk";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -152,6 +157,15 @@ export function useAgentLaunchBlocks(): AgentLaunchBlocks {
 export function useIsUnknownAgent(agent: string): boolean {
   const agents = useAgents();
   return agents !== undefined && agentIn(agents, agent) === null;
+}
+
+export function useAgentCan(): (
+  id: string,
+  capability: AgentCapability,
+) => boolean {
+  const agents = useAgents();
+  return (id, capability) =>
+    agents === undefined || agentCan(agentIn(agents, id), capability);
 }
 
 export function useAgentMark(id: string): Agent | null {

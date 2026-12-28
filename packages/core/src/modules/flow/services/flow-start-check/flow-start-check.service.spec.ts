@@ -152,6 +152,21 @@ describe("FlowStartCheckService, through FlowService", () => {
     },
   );
 
+  it("looks for the agent of a prompt that starts no flow, and for no other", async () => {
+    const { missingAgents } = await flows.prepare({
+      startRef: null,
+      inputs: null,
+      from: "base",
+      taskId: null,
+      repoId: bed.repoId,
+      prompt: "fix the logout",
+      agent: "codex",
+      choices: CHOICES,
+    });
+
+    expect(missingAgents.map(({ id }) => id)).toEqual(["codex"]);
+  });
+
   it("asks once about a project script never approved, with its content, and about no command it finds", async () => {
     shell.runnables.add("/fake/bin/jq");
 

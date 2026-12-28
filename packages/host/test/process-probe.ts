@@ -23,6 +23,10 @@ export const fakeAgent = fileURLToPath(
   new URL("fake-agent.mts", import.meta.url),
 );
 
+export const fakeCodexProgram = fileURLToPath(
+  new URL("fake-codex.mts", import.meta.url),
+);
+
 export const electronParentPort = fileURLToPath(
   new URL("electron-parent-port.mts", import.meta.url),
 );

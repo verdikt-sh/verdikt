@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { budgetSchema } from "./flow-run-step.js";
 import {
+  agentIdSchema,
   effortSchema,
   modelSchema,
   permissionModeSchema,
@@ -178,6 +179,7 @@ export const prepareFlowInputSchema = z.object({
   prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
   inputs: filledInputsSchema,
   from: launchFromSchema,
+  agent: agentIdSchema.optional(),
   model: modelSchema,
   effort: effortSchema,
   permissionMode: permissionModeSchema,

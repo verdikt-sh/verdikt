@@ -6,9 +6,12 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { test } from "@playwright/test";
+import { fakeCodexProgram } from "@repo/host/test/process-probe";
+
+const FAKE_CODEX_BIN = "fake-codex-bin";
 
 const EXECUTABLE = 0o755;
 
@@ -20,23 +23,14 @@ function quoted(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-const RECORDER = `const { appendFileSync, readFileSync, writeFileSync } = require("node:fs");
-const [state, answer, ...args] = process.argv.slice(2);
-appendFileSync(state, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
-const at = args.indexOf("-o");
-if (at !== -1) writeFileSync(args[at + 1], process.env.FAKE_CODEX_ANSWER ?? readFileSync(answer, "utf8"));
-`;
-
 function installFakeCodex(
   directory: string,
   stateFile: string,
   answer: unknown,
 ): string {
-  const bin = join(directory, "fake-codex-bin");
+  const bin = join(directory, FAKE_CODEX_BIN);
   mkdirSync(bin, { recursive: true });
-  const recorder = join(directory, "fake-codex-recorder.cjs");
   const answerFile = join(directory, "fake-codex-answer.json");
-  writeFileSync(recorder, RECORDER);
   writeFileSync(answerFile, JSON.stringify(answer));
   const script = join(bin, "codex");
   writeFileSync(
@@ -44,7 +38,7 @@ function installFakeCodex(
     [
       "#!/bin/sh",
       `if [ "$1" = "--version" ]; then echo '${FAKE_CODEX_VERSION}'; exit 0; fi`,
-      `exec ${quoted(process.execPath)} ${quoted(recorder)} ${quoted(stateFile)} ${quoted(answerFile)} "$@"`,
+      `exec ${quoted(process.execPath)} ${quoted(fakeCodexProgram)} ${quoted(stateFile)} ${quoted(answerFile)} "$@"`,
       "",
     ].join("\n"),
   );
@@ -53,11 +47,22 @@ function installFakeCodex(
   return bin;
 }
 
+export function withoutInstalledCodex(searchPath: string): string {
+  return searchPath
+    .split(":")
+    .filter(
+      (folder) =>
+        basename(folder) === FAKE_CODEX_BIN ||
+        !existsSync(join(folder, "codex")),
+    )
+    .join(":");
+}
+
 function fakeCodexState(): string {
   return test.info().outputPath("codex-runs.ndjson");
 }
 
-export function fakeCodex(answer: unknown): string {
+export function fakeCodex(answer: unknown = {}): string {
   const directory = test.info().outputPath("fake-codex");
   mkdirSync(directory, { recursive: true });
   return installFakeCodex(directory, fakeCodexState(), answer);

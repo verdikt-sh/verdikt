@@ -1,0 +1,260 @@
+import { spawnSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+type Hook = { event: string; key: string; command: string; hash: string };
+
+const [stateFile, answerFile, ...args] = process.argv.slice(2);
+if (stateFile === undefined || answerFile === undefined) {
+  throw new Error("usage: fake-codex <state file> <answer file> [codex args]");
+}
+const state = stateFile;
+const answer = answerFile;
+
+const THINKS_FOR_MS = Number(process.env.FAKE_CODEX_THINKS_MS ?? "600");
+const FLAGS_FILE = "/<session-flags>/config.toml";
+const HOOK_OPTION =
+  /^hooks\.([A-Za-z]+)=\[\{hooks=\[\{type="command",command=("(?:[^"\\]|\\.)*"),timeout=\d+\}\]\}\]$/u;
+const TRUST_OPTION = "hooks.state=";
+const OPTIONS_WITH_A_VALUE = new Set(["-c", "-m", "-s", "-a", "-C", "-o"]);
+
+const MODELS = [
+  {
+    slug: "gpt-5.5",
+    display_name: "GPT-5.5",
+    description: "Frontier model for complex coding.",
+    visibility: "list",
+    default_reasoning_level: "medium",
+    supported_reasoning_levels: ["low", "medium", "high", "xhigh"].map(
+      (effort) => ({ effort, description: effort }),
+    ),
+  },
+  {
+    slug: "gpt-5.5-mini",
+    display_name: "GPT-5.5 mini",
+    description: "Smaller and faster.",
+    visibility: "list",
+    default_reasoning_level: "medium",
+    supported_reasoning_levels: ["low", "medium", "high"].map((effort) => ({
+      effort,
+      description: effort,
+    })),
+  },
+  {
+    slug: "codex-internal",
+    display_name: "Internal",
+    description: null,
+    visibility: "hide",
+    default_reasoning_level: null,
+    supported_reasoning_levels: [],
+  },
+];
+
+function record(line: Record<string, unknown>): void {
+  appendFileSync(state, `${JSON.stringify(line)}\n`);
+}
+
+function configOptions(): string[] {
+  return args.flatMap((arg, at) => (arg === "-c" ? [args[at + 1] ?? ""] : []));
+}
+
+function hooksGiven(): Hook[] {
+  return configOptions().flatMap((option) => {
+    const read = HOOK_OPTION.exec(option);
+    if (read === null) return [];
+    const event = read[1] ?? "";
+    const command = String(JSON.parse(read[2] ?? '""'));
+    const name = event.replaceAll(/(?<=[a-z])(?=[A-Z])/gu, "_").toLowerCase();
+    return [
+      {
+        event,
+        command,
+        key: `${FLAGS_FILE}:${name}:0:0`,
+        hash: `sha256:${createHash("sha256").update(command).digest("hex")}`,
+      },
+    ];
+  });
+}
+
+function trustedHooks(): Hook[] {
+  const trust =
+    configOptions().find((option) => option.startsWith(TRUST_OPTION)) ?? "";
+  return hooksGiven().filter(({ key, hash }) =>
+    trust.includes(
+      `${JSON.stringify(key)}={trusted_hash=${JSON.stringify(hash)}}`,
+    ),
+  );
+}
+
+function serveHooks(): void {
+  const lines = createInterface({ input: process.stdin });
+  lines.on("line", (line) => {
+    const { id, method } = JSON.parse(line) as { id?: number; method: string };
+    if (id === undefined) return;
+    const result =
+      method === "config/read"
+        ? { config: { developer_instructions: null } }
+        : method === "hooks/list" && process.env.FAKE_CODEX_NO_TRUST !== "1"
+          ? {
+              data: [
+                {
+                  cwd: process.cwd(),
+                  hooks: hooksGiven().map(({ key, command, hash }) => ({
+                    key,
+                    command,
+                    source: "sessionFlags",
+                    currentHash: hash,
+                    trustStatus: "untrusted",
+                  })),
+                  warnings: [],
+                  errors: [],
+                },
+              ],
+            }
+          : {};
+    process.stdout.write(`${JSON.stringify({ id, result })}\n`);
+  });
+}
+
+function runOnce(): void {
+  record({ args, cwd: process.cwd() });
+  const at = args.indexOf("-o");
+  if (at !== -1) {
+    writeFileSync(
+      args[at + 1] ?? "",
+      process.env.FAKE_CODEX_ANSWER ?? readFileSync(answer, "utf8"),
+    );
+  }
+}
+
+function positionals(): string[] {
+  const separator = args.indexOf("--");
+  if (separator !== -1) return args.slice(separator + 1);
+  const words = args.slice(1);
+  return words.filter(
+    (word, at) =>
+      !word.startsWith("-") && !OPTIONS_WITH_A_VALUE.has(words[at - 1] ?? ""),
+  );
+}
+
+function openConversation(): { id: string; prompt: string | null } {
+  const given = positionals();
+  if (args[0] === "resume") {
+    return { id: given[0] ?? randomUUID(), prompt: given[1] ?? null };
+  }
+  if (args[0] === "fork") {
+    return { id: randomUUID(), prompt: given[1] ?? null };
+  }
+  return { id: randomUUID(), prompt: given[0] ?? null };
+}
+
+function rolloutOf(id: string): string {
+  const home = process.env.CODEX_HOME ?? join(homedir(), ".codex");
+  const folder = join(home, "sessions", "2026", "01", "01");
+  mkdirSync(folder, { recursive: true });
+  return join(folder, `rollout-2026-01-01T00-00-00-${id}.jsonl`);
+}
+
+function say(text: string): void {
+  process.stdout.write(`${text}\r\n`);
+}
+
+function interact(): void {
+  const { id, prompt } = openConversation();
+  const rollout = rolloutOf(id);
+  const hooks = trustedHooks();
+  let working: NodeJS.Timeout | null = null;
+
+  const tell = (event: string, fields: Record<string, unknown> = {}): void => {
+    for (const hook of hooks.filter((given) => given.event === event)) {
+      spawnSync("/bin/sh", ["-c", hook.command], {
+        input: JSON.stringify({
+          session_id: id,
+          transcript_path: rollout,
+          cwd: process.cwd(),
+          hook_event_name: event,
+          ...fields,
+        }),
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+    }
+  };
+  const write = (role: "user" | "assistant", text: string): void => {
+    const type = role === "user" ? "input_text" : "output_text";
+    appendFileSync(
+      rollout,
+      `${JSON.stringify({ type: "response_item", payload: { type: "message", role, content: [{ type, text }] } })}\n`,
+    );
+  };
+  const turn = (text: string): void => {
+    say(`› ${text}`);
+    tell("UserPromptSubmit", { prompt: text });
+    write("user", text);
+    say("• Working (esc to interrupt)");
+    working = setTimeout(() => {
+      working = null;
+      const reply = `fake codex did: ${text}`;
+      write("assistant", reply);
+      say(`• ${reply}`);
+      tell("Stop", { last_assistant_message: reply });
+    }, THINKS_FOR_MS);
+  };
+  const leave = (code: number): void => {
+    if (working !== null) clearTimeout(working);
+    tell("SessionEnd", { reason: "exit" });
+    process.exit(code);
+  };
+
+  record({ args, cwd: process.cwd(), conversation: id, pid: process.pid });
+  appendFileSync(
+    rollout,
+    `${JSON.stringify({ type: "session_meta", payload: { id } })}\n`,
+  );
+  say(">_ fake codex");
+  tell("SessionStart", { source: args[0] === "resume" ? "resume" : "startup" });
+  if (prompt !== null) turn(prompt);
+
+  const lines = createInterface({ input: process.stdin });
+  lines.on("line", (line) => {
+    if (line === "ask") {
+      tell("PermissionRequest", {
+        tool_name: "shell",
+        tool_input: { command: ["rm", "-rf", "dist"] },
+      });
+      say("Allow Codex to run rm -rf dist?");
+      return;
+    }
+    if (line === "exit") {
+      leave(0);
+      return;
+    }
+    if (line !== "") turn(line);
+  });
+  lines.on("close", () => leave(0));
+  process.on("SIGTERM", () => leave(0));
+  process.on("SIGHUP", () => leave(0));
+}
+
+if (args.includes("app-server")) {
+  serveHooks();
+} else if (args[0] === "debug" && args[1] === "models") {
+  process.stdout.write(JSON.stringify({ models: MODELS }));
+} else if (args[0] === "login" && args[1] === "status") {
+  const signedOut = process.env.FAKE_CODEX_SIGNED_OUT === "1";
+  process.stderr.write(
+    signedOut ? "Not logged in\n" : "Logged in using ChatGPT\n",
+  );
+  process.exitCode = signedOut ? 1 : 0;
+} else if (args[0] === "exec") {
+  runOnce();
+} else {
+  interact();
+}

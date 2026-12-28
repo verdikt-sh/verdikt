@@ -1,0 +1,155 @@
+import { type Page, test, expect } from "@playwright/test";
+
+import { prepareTestHome } from "../../../scripts/test-env/isolated-env.mts";
+import { fakeClaude } from "./fake-claude.js";
+import { codexRuns, fakeCodex } from "./fake-codex.js";
+import { withApp } from "./launch-app.js";
+import {
+  addGitRepository,
+  heading,
+  menuButton,
+  openNewTask,
+  prompt,
+  scanBothThemes,
+  submitSession,
+} from "./new-task-screen.js";
+import { repoWithoutLaunch, type ScriptRepo } from "./script-tasks.js";
+import { reopenApp } from "./server-screen.js";
+import { resumeButton } from "./session-screen.js";
+import { askToQuit, quitDialog } from "./session-status-screen.js";
+import { expectTerminalText } from "./terminal-screen.js";
+
+const APP_URL = "verdikt-app://app/";
+const PATH_WITHOUT_AGENTS = "/usr/bin:/bin:/usr/sbin:/sbin";
+
+const scratch: ScriptRepo[] = [];
+
+test.afterEach(() => {
+  for (const made of scratch.splice(0)) made.remove();
+});
+
+function repository(): string {
+  const made = repoWithoutLaunch();
+  scratch.push(made);
+  return made.root;
+}
+
+function bothAgents(more: Record<string, string> = {}): Record<string, string> {
+  const claude = fakeClaude();
+  return {
+    ...claude,
+    ...more,
+    PATH: [fakeCodex(), claude.PATH ?? ""].join(":"),
+  };
+}
+
+async function choose(page: Page, menu: string, name: RegExp): Promise<void> {
+  await menuButton(page, menu).click();
+  await page.getByRole("menuitemradio", { name }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+test("New task starts the agent chosen in it, keeps the choices of each agent and the prompt, and resumes the conversation of Codex once the app reopens", async () => {
+  const root = repository();
+  const home = prepareTestHome();
+  const userData = test.info().outputPath("user-data");
+  const env = bothAgents();
+  const { taskId, sessionId } = await withApp(
+    userData,
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(heading(page)).toBeVisible();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await prompt(page).fill("Fix the login");
+      await choose(page, "Permissions", /^Ask/u);
+      await choose(page, "Agent", /^Codex/u);
+      await expect(prompt(page)).toHaveValue("Fix the login");
+      await expect(menuButton(page, "Permissions")).toHaveAccessibleName(
+        "Permissions: Default",
+      );
+      await choose(page, "Model", /^GPT-5\.5 mini/u);
+      await choose(page, "Agent", /^Claude Code/u);
+      await expect(menuButton(page, "Permissions")).toHaveAccessibleName(
+        "Permissions: Ask",
+      );
+      await choose(page, "Agent", /^Codex/u);
+      await expect(menuButton(page, "Model")).toHaveAccessibleName(
+        "Model: GPT-5.5 mini",
+      );
+
+      const started = await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake codex did: Fix the login");
+      await expect(page.getByRole("banner").getByText("Codex")).toBeVisible();
+      await expect(page.getByText("No status")).toHaveCount(0);
+      expect(codexRuns()[0]?.args).toContain("gpt-5.5-mini");
+      await scanBothThemes(page);
+      return started;
+    },
+    { env, home },
+  );
+
+  await withApp(
+    userData,
+    async (app) => {
+      const page = await reopenApp(app);
+      await page.goto(`${APP_URL}tasks/${taskId}/sessions/${sessionId}`);
+      await resumeButton(page).click();
+      await expect.poll(() => codexRuns().length).toBe(2);
+      expect(codexRuns()[1]?.args).toContain("resume");
+    },
+    { env, home },
+  );
+});
+
+test("with Codex alone, First launch lets the user in, and New task starts it without asking for an agent", async () => {
+  const root = repository();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await expect(page.getByRole("status")).toHaveText(/^Codex/u);
+      await page.getByRole("link", { name: /Open Verdikt/u }).click();
+
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await expect(menuButton(page, "Agent")).toHaveCount(0);
+      await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake codex did: Fix the login");
+    },
+    {
+      env: {
+        PATH: [fakeCodex(), PATH_WITHOUT_AGENTS].join(":"),
+        VERDIKT_FIRST_LAUNCH: "ask",
+      },
+    },
+  );
+});
+
+test("a Codex that starts without its hooks says No status, is asked about before the app quits, and Settings tells how to sign in", async () => {
+  const root = repository();
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      await openNewTask(app, page);
+      await addGitRepository(app, page, root);
+      await choose(page, "Agent", /^Codex/u);
+      await submitSession(page, "Fix the login");
+      await expectTerminalText(page, "fake codex did: Fix the login");
+      await expect(page.getByText("No status")).toBeVisible();
+
+      await askToQuit(app);
+      const dialog = quitDialog(page);
+      await expect(dialog).toContainText("1 agent may be working?");
+      await dialog.getByRole("button", { name: "Keep working" }).click();
+
+      await page.goto(`${APP_URL}settings/agents`);
+      await expect(page.getByText("codex login")).toBeVisible();
+      await scanBothThemes(page);
+    },
+    {
+      env: bothAgents({ FAKE_CODEX_NO_TRUST: "1", FAKE_CODEX_SIGNED_OUT: "1" }),
+    },
+  );
+});

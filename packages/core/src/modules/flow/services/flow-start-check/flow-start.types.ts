@@ -13,6 +13,7 @@ import type { ShownTool } from "@repo/core/modules/tool/tool.service";
 export interface ExpandInput {
   repoId: string;
   prompt: string;
+  agent?: string | null;
   choices: FlowChoices;
   inputs: Readonly<Record<string, string>> | null;
   from: FlowLaunchFrom | FlowTaskRead;

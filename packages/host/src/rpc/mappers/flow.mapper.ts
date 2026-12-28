@@ -356,6 +356,7 @@ export function toPrepareFlowQuery(input: PrepareFlowInput): PrepareFlowQuery {
   return new PrepareFlowQuery({
     repoId: input.repoId,
     prompt: input.prompt,
+    agent: input.agent ?? null,
     inputs: input.inputs === null ? null : { ...input.inputs },
     from: input.from,
     choices: {
@@ -376,6 +377,7 @@ export function toTrustFlowScriptsCommand(
     start: {
       repoId: input.repoId,
       prompt: input.prompt,
+      agent: input.agent ?? null,
       inputs: input.inputs === null ? null : { ...input.inputs },
       from: input.from,
       choices: {

@@ -82,6 +82,7 @@ export interface StartSignInInput {
 type RemoteServer = Extract<McpServer, { kind: "remote" }>;
 
 export interface TaskStartInput {
+  agent: string | null;
   launchScript: FrozenScript | null;
   tools: LaunchTools | null;
 }
@@ -142,6 +143,7 @@ export class FlowStartCheckService {
   ) {}
 
   public async prepareTask({
+    agent,
     launchScript,
     tools,
   }: TaskStartInput): Promise<StartCheck> {
@@ -149,7 +151,7 @@ export class FlowStartCheckService {
       flow: null,
       refused: null,
       missing: [],
-      missingAgents: await this.providers.missing([TASK_AGENT]),
+      missingAgents: await this.providers.missing([agent ?? TASK_AGENT]),
       questions: this.withRoles(
         await this.questionsOf(
           this.asked.unique(launchScript === null ? [] : [launchScript]),
