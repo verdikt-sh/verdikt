@@ -22,12 +22,13 @@ import {
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { AGENTS } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { flowTrust, startTool, startTools } from "~/__tests__/tools";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { NewTaskContainer } from "~/features/new-task/new-task.container";
-import { agentModelsQuery } from "~/lib/agent-queries";
+import { agentModelsQuery, agentsQuery } from "~/lib/agent-queries";
 import { TASK_AGENT } from "~/lib/agents";
 import {
   flowListQuery,
@@ -250,6 +251,7 @@ async function openNewTask({
   if (skills !== null) {
     queryClient.setQueryData(skillListQuery(PLATFORM.id).queryKey, skills);
   }
+  queryClient.setQueryData(agentsQuery().queryKey, { agents: AGENTS });
   if (models !== null) {
     queryClient.setQueryData(agentModelsQuery(TASK_AGENT).queryKey, models);
   }
@@ -1300,7 +1302,7 @@ it("holds a prompt longer than 100 000 characters back, and says why", async () 
   fireEvent.click(launchButton());
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "This prompt is too long to start Claude Code with. Keep it under 100,000 characters, or put the rest in a file.",
+    "This prompt is too long to start an agent with. Keep it under 100,000 characters, or put the rest in a file.",
   );
   expect(host.create).not.toHaveBeenCalled();
 });

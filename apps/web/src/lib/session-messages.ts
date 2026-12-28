@@ -44,7 +44,7 @@ export const SESSION_EXCEPTION_MESSAGES = {
   "SESSION.CONVERSATION_NOT_FOUND": {
     text: "Conversation not found",
     detail:
-      "“{title}” cannot resume: Claude Code no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
+      "“{title}” cannot resume: {agent} no longer has this conversation, and Verdikt has no copy of it to put back. The worktree, the branch and the documents of the task are untouched.",
   },
   "SESSION.CONVERSATION_OUTDATED": {
     text: "Only your organisation's server can still have this conversation. Update Verdikt and that server to continue it.",

@@ -2,15 +2,18 @@ import type { AgentModel, AgentModels } from "@repo/sdk";
 import { effortSchema, permissionModeSchema } from "@repo/sdk/preference";
 import { describe, expect, it } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import {
   effortChoicesOf,
   startChoiceOf,
   modelChoicesOf,
   modelOf,
   olderModelChoicesOf,
-  PERMISSION_CHOICES,
+  permissionChoicesOf,
   withEffort,
 } from "~/lib/choices";
+
+type Models = readonly AgentModel[] | undefined;
 
 function model(value: string, more: Partial<AgentModel> = {}): AgentModel {
   return {
@@ -35,23 +38,31 @@ const OPUS = model("opus", {
 });
 const HAIKU = model("haiku", { displayName: "Haiku" });
 
+function newChoicesOf(models: Models) {
+  return modelChoicesOf({ models, agent: CLAUDE });
+}
+
+function olderChoicesOf(models: Models) {
+  return olderModelChoicesOf({ models, agent: CLAUDE });
+}
+
 describe("modelChoicesOf", () => {
   it("names each model the way the host does, in the host's order", () => {
-    expect(modelChoicesOf([OPUS, HAIKU])).toEqual([
+    expect(newChoicesOf([OPUS, HAIKU])).toEqual([
       { value: "opus", label: "Opus", description: "For complex tasks" },
       { value: "haiku", label: "Haiku", description: null },
     ]);
   });
 
   it("leaves out a model the host marks disabled", () => {
-    expect(modelChoicesOf([OPUS, model("sonnet", { disabled: true })])).toEqual(
-      [{ value: "opus", label: "Opus", description: "For complex tasks" }],
-    );
+    expect(newChoicesOf([OPUS, model("sonnet", { disabled: true })])).toEqual([
+      { value: "opus", label: "Opus", description: "For complex tasks" },
+    ]);
   });
 
   it("marks the model Claude Code uses by default, after its description", () => {
     expect(
-      modelChoicesOf([
+      newChoicesOf([
         { ...OPUS, isDefault: true },
         model("claude-opus-4-8", { displayName: "Opus 4.8" }),
       ]),
@@ -66,7 +77,7 @@ describe("modelChoicesOf", () => {
   });
 
   it("marks a default model that has no description", () => {
-    expect(modelChoicesOf([{ ...HAIKU, isDefault: true }])).toEqual([
+    expect(newChoicesOf([{ ...HAIKU, isDefault: true }])).toEqual([
       {
         value: "haiku",
         label: "Haiku",
@@ -76,12 +87,12 @@ describe("modelChoicesOf", () => {
   });
 
   it("offers nothing while the list has not arrived", () => {
-    expect(modelChoicesOf(undefined)).toEqual([]);
-    expect(olderModelChoicesOf(undefined)).toEqual([]);
+    expect(newChoicesOf(undefined)).toEqual([]);
+    expect(olderChoicesOf(undefined)).toEqual([]);
   });
 
   it("shows the version an alias points to beside its name", () => {
-    expect(modelChoicesOf([{ ...OPUS, version: "5.5" }])).toEqual([
+    expect(newChoicesOf([{ ...OPUS, version: "5.5" }])).toEqual([
       {
         value: "opus",
         label: "Opus",
@@ -103,10 +114,10 @@ describe("modelChoicesOf", () => {
       model("claude-opus-4-7", { older: true, disabled: true }),
     ];
 
-    expect(modelChoicesOf(models)).toEqual([
+    expect(newChoicesOf(models)).toEqual([
       { value: "opus", label: "Opus", description: "For complex tasks" },
     ]);
-    expect(olderModelChoicesOf(models)).toEqual([
+    expect(olderChoicesOf(models)).toEqual([
       {
         value: "claude-opus-4-8",
         label: "Opus 4.8",
@@ -338,7 +349,7 @@ it("offers every effort and permission mode the host keeps, once each, in order"
   expect(effortChoicesOf(null, null).map((choice) => choice.value)).toEqual(
     effortSchema.options,
   );
-  expect(PERMISSION_CHOICES.map((choice) => choice.value)).toEqual(
+  expect(permissionChoicesOf(CLAUDE).map((choice) => choice.value)).toEqual(
     permissionModeSchema.options,
   );
 });
@@ -360,7 +371,10 @@ it("names the five efforts, with nothing under their names", () => {
 
 it("names the five permission modes the way the mockup does", () => {
   expect(
-    PERMISSION_CHOICES.map(({ label, description }) => [label, description]),
+    permissionChoicesOf(CLAUDE).map(({ label, description }) => [
+      label,
+      description,
+    ]),
   ).toEqual([
     ["Default", "Your Claude Code settings"],
     ["Ask", "Asks before edits and commands"],

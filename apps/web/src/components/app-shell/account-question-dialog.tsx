@@ -2,6 +2,7 @@ import type { AgentAccountOverview } from "@repo/sdk/agent-account";
 import { Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { useAccountAgentName } from "~/api/agent.queries";
 import { AccountSignInRow } from "~/components/account-sign-in-row";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
@@ -36,6 +37,7 @@ export function AccountQuestionDialog({
   const [picked, setPicked] = useState<string | null>(null);
   const first = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const agentName = useAccountAgentName();
   const { signIn: adding, ...addition } = useSignInAccount(
     NEW_ACCOUNT,
     setPicked,
@@ -50,7 +52,7 @@ export function AccountQuestionDialog({
   };
   return (
     <ConfirmDialog
-      title={`Which Claude account for ${space}?`}
+      title={`Which ${agentName} account for ${space}?`}
       description={`Every session in ${space} starts with it. You can change it in Settings.`}
       confirmLabel={confirmLabel}
       variant="default"
@@ -70,7 +72,7 @@ export function AccountQuestionDialog({
     >
       <RadioGroup
         layout="list"
-        aria-label="Claude account"
+        aria-label={`${agentName} account`}
         value={picked ?? ""}
         onValueChange={setPicked}
       >

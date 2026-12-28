@@ -134,7 +134,7 @@ function CodeForm({ onCode }: { onCode: (code: string) => void }) {
       <Input
         ref={focusField}
         className="h-7 max-w-72"
-        aria-label="Code from Claude"
+        aria-label="Sign-in code"
         placeholder="Paste the code"
         autoComplete="off"
         spellCheck={false}

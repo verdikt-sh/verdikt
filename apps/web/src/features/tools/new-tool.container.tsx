@@ -2,6 +2,7 @@ import type { Repo, ToolLevel } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -70,6 +71,7 @@ function NewToolBody() {
 }
 
 export function NewToolContainer() {
+  const agentName = useTaskAgentName();
   return (
     <main
       aria-label="New tool"
@@ -82,7 +84,7 @@ export function NewToolContainer() {
         <PageHeader
           scale="view"
           title="New tool"
-          description="Say what the script should do. Claude writes it, then you run it like any other tool."
+          description={`Say what the script should do. ${agentName} writes it, then you run it like any other tool.`}
         />
         <NewToolBody />
       </div>

@@ -22,7 +22,7 @@ export async function openAgents(page: Page): Promise<void> {
     .getByRole("link", { name: "Agents" })
     .click();
   await expect(
-    page.getByRole("region", { name: "Claude accounts" }),
+    page.getByRole("region", { name: "Agent accounts" }),
   ).toContainText(TERMINAL_ACCOUNT);
 }
 
@@ -34,7 +34,7 @@ export async function closeSettings(page: Page): Promise<void> {
 export async function addAccount(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Add account" }).click();
   await page.getByRole("button", { name: "Enter a code" }).click();
-  await page.getByLabel("Code from Claude").fill(email);
+  await page.getByLabel("Sign-in code").fill(email);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("button", { name: `Actions for ${email}`, exact: true }),

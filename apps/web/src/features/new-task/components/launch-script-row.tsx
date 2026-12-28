@@ -46,7 +46,7 @@ function NoScript({ start, empty, onWrite }: Writing & { start: StartFrom }) {
     <>
       <p className="text-note-muted">
         {start.chosen === null ? "This repository" : "This branch"} has none. It
-        runs once in each new worktree, before Claude starts: install
+        runs once in each new worktree, before the agent starts: install
         dependencies, copy .env, start Docker.
       </p>
       <Button
@@ -56,7 +56,7 @@ function NoScript({ start, empty, onWrite }: Writing & { start: StartFrom }) {
           onWrite(launchScriptPromptOf(portRangeSize));
         }}
       >
-        Write it with Claude
+        Write it with your agent
       </Button>
       <p className="text-note-muted wrap-anywhere">
         {empty

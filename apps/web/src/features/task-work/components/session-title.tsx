@@ -1,5 +1,6 @@
 import type { Session } from "@repo/sdk";
 
+import { useAgentLabel } from "~/api/agent.queries";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -9,7 +10,7 @@ import {
 } from "~/components/ui/tooltip";
 import { WorkHere, WorkTitle } from "~/components/work-title";
 import { useSessionStatus } from "~/hooks/use-session-statuses";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 
 type SessionTitleProps = {
   taskId: string;
@@ -17,8 +18,6 @@ type SessionTitleProps = {
   session: Session;
   hooksOff: boolean;
 };
-
-const HOOKS_OFF = MESSAGES["SESSION.HOOKS_OFF"];
 
 const NO_STATUS = MESSAGES["SESSION.NO_STATUS"].text;
 
@@ -29,6 +28,8 @@ export function SessionTitle({
   hooksOff,
 }: SessionTitleProps) {
   const status = useSessionStatus(session);
+  const agent = useAgentLabel(session.agent);
+  const hooks = messageOf("SESSION.HOOKS_OFF", { agent });
   return (
     <span className="flex min-w-0 items-center gap-2">
       <WorkTitle taskId={taskId} title={taskTitle} />
@@ -48,7 +49,7 @@ export function SessionTitle({
             </Badge>
           </TooltipTrigger>
           <TooltipContent>
-            {HOOKS_OFF.text} {HOOKS_OFF.detail}
+            {hooks.text} {hooks.detail}
           </TooltipContent>
         </Tooltip>
       )}

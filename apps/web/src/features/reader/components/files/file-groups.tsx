@@ -21,7 +21,7 @@ type FileGroupsProps = {
 export function NoDocumentsYet() {
   return (
     <p className="px-2 py-3 text-row-muted">
-      No documents yet. Claude writes them to{" "}
+      No documents yet. Your agents write them to{" "}
       <code className="font-mono">.verdikt/tasks/</code>.
     </p>
   );

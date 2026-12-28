@@ -463,7 +463,7 @@ it("says that launching turns a task that is off back on", async () => {
     { selector: "p" },
   );
   expect(note).toHaveTextContent(
-    "This task is off. Launching turns it back on: launch, then Claude.",
+    "This task is off. Launching turns it back on: launch, then the agent.",
   );
   expect(
     within(note).getByText("launch", { selector: "p > span" }),
@@ -731,7 +731,7 @@ it("holds a prompt longer than 100 000 characters back, and says why", async () 
   pressConfirm();
 
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "This prompt is too long to start Claude Code with.",
+    "This prompt is too long to start an agent with.",
   );
   expect(host.createSession).not.toHaveBeenCalled();
 });
@@ -1036,9 +1036,9 @@ it("says a session of a task without a worktree runs in the checkout", async () 
 });
 
 const ON_MEMBER_TASK =
-  "Runs on your machine, in your own worktree. Claude can read Sam's documents.";
+  "Runs on your machine, in your own worktree. The agent can read Sam's documents.";
 
-it("offers no repository in the task of a member I already run in, and says what Claude can read there", async () => {
+it("offers no repository in the task of a member I already run in, and says what The agent can read there", async () => {
   await openNewSession({
     pickedUp: { memberName: "Sam Rivera", memberTaskState: "on" },
   });

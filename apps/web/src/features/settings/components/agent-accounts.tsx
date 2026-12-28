@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 
 import { useRemoveAccount } from "~/api/agent-account.mutations";
 import { useAgentAccounts } from "~/api/agent-account.queries";
+import { useAccountAgentName } from "~/api/agent.queries";
 import { AccountSignInRow } from "~/components/account-sign-in-row";
 import type { ConfirmFocus } from "~/components/confirm-dialog";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -63,8 +64,9 @@ function notifyNotRemoved(error: unknown): void {
   }
 }
 
-export function ClaudeAccounts() {
+export function AgentAccounts() {
   const { overview, failed } = useAgentAccounts();
+  const agentName = useAccountAgentName();
   const { signIn: adding, ...addition } = useSignInAccount(NEW_ACCOUNT);
   const [removing, setRemoving] = useState<Removing | null>(null);
   const { mutate: remove } = useRemoveAccount(notifyNotRemoved);
@@ -74,7 +76,7 @@ export function ClaudeAccounts() {
   const locked = overview === null || adding !== null;
   return (
     <SettingGroup
-      setting={AGENT_SETTINGS["claude-accounts"]}
+      setting={AGENT_SETTINGS["agent-accounts"]}
       note="kept on this device"
       action={
         <Button
@@ -98,7 +100,10 @@ export function ClaudeAccounts() {
         <SettingNote>{MESSAGES["ACCOUNT.NOT_LOADED"].text}</SettingNote>
       )}
       {overview !== null && (
-        <ul aria-label="Claude accounts" className="divide-y divide-border/60">
+        <ul
+          aria-label={`${agentName} accounts`}
+          className="divide-y divide-border/60"
+        >
           {accounts.map((account) => (
             <li key={account.id}>
               <AccountLine

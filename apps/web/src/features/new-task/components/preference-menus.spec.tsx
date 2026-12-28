@@ -2,6 +2,7 @@ import type { AgentModel, Preferences } from "@repo/sdk";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { CLAUDE } from "~/__tests__/agents";
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
@@ -82,6 +83,7 @@ function showLaunching({
   render(
     <TooltipProvider>
       <PreferenceMenus
+        agent={CLAUDE}
         preferences={{ ...PREFERENCES, ...kept }}
         effort={effort}
         onEffort={onEffort}

@@ -149,7 +149,7 @@ function NoFlowPane({ opening }: { opening: Opening }) {
     <LaunchPane
       label="Preview"
       header={
-        <PaneHeader description="A plain session: you talk to Claude, as today.">
+        <PaneHeader description="A plain session: you talk to your agent.">
           <p className="text-section-title">{NO_FLOW_NAME}</p>
         </PaneHeader>
       }
@@ -161,7 +161,7 @@ function NoFlowPane({ opening }: { opening: Opening }) {
       }
     >
       <div className="flex min-h-full flex-col p-4">
-        <PaneNote icon={MessageSquare} title="Just you and Claude">
+        <PaneNote icon={MessageSquare} title="Just you and your agent">
           One session in its own worktree, no steps.
         </PaneNote>
       </div>

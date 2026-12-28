@@ -2,6 +2,8 @@ import type { Agent, AgentCapability } from "@repo/sdk";
 
 import { capitalized } from "~/lib/capitalized";
 
+export const AGENT_SEARCH_WORDS = "claude code codex";
+
 export const TASK_AGENT = "claude";
 
 export const ACCOUNT_AGENT = "claude";
@@ -20,6 +22,13 @@ export function agentCan(
   capability: AgentCapability,
 ): boolean {
   return agent?.capabilities.includes(capability) === true;
+}
+
+export function agentLabelOf(
+  agents: readonly Agent[] | undefined,
+  id: string,
+): string {
+  return agentIn(agents, id)?.label ?? capitalized(id);
 }
 
 export function agentShortNameOf(

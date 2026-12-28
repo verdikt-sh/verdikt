@@ -34,7 +34,7 @@ export const AGENT_ACCOUNT_MESSAGES = {
     detail: "Nothing is lost.",
   },
   "ACCOUNT.SESSION_NOT_CHOSEN": {
-    text: "{space} has no Claude account yet, so this session didn't start.",
+    text: "{space} has no {agent} account yet, so this session didn't start.",
     detail: "Nothing is lost.",
   },
   "ACCOUNT.SESSION_SIGNING_IN": {

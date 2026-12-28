@@ -39,8 +39,14 @@ type ConversationGroupProps<Conversation extends ListedConversation> = {
 };
 
 const WORDS = {
-  flow: { title: "Flow conversations", working: "Claude is working on a flow" },
-  tool: { title: "Tool conversations", working: "Claude is working on a tool" },
+  flow: {
+    title: "Flow conversations",
+    working: "An agent is working on a flow",
+  },
+  tool: {
+    title: "Tool conversations",
+    working: "An agent is working on a tool",
+  },
 } as const;
 
 type ConversationRowProps = {

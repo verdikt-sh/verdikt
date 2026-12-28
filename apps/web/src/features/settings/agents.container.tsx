@@ -6,8 +6,8 @@ import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
 import { Page, PageHeader } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { AgentAccounts } from "~/features/settings/components/agent-accounts";
 import { AgentLine } from "~/features/settings/components/agent-line";
-import { ClaudeAccounts } from "~/features/settings/components/claude-accounts";
 import {
   AdditionLines,
   CommonTextLine,
@@ -41,7 +41,7 @@ function DefaultEffort() {
   return (
     <SettingChoice
       setting={AGENT_SETTINGS["default-effort"]}
-      detail="How long Claude thinks. You can change it for each session."
+      detail="How long the agent thinks. You can change it for each session."
       value={preferences.data.effort}
       options={EFFORT_OPTIONS}
       onValueChange={(value) => {
@@ -93,7 +93,7 @@ export function AgentsContainer() {
           <AgentLine key={agent.agent.id} {...agent} />
         ))}
       </SettingGroup>
-      <ClaudeAccounts />
+      <AgentAccounts />
       <SpaceAccounts />
       <SettingGroup
         title="Instructions"

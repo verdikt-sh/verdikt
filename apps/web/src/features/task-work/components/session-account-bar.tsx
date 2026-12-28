@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { RotateCw } from "lucide-react";
 
 import { useChooseSessionAccount } from "~/api/agent-account.mutations";
+import { useAccountAgentName } from "~/api/agent.queries";
 import { Banner } from "~/components/ui/banner";
 import { Button } from "~/components/ui/button";
 import { WarningDot } from "~/components/ui/warning-dot";
@@ -118,6 +119,7 @@ export function SignedOutBar({ account }: { account: AgentAccount }) {
 export function NotChosenBar({ space, onChoose }: NotChosenBarProps) {
   const { text, detail } = messageOf("ACCOUNT.SESSION_NOT_CHOSEN", {
     space: useSpaceName(space),
+    agent: useAccountAgentName(),
   });
   return (
     <Banner

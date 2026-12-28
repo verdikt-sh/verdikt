@@ -45,7 +45,7 @@ const LABEL = "Session";
 
 const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
 
-function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
+function agentTerminalOf(sessionId: string): () => Promise<TerminalHandle> {
   return async () => {
     try {
       return await openHostTerminal({
@@ -82,7 +82,7 @@ function useRetryOnceRunning(
     const before = refusedAt.current;
     refusedAt.current = status;
     if (before !== undefined && before !== status) {
-      void actions.open(sessionId, claudeOf(sessionId));
+      void actions.open(sessionId, agentTerminalOf(sessionId));
     }
   }, [actions, sessionId, status, refused]);
 }
@@ -100,7 +100,7 @@ function useOpenedOnceForgotten(
     } else if (hadEnded.current) {
       hadEnded.current = false;
       if (on) {
-        void actions.openIfNone(sessionId, claudeOf(sessionId));
+        void actions.openIfNone(sessionId, agentTerminalOf(sessionId));
       }
     }
   }, [actions, sessionId, on, ended]);
@@ -196,9 +196,9 @@ export function SessionTerminalContainer({
     }
     if (seenOff.current) {
       seenOff.current = false;
-      void actions.open(sessionId, claudeOf(sessionId));
+      void actions.open(sessionId, agentTerminalOf(sessionId));
     } else {
-      void actions.openIfNone(sessionId, claudeOf(sessionId));
+      void actions.openIfNone(sessionId, agentTerminalOf(sessionId));
     }
   }, [actions, sessionId, state, restoring, turning, creating, formerEnding]);
 
@@ -251,7 +251,7 @@ export function SessionTerminalContainer({
         taskId={reportedTaskId}
         disabledReason={agentLaunchBlock}
         onRetry={() => {
-          void actions.open(sessionId, claudeOf(sessionId));
+          void actions.open(sessionId, agentTerminalOf(sessionId));
         }}
       />
     );

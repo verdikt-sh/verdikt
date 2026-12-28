@@ -403,18 +403,18 @@ export const PAGE_MESSAGES = {
   "SESSION.NOT_RESUMED": { text: "The session could not be resumed." },
   "SESSION.WAKING": { text: "Waking…" },
   "SESSION.FAILED": {
-    text: "Claude Code stopped with an error, so this session is off. Its conversation is kept.",
+    text: "{agent} stopped with an error, so this session is off. Its conversation is kept.",
   },
   "SESSION.NOT_CREATED": {
     text: "The session could not be created.",
     detail: "Your prompt is still there. Try again in a moment.",
   },
   "SESSION.TASK_OFF": {
-    text: "This task is off. Launching turns it back on: {script}, then Claude.",
+    text: "This task is off. Launching turns it back on: {script}, then the agent.",
   },
   "SESSION.NO_STATUS": { text: "No status" },
   "SESSION.HOOKS_OFF": {
-    text: "No status: hooks are off in Claude Code.",
+    text: "No status: hooks are off in {agent}.",
     detail:
       "Remove disableAllHooks from its settings, then resume the session.",
   },
@@ -424,7 +424,7 @@ export const PAGE_MESSAGES = {
     action: "Load the models again",
   },
   "PROMPT.TOO_LONG": {
-    text: "This prompt is too long to start Claude Code with.",
+    text: "This prompt is too long to start an agent with.",
     detail: "Keep it under {limit} characters, or put the rest in a file.",
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },

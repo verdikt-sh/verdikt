@@ -36,6 +36,7 @@ function show(disabledReason: string | null, retrying = false) {
           <TooltipProvider>
             <ConversationNotFound
               title="Write the tests"
+              agent="Claude Code"
               taskId={TASK_ID}
               disabledReason={disabledReason}
               retrying={retrying}

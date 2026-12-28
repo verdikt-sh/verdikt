@@ -17,7 +17,29 @@ export const CLAUDE: Agent = {
     "accounts",
     "print",
   ],
-  permissionModes: [],
+  permissionModes: [
+    {
+      mode: "own",
+      label: "Default",
+      description: "Your Claude Code settings",
+    },
+    {
+      mode: "ask",
+      label: "Ask",
+      description: "Asks before edits and commands",
+    },
+    {
+      mode: "accept-edits",
+      label: "Accept edits",
+      description: "Edits without asking, asks for commands",
+    },
+    {
+      mode: "auto",
+      label: "Auto",
+      description: "Asks only for risky actions",
+    },
+    { mode: "full-access", label: "Full access", description: "Never asks" },
+  ],
   newLineKeys: "\u001B\r",
 };
 

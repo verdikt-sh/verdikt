@@ -21,7 +21,7 @@ import {
 import { CONNECTED_TO_NORTHWIND, NORTHWIND_ID } from "~/__tests__/server-state";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
-import { ClaudeAccounts } from "~/features/settings/components/claude-accounts";
+import { AgentAccounts } from "~/features/settings/components/agent-accounts";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
 
 const LINK = {
@@ -88,7 +88,7 @@ function show(overview: AgentAccountOverview) {
   render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <ClaudeAccounts />
+        <AgentAccounts />
         <ToasterMount />
       </TooltipProvider>
     </QueryClientProvider>,
@@ -197,7 +197,7 @@ it("takes the code typed by hand, and then copies the link that gives one", asyn
   });
 
   await user.click(enter);
-  const field = screen.getByRole("textbox", { name: "Code from Claude" });
+  const field = screen.getByRole("textbox", { name: "Sign-in code" });
   expect(field).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Copy the link" }));
   expect(page.copy).toHaveBeenCalledWith({ text: LINK.manualUrl, html: null });

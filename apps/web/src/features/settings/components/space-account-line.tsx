@@ -1,6 +1,7 @@
 import type { AgentAccount } from "@repo/sdk/agent-account";
 import { useId } from "react";
 
+import { useAccountAgentName } from "~/api/agent.queries";
 import { OrganisationTile } from "~/components/organisation-tile";
 import { PersonalTile } from "~/components/personal-tile";
 import {
@@ -42,6 +43,7 @@ export function SpaceAccountLine({
   onPick,
 }: SpaceAccountLineProps) {
   const id = useId();
+  const agentName = useAccountAgentName();
   return (
     <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 py-2">
       <span className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
@@ -63,7 +65,7 @@ export function SpaceAccountLine({
           id={id}
           size="sm"
           className="w-58 max-w-full"
-          aria-label={`Claude account of ${name}: ${shownText(shown)}`}
+          aria-label={`${agentName} account of ${name}: ${shownText(shown)}`}
         >
           <span className="min-w-0 flex-1 truncate text-left text-row">
             {shown === null ? (

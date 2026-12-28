@@ -4,8 +4,10 @@ import { useState } from "react";
 
 import { agentModelsQuery, agentQuery, agentsQuery } from "~/lib/agent-queries";
 import {
+  ACCOUNT_AGENT,
   agentCan,
   agentIn,
+  agentLabelOf,
   type AgentNameOf,
   agentShortNameOf,
   TASK_AGENT,
@@ -58,6 +60,18 @@ function useAgents(): readonly Agent[] | undefined {
 export function useAgentNames(): AgentNameOf {
   const agents = useAgents();
   return (id) => agentShortNameOf(agents, id);
+}
+
+export function useAgent(id: string = TASK_AGENT): Agent | null {
+  return agentIn(useAgents(), id);
+}
+
+export function useAgentLabel(agent: string): string {
+  return agentLabelOf(useAgents(), agent);
+}
+
+export function useAccountAgentName(): string {
+  return useAgentNames()(ACCOUNT_AGENT);
 }
 
 export function useTaskAgentName(): string {
@@ -136,7 +150,7 @@ export function useIsUnknownAgent(agent: string): boolean {
 }
 
 export function useNewLineKeys(agent: string = TASK_AGENT): string | null {
-  return agentIn(useAgents(), agent)?.newLineKeys ?? null;
+  return useAgent(agent)?.newLineKeys ?? null;
 }
 
 export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {

@@ -281,7 +281,7 @@ export function PromptField({
       {fileOver ? (
         <PromptFieldDropHint
           title="Drop to insert its path"
-          detail="The file is not copied: Claude reads it where it is."
+          detail="The file is not copied: the agent reads it where it is."
         />
       ) : null}
     </PromptFieldRoot>

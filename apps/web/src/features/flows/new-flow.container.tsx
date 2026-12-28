@@ -2,6 +2,7 @@ import type { NewFlowLevel, Repo } from "@repo/sdk";
 import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { usePreferences } from "~/api/preference.queries";
 import { useRepos } from "~/api/repo.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -76,6 +77,7 @@ function NewFlowBody() {
 }
 
 export function NewFlowContainer() {
+  const agentName = useTaskAgentName();
   return (
     <main
       aria-label="New flow"
@@ -88,7 +90,7 @@ export function NewFlowContainer() {
         <PageHeader
           scale="view"
           title="New flow"
-          description="Say what the flow should do. Claude writes the file, then you open it like any other flow."
+          description={`Say what the flow should do. ${agentName} writes the file, then you open it like any other flow.`}
         />
         <NewFlowBody />
       </div>

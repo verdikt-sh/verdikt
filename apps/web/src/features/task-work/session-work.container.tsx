@@ -8,6 +8,7 @@ import {
   useAnyAgentLaunchBlock,
   useAgentModels,
   useIsUnknownAgent,
+  useAgentLabel,
 } from "~/api/agent.queries";
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -35,7 +36,7 @@ import { useSessionAccountBars } from "~/features/task-work/hooks/use-session-ac
 import { useSessionsFailed } from "~/hooks/use-session-statuses";
 import { useSessionWaking } from "~/hooks/use-session-waking";
 import { useWakeAsked, type WakeAnswer } from "~/hooks/use-wake-asked";
-import { MESSAGES } from "~/lib/messages";
+import { MESSAGES, messageOf } from "~/lib/messages";
 import { pickedUpEndingOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { awaitTerminalOf } from "~/lib/terminal-focus";
 
@@ -72,6 +73,7 @@ type FailureFacts = {
   taskOn: boolean;
   sessionFailed: boolean;
   refusal: { error: unknown } | null;
+  agent: string;
 };
 
 function useOpenPhase(sessionId: string) {
@@ -117,6 +119,7 @@ function failureOf({
   taskOn,
   sessionFailed,
   refusal,
+  agent,
 }: FailureFacts): { text: string } | null {
   if (off && unknownAgent) {
     return MESSAGES["AGENT.NOT_SET_UP"];
@@ -124,7 +127,9 @@ function failureOf({
   if (off && refusal !== null) {
     return MESSAGES[exceptionCodeOf(refusal.error) ?? "SESSION.NOT_RESUMED"];
   }
-  return taskOn && sessionFailed ? MESSAGES["SESSION.FAILED"] : null;
+  return taskOn && sessionFailed
+    ? messageOf("SESSION.FAILED", { agent })
+    : null;
 }
 
 function offBarOf(
@@ -206,6 +211,7 @@ function SessionWork({
   const { resuming, refusal, resume } = useResumeSession(taskId, sessionId);
   const newSessionBlock = useAnyAgentLaunchBlock();
   const agentLaunchBlock = useAgentLaunchBlock(session.agent);
+  const agent = useAgentLabel(session.agent);
   const unknownAgent = useIsUnknownAgent(session.agent);
   const models = useAgentModels(session.agent);
   const waking = useSessionWaking(sessionId);
@@ -232,6 +238,7 @@ function SessionWork({
     taskOn: task.state === "on",
     sessionFailed,
     refusal,
+    agent,
   });
   const barOf = (code: OffCode) =>
     offBarOf(code, {
@@ -247,6 +254,7 @@ function SessionWork({
     session.state === "off" && session.conversationMissing ? (
       <ConversationNotFound
         title={session.title}
+        agent={agent}
         taskId={task.id}
         disabledReason={agentLaunchBlock}
         retrying={resuming}

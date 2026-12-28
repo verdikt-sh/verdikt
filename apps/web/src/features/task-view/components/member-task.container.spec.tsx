@@ -291,7 +291,7 @@ it("offers no rename, no menu and no Open in: its only action starts a session o
     within(sessions).getByRole("link", { name: "New standalone session" }),
   ).toHaveAttribute("href", `/tasks/${TASK_ID}/new-session`);
   expect(sessions).toHaveTextContent(
-    "Runs on your machine, in your own worktree. Claude can read Léa's documents.",
+    "Runs on your machine, in your own worktree. The agent can read Léa's documents.",
   );
   expect(within(main).queryByRole("button")).not.toBeInTheDocument();
   expect(within(header()).queryByRole("button")).not.toBeInTheDocument();

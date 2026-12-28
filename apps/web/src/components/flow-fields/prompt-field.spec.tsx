@@ -503,7 +503,7 @@ it("shows the drop hint while files are dragged over the prompt, and only files"
   expect(over.dataTransfer.dropEffect).toBe("copy");
   expect(screen.getByText(DROP_TITLE)).toBeInTheDocument();
   expect(
-    screen.getByText("The file is not copied: Claude reads it where it is."),
+    screen.getByText("The file is not copied: the agent reads it where it is."),
   ).toBeInTheDocument();
 });
 

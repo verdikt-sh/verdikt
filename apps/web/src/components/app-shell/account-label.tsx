@@ -5,7 +5,8 @@ import type {
 import { Link } from "@tanstack/react-router";
 
 import { useAgentAccounts } from "~/api/agent-account.queries";
-import { ClaudeIcon } from "~/components/claude-icon";
+import { useAccountAgentName, useAgent } from "~/api/agent.queries";
+import { AgentIcon } from "~/components/agent-icon";
 import { Button } from "~/components/ui/button";
 import {
   Tooltip,
@@ -21,6 +22,7 @@ import {
   hasSeveralAccounts,
   NO_ACCOUNT_YET,
 } from "~/lib/agent-accounts";
+import { ACCOUNT_AGENT } from "~/lib/agents";
 import type { Space } from "~/lib/in-space";
 import { SPACE_ACCOUNTS_ID } from "~/lib/settings-section";
 
@@ -71,6 +73,8 @@ export function AccountLabel(props: AccountLabelProps) {
 
 function Label({ overview, ...place }: LabelProps) {
   const space = useSpaceName(place.space);
+  const agentName = useAccountAgentName();
+  const icon = useAgent(ACCOUNT_AGENT)?.icon ?? null;
   const shown = shownIn(overview, place);
   const { account } = shown;
   const name = account === null ? NO_ACCOUNT_YET : accountName(account);
@@ -82,9 +86,9 @@ function Label({ overview, ...place }: LabelProps) {
           <Link
             to="/settings/agents"
             hash={SPACE_ACCOUNTS_ID}
-            aria-label={`Claude account: ${name}${signedOut ? ", signed out" : ""}`}
+            aria-label={`${agentName} account: ${name}${signedOut ? ", signed out" : ""}`}
           >
-            <ClaudeIcon className="size-3" />
+            <AgentIcon path={icon} className="size-3" />
             <span className="hidden max-w-72 truncate @md/header:inline">
               {name}
             </span>

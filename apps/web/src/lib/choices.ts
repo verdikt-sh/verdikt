@@ -1,4 +1,5 @@
 import type {
+  Agent,
   AgentModel,
   AgentModels,
   Effort,
@@ -25,33 +26,12 @@ export type Choice<Value extends string> = {
   description: string | null;
 };
 
-const DEFAULT_EFFORT = "Default";
+export type OfferedModels = {
+  models: readonly AgentModel[] | undefined;
+  agent: Agent | null;
+};
 
-export const PERMISSION_CHOICES: readonly Choice<PermissionMode>[] = [
-  {
-    value: "own",
-    label: "Default",
-    description: "Your Claude Code settings",
-  },
-  {
-    value: "ask",
-    label: "Ask",
-    description: "Asks before edits and commands",
-  },
-  {
-    value: "accept-edits",
-    label: "Accept edits",
-    description: "Edits without asking, asks for commands",
-  },
-  {
-    value: "auto",
-    label: "Auto",
-    description: "Asks only for risky actions",
-  },
-  { value: "full-access", label: "Full access", description: "Never asks" },
-];
-
-const DEFAULT_IN_CLAUDE_CODE = "Default in Claude Code";
+const DEFAULT_CHOICE = "Default";
 
 export const FAST_MODE = {
   label: "Fast",
@@ -61,43 +41,49 @@ export const FAST_MODE = {
 
 export const NOT_OFFERED = messageOf("AGENT.MODEL_NOT_LISTED");
 
-function descriptionOf(model: AgentModel): string | null {
+export function permissionChoicesOf(
+  agent: Agent | null,
+): Choice<PermissionMode>[] {
+  return (agent?.permissionModes ?? []).map(({ mode, label, description }) => ({
+    value: mode,
+    label,
+    description,
+  }));
+}
+
+function descriptionOf(model: AgentModel, agent: Agent | null): string | null {
   if (!model.isDefault) {
     return model.description;
   }
+  const byDefault =
+    agent === null ? DEFAULT_CHOICE : `Default in ${agent.label}`;
   return model.description === null
-    ? DEFAULT_IN_CLAUDE_CODE
-    : `${model.description} · ${DEFAULT_IN_CLAUDE_CODE}`;
-}
-
-function choiceOf(model: AgentModel): Choice<Model> {
-  return {
-    value: model.value,
-    label: model.displayName,
-    ...(model.older || model.version === null ? {} : { detail: model.version }),
-    description: descriptionOf(model),
-  };
+    ? byDefault
+    : `${model.description} · ${byDefault}`;
 }
 
 function offeredAmong(
-  models: readonly AgentModel[] | undefined,
+  { models, agent }: OfferedModels,
   older: boolean,
 ): Choice<Model>[] {
   return (models ?? [])
     .filter((model) => !model.disabled && model.older === older)
-    .map(choiceOf);
+    .map((model) => ({
+      value: model.value,
+      label: model.displayName,
+      ...(model.older || model.version === null
+        ? {}
+        : { detail: model.version }),
+      description: descriptionOf(model, agent),
+    }));
 }
 
-export function modelChoicesOf(
-  models: readonly AgentModel[] | undefined,
-): Choice<Model>[] {
-  return offeredAmong(models, false);
+export function modelChoicesOf(offered: OfferedModels): Choice<Model>[] {
+  return offeredAmong(offered, false);
 }
 
-export function olderModelChoicesOf(
-  models: readonly AgentModel[] | undefined,
-): Choice<Model>[] {
-  return offeredAmong(models, true);
+export function olderModelChoicesOf(offered: OfferedModels): Choice<Model>[] {
+  return offeredAmong(offered, true);
 }
 
 export function modelOf(
@@ -121,7 +107,7 @@ export function effortChoicesOf(
   return effortLevelsOf(model).map((level) => ({
     value: level,
     label: EFFORT_LABELS[level],
-    description: level === byDefault ? DEFAULT_EFFORT : null,
+    description: level === byDefault ? DEFAULT_CHOICE : null,
   }));
 }
 

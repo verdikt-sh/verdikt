@@ -407,7 +407,7 @@ it("opens on the flows of the repository, No flow first, the first flow picked a
       .getAllByRole("option")
       .map((option) => option.textContent),
   ).toEqual([
-    "No flowA plain session with Claude.",
+    "No flowA plain session with your agent.",
     "/ship2 stepsPlan, build, then open the PR.",
   ]);
   expect(
@@ -1058,9 +1058,9 @@ it("says what No flow is once picked", async () => {
 
   const preview = within(screen.getByRole("region", { name: "Preview" }));
   expect(
-    preview.getByText("A plain session: you talk to Claude, as today."),
+    preview.getByText("A plain session: you talk to your agent."),
   ).toBeVisible();
-  expect(preview.getByText("Just you and Claude")).toBeVisible();
+  expect(preview.getByText("Just you and your agent")).toBeVisible();
   expect(
     preview.getByText("One session in its own worktree, no steps."),
   ).toBeVisible();

@@ -2,7 +2,7 @@ import type { AgentModel, FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useState } from "react";
 
-import { useAgentModels } from "~/api/agent.queries";
+import { useAgent, useAgentModels } from "~/api/agent.queries";
 import { useFlow } from "~/api/flow.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
@@ -91,6 +91,7 @@ function FlowReader({
   readOnly: boolean;
   automations: ReactNode;
 }) {
+  const agent = useAgent();
   const models = useAgentModels().data?.models;
   const localProblem = flow.localChanges?.problemDetail ?? null;
   const problem = localProblem ?? flow.problemDetail;
@@ -120,7 +121,11 @@ function FlowReader({
       {stepsShown && (
         <>
           {flow.inputs.length > 0 && <FlowInputs inputs={flow.inputs} />}
-          <FlowDefaults defaults={flow.defaults} models={models} />
+          <FlowDefaults
+            agent={agent}
+            defaults={flow.defaults}
+            models={models}
+          />
           <FlowSteps flow={flow} models={models} readOnly={readOnly} />
         </>
       )}

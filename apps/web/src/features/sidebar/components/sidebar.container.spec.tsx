@@ -1826,7 +1826,7 @@ it("keeps the flow conversations folded once the window reloads", async () => {
 
 it.each([
   { status: "needs-input", shown: "Needs you" },
-  { status: "working", shown: "Claude is working on a flow" },
+  { status: "working", shown: "An agent is working on a flow" },
 ])(
   "says a folded conversation is $status, and only while it is folded",
   async ({ status, shown }) => {

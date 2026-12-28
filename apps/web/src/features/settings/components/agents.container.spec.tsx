@@ -104,7 +104,7 @@ it("offers the five efforts, checks the default one and keeps the one picked", a
   });
   expect(
     screen.getByText(
-      "How long Claude thinks. You can change it for each session.",
+      "How long the agent thinks. You can change it for each session.",
     ),
   ).toBeVisible();
 });

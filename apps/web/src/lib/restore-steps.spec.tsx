@@ -72,7 +72,7 @@ describe("restoreStepsOf", () => {
         step: "resume",
         state: "next",
         label: "Resuming the conversation",
-        detail: [code("claude --resume"), prose(" · Fix the login")],
+        detail: [prose("Fix the login")],
       },
     ]);
   });

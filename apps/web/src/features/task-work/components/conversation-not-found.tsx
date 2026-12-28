@@ -13,6 +13,7 @@ import { messageOf } from "~/lib/messages";
 
 type ConversationNotFoundProps = {
   title: string;
+  agent: string;
   taskId: string;
   disabledReason: string | null;
   retrying: boolean;
@@ -25,13 +26,14 @@ const RETRY_HINT = "Look for the conversation again and resume";
 
 export function ConversationNotFound({
   title,
+  agent,
   taskId,
   disabledReason,
   retrying,
   onRetry,
 }: ConversationNotFoundProps) {
   const blocked = disabledReason !== null || retrying;
-  const message = messageOf("SESSION.CONVERSATION_NOT_FOUND", { title });
+  const message = messageOf("SESSION.CONVERSATION_NOT_FOUND", { title, agent });
   return (
     <section
       role="alert"

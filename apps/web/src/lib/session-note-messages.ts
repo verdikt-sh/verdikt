@@ -18,7 +18,7 @@ export const SESSION_NOTE_MESSAGES = {
     text: "Runs in your checkout: this task has no worktree.",
   },
   "SESSION.ON_MEMBER_TASK": {
-    text: "Runs on your machine, in your own worktree. Claude can read {firstName}'s documents.",
+    text: "Runs on your machine, in your own worktree. The agent can read {firstName}'s documents.",
   },
   "SESSION.REPO_NOT_HERE": {
     text: "{repoName} is not on this device. Choose the repository to run in.",

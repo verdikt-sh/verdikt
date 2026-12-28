@@ -1,7 +1,7 @@
 import type { FlowInput, FlowSummary } from "@repo/sdk";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 
-import { useAgentModels } from "~/api/agent.queries";
+import { useAgent, useAgentModels } from "~/api/agent.queries";
 import type { OfferedSkills } from "~/api/skill.queries";
 import { ChoiceMenu } from "~/components/choice-menu";
 import { PromptInput } from "~/components/flow-fields/prompt-input";
@@ -152,15 +152,16 @@ function VariantsControl({ input, value, onChange, id }: ControlProps) {
 }
 
 function ModelControl({ input, value, onChange, id }: ControlProps) {
-  const models = useAgentModels();
+  const { data } = useAgentModels();
+  const offered = { models: data?.models, agent: useAgent() };
   return (
     <ChoiceMenu
       id={id}
       label={labelOf(input)}
-      choices={modelChoicesOf(models.data?.models)}
+      choices={modelChoicesOf(offered)}
       more={{
         label: "More models",
-        choices: olderModelChoicesOf(models.data?.models),
+        choices: olderModelChoicesOf(offered),
       }}
       chosen={value === "" ? null : value}
       placeholder="Choose a model"

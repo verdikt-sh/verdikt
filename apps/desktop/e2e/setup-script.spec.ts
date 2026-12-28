@@ -102,14 +102,14 @@ test("Setup script follows the branch the task starts from, whatever the checkou
   });
 });
 
-test("Write it with Claude fills an empty prompt and launches nothing, and never touches a prompt already written", async () => {
+test("Write it with your agent fills an empty prompt and launches nothing, and never touches a prompt already written", async () => {
   const root = repoPreparedOnOneBranch();
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await openNoFlow(app, root);
       const write = about(page).getByRole("button", {
-        name: "Write it with Claude",
+        name: "Write it with your agent",
       });
 
       await setupScript(page).click();

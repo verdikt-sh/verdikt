@@ -21,7 +21,7 @@ it.each([
   ["comments", "Comments"],
   ["effort", "Default effort"],
   ["version", "Updates"],
-  ["bug claude", "Who writes the issue"],
+  ["bug agent", "Who writes the issue"],
   ["new task", "New task"],
   ["theme", "Light theme"],
   ["nord", "Dark theme"],
@@ -36,9 +36,9 @@ it.each([
 });
 
 it("puts a title that matches before a setting that only means the same", () => {
-  const found = titles("claude");
+  const found = titles("effort");
 
-  expect(found[0]).toBe("Claude accounts");
+  expect(found[0]).toBe("Default effort");
   expect(found).toContain("Agents");
 });
 
@@ -56,7 +56,7 @@ it("leaves out what only an organization can tell when there is none", () => {
 });
 
 it("finds the account of each space only when there are several accounts", () => {
-  expect(titles("claude accounts")[0]).toBe("Claude accounts");
+  expect(titles("claude accounts")[0]).toBe("Agent accounts");
   expect(titles("account of each space")[0]).toBe("Account of each space");
   expect(
     searchableSettings({

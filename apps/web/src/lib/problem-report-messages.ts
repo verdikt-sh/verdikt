@@ -23,7 +23,7 @@ export const PROBLEM_REPORT_MESSAGES = {
     text: "The diagnostics could not be gathered, so the issue goes without them.",
   },
   "REPORT.NOT_WRITTEN": {
-    text: "Claude couldn't write it, so your words go as they are.",
+    text: "The agent couldn't write it, so your words go as they are.",
   },
   "REPORT.NOT_SEARCHED": {
     text: "Possible duplicates were not searched: the GitHub CLI is not signed in or did not answer.",

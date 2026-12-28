@@ -1,7 +1,11 @@
 import type { Effort } from "@repo/sdk";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useAgentLaunchBlock, useAgentModels } from "~/api/agent.queries";
+import {
+  useAgent,
+  useAgentLaunchBlock,
+  useAgentModels,
+} from "~/api/agent.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { useSkills } from "~/api/skill.queries";
 import { ErrorLine } from "~/components/error-line";
@@ -72,6 +76,7 @@ export function PromptForm({
   const start = startAskOf(repo);
   const startBranch = useStartBranch(repo);
   const gone = branchGoneOf(repo, flows);
+  const agent = useAgent();
   const models = useAgentModels();
   const agentBlock = useAgentLaunchBlock();
   const agentMissing = mayStartAFlow(prompt, flows) ? null : agentBlock;
@@ -218,6 +223,7 @@ export function PromptForm({
       >
         <div className="flex flex-col divide-y px-4 py-1">
           <PreferenceMenus
+            agent={agent}
             layout="rows"
             preferences={preferences.data ?? null}
             effort={effort}

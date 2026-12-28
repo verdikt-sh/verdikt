@@ -1182,14 +1182,14 @@ function heldWriting(): (writing: ReportWriting) => Promise<void> {
   };
 }
 
-async function reviewedByClaude() {
+async function reviewedByAgent() {
   await described();
   await screen.findByRole("button", { name: "Send as is" });
   press("Review");
   await screen.findByRole("textbox", { name: "Title" });
 }
 
-describe("the report Claude writes", () => {
+describe("the report an agent writes", () => {
   beforeEach(() => {
     prefer({});
   });
@@ -1206,7 +1206,7 @@ describe("the report Claude writes", () => {
     expect(shown("Title")).toBe(WORDS);
   });
 
-  it("lets Claude write one report when the setting says as is", async () => {
+  it("lets an agent write one report when the setting says as is", async () => {
     prefer({ reportWriter: "as-is" });
     host.writing.mockResolvedValue(WRITTEN);
     await described();
@@ -1218,9 +1218,9 @@ describe("the report Claude writes", () => {
     ).toHaveValue(STEPS);
   });
 
-  it("shows the words at once, waits for Claude, then posts what both wrote", async () => {
+  it("shows the words at once, waits for the agent, then posts what both wrote", async () => {
     const write = heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
 
     expect(shown("What happened")).toBe(WORDS);
     expect(shown("Diagnostics")).toBe("DIAG");
@@ -1258,7 +1258,7 @@ describe("the report Claude writes", () => {
 
   it("drops the duplicates the user removes", async () => {
     host.writing.mockResolvedValue(WRITTEN);
-    await reviewedByClaude();
+    await reviewedByAgent();
     await screen.findByRole("link", { name: /#213/u });
     press("Remove possible duplicates");
     fireEvent.click(await primary(CREATE));
@@ -1273,7 +1273,7 @@ describe("the report Claude writes", () => {
 
   it("never writes over what the user edited while it wrote", async () => {
     const write = heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
     edit("Title", "My title");
     edit("What happened", "My words.");
     edit("Diagnostics", "Mine");
@@ -1286,7 +1286,7 @@ describe("the report Claude writes", () => {
     expect(shown("Steps to reproduce")).toBe(STEPS);
   });
 
-  it("drops an edit of what Claude wrote once it writes again", async () => {
+  it("drops an edit of what the agent wrote once it writes again", async () => {
     host.writing.mockResolvedValueOnce(WRITTEN);
     host.writing.mockResolvedValueOnce({
       ...WRITTEN,
@@ -1299,7 +1299,7 @@ describe("the report Claude writes", () => {
         ),
       },
     });
-    await reviewedByClaude();
+    await reviewedByAgent();
     await screen.findByRole("textbox", { name: "Steps to reproduce" });
     edit("Steps to reproduce", "Mine, over the first.");
     edit("Diagnostics", "Trimmed");
@@ -1314,9 +1314,9 @@ describe("the report Claude writes", () => {
     expect(screen.getByRole("link", { name: /#213/u })).toBeInTheDocument();
   });
 
-  it("keeps an edit begun while Claude wrote and finished after", async () => {
+  it("keeps an edit begun while the agent wrote and finished after", async () => {
     const write = heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
     edit("Title", "My");
     await write(WRITTEN);
     await screen.findByRole("textbox", { name: "Steps to reproduce" });
@@ -1327,7 +1327,7 @@ describe("the report Claude writes", () => {
 
   it("keeps the type the user chose while it wrote", async () => {
     const write = heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
     await chooseType("Feature");
     await write(WRITTEN);
 
@@ -1344,7 +1344,7 @@ describe("the report Claude writes", () => {
 
   it("stops waiting on Send as is, and posts the words alone", async () => {
     heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
     press("Send as is");
 
     await waitFor(() => {
@@ -1372,7 +1372,7 @@ describe("the report Claude writes", () => {
     ],
   ])("cancels the writing when the review %s", async (_, leave) => {
     heldWriting();
-    await reviewedByClaude();
+    await reviewedByAgent();
     await waitFor(() => {
       expect(host.writing).toHaveBeenCalledOnce();
     });
@@ -1386,12 +1386,12 @@ describe("the report Claude writes", () => {
   it.each([
     ["is unavailable", () => Promise.resolve({ kind: "unavailable" as const })],
     ["is cut off", () => Promise.reject(new Error("down"))],
-  ])("keeps the words when Claude %s, and says so", async (_, writing) => {
+  ])("keeps the words when the agent %s, and says so", async (_, writing) => {
     host.writing.mockImplementation(writing);
-    await reviewedByClaude();
+    await reviewedByAgent();
 
     expect(
-      await screen.findByText(/Claude couldn't write it/u),
+      await screen.findByText(/The agent couldn't write it/u),
     ).toBeInTheDocument();
     expect(withinScroll()).not.toHaveTextContent("couldn't write it");
     fireEvent.click(await primary(CREATE));
@@ -1407,7 +1407,7 @@ describe("the report Claude writes", () => {
       duplicates: [],
       searched: false,
     });
-    await reviewedByClaude();
+    await reviewedByAgent();
 
     expect(
       await screen.findByText(/duplicates were not searched/u),

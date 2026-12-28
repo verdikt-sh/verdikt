@@ -674,7 +674,7 @@ describe("the setup script of a session without a flow", () => {
     });
 
     await user.click(
-      within(about).getByRole("button", { name: "Write it with Claude" }),
+      within(about).getByRole("button", { name: "Write it with your agent" }),
     );
 
     expect(promptField()).toHaveValue(
@@ -697,7 +697,7 @@ describe("the setup script of a session without a flow", () => {
     await user.click(await setupScript("Add one"));
 
     const write = await screen.findByRole("button", {
-      name: "Write it with Claude",
+      name: "Write it with your agent",
     });
     expect(write).toBeDisabled();
     expect(

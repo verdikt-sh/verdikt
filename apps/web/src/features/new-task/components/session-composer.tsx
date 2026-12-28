@@ -8,7 +8,11 @@ import { createUuidV7 } from "@repo/sdk/uuid-v7";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { useAgentLaunchBlock, useAgentModels } from "~/api/agent.queries";
+import {
+  useAgent,
+  useAgentLaunchBlock,
+  useAgentModels,
+} from "~/api/agent.queries";
 import { useFlows } from "~/api/flow.queries";
 import { useSavePreference } from "~/api/preference.mutations";
 import { usePreferences } from "~/api/preference.queries";
@@ -77,6 +81,7 @@ export function SessionComposer({
   const navigate = useNavigate();
   const { arrive, dialog } = useSessionArrival();
   const preferences = usePreferences();
+  const agent = useAgent();
   const models = useAgentModels();
   const choose = useSavePreference(notifySaveRefused);
   const prompt = useSessionDraft(taskId);
@@ -213,6 +218,7 @@ export function SessionComposer({
             <>
               {repositoryMenu}
               <PreferenceMenus
+                agent={agent}
                 preferences={preferences.data ?? null}
                 effort={effort}
                 onEffort={setEffort}

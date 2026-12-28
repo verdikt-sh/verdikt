@@ -1,4 +1,5 @@
 import type {
+  Agent,
   AgentModel,
   Effort,
   Preferences,
@@ -18,12 +19,13 @@ import {
   modelChoicesOf,
   modelOf,
   olderModelChoicesOf,
-  PERMISSION_CHOICES,
+  permissionChoicesOf,
 } from "~/lib/choices";
 
 const MORE_MODELS = "More models";
 
 type PreferenceMenusProps = {
+  agent: Agent | null;
   preferences: Preferences | null;
   effort: Effort | null;
   onEffort: (effort: Effort) => void;
@@ -52,6 +54,7 @@ function Preference({
 }
 
 export function PreferenceMenus({
+  agent,
   preferences,
   effort,
   onEffort,
@@ -62,6 +65,8 @@ export function PreferenceMenus({
   onChoose,
   layout = "inline",
 }: PreferenceMenusProps) {
+  const offered = { models, agent };
+  const permissions = permissionChoicesOf(agent);
   const model =
     preferences === null ? null : modelOf(preferences.model, models);
   const efforts = effortChoicesOf(model, preferences?.effort ?? null);
@@ -71,8 +76,8 @@ export function PreferenceMenus({
         <ChoiceMenu
           label="Model"
           icon={<Sparkles aria-hidden="true" />}
-          choices={modelChoicesOf(models)}
-          more={{ label: MORE_MODELS, choices: olderModelChoicesOf(models) }}
+          choices={modelChoicesOf(offered)}
+          more={{ label: MORE_MODELS, choices: olderModelChoicesOf(offered) }}
           chosen={preferences?.model ?? null}
           placeholder={placeholder}
           extras={[...extras, ...modelExtras]}
@@ -111,7 +116,7 @@ export function PreferenceMenus({
         <ChoiceMenu
           label="Permissions"
           icon={<ShieldCheck aria-hidden="true" />}
-          choices={PERMISSION_CHOICES}
+          choices={permissions}
           chosen={preferences?.permissionMode ?? null}
           placeholder={placeholder}
           extras={extras}
