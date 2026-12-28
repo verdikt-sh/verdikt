@@ -237,7 +237,7 @@ function openAs(
 
 function historyOf(kinds: readonly ActionKind[]): History {
   return {
-    program: "claude",
+    program: "agent",
     at: 1,
     actions: kinds.map((kind, index) => ({ kind, at: index + 2 })),
   };
@@ -261,7 +261,7 @@ const ORACLE: Oracle<History> = {
     close: "tells-who-ended-the-program",
   },
   histories: fc.record({
-    program: fc.constantFrom("claude" as const, "shell" as const),
+    program: fc.constantFrom("agent" as const, "shell" as const),
     at: fc.nat(LATEST),
     actions: fc
       .array(
@@ -329,7 +329,7 @@ function isInstant(value: number): boolean {
 }
 
 exhaustiveSuite<History, TerminalProgram, ActionKind>(ORACLE, {
-  starts: { claude: "claude", shell: "shell" },
+  starts: { agent: "agent", shell: "shell" },
   actions: Object.fromEntries(KINDS.map((kind) => [kind, kind])),
   history: ({ start, actions }) => ({
     program: start,

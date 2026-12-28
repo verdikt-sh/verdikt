@@ -140,7 +140,7 @@ describe("StepTerminalService", () => {
   function open(terminalId: string, sessionId = SESSION_ID): Promise<void> {
     return bed.terminals.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       sessionId,
       taskId: null,
       cwd: null,
@@ -451,7 +451,7 @@ describe("StepTerminalService", () => {
       const { terminalId } = offer();
       await bed.terminals.open({
         terminalId,
-        program: "claude",
+        program: "agent",
         sessionId: null,
         taskId: null,
         cwd: "/work",
@@ -569,7 +569,7 @@ describe("StepTerminalService", () => {
     await vi.waitFor(() => {
       expect(bed.logger.entries).toContainEqual(
         expect.objectContaining({
-          message: "a session waits for the claude of its conversation",
+          message: "a session waits for the agent of its conversation",
           fields: expect.objectContaining({
             runId,
             runningSessionId: SESSION_ID,

@@ -204,7 +204,7 @@ describe("SessionStatusReportService", () => {
           TASK,
           SESSION,
           "permission",
-          "Claude Code waits for an answer in its terminal before it starts",
+          "The agent waits for an answer in its terminal before it starts",
         ),
       ]);
     });

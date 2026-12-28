@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { useTaskAgentName } from "~/api/agent.queries";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { useStartToolConversation } from "~/features/tools/hooks/use-start-tool-conversation";
@@ -11,6 +12,7 @@ import { type ListedTool, toolSearchOf } from "~/lib/tool-ref";
 
 export function AskToolChange({ listed }: { listed: ListedTool }) {
   const { tool, repoId } = listed;
+  const agentName = useTaskAgentName();
   const { ready, blocked, start } = useStartToolConversation();
   const navigate = useNavigate();
   const [request, setRequest] = useState("");
@@ -68,7 +70,11 @@ export function AskToolChange({ listed }: { listed: ListedTool }) {
               ? "Edits the script in ~/.verdikt/."
               : "Edits the script in your checkout. Nothing is pushed."}
           </p>
-          <AskClaudeButton ready={asking} blocked={blocked} />
+          <AskAgentButton
+            agentName={agentName}
+            ready={asking}
+            blocked={blocked}
+          />
         </div>
       </form>
     </Stage>

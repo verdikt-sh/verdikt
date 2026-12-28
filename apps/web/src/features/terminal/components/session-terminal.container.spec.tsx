@@ -144,7 +144,7 @@ const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
 const SESSION_ID = "0190a4c0-0000-7000-9000-000000000001";
 
 const CLAUDE = {
-  program: "claude",
+  program: "agent",
   sessionId: SESSION_ID,
   taskId: null,
   cwd: null,

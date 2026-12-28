@@ -51,7 +51,7 @@ function claudeOf(sessionId: string): () => Promise<TerminalHandle> {
   return async () => {
     try {
       return await openHostTerminal({
-        program: "claude",
+        program: "agent",
         sessionId,
         taskId: null,
         cwd: null,

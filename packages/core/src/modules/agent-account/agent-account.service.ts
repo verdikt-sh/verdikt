@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
 import type { AccountConversations } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { ACCOUNT_AGENT } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
+import { AgentAccountNotOfferedException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
 import type {
   AddAgentAccountInput,
   AddedAgentAccount,
@@ -92,7 +94,15 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     return this.overviews.watch({ after, signal });
   }
 
-  public add(_input: AddAgentAccountInput): Promise<AddedAgentAccount> {
+  public async add({
+    provider,
+  }: AddAgentAccountInput): Promise<AddedAgentAccount> {
+    if (provider !== ACCOUNT_AGENT) {
+      throw new AgentAccountNotOfferedException(
+        "Verdikt keeps no account of this agent",
+        { metadata: { agent: provider } },
+      );
+    }
     return this.membership.add();
   }
 

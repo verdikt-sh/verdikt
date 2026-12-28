@@ -82,7 +82,7 @@ describe("OpenTerminalCommandHandler", () => {
   function open(
     terminalId: string,
     input: {
-      program: "claude" | "shell";
+      program: "agent" | "shell";
       taskId: string | null;
       sessionId?: string | null;
     },
@@ -197,7 +197,7 @@ describe("OpenTerminalCommandHandler", () => {
     const { terminalId, page } = offer();
     const frames = framesOf(page);
     const side = closeOf(page);
-    await open(terminalId, { program: "claude", taskId });
+    await open(terminalId, { program: "agent", taskId });
 
     await bed.service.stop(taskId);
     bed.ptys.spawned[0]?.exit({ code: null, signal: "SIGTERM", error: null });
@@ -364,7 +364,7 @@ describe("OpenTerminalCommandHandler", () => {
 
     function openSession(terminalId: string, id = sessionId): Promise<void> {
       return open(terminalId, {
-        program: "claude",
+        program: "agent",
         taskId: null,
         sessionId: id,
       });

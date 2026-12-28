@@ -66,6 +66,7 @@ const IGNORED: ReadonlySet<string> = new Set([
   "verdikt",
   "claude",
   "claude code",
+  "codex",
   "github",
   "git",
 ]);

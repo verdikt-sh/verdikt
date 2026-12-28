@@ -232,7 +232,7 @@ export class SessionConversationService {
     );
     if (running !== undefined) {
       throw new SessionAlreadyRunningException(
-        "a claude of this session's conversation is still running",
+        "an agent of this session's conversation is still running",
         { metadata: { sessionId: session.id, runningSessionId: running.id } },
       );
     }
@@ -326,12 +326,9 @@ export class SessionConversationService {
     try {
       const verdict = await this.store.putBack(session.id, place);
       if (verdict === "put-back") {
-        this.logger.info(
-          "a conversation Claude Code had cleared was put back",
-          {
-            sessionId: session.id,
-          },
-        );
+        this.logger.info("a conversation its agent had cleared was put back", {
+          sessionId: session.id,
+        });
       }
       return verdict;
     } catch (error) {

@@ -808,6 +808,27 @@ it("greys Resume out when Claude Code is missing, and resumes nothing", async ()
   expect(host.turnSession).not.toHaveBeenCalled();
 });
 
+it("keeps the last screen of a session whose agent this version does not have, says so, and offers a new one", async () => {
+  openSession({
+    tasks: [task({ sessions: [{ ...session("off"), agent: "gone" }] })],
+    flowConversations: [],
+    toolConversations: [],
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This version of Verdikt does not have the agent of this session.",
+  );
+  expect(screen.getByRole("region", { name: "Session" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  expect(
+    screen.getByRole("link", { name: "Start new conversation" }),
+  ).toBeInTheDocument();
+  expect(host.turnSession).not.toHaveBeenCalled();
+});
+
 it("puts Conversation not found in place of the terminal and its bar when the host has no conversation left to resume", async () => {
   openSession({
     tasks: [

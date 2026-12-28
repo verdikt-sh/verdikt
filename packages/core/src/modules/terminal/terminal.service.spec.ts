@@ -43,7 +43,7 @@ import {
 
 const GRACE_MS = 150;
 const LIMIT = 64;
-const CLAUDE = { program: "claude", taskId: null, sessionId: null } as const;
+const CLAUDE = { program: "agent", taskId: null, sessionId: null } as const;
 
 describe("TerminalService", () => {
   let bed: ProcessTestBed;

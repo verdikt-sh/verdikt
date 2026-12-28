@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
 describe("PREFERENCE_CATALOG", () => {
-  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, Claude, gh and the recent actions, the load sharing, none until the member says yes, and the shortcuts, unchanged by default", () => {
+  it("lists the mode, System by default, the light and the dark theme, Light and Dark by default, the Open in list, empty by default, the first launch, pending by default, the local identity, none until minted, the identity of each attached organisation, none until attached, the current organisation, Personal by default, every notification kind and its sound, on by default, the report a problem defaults, an agent, gh and the recent actions, the load sharing, none until the member says yes, and the shortcuts, unchanged by default", () => {
     expect(PREFERENCE_NAMES).toEqual([
       "theme",
       "lightTheme",
@@ -53,7 +53,7 @@ describe("PREFERENCE_CATALOG", () => {
     expect(PREFERENCE_CATALOG.notifyComments.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notifyStorage.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.notificationSound.defaultValue).toBe(true);
-    expect(PREFERENCE_CATALOG.reportWriter.defaultValue).toBe("claude");
+    expect(PREFERENCE_CATALOG.reportWriter.defaultValue).toBe("agent");
     expect(PREFERENCE_CATALOG.reportPostsWithGh.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.reportAttachesActions.defaultValue).toBe(true);
     expect(PREFERENCE_CATALOG.loadSharing.defaultValue).toBeNull();
@@ -262,7 +262,7 @@ describe("PREFERENCE_CATALOG", () => {
     ["firstLaunch", ["pending", "done"]],
     ["effort", ["low", "medium", "high", "xhigh", "max"]],
     ["permissionMode", ["own", "ask", "accept-edits", "auto", "full-access"]],
-    ["reportWriter", ["claude", "as-is"]],
+    ["reportWriter", ["agent", "as-is"]],
     ["model", ["x"]],
   ] as const)("keeps every choice of %s and reads it back", (name, choices) => {
     const definition = PREFERENCE_CATALOG[name];
@@ -284,5 +284,13 @@ describe("PREFERENCE_CATALOG", () => {
         JSON.stringify({ v: 1, value: [entry] }),
       ),
     ).toThrow(VersionedJsonException);
+  });
+
+  it("reads the writer of a report kept as Claude as an agent", () => {
+    const { reportWriter } = PREFERENCE_CATALOG;
+
+    expect(reportWriter.decode('{"v":1,"value":"claude"}')).toBe("agent");
+    expect(reportWriter.read("as-is")).toBe("as-is");
+    expect(() => reportWriter.read("codex")).toThrow(ZodError);
   });
 });

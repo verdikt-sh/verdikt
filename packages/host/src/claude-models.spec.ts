@@ -212,7 +212,7 @@ function openTerminalOf(
   return client.terminal
     .open({
       terminalId,
-      program: "claude",
+      program: "agent",
       cols: 80,
       rows: 24,
       cwd: null,

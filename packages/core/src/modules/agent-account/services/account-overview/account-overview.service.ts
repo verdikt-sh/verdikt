@@ -5,7 +5,7 @@ import {
   VersionedStream,
 } from "@repo/core/libs/async/versioned-stream";
 import {
-  CLAUDE_PROVIDER,
+  ACCOUNT_AGENT,
   PERSONAL_SPACE_ID,
 } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import type {
@@ -101,7 +101,7 @@ export class AccountOverviewService implements OnModuleInit {
         const read = this.states.last(id);
         return {
           id,
-          provider: CLAUDE_PROVIDER,
+          provider: ACCOUNT_AGENT,
           own,
           email: read.email ?? email,
           plan: read.plan ?? plan,
@@ -111,7 +111,7 @@ export class AccountOverviewService implements OnModuleInit {
       }),
       spaces: spaceIds.map((spaceId) => ({
         spaceId,
-        provider: CLAUDE_PROVIDER,
+        provider: ACCOUNT_AGENT,
         accountId: this.resolution.ofSpace(spaceId, known),
       })),
       sessions: accounts.length === 1 ? [] : await this.sessionsShown(known),

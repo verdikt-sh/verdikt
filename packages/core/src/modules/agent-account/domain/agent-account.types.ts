@@ -1,12 +1,10 @@
-import type { AGENT_PROVIDERS } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
-
-export type AgentProvider = (typeof AGENT_PROVIDERS)[number];
+import type { AgentName } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
 export type AccountState = "signed-in" | "signed-out" | "unknown";
 
 export interface AgentAccountView {
   id: string;
-  provider: AgentProvider;
+  provider: AgentName;
   own: boolean;
   email: string | null;
   plan: string | null;
@@ -34,7 +32,7 @@ export interface SessionChoice extends SessionPlace {
 
 export interface SpaceAccountView {
   spaceId: string;
-  provider: AgentProvider;
+  provider: AgentName;
   accountId: string | null;
 }
 
@@ -85,7 +83,7 @@ export type SignInChange =
 export type RunningSessionsAnswer = "keep" | "restart" | "each";
 
 export interface AddAgentAccountInput {
-  provider: AgentProvider;
+  provider: AgentName;
 }
 
 export interface AddedAgentAccount {

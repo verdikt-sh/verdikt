@@ -65,7 +65,7 @@ export class SessionAgentService {
   }
 
   public hasAccounts(session: SessionAggregate): boolean {
-    return this.agents.find(session.agent)?.sessions?.hasAccounts ?? false;
+    return this.agents.find(session.agent)?.description.accounts ?? false;
   }
 
   public async startOf(

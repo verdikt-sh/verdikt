@@ -70,8 +70,8 @@ const HEADINGS: Record<ReportSectionKind, Record<ReportType, string>> = {
 };
 const AUTHORS = {
   words: { author: "user", note: null },
-  writing: { author: "claude", note: "_Added by Claude._" },
-  duplicates: { author: "claude", note: "_Added by Claude._" },
+  writing: { author: "agent", note: "_Added by an agent._" },
+  duplicates: { author: "agent", note: "_Added by an agent._" },
   diagnostics: { author: "verdikt", note: "_Added by Verdikt._" },
 } as const;
 
@@ -329,11 +329,11 @@ const ORACLE: Oracle<History> = {
   model: (inputs) => inputs.flatMap((input) => observationsOf(input)),
   driver: driverWith((sources) => ProblemReportVO.draft(sources)),
   reach: {
-    states: ["refused", "raw draft", "written by Claude"],
+    states: ["refused", "raw draft", "written by an agent"],
     classify: (inputs) =>
       inputs.map((input) => {
         if (titleOf(input) === null) return "refused";
-        return input.written === null ? "raw draft" : "written by Claude";
+        return input.written === null ? "raw draft" : "written by an agent";
       }),
   },
   calibrations: [

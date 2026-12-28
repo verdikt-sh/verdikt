@@ -17,6 +17,7 @@ type SessionFailedBarProps = {
   action?: string;
   retry: string;
   disabledReason: string | null;
+  newDisabledReason?: string | null;
   retrying: boolean;
   onRetry: () => void;
 };
@@ -27,6 +28,7 @@ export function SessionFailedBar({
   action = "Retry",
   retry,
   disabledReason,
+  newDisabledReason = disabledReason,
   retrying,
   onRetry,
 }: SessionFailedBarProps) {
@@ -46,7 +48,7 @@ export function SessionFailedBar({
           {taskId !== null && (
             <NewConversationLink
               taskId={taskId}
-              disabledReason={disabledReason}
+              disabledReason={newDisabledReason}
             />
           )}
           <Tooltip>

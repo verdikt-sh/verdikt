@@ -324,7 +324,9 @@ describe("GatherDiagnosticsQueryHandler", () => {
 
     const { text } = await gather();
 
-    expect(text).toContain("Claude Code: unknown\n  Server: unknown\n");
+    expect(text).toContain(
+      "Claude Code: unknown\n  Codex: not found\n  Server: unknown\n",
+    );
     expect(text).not.toContain("payroll");
   });
 
@@ -502,7 +504,7 @@ describe("GatherDiagnosticsQueryHandler", () => {
         expect.objectContaining({
           level: "warn",
           message: "a section of the diagnostics could not be gathered",
-          fields: expect.objectContaining({ section: "claude code" }),
+          fields: expect.objectContaining({ section: "Claude Code" }),
         }),
       );
     });

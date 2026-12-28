@@ -4,7 +4,7 @@ import {
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
 import {
-  CLAUDE_PROVIDER,
+  ACCOUNT_AGENT,
   PERSONAL_SPACE_ID,
 } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { PreferenceService } from "@repo/core/modules/preference/preference.service";
@@ -69,7 +69,7 @@ export class SpaceAccountsService {
     const rows = await this.db
       .selectFrom("space_account")
       .select(["space_id", "account_id"])
-      .where("provider", "=", CLAUDE_PROVIDER)
+      .where("provider", "=", ACCOUNT_AGENT)
       .execute();
     return new Map(rows.map((row) => [row.space_id, row.account_id]));
   }
@@ -83,7 +83,7 @@ export class SpaceAccountsService {
       .values(
         spaceIds.map((spaceId) => ({
           space_id: spaceId,
-          provider: CLAUDE_PROVIDER,
+          provider: ACCOUNT_AGENT,
           account_id: accountId,
         })),
       )

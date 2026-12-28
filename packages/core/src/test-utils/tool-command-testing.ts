@@ -24,6 +24,7 @@ export async function openedHookToken(
       playsStepPrompt: false,
       model: null,
       effort: null,
+      agentId: "claude",
       agentVersion: null,
       agent: null,
     });

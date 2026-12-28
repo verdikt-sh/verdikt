@@ -1,3 +1,4 @@
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useToolGuide } from "~/api/tool.queries";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -17,6 +18,7 @@ import {
 import { MESSAGES } from "~/lib/messages";
 
 function Guide() {
+  const agentName = useTaskAgentName();
   const { text, failed } = useToolGuide();
   if (failed) {
     return (
@@ -33,7 +35,7 @@ function Guide() {
     <Card tone="code" size="snippet">
       <pre
         role="region"
-        aria-label="What Claude is told"
+        aria-label={`What ${agentName} is told`}
         tabIndex={0}
         className="max-h-[60dvh] overflow-auto px-3 py-2.5 font-mono text-command whitespace-pre-wrap text-code-foreground"
       >
@@ -44,11 +46,12 @@ function Guide() {
 }
 
 export function ToldDialog() {
+  const agentName = useTaskAgentName();
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button type="button" variant="ghost-muted" size="sm">
-          What Claude is told
+          What {agentName} is told
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -57,7 +60,7 @@ export function ToldDialog() {
         className="sm:max-w-160"
       >
         <DialogHeader>
-          <DialogTitle scale="dialog">What Claude is told</DialogTitle>
+          <DialogTitle scale="dialog">What {agentName} is told</DialogTitle>
           <DialogDescription scale="dialog">
             The same text here, in a session and in a flow. Read only when a
             tool is to be written.

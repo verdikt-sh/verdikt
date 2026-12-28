@@ -487,7 +487,7 @@ async function opens(subject: Subject): Promise<string> {
   try {
     await bed.terminals.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       taskId: null,
       sessionId: subject.sessionId,
       cwd: null,

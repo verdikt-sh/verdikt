@@ -277,6 +277,7 @@ export async function askFlowCheckFrom(
     playsStepPrompt: false,
     model: null,
     effort: null,
+    agentId: "claude",
     agentVersion: null,
     agent: null,
   });

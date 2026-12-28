@@ -12,6 +12,7 @@ import {
   useAccountSignInActions,
 } from "~/hooks/use-account-sign-ins";
 import { agentAccountsQuery } from "~/lib/agent-accounts-query";
+import { TASK_AGENT } from "~/lib/agents";
 import { orpc } from "~/lib/host";
 
 type Heard = {
@@ -69,7 +70,7 @@ function showSignedIn(
       const before = accounts.find(({ id }) => id === accountId);
       const signedIn = {
         id: accountId,
-        provider: "claude" as const,
+        provider: TASK_AGENT,
         own: false,
         plan: null,
         ...before,
@@ -166,7 +167,7 @@ async function start(run: Run, accountId: string | null): Promise<void> {
     await follow(accountId, run);
     return;
   }
-  const added = await orpc.agentAccount.add.call({ provider: "claude" });
+  const added = await orpc.agentAccount.add.call({ provider: TASK_AGENT });
   if (run.signal.aborted) {
     await callOff(added.accountId);
     return;

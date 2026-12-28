@@ -538,6 +538,7 @@ describe("the flow routes", () => {
       flow: "checked",
       refused: null,
       missing: [],
+      missingAgents: [],
       secrets: [],
       signIns: [],
       flowTrusts: [],

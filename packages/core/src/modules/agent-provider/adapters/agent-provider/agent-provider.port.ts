@@ -122,7 +122,6 @@ export interface AgentSessions {
   readonly resumes: boolean;
   readonly locksFolder: boolean;
   readonly listsSkills: boolean;
-  readonly hasAccounts: boolean;
 }
 
 export interface AgentUnattendedRuns {

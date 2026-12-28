@@ -14,6 +14,8 @@ export const AGENT_NAMES: readonly AgentName[] = DESCRIBED.map(({ id }) => id);
 
 export const TASK_AGENT: AgentName = "claude";
 
+export const AGENT_BEFORE_NAMES: AgentName = "claude";
+
 export const AGENT_DEFAULT_MODEL = "default";
 
 export function isAgentName(value: string | null): boolean {

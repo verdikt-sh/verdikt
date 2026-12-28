@@ -5,12 +5,17 @@ export interface ReportedFailure {
   at: string;
 }
 
+export interface AgentVersion {
+  label: string;
+  version: string;
+}
+
 export interface DiagnosticsVersions {
   app: string;
   channel: string;
   os: string;
   machine: string;
-  claudeCode: string;
+  agents: readonly AgentVersion[];
   server: string;
 }
 

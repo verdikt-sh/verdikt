@@ -127,6 +127,12 @@ describe("AgentAccountService", () => {
   });
 
   describe("signing in", () => {
+    it("keeps no account of an agent that offers none", async () => {
+      await expect(
+        bed.accounts.add({ provider: "codex" }),
+      ).rejects.toMatchObject({ code: "AGENT_ACCOUNT.NOT_OFFERED" });
+    });
+
     it("lists a new account only once it is signed in", async () => {
       const { accountId } = await bed.accounts.add({ provider: "claude" });
       expect((await overview()).accounts).toHaveLength(1);

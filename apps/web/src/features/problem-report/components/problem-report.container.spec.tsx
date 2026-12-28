@@ -1131,19 +1131,19 @@ const WRITTEN: Extract<ReportWriting, { kind: "written" }> = {
       wordsSection(WORDS),
       {
         kind: "writing",
-        author: "claude",
+        author: "agent",
         headings: WRITING_HEADINGS,
-        note: "_Added by Claude._",
+        note: "_Added by an agent._",
         text: STEPS,
       },
       {
         kind: "duplicates",
-        author: "claude",
+        author: "agent",
         headings: {
           Bug: "Possible duplicates",
           Feature: "Possible duplicates",
         },
-        note: "_Added by Claude._",
+        note: "_Added by an agent._",
         text: "- #213",
       },
       diagnosticsSection("DIAG"),
@@ -1197,7 +1197,7 @@ describe("the report Claude writes", () => {
   it("writes by default, for this report until the writer is changed", async () => {
     await described();
 
-    await screen.findByText("Claude, from your text");
+    await screen.findByText("an agent, from your text");
     press("Send as is");
     expect(screen.getByText("Sent as you wrote it.")).toBeInTheDocument();
     press("Review");
@@ -1210,7 +1210,7 @@ describe("the report Claude writes", () => {
     prefer({ reportWriter: "as-is" });
     host.writing.mockResolvedValue(WRITTEN);
     await described();
-    fireEvent.click(await primary(/^Let Claude write it$/u));
+    fireEvent.click(await primary(/^Let an agent write it$/u));
     press("Review");
 
     expect(
@@ -1224,14 +1224,14 @@ describe("the report Claude writes", () => {
 
     expect(shown("What happened")).toBe(WORDS);
     expect(shown("Diagnostics")).toBe("DIAG");
-    expect(screen.getByText("Claude is writing…")).toBeInTheDocument();
+    expect(screen.getByText("An agent is writing…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: CREATE })).toBeDisabled();
     await write(WRITTEN);
     await screen.findByRole("textbox", { name: "Steps to reproduce" });
 
     expect(shown("Title")).toBe("The sessions list is empty after a restart");
     expect(shown("Steps to reproduce")).toBe(STEPS);
-    expect(screen.getAllByText("_Added by Claude._")).toHaveLength(2);
+    expect(screen.getAllByText("_Added by an agent._")).toHaveLength(2);
     expect(screen.getByText(/1 private value hidden/u)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /#213/u })).toHaveAttribute(
       "href",
@@ -1350,7 +1350,7 @@ describe("the report Claude writes", () => {
     await waitFor(() => {
       expect(host.ended).toHaveBeenCalled();
     });
-    expect(screen.queryByText("Claude is writing…")).not.toBeInTheDocument();
+    expect(screen.queryByText("An agent is writing…")).not.toBeInTheDocument();
     fireEvent.click(await primary(CREATE));
     await waitFor(() => {
       expect(host.create).toHaveBeenCalledExactlyOnceWith(POSTED);

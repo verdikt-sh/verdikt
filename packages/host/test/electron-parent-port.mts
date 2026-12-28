@@ -103,7 +103,7 @@ function openTerminal(terminalId: string): void {
     call: () =>
       rpc.terminal.open({
         terminalId,
-        program: "claude",
+        program: "agent",
         cols: 80,
         rows: 24,
         cwd: null,

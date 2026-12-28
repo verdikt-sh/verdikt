@@ -323,9 +323,12 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Repo → Problem report**: the name, the folder and each remote (`RepoService.remotesOf`) of a repository is a **Hidden value**.
 - **Task → Problem report**: the title, the repository, the remote and the branch of a task, all from `TaskService.summaries`, are each a **Hidden value**.
 - **Worktree → Problem report**: the branch and the folder of each worktree are each a **Hidden value**, and the worktree of the session on screen is where the names of the project's variables are read.
-- **Claude Code → Problem report**: the **Diagnostics** name the version of the installation, and Claude writes a **Draft** through an isolated **Print**, both from `ClaudeCodeService` (ADR-0198).
+- **Agent provider → Problem report**: the **Diagnostics** name the version of each agent, and an agent writes a **Draft** through an isolated **Print**, both from `AgentProviderService` (ADR-0198, ADR-0313).
+- **Agent provider → Terminal**: a terminal that runs an agent outside any session starts the command of the agent of a task (ADR-0313).
+- **Agent provider → Friction**: a **Friction** kept before agents had a name reads as one of the agent the catalogue gives for them (ADR-0313).
+- **Agent provider → Agent account**: the **Agent accounts** are those of the agent whose **Description** offers them (ADR-0298, ADR-0313).
 - **Process → Problem report**: the user's `gh`, which posts a report, is a dialogue started, recorded and reaped through `ProcessService` (ADR-0197).
-- **Shell environment → Problem report**: the **Diagnostics** name the agent environment's variables that concern Claude Code, Orca or Verdikt (`CLAUDE_`, `ORCA_` and `VERDIKT_`), without their values, when no session is on screen.
+- **Shell environment → Problem report**: the **Diagnostics** name the agent environment's variables that concern an agent, Orca or Verdikt (`CLAUDE_`, `CODEX_`, `ORCA_` and `VERDIKT_`), without their values, when no session is on screen.
 - **Database → Task activity**: the **Task activity** of each task, its **Activity entries** and the **Member activities** are rows of the host's database, in `task_activity`, `task_activity_outbox` and `member_task_activity`.
 - **Flow → Task activity**: the **Flow line** is read from the runs of the task through `FlowService.taskRuns`, again on each `TaskRunChangedEvent`, `FlowStepStartedEvent` and `FlowRunChangedEvent`.
 - **Git → Checkpoint**: a checkpoint, the branch a run starts on, the files and the index a switch writes and the obstacles that refuse it are those of `GitService` (ADR-0282).
@@ -349,7 +352,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Automation → Sync**: the sync sends the automations of the member this device is attached as through `AutomationService.syncOutboxes`, last, hands the pulled ones to `receive`, gives them back to Personal through `leaveOrganisation`, and wakes on `AutomationSavedEvent` (ADR-0293).
 - **Task activity → Team**: each card of the **Board** carries the **Task activity** of its task, through `TaskActivityService.ofTasks` and `ofMemberTasks`, and `TaskActivityChangedEvent` sends the cards of its tasks again.
 - **Agent account → Session**: a start of Claude Code takes its account from `AgentAccountService.take`, which waits while none can be used, then runs with its environment and carries its conversation to the folder of that account; the short title is asked with the account of the task's space (ADR-0298).
-- **Agent account → Problem report**: Claude writes a report with the account of the space on screen, and writes none while that account cannot be used.
+- **Agent account → Problem report**: an agent writes a report with the account of the space on screen, and writes none while that account cannot be used.
 - **Agent account → Task**: `TaskOrganisationService` hands `AgentAccountService.spacesWith` the space each task is in, and tells it when a task moved.
 - **Agent account → Terminal**: `SessionRestartService` hands `AgentAccountService.programsWith` what a running session does, its restart in a detached terminal and its turn off.
 - **Claude account → Agent account**: `ClaudeAccountProviderAdapter` answers the account provider port through `ClaudeAccountService`: the state of an account, its sign-in, its removal, the environment a `claude` runs with on it and where its conversations are (ADR-0298).

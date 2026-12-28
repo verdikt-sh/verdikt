@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useToolDetail } from "~/api/tool.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageHeader, PageSection } from "~/components/app-shell/page";
@@ -28,6 +29,7 @@ import { type ListedTool, toolKeyOf, toolSearchOf } from "~/lib/tool-ref";
 
 function ToolActions({ listed }: { listed: ListedTool }) {
   const file = useToolFile(listed);
+  const agentName = useTaskAgentName();
   return (
     <HeaderPortal slot="actions">
       <Link
@@ -36,7 +38,7 @@ function ToolActions({ listed }: { listed: ListedTool }) {
         search={toolSearchOf(listed)}
         className={buttonVariants({ variant: "outline", size: "sm" })}
       >
-        Edit with Claude
+        Edit with {agentName}
       </Link>
       {file.editor !== null && (
         <Button

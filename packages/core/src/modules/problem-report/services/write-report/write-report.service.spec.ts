@@ -105,12 +105,12 @@ describe("WriteReportService", () => {
           },
           {
             kind: "writing",
-            author: "claude",
+            author: "agent",
             headings: {
               Bug: "Steps to reproduce",
               Feature: "What you propose",
             },
-            note: "_Added by Claude._",
+            note: "_Added by an agent._",
             text: "1. Open a task\n2. Wait\n\nExpected: It scrolls.\n\nLead: the host",
           },
           {
@@ -259,9 +259,9 @@ describe("WriteReportService", () => {
           { kind: "writing" },
           {
             kind: "duplicates",
-            author: "claude",
+            author: "agent",
             headings: { Bug: "Possible duplicates" },
-            note: "_Added by Claude._",
+            note: "_Added by an agent._",
             text: "- #213",
           },
           { kind: "diagnostics" },

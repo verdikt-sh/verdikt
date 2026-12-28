@@ -134,7 +134,7 @@ function track(handle: TerminalHandle): string {
 async function open(): Promise<string> {
   return track(
     await openTerminal(connection, {
-      program: "claude",
+      program: "agent",
       cols: 100,
       rows: 30,
       cwd: null,
@@ -204,7 +204,7 @@ function acknowledgeFlood(flood: ProbedFlood): void {
 
 async function openFlood(acknowledging: boolean): Promise<string> {
   const handle = await openTerminal(connection, {
-    program: "claude",
+    program: "agent",
     cols: 100,
     rows: 30,
     cwd: null,
@@ -273,7 +273,7 @@ async function openInterruptible(
   parseCharsPerMs: number | null,
 ): Promise<string> {
   const handle = await openTerminal(connection, {
-    program: "claude",
+    program: "agent",
     cols: 100,
     rows: 30,
     cwd: null,

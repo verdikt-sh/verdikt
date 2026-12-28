@@ -16,7 +16,8 @@ const FRICTION: Friction = {
   owner: "0190a3c2-7b1e-7c00-8000-0000000000bb",
   repo: { name: "verdikt", remote: null },
   model: "opus",
-  claudeCodeVersion: "2.4.1",
+  agent: "claude",
+  agentVersion: "2.4.1",
 };
 
 describe("FileFrictionLogAdapter", () => {

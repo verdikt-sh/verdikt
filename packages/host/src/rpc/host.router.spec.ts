@@ -174,7 +174,7 @@ describe("host router over a message port", () => {
     ]);
     const opening = client.terminal.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       cols: 80,
       rows: 24,
       cwd: null,
@@ -249,7 +249,7 @@ describe("host router over a message port", () => {
       notifyComments: true,
       notifyStorage: true,
       notificationSound: true,
-      reportWriter: "claude",
+      reportWriter: "agent",
       reportPostsWithGh: true,
       reportAttachesActions: true,
       currentOrganisation: null,
@@ -643,7 +643,7 @@ describe("host router over a message port", () => {
       const { error } = await safe(
         client.terminal.open({
           terminalId,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -836,7 +836,7 @@ describe("host router over a message port", () => {
       await expect(
         client.terminal.open({
           terminalId: TERMINAL_ID,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -868,7 +868,7 @@ describe("host router over a message port", () => {
       );
       await client.terminal.open({
         terminalId: TERMINAL_ID,
-        program: "claude",
+        program: "agent",
         cols: 80,
         rows: 24,
         cwd: null,
@@ -903,7 +903,7 @@ describe("host router over a message port", () => {
       const { error } = await safe(
         client.terminal.open({
           terminalId: TERMINAL_ID,
-          program: "claude",
+          program: "agent",
           cols: 80,
           rows: 24,
           cwd: null,
@@ -951,7 +951,7 @@ describe("host router over a message port", () => {
       );
       await client.terminal.open({
         terminalId: TERMINAL_ID,
-        program: "claude",
+        program: "agent",
         cols: 80,
         rows: 24,
         cwd: null,

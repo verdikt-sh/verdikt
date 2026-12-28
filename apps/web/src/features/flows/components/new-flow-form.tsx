@@ -3,10 +3,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useCreateFlowFile } from "~/api/flow.mutations";
 import { useFlowGroups } from "~/api/flow.queries";
 import { useAskNewFlow } from "~/api/task.mutations";
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
@@ -38,10 +39,10 @@ export const EMPTY_DRAFT: NewFlowDraft = {
   request: "",
 };
 
-function whereWritten(repo: Repo | null): string {
+function whereWritten(agentName: string, repo: Repo | null): string {
   return repo === null
-    ? "Claude writes the flow and its scripts in ~/.verdikt/flows/, so you have it in all your repositories. Then Verdikt checks the file. Nothing is pushed."
-    : `Claude writes the flow and its scripts in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks the file. Nothing is pushed.`;
+    ? `${agentName} writes the flow and its scripts in ~/.verdikt/flows/, so you have it in all your repositories. Then Verdikt checks the file. Nothing is pushed.`
+    : `${agentName} writes the flow and its scripts in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks the file. Nothing is pushed.`;
 }
 
 function WriteItYourself({
@@ -107,6 +108,7 @@ export function NewFlowForm({
   children: ReactNode;
 }) {
   const { level, repo } = place;
+  const agentName = useTaskAgentName();
   const conversation = useOpenFlowConversation();
   const { blocked, lock } = conversation;
   const ask = useAskNewFlow();
@@ -124,7 +126,7 @@ export function NewFlowForm({
     (start === "empty" || copied !== null) &&
     conversation.ready;
 
-  const askClaude = (): void => {
+  const askAgent = (): void => {
     if (ready) {
       void conversation.open((ids) =>
         ask.mutateAsync({
@@ -138,7 +140,7 @@ export function NewFlowForm({
       );
     }
   };
-  useConfirm(askClaude, true);
+  useConfirm(askAgent, true);
 
   return (
     <>
@@ -169,7 +171,7 @@ export function NewFlowForm({
           className="flex flex-col gap-3 px-3"
           onSubmit={(event) => {
             event.preventDefault();
-            askClaude();
+            askAgent();
           }}
         >
           <CardTitle>Describe this flow</CardTitle>
@@ -182,9 +184,13 @@ export function NewFlowForm({
               onDraft({ request: event.target.value });
             }}
           />
-          <p className="text-note-muted">{whereWritten(repo)}</p>
+          <p className="text-note-muted">{whereWritten(agentName, repo)}</p>
           <div>
-            <AskClaudeButton ready={ready} blocked={blocked} />
+            <AskAgentButton
+              agentName={agentName}
+              ready={ready}
+              blocked={blocked}
+            />
           </div>
         </form>
       </Card>

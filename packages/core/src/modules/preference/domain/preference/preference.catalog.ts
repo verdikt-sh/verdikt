@@ -92,7 +92,12 @@ const permissionModeSchema = z.enum([
 
 export type PermissionMode = z.infer<typeof permissionModeSchema>;
 
-const reportWriterSchema = z.enum(["claude", "as-is"]);
+const WRITER_KEPT_BEFORE = "claude";
+
+const reportWriterSchema = z.preprocess(
+  (value) => (value === WRITER_KEPT_BEFORE ? "agent" : value),
+  z.enum(["agent", "as-is"]),
+);
 
 export type ReportWriter = z.infer<typeof reportWriterSchema>;
 
@@ -211,7 +216,7 @@ export const PREFERENCE_CATALOG: PreferenceCatalog = {
   notifyComments: new PreferenceDefinition(z.boolean(), true),
   notifyStorage: new PreferenceDefinition(z.boolean(), true),
   notificationSound: new PreferenceDefinition(z.boolean(), true),
-  reportWriter: new PreferenceDefinition(reportWriterSchema, "claude"),
+  reportWriter: new PreferenceDefinition(reportWriterSchema, "agent"),
   reportPostsWithGh: new PreferenceDefinition(z.boolean(), true),
   reportAttachesActions: new PreferenceDefinition(z.boolean(), true),
   loadSharing: new PreferenceDefinition(loadSharingSchema, null),

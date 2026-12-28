@@ -1,6 +1,6 @@
 export type ReportType = "Bug" | "Feature";
 
-export type ReportAuthor = "user" | "claude" | "verdikt";
+export type ReportAuthor = "user" | "agent" | "verdikt";
 
 export type ReportSectionKind =
   | "words"

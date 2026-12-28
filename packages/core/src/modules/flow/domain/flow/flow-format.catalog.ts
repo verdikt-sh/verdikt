@@ -1,3 +1,12 @@
+import {
+  AGENT_NAMES,
+  TASK_AGENT,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+
+const OTHER_AGENTS = AGENT_NAMES.filter((name) => name !== TASK_AGENT)
+  .map((name) => ` or ${name}`)
+  .join("");
+
 export const FLOW_FORMAT = `# The format of a Verdikt flow
 
 A flow is one YAML file, \`<name>.yaml\`. Its name is the file's: letters, digits, \`-\` and \`_\`, no space. The user starts it with \`/<name> <text>\`. A key the format does not have, a missing script or skill, or a wrong reference keeps the flow from starting.
@@ -56,7 +65,7 @@ A step has exactly one of these keys, which says its kind: \`skill:\`, \`run:\`,
 
 - \`args:\`: the text the skill gets; without it, the text typed after \`/<name>\`.
 - \`then:\`: \`waits\` (the default, the user clicks Next step) or \`goes-on\` (goes on by itself once done).
-- \`model:\`, \`effort:\`: for this step only. \`agent:\` is claude (the default) or codex.
+- \`model:\`, \`effort:\`: for this step only. \`agent:\` is ${TASK_AGENT} (the default)${OTHER_AGENTS}.
 - \`session:\`: \`new\` (the default), \`reuse\` (goes on in the conversation of the skill step right before) or \`fork\` (from a copy of it).
 - \`mcp: [linear]\`: MCP servers declared in the repository's \`.verdikt/mcp.yaml\`, or in \`~/.verdikt/mcp.yaml\` for the user alone.
 - \`tools: [clients, stats]\`: tools for the step, each by its name or by a folder of tools. Name only what exists. The user is asked at the start about those that are new or changed, but the agent is not told about them: say in \`args:\` what to use.

@@ -54,7 +54,6 @@ export class ClaudeAgentService {
         resumes: true,
         locksFolder: true,
         listsSkills: true,
-        hasAccounts: true,
       },
       unattended: null,
       signIn: null,

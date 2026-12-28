@@ -2,6 +2,7 @@ import type { ToolDetail } from "@repo/sdk";
 import type { ToolConversation } from "@repo/sdk/task";
 import { type ReactNode, useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { TrustBadge } from "~/components/script-to-trust-card";
@@ -97,14 +98,15 @@ function Checked({
   listed: ListedTool | null;
   working: boolean;
 }) {
+  const agentName = useTaskAgentName();
   if (working) {
     return (
       <p role="status" className="flex min-w-0 items-center gap-2">
         <UploadingSpinner className="size-3.5 text-muted-foreground" />
         <span className="truncate text-note-muted">
           {listed === null
-            ? "Claude is writing the tool…"
-            : "Claude is at work…"}
+            ? `${agentName} is writing the tool…`
+            : `${agentName} is at work…`}
         </span>
       </p>
     );

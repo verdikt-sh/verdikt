@@ -115,7 +115,7 @@ function reportToWrite(
   writer: ReportWriter,
   draft: ReportDraft | null,
 ): Report | null {
-  return writer === "claude" && draft !== null ? postedReport(draft) : null;
+  return writer === "agent" && draft !== null ? postedReport(draft) : null;
 }
 
 function DraftWait({

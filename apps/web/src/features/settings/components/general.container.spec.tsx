@@ -53,10 +53,10 @@ async function saved(): Promise<unknown> {
   return host.set.mock.lastCall?.[0];
 }
 
-it("starts with Claude writing, gh posting and the actions attached", async () => {
+it("starts with an agent writing, gh posting and the actions attached", async () => {
   await shown();
 
-  expect(screen.getByRole("radio", { name: "Claude" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "An agent" })).toBeChecked();
   expect(
     screen.getByRole("switch", { name: "Post with the GitHub CLI" }),
   ).toBeChecked();

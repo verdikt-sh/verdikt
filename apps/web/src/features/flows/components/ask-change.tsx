@@ -2,7 +2,8 @@ import type { FlowDetail } from "@repo/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { useTaskAgentName } from "~/api/agent.queries";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Stage } from "~/components/ui/stage";
 import { Textarea } from "~/components/ui/textarea";
 import { useStartFlowConversation } from "~/features/flows/hooks/use-start-flow-conversation";
@@ -11,6 +12,7 @@ import { useConfirm } from "~/hooks/use-confirm";
 
 export function AskChange({ flow }: { flow: FlowDetail }) {
   const { ready, blocked, start } = useStartFlowConversation(flow.id);
+  const agentName = useTaskAgentName();
   const navigate = useNavigate();
   const [request, setRequest] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -58,7 +60,11 @@ export function AskChange({ flow }: { flow: FlowDetail }) {
               ? "Edits the files in ~/.verdikt/."
               : "Edits the files in your checkout. Nothing is pushed."}
           </p>
-          <AskClaudeButton ready={asking} blocked={blocked} />
+          <AskAgentButton
+            agentName={agentName}
+            ready={asking}
+            blocked={blocked}
+          />
         </div>
       </form>
     </Stage>

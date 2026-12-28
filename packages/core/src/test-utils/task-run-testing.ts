@@ -204,7 +204,7 @@ export function openSession(
   return bed.commands.execute(
     new OpenTerminalCommand({
       terminalId,
-      program: "claude",
+      program: "agent",
       taskId: null,
       cwd: null,
       sessionId,

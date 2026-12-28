@@ -13,7 +13,16 @@ export function frictionsRouterOf(
   const os = implement(frictionsContract).$context<StubContext>();
   return {
     report: os.report.handler(async ({ context, input }) =>
-      valueOf(await api.putFrictions(keyOf(context), input.frictions)),
+      valueOf(
+        await api.putFrictions(
+          keyOf(context),
+          input.frictions.map((friction) => ({
+            ...friction,
+            agent: friction.agent ?? "claude",
+            agentVersion: friction.agentVersion ?? friction.claudeCodeVersion,
+          })),
+        ),
+      ),
     ),
   };
 }

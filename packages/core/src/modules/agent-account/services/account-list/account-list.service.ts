@@ -5,7 +5,7 @@ import {
   type AgentAccountDb,
 } from "@repo/core/modules/agent-account/database/agent-account.tables";
 import {
-  CLAUDE_PROVIDER,
+  ACCOUNT_AGENT,
   OWN_ACCOUNT_ID,
 } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 import { AgentAccountNotFoundException } from "@repo/core/modules/agent-account/domain/agent-account.exceptions";
@@ -61,7 +61,7 @@ export class AccountListService {
       .insertInto("agent_account")
       .values({
         id,
-        provider: CLAUDE_PROVIDER,
+        provider: ACCOUNT_AGENT,
         email: null,
         plan: null,
         added_at: at,

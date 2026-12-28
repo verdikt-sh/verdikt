@@ -1,6 +1,6 @@
 import type { PersistenceMapper } from "@repo/core/libs/ddd/mapper.interface";
 import { versionedJson } from "@repo/core/libs/json/versioned-json";
-import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
+import { AGENT_BEFORE_NAMES } from "@repo/core/modules/session/domain/session/agent.catalog";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
   isSessionEffort,
@@ -44,7 +44,7 @@ export class SessionMapper implements PersistenceMapper<
             ? null
             : STEP_ENVIRONMENT.parse(row.step_env_json),
         laneId: row.lane_id ?? null,
-        agent: row.agent ?? TASK_AGENT,
+        agent: row.agent ?? AGENT_BEFORE_NAMES,
         lastActiveAt: row.last_active_at,
         firstStartedAt: row.first_started_at ?? null,
         archivedAt: row.archived_at,

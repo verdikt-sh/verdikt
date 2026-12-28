@@ -3,6 +3,7 @@ import { Link, Navigate, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -21,8 +22,6 @@ import { useShownToolConversation } from "~/hooks/use-shown-tool-conversation";
 import { useToolOnScreen } from "~/hooks/use-tool-on-screen";
 import { askWake } from "~/lib/session-wake";
 import { isInToolSearch, type ListedTool, toolSearchIn } from "~/lib/tool-ref";
-
-const EDIT_WITH_CLAUDE = "Edit with Claude";
 
 function EditActions({
   listed,
@@ -137,6 +136,7 @@ export function ToolEditContainer({
   conversation: ReactNode;
   script: ReactNode;
 }) {
+  const editWithAgent = `Edit with ${useTaskAgentName()}`;
   const { name, address, listed, loading, failed } = useToolOnScreen();
   const conversationId = useShownConversationId();
   const conversation = useShownToolConversation();
@@ -169,14 +169,14 @@ export function ToolEditContainer({
 
   return (
     <main
-      aria-label={EDIT_WITH_CLAUDE}
+      aria-label={editWithAgent}
       className="@container flex h-full min-h-0 min-w-0 flex-1 bg-background"
     >
       <HeaderPortal slot="title">
         {listed === null ? (
           <ToolsBreadcrumb here={name} />
         ) : (
-          <ToolsBreadcrumb through={listed} here={EDIT_WITH_CLAUDE} />
+          <ToolsBreadcrumb through={listed} here={editWithAgent} />
         )}
       </HeaderPortal>
       <EditActions listed={listed} conversation={conversation} />

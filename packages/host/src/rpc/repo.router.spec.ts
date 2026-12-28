@@ -215,6 +215,7 @@ describe("the repos and the real tasks over the host router", () => {
           state: "on",
           lastActiveAt: expect.any(String),
           conversationMissing: false,
+          agent: "claude",
         },
       ],
       repoName: "platform",

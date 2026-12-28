@@ -99,7 +99,7 @@ it("passes every preference through both ways", () => {
     { name: "notifyComments", value: false },
     { name: "notifyStorage", value: false },
     { name: "notificationSound", value: true },
-    { name: "reportWriter", value: "claude" },
+    { name: "reportWriter", value: "agent" },
     { name: "reportPostsWithGh", value: true },
     { name: "reportAttachesActions", value: true },
     { name: "currentOrganisation", value: ORGANISATION },

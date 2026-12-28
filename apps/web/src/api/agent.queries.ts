@@ -60,6 +60,10 @@ export function useAgentNames(): AgentNameOf {
   return (id) => agentShortNameOf(agents, id);
 }
 
+export function useTaskAgentName(): string {
+  return useAgentNames()(TASK_AGENT);
+}
+
 export function useAgentLookups({
   checkOnMount = false,
 }: AgentLookupsOptions = {}): readonly LookedUpAgent[] {
@@ -124,6 +128,11 @@ export function useAgentLaunchBlocks(): AgentLaunchBlocks {
         : messageOf("AGENTS.MISSING", { agent: agent.label }).text;
     },
   };
+}
+
+export function useIsUnknownAgent(agent: string): boolean {
+  const agents = useAgents();
+  return agents !== undefined && agentIn(agents, agent) === null;
 }
 
 export function useAgentLaunchBlock(agent: string = TASK_AGENT): string | null {

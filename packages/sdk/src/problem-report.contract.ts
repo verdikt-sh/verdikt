@@ -41,7 +41,7 @@ export const diagnosticsSchema = z.strictObject({
 
 export const reportTypeSchema = z.enum(["Bug", "Feature"]);
 
-export const reportAuthorSchema = z.enum(["user", "claude", "verdikt"]);
+export const reportAuthorSchema = z.enum(["user", "agent", "verdikt"]);
 
 export const reportSectionKindSchema = z.enum([
   "words",

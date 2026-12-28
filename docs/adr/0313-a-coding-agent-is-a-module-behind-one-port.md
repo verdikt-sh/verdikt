@@ -22,4 +22,8 @@ Claude Code was wired into the session, the problem report, the host and the scr
 
 **A stored agent this version does not know stays what it is.** The row is read with its name, the session keeps its conversation on the screen, and only starting it is refused. Only a row with no agent reads as Claude.
 
+**What was named after Claude Code keeps its old field, and gains a neutral one.** A friction carries `agent` and `agentVersion` in the log, on the wire and in the server's table; `claudeCodeVersion` is still written when the agent is Claude, so an older app reads the log and an older server takes the report. What was stored before agents had a name reads as `AGENT_BEFORE_NAMES`, a constant apart from the agent of a task, so changing the second never rewrites the past.
+
+**Accounts stay behind `AccountProviderPort`.** [ADR-0298](0298-each-space-has-its-own-agent-account-and-conversations-stay-with-the-account.md) already keeps what an account is for one agent behind that port. The description of an agent now says whether it offers accounts, and Claude Code is the only one that does. A second one brings its adapter, and the module then chooses the adapter by the agent of the account, which its rows already hold.
+
 Set aside: plugins loaded from outside the repo, which would run code of others in the host; one protocol for every agent, such as the Agent Client Protocol, which replaces the terminal the user knows.

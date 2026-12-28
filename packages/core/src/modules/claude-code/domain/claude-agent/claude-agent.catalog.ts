@@ -31,6 +31,7 @@ export const CLAUDE_AGENT = {
     { mode: "full-access", label: "Full access", description: "Never asks" },
   ],
   newLineKeys: "\u001B\r",
+  accounts: true,
   step: {
     capabilities: ["mcp", "resume", "workflow", "usage"],
     runsCommandUnder: null,

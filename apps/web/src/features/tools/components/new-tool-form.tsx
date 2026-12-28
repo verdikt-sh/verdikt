@@ -4,9 +4,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useCreateToolFile } from "~/api/tool.mutations";
 import { useToolGroups } from "~/api/tool.queries";
-import { AskClaudeButton } from "~/components/ask-claude-button";
+import { AskAgentButton } from "~/components/ask-agent-button";
 import { Button } from "~/components/ui/button";
 import { Card, CardTitle } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
@@ -25,10 +26,13 @@ export type NewToolDraft = { typed: string; request: string };
 
 export const EMPTY_TOOL_DRAFT: NewToolDraft = { typed: "", request: "" };
 
-function whereWritten(level: ToolLevel, repo: Repo | null): string {
+function whereWritten(
+  agentName: string,
+  { level, repo }: { level: ToolLevel; repo: Repo | null },
+): string {
   return level === "personal" || repo === null
-    ? "Claude writes the script in ~/.verdikt/tools/, so you have it in all your repositories. Then Verdikt checks it. Nothing is pushed."
-    : `Claude writes the script in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks it. Nothing is pushed.`;
+    ? `${agentName} writes the script in ~/.verdikt/tools/, so you have it in all your repositories. Then Verdikt checks it. Nothing is pushed.`
+    : `${agentName} writes the script in your checkout of ${repo.name}, on the branch it is on. Then Verdikt checks it. Nothing is pushed.`;
 }
 
 function WriteItYourself({
@@ -106,6 +110,7 @@ export function NewToolForm({
   const navigate = useNavigate();
   const { groups } = useToolGroups();
   const conversation = useStartToolConversation();
+  const agentName = useTaskAgentName();
   const repoId = repo?.id ?? null;
   const here =
     groups === null
@@ -117,7 +122,7 @@ export function NewToolForm({
   const name = typed.trim() === "" || problem !== null ? null : typed.trim();
   const ready = conversation.ready && name !== null && request.trim() !== "";
 
-  const askClaude = (): void => {
+  const askAgent = (): void => {
     if (ready) {
       conversation.start({
         repoId,
@@ -127,7 +132,7 @@ export function NewToolForm({
       });
     }
   };
-  useConfirm(askClaude, true);
+  useConfirm(askAgent, true);
   useClose(() => {
     if (typed === "" && request === "") {
       void navigate({ to: "/flows/tools" });
@@ -152,7 +157,7 @@ export function NewToolForm({
           className="flex flex-col gap-3 px-3"
           onSubmit={(event) => {
             event.preventDefault();
-            askClaude();
+            askAgent();
           }}
         >
           <CardTitle>Describe this tool</CardTitle>
@@ -165,9 +170,15 @@ export function NewToolForm({
               onDraft({ request: event.target.value });
             }}
           />
-          <p className="text-note-muted">{whereWritten(level, repo)}</p>
+          <p className="text-note-muted">
+            {whereWritten(agentName, { level, repo })}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
-            <AskClaudeButton ready={ready} blocked={conversation.blocked} />
+            <AskAgentButton
+              agentName={agentName}
+              ready={ready}
+              blocked={conversation.blocked}
+            />
             <ToldDialog />
           </div>
         </form>

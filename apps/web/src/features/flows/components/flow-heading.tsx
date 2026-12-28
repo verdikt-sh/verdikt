@@ -2,6 +2,7 @@ import type { FlowDetail } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { SquareArrowOutUpRight } from "lucide-react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { PageHeader } from "~/components/app-shell/page";
 import { FlowVersionBadge } from "~/components/flow-version-badge";
 import { LongText } from "~/components/long-text";
@@ -34,6 +35,7 @@ export function FlowHeading({
   flow: FlowDetail;
   readOnly: boolean;
 }) {
+  const agentName = useTaskAgentName();
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-4">
@@ -49,7 +51,7 @@ export function FlowHeading({
               params={{ flowId: flow.id }}
               className={buttonVariants()}
             >
-              Edit with Claude
+              Edit with {agentName}
             </Link>
           </div>
         )}

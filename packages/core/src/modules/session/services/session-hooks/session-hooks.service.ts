@@ -71,6 +71,7 @@ export interface HooksOwner {
   playsStepPrompt: boolean;
   model: string | null;
   effort: string | null;
+  agentId: string;
   agentVersion: string | null;
   agent: Pick<AgentSessions, "status" | "conversation"> | null;
 }
@@ -218,7 +219,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         sentence: read.sentence,
         reportedAt,
         model: start.model,
-        claudeCodeVersion: start.agentVersion,
+        agent: start.agentId,
+        agentVersion: start.agentVersion,
       }),
     );
     return { accepted: true, refusal: null };

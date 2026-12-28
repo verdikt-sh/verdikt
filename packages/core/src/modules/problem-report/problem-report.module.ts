@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { CorePreferenceModule } from "@repo/core/modules/preference/preference.module";
@@ -34,7 +34,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
 @Module({
   imports: [
     CoreAgentAccountModule,
-    CoreClaudeCodeModule,
+    CoreAgentProviderModule,
     CorePreferenceModule,
     CoreSessionModule,
     CoreTaskModule,

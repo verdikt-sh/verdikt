@@ -68,7 +68,7 @@ describe("SessionRestartService", () => {
     bed.terminals.offerTerminalPort(terminalId, port2);
     await bed.terminals.open({
       terminalId,
-      program: "claude",
+      program: "agent",
       sessionId: SESSION_ID,
       taskId: null,
       cwd: null,

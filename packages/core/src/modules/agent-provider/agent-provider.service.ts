@@ -96,6 +96,7 @@ export class AgentProviderService {
   }
 
   public capabilitiesOf({
+    description,
     models,
     sessions,
     unattended,
@@ -110,7 +111,7 @@ export class AgentProviderService {
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
       skills: sessions?.listsSkills ?? false,
-      accounts: sessions?.hasAccounts ?? false,
+      accounts: description.accounts,
       "sign-in": signIn !== null,
       print: print !== null,
     };

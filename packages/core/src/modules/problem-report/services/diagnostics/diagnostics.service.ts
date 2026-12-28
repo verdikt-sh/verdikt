@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
+import {
+  type AgentProviderPort,
+  AgentProviderService,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -9,6 +12,7 @@ import {
   type DiagnosticFilePort,
 } from "@repo/core/modules/problem-report/adapters/diagnostic-file/diagnostic-file.port";
 import type {
+  AgentVersion,
   DiagnosticsFields,
   DiagnosticsVersions,
   ReportedFailure,
@@ -37,7 +41,7 @@ import { WorktreeService } from "@repo/core/modules/worktree/worktree.service";
 import type { HiddenValue } from "@repo/logging/scrub";
 
 const BYTES_PER_GB = 1024 ** 3;
-const AGENT_VARIABLE = /^(?:CLAUDE|ORCA|VERDIKT)_/u;
+const AGENT_VARIABLE = /^(?:CLAUDE|CODEX|ORCA|VERDIKT)_/u;
 const NOT_AVAILABLE = "not available";
 
 export interface DiagnosticsRequest {
@@ -61,7 +65,7 @@ export class DiagnosticsService {
     private readonly digests: LogDigestService,
     private readonly config: CoreConfigService,
     private readonly system: SystemService,
-    private readonly claudeCode: ClaudeCodeService,
+    private readonly agents: AgentProviderService,
     private readonly server: ServerService,
     private readonly sessions: SessionService,
     private readonly worktrees: WorktreeService,
@@ -112,9 +116,9 @@ export class DiagnosticsService {
   }
 
   private async versions(): Promise<DiagnosticsVersions> {
-    const [owner, claudeCode, server] = await Promise.all([
+    const [owner, agents, server] = await Promise.all([
       this.system.owner(),
-      this.section("claude code", this.claudeCodeVersion()),
+      Promise.all(this.agents.all().map((agent) => this.agentVersion(agent))),
       this.section("server", this.serverRelease()),
     ]);
     const { chip, cores, memoryBytes } = this.system.machine();
@@ -124,13 +128,19 @@ export class DiagnosticsService {
       channel: this.config.getReleaseChannel(),
       os: owner.osName,
       machine: `${chip}, ${cores} cores, ${memory} GB`,
-      claudeCode: claudeCode ?? NOT_AVAILABLE,
+      agents,
       server: server ?? NOT_AVAILABLE,
     };
   }
 
-  private async claudeCodeVersion(): Promise<string> {
-    const installation = await this.claudeCode.find();
+  private async agentVersion(agent: AgentProviderPort): Promise<AgentVersion> {
+    const { label } = agent.description;
+    const version = await this.section(label, this.installedVersion(agent));
+    return { label, version: version ?? NOT_AVAILABLE };
+  }
+
+  private async installedVersion(agent: AgentProviderPort): Promise<string> {
+    const installation = await agent.find();
     if (installation === null) {
       return "not found";
     }

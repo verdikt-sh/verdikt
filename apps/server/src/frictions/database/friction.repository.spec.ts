@@ -53,6 +53,8 @@ function friction(overrides: Partial<MemberFriction> = {}): MemberFriction {
     sentence: "The test helper is undocumented.",
     model: "opus",
     claudeCodeVersion: null,
+    agent: "claude",
+    agentVersion: null,
     reportedAt: AT,
     receivedAt: AT,
     ...overrides,

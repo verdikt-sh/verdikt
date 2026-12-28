@@ -33,7 +33,7 @@ export const permissionModeSchema = z.enum([
   "full-access",
 ]);
 
-export const reportWriterSchema = z.enum(["claude", "as-is"]);
+export const reportWriterSchema = z.enum(["agent", "as-is"]);
 
 export const shortcutChordSchema = z.strictObject({
   key: z.string().min(1).max(32),

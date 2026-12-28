@@ -63,7 +63,7 @@ describe("ProblemReportVO", () => {
     });
 
     expect(report.body).toContain(
-      "### Steps to reproduce\n\n_Added by Claude._\n\nIt broke\n",
+      "### Steps to reproduce\n\n_Added by an agent._\n\nIt broke\n",
     );
   });
 

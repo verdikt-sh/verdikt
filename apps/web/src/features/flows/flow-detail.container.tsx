@@ -8,7 +8,7 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { PageSection } from "~/components/app-shell/page";
 import { ErrorLine } from "~/components/error-line";
 import { LoadingIndicator } from "~/components/loading-indicator";
-import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
+import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowDefaults } from "~/features/flows/components/flow-defaults";
 import { FlowHeading } from "~/features/flows/components/flow-heading";
 import { FlowInputs } from "~/features/flows/components/flow-inputs";
@@ -110,7 +110,7 @@ function FlowReader({
           stepsShown={problemStepCount > 0}
           fixedLocally={fixedLocally}
           fix={
-            readOnly || fixedLocally ? null : <FixWithClaude flowId={flow.id} />
+            readOnly || fixedLocally ? null : <FixWithAgent flowId={flow.id} />
           }
         />
       )}

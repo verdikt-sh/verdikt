@@ -1,9 +1,9 @@
 import { eventIterator, oc } from "@orpc/contract";
 import { z } from "zod";
 
-export const personalSpaceIdSchema = z.literal("personal");
+import { agentIdSchema } from "./preference.contract.js";
 
-export const agentProviderSchema = z.enum(["claude"]);
+export const personalSpaceIdSchema = z.literal("personal");
 
 export const accountSpaceIdSchema = z.union([personalSpaceIdSchema, z.uuid()]);
 
@@ -11,7 +11,7 @@ export const agentAccountIdSchema = z.string().min(1);
 
 export const agentAccountSchema = z.strictObject({
   id: agentAccountIdSchema,
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
   own: z.boolean(),
   email: z.string().nullable(),
   plan: z.string().nullable(),
@@ -21,7 +21,7 @@ export const agentAccountSchema = z.strictObject({
 
 export const spaceAccountSchema = z.strictObject({
   spaceId: accountSpaceIdSchema,
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
   accountId: agentAccountIdSchema.nullable(),
 });
 
@@ -54,7 +54,7 @@ export const watchAgentAccountsInputSchema = z.strictObject({
 });
 
 export const addAgentAccountInputSchema = z.strictObject({
-  provider: agentProviderSchema,
+  provider: agentIdSchema,
 });
 
 export const addedAgentAccountSchema = z.strictObject({
@@ -152,7 +152,6 @@ export const agentAccountContract = {
     .output(agentAccountDoneSchema),
 };
 
-export type AgentProvider = z.infer<typeof agentProviderSchema>;
 export type AgentAccount = z.infer<typeof agentAccountSchema>;
 export type SpaceAccount = z.infer<typeof spaceAccountSchema>;
 export type SessionAccount = z.infer<typeof sessionAccountSchema>;

@@ -12,6 +12,8 @@ export interface ReportedFrictionProps {
   repoRemote: string | null;
   model: string | null;
   claudeCodeVersion: string | null;
+  agent: string | null;
+  agentVersion: string | null;
 }
 
 export interface ReportFrictionsProps {

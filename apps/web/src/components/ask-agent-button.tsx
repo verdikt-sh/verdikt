@@ -1,9 +1,17 @@
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
 
-type AskClaudeButtonProps = { ready: boolean; blocked: string | null };
+type AskAgentButtonProps = {
+  agentName: string;
+  ready: boolean;
+  blocked: string | null;
+};
 
-export function AskClaudeButton({ ready, blocked }: AskClaudeButtonProps) {
+export function AskAgentButton({
+  agentName,
+  ready,
+  blocked,
+}: AskAgentButtonProps) {
   return (
     <Button
       type="submit"
@@ -11,7 +19,7 @@ export function AskClaudeButton({ ready, blocked }: AskClaudeButtonProps) {
       disabled={!ready}
       title={blocked ?? undefined}
     >
-      Ask Claude
+      Ask {agentName}
       <ShortcutHint id="confirm" tone="on-primary" className="ml-0.5" />
     </Button>
   );

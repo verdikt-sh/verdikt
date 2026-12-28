@@ -8,14 +8,14 @@ type WrittenByProps = {
 };
 
 export function WrittenBy({ writer, onWriter }: WrittenByProps) {
-  const byClaude = writer === "claude";
+  const byAgent = writer === "agent";
   return (
     <p className="text-note-muted">
-      {byClaude ? (
+      {byAgent ? (
         <>
           Written by{" "}
           <span className="font-medium text-foreground">
-            Claude, from your text
+            an agent, from your text
           </span>
         </>
       ) : (
@@ -26,10 +26,10 @@ export function WrittenBy({ writer, onWriter }: WrittenByProps) {
         variant="brand-link"
         size="inline"
         onClick={() => {
-          onWriter(byClaude ? "as-is" : "claude");
+          onWriter(byAgent ? "as-is" : "agent");
         }}
       >
-        {byClaude ? "Send as is" : "Let Claude write it"}
+        {byAgent ? "Send as is" : "Let an agent write it"}
       </Button>
     </p>
   );

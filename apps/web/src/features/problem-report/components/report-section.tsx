@@ -6,7 +6,7 @@ import { cn } from "~/lib/cn";
 
 const AUTHORS = {
   user: { label: "your words", badge: "yours" },
-  claude: { label: "written by Claude", badge: "generated" },
+  agent: { label: "written by an agent", badge: "generated" },
   verdikt: { label: "added by Verdikt", badge: "generated" },
 } as const satisfies Record<
   RenderedSection["author"],

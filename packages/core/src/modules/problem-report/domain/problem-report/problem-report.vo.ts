@@ -26,16 +26,16 @@ const SECTION_FORMS: Readonly<Record<ReportSectionKind, SectionForm>> = {
     headings: { Bug: "What happened", Feature: "What you are trying to do" },
   },
   writing: {
-    author: "claude",
+    author: "agent",
     headings: { Bug: "Steps to reproduce", Feature: "What you propose" },
   },
-  duplicates: { author: "claude", headings: always("Possible duplicates") },
+  duplicates: { author: "agent", headings: always("Possible duplicates") },
   diagnostics: { author: "verdikt", headings: always("Diagnostics") },
 };
 
 const AUTHOR_NOTES: Readonly<Record<ReportAuthor, string | null>> = {
   user: null,
-  claude: "_Added by Claude._",
+  agent: "_Added by an agent._",
   verdikt: "_Added by Verdikt._",
 };
 

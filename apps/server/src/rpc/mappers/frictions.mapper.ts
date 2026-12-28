@@ -23,6 +23,8 @@ export function toReportFrictionsCommand(
       repoRemote: friction.repo.remote,
       model: friction.model,
       claudeCodeVersion: friction.claudeCodeVersion,
+      agent: friction.agent ?? null,
+      agentVersion: friction.agentVersion ?? null,
     })),
   });
 }

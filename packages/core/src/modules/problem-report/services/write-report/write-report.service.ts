@@ -1,9 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
-import {
-  CLAUDE_SONNET,
-  ClaudeCodeService,
-} from "@repo/core/modules/claude-code/claude-code.service";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import {
@@ -63,7 +60,7 @@ export class WriteReportService {
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly claudeCode: ClaudeCodeService,
+    private readonly agents: AgentProviderService,
     private readonly accounts: AgentAccountService,
     private readonly cleaners: CleanerService,
     @Inject(ISSUE_TRACKER_PORT) private readonly tracker: IssueTrackerPort,
@@ -184,12 +181,13 @@ export class WriteReportService {
     { system, prompt, timeoutMs }: Question,
     signal: AbortSignal | null,
   ): Promise<string | null> {
+    const print = this.agents.printer()?.print ?? null;
     const env = await this.accounts.environmentShown();
-    if (env === null) {
+    if (print === null || env === null) {
       return null;
     }
-    return this.claudeCode.print({
-      model: CLAUDE_SONNET,
+    return print({
+      size: "medium",
       system,
       prompt,
       answerLanguage: REPORT_LANGUAGE,
@@ -204,7 +202,7 @@ export class WriteReportService {
 
   private unavailable(step: string, signal: AbortSignal | null): ReportWriting {
     if (signal?.aborted !== true) {
-      this.logger.warn("Claude did not write a report", { step });
+      this.logger.warn("the agent did not write a report", { step });
     }
     return UNAVAILABLE;
   }

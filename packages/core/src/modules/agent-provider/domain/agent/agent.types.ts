@@ -29,6 +29,7 @@ export interface AgentDescription {
   installCommand: string;
   permissionModes: readonly AgentPermissionModeOption[];
   newLineKeys: string | null;
+  accounts: boolean;
   step: AgentStepTraits;
 }
 

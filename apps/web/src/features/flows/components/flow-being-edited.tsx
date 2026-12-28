@@ -3,12 +3,13 @@ import type { FlowConversation } from "@repo/sdk/task";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useFlowChanges } from "~/api/flow.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { buttonVariants } from "~/components/ui/button";
 import { Stage } from "~/components/ui/stage";
 import { UploadingSpinner } from "~/components/uploading-spinner";
-import { FixWithClaude } from "~/features/flows/components/fix-with-claude";
+import { FixWithAgent } from "~/features/flows/components/fix-with-agent";
 import { FlowChangeGraph } from "~/features/flows/components/flow-change-graph";
 import { FlowProblem } from "~/features/flows/components/flow-problem";
 import { useConversationStatus } from "~/hooks/use-conversation-status";
@@ -54,6 +55,7 @@ function Bar({
   line: string | null;
   flowId: string | null;
 }) {
+  const agentName = useTaskAgentName();
   return (
     <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b px-4">
       {working ? (
@@ -61,8 +63,8 @@ function Bar({
           <UploadingSpinner className="size-3.5 text-muted-foreground" />
           <span className="truncate text-note-muted">
             {purpose === "new"
-              ? "Claude is writing the flow…"
-              : "Claude is changing the flow…"}
+              ? `${agentName} is writing the flow…`
+              : `${agentName} is changing the flow…`}
           </span>
         </p>
       ) : (
@@ -123,7 +125,7 @@ function Problem({
         <FlowProblem
           problem={problem}
           stepsShown={stepsShown}
-          fix={working ? null : <FixWithClaude flowId={flow.id} />}
+          fix={working ? null : <FixWithAgent flowId={flow.id} />}
         />
       </div>
       {stepsShown && (

@@ -1,5 +1,10 @@
 import type { MessageChannel } from "node:worker_threads";
 
+import {
+  type AgentProviderPort,
+  AgentProviderService,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
+import { CLAUDE_AGENT } from "@repo/core/modules/claude-code/domain/claude-agent/claude-agent.catalog";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import { FakeLoggerAdapter } from "@repo/core/modules/logging/adapters/logger/fake-logger.adapter";
@@ -43,6 +48,16 @@ import {
 } from "@repo/core/test-utils/script-testing";
 import { vi } from "vitest";
 
+const CLAUDE: AgentProviderPort = {
+  description: CLAUDE_AGENT,
+  find: () => Promise.resolve(null),
+  models: null,
+  sessions: null,
+  unattended: null,
+  signIn: null,
+  print: null,
+};
+
 export const TERMINAL_SIZE = { cols: 80, rows: 24 };
 
 export function terminalServiceOf(
@@ -70,6 +85,7 @@ export function terminalServiceOf(
       tasks,
       bed.module.get(ShellEnvironmentService),
       flows,
+      new AgentProviderService([CLAUDE]),
     ),
     sessions,
     flows,

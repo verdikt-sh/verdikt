@@ -8,7 +8,7 @@ const LATER = new Date("2026-03-01T08:00:05Z");
 function attached(): TerminalAggregate {
   return TerminalAggregate.open({
     id: "terminal-1",
-    program: "claude",
+    program: "agent",
     at: OPENED_AT,
   });
 }
@@ -20,7 +20,7 @@ describe("TerminalAggregate", () => {
     expect(terminal.isAttached).toBe(true);
     expect(terminal.isDetached).toBe(false);
     expect(terminal.isClosing).toBe(false);
-    expect(terminal.program).toBe("claude");
+    expect(terminal.program).toBe("agent");
     expect(terminal.createdAt).toBe(OPENED_AT);
     expect(terminal.updatedAt).toBe(OPENED_AT);
   });

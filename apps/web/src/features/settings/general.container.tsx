@@ -21,7 +21,7 @@ import { hostInfoQuery } from "~/lib/host-queries";
 import { notifySaveRefused } from "~/lib/notify";
 
 const WRITERS = [
-  { value: "claude", label: "Claude" },
+  { value: "agent", label: "An agent" },
   { value: "as-is", label: "Me" },
 ] as const satisfies { value: ReportWriter; label: string }[];
 

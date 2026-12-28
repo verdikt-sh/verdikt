@@ -9,5 +9,6 @@ export const CODEX_AGENT = {
   installCommand: "npm install -g @openai/codex",
   permissionModes: [],
   newLineKeys: null,
+  accounts: false,
   step: { capabilities: [], runsCommandUnder: "full-access" },
 } as const satisfies AgentDescription;

@@ -6,7 +6,7 @@ A problem report tells Verdikt's maintainers what went wrong on this device, wit
 
 `ProblemReportService.draft` turns the user's words and the **Diagnostics** into a **Draft**, cleaned the same way: `ProblemReportVO` titles it from the first sentence of the words, which it never rewrites, and renders the body to post, where each part Verdikt wrote says so and a last line says the issue came from the app. `ProblemReportService.createIssue` posts what the user reviewed, unchanged, through the `IssueTrackerPort`: `GhIssueTrackerAdapter` runs the user's own `gh` (`FakeIssueTrackerAdapter` for the tests). `ProblemReportService.formLink` is for a user without `gh`: `IssueFormVO` builds the **Issue form link**, and hands over apart what an address has no room for, to paste.
 
-`ProblemReportService.watchWriting` has Claude rewrite a **Draft**, through two isolated prints of `ClaudeCodeService.print` (see [Claude Code](../claude-code/GLOSSARY.md)), both given cleaned text: the first gets the **Draft**, the second the user's words alone, with the issues to compare them with, public and sent as they are. `WriteReportService` asks the first for a title, a type, the added sections and the words to search, which the `IssueTrackerPort` looks up among the open issues, the closed ones and the open pull requests; the second names each **Possible duplicate** among what was found. The words of the user never change, and any failure leaves the **Draft** as it was. The preferences choose who writes, whether `gh` posts, and whether each **Recent action** is attached (ADR-0198). `ProblemReportService` also hands the session module the **Diagnostics** an agent asks for with its **Agent command**.
+`ProblemReportService.watchWriting` has an agent rewrite a **Draft**, through two isolated prints of the agent `AgentProviderService.printer()` gives (see [Agent provider](../agent-provider/GLOSSARY.md)), both given cleaned text: the first gets the **Draft**, the second the user's words alone, with the issues to compare them with, public and sent as they are. `WriteReportService` asks the first for a title, a type, the added sections and the words to search, which the `IssueTrackerPort` looks up among the open issues, the closed ones and the open pull requests; the second names each **Possible duplicate** among what was found. The words of the user never change, and any failure leaves the **Draft** as it was. The preferences choose who writes, whether `gh` posts, and whether each **Recent action** is attached (ADR-0198). `ProblemReportService` also hands the session module the **Diagnostics** an agent asks for with its **Agent command**.
 
 ## Language
 
@@ -23,7 +23,7 @@ A **Problem report** not sent yet: a title, a type and sections, each marked wit
 _Avoid_: preview, template
 
 **Possible duplicate**:
-An issue or pull request already on Verdikt's tracker that Claude finds about the same problem as a **Draft**.
+An issue or pull request already on Verdikt's tracker that the agent finds about the same problem as a **Draft**.
 _Avoid_: similar issue, match
 
 **Issue form link**:

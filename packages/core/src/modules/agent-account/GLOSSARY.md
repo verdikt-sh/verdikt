@@ -1,16 +1,12 @@
 # Agent account
 
-Says which account the agents of this device work with. Each **Space** has one **Agent account** per **Agent provider**, and a session starts with the one of the space its task is in (ADR-0298). Accounts and choices stay on this device and are never sent to a server.
+Says which account the agents of this device work with. Each **Space** has one **Agent account** per [Agent](../agent-provider/GLOSSARY.md) that offers accounts, Claude Code alone today, and a session starts with the one of the space its task is in (ADR-0298). Accounts and choices stay on this device and are never sent to a server.
 
 ## Language
 
 **Agent account**:
-A sign-in to an agent provider kept on this device, known by the email its provider gives.
+A sign-in to one agent kept on this device, known by the email the agent gives.
 _Avoid_: profile, Claude account, credentials
-
-**Agent provider**:
-The company whose agent a session runs, such as the one of Claude Code; an agent account belongs to one only.
-_Avoid_: vendor, engine
 
 **Own account**:
 The agent account the user's terminal is signed in with. It is always listed, and it is neither removed nor signed out from Verdikt.

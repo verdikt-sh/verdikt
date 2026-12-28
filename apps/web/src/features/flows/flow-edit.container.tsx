@@ -4,6 +4,7 @@ import { Link, Navigate, useParams, useSearch } from "@tanstack/react-router";
 import { Archive, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { useTaskAgentName } from "~/api/agent.queries";
 import { useFlow } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
@@ -24,8 +25,6 @@ import { MESSAGES } from "~/lib/messages";
 import { askWake } from "~/lib/session-wake";
 
 type FirstOrLastProps = { flowId: string; children: ReactNode };
-
-const EDIT_WITH_CLAUDE = "Edit with Claude";
 
 function NewConversation({ flowId }: { flowId: string }) {
   return (
@@ -148,6 +147,7 @@ export function FlowEditContainer({
 }: {
   conversation: ReactNode;
 }) {
+  const editWithAgent = `Edit with ${useTaskAgentName()}`;
   const flowId = useParams({
     from: "/_app/flows/$flowId_/edit",
     select: (params) => params.flowId,
@@ -158,7 +158,7 @@ export function FlowEditContainer({
   const name = flow?.name ?? shown?.flowName ?? null;
   return (
     <main
-      aria-label={EDIT_WITH_CLAUDE}
+      aria-label={editWithAgent}
       className="@container flex h-full min-h-0 min-w-0 flex-1 bg-background"
     >
       <HeaderPortal slot="title">
@@ -168,7 +168,7 @@ export function FlowEditContainer({
               ? null
               : { name, flowId: shown?.written === false ? null : flowId }
           }
-          here={EDIT_WITH_CLAUDE}
+          here={editWithAgent}
         />
       </HeaderPortal>
       <EditActions flow={flow} />

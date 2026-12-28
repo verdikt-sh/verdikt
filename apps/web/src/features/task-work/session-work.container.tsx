@@ -7,6 +7,7 @@ import {
   useAgentLaunchBlock,
   useAnyAgentLaunchBlock,
   useAgentModels,
+  useIsUnknownAgent,
 } from "~/api/agent.queries";
 import { useFlowRun, useWorkflowPhases } from "~/api/flow.queries";
 import { useTaskList } from "~/api/task.queries";
@@ -60,12 +61,14 @@ type OffBarFacts = {
   failure: { text: string } | null;
   taskId: string;
   disabledReason: string | null;
+  newDisabledReason: string | null;
   resuming: boolean;
   resume: () => void;
 };
 
 type FailureFacts = {
   off: boolean;
+  unknownAgent: boolean;
   taskOn: boolean;
   sessionFailed: boolean;
   refusal: { error: unknown } | null;
@@ -110,10 +113,14 @@ function wakeAnswerOf({ resumable, blocked, resuming }: WakeFacts): WakeAnswer {
 
 function failureOf({
   off,
+  unknownAgent,
   taskOn,
   sessionFailed,
   refusal,
 }: FailureFacts): { text: string } | null {
+  if (off && unknownAgent) {
+    return MESSAGES["AGENT.NOT_SET_UP"];
+  }
   if (off && refusal !== null) {
     return MESSAGES[exceptionCodeOf(refusal.error) ?? "SESSION.NOT_RESUMED"];
   }
@@ -122,7 +129,14 @@ function failureOf({
 
 function offBarOf(
   code: OffCode,
-  { failure, taskId, disabledReason, resuming, resume }: OffBarFacts,
+  {
+    failure,
+    taskId,
+    disabledReason,
+    newDisabledReason,
+    resuming,
+    resume,
+  }: OffBarFacts,
 ): React.ReactNode {
   const hint = code === "TASK.OFF" ? "Turn on and resume" : "Resume session";
   return failure === null ? (
@@ -139,6 +153,7 @@ function offBarOf(
       taskId={taskId}
       retry={hint}
       disabledReason={disabledReason}
+      newDisabledReason={newDisabledReason}
       retrying={resuming}
       onRetry={resume}
     />
@@ -191,6 +206,7 @@ function SessionWork({
   const { resuming, refusal, resume } = useResumeSession(taskId, sessionId);
   const newSessionBlock = useAnyAgentLaunchBlock();
   const agentLaunchBlock = useAgentLaunchBlock(session.agent);
+  const unknownAgent = useIsUnknownAgent(session.agent);
   const models = useAgentModels(session.agent);
   const waking = useSessionWaking(sessionId);
   const sessionFailed = useSessionsFailed([session]);
@@ -212,6 +228,7 @@ function SessionWork({
   };
   const failure = failureOf({
     off,
+    unknownAgent,
     taskOn: task.state === "on",
     sessionFailed,
     refusal,
@@ -221,6 +238,7 @@ function SessionWork({
       failure,
       taskId,
       disabledReason: agentLaunchBlock,
+      newDisabledReason: newSessionBlock,
       resuming,
       resume: askThenResume,
     });
