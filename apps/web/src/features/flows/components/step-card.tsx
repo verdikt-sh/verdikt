@@ -1,7 +1,7 @@
-import type { AgentModel, FlowDefaults, FlowStep } from "@repo/sdk";
+import type { FlowDefaults, FlowStep } from "@repo/sdk";
 import { Sparkles } from "lucide-react";
 
-import { useAgentNames } from "~/api/agent.queries";
+import { useAgentModels, useAgentNames } from "~/api/agent.queries";
 import { LongText } from "~/components/long-text";
 import { Badge } from "~/components/ui/badge";
 import { Card } from "~/components/ui/card";
@@ -20,7 +20,6 @@ type StepCardProps = {
   index: number;
   step: FlowStep;
   defaults: FlowDefaults;
-  models: readonly AgentModel[] | undefined;
 };
 
 function noteOf({ description, kind, skill }: FlowStep): string {
@@ -34,8 +33,8 @@ export function StepCard({
   index,
   step,
   defaults,
-  models,
 }: StepCardProps) {
+  const models = useAgentModels(step.agent ?? undefined).data?.models;
   const agentNameOf = useAgentNames();
   return (
     <Card size="snippet">

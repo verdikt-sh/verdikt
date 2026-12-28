@@ -1,4 +1,4 @@
-import type { AgentModel, FlowDetail } from "@repo/sdk";
+import type { FlowDetail } from "@repo/sdk";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useState } from "react";
 
@@ -28,11 +28,10 @@ import { MESSAGES } from "~/lib/messages";
 
 type FlowStepsProps = {
   flow: FlowDetail;
-  models: readonly AgentModel[] | undefined;
   readOnly: boolean;
 };
 
-function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
+function FlowSteps({ flow, readOnly }: FlowStepsProps) {
   const [testing, setTesting] = useState<string | null>(null);
   const close = (): void => {
     setTesting(null);
@@ -60,7 +59,6 @@ function FlowSteps({ flow, models, readOnly }: FlowStepsProps) {
                 index={index}
                 step={step}
                 defaults={flow.defaults}
-                models={models}
               />
               {step.kind === "script" && testing === step.id && (
                 <StepTestPanel
@@ -128,7 +126,7 @@ function FlowReader({
             defaults={flow.defaults}
             models={models}
           />
-          <FlowSteps flow={flow} models={models} readOnly={readOnly} />
+          <FlowSteps flow={flow} readOnly={readOnly} />
         </>
       )}
     </div>

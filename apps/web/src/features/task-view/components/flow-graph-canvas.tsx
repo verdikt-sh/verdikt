@@ -4,6 +4,7 @@ import { type ReactNode, useId, useState } from "react";
 
 import { useFlowRunStep } from "~/api/flow.queries";
 import { RestartRunDialog } from "~/components/app-shell/restart-run-dialog";
+import { StepAgent } from "~/components/app-shell/step-agent";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { RunGlyph } from "~/components/run-glyph";
@@ -158,6 +159,10 @@ function StepNode({
             <span className="min-w-0 truncate font-mono text-item">
               {nodeTitle(step)}
             </span>
+            <StepAgent
+              step={step}
+              className="text-muted-foreground last:ml-auto"
+            />
             {line.pill !== null && (
               <span className="ml-auto shrink-0 text-detail-muted">
                 {line.pill}

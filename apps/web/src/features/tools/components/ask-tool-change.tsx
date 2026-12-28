@@ -72,12 +72,12 @@ export function AskToolChange({ listed }: { listed: ListedTool }) {
             setRequest(event.target.value);
           }}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-note-muted">
-            {tool.level === "personal"
-              ? "Edits the script in ~/.verdikt/."
-              : "Edits the script in your checkout. Nothing is pushed."}
-          </p>
+        <p className="text-note-muted">
+          {tool.level === "personal"
+            ? "Edits the script in ~/.verdikt/."
+            : "Edits the script in your checkout. Nothing is pushed."}
+        </p>
+        <div className="flex justify-end">
           <AskAgentButton writing={writing} ready={asking} />
         </div>
       </form>

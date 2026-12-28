@@ -17,6 +17,13 @@ const OPUS: AgentModel = {
   resolvedModel: null,
 };
 
+const GPT: AgentModel = {
+  ...OPUS,
+  value: "gpt-5.5",
+  displayName: "GPT-5.5",
+  version: null,
+};
+
 const DEFAULTS: FlowDefaults = {
   model: "opus",
   effort: null,
@@ -46,13 +53,16 @@ it("shows the other agent of a step with its own default model, never the model 
   ).toBe("Codex · Default");
 });
 
-it("shows the model written on the step of another agent as it is written", () => {
+it.each([
+  ["by its name when its agent offers it", [GPT], "Codex · GPT-5.5 · High"],
+  ["as it is written otherwise", undefined, "Codex · gpt-5.5 · High"],
+])("shows the model of a step of another agent %s", (_case, models, shown) => {
   expect(
     stepSettingsOf({
-      step: { agent: "codex", model: "opus", effort: "high" },
+      step: { agent: "codex", model: "gpt-5.5", effort: "high" },
       defaults: DEFAULTS,
-      models: [OPUS],
+      models,
       agentNameOf: capitalized,
     }),
-  ).toBe("Codex · opus · High");
+  ).toBe(shown);
 });

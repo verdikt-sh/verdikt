@@ -3,6 +3,7 @@ import { ChevronRight, X } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useAgentModels, useAgentNames } from "~/api/agent.queries";
+import { StepAgent } from "~/components/app-shell/step-agent";
 import { FlowGraphFrame } from "~/components/flow-graph-frame";
 import { LongText } from "~/components/long-text";
 import { PlacedBox } from "~/components/placed-box";
@@ -74,7 +75,7 @@ function givenOf({ with: values, arguments: list }: FlowStep): string | null {
 }
 
 function StepDetail({ step, defaults, id }: StepProps & { id: string }) {
-  const models = useAgentModels();
+  const models = useAgentModels(step.agent ?? undefined);
   const agentNameOf = useAgentNames();
   const session = runsInSession(step);
   const does = doesOf(step);
@@ -160,6 +161,7 @@ function StepRow({
           {summary}
         </span>
         {step.confirm && <Badge variant="caution">Asks first</Badge>}
+        <StepAgent step={step} className="text-muted-foreground" />
         <span className="shrink-0 text-detail-muted">
           {STEP_KINDS[step.kind]}
         </span>
@@ -215,8 +217,11 @@ function StepBox({
       aria-pressed={picked}
       onClick={onPick}
     >
-      <span className="min-w-0 truncate font-mono text-item">
-        {stepNameOf(step)}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate font-mono text-item">
+          {stepNameOf(step)}
+        </span>
+        <StepAgent step={step} className="ml-auto text-muted-foreground" />
       </span>
       <span className="truncate text-detail-muted">
         {STEP_KINDS[step.kind]}

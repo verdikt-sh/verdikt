@@ -2,6 +2,7 @@ import type { StepWithRuns } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 
+import { StepAgent } from "~/components/app-shell/step-agent";
 import { GraphFrameBox } from "~/components/flow-graph-frame";
 import { PlacedBox } from "~/components/placed-box";
 import { RunGlyph } from "~/components/run-glyph";
@@ -58,6 +59,7 @@ export function LinkedStepNode({
         <span className="min-w-0 truncate font-mono text-item">
           {nodeTitle(step)}
         </span>
+        <StepAgent step={step} className="ml-auto text-muted-foreground" />
       </span>
       <span className={subtitleClass(line)}>
         {subtitleOf({ line, step }, joins)}

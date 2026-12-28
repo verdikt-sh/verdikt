@@ -87,6 +87,11 @@ export function useAgentOf(): (id: string) => Agent | null | undefined {
   return (id) => (agents === undefined ? undefined : agentIn(agents, id));
 }
 
+export function useOtherAgent(id: string | null): Agent | null {
+  const agent = agentIn(useAgents(), id ?? TASK_AGENT);
+  return agent?.startsByDefault === false ? agent : null;
+}
+
 export function useAgentLabel(agent: string): string {
   return agentLabelOf(useAgents(), agent);
 }

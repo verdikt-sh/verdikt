@@ -23,15 +23,15 @@ export function stepSettingsOf({
 }): string {
   const effort = step.effort ?? defaults.effort;
   const effortLabel = effort === null ? null : EFFORT_LABELS[effort];
+  const labelOf = (model: string | null): string | null =>
+    model === null ? null : (modelOf(model, models)?.displayName ?? model);
   if (step.agent !== null) {
     return joined([
       agentNameOf(step.agent),
-      step.model ?? DEFAULT,
+      labelOf(step.model) ?? DEFAULT,
       effortLabel,
     ]);
   }
-  const model = step.model ?? defaults.model;
-  const modelLabel =
-    model === null ? null : (modelOf(model, models)?.displayName ?? model);
+  const modelLabel = labelOf(step.model ?? defaults.model);
   return joined([modelLabel, effortLabel]) || DEFAULT;
 }
