@@ -40,6 +40,7 @@ import type {
   TaskCommentsReturn,
   TaskWriter,
 } from "@repo/core/modules/comment/database/comment-thread/comment-thread.repository.port";
+import { writtenOver } from "@repo/core/modules/comment/database/comment-thread/member-comment.model";
 import {
   COMMENT_DB,
   type CommentDb,
@@ -103,11 +104,15 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
     taskId: string,
     path: string,
   ): Promise<CommentThreadAggregate[]> {
-    return this.findThreads({ ids: null, taskId, path });
+    return this.findThreads({ ids: null, taskIds: [taskId], path });
   }
 
-  public async findByTask(taskId: string): Promise<CommentThreadAggregate[]> {
-    return this.findThreads({ ids: null, taskId, path: null });
+  public async findByTasks(
+    taskIds: readonly string[],
+  ): Promise<CommentThreadAggregate[]> {
+    return readList(taskIds, (asked) =>
+      this.findThreads({ ids: null, taskIds: asked, path: null }),
+    );
   }
 
   public async save(
@@ -237,8 +242,7 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
       if (theirComments.length > 0) {
         await trx
           .insertInto("member_comment")
-          .orReplace()
-          .values(theirComments)
+          .$call(writtenOver(theirComments))
           .execute();
       }
       await trx
@@ -485,16 +489,11 @@ export class CommentThreadRepository implements CommentThreadRepositoryPort {
   private async withComments(
     rows: readonly Selectable<CommentThreadTable>[],
   ): Promise<CommentThreadAggregate[]> {
-    if (rows.length === 0) {
-      return [];
-    }
     const ids = rows.map(({ id }) => id);
-    const comments = await commentsIn(this.db, ids);
-    return rows.map((thread) =>
-      this.#mapper.toDomain({
-        thread,
-        comments: comments.filter((comment) => comment.thread_id === thread.id),
-      }),
-    );
+    const written = await commentsIn(this.db, ids);
+    return rows.map((thread) => {
+      const comments = written.get(thread.id) ?? [];
+      return this.#mapper.toDomain({ thread, comments });
+    });
   }
 }

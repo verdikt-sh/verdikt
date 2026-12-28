@@ -602,6 +602,7 @@ describe("FlowRunAgainService", () => {
         name: "shipped",
         argument: "",
         argumentSecret: false,
+        labels: [],
         inputs: [],
         skills: null,
         brought: [],

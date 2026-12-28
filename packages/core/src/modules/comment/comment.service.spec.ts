@@ -585,6 +585,7 @@ describe("CommentService", () => {
           cursor: 35,
           arrivals: [
             {
+              writtenWith: null,
               commentId: id(11),
               threadId: id(10),
               taskId: COMMENT_TASK_ID,

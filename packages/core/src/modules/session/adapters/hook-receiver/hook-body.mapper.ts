@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 
 import type {
   HookFacts,
+  SessionPermissionMode,
   SkillCallFacts,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { z } from "zod";
@@ -28,6 +29,7 @@ const hookBodySchema = z.object({
   tool_response: z.unknown().optional(),
   background_tasks: z.unknown().optional(),
   agent_id: text,
+  permission_mode: text,
   notification_type: text,
   is_interrupt: z.boolean().catch(false),
   last_assistant_message: text,
@@ -60,7 +62,17 @@ const backgroundTasksSchema = z
   )
   .catch([]);
 
+const PERMISSION_MODES: ReadonlyMap<string, SessionPermissionMode> = new Map([
+  ["default", "ask"],
+  ["plan", "ask"],
+  ["dontAsk", "ask"],
+  ["acceptEdits", "accept-edits"],
+  ["auto", "auto"],
+  ["bypassPermissions", "full-access"],
+]);
+
 const NO_FACTS: HookFacts = {
+  permissionMode: null,
   conversationId: null,
   conversationFile: null,
   toolUseId: null,
@@ -87,6 +99,10 @@ export function hookFactsOf(body: unknown): HookFacts {
   }
   const { data } = read;
   return {
+    permissionMode:
+      data.agent_id === null
+        ? (PERMISSION_MODES.get(data.permission_mode ?? "") ?? null)
+        : null,
     conversationId: data.session_id,
     conversationFile: data.transcript_path,
     toolUseId: data.tool_use_id,

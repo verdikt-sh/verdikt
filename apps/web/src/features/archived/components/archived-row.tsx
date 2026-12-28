@@ -6,6 +6,7 @@ import {
   RepoCell,
   RowGrid,
 } from "~/features/archived/components/archived-row-cells";
+import { RowLabels } from "~/features/archived/components/row-labels";
 import {
   type ArchivedRow as ListRow,
   flowToName,
@@ -151,12 +152,15 @@ export function ArchivedRow({
   return (
     <div role="listitem" className="@container h-full">
       <RowGrid>
-        <Link
-          {...linkOf(row)}
-          className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
-        >
-          <NameCell row={row} />
-        </Link>
+        <span className="flex min-w-0 items-center gap-2">
+          <Link
+            {...linkOf(row)}
+            className="min-w-0 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+          >
+            <NameCell row={row} />
+          </Link>
+          {row.kind === "task" && <RowLabels labels={row.labels ?? []} />}
+        </span>
         <RepoCell name={place} />
         <span className="hidden truncate text-note-muted @2xl:block">
           {contentsOf(row, here)}

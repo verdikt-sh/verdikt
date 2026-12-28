@@ -145,6 +145,7 @@ export function launchedFork(
     name: "fork",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

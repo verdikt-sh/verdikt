@@ -29,6 +29,7 @@ import { useDraftActions } from "~/features/new-task/stores/draft";
 import { useFlowFillActions } from "~/features/new-task/stores/flow-fills";
 import { useClose } from "~/hooks/use-close";
 import { useShownSpace } from "~/hooks/use-current-organisation";
+import { useNewTaskLabelActions } from "~/hooks/use-new-task-labels";
 import type { FlowView } from "~/lib/flow-view-storage";
 import {
   NO_FLOW,
@@ -166,6 +167,7 @@ function ChoiceScreen({
   shown: ShownView;
 }) {
   const navigate = useNavigate();
+  const labels = useNewTaskLabelActions();
   const { launch, starting, dialog } = useLaunch();
   return (
     <>
@@ -181,9 +183,12 @@ function ChoiceScreen({
           });
         }}
         onLaunch={(start, { id, from: launchedFrom, repo }) => {
+          const labelled = labels.read(id);
           launch({
             start,
-            onSent: ignored,
+            onSent: () => {
+              labels.clearUnlessChanged(id, labelled);
+            },
             onRefused: ignored,
             back: { pick: id, from: launchedFrom, repo },
           });
@@ -209,6 +214,7 @@ function FlowFormScreen({
   const read = useLaunchedFlow(id, { from, start: useFlowStartAsk(id) });
   const summary = useFlowSummary(id);
   const fills = useFlowFillActions();
+  const labels = useNewTaskLabelActions();
   const { launch, starting, dialog } = useLaunch();
   const back = { pick: id, repo };
   useBackOnEscape(back);
@@ -239,10 +245,12 @@ function FlowFormScreen({
         starting={starting}
         onLaunch={(start) => {
           const launched = fills.read(id);
+          const labelled = labels.read(id);
           launch({
             start,
             onSent: () => {
               fills.clearUnlessChanged(id, launched);
+              labels.clearUnlessChanged(id, labelled);
             },
             onRefused: ignored,
             back: { flow: id, from, repo },
@@ -262,6 +270,7 @@ function PromptScreen({
   chosenEffort: ChosenEffort;
 }) {
   const draft = useDraftActions();
+  const labels = useNewTaskLabelActions();
   const back = { pick: NO_FLOW, repo };
   const { launch, starting, dialog } = useLaunch();
   useBackOnEscape(back);
@@ -279,11 +288,13 @@ function PromptScreen({
         starting={starting}
         onLaunch={(start) => {
           draft.clear();
+          labels.clear(NO_FLOW);
           launch({
             start,
             onSent: ignored,
             onRefused: () => {
               draft.restore(start.prompt);
+              labels.restore(NO_FLOW, start.labels);
             },
             back: { flow: NO_FLOW, repo },
           });

@@ -64,6 +64,7 @@ function playing(): FlowRunAggregate {
     name: "try-ab",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps: [TRY, PICK],
     launch: null,

@@ -4,7 +4,7 @@ status: accepted
 
 # 0154 — The notified comment cursor starts where the server reached and never goes back
 
-The cursor goes back to 0 when the server went back in time, since [ADR-0312](0312-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
+The cursor goes back to 0 when the server went back in time, since [ADR-0323](0323-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
 
 The user wants to hear about a comment a member left on their document, or a reply in a thread they wrote in, and to hear about it once. A pull can bring the same comment again: a replayed page, a page that answers an older head, a device that comes back after a while. A device that joins an organisation, or reconnects to one, pulls every comment it already has, and telling them would flood the user.
 

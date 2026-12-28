@@ -68,6 +68,8 @@ export const unsentKindSchema = z.enum([
   "document",
   "activity",
   "automation",
+  "label",
+  "label-name",
 ]);
 
 export const unsentReasonSchema = z.enum([

@@ -3,12 +3,14 @@ import type {
   HiddenValue,
   IssueFormLink,
   RenderedSection,
+  Report,
   ReportDraft,
   ReportWriting,
 } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/exception-codes";
 import { Fragment, useState } from "react";
 
+import { useAnswerCommandQuestion } from "~/api/command-question.mutations";
 import { ErrorLine } from "~/components/error-line";
 import { ShortcutHint } from "~/components/shortcut-hint";
 import { Button } from "~/components/ui/button";
@@ -30,12 +32,18 @@ import {
 } from "~/features/problem-report/lib/posted-report";
 import { useConfirmDialog } from "~/hooks/use-confirm";
 import {
+  useAskedReport,
   useProblemReportActions,
   useReportEdits,
   useReportSending,
 } from "~/hooks/use-problem-report";
 import { writeClipboard } from "~/lib/clipboard";
-import { type Message, type MessageCode, messageOf } from "~/lib/messages";
+import {
+  type Message,
+  type MessageCode,
+  messageOf,
+  MESSAGES,
+} from "~/lib/messages";
 import { notify, notifyWithAction } from "~/lib/notify";
 import { openOutside } from "~/lib/open-outside";
 import type { ProblemReportCode } from "~/lib/problem-report-messages";
@@ -66,17 +74,22 @@ const ERROR_ID = "report-error";
 
 type Announcement = () => void;
 
-type SendOutcome = MessageCode | Announcement;
+type Sent = { announce: Announcement; url: string | null };
 
-function issueAnnouncement({ number, url }: CreatedIssue): Announcement {
-  return () => {
-    notifyWithAction("REPORT.CREATED", {
-      values: { number: String(number) },
-      success: true,
-      onAction: () => {
-        openOutside(url);
-      },
-    });
+type SendOutcome = MessageCode | Sent;
+
+function issueAnnouncement({ number, url }: CreatedIssue): Sent {
+  return {
+    url,
+    announce: () => {
+      notifyWithAction("REPORT.CREATED", {
+        values: { number: String(number) },
+        success: true,
+        onAction: () => {
+          openOutside(url);
+        },
+      });
+    },
   };
 }
 
@@ -87,16 +100,22 @@ async function continueInBrowser({
 }: IssueFormLink): Promise<SendOutcome> {
   if (overflow === null || pasteUnder === null) {
     openOutside(url);
-    return () => {
-      notify("REPORT.IN_BROWSER");
+    return {
+      url: null,
+      announce: () => {
+        notify("REPORT.IN_BROWSER");
+      },
     };
   }
   if (!(await writeClipboard({ text: overflow, html: null }))) {
     return "REPORT.NOT_COPIED";
   }
   openOutside(url);
-  return () => {
-    notify("REPORT.IN_BROWSER_PASTE", { field: pasteUnder });
+  return {
+    url: null,
+    announce: () => {
+      notify("REPORT.IN_BROWSER_PASTE", { field: pasteUnder });
+    },
   };
 }
 
@@ -108,14 +127,27 @@ function announced(announce: Announcement): void {
   }
 }
 
+function isAskedText(
+  { sections }: Report,
+  { kind, text }: RenderedSection,
+): boolean {
+  return sections.some(
+    (section) => section.kind === kind && section.text === text,
+  );
+}
+
 function errorText(code: MessageCode): string {
   const { text, detail }: Message = messageOf(code);
   return detail === undefined ? text : `${text}. ${detail}`;
 }
 
-function notesOn(writing: Writing, draft: ReportDraft): ProblemReportCode[] {
+function notesOn(
+  writing: Writing,
+  { draft, asked }: { draft: ReportDraft; asked: Report | null },
+): ProblemReportCode[] {
+  const isWhole = asked !== null && !hasDiagnostics(asked);
   return [
-    ...(hasDiagnostics(draft)
+    ...(hasDiagnostics(draft) || isWhole
       ? []
       : (["REPORT.DIAGNOSTICS_NOT_GATHERED"] as const)),
     ...(writing.kind === "unavailable"
@@ -146,6 +178,8 @@ export function ReviewForm({
   );
   const posted = postedReport(report);
   const [error, setError] = useState<MessageCode | null>(null);
+  const asked = useAskedReport();
+  const answerQuestion = useAnswerCommandQuestion();
   const create = useCreateIssue();
   const formLink = useIssueFormLink();
   const blocked =
@@ -167,7 +201,15 @@ export function ReviewForm({
           setError(outcome);
         } else {
           sent();
-          announced(outcome);
+          if (asked !== null) {
+            answerQuestion({
+              questionId: asked.questionId,
+              allowed: true,
+              settled: true,
+              published: outcome.url,
+            });
+          }
+          announced(outcome.announce);
         }
       });
   };
@@ -186,7 +228,7 @@ export function ReviewForm({
   const inBrowser = posting === "signed-out" || posting === "turned-off";
   const confirm = inBrowser ? openBrowser : createIssue;
   useConfirmDialog(confirm, posting !== "unknown");
-  const notes = notesOn(writing, draft);
+  const notes = notesOn(writing, { draft, asked: asked?.report ?? null });
   const section = (of: RenderedSection) =>
     of.kind === "duplicates" ? (
       <PossibleDuplicates
@@ -202,6 +244,9 @@ export function ReviewForm({
       <ReportSection
         section={of}
         heading={of.headings[report.type]}
+        writtenBy={
+          asked !== null && isAskedText(asked.report, of) ? asked.asker : null
+        }
         disabled={sending}
         onText={(text) => {
           edit(withText(of.kind, text));
@@ -261,6 +306,11 @@ export function ReviewForm({
                   : "Posted as you, with the GitHub CLI"}
               </p>
               <p className="text-note-muted">{POSTING_NOTES[posting]}</p>
+              {asked !== null && (
+                <p className="text-note-muted">
+                  {MESSAGES["COMMAND_QUESTION.CANNOT_UNDO"].text}
+                </p>
+              )}
             </div>
             {!inBrowser && (
               <Button

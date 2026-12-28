@@ -12,6 +12,8 @@ export interface NodeCodexOptions {
 }
 
 export class NodeCodexAdapter implements CodexPort {
+  public readonly label = "Codex";
+
   public constructor(private readonly options: NodeCodexOptions) {}
 
   public async writeSchema(

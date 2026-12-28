@@ -1,8 +1,9 @@
-import type { Session, TaskRun } from "@repo/sdk";
+import type { Amount, Session, TaskCost, TaskRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import { Plus, Workflow } from "lucide-react";
 
 import { PageSection } from "~/components/app-shell/page";
+import { RowAmount } from "~/components/row-amount";
 import { StatusGlyph } from "~/components/status-glyph";
 import { TaskStateDot } from "~/components/task-state-dot";
 import { Button } from "~/components/ui/button";
@@ -19,6 +20,7 @@ import { newSessionLabel } from "~/lib/new-session-label";
 import { endedNoteOf, type PickedUpEnding } from "~/lib/picked-up-task";
 import { formatSessions, standaloneSessions } from "~/lib/run-sessions";
 import { askWake } from "~/lib/session-wake";
+import { sessionAmount } from "~/lib/task-amount";
 import { askTerminalOf } from "~/lib/terminal-focus";
 
 type SessionListProps = {
@@ -32,6 +34,7 @@ type SessionListProps = {
   now: Date;
   standalone: boolean;
   note: string | null;
+  cost: TaskCost | null;
 };
 
 const IS: Noun = { one: "is", other: "are" };
@@ -53,6 +56,7 @@ export function SessionList({
   now,
   standalone,
   note,
+  cost,
 }: SessionListProps) {
   const sessions = standaloneSessions(all, runs);
   const inFlow = all.length - sessions.length;
@@ -75,6 +79,7 @@ export function SessionList({
                 <SessionLine
                   taskId={taskId}
                   session={session}
+                  amount={sessionAmount(cost, session.id)}
                   off={taskOff || session.state === "off"}
                   now={now}
                 />
@@ -110,11 +115,13 @@ export function SessionList({
 function SessionLine({
   taskId,
   session,
+  amount,
   off,
   now,
 }: {
   taskId: string;
   session: Session;
+  amount: Amount | null;
   off: boolean;
   now: Date;
 }) {
@@ -143,7 +150,8 @@ function SessionLine({
       <span className="min-w-0 flex-1 truncate group-data-off/session:text-muted-foreground">
         {session.title}
       </span>
-      <span className="shrink-0 text-detail-muted tabular-nums">
+      <RowAmount amount={amount} />
+      <span className="min-w-7 shrink-0 text-right text-detail-muted tabular-nums">
         <span className="sr-only">Last activity </span>
         {formatAge(new Date(session.lastActiveAt), now)}
       </span>

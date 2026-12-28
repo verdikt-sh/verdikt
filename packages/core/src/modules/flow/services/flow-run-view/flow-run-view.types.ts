@@ -25,6 +25,7 @@ import type {
   Budget,
   StepWorkspace,
 } from "@repo/core/modules/flow/domain/flow/variant.types";
+import type { ShownInput } from "@repo/core/modules/flow/domain/services/flow-reference/flow-reference.types";
 import type {
   RuledOut,
   VariantKind,
@@ -34,8 +35,22 @@ import type {
   RunLanes,
   RunLaneView,
 } from "@repo/core/modules/flow/services/flow-run-lane-view/flow-run-lane-view.service";
-import type { AgentName } from "@repo/core/modules/session/session.service";
+import type {
+  AgentName,
+  SessionPermissionMode,
+} from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
+
+export interface FlowCostStep {
+  runId: string;
+  seq: number;
+  attempt: number;
+  flow: string;
+  flowPersonal: boolean;
+  name: string;
+  skill: string | null;
+  skillPersonal: boolean;
+}
 
 export interface SessionPlayView {
   flowName: string;
@@ -199,6 +214,14 @@ export interface RecordedAnswerView {
   script: string | null;
   choice: string | null;
   at: Date;
+}
+
+export interface RunStanding {
+  taskId: string;
+  flowName: string;
+  waitsForPerson: boolean;
+  hasOpenLanes: boolean;
+  permissionMode: SessionPermissionMode | null;
 }
 
 export interface FlowRunView {
@@ -409,6 +432,7 @@ export interface StepWithRunsView {
 export interface StepsOfRunView {
   startedAt: string;
   source: FlowSourceResponseDto | null;
+  inputs: ShownInput[];
   steps: StepWithRunsView[];
 }
 

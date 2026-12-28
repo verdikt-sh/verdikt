@@ -1,6 +1,12 @@
 import { Injectable } from "@nestjs/common";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
-import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/session/domain/session/agent.catalog";
+import {
+  AGENT_INSTRUCTION,
+  COMMANDING_AGENT_INSTRUCTION,
+} from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import {
+  AGENT_DEFAULT_MODEL,
+  CODEX_SESSION_MARK,
+} from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
 import { z } from "zod";
@@ -10,6 +16,7 @@ export interface CodexStartOptions {
   schemaFile: string;
   skillFile: string;
   lockedFolder: string | null;
+  requestsFolder: string | null;
 }
 
 export interface CodexPromptInput {
@@ -28,6 +35,9 @@ export type ClosingMessageReading =
 
 const UNATTENDED_NOTE =
   "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for: reply holds your answer to the step, and outputs holds a value for each output of the step, or null for one you have no value for.";
+
+const COMMAND_NOTE =
+  "Only a question the `verdikt` command puts to the user is answered, in the app: the command waits for the answer.";
 
 const SANDBOXES: Readonly<Record<SessionPermissionMode, string>> = {
   own: "workspace-write",
@@ -48,7 +58,13 @@ const closingMessageSchema = z.object({
 export class CodexStartDomainService {
   public argumentsOf(
     session: SessionAggregate,
-    { messageFile, schemaFile, skillFile, lockedFolder }: CodexStartOptions,
+    {
+      messageFile,
+      schemaFile,
+      skillFile,
+      lockedFolder,
+      requestsFolder,
+    }: CodexStartOptions,
   ): string[] {
     return [
       "exec",
@@ -57,11 +73,12 @@ export class CodexStartDomainService {
       lockedFolder === null
         ? SANDBOXES[session.permissionMode]
         : LOCKED_SANDBOX,
+      ...(requestsFolder === null ? [] : ["--add-dir", requestsFolder]),
       ...(session.model === AGENT_DEFAULT_MODEL ? [] : ["-m", session.model]),
       "-c",
       `model_reasoning_effort=${JSON.stringify(session.effort)}`,
       "-c",
-      `developer_instructions=${JSON.stringify(this.instructionOf(session))}`,
+      `developer_instructions=${JSON.stringify(this.instructionOf(session, requestsFolder !== null))}`,
       "--output-schema",
       schemaFile,
       "-o",
@@ -118,8 +135,16 @@ export class CodexStartDomainService {
         };
   }
 
-  private instructionOf(session: SessionAggregate): string {
-    return [AGENT_INSTRUCTION, session.stepInstruction, UNATTENDED_NOTE]
+  private instructionOf(
+    session: SessionAggregate,
+    hasCommand: boolean,
+  ): string {
+    return [
+      hasCommand ? COMMANDING_AGENT_INSTRUCTION : AGENT_INSTRUCTION,
+      session.stepInstruction,
+      hasCommand ? `${UNATTENDED_NOTE} ${COMMAND_NOTE}` : UNATTENDED_NOTE,
+      `${CODEX_SESSION_MARK}${session.id}`,
+    ]
       .filter((part) => part !== null)
       .join("\n\n");
   }

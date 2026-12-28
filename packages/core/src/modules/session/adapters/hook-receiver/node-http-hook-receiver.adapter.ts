@@ -13,9 +13,12 @@ import {
   type HookReceiverPort,
   type OnOutputArrival,
   type OutputVerdict,
+  type RunCommand,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
+import { answerCommand } from "@repo/core/modules/session/adapters/hook-receiver/node-http-command-exchange.client";
 import {
   jsonOf,
+  readBody,
   textOf,
 } from "@repo/core/modules/session/adapters/hook-receiver/request-body.mapper";
 import {
@@ -24,6 +27,7 @@ import {
   STILL_THERE_MS,
   TOOL_PATH,
 } from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
+import { receiveForVerdict } from "@repo/core/modules/session/adapters/hook-receiver/verdict-request.mapper";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   STEP_OUTPUT_KEY_LONGEST,
@@ -42,6 +46,10 @@ const DIAGNOSTICS_PATH = "/diagnostics";
 const OUTPUT_PATH = "/output";
 const ANSWER_PATH = "/answer";
 const FLOW_CHECK_PATH = "/flow-check";
+const COMMAND_PATH = "/command";
+const LABEL_PATH = "/label";
+
+const LABEL_BODY_LIMIT_BYTES = 4 * 1024;
 
 export const FLOW_CHECK_BODY_LIMIT_BYTES = 1024;
 
@@ -88,6 +96,8 @@ interface Arrival {
   event: string;
 }
 
+type Exchange = [request: IncomingMessage, response: ServerResponse];
+type Route = (...at: Exchange) => void;
 type Refusal = 403 | 404 | 405 | 415;
 
 function digestOf(token: string): Buffer {
@@ -96,6 +106,14 @@ function digestOf(token: string): Buffer {
 
 export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   private readonly tokens = new Map<string, AdmittedToken>();
+  private readonly routes = new Map<string, Route>([
+    [FRICTION_PATH, this.receiveFriction.bind(this)],
+    [DIAGNOSTICS_PATH, (...at) => void this.receiveDiagnostics(...at)],
+    [OUTPUT_PATH, this.receiveOutput.bind(this)],
+    [FLOW_CHECK_PATH, (...at) => void this.receiveFlowCheck(...at)],
+    [LABEL_PATH, (...at) => void this.receiveLabel(...at)],
+    [ANSWER_PATH, this.receiveAnswer.bind(this)],
+  ]);
   private readonly maxBodyBytes: number;
   private readonly stillThereMs: number;
   private listening: Promise<string> | null = null;
@@ -172,24 +190,13 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
   }
 
   private receive(request: IncomingMessage, response: ServerResponse): void {
-    if (request.url === FRICTION_PATH) {
-      this.receiveFriction(request, response);
+    const route = this.routes.get(request.url ?? "");
+    if (route !== undefined) {
+      route(request, response);
       return;
     }
-    if (request.url === DIAGNOSTICS_PATH) {
-      void this.receiveDiagnostics(request, response);
-      return;
-    }
-    if (request.url === OUTPUT_PATH) {
-      this.receiveOutput(request, response);
-      return;
-    }
-    if (request.url === FLOW_CHECK_PATH) {
-      this.receiveFlowCheck(request, response);
-      return;
-    }
-    if (request.url === ANSWER_PATH) {
-      this.receiveAnswer(request, response);
+    if (request.url === COMMAND_PATH) {
+      answerCommand({ request, response, run: this.commandOf(request) });
       return;
     }
     if (request.url === TOOL_PATH) {
@@ -209,25 +216,13 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       request.resume();
       return;
     }
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    let kept = true;
-    request.on("data", (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (kept && bytes <= this.maxBodyBytes) {
-        chunks.push(chunk);
-      } else {
-        kept = false;
-        chunks.length = 0;
-      }
-    });
-    request.on("end", () => {
-      response.writeHead(200, { "content-length": "0" }).end();
-      this.handlers?.onReport({
-        ...arrival,
-        body: kept ? jsonOf(Buffer.concat(chunks).toString("utf8")) : null,
-        bytes,
-      });
+    readBody(request, {
+      limitBytes: this.maxBodyBytes,
+      onRead: ({ text, bytes }) => {
+        response.writeHead(200, { "content-length": "0" }).end();
+        const body = text === null ? null : jsonOf(text);
+        this.handlers?.onReport({ ...arrival, body, bytes });
+      },
     });
   }
 
@@ -288,38 +283,34 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       .end(text);
   }
 
-  private receiveFlowCheck(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): void {
-    const token = this.sessionTokenOf(request, TEXT_TYPE);
-    if (typeof token === "number") {
-      request.resume();
-      response.writeHead(token, { "content-length": "0" }).end();
-      return;
-    }
-    void textOf(request, FLOW_CHECK_BODY_LIMIT_BYTES).then((text) => {
-      if (text === null) {
-        response.writeHead(413, { "content-length": "0" }).end();
-        return;
-      }
-      const check = this.handlers?.onFlowCheck({ token, name: text });
-      void (check ?? Promise.resolve(null)).then(
-        (verdict) => {
-          if (verdict === null) {
-            response.writeHead(403, { "content-length": "0" }).end();
-            return;
-          }
-          this.answer(response, {
-            status: verdict.passed ? 200 : 422,
-            message: verdict.text,
-          });
+  private receiveFlowCheck(...[request, response]: Exchange): Promise<void> {
+    return receiveForVerdict(
+      { request, response },
+      {
+        token: this.sessionTokenOf(request, TEXT_TYPE),
+        limitBytes: FLOW_CHECK_BODY_LIMIT_BYTES,
+        onText: async ({ token, text }) =>
+          (await this.handlers?.onFlowCheck({ token, name: text })) ?? null,
+      },
+    );
+  }
+
+  private receiveLabel(...[request, response]: Exchange): Promise<void> {
+    return receiveForVerdict(
+      { request, response },
+      {
+        token: this.admittedOf(request, TEXT_TYPE),
+        limitBytes: LABEL_BODY_LIMIT_BYTES,
+        onText: async (arrival) => {
+          const channel = this.tokens.get(arrival.token)?.channel ?? null;
+          return (
+            (await (channel === null
+              ? this.handlers?.onLabel(arrival)
+              : channel.onLabel?.(arrival.text))) ?? null
+          );
         },
-        () => {
-          response.writeHead(500, { "content-length": "0" }).end();
-        },
-      );
-    });
+      },
+    );
   }
 
   private receiveOutput(
@@ -391,6 +382,19 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
         },
       );
     });
+  }
+
+  private commandOf(request: IncomingMessage): RunCommand | Refusal {
+    const token = this.admittedOf(request, JSON_TYPE);
+    if (typeof token === "number") {
+      return token;
+    }
+    const channel = this.tokens.get(token)?.channel ?? null;
+    return (
+      (channel === null
+        ? this.handlers?.commandOf(token)
+        : channel.onCommand) ?? 403
+    );
   }
 
   private toolOf(token: string): OnToolRoute | null {

@@ -39,7 +39,11 @@ vi.mock("~/lib/host", async () => {
 });
 
 const FOUND = {
-  installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+  installation: {
+    agent: "Claude",
+    path: "/opt/homebrew/bin/claude",
+    version: "2.4.1",
+  },
 };
 const DONE = { name: "firstLaunch", value: "done" };
 

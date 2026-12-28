@@ -5,7 +5,7 @@ import { ChangeCounts } from "~/components/change-counts";
 import { Button } from "~/components/ui/button";
 import { VirtualList } from "~/components/virtual-list";
 
-type ChangedFile = VariantChangedFile & { committed?: boolean };
+type ChangedFile = VariantChangedFile & { committed?: boolean | null };
 
 const FILE_ROW_HEIGHT = 28;
 

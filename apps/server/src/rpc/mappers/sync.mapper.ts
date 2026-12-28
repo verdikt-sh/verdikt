@@ -18,6 +18,7 @@ export function toPushMutationsCommand(
 ): PushMutationsCommand {
   return new PushMutationsCommand({
     memberId: viewer.memberId,
+    managesLabels: viewer.permissions.includes("label:manage"),
     clientId: input.clientId,
     mutations: input.mutations.map((mutation) => ({
       id: mutation.id,

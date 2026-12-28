@@ -184,6 +184,46 @@ describe("FlowRunReadService", () => {
     expect(queries).toHaveLength(1);
   });
 
+  it("tells the step each session plays for its cost, in as many queries as for one, and nothing for a session of no run", async () => {
+    bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
+      { folder: "implement", text: "" },
+    ]);
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "try", text: TRY },
+    ]);
+    await launch("/try v2");
+    const { runId, played } = await vi.waitFor(async () => {
+      const [run] = await reads.taskRuns([TASK_ID]);
+      const ids = (run?.steps ?? []).flatMap(({ target }) =>
+        target.kind === "session" ? [target.sessionId] : [],
+      );
+      expect(ids.length).toBeGreaterThan(0);
+      return { runId: run?.runId, played: ids };
+    });
+    const others = Array.from({ length: 20 }, (_, index) => `other-${index}`);
+
+    const one = await queriesOn(["flow_run", "flow_run_step"], () =>
+      reads.costStepsOf(played.slice(0, 1)),
+    );
+    let steps: Awaited<ReturnType<typeof reads.costStepsOf>> = new Map();
+    const many = await queriesOn(["flow_run", "flow_run_step"], async () => {
+      steps = await reads.costStepsOf([...others, ...played]);
+    });
+
+    expect(many).toHaveLength(one.length);
+    expect([...steps.keys()]).toEqual(played);
+    expect(steps.get(played[0] ?? "")).toEqual({
+      runId,
+      seq: 1,
+      attempt: 0,
+      flow: "try",
+      flowPersonal: false,
+      name: "try",
+      skill: "implement",
+      skillPersonal: false,
+    });
+  });
+
   it("tells what many sessions play in as many queries as for one, as the run of each tells it", async () => {
     bed.skillDisk.put(`${FLOW_BED_ROOT}/.claude/skills`, [
       { folder: "implement", text: "" },

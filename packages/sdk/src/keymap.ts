@@ -243,6 +243,17 @@ function plainKeyOf(press: KeyPress): string | null {
   return isPlain ? press.key : null;
 }
 
+export function placeOf(key: string): string | null {
+  if (/^\d$/u.test(key)) {
+    return `Digit${key}`;
+  }
+  return NAMED_KEYS.has(key)
+    ? key
+    : (PLACE_OF.get(key) ??
+        Object.entries(PUNCTUATION).find(([, typed]) => typed === key)?.[0] ??
+        null);
+}
+
 export function chordOf(
   press: KeyPress,
   keyLabel: string | null,

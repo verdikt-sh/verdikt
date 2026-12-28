@@ -1,4 +1,5 @@
-import { markdownParser } from "~/lib/markdown-parser";
+import { markdownParser } from "@repo/passage/markdown-parser";
+
 import { isOutsideLink } from "~/lib/open-outside";
 
 type Token = ReturnType<

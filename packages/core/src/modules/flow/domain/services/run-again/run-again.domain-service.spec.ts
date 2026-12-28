@@ -104,6 +104,7 @@ function snapshotOf(steps: SnapshotStep[], variants = "A"): FlowSnapshot {
     name: "ship",
     argument: "Add billing",
     argumentSecret: false,
+    labels: [],
     inputs: [
       { name: "variants", value: variants, type: "list", secret: false },
     ],
@@ -418,6 +419,7 @@ describe("RunAgainDomainService, a workflow step", () => {
       kept: plan.start?.kept ?? [],
       keptResults: null,
       index: plan.start?.index ?? 0,
+      labels: [],
       at: ENDED,
     });
 

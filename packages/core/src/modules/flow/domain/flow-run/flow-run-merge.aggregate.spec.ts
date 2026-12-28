@@ -139,6 +139,7 @@ function launched(always = false, items = "api\nweb\ndocs"): FlowRunAggregate {
     name: "parts",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps: [
       { ...PARTS, foreach: items } as SnapshotStep,

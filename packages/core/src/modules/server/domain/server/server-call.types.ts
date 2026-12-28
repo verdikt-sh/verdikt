@@ -1,8 +1,12 @@
-import type { ServerAnswer } from "@repo/core/modules/server/domain/server/server-answer.types";
+import type {
+  DocumentKind,
+  ServerAnswer,
+} from "@repo/core/modules/server/domain/server/server-answer.types";
 import type {
   ServerCallOptions,
   ServerSession,
   SessionKey,
+  UploadCallOptions,
 } from "@repo/core/modules/server/domain/server/server.types";
 import type { Refusals } from "@repo/core/modules/server/domain/services/server-answer/server-answer.domain-service";
 
@@ -27,6 +31,18 @@ export interface Turn {
 export interface OrganisationCallOptions extends ServerCallOptions {
   tellsFailures?: boolean;
 }
+
+export type SyncCall<Sent> = Sent & ServerCallOptions & { orgId: string };
+
+export interface DocumentUpload {
+  hash: string;
+  kind: DocumentKind;
+  bytes: Uint8Array;
+}
+
+export type DocumentCall = SyncCall<
+  { upload: DocumentUpload } & UploadCallOptions
+>;
 
 export interface OrganisationCall<
   Value,

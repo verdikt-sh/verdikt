@@ -4,8 +4,11 @@ import type {
   ArchivedList,
   ArchivedSession,
   ArchivedTask,
+  LabelledTask,
 } from "@repo/sdk";
+import { labelText } from "@repo/sdk/label";
 
+import type { LabelsByTask } from "~/api/label.queries";
 import {
   type ArchivedConversation,
   archivedConversationsOf,
@@ -26,7 +29,11 @@ type Marks = { nameMarks: readonly Span[]; contextMarks: readonly Span[] };
 
 export type ArchivedRow =
   | { kind: "label"; section: ArchivedKind; count: number; first: boolean }
-  | ({ kind: "task"; task: ArchivedTask } & Marks)
+  | ({
+      kind: "task";
+      task: ArchivedTask;
+      labels?: LabelledTask["labels"] | undefined;
+    } & Marks)
   | ({
       kind: "automation";
       automation: ArchivedAutomation;
@@ -58,7 +65,10 @@ type SearchedArchive = {
   show: ArchivedFilter;
   automations: ArchivedAutomations;
   folds: ArchivedFolds;
+  labels?: LabelsByTask;
 };
+
+const NO_LABELS: LabelsByTask = new Map();
 
 const SLICE_MS = 8;
 
@@ -66,7 +76,10 @@ const LABEL_HEIGHT = 32;
 const ROW_HEIGHT = 44;
 const SECTION_GAP = 12;
 
-const sourcesByArchive = new WeakMap<ArchivedList, ArchivedSources>();
+const sourcesByArchive = new WeakMap<
+  ArchivedList,
+  WeakMap<LabelsByTask, ArchivedSources>
+>();
 
 export function archivedRowHeight(row: ArchivedRow): number {
   if (row.kind !== "label") {
@@ -99,8 +112,20 @@ export function flowToName({
   return title.split(/\s+/u).includes(token) ? null : token;
 }
 
-function taskCandidate(task: ArchivedTask): Candidate {
-  return { name: task.title, context: flowToName(task) };
+function taskCandidateWith(labels: LabelsByTask) {
+  return (task: ArchivedTask): Candidate => {
+    const flow = flowToName(task);
+    const words = labels.get(task.id)?.map(labelText).join(" ");
+    return {
+      name: task.title,
+      context: words === undefined ? flow : `${flow ?? ""} ${words}`,
+    };
+  };
+}
+
+function marksInFlow(task: ArchivedTask, marks: readonly Span[]): Span[] {
+  const shown = flowToName(task)?.length ?? 0;
+  return marks.filter(([, end]) => end <= shown);
 }
 
 function automationCandidate({
@@ -155,11 +180,19 @@ function sessionCandidate(session: ArchivedSession): Candidate {
   return { name: session.title, context: session.taskTitle };
 }
 
-function sourcesOf(archived: ArchivedList): ArchivedSources {
-  const known = sourcesByArchive.get(archived);
+function sourcesOf(
+  archived: ArchivedList,
+  labels: LabelsByTask,
+): ArchivedSources {
+  const byLabels =
+    sourcesByArchive.get(archived) ??
+    new WeakMap<LabelsByTask, ArchivedSources>();
+  sourcesByArchive.set(archived, byLabels);
+  const known = byLabels.get(labels);
   if (known !== undefined) {
     return known;
   }
+  const taskCandidate = taskCandidateWith(labels);
   const sources: ArchivedSources = {
     tasks: {
       rows: archived.tasks.filter(({ flowName }) => flowName === null),
@@ -175,15 +208,15 @@ function sourcesOf(archived: ArchivedList): ArchivedSources {
     },
     sessions: { rows: archived.sessions, candidate: sessionCandidate },
   };
-  sourcesByArchive.set(archived, sources);
+  byLabels.set(labels, sources);
   return sources;
 }
 
 export function archivedRows(
   archived: ArchivedList,
-  { query, show, automations, folds }: SearchedArchive,
+  { query, show, automations, folds, labels = NO_LABELS }: SearchedArchive,
 ): readonly ArchivedRow[] {
-  const sources = sourcesOf(archived);
+  const sources = sourcesOf(archived, labels);
   const rows: ArchivedRow[] = [];
   const add = (
     section: ArchivedKind,
@@ -207,10 +240,12 @@ export function archivedRows(
   };
   const taskRows =
     (source: Filterable<ArchivedTask>) => (): readonly ArchivedRow[] =>
-      filter(source, query).map(({ row: task, ...marks }) => ({
+      filter(source, query).map(({ row: task, nameMarks, contextMarks }) => ({
         kind: "task",
         task,
-        ...marks,
+        labels: labels.get(task.id),
+        nameMarks,
+        contextMarks: marksInFlow(task, contextMarks),
       }));
   add("tasks", taskRows(sources.tasks));
   add("automations", () => {
@@ -244,8 +279,10 @@ export function archivedRows(
   return rows;
 }
 
-function prepareArchived(archived: ArchivedList, more: () => boolean): boolean {
-  const { tasks, runs, conversations, sessions } = sourcesOf(archived);
+function prepareArchived(
+  { tasks, runs, conversations, sessions }: ArchivedSources,
+  more: () => boolean,
+): boolean {
   return (
     prepare(tasks, more) &&
     prepare(runs, more) &&
@@ -254,11 +291,19 @@ function prepareArchived(archived: ArchivedList, more: () => boolean): boolean {
   );
 }
 
-export function prepareWhenIdle(archived: ArchivedList): () => void {
+export function prepareWhenIdle(
+  archived: ArchivedList,
+  labels: LabelsByTask = NO_LABELS,
+): () => void {
   const pending = { cancel: () => {} };
   const slice = () => {
     const end = performance.now() + SLICE_MS;
-    if (!prepareArchived(archived, () => performance.now() < end)) {
+    if (
+      !prepareArchived(
+        sourcesOf(archived, labels),
+        () => performance.now() < end,
+      )
+    ) {
       pending.cancel = whenIdle(slice);
     }
   };

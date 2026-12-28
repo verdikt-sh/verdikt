@@ -13,6 +13,7 @@ export interface CodexFiles {
 }
 
 export interface CodexPort {
+  readonly label: string;
   writeSchema(sessionId: string, schema: string): Promise<CodexFiles>;
   closingMessage(sessionId: string): Promise<string | null>;
   discard(sessionId: string): Promise<void>;

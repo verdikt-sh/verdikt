@@ -10,6 +10,12 @@ import {
   AUTOMATION_MESSAGES,
   type AutomationCode,
 } from "~/lib/automation-messages";
+import { COMMAND_INSTALL_MESSAGES } from "~/lib/command-install-messages";
+import {
+  COMMAND_QUESTION_MESSAGES,
+  type CommandQuestionCode,
+} from "~/lib/command-question-messages";
+import { COST_MESSAGES, type CostCode } from "~/lib/cost-messages";
 import {
   FLOW_FORM_MESSAGES,
   type FlowFormCode,
@@ -19,6 +25,12 @@ import {
   FLOW_STEP_MESSAGES,
   type FlowStepCode,
 } from "~/lib/flow-step-messages";
+import { INSIGHTS_MESSAGES, type InsightsCode } from "~/lib/insights-messages";
+import {
+  LABEL_EXCEPTION_MESSAGES,
+  LABEL_MESSAGES,
+  type LabelCode,
+} from "~/lib/label-messages";
 import {
   OTHER_MEMBER_MESSAGES,
   type OtherMemberCode,
@@ -28,6 +40,10 @@ import {
   PAGE_MESSAGES,
   type PageCode,
 } from "~/lib/page-messages";
+import {
+  PICKED_UP_MESSAGES,
+  type PickedUpCode,
+} from "~/lib/picked-up-messages";
 import { RUN_CODE_MESSAGES, type RunCodeCode } from "~/lib/run-code-messages";
 import {
   RUN_PLACE_MESSAGES,
@@ -46,48 +62,6 @@ import {
 } from "~/lib/tool-messages";
 
 export type { Message };
-
-type PickedUpCode =
-  | "PICKED_UP.ARCHIVED_NAME"
-  | "PICKED_UP.GONE_NAME"
-  | "PICKED_UP.ARCHIVED"
-  | "PICKED_UP.GONE";
-
-const PICKED_UP_MESSAGES = {
-  "PICKED_UP.ARCHIVED_NAME": { text: "{title}, archived" },
-  "PICKED_UP.GONE_NAME": { text: "{title}, removed" },
-  "PICKED_UP.ARCHIVED": {
-    text: "{memberName} archived this task. Its sessions stay readable, but no new one can start.",
-  },
-  "PICKED_UP.GONE": {
-    text: "{memberName} removed this task. Its sessions stay readable, but no new one can start.",
-  },
-} as const;
-
-type InsightsCode =
-  | "INSIGHTS.PAUSED"
-  | "INSIGHTS.NOT_LOADED"
-  | "INSIGHTS.SERVER_TOO_OLD"
-  | "INSIGHTS.UNREACHABLE"
-  | "INSIGHTS.NOT_ALLOWED";
-
-const INSIGHTS_MESSAGES = {
-  "INSIGHTS.PAUSED": { text: "Insights are paused" },
-  "INSIGHTS.NOT_LOADED": {
-    text: "Insights could not be loaded.",
-    detail: "Something went wrong on the way. Your work is not affected.",
-    action: "Retry",
-  },
-  "INSIGHTS.SERVER_TOO_OLD": { text: "This server has no Insights yet" },
-  "INSIGHTS.UNREACHABLE": {
-    text: "Insights come from the server. They show up here when it is back.",
-  },
-  "INSIGHTS.NOT_ALLOWED": {
-    text: "Owners and admins only",
-    detail:
-      "Insights show what every member of the organization does. Ask an owner or an admin for what you need.",
-  },
-} as const;
 
 type StorageCode =
   | "STORAGE.RUNNING_OUT"
@@ -133,6 +107,7 @@ export type MessageCode =
   | AgentAccountCode
   | AutomationCode
   | OtherMemberCode
+  | LabelCode
   | PageCode
   | PickedUpCode
   | FlowCode
@@ -141,11 +116,13 @@ export type MessageCode =
   | FlowRunCode
   | RunPlaceCode
   | RunCodeCode
+  | CostCode
   | StepTestCode
   | StorageCode
   | InsightsCode
   | DiagnosticsCode
   | SecretCode
+  | CommandQuestionCode
   | ToolCode;
 
 export type MessageValues = Readonly<Record<string, string>>;
@@ -153,8 +130,10 @@ export type MessageValues = Readonly<Record<string, string>>;
 type Filled<M> = { -readonly [K in keyof M]: string };
 
 const EXCEPTION_MESSAGES = {
+  ...LABEL_EXCEPTION_MESSAGES,
   ...SESSION_EXCEPTION_MESSAGES,
   ...AGENT_ACCOUNT_EXCEPTION_MESSAGES,
+  ...COMMAND_INSTALL_MESSAGES,
   "GENERIC.ARGUMENT_INVALID": { text: "Verdikt could not use that value." },
   "GENERIC.ARGUMENT_NOT_PROVIDED": {
     text: "Verdikt was missing a value it needs.",
@@ -367,6 +346,11 @@ const EXCEPTION_MESSAGES = {
     text: "This flow cannot start as it is",
     detail: "Settle what stops it, then start it again.",
   },
+  "FLOW_START.NEEDS_OWN_TASK": {
+    text: "This flow needs a task of its own",
+    detail:
+      "This task has another value for a label the flow always sets. Start it in a new task.",
+  },
   "FLOW.VALUE_REFUSED": {
     text: "This value cannot be recorded",
     detail:
@@ -452,13 +436,16 @@ export const MESSAGES = {
   ...FLOW_RUN_MESSAGES,
   ...RUN_PLACE_MESSAGES,
   ...RUN_CODE_MESSAGES,
+  ...COST_MESSAGES,
   ...STEP_TEST_MESSAGES,
   ...STORAGE_MESSAGES,
   ...INSIGHTS_MESSAGES,
   ...DIAGNOSTICS_MESSAGES,
   ...SECRET_MESSAGES,
+  ...COMMAND_QUESTION_MESSAGES,
   ...TOOL_MESSAGES,
   ...OTHER_MEMBER_MESSAGES,
+  ...LABEL_MESSAGES,
   ...EXCEPTION_MESSAGES,
 } as const satisfies Record<MessageCode, Message>;
 

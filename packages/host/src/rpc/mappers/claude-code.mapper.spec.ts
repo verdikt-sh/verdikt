@@ -15,17 +15,33 @@ it("describes an installation the same way in core and in the contract", () => {
 it("passes the installation through, version or not", () => {
   expect(
     toClaudeCode({
-      installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+      installation: {
+        agent: "Claude",
+        path: "/opt/homebrew/bin/claude",
+        version: "2.4.1",
+      },
     }),
   ).toEqual({
-    installation: { path: "/opt/homebrew/bin/claude", version: "2.4.1" },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: "2.4.1",
+    },
   });
   expect(
     toClaudeCode({
-      installation: { path: "/opt/homebrew/bin/claude", version: null },
+      installation: {
+        agent: "Claude",
+        path: "/opt/homebrew/bin/claude",
+        version: null,
+      },
     }),
   ).toEqual({
-    installation: { path: "/opt/homebrew/bin/claude", version: null },
+    installation: {
+      agent: "Claude",
+      path: "/opt/homebrew/bin/claude",
+      version: null,
+    },
   });
 });
 

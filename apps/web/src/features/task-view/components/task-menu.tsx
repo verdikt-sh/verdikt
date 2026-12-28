@@ -1,6 +1,14 @@
-import { Archive, Copy, Ellipsis, FolderInput, Pencil } from "lucide-react";
+import {
+  Archive,
+  Copy,
+  Ellipsis,
+  FolderInput,
+  Pencil,
+  Tag,
+} from "lucide-react";
 import { useRef } from "react";
 
+import { useKeymap } from "~/components/app-shell/keymap-provider";
 import { FlowEntryItems } from "~/components/flow-entry-items";
 import { Button } from "~/components/ui/button";
 import {
@@ -8,6 +16,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -20,11 +29,13 @@ import {
 } from "~/components/ui/tooltip";
 import type { MoveTarget } from "~/hooks/use-move-request";
 import type { FlowEntry, FlowEntryId } from "~/lib/flow-entries";
+import { shortcutText } from "~/lib/shortcut-keys";
 
 type TaskMenuProps = {
   branch: string | null;
   canArchive: boolean;
   onRename: (() => void) | null;
+  onAddLabel: ((opener: HTMLElement | null) => void) | null;
   onCopyBranch: (branch: string) => void;
   onArchive: () => void;
   moveTargets: readonly MoveTarget[];
@@ -82,6 +93,7 @@ export function TaskMenu({
   branch,
   canArchive,
   onRename,
+  onAddLabel,
   onCopyBranch,
   onArchive,
   moveTargets,
@@ -89,6 +101,7 @@ export function TaskMenu({
   flowEntries,
   onFlowEntry,
 }: TaskMenuProps) {
+  const keymap = useKeymap();
   const renaming = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -127,6 +140,19 @@ export function TaskMenu({
           >
             <Pencil aria-hidden="true" />
             Rename
+          </DropdownMenuItem>
+        )}
+        {onAddLabel !== null && (
+          <DropdownMenuItem
+            onSelect={() => {
+              onAddLabel(trigger.current);
+            }}
+          >
+            <Tag aria-hidden="true" />
+            Add a label
+            <DropdownMenuShortcut>
+              {shortcutText("label-task", keymap)}
+            </DropdownMenuShortcut>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem

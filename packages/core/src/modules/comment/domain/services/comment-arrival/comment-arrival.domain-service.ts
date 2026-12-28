@@ -57,6 +57,7 @@ export class CommentArrivalDomainService {
         path: thread.path,
         author: comment.owner,
         body: comment.body,
+        writtenWith: comment.writtenWith,
         isReply: comment.id !== first,
         iWroteInThread,
         documentMine,

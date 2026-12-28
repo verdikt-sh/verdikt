@@ -27,7 +27,9 @@ function isLive<T>(
   );
 }
 
-export function hasDiagnostics({ sections }: RenderedReport): boolean {
+export function hasDiagnostics({
+  sections,
+}: Pick<Report, "sections">): boolean {
   return sections.some(({ kind }) => kind === "diagnostics");
 }
 

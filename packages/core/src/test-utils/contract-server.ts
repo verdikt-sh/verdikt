@@ -22,6 +22,7 @@ import {
   valueOf,
 } from "@repo/core/test-utils/contract-server-answers";
 import { conversationsRouterOf } from "@repo/core/test-utils/contract-server-conversations";
+import { costsRouterOf } from "@repo/core/test-utils/contract-server-costs";
 import {
   changesReadBy,
   documentsRouterOf,
@@ -39,6 +40,7 @@ import {
   SIGN_IN_REFUSED_CODE,
 } from "@repo/server-contract/sign-in";
 import { POKE_PATH } from "@repo/server-contract/sync-poke";
+import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
 import { type WebSocket, WebSocketServer } from "ws";
 
 const CONTRACT_SERVER_DEVICE_ID = "this-device";
@@ -63,15 +65,8 @@ function issued({ id, url }: { id: string; url: string }) {
   };
 }
 
-const MUTATION_NAMES: readonly SyncMutationName[] = [
-  "task.save",
-  "commentThread.save",
-  "commentThread.resolve",
-  "comment.save",
-  "document.save",
-  "taskActivity.save",
-  "automation.save",
-];
+const MUTATION_NAMES: readonly SyncMutationName[] =
+  Object.values(SYNC_MUTATION_NAMES);
 
 function mutationNameOf(name: string): SyncMutationName {
   const known = MUTATION_NAMES.find((candidate) => candidate === name);
@@ -84,6 +79,7 @@ function mutationNameOf(name: string): SyncMutationName {
 function routerOf(api: ServerApiPort) {
   const os = implement(serverContract).$context<StubContext>();
   return os.router({
+    costs: costsRouterOf(api),
     compatibility: {
       get: os.compatibility.get.handler(async ({ context }) => {
         const compatibility = valueOf(await api.compatibility(context.origin));

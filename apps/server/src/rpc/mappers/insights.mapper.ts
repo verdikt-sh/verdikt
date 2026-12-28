@@ -13,6 +13,7 @@ import type {
   InsightsSkillsInput,
 } from "@repo/server-contract/insights.contract";
 
+import type { Viewer } from "~/access/viewer";
 import { GetCommentInsightsQuery } from "~/insights/queries/get-comment-insights/get-comment-insights.query";
 import type { GetCommentInsightsResponseDto } from "~/insights/queries/get-comment-insights/get-comment-insights.response.dto";
 import { GetConversationInsightsQuery } from "~/insights/queries/get-conversation-insights/get-conversation-insights.query";
@@ -44,8 +45,23 @@ const SHOWN_LEVELS = {
   project: "repo",
 } as const satisfies Record<string, InsightsSkillLevel>;
 
-export function toListInsightFiltersQuery(): ListInsightFiltersQuery {
-  return new ListInsightFiltersQuery();
+type InsightsReader = Pick<Viewer, "memberId" | "permissions">;
+
+function readsEveryone({ permissions }: InsightsReader): boolean {
+  return permissions.includes("insights:read");
+}
+
+function memberRead(
+  asked: string | null,
+  reader: InsightsReader,
+): string | null {
+  return readsEveryone(reader) ? asked : reader.memberId;
+}
+
+export function toListInsightFiltersQuery(
+  reader: InsightsReader,
+): ListInsightFiltersQuery {
+  return new ListInsightFiltersQuery({ member: memberRead(null, reader) });
 }
 
 export function toInsightsFilterChoices(
@@ -56,11 +72,12 @@ export function toInsightsFilterChoices(
 
 export function toListInsightFrictionsQuery(
   input: InsightsFrictionsInput,
+  reader: InsightsReader,
 ): ListInsightFrictionsQuery {
   return new ListInsightFrictionsQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
     search: input.search,
   });
 }
@@ -88,11 +105,12 @@ export function toInsightsFrictions(
 
 export function toGetConversationInsightsQuery(
   input: InsightsFilters,
+  reader: InsightsReader,
 ): GetConversationInsightsQuery {
   return new GetConversationInsightsQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
   });
 }
 
@@ -122,11 +140,12 @@ export function toInsightsConversations(
 
 export function toGetCommentInsightsQuery(
   input: InsightsFilters,
+  reader: InsightsReader,
 ): GetCommentInsightsQuery {
   return new GetCommentInsightsQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
   });
 }
 
@@ -159,11 +178,12 @@ export function toInsightsComments(
 
 export function toGetSkillInsightsQuery(
   input: InsightsSkillsInput,
+  reader: InsightsReader,
 ): GetSkillInsightsQuery {
   return new GetSkillInsightsQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
     level: input.level === null ? null : STORED_LEVELS[input.level],
     caller: input.caller,
   });
@@ -194,16 +214,18 @@ export function toInsightsSkills(
 
 export function toGetInsightsOverviewQuery(
   input: InsightsFilters,
+  reader: InsightsReader,
 ): GetInsightsOverviewQuery {
   return new GetInsightsOverviewQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
   });
 }
 
 export function toInsightsOverview(
   found: GetInsightsOverviewResponseDto,
+  reader: InsightsReader,
 ): InsightsOverview {
   return {
     tiles: found.tiles,
@@ -214,17 +236,18 @@ export function toInsightsOverview(
       uses: row.uses,
     })),
     latestFrictions: found.latestFrictions.map(toInsightsFriction),
-    stored: found.stored,
+    stored: readsEveryone(reader) ? found.stored : null,
   };
 }
 
 export function toGetLoadInsightsQuery(
   input: InsightsFilters,
+  reader: InsightsReader,
 ): GetLoadInsightsQuery {
   return new GetLoadInsightsQuery({
     period: input.period,
     repo: input.repo,
-    member: input.member,
+    member: memberRead(input.member, reader),
   });
 }
 

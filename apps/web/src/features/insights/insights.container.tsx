@@ -1,12 +1,17 @@
 import type { ServerConnection } from "@repo/sdk";
 import { exceptionCodeOf } from "@repo/sdk/electron-client";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Navigate, useNavigate, useSearch } from "@tanstack/react-router";
-import { type ComponentType, type ReactNode, useEffect, useRef } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useStorageStatus } from "~/api/storage-status.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
-import { HeaderTitle } from "~/components/app-shell/page";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { SharingPaused } from "~/components/sharing-paused";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
@@ -23,30 +28,43 @@ import {
 } from "~/features/insights/api/insights.queries";
 import { CommentsTab } from "~/features/insights/components/comments-tab";
 import { ConversationsTab } from "~/features/insights/components/conversations-tab";
+import { CostsTab } from "~/features/insights/components/costs/costs-tab";
 import { FrictionsTab } from "~/features/insights/components/frictions-tab";
 import { InsightsFilters } from "~/features/insights/components/insights-filters";
-import {
-  InsightsProblem,
-  OwnersAndAdminsOnly,
-} from "~/features/insights/components/insights-problem";
+import { InsightsProblem } from "~/features/insights/components/insights-problem";
+import { InsightsTitle } from "~/features/insights/components/insights-title";
 import { LoadTab } from "~/features/insights/components/load-tab";
 import { OverviewTab } from "~/features/insights/components/overview-tab";
 import { SkillsTab } from "~/features/insights/components/skills-tab";
 import { StorageAlertBanner } from "~/features/insights/components/storage-alert-banner";
 import { StorageTab } from "~/features/insights/components/storage-tab";
 import { useSettled } from "~/features/insights/hooks/use-settled";
+import {
+  ShowsMembers,
+  useShowsMembers,
+} from "~/features/insights/hooks/use-shows-members";
 import { fullestOf } from "~/features/insights/lib/storage-alert-text";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useSharingPause } from "~/hooks/use-sharing-pause";
-import { readsInsights } from "~/lib/insights-access";
-import {
-  INSIGHTS_TABS,
-  type InsightsSearch,
-  type InsightsTab,
-} from "~/lib/insights-search";
+import { insightsTabsOf, readsEveryone } from "~/lib/insights-access";
+import type { InsightsSearch, InsightsTab } from "~/lib/insights-search";
 import { MESSAGES } from "~/lib/messages";
 
 type InsightsProps = { connection: ServerConnection; chosen: InsightsSearch };
+
+type TabbedInsightsProps = InsightsProps & { tabs: readonly InsightsTab[] };
+
+type ServerTab = Exclude<InsightsTab, "costs">;
+
+type ServerInsightsProps = InsightsProps & {
+  tab: ServerTab;
+  onChange: (next: Partial<InsightsSearch>) => void;
+};
+
+type CostsProps = {
+  connection: ServerConnection | null;
+  scrollParent: HTMLElement | null;
+};
 
 type InsightsTabTriggerProps = {
   tab: InsightsTab;
@@ -61,6 +79,7 @@ type InsightsAnswerProps<Answer> = {
 };
 
 const TAB_NAMES: Record<InsightsTab, string> = {
+  costs: "Costs",
   overview: "Overview",
   skills: "Skills & flows",
   frictions: "Frictions",
@@ -70,7 +89,7 @@ const TAB_NAMES: Record<InsightsTab, string> = {
   storage: "Storage",
 };
 
-const VIEWS: Record<InsightsTab, ComponentType<InsightsProps>> = {
+const VIEWS: Record<ServerTab, ComponentType<InsightsProps>> = {
   overview: Overview,
   skills: Skills,
   frictions: Frictions,
@@ -95,66 +114,164 @@ function isNarrowed({ repo, member }: InsightsSearch): boolean {
 
 export function InsightsContainer() {
   const { connection, isPending } = useCurrentConnection();
-  const pause = useSharingPause();
   const chosen = useSearch({ from: "/_app/insights" });
 
   if (isPending) {
     return <LoadingIndicator />;
   }
-  if (connection === null) {
-    return <Navigate to="/" replace />;
-  }
+  const tabs = connection === null ? [] : insightsTabsOf(connection);
   return (
     <main
       aria-label="Insights"
       className="flex h-full min-w-0 flex-1 flex-col bg-background"
     >
-      <HeaderPortal slot="title">
-        <HeaderTitle tone="current">Insights</HeaderTitle>
-        <span className="min-w-0 truncate text-item-detail-muted">
-          <span aria-hidden="true">· </span>
-          {connection.organisation.name}
-        </span>
-      </HeaderPortal>
-      {!readsInsights(connection) ? (
-        <OwnersAndAdminsOnly />
-      ) : pause !== null ? (
-        <SharingPaused
-          title={MESSAGES["INSIGHTS.PAUSED"].text}
-          pause={pause}
-          place="page"
-        />
-      ) : (
-        <>
-          <HeaderPortal slot="actions">
-            <span className="hidden text-item-detail-muted sm:inline">
-              {MESSAGES["INSIGHTS.NOT_ALLOWED"].text}
-            </span>
-          </HeaderPortal>
+      {connection !== null && tabs.length > 1 ? (
+        <ShowsMembers value={readsEveryone(connection)}>
           <Insights
-            key={connection.orgId}
+            key={`${connection.orgId}/${connection.account.role}`}
             connection={connection}
             chosen={chosen}
+            tabs={tabs}
           />
-        </>
+        </ShowsMembers>
+      ) : (
+        <CostsAlone key={connection?.orgId ?? "mine"} connection={connection} />
       )}
     </main>
   );
 }
 
-function Insights({ connection, chosen }: InsightsProps) {
+function CostsAlone({ connection }: Pick<CostsProps, "connection">) {
+  const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
+  return (
+    <div
+      ref={setScrollParent}
+      data-scroll-restoration-id="insights:costs"
+      className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4"
+    >
+      <Costs connection={connection} scrollParent={scrollParent} />
+    </div>
+  );
+}
+
+function Costs({ connection, scrollParent }: CostsProps) {
+  return (
+    <CostsTab
+      space={
+        connection === null
+          ? { kind: "mine" }
+          : { kind: "organisation", orgId: connection.orgId }
+      }
+      organisation={connection?.organisation.name ?? null}
+      managed={connection !== null && readsEveryone(connection)}
+      scrollParent={scrollParent}
+    />
+  );
+}
+
+function Insights({ connection, chosen: asked, tabs }: TabbedInsightsProps) {
+  const showsMembers = useShowsMembers();
+  const chosen = showsMembers ? asked : { ...asked, member: undefined };
   const navigate = useNavigate();
-  const choices = useInsightsChoices(connection.orgId);
+  const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
   const status = useStorageStatus(connection.orgId);
-  const alert = fullestOf(status?.detail ?? []);
-  const Shown = VIEWS[chosen.tab];
+  const tab = tabs.find((known) => known === chosen.tab) ?? "costs";
   const change = (next: Partial<InsightsSearch>) => {
     void navigate({
+      from: "/insights",
       to: "/insights",
       search: (search) => ({ ...search, ...next }),
       replace: true,
     });
   };
+
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        change({ tab: tabs.find((known) => known === value) ?? tab });
+      }}
+      className="min-h-0 flex-1"
+    >
+      <div className="shrink-0 border-b">
+        <div className="more-to-scroll-x overflow-x-auto overflow-y-hidden px-4 scrollbar-none">
+          <TabsList variant="line" aria-label="Insights">
+            {tabs.map((known) => (
+              <InsightsTabTrigger key={known} tab={known} open={known === tab}>
+                {TAB_NAMES[known]}
+                {known === "storage" && status?.runningOut === true && (
+                  <WarningDot
+                    label={MESSAGES["STORAGE.RUNNING_OUT_MARK"].text}
+                  />
+                )}
+              </InsightsTabTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </div>
+      <TabsContent
+        key={tab}
+        ref={setScrollParent}
+        value={tab}
+        data-scroll-restoration-id={`insights:${tab}`}
+        className="min-h-0 overflow-y-auto"
+      >
+        <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
+          {tab === "costs" ? (
+            <Costs connection={connection} scrollParent={scrollParent} />
+          ) : (
+            <ServerInsights
+              tab={tab}
+              connection={connection}
+              chosen={chosen}
+              onChange={change}
+            />
+          )}
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function ServerInsights(shown: ServerInsightsProps) {
+  const pause = useSharingPause();
+  const showsMembers = useShowsMembers();
+  const { name } = shown.connection.organisation;
+  return (
+    <>
+      <InsightsTitle scope={showsMembers ? name : `${name} · Your work`} />
+      {pause === null ? (
+        <>
+          {showsMembers && (
+            <HeaderPortal slot="actions">
+              <span className="hidden text-item-detail-muted sm:inline">
+                {MESSAGES["INSIGHTS.NOT_ALLOWED"].text}
+              </span>
+            </HeaderPortal>
+          )}
+          <ServerFigures {...shown} />
+        </>
+      ) : (
+        <SharingPaused
+          title={MESSAGES["INSIGHTS.PAUSED"].text}
+          pause={pause}
+          place="page"
+        />
+      )}
+    </>
+  );
+}
+
+function ServerFigures({
+  tab,
+  connection,
+  chosen,
+  onChange,
+}: ServerInsightsProps) {
+  const choices = useInsightsChoices(connection.orgId);
+  const status = useStorageStatus(connection.orgId);
+  const alert = fullestOf(status?.detail ?? []);
+  const Shown = VIEWS[tab];
 
   if (
     choices.isError &&
@@ -171,50 +288,26 @@ function Insights({ connection, chosen }: InsightsProps) {
     );
   }
   return (
-    <Tabs
-      value={chosen.tab}
-      onValueChange={(value) => {
-        change({
-          tab: INSIGHTS_TABS.find((tab) => tab === value) ?? chosen.tab,
-        });
-      }}
-      className="min-h-0 flex-1"
-    >
-      <div className="shrink-0 overflow-x-auto overflow-y-hidden border-b px-4 scrollbar-none">
-        <TabsList variant="line" aria-label="Insights">
-          {INSIGHTS_TABS.map((tab) => (
-            <InsightsTabTrigger key={tab} tab={tab} open={tab === chosen.tab}>
-              {TAB_NAMES[tab]}
-              {tab === "storage" && status?.runningOut === true && (
-                <WarningDot label={MESSAGES["STORAGE.RUNNING_OUT_MARK"].text} />
-              )}
-            </InsightsTabTrigger>
-          ))}
-        </TabsList>
-      </div>
-      <TabsContent value={chosen.tab} className="min-h-0 overflow-y-auto">
-        <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
-          <InsightsFilters
-            chosen={chosen}
-            choices={choices.data ?? null}
-            onChange={change}
-          />
-          {alert !== undefined && (
-            <StorageAlertBanner
-              alert={alert}
-              onOpenStorage={
-                chosen.tab === "storage"
-                  ? null
-                  : () => {
-                      change({ tab: "storage" });
-                    }
-              }
-            />
-          )}
-          <Shown connection={connection} chosen={chosen} />
-        </div>
-      </TabsContent>
-    </Tabs>
+    <>
+      <InsightsFilters
+        chosen={chosen}
+        choices={choices.data ?? null}
+        onChange={onChange}
+      />
+      {alert !== undefined && (
+        <StorageAlertBanner
+          alert={alert}
+          onOpenStorage={
+            tab === "storage"
+              ? null
+              : () => {
+                  onChange({ tab: "storage" });
+                }
+          }
+        />
+      )}
+      <Shown connection={connection} chosen={chosen} />
+    </>
   );
 }
 

@@ -1,3 +1,5 @@
+import type { Placement } from "@repo/passage/resolve";
+
 import type {
   AnchorRequest,
   AnchorSearch,
@@ -13,7 +15,6 @@ import type {
 } from "~/features/reader/lib/engine/engine-protocol";
 import { type FindTally, tallyOf } from "~/features/reader/lib/find/tally";
 import type { ParsedDocument } from "~/features/reader/lib/markdown/block";
-import type { Placement } from "~/lib/comment-anchor";
 
 type Entry<Value> = {
   promise: Promise<Value>;

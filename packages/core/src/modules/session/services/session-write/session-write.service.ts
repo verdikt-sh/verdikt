@@ -7,6 +7,7 @@ import {
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { SessionOffException } from "@repo/core/modules/session/domain/session/session.exceptions";
 
 export type SessionChange = (session: SessionAggregate, at: Date) => boolean;
 
@@ -58,6 +59,19 @@ export class SessionWriteService {
         throw error;
       }
     });
+  }
+
+  public async unstartedTaskIds(): Promise<string[]> {
+    return (await this.sessions.findNeverStarted()).map(({ taskId }) => taskId);
+  }
+
+  public async forgetUnstarted(taskId: string): Promise<void> {
+    const unstarted = await this.sessions.findNeverStarted();
+    for (const session of unstarted) {
+      if (session.taskId === taskId) {
+        await this.sessions.delete(session);
+      }
+    }
   }
 
   public async eachOf(
@@ -113,11 +127,29 @@ export class SessionWriteService {
     return session;
   }
 
+  public async taskToStart(sessionId: string): Promise<string | null> {
+    const session = await this.sessions.getById(sessionId);
+    return session === null ? null : this.on(session).taskId;
+  }
+
+  public async foundOn(sessionId: string): Promise<SessionAggregate> {
+    return this.on(await this.found(sessionId));
+  }
+
   public async found(sessionId: string): Promise<SessionAggregate> {
     const session = await this.sessions.getById(sessionId);
     if (session === null) {
       throw new ArgumentInvalidException("no session has this id", {
         metadata: { sessionId },
+      });
+    }
+    return session;
+  }
+
+  private on(session: SessionAggregate): SessionAggregate {
+    if (!session.isOn()) {
+      throw new SessionOffException("the session is off", {
+        metadata: { sessionId: session.id },
       });
     }
     return session;

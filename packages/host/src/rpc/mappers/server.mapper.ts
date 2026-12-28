@@ -84,6 +84,7 @@ function toServerConnection(
         : toServerIncompatibility(connection.incompatibility),
     copiesConversations: connection.copiesConversations,
     deletesConversations: connection.deletesConversations,
+    membersReadInsights: connection.membersReadInsights,
   };
 }
 

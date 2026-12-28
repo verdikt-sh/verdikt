@@ -64,6 +64,7 @@ function snapshotOf(steps: SnapshotStep[]): FlowSnapshot {
     name: "ship",
     argument: "add a button",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

@@ -14,6 +14,7 @@ import type {
 } from "@repo/core/modules/problem-report/domain/problem-report/problem-report.types";
 import {
   ProblemReportVO,
+  sectionText,
   WRITING_HEADINGS,
 } from "@repo/core/modules/problem-report/domain/problem-report/problem-report.vo";
 import { CleanerService } from "@repo/core/modules/problem-report/services/cleaner/cleaner.service";
@@ -38,6 +39,8 @@ export type {
   ProblemReportFields,
   ReportWriting,
 };
+
+export { sectionText as reportSectionText };
 
 export interface ReportDraft extends RenderedReport {
   writingHeadings: ReportHeadings;

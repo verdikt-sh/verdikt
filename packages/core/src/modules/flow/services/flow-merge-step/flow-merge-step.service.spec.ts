@@ -73,6 +73,7 @@ function mergingWith(resolve: ResolvePolicy, report: MergeReport) {
       name: "parts",
       argument: "",
       argumentSecret: false,
+      labels: [],
       inputs: [],
       steps: [
         PARTS,

@@ -63,6 +63,7 @@ export class PushMutationsCommandHandler implements ICommandHandler<PushMutation
               ...client,
               organizationId,
               mutation: reading.mutation,
+              managesLabels: props.managesLabels,
               keep: await this.keeps(reading.mutation),
               hasBlob: (hash) =>
                 this.documents.hasBlob({ organizationId, hash }),

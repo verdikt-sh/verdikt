@@ -30,6 +30,7 @@ export type AppUpdatesOptions = {
 export type AppUpdates = {
   broker: UpdateBroker;
   offerMove: () => Promise<void>;
+  move: () => Promise<void>;
 };
 
 async function hasUpdateConfig(): Promise<boolean> {
@@ -107,6 +108,7 @@ export function appUpdates(options: AppUpdatesOptions): AppUpdates {
   });
   return {
     broker,
+    move: () => mover.move(),
     offerMove: async () => {
       if ((await choice).block === "outside-applications") {
         await mover.offer();

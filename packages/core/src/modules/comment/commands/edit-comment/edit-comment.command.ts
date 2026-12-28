@@ -5,6 +5,7 @@ export interface EditCommentProps {
   threadId: string;
   commentId: string;
   body: string;
+  writtenWith: string | null;
 }
 
 export class EditCommentCommand extends Command<EditCommentResponseDto> {

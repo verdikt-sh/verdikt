@@ -20,6 +20,7 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/http-server-api.constants";
 import { HttpServerConversationCopiesClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversation-copies.client";
 import { HttpServerConversationsClient } from "@repo/core/modules/server/adapters/server-api/http-server-conversations.client";
+import { HttpServerCostsClient } from "@repo/core/modules/server/adapters/server-api/http-server-costs.client";
 import { HttpServerDocumentsClient } from "@repo/core/modules/server/adapters/server-api/http-server-documents.client";
 import { HttpServerFrictionsClient } from "@repo/core/modules/server/adapters/server-api/http-server-frictions.client";
 import { HttpServerInsightsClient } from "@repo/core/modules/server/adapters/server-api/http-server-insights.client";
@@ -73,6 +74,7 @@ import {
 } from "@repo/core/modules/server/adapters/server-api/server-http.client";
 import { serverIdentityOf } from "@repo/core/modules/server/adapters/server-api/server-identity.mapper";
 import { WsPokeClient } from "@repo/core/modules/server/adapters/server-api/ws-poke.client";
+import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
   ServerCompatibility,
   ServerIdentity,
@@ -98,6 +100,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
   private readonly documents: HttpServerDocumentsClient;
   private readonly conversations: HttpServerConversationsClient;
   private readonly frictions: HttpServerFrictionsClient;
+  public readonly costs: ServerCosts;
   public readonly insights: ServerInsightsPort;
   public readonly load: ServerLoadPort;
   public readonly skillUses: ServerSkillUsesPort;
@@ -108,6 +111,7 @@ export class HttpServerApiAdapter implements ServerApiPort {
     this.http = new ServerHttpClient({ ...options, timeoutMs });
     this.documents = new HttpServerDocumentsClient(this.http);
     this.conversations = new HttpServerConversationsClient(this.http);
+    this.costs = new HttpServerCostsClient(this.http, options.logger);
     this.load = new HttpServerLoadClient(this.http, options.logger);
     this.skillUses = new HttpServerSkillUsesClient(this.http, options.logger);
     this.conversationCopies = new HttpServerConversationCopiesClient(

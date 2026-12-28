@@ -307,7 +307,7 @@ describe("the insights queries", () => {
     ).resolves.toEqual(STORAGE);
   });
 
-  it("says a member is not allowed", async () => {
+  it("says a member is not allowed on a server that gives them no part of their own", async () => {
     await connect("member");
 
     await expect(

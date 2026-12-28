@@ -1,3 +1,4 @@
+import type { Placement } from "@repo/passage/resolve";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -5,7 +6,6 @@ import { useAnchors } from "~/features/reader/hooks/use-anchors";
 import type { ReaderComments } from "~/features/reader/lib/anchor/reader-comments";
 import { parseDocument } from "~/features/reader/lib/markdown/parse-document";
 import type { ReaderView } from "~/features/reader/lib/reader-document";
-import type { Placement } from "~/lib/comment-anchor";
 
 const engine = vi.hoisted(() => ({
   anchors: vi.fn<() => Promise<readonly (Placement | null)[] | null>>(),

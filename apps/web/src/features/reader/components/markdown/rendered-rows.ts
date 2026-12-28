@@ -1,6 +1,7 @@
+import type { FrontmatterField } from "@repo/passage/frontmatter";
+
 import type {
   Block,
-  FrontmatterField,
   ParsedDocument,
 } from "~/features/reader/lib/markdown/block";
 import {

@@ -21,10 +21,9 @@ import {
 } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
 import { SYNC_MUTATION_NAMES } from "@repo/server-contract/sync.contract";
 
-const KINDS = Object.values(SYNC_MUTATION_NAMES).map((name) => ({
-  name,
-  table: SYNCED_KINDS[name].table,
-}));
+const DATED_KINDS = Object.values(SYNC_MUTATION_NAMES)
+  .map((name) => ({ name, ...SYNCED_KINDS[name] }))
+  .filter(({ dated }) => dated);
 
 function keyOf(table: SyncTable, id: string): string {
   return `${table}:${id}`;
@@ -53,6 +52,7 @@ export interface ReceivedWrites {
 export class SyncSettleService {
   private readonly turns = new KeyedQueue();
   private readonly settled = new Map<string, Map<string, number>>();
+  private readonly undated = new Map<string, Set<string>>();
 
   public constructor(
     private readonly outboxes: SyncOutboxesService,
@@ -68,8 +68,16 @@ export class SyncSettleService {
     }
     return this.turns.run(writer.orgId, async () => {
       const settled = this.settledOf(writer.orgId);
+      const { table, dated } = SYNCED_KINDS[name];
       for (const { args } of entries) {
-        const key = keyOf(SYNCED_KINDS[name].table, args.id);
+        const key = keyOf(table, args.id);
+        if (!dated) {
+          this.undated.set(
+            writer.orgId,
+            (this.undated.get(writer.orgId) ?? new Set()).add(key),
+          );
+          continue;
+        }
         const at = dateOf(args.updatedAt);
         settled.set(key, Math.max(settled.get(key) ?? 0, at));
       }
@@ -85,6 +93,7 @@ export class SyncSettleService {
 
   public pullStarts(orgId: string): void {
     this.settled.delete(orgId);
+    this.undated.delete(orgId);
   }
 
   public applying<Applied>(
@@ -98,8 +107,17 @@ export class SyncSettleService {
       resending?: boolean;
       apply: (changes: readonly SyncChange[]) => Promise<Applied>;
     },
-  ): Promise<Applied> {
+  ): Promise<Applied | null> {
     return this.turns.run(writer.orgId, async () => {
+      const undated = this.undated.get(writer.orgId);
+      if (
+        changes.some(
+          ({ table, row }) =>
+            undated?.has(keyOf(table, String(row.id))) === true,
+        )
+      ) {
+        return null;
+      }
       await this.echoed(writer, changes);
       if (resending) {
         await this.held(writer, changes);
@@ -150,7 +168,7 @@ export class SyncSettleService {
     changes: readonly SyncChange[],
   ): Promise<void> {
     const rows = Map.groupBy(changes, ({ table }) => table);
-    for (const { name, table } of KINDS) {
+    for (const { name, table } of DATED_KINDS) {
       const served = new Map(
         (rows.get(table) ?? []).map(({ row }) => [
           String(row.id),
@@ -183,7 +201,9 @@ export class SyncSettleService {
   ): Promise<void> {
     const unsent = (await this.unsent.of(writer)).filter(
       ({ name, overtaken }) =>
-        overtaken === null && name !== "commentThread.resolve",
+        overtaken === null &&
+        name !== "commentThread.resolve" &&
+        SYNCED_KINDS[name].dated,
     );
     if (unsent.length === 0) {
       return;

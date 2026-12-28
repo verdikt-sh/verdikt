@@ -1,3 +1,4 @@
+import type { AnchorUnit } from "@repo/passage/quote-anchor";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import type { MeasuredVirtualListHandle } from "~/components/virtual-list";
@@ -12,7 +13,6 @@ import {
   COMMENT_HIGHLIGHT,
   DRAFT_MARK,
 } from "~/features/reader/lib/anchor/paint";
-import type { AnchorUnit } from "~/features/reader/lib/anchor/quote-anchor";
 import {
   type HighlightRegistry,
   pageHighlights,

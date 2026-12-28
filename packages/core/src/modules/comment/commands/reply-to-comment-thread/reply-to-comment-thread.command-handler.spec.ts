@@ -21,6 +21,7 @@ describe("ReplyToCommentThreadCommandHandler", () => {
     bed = await bootComments();
     await bed.commands.execute(
       new CreateCommentThreadCommand({
+        writtenWith: null,
         id: THREAD_ID,
         taskId: COMMENT_TASK_ID,
         path: "docs/plan.md",
@@ -39,6 +40,7 @@ describe("ReplyToCommentThreadCommandHandler", () => {
 
     const replied = await bed.commands.execute(
       new ReplyToCommentThreadCommand({
+        writtenWith: null,
         threadId: THREAD_ID,
         id: REPLY_ID,
         body: "It was 0 before.",
@@ -68,6 +70,7 @@ describe("ReplyToCommentThreadCommandHandler", () => {
     await expect(
       bed.commands.execute(
         new ReplyToCommentThreadCommand({
+          writtenWith: null,
           threadId: "0190a3c2-7b1e-7c00-8000-0000000000ff",
           id: REPLY_ID,
           body: "Hello?",

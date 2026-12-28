@@ -24,6 +24,8 @@ export const UNSENT_KINDS = [
   "document",
   "activity",
   "automation",
+  "label",
+  "label-name",
 ] as const;
 
 export type UnsentKind = (typeof UNSENT_KINDS)[number];

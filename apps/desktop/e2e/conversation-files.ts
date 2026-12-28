@@ -30,3 +30,24 @@ export function conversationFilesOf(place: {
     manifest: join(copies, "manifest.json"),
   };
 }
+
+export const TOKENS_PER_USD = 250_000;
+
+export function replyLine(id: string, inputTokens: number): string {
+  return `${JSON.stringify({
+    type: "assistant",
+    timestamp: new Date().toISOString(),
+    message: {
+      id,
+      model: "claude-opus-5-6",
+      content: [],
+      usage: {
+        input_tokens: inputTokens,
+        output_tokens: 0,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+        speed: "standard",
+      },
+    },
+  })}\n`;
+}

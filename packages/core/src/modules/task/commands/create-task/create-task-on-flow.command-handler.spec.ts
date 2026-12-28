@@ -84,6 +84,7 @@ describe("CreateTaskCommand, for a flow with a worktree of its own", () => {
   ) {
     return bed.commands.execute(
       new CreateTaskCommand({
+        labels: [],
         withoutTools: [],
         askToolsOf: [],
         startRef: NEXT,

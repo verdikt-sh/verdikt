@@ -103,6 +103,7 @@ export async function bootOpenIn({
       const taskId = openInTaskId(index);
       await bed.commands.execute(
         new CreateTaskCommand({
+          labels: [],
           withoutTools: [],
           askToolsOf: [],
           startRef: null,

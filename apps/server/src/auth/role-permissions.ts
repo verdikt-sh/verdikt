@@ -14,19 +14,19 @@ export const ROLE_ACTIONS = {
   member: [],
 } as const satisfies Record<Role, readonly MemberAction[]>;
 
-const ROLE_INSIGHTS = {
-  owner: ["insights:read", "storage:manage"],
-  admin: ["insights:read", "storage:manage"],
+const ROLE_RIGHTS = {
+  owner: ["insights:read", "storage:manage", "label:manage"],
+  admin: ["insights:read", "storage:manage", "label:manage"],
   member: [],
 } as const satisfies Record<Role, readonly Permission[]>;
 
 export class RolePermissions {
   public of(role: Role): Permission[] {
     const actions: readonly MemberAction[] = ROLE_ACTIONS[role];
-    const insights: readonly Permission[] = ROLE_INSIGHTS[role];
+    const rights: readonly Permission[] = ROLE_RIGHTS[role];
     return PERMISSIONS.filter(
       (permission) =>
-        insights.includes(permission) ||
+        rights.includes(permission) ||
         actions.some((action) => `member:${action}` === permission),
     );
   }

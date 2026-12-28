@@ -155,6 +155,7 @@ function commentOf({
     id: createUuidV7(),
     author,
     body,
+    writtenWith: null,
     createdAt: new Date().toISOString(),
     editedAt: null,
     deleted: false,

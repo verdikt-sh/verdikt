@@ -92,6 +92,9 @@ describe("server", () => {
         "conversation-deletion",
         "conversation-reading",
         "automations",
+        "labels",
+        "costs",
+        "insights-mine",
         "conversations",
       ],
     });
@@ -178,6 +181,9 @@ describe("server", () => {
           "conversation-deletion",
           "conversation-reading",
           "automations",
+          "labels",
+          "costs",
+          "insights-mine",
           "conversations",
         ],
       });

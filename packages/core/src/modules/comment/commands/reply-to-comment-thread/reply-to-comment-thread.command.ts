@@ -5,6 +5,7 @@ export interface ReplyToCommentThreadProps {
   threadId: string;
   id: string;
   body: string;
+  writtenWith: string | null;
 }
 
 export class ReplyToCommentThreadCommand extends Command<ReplyToCommentThreadResponseDto> {

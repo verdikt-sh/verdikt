@@ -6,9 +6,9 @@ status: accepted
 
 [ADR-0094](0094-the-server-applies-each-mutation-once-per-client.md) has the server apply each mutation once per client, and [ADR-0096](0096-each-writing-module-keeps-its-outbox-labelled-by-organisation.md) has each writing module keep its writes in its outbox. [ADR-0034](0034-the-app-learns-the-server-s-state-when-it-calls-it-or-comes-to-the-front.md) has the app learn the server's state only when it calls it or comes to the front, never on a timer. This ADR fixes when `SyncEngineService` sends, how it numbers what it sends, and what it does with each answer.
 
-The engine also retries on a timer once something failed, and a write the server does not take is kept rather than dropped, since [ADR-0311](0311-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
+The engine also retries on a timer once something failed, and a write the server does not take is kept rather than dropped, since [ADR-0322](0322-a-write-the-server-does-not-take-stays-on-the-device-and-holds-nothing-back.md).
 
-A server that knows fewer numbers than it had answered went back in time, and is sent everything again, since [ADR-0312](0312-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
+A server that knows fewer numbers than it had answered went back in time, and is sent everything again, since [ADR-0323](0323-an-app-sends-its-work-again-to-a-server-that-went-back-in-time.md).
 
 **The engine runs only on a trigger.** A trigger is the host starting, `ServerStateChangedEvent`, `ServerCheckedEvent`, `TaskSavedEvent` or `CommentThreadSavedEvent`. One run goes at a time; a trigger during a run asks for one more run, never more, so one push at most is in flight. When the host shuts down, the engine lets the push in flight finish, runs no more, and is done before the database closes. No timer, no backoff: a push that fails is tried again at the next trigger, which a write, a check or the app coming to the front brings.
 

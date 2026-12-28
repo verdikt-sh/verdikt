@@ -164,7 +164,10 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     if (all.length === 0) {
       return;
     }
-    const ends = all.flatMap((run) => run.endsToTell());
+    const told = all.flatMap((run) => [
+      ...run.labelsFound(),
+      ...run.endsToTell(),
+    ]);
     const written = await Promise.all(
       all.map(async (run) => ({
         ...(await this.hidden(run)).stored,
@@ -250,7 +253,7 @@ export class FlowRunRepository implements FlowRunRepositoryPort {
     for (const run of all) {
       run.saved();
     }
-    this.events.publishAll(ends);
+    this.events.publishAll(told);
   }
 
   public async recordedAfter({

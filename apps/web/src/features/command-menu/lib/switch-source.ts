@@ -10,7 +10,6 @@ import type { Space } from "~/lib/in-space";
 export type SpaceChoices = {
   organisations: readonly { orgId: string; name: string }[];
   current: Space;
-  insightsOf: string | null;
 };
 
 type SwitchRow = { space: Space; name: string };

@@ -154,6 +154,10 @@ export class AgentAccountService implements IEventHandler<PreferenceChangedEvent
     this.running.ended(sessionId);
   }
 
+  public everyConversations(): Promise<AccountConversations[]> {
+    return this.starts.everyConversations();
+  }
+
   public moved(): void {
     this.changes.changed();
   }

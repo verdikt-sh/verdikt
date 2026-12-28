@@ -340,7 +340,7 @@ export class CommentService {
   public async threadsOf(taskId: string): Promise<CommentThreadResponseDto[]> {
     const [naming, threads] = await Promise.all([
       this.authors.namingOfTask({ at: this.clock.now(), taskId }),
-      this.threads.findByTask(taskId),
+      this.threads.findByTasks([taskId]),
     ]);
     return threads.map((thread) => this.#mapper.toResponse(thread, naming));
   }

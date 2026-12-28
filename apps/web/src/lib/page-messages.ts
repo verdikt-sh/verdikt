@@ -128,6 +128,7 @@ export type PageCode =
   | "MODELS.NOT_LOADED"
   | "PROMPT.TOO_LONG"
   | "FILES.NOT_LOADED"
+  | "LABELS.NOT_LOADED"
   | "AGENT_INSTRUCTION.NOT_LOADED"
   | "SESSION_ADDITIONS.NOT_LOADED"
   | "COMMENT.RESOLVED"
@@ -424,6 +425,7 @@ export const PAGE_MESSAGES = {
     detail: "Keep it under {limit} characters, or put the rest in a file.",
   },
   "FILES.NOT_LOADED": { text: "Files could not be loaded." },
+  "LABELS.NOT_LOADED": { text: "Labels could not be loaded." },
   "AGENT_INSTRUCTION.NOT_LOADED": { text: "The text could not be loaded." },
   "SESSION_ADDITIONS.NOT_LOADED": {
     text: "The additions could not be loaded.",

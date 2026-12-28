@@ -260,6 +260,27 @@ describe("UpdateBroker", () => {
     expect(download).toHaveBeenCalledWith("0.8.0-beta.2");
   });
 
+  it("prepares a release for a command, waiting for its download", async () => {
+    await expect(broker().prepareInstall("0.8.0")).resolves.toBe("done");
+    expect(download).toHaveBeenCalledExactlyOnceWith("0.8.0");
+  });
+
+  it("prepares a release already downloaded without a second download", async () => {
+    const updates = broker();
+    await downloaded();
+    await expect(updates.prepareInstall("0.8.0")).resolves.toBe("done");
+    expect(download).toHaveBeenCalledOnce();
+  });
+
+  it("says why it cannot prepare a release", async () => {
+    await expect(broker("notice-only").prepareInstall("0.8.0")).resolves.toBe(
+      "notice-only",
+    );
+    expect(download).not.toHaveBeenCalled();
+    download.mockResolvedValueOnce(null);
+    await expect(broker().prepareInstall("0.8.0")).resolves.toBe("failed");
+  });
+
   it("tells the page nothing when there is nothing to download", async () => {
     download.mockResolvedValueOnce(null);
     broker();

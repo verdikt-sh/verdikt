@@ -4,6 +4,7 @@ import { type RawBuilder, type SqlBool, sql } from "kysely";
 import type {
   SharedTask,
   SharedTasks,
+  SharedRepoNames,
   CommentFilters,
   StartedThreads,
   WrittenComments,
@@ -39,12 +40,16 @@ export class SharedContentRepository implements SharedContentRepositoryPort {
     }));
   }
 
-  public async repoNames(organizationId: string): Promise<string[]> {
+  public async repoNames({
+    organizationId,
+    memberId,
+  }: SharedRepoNames): Promise<string[]> {
     const rows = await this.db
       .selectFrom("task")
       .select("repo_name")
       .distinct()
       .where(shared(organizationId))
+      .$if(memberId !== null, (query) => query.where("owner", "=", memberId))
       .execute();
     return rows.map((row) => row.repo_name);
   }

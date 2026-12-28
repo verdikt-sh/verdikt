@@ -23,6 +23,7 @@ const LISTED_ELSEWHERE: ReadonlySet<ShortcutId> = new Set([
   "open-in-finder",
   "copy-contents",
   "copy-path",
+  "label-task",
   "next-flow-step",
   "toggle-flow-graph",
 ]);

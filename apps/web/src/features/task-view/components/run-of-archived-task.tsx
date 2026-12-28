@@ -1,4 +1,4 @@
-import type { StepsOfRun, SubFlowRun, TaskRun } from "@repo/sdk";
+import type { StepsOfRun, SubFlowRun, TaskCost, TaskRun } from "@repo/sdk";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronRight,
@@ -10,10 +10,12 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { useTaskCost } from "~/api/cost.queries";
 import { useStepsOfRun } from "~/api/flow.queries";
 import { useScriptRuns } from "~/api/script.queries";
 import { useKeptToolSteps } from "~/api/tool-question.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
+import { RowAmount } from "~/components/row-amount";
 import { RunGlyph } from "~/components/run-glyph";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -41,6 +43,7 @@ import { runLook } from "~/lib/run-look";
 import { failureClass } from "~/lib/run-status";
 import { runSummary } from "~/lib/run-summary";
 import { stepLines } from "~/lib/step-runs";
+import { runAmount } from "~/lib/task-amount";
 
 type RunOfArchivedTaskProps = {
   taskId: string;
@@ -48,6 +51,8 @@ type RunOfArchivedTaskProps = {
   conversations: TaskConversations;
   openAtFirst: boolean;
 };
+
+type Spending = { cost: TaskCost | null };
 
 const KINDS: Record<ArchivedStepKind, { Icon: LucideIcon; name: string }> = {
   session: { Icon: SquareTerminal, name: "Session" },
@@ -102,6 +107,7 @@ function StepRow({ taskId, row }: { taskId: string; row: ArchivedStepRow }) {
           <Badge variant="tag">{agentLabel(row.agent)}</Badge>
         </span>
       )}
+      <RowAmount amount={row.amount} />
       <span className="shrink-0 text-right text-detail-muted tabular-nums @md:w-14">
         {row.spentMs === null ? null : (
           <>
@@ -166,7 +172,8 @@ function SubSteps({
   stepId,
   sub,
   conversations,
-}: {
+  cost,
+}: Spending & {
   taskId: string;
   stepId: string;
   sub: SubFlowRun;
@@ -176,13 +183,13 @@ function SubSteps({
   const tools = useKeptToolSteps({ taskId, runId: sub.runId });
   if (scripts.loading || tools.loading) return <LoadingIndicator />;
   if (scripts.failed || tools.failed) return <NotLoaded />;
-  const rows = subStepRows(
-    sub,
-    keptOfRun(conversations.places.of, {
+  const rows = subStepRows(sub, {
+    kept: keptOfRun(conversations.places.of, {
       scripts: scripts.runs,
       toolSteps: tools.seqs,
     }),
-  );
+    cost,
+  });
   return (
     <>
       <PartlyHere rows={rows} conversations={conversations} />
@@ -202,7 +209,9 @@ function Steps({
   run,
   steps,
   conversations,
-}: Omit<RunOfArchivedTaskProps, "openAtFirst"> & { steps: StepsOfRun }) {
+  cost,
+}: Omit<RunOfArchivedTaskProps, "openAtFirst"> &
+  Spending & { steps: StepsOfRun }) {
   const scripts = useScriptRuns(run.runId);
   const tools = useKeptToolSteps({ taskId, runId: run.runId });
   if (scripts.loading || tools.loading) return <LoadingIndicator />;
@@ -211,6 +220,7 @@ function Steps({
     scripts: scripts.runs,
     toolSteps: tools.seqs,
   });
+  const spent = { runId: run.runId, cost };
   const lines = stepLines({
     run: steps,
     scripts: scripts.runs,
@@ -219,7 +229,7 @@ function Steps({
     const step = steps.steps[line.index];
     return step === undefined
       ? []
-      : [{ line, step, rows: archivedStepRows({ step, line, kept }) }];
+      : [{ line, step, rows: archivedStepRows({ step, line, kept, spent }) }];
   });
   return (
     <>
@@ -240,6 +250,7 @@ function Steps({
                 stepId={line.id}
                 sub={sub}
                 conversations={conversations}
+                cost={cost}
               />
             ))}
           </li>
@@ -268,6 +279,7 @@ export function ArchivedRun({
 }: RunOfArchivedTaskProps) {
   const [expanded, setExpanded] = useState(openAtFirst);
   const listId = useId();
+  const cost = useTaskCost(taskId);
   const { steps, loading, failed } = useStepsOfRun(run.runId);
   const summary = runSummary(run, steps);
   const look = runLook(run);
@@ -323,6 +335,9 @@ export function ArchivedRun({
             {summary.text}
           </span>
         </Button>
+        <span className="pointer-events-none flex shrink-0">
+          <RowAmount amount={runAmount(cost, run.runId)} />
+        </span>
         {took !== null && (
           <span className="pointer-events-none shrink-0 text-detail-muted tabular-nums">
             <span className="sr-only">Took </span>
@@ -341,6 +356,7 @@ export function ArchivedRun({
             run={run}
             steps={steps}
             conversations={conversations}
+            cost={cost}
           />
         )}
       </div>

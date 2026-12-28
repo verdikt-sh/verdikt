@@ -46,9 +46,10 @@ import { CorePreferenceModule } from "@repo/core/modules/preference/preference.m
         claude: ClaudeAccountService,
       ): AccountProviderPort =>
         config.getAdapterMode() === "fake"
-          ? new FakeAccountProviderAdapter(() =>
-              claude.conversationsOf({ id: OWN_ACCOUNT_ID, own: true }),
-            )
+          ? new FakeAccountProviderAdapter({
+              own: () =>
+                claude.conversationsOf({ id: OWN_ACCOUNT_ID, own: true }),
+            })
           : new ClaudeAccountProviderAdapter(claude),
       inject: [CoreConfigService, ClaudeAccountService],
     },

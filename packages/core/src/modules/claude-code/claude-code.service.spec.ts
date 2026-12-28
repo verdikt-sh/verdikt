@@ -93,6 +93,7 @@ const NOT_PROBED: Pick<ClaudeCodePort, "stamp" | "listedModels" | "printed"> = {
 };
 
 class CountingClaudeCode implements ClaudeCodePort {
+  public readonly label = "Claude";
   public searches = 0;
   public versions = 0;
 
@@ -253,6 +254,7 @@ describe("ClaudeCodeService", () => {
   it("gives claude --version the time left, and tells it when that time is up", async () => {
     const asked: PrintedVersionOptions[] = [];
     const port: ClaudeCodePort = {
+      label: "Claude",
       ...NOT_PROBED,
       locate: () =>
         new Promise<string | null>((resolve) => {
@@ -283,6 +285,7 @@ describe("ClaudeCodeService", () => {
 
   it("answers no installation at 2 s when the search itself never ends", async () => {
     const port: ClaudeCodePort = {
+      label: "Claude",
       ...NOT_PROBED,
       locate: () => new Promise<string | null>(() => undefined),
       printedVersion: () => Promise.resolve(null),
@@ -297,6 +300,7 @@ describe("ClaudeCodeService", () => {
   it("answers no installation at 2 s when the search after the shell read never ends", async () => {
     let searches = 0;
     const port: ClaudeCodePort = {
+      label: "Claude",
       ...NOT_PROBED,
       locate: () => {
         searches += 1;
@@ -903,6 +907,7 @@ describe("ClaudeCodeService.print", () => {
     const fake = new FakeClaudeCodeAdapter([IN_LAUNCH_PATH]);
     fake.answerPrints({ kind: "answered", text: "Login fix" });
     const port: ClaudeCodePort = {
+      label: "Claude",
       locate: (searchPath) => fake.locate(searchPath),
       stamp: (executable) => fake.stamp(executable),
       printedVersion: (executable, options) =>
@@ -928,6 +933,7 @@ describe("ClaudeCodeService over the process module", () => {
     const disk = new FakeClaudeCodeAdapter([IN_LAUNCH_PATH]);
     const node = new NodeClaudeCodeAdapter(bed.service, bed.logger);
     const port: ClaudeCodePort = {
+      label: "Claude",
       ...NOT_PROBED,
       locate: () => disk.locate("/usr/bin"),
       printedVersion: (executable, options) =>

@@ -82,6 +82,7 @@ import {
   ToolTrustService,
 } from "@repo/core/modules/tool/services/tool-trust/tool-trust.service";
 
+export { ToolCommandDomainService } from "@repo/core/modules/tool/domain/services/tool-command/tool-command.domain-service";
 export { TOOL_GUIDE } from "@repo/core/modules/tool/domain/tool/tool-guide.catalog";
 export type { ToolTarget } from "@repo/core/modules/tool/services/tool-new/tool-new.service";
 export {

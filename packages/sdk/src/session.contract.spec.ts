@@ -79,6 +79,7 @@ describe("createTaskInputSchema", () => {
       askToolsOf: [],
       from: "base",
       startRef: null,
+      labels: [],
     });
     expect(
       createTaskInputSchema.parse({ ...task, inputs: { issue: "NW-482" } })

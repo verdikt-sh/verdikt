@@ -124,6 +124,7 @@ function launchedIn(
     name: "try-ab",
     argument: "",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps,
     launch: null,

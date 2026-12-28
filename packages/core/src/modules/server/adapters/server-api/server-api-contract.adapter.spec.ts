@@ -940,7 +940,7 @@ describe.each(SERVER_API_IMPLEMENTATIONS)(
               {
                 seq: 1,
                 table: "task",
-                row: { ...taskSave(1, TASK_ID).args, owner },
+                row: { ...taskSave(1, TASK_ID).args, owner, labels: [] },
               },
             ],
             cursor: 1,

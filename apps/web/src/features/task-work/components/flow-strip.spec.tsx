@@ -6,7 +6,7 @@ import type {
   RunAgainView,
   ServerSignIn,
   TaskRun,
-  StartCheck,
+  PreparedStart,
   StepScriptRun,
   StepsOfRun,
   StepTarget,
@@ -33,6 +33,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { SAME_LABELS } from "~/__tests__/run-again";
 import { flowTrust, startTool, startTools, toolCall } from "~/__tests__/tools";
 import { useFlowRunAt } from "~/api/flow.queries";
 import { ToasterMount } from "~/components/app-shell/toaster-mount";
@@ -42,7 +43,7 @@ import { FlowStrip } from "~/features/task-work/components/flow-strip";
 import { flowRunQuery } from "~/lib/host-queries";
 import { stepLines } from "~/lib/step-runs";
 
-const NOTHING_ASKED: StartCheck = {
+const NOTHING_ASKED: PreparedStart = {
   flow: "ship",
   refused: null,
   missing: [],
@@ -51,6 +52,7 @@ const NOTHING_ASKED: StartCheck = {
   signIns: [],
   flowTrusts: [],
   questions: [],
+  permissionMode: null,
 };
 
 const TASK_ID = "0190a4c0-0000-7000-8000-000000000001";
@@ -174,7 +176,7 @@ const host = vi.hoisted(() => ({
         from?: string | null | undefined;
       }) => Promise<RunAgainView>
     >(),
-  prepare: vi.fn<(input: unknown) => Promise<StartCheck>>(),
+  prepare: vi.fn<(input: unknown) => Promise<PreparedStart>>(),
   trust: vi.fn<(input: unknown) => Promise<{ trusted: number }>>(),
   signIn: vi.fn<(input: unknown) => Promise<ServerSignIn>>(),
   signInSettled: vi.fn<(input: unknown) => Promise<{ signedIn: boolean }>>(),
@@ -1099,6 +1101,7 @@ it("offers a plain Next step while the step's answer, and so the next step, is n
 const RESEARCH_ROUNDS: StepsOfRun = {
   startedAt: "2026-12-18T10:00:00.000Z",
   source: null,
+  inputs: [],
   steps: [
     {
       agent: "claude",
@@ -2721,6 +2724,7 @@ const AGAIN: RunAgainView = {
   flowGone: false,
   unchanged: false,
   changed: true,
+  ...SAME_LABELS,
   inWorktree: false,
   code: null,
   ab: null,
@@ -2852,6 +2856,7 @@ it("says in the steps of the run what the sub-flow of a step waits for", async (
   host.stepsOfRun.mockResolvedValue({
     startedAt: "2026-12-18T10:00:00.000Z",
     source: null,
+    inputs: [],
     steps: [
       {
         agent: null,
@@ -3082,7 +3087,7 @@ const CHANGED_SCRIPT = {
 };
 
 async function startsAgain(
-  asked: Partial<StartCheck> = { questions: [CHANGED_SCRIPT] },
+  asked: Partial<PreparedStart> = { questions: [CHANGED_SCRIPT] },
 ) {
   host.run.mockResolvedValue(overRun());
   listsOverRun();
@@ -3167,7 +3172,7 @@ it("starts nothing when the question is cancelled while it is checked again afte
     ],
   });
   host.signIn.mockResolvedValue({ state: "signed-in", url: null });
-  const checked = Promise.withResolvers<StartCheck>();
+  const checked = Promise.withResolvers<PreparedStart>();
   host.prepare.mockReturnValue(checked.promise);
   fireEvent.click(
     within(question).getByRole("button", { name: "Sign in to linear" }),

@@ -37,12 +37,23 @@ suite(rule, {
       source: 'import { spawn } from "node:child_process";',
     },
     {
+      title: "the verdikt command, whose child ends with it",
+      file: "/repo/packages/cli/src/main.ts",
+      source: 'import { spawn } from "node:child_process";',
+    },
+    {
       title: "an unrelated import",
       file: "/repo/packages/host/src/main.ts",
       source: 'import { join } from "node:path";',
     },
   ],
   rejects: [
+    {
+      title: "the rest of the verdikt command",
+      file: "/repo/packages/cli/src/terminal.ts",
+      source: 'import { spawn } from "node:child_process";',
+      problems: [{ says: says("node:child_process"), line: 1 }],
+    },
     {
       title: "every import form, outside the adapters",
       file: "/repo/packages/core/src/modules/git/git.service.ts",

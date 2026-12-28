@@ -15,7 +15,6 @@ import {
   type Device,
   type DirectoryMember,
   type DocumentContent,
-  type DocumentUpload,
   type AppendedSkillUses,
   type AppendSkillUsesRefusal,
   type FrictionUpload,
@@ -30,7 +29,6 @@ import {
   type ServerApiPort,
   type SentConversationChunk,
   type SentDocument,
-  type UploadCallOptions,
   type ServerDocument,
   type ServerLoadPort,
   type ServerSkillUsesPort,
@@ -43,11 +41,14 @@ import type {
 } from "@repo/core/modules/server/domain/server/server-answer.types";
 import {
   type ConnectInput,
+  type DocumentCall,
   keyOf,
   type OrganisationCall,
   type OriginCall,
   type PortCall,
+  type SyncCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
+import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
   ServerConnection,
   ServerIncompatibility,
@@ -216,11 +217,7 @@ export class ServerService {
     orgId,
     batch,
     signal,
-  }: {
-    orgId: string;
-    batch: PushBatch;
-    signal?: AbortSignal | undefined;
-  }): Promise<PushAnswer> {
+  }: SyncCall<{ batch: PushBatch }>): Promise<PushAnswer> {
     return this.call({
       orgId,
       send: (session) => this.api.pushMutations(session, { ...batch, signal }),
@@ -234,11 +231,7 @@ export class ServerService {
     orgId,
     window,
     signal,
-  }: {
-    orgId: string;
-    window: PullWindowInput;
-    signal?: AbortSignal | undefined;
-  }): Promise<PullResult> {
+  }: SyncCall<{ window: PullWindowInput }>): Promise<PullResult> {
     const pulled = await this.call({
       orgId,
       send: (key) => this.api.pullChanges(key, { ...window, signal }),
@@ -256,10 +249,7 @@ export class ServerService {
     upload,
     signal,
     sentTogether,
-  }: {
-    orgId: string;
-    upload: DocumentUpload;
-  } & UploadCallOptions): Promise<SentDocument> {
+  }: DocumentCall): Promise<SentDocument> {
     return this.call({
       orgId,
       send: async (session) => {
@@ -373,6 +363,17 @@ export class ServerService {
     return this.call({
       orgId,
       send: (session) => send(this.api.load, session),
+      refusals: {},
+    });
+  }
+
+  public callCosts<Value>({
+    orgId,
+    send,
+  }: PortCall<ServerCosts, Value>): Promise<Value> {
+    return this.call({
+      orgId,
+      send: (session) => send(this.api.costs, session),
       refusals: {},
     });
   }

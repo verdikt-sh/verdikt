@@ -31,9 +31,11 @@ import { shownSourceOf } from "@repo/core/modules/flow/services/flow-detail-view
 import type {
   AbAgain,
   AgainExpand,
+  AgainInNewTask,
   AgainLaunch,
   AgainPreviewed,
   BrokenFlow,
+  FlowStartAsked,
   FlowStartTarget,
   RunAgainView,
 } from "@repo/core/modules/flow/services/flow-run-again/flow-run-again.types";
@@ -140,7 +142,19 @@ export class FlowRunAgainService {
           from: target.from,
           goal: target.ab?.goal ?? null,
         })
-      : target;
+      : { ...target, repoId: await this.repoOf(target) };
+  }
+
+  private async repoOf({ taskId, repoId }: FlowStartAsked): Promise<string> {
+    const place =
+      taskId === null ? null : await this.worktrees.repoPlaceOf(taskId);
+    const own = place?.repoId ?? repoId;
+    if (own === null) {
+      throw new ArgumentInvalidException("a flow starts in a repo", {
+        metadata: { taskId },
+      });
+    }
+    return own;
   }
 
   public async expandOf(
@@ -183,6 +197,38 @@ export class FlowRunAgainService {
         from === "worktree" ? { kind: "worktree", launched: run.source } : from,
       startRef: null,
       taskId: run.taskId,
+      ranWith: Object.fromEntries(
+        inputs.map(({ name, value }) => [name, value]),
+      ),
+    };
+  }
+
+  private inNewTask(
+    run: FlowRunAggregate,
+    {
+      input: { repoId, prompt, choices, from },
+      launch,
+    }: Pick<AgainPreviewed, "input" | "launch">,
+  ): AgainInNewTask {
+    const { snapshot, source, ref } = run;
+    const { inputs, argumentSecret } = snapshot;
+    const launched = source?.kind === "worktree" ? source.launched : source;
+    const readFrom = launched?.kind === "working-tree" ? "local" : "base";
+    return {
+      repoId,
+      prompt: inputs.length > 0 || argumentSecret ? `/${ref.name}` : prompt,
+      inputs:
+        inputs.length === 0
+          ? null
+          : Object.fromEntries(
+              inputs
+                .filter(({ secret }) => !secret)
+                .map((input) => [input.name, givenAgain(input, snapshot)]),
+            ),
+      from: typeof from === "string" ? from : readFrom,
+      choices,
+      onCheckout: launch?.onCheckout === true,
+      secret: argumentSecret || inputs.some(({ secret }) => secret),
     };
   }
 
@@ -209,7 +255,7 @@ export class FlowRunAgainService {
 
   public async view(
     run: FlowRunAggregate,
-    { launch, broken, from }: AgainPreviewed,
+    { launch, broken, from, input }: AgainPreviewed,
   ): Promise<RunAgainView> {
     const target =
       launch === null
@@ -234,14 +280,17 @@ export class FlowRunAgainService {
       rows: plan?.rows ?? [],
       flowGone: launch === null && broken === null,
       unchanged: plan?.start === null,
-      changed:
-        launch === null ||
-        refused !== null ||
-        this.again.isChanged(run, launch.flow),
+      changed: refused !== null || this.isChanged(run, launch),
       inWorktree: from === "worktree" && this.readsWorktree(launch),
       code: await this.code.viewOf(run, { plan, number }),
       ab: target === null ? null : { ...target, goal: run.snapshot.argument },
+      otherLabels: launch?.otherLabels ?? [],
+      newTask: this.inNewTask(run, { input, launch }),
     };
+  }
+
+  private isChanged(run: FlowRunAggregate, launch: FlowLaunch | null): boolean {
+    return launch === null || this.again.isChanged(run, launch.flow);
   }
 
   public async started(
@@ -272,6 +321,7 @@ export class FlowRunAgainService {
         source: launch.source,
         snapshot,
         at,
+        labels: launch.labels,
         ...start,
       });
       const inWorktree = this.readsWorktree(launch);

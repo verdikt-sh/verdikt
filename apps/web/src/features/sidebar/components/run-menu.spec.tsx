@@ -1,4 +1,4 @@
-import type { RunAgainView, TaskRun } from "@repo/sdk";
+import type { PreparedStart, RunAgainView, TaskRun } from "@repo/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -7,10 +7,11 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { NoResizeObserver } from "~/__tests__/jsdom-stubs";
+import { SAME_LABELS } from "~/__tests__/run-again";
 import { RunMenu } from "~/features/sidebar/components/run-menu";
 import { validateTaskViewSearch } from "~/lib/task-view-search";
 
@@ -19,6 +20,8 @@ const host = vi.hoisted(() => ({
     vi.fn<
       (input: { runId: string; from?: unknown }) => Promise<RunAgainView>
     >(),
+  prepareAgain: vi.fn<(input: unknown) => Promise<PreparedStart>>(),
+  runAgain: vi.fn<(input: unknown) => Promise<{ target: null }>>(),
   pauseRun:
     vi.fn<(input: { runId: string }) => Promise<{ handled: boolean }>>(),
   resumeRun: vi.fn<(input: { runId: string }) => Promise<{ target: null }>>(),
@@ -48,6 +51,7 @@ const AGAIN: RunAgainView = {
   flowGone: false,
   unchanged: false,
   changed: true,
+  ...SAME_LABELS,
   inWorktree: true,
   code: null,
   ab: null,
@@ -211,4 +215,88 @@ it("opens the task with the flow unfolded on its graph", async () => {
       search: { graph: true },
     });
   });
+});
+
+const TO_NOVA = {
+  ...AGAIN,
+  rows: [
+    { stepId: "collect", kept: true, reason: "unchanged" },
+    { stepId: "send", kept: false, reason: "changed" },
+  ],
+  otherLabels: [
+    { key: "client", own: "acme", task: "nova", needsOwnTask: false },
+  ],
+} satisfies RunAgainView;
+
+async function startAgain(view: RunAgainView): Promise<void> {
+  host.runAgainView.mockResolvedValue(view);
+  await openMenu(run({ status: "success" }));
+  fireEvent.click(
+    await screen.findByRole("menuitem", {
+      name: "Run again with the modified flow…",
+    }),
+  );
+  const start = await screen.findByRole("button", { name: "Start run 2" });
+  await vi.waitFor(() => {
+    expect(start).toBeEnabled();
+  });
+  fireEvent.click(start);
+}
+
+it("asks before a run for another client goes on with the one of the task", async () => {
+  host.prepareAgain.mockRejectedValue(new Error("not read"));
+  await startAgain(TO_NOVA);
+
+  const question = await screen.findByRole("dialog", {
+    name: "Run /ship again with this task's client?",
+  });
+  expect(question).toHaveTextContent(
+    "The steps it keeps were done for acme. A new task starts from the first step and runs the flow without the changes made here.",
+  );
+  expect(host.prepareAgain).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(question).getByRole("button", { name: /^Run again with nova/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(host.prepareAgain).toHaveBeenCalledOnce();
+  });
+});
+
+it("starts nothing when the question on the client is canceled", async () => {
+  await startAgain(TO_NOVA);
+
+  const question = await screen.findByRole("dialog", {
+    name: /this task's client/u,
+  });
+  fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+  await vi.waitFor(() => {
+    expect(question).not.toBeInTheDocument();
+  });
+  expect(host.prepareAgain).not.toHaveBeenCalled();
+});
+
+it("offers only a new task when a label needs one", async () => {
+  await startAgain({
+    ...TO_NOVA,
+    otherLabels: [
+      ...TO_NOVA.otherLabels,
+      { key: "project", own: "audit", task: "mine", needsOwnTask: true },
+    ],
+  });
+
+  const question = await screen.findByRole("dialog", {
+    name: "/ship needs a task of its own",
+  });
+  expect(question).toHaveTextContent("project");
+  expect(question).not.toHaveTextContent("client");
+  fireEvent.click(
+    within(question).getByRole("button", { name: /^Start in a new task/u }),
+  );
+
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  expect(host.prepareAgain).not.toHaveBeenCalled();
 });

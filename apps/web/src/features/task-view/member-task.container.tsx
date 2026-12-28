@@ -3,12 +3,14 @@ import { useState } from "react";
 
 import { useAgentLaunchBlock } from "~/api/claude-code.queries";
 import { useUnreadCommentsByPath } from "~/api/comment.queries";
+import { useTaskCost } from "~/api/cost.queries";
 import { useTaskRuns } from "~/api/flow.queries";
 import { type MemberTask, useMemberTask } from "~/api/member-task.queries";
 import { useTaskList } from "~/api/task.queries";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { NotFound } from "~/components/app-shell/not-found";
 import { Page, PageHeader } from "~/components/app-shell/page";
+import { TitleDetails } from "~/components/app-shell/title-details";
 import { LoadingIndicator } from "~/components/loading-indicator";
 import { SharingPaused } from "~/components/sharing-paused";
 import { MemberActivity } from "~/features/task-view/components/member-activity";
@@ -103,6 +105,7 @@ function MemberTaskPage({
   const task =
     useTaskList().data?.tasks.find(({ id }) => id === taskId) ?? null;
   const runs = useTaskRuns([taskId]);
+  const cost = useTaskCost(taskId);
   const unreadComments = useUnreadCommentsByPath(taskId);
   return (
     <div ref={setScroll} className="min-h-0 flex-1 overflow-y-auto">
@@ -113,6 +116,7 @@ function MemberTaskPage({
           repoName={task?.repoName ?? view.task.repoName}
           branch={view.task.branch}
         />
+        <TitleDetails taskId={taskId} />
         <MemberActivity activity={view.activity} />
         <TaskViewColumns
           main={
@@ -142,6 +146,7 @@ function MemberTaskPage({
                 now={now}
                 standalone
                 note={memberTaskNoteOf(view.member.name)}
+                cost={cost}
               />
             )
           }

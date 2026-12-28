@@ -3,18 +3,20 @@ import {
   SYNC_REFUSAL_CODES,
   type SyncRefusalCode,
 } from "@repo/server-contract/errors";
-import type { SyncedTableName } from "@repo/server-contract/sync.contract";
+import {
+  SYNC_MUTATION_NAMES,
+  type SyncedTableName,
+} from "@repo/server-contract/sync.contract";
 import type { Expression, ExpressionBuilder, SqlBool } from "kysely";
 
+import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
+import { taskLabelsOf } from "~/sync/database/label-write.repository";
 import {
   SyncRowMapper,
   type SyncedRow,
   type SyncedWrite,
+  writtenRow,
 } from "~/sync/database/sync-row.mapper";
-import {
-  notifyReached,
-  takeSequence,
-} from "~/sync/database/sync-sequence.repository";
 import type {
   Applied,
   ClientMutation,
@@ -86,9 +88,9 @@ export class SyncRepository implements SyncRepositoryPort {
       if (seen !== null) {
         return seen;
       }
-      const parentRefusal = await this.parentRefusal(trx, toApply);
-      if (parentRefusal !== null) {
-        return this.refuse(trx, { ...toApply, code: parentRefusal });
+      const rightRefusal = await this.rightRefusal(trx, toApply);
+      if (rightRefusal !== null) {
+        return this.refuse(trx, { ...toApply, code: rightRefusal });
       }
       const write = this.#rows.toWrite(toApply.mutation, {
         organizationId: toApply.organizationId,
@@ -237,8 +239,24 @@ export class SyncRepository implements SyncRepositoryPort {
       .orderBy("sync_seq")
       .limit(window.limit)
       .execute();
+    const names = await trx
+      .selectFrom("label_name")
+      .selectAll()
+      .where((eb) => visibleIn(eb, window))
+      .orderBy("sync_seq")
+      .limit(window.limit)
+      .execute();
+    const labels = await taskLabelsOf(
+      trx,
+      tasks.map(({ id }) => id),
+    );
     return [
-      ...tasks.map((row) => ({ table: "task" as const, row })),
+      ...tasks.map((row) => ({
+        table: "task" as const,
+        row,
+        labels: labels.get(row.id) ?? [],
+      })),
+      ...names.map((row) => ({ table: "label_name" as const, row })),
       ...activities.map((row) => ({ table: "task_activity" as const, row })),
       ...threads.map((row) => ({ table: "comment_thread" as const, row })),
       ...comments.map((row) => ({ table: "comment" as const, row })),
@@ -317,11 +335,14 @@ export class SyncRepository implements SyncRepositoryPort {
     return { status: "refused", code: refusal.code };
   }
 
-  private async parentRefusal(
+  private async rightRefusal(
     trx: SyncTransaction,
     toApply: MutationToApply,
   ): Promise<SyncRefusalCode | null> {
-    const { parent } = toApply.mutation;
+    const { name, parent } = toApply.mutation;
+    if (name === SYNC_MUTATION_NAMES.LABEL_NAME_SAVE) {
+      return toApply.managesLabels ? null : SYNC_REFUSAL_CODES.NOT_OWNER;
+    }
     if (parent === null) {
       return null;
     }
@@ -340,19 +361,18 @@ export class SyncRepository implements SyncRepositoryPort {
     if (found === undefined) {
       return SYNC_REFUSAL_CODES.PARENT_NOT_FOUND;
     }
-    return parent.attach === "owner" && found.owner !== toApply.memberId
-      ? SYNC_REFUSAL_CODES.NOT_OWNER
-      : null;
+    const attaches =
+      parent.attach === "reader" ||
+      found.owner === toApply.memberId ||
+      (parent.attach === "owner-or-label-manager" && toApply.managesLabels);
+    return attaches ? null : SYNC_REFUSAL_CODES.NOT_OWNER;
   }
 
   private async number(
     trx: SyncTransaction,
     numbered: { write: SyncedWrite; reached: number },
   ): Promise<void> {
-    const { table, key } =
-      numbered.write.kind === "resolve"
-        ? numbered.write.resolution
-        : numbered.write.upsert;
+    const { table, key } = writtenRow(numbered.write);
     await trx
       .updateTable(table)
       .set({ sync_seq: String(numbered.reached) })

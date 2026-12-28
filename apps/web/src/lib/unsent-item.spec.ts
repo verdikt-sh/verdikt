@@ -43,6 +43,23 @@ it.each([
     "Activity of the task",
   ],
   [
+    { ...COMMENT, kind: "label", title: "client=Acme" } as const,
+    "Labels of the task",
+  ],
+  [
+    { ...COMMENT, kind: "label-name", title: "client=Acme" } as const,
+    "Name of a label",
+  ],
+  [
+    {
+      ...COMMENT,
+      kind: "label-name",
+      title: "client=Acme",
+      deleted: true,
+    } as const,
+    "Deletion of the name of client=Acme",
+  ],
+  [
     { ...COMMENT, kind: "automation", title: "Nightly triage" } as const,
     "Nightly triage",
   ],

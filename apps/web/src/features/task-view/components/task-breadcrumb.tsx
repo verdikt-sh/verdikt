@@ -27,15 +27,17 @@ export function TaskBreadcrumb({
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
       <span className="flex shrink-0 items-center gap-1.5 text-intro-muted">
         <FolderGit2 aria-hidden="true" className="size-3.5" />
-        {repoName}
+        <span className="@max-lg/header:sr-only">{repoName}</span>
       </span>
       <span
         aria-hidden="true"
-        className="text-intro-muted text-muted-foreground/50"
+        className="shrink-0 text-intro-muted text-muted-foreground/50"
       >
         /
       </span>
-      <span className="truncate text-item-title">{title}</span>
+      <span title={title} className="truncate text-item-title">
+        {title}
+      </span>
     </nav>
   );
 }

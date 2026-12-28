@@ -63,6 +63,21 @@ export class NodeAccountFolderAdapter implements AccountFolderPort {
     return found.isDirectory() ? "folder" : "file";
   }
 
+  public async foldersIn(path: string): Promise<string[]> {
+    try {
+      const entries = await readdir(path, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => name)
+        .toSorted();
+    } catch (error) {
+      if (MISSING_CODES.has(codeOf(error))) {
+        return [];
+      }
+      throw error;
+    }
+  }
+
   public async readText(path: string): Promise<string | null> {
     return readFile(path, "utf8").catch(() => null);
   }

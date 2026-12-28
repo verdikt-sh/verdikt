@@ -24,7 +24,7 @@ import { formatCount } from "~/lib/number-format";
 type SidebarNavProps = {
   newTaskDisabledReason: string | null;
   showBoard: boolean;
-  insights: InsightsEntry | null;
+  insights: InsightsEntry;
   automationsToLookAt: number;
   automationShown?: boolean;
   ofArchivedRun?: boolean;
@@ -156,20 +156,16 @@ export function SidebarNav({
         exact={automationShown}
         count={automationsToLookAt}
       />
-      {insights !== null && (
-        <NavRow
-          icon={<ChartColumn aria-hidden="true" />}
-          label="Insights"
-          disabledReason={null}
-          to="/insights"
-          exact={false}
-          warning={
-            insights.runningOut
-              ? MESSAGES["STORAGE.RUNNING_OUT_MARK"].text
-              : null
-          }
-        />
-      )}
+      <NavRow
+        icon={<ChartColumn aria-hidden="true" />}
+        label="Insights"
+        disabledReason={null}
+        to="/insights"
+        exact={false}
+        warning={
+          insights.runningOut ? MESSAGES["STORAGE.RUNNING_OUT_MARK"].text : null
+        }
+      />
     </nav>
   );
 }

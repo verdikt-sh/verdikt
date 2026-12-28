@@ -54,7 +54,8 @@ function pulledRow(
   mutation: UnnumberedMutation,
   owner: string,
 ): Record<string, unknown> {
-  return { ...mutation.args, owner };
+  const labels = mutation.name === "task.save" ? { labels: [] } : {};
+  return { ...mutation.args, ...labels, owner };
 }
 
 const SAVE_OF: Record<SyncedTableName, SyncMutationName> = {
@@ -64,6 +65,7 @@ const SAVE_OF: Record<SyncedTableName, SyncMutationName> = {
   document: SYNC_MUTATION_NAMES.DOCUMENT_SAVE,
   task_activity: SYNC_MUTATION_NAMES.TASK_ACTIVITY_SAVE,
   automation_copy: SYNC_MUTATION_NAMES.AUTOMATION_SAVE,
+  label_name: SYNC_MUTATION_NAMES.LABEL_NAME_SAVE,
 };
 
 function saveOf(table: string): SyncMutationName {
@@ -206,8 +208,9 @@ describe("the changes an app pulls after a number", () => {
     ]);
     expect(changes.at(-1)?.row.deletedAt).toBe("2026-11-02T10:00:00.000Z");
     for (const { table, row } of changes) {
-      const { owner: rowOwner, ...args } = row;
+      const { owner: rowOwner, labels, ...args } = row;
       expect(rowOwner).toBe(ownerId);
+      expect(labels).toEqual(table === "task" ? [] : undefined);
       expect(syncMutationArgs[saveOf(table)].parse(args)).toEqual(args);
     }
   });
@@ -549,6 +552,34 @@ describe("the changes an app pulls after a number", () => {
       });
     },
   );
+
+  it("gives back the AI that wrote a comment, cut and cleaned, and keeps it for the same words only", async () => {
+    const [taskId, threadId] = [randomUUIDv7(), randomUUIDv7()];
+    const comment = commentSave(randomUUIDv7(), threadId);
+    const before = await sync.reached();
+    const pushed = async (
+      change: Record<string, unknown>,
+    ): Promise<Record<string, unknown> | undefined> => {
+      await push(owner, [{ ...comment, args: { ...comment.args, ...change } }]);
+      const { changes } = await owner.sync.pull({ after: before });
+      return changes.find(({ table }) => table === "comment")?.row;
+    };
+    await push(owner, [taskSave(taskId), commentThreadSave(threadId, taskId)]);
+
+    expect(await pushed({})).not.toHaveProperty("writtenWith");
+    expect(
+      await pushed({ writtenWith: `Cla\u001Bude${"x".repeat(100)}` }),
+    ).toMatchObject({ writtenWith: `Claude${"x".repeat(34)}` });
+    expect(await pushed({ writtenWith: "Claude" })).toMatchObject({
+      writtenWith: "Claude",
+    });
+    expect(await pushed({ editedAt: null })).toMatchObject({
+      writtenWith: "Claude",
+    });
+    expect(await pushed({ body: "Rewritten" })).not.toHaveProperty(
+      "writtenWith",
+    );
+  });
 
   it("never gives a number beyond what was reached when the page began, while a push commits", async () => {
     const taskId = randomUUIDv7();

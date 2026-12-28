@@ -51,4 +51,5 @@ export interface AccountProviderPort {
     account: ProviderAccount,
   ): Promise<Record<string, string> | null>;
   conversationsOf(account: ProviderAccount): Promise<AccountConversations>;
+  everyConversations(): Promise<AccountConversations[]>;
 }

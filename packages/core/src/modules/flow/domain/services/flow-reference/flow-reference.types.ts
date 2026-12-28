@@ -58,6 +58,15 @@ export interface StepArgument {
 
 export type SecretSources = Pick<FlowSnapshot, "inputs" | "steps">;
 
+export type ArgumentSource = Pick<FlowSnapshot, "argument" | "argumentSecret">;
+
+export type InputSource = ArgumentSource & Pick<FlowSnapshot, "inputs">;
+
+export interface ShownInput {
+  name: string;
+  value: string;
+}
+
 export type ListValues = Omit<ReferenceValues, "masked" | "item" | "variants">;
 
 export interface OutputData {

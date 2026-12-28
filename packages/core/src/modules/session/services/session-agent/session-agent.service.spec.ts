@@ -22,6 +22,7 @@ import {
 import {
   FAKE_CODEX,
   fakeCodexOf,
+  fakeMailboxOf,
   fakeShellOf,
 } from "@repo/core/test-utils/codex-testing";
 import {
@@ -85,6 +86,7 @@ describe("SessionAgentService", () => {
       outputs: {
         keysOf: () =>
           Promise.resolve({
+            labels: new Map(),
             declared: ["verdict", "pr_url"],
             recorded: recorded.map(({ key }) => key),
           }),
@@ -153,6 +155,90 @@ describe("SessionAgentService", () => {
     });
   });
 
+  describe("with the verdikt command", () => {
+    const ran: unknown[] = [];
+    const left: unknown[] = [];
+    let commanded: TaskCreationBed;
+
+    beforeEach(async () => {
+      ran.length = 0;
+      left.length = 0;
+      commanded = await bootTaskCreation({
+        env: {
+          VERDIKT_AGENT_COMMAND_EXECUTABLE: "/Applications/Verdikt",
+          VERDIKT_COMMAND_CLIENT: "/Applications/cli/verdikt.cjs",
+        },
+      });
+      fakeShellOf(commanded.module).runnables.add(FAKE_CODEX);
+      sessions = commanded.module.get(SessionService);
+      sessions.skillFilesWith({ fileOf: () => Promise.resolve(SKILL_FILE) });
+      sessions.answerHooksWith({
+        commands: {
+          run: (actor, { text, write }) => {
+            ran.push({ actor, text });
+            write("done");
+            return Promise.resolve();
+          },
+          ended: (actor) => {
+            left.push(actor);
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+
+    afterEach(async () => {
+      await commanded.module.close();
+    });
+
+    const actor = { kind: "session", taskId: TASK, sessionId: SESSION };
+
+    it("gives a Codex step the command on its PATH and a mailbox, which acts as that session until it ends", async () => {
+      const mailboxes = fakeMailboxOf(commanded.module);
+      const { args, env } = await started("codex");
+
+      expect(env.PATH).toMatch(/^\/verdikt\/agent-plugin\/bin(?::|$)/u);
+      expect(args[args.indexOf("--add-dir") + 1]).toBe(
+        env.VERDIKT_COMMAND_REQUESTS,
+      );
+      expect(args).not.toContain(env.VERDIKT_COMMAND_ANSWERS);
+      await expect(mailboxes.ask(SESSION, "task list")).resolves.toEqual([
+        "done",
+      ]);
+      expect(ran).toEqual([{ actor, text: "task list" }]);
+
+      await sessions.ended(SESSION, CLEAN);
+
+      await expect(mailboxes.ask(SESSION, "task list")).resolves.toBeNull();
+      expect(left).toEqual([actor]);
+    });
+
+    it("gives neither to a Codex step whose task folder is locked, since it can write nowhere", async () => {
+      await sessions.create(NEW_SESSION, stepOf("codex"));
+      let start: SessionStart | null = null;
+
+      await sessions.start(
+        {
+          sessionId: SESSION,
+          folders: {
+            lockOf: () => Promise.resolve({ kind: "folder", folder: "/t1" }),
+          },
+        },
+        (given) => {
+          start = given;
+          return Promise.resolve(null);
+        },
+      );
+
+      expect(start).toMatchObject({
+        args: expect.not.arrayContaining(["--add-dir"]),
+        env: expect.not.objectContaining({
+          VERDIKT_COMMAND_REQUESTS: expect.anything(),
+        }),
+      });
+    });
+  });
+
   it("gives a Codex step the command of Verdikt and a token of its own, until it ends", async () => {
     const receiver = bed.module.get<FakeHookReceiverAdapter>(
       HOOK_RECEIVER_PORT,
@@ -164,7 +250,11 @@ describe("SessionAgentService", () => {
         strict: false,
       }),
       "ensure",
-    ).mockResolvedValue({ folder: "/plugin", command: "/plugin/verdikt" });
+    ).mockResolvedValue({
+      folder: "/plugin",
+      command: "/plugin/verdikt",
+      commandFolder: "/plugin",
+    });
     sessions.answerHooksWith({
       tool: (sessionId, { words }) =>
         Promise.resolve({ code: 0, out: words.join(" "), err: sessionId }),

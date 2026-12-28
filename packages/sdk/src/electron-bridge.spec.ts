@@ -45,6 +45,33 @@ const THREAD = {
   threadId: "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8f",
 } as const;
 
+describe("isAppLink for a place", () => {
+  const PLACE = {
+    kind: "place",
+    taskId: "0192f0a1-7c3e-7b2a-9c1d-3e4f5a6b7c8d",
+    path: null,
+    orgId: null,
+    memberTask: false,
+  };
+
+  it.each([PLACE, { ...PLACE, path: "plan.md", orgId: "o", memberTask: true }])(
+    "takes %o",
+    (link) => {
+      expect(isAppLink(link)).toBe(true);
+    },
+  );
+
+  it.each([
+    ["no task", { ...PLACE, taskId: "" }],
+    ["a path that is no text", { ...PLACE, path: 4 }],
+    ["an empty organization", { ...PLACE, orgId: "" }],
+    ["no word on whose task it is", { ...PLACE, memberTask: null }],
+    ["an unknown field", { ...PLACE, extra: true }],
+  ])("refuses %s", (_case, link) => {
+    expect(isAppLink(link)).toBe(false);
+  });
+});
+
 describe("isAppLink for the target of a notification", () => {
   it.each([
     [

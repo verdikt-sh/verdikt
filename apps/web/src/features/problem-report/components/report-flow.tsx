@@ -3,6 +3,7 @@ import type {
   Preferences,
   Report,
   ReportDraft,
+  ReportDraftInput,
   ReportWriter,
 } from "@repo/sdk";
 import { useState } from "react";
@@ -32,6 +33,7 @@ import {
   postedReport,
 } from "~/features/problem-report/lib/posted-report";
 import {
+  useAskedReport,
   useProblemReportActions,
   useReportAnchor,
   useReportedFailure,
@@ -40,6 +42,7 @@ import {
   useReportIsEdited,
   useReportOpener,
   useReportSending,
+  useReportSessionFocus,
   useReportStep,
   useReportWords,
 } from "~/hooks/use-problem-report";
@@ -49,12 +52,28 @@ import { REPORT_BUTTON_ID } from "~/lib/problem-report-ask";
 
 const CORNER = 16;
 
+type Asked = ReturnType<typeof useAskedReport>;
+
 function returnsTo(opener: HTMLElement | null): opener is HTMLElement {
   return opener?.isConnected === true && opener !== document.body;
 }
 
 function reportButton(): HTMLElement | null {
   return document.querySelector<HTMLElement>(`#${REPORT_BUTTON_ID}`);
+}
+
+function returnFocusTo(
+  opener: HTMLElement | null,
+  toSession: (() => void) | null,
+): void {
+  if (focusedElement() !== null) {
+    return;
+  }
+  if (toSession !== null && !returnsTo(opener)) {
+    toSession();
+    return;
+  }
+  (returnsTo(opener) ? opener : reportButton())?.focus();
 }
 
 function reportAnchor(clicked: DOMRect | null): DOMRect {
@@ -118,6 +137,36 @@ function reportToWrite(
   return writer === "claude" && draft !== null ? postedReport(draft) : null;
 }
 
+function draftAsked(draft: ReportDraft, asked: Asked): ReportDraft {
+  return asked === null
+    ? draft
+    : {
+        ...draft,
+        title: asked.report.title,
+        type: asked.report.type,
+        sections: draft.sections.map((section) => ({
+          ...section,
+          text: textIn(asked.report, section.kind) ?? section.text,
+        })),
+      };
+}
+
+function textIn(
+  { sections }: Report,
+  of: Report["sections"][number]["kind"],
+): string | null {
+  return sections.find(({ kind }) => kind === of)?.text ?? null;
+}
+
+function startOf(
+  asked: Asked,
+  words: string,
+): { reviewed: string | null; writer: ReportWriter | null } {
+  return asked === null
+    ? { reviewed: null, writer: null }
+    : { reviewed: words, writer: "as-is" };
+}
+
 function DraftWait({
   failed,
   onBack,
@@ -142,6 +191,29 @@ function DraftWait({
   );
 }
 
+function toDraft({
+  reviewed,
+  asked,
+  gathered: { data, isPending },
+}: {
+  reviewed: string | null;
+  asked: Asked;
+  gathered: ReturnType<typeof useReportDiagnostics>;
+}): ReportDraftInput | null {
+  if (reviewed === null) {
+    return null;
+  }
+  if (asked !== null) {
+    return {
+      words: reviewed,
+      diagnostics: textIn(asked.report, "diagnostics"),
+    };
+  }
+  return isPending
+    ? null
+    : { words: reviewed, diagnostics: data?.text ?? null };
+}
+
 export function ReportFlow() {
   const step = useReportStep();
   const words = useReportWords();
@@ -150,19 +222,22 @@ export function ReportFlow() {
   const screen = useReportedScreen();
   const clicked = useReportAnchor();
   const opener = useReportOpener();
+  const toSession = useReportSessionFocus();
   const edited = useReportIsEdited();
   const sending = useReportSending();
   const { write, goTo, discardEdits } = useProblemReportActions();
-  const [reviewed, setReviewed] = useState<string | null>(null);
-  const diagnostics = useReportDiagnostics({ sessionId, failure, screen });
+  const asked = useAskedReport();
+  const start = startOf(asked, words);
+  const [reviewed, setReviewed] = useState(start.reviewed);
+  const diagnostics = useReportDiagnostics(
+    asked === null ? { sessionId, failure, screen } : null,
+  );
   const tracker = useReportTracker();
   const draft = useReportDraft(
-    reviewed === null || diagnostics.isPending
-      ? null
-      : { words: reviewed, diagnostics: diagnostics.data?.text ?? null },
+    toDraft({ reviewed, asked, gathered: diagnostics }),
   );
   const preferences = usePreferences();
-  const [chosenWriter, setChosenWriter] = useState<ReportWriter | null>(null);
+  const [chosenWriter, setChosenWriter] = useState(start.writer);
   const writer = chosenWriter ?? preferences.data?.reportWriter ?? "as-is";
   const toWrite =
     step === "review" ? reportToWrite(writer, draft.data ?? null) : null;
@@ -175,9 +250,7 @@ export function ReportFlow() {
     goTo("describe");
   };
   const returnFocus = () => {
-    if (focusedElement() === null) {
-      (returnsTo(opener) ? opener : reportButton())?.focus();
-    }
+    returnFocusTo(opener, toSession);
   };
 
   return (
@@ -218,7 +291,7 @@ export function ReportFlow() {
           <DraftWait failed={draft.isError} onBack={back} />
         ) : (
           <ReviewForm
-            draft={draft.data}
+            draft={draftAsked(draft.data, asked)}
             hidden={hiddenIn(draft.data, {
               diagnostics: diagnostics.data?.hidden ?? [],
               writing,

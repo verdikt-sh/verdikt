@@ -121,6 +121,21 @@ describe.each(ADAPTERS)(
       });
     });
 
+    it("names the folders in a folder, neither its files nor its links, and none in a missing one", async () => {
+      const disk = await open();
+      const own = await withOwnFolder(disk);
+      await disk.port.makeFolder(join(own, "agents"), PRIVATE_FOLDER);
+      await disk.port.link(join(own, "skills"), join(own, "linked"));
+
+      await expect(disk.port.foldersIn(own)).resolves.toEqual([
+        "agents",
+        "skills",
+      ]);
+      await expect(disk.port.foldersIn(join(own, "nothing"))).resolves.toEqual(
+        [],
+      );
+    });
+
     it("tells a path under a file as missing", async () => {
       const disk = await open();
       const own = await withOwnFolder(disk);

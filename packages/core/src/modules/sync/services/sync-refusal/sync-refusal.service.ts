@@ -14,6 +14,7 @@ import { SYNC_REFUSAL_CODES } from "@repo/server-contract/errors";
 
 const ROWS_NAMED_BY_THEIR_TASK: ReadonlySet<string> = new Set([
   "task.save",
+  "task.label",
   "taskActivity.save",
 ]);
 

@@ -35,6 +35,7 @@ import { BlobStoreService } from "~/blob-store/blob-store.service";
 import { DocumentSettingsRepository } from "~/documents/database/document-settings.repository";
 import { DocumentsService } from "~/documents/documents.service";
 import { blobKeyOf } from "~/documents/domain/document/blob-key";
+import { SYNC_CHANNEL } from "~/libs/postgres/sync-sequence";
 import type { StorageLimits } from "~/storage/domain/storage-policy";
 import type { StoredKind } from "~/storage/domain/stored-kind";
 import type { StorageService } from "~/storage/storage.service";
@@ -47,7 +48,6 @@ import type {
   Applied,
   SyncRepositoryPort,
 } from "~/sync/database/sync.repository.port";
-import { SYNC_CHANNEL } from "~/sync/database/sync.tables";
 import {
   type Mutation,
   MutationRegistry,
@@ -104,7 +104,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await sql`truncate document, comment, comment_thread, task, task_activity, automation_copy, sync_counter,
+  await sql`truncate document, comment, comment_thread, task, task_activity, automation_copy, member_task_label, sync_counter,
     sync_client, sync_refused_mutation`.execute(db);
   blobs = new InMemoryBlobStoreAdapter();
   sync = new SyncRepository(db);
@@ -287,6 +287,7 @@ function apply(mutation: Mutation, hasBlob = held): Promise<Applied> {
     organizationId: OURS,
     mutation,
     keep: true,
+    managesLabels: false,
     hasBlob: (hash) => hasBlob(hash),
   });
 }
@@ -427,6 +428,7 @@ describe("the content of a deleted document", () => {
     const { results } = await handler.execute(
       new PushMutationsCommand({
         memberId: ALEX,
+        managesLabels: false,
         clientId: randomUUIDv7(),
         mutations: [{ id: 1, name, args }],
       }),

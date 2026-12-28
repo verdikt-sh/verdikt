@@ -11,6 +11,11 @@ export interface SharedTasks {
   ids: readonly string[];
 }
 
+export interface SharedRepoNames {
+  organizationId: string;
+  memberId: string | null;
+}
+
 export interface CommentFilters {
   organizationId: string;
   since: Date;
@@ -37,7 +42,7 @@ export interface WrittenComments extends MemberOnDocument {
 
 export interface SharedContentRepositoryPort {
   tasks(shared: SharedTasks): Promise<SharedTask[]>;
-  repoNames(organizationId: string): Promise<string[]>;
+  repoNames(shared: SharedRepoNames): Promise<string[]>;
   threads(filters: CommentFilters): Promise<StartedThreads[]>;
   comments(filters: CommentFilters): Promise<WrittenComments[]>;
 }

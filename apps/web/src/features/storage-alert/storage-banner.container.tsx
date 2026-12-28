@@ -14,8 +14,9 @@ export function StorageBannerContainer() {
   const { connection } = useCurrentConnection();
   const status = useStorageStatus(connection?.orgId ?? null);
   const dismissed = useDismissedAlerts();
-  const onInsights = useLocation({
-    select: ({ pathname }) => pathname === "/insights",
+  const onServerInsights = useLocation({
+    select: ({ pathname, search }) =>
+      pathname === "/insights" && (search.tab ?? "costs") !== "costs",
   });
   const pause = useSharingPause();
   const { dismiss } = useDismissedAlertsActions();
@@ -28,7 +29,7 @@ export function StorageBannerContainer() {
     return null;
   }
   const detailShown =
-    onInsights && pause === null && detail !== null && detail.length > 0;
+    onServerInsights && pause === null && detail !== null && detail.length > 0;
   if (detailShown) {
     return null;
   }

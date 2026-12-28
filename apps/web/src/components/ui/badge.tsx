@@ -21,6 +21,10 @@ const badgeVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         hint: "rounded-full border-border px-1.5 py-0 text-muted-foreground",
         tag: "h-auto rounded-md border-border px-1.5 py-0.5 text-muted-foreground",
+        label:
+          "h-6 max-w-56 min-w-0 shrink justify-start rounded-md border-border bg-card px-2 py-0 text-foreground",
+        found:
+          "h-6 max-w-72 min-w-0 shrink justify-start rounded-md border-dashed border-border px-2 py-0 text-muted-foreground",
         file: "h-auto rounded-md border-info/50 px-1.5 py-0.5 font-mono text-info",
         caution:
           "h-auto rounded-md border-warning/25 bg-warning/8 px-1.5 py-0.5 text-warning",
@@ -47,6 +51,8 @@ type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
 const TEXT_ROLES: Partial<Record<BadgeVariant, string>> = {
   hint: "text-chip",
   tag: "text-tag",
+  label: "text-tag",
+  found: "text-tag",
   file: "text-tag",
   caution: "text-tag",
   yours: "text-tag",

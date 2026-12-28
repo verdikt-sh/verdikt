@@ -58,6 +58,9 @@ function serveFakeHost(host: FakeHost): MessagePort {
         startedAt: new Date(0).toISOString(),
         bootMs: 1,
       })),
+      watchCommandWrites: os.system.watchCommandWrites.handler(
+        async function* () {},
+      ),
     },
     terminal: {
       open: os.terminal.open.handler(({ input }) => {

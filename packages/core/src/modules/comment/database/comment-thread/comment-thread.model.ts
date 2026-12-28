@@ -22,16 +22,17 @@ import {
   sql,
 } from "kysely";
 
-type CommentTables = CommentDb extends Kysely<infer Tables> ? Tables : never;
+export type CommentTables =
+  CommentDb extends Kysely<infer Tables> ? Tables : never;
 
-type Bumped<Table extends keyof CommentTables> = OnConflictUpdateBuilder<
+export type Bumped<Table extends keyof CommentTables> = OnConflictUpdateBuilder<
   OnConflictDatabase<CommentTables, Table>,
   OnConflictTables<Table>
 >;
 
 export interface ThreadFilter {
   ids: readonly string[] | null;
-  taskId: string | null;
+  taskIds: readonly string[] | null;
   path: string | null;
 }
 
@@ -182,6 +183,9 @@ export function updateComment(
       deleted_at: update.ref("excluded.deleted_at"),
       body: update.ref("excluded.body"),
       edited_at: update.ref("excluded.edited_at"),
+      written_with: sql<
+        string | null
+      >`coalesce(excluded.written_with, case when comment.body = excluded.body then comment.written_with end)`,
     }))
     .whereRef("comment.thread_id", "=", "excluded.thread_id");
 }
@@ -269,8 +273,8 @@ export function myThreadsMatching(
     .$if(filter.ids !== null, (query) =>
       query.where("id", "in", filter.ids ?? []),
     )
-    .$if(filter.taskId !== null, (query) =>
-      query.where("task_id", "=", filter.taskId ?? ""),
+    .$if(filter.taskIds !== null, (query) =>
+      query.where("task_id", "in", filter.taskIds ?? []),
     )
     .$if(filter.path !== null, (query) =>
       query.where("path", "=", filter.path ?? ""),
@@ -296,8 +300,8 @@ export function theirThreadsMatching(
     .$if(filter.ids !== null, (query) =>
       query.where("member_comment_thread.id", "in", filter.ids ?? []),
     )
-    .$if(filter.taskId !== null, (query) =>
-      query.where("member_comment_thread.task_id", "=", filter.taskId ?? ""),
+    .$if(filter.taskIds !== null, (query) =>
+      query.where("member_comment_thread.task_id", "in", filter.taskIds ?? []),
     )
     .$if(filter.path !== null, (query) =>
       query.where("member_comment_thread.path", "=", filter.path ?? ""),
@@ -380,7 +384,7 @@ export async function threadsNamed(
   db: CommentDb,
   ids: readonly string[],
 ): Promise<Selectable<CommentThreadTable>[]> {
-  const anywhere = { taskId: null, path: null };
+  const anywhere = { taskIds: null, path: null };
   const mine = await myThreadsMatching(db, { ...anywhere, ids }).execute();
   const found = new Set(mine.map(({ id }) => id));
   const others = ids.filter((id) => !found.has(id));
@@ -398,7 +402,10 @@ export async function threadsNamed(
 export async function commentsIn(
   db: CommentDb,
   threadIds: readonly string[],
-): Promise<Selectable<CommentTable>[]> {
+): Promise<ReadonlyMap<string, Selectable<CommentTable>[]>> {
+  if (threadIds.length === 0) {
+    return new Map();
+  }
   const mine = await db
     .selectFrom("comment")
     .selectAll()
@@ -415,10 +422,11 @@ export async function commentsIn(
     .where("member_comment.thread_id", "in", threadIds)
     .execute();
   const mapper = new CommentThreadMapper();
-  return [
+  const comments = [
     ...mine,
     ...theirs.map((row) => mapper.fromMemberComment(row)),
   ].toSorted((left, right) => left.id.localeCompare(right.id));
+  return Map.groupBy(comments, ({ thread_id: threadId }) => threadId);
 }
 
 export function onDocument({

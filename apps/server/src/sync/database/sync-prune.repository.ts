@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { type RawBuilder, sql } from "kysely";
 
 import { leaving } from "~/libs/postgres/leaving-rows";
+import { notifyReached, takeSequence } from "~/libs/postgres/sync-sequence";
 import type { StoredSize } from "~/storage/storage.service";
 import { lockContentToErase } from "~/sync/database/content-lock.repository";
 import type {
@@ -10,10 +11,6 @@ import type {
   SyncPruneRepositoryPort,
 } from "~/sync/database/sync-prune.repository.port";
 import { PRUNED_ANCHOR } from "~/sync/database/sync-row.mapper";
-import {
-  notifyReached,
-  takeSequence,
-} from "~/sync/database/sync-sequence.repository";
 import {
   SYNC_DB,
   type SyncDb,
@@ -55,7 +52,7 @@ const THREADS_PER_BATCH = 100;
 const EMPTIED: Record<PrunedTable, RawBuilder<unknown>> = {
   document: sql``,
   comment_thread: sql`, anchor_json = ${PRUNED_ANCHOR}`,
-  comment: sql`, body = ''`,
+  comment: sql`, body = '', written_with = null`,
 };
 
 function textArray(ids: readonly string[]): RawBuilder<unknown> {

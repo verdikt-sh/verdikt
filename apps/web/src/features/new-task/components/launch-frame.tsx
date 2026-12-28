@@ -73,7 +73,7 @@ export function LaunchPane({
       >
         {children}
       </div>
-      <div className="flex h-13 shrink-0 items-center justify-between gap-3 border-t px-4">
+      <div className="flex min-h-13 shrink-0 items-center justify-between gap-3 border-t px-4 py-2">
         {footer}
       </div>
     </section>

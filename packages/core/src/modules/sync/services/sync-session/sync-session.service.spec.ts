@@ -6,7 +6,6 @@ import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import type {
   DocumentContent,
-  DocumentUpload,
   PokeClosure,
   PokeListener,
   PokeWatch,
@@ -16,6 +15,7 @@ import type {
   PushBatch,
   SentDocument,
   ServerDocument,
+  DocumentUpload,
 } from "@repo/core/modules/server/adapters/server-api/server-api.port";
 import {
   ServerAppTooOldException,

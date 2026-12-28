@@ -7,6 +7,7 @@ import type {
   SignInRead,
   SignInRun,
 } from "@repo/core/modules/agent-account/adapters/account-provider/account-provider.port";
+import { OWN_ACCOUNT_ID } from "@repo/core/modules/agent-account/domain/agent-account.catalog";
 
 export interface FakeSignIn {
   email: string;
@@ -30,6 +31,11 @@ const OWN_CONVERSATIONS: AccountConversations = {
   seenAs: "/own/projects",
 };
 
+interface FakeAccountProviderOptions {
+  own?: () => Promise<AccountConversations>;
+  root?: string;
+}
+
 export class FakeAccountProviderAdapter implements AccountProviderPort {
   public readonly reads: string[] = [];
   public readonly removed: string[] = [];
@@ -40,10 +46,16 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
   private readonly folders = new Set<string>();
   private next: FakeSignIn = { email: "alex@example.com", code: "code" };
 
-  public constructor(
-    private readonly ownConversations: () => Promise<AccountConversations> = () =>
-      Promise.resolve(OWN_CONVERSATIONS),
-  ) {}
+  private readonly own: () => Promise<AccountConversations>;
+  private readonly root: string;
+
+  public constructor({
+    own = () => Promise.resolve(OWN_CONVERSATIONS),
+    root = "",
+  }: FakeAccountProviderOptions = {}) {
+    this.own = own;
+    this.root = root;
+  }
 
   public signsInAs(next: Partial<FakeSignIn>): void {
     this.next = { ...this.next, ...next };
@@ -149,10 +161,22 @@ export class FakeAccountProviderAdapter implements AccountProviderPort {
     own,
   }: ProviderAccount): Promise<AccountConversations> {
     return own
-      ? this.ownConversations()
+      ? this.own()
       : Promise.resolve({
-          folder: `/conversations/${id}`,
-          seenAs: `/accounts/${id}/projects`,
+          folder: `${this.root}/conversations/${id}`,
+          seenAs: `${this.root}/accounts/${id}/projects`,
         });
+  }
+
+  public async everyConversations(): Promise<AccountConversations[]> {
+    const ids = new Set([...this.folders, ...this.removed]);
+    return [
+      await this.own(),
+      ...(await Promise.all(
+        [...ids]
+          .filter((id) => id !== OWN_ACCOUNT_ID)
+          .map((id) => this.conversationsOf({ id, own: false })),
+      )),
+    ];
   }
 }

@@ -1,3 +1,4 @@
+import type { AnchorUnit } from "@repo/passage/quote-anchor";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -5,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MeasuredVirtualListHandle } from "~/components/virtual-list";
 import { useAnchorRows } from "~/features/reader/hooks/use-anchor-rows";
 import type { AnchorMark } from "~/features/reader/lib/anchor/paint";
-import type { AnchorUnit } from "~/features/reader/lib/anchor/quote-anchor";
 import type { AnchorCapture } from "~/lib/comment-anchor";
 
 const MARK: AnchorMark = {

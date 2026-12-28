@@ -21,6 +21,7 @@ export interface MutationToApply extends ClientMutation {
   organizationId: string;
   mutation: Mutation;
   keep: boolean;
+  managesLabels: boolean;
   hasBlob(hash: string): Promise<boolean>;
 }
 

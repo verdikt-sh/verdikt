@@ -26,6 +26,7 @@ function connectionTo(orgId: string, name: string): ServerConnection {
     incompatibility: null,
     copiesConversations: true,
     deletesConversations: true,
+    membersReadInsights: true,
   };
 }
 

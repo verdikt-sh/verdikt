@@ -28,6 +28,7 @@ describe("agentAccountContract", () => {
   it("shows a space whose account is to choose and a session that waits", () => {
     const overview = {
       accounts: [],
+      adding: [],
       spaces: [{ spaceId: ORG, provider: "claude", accountId: null }],
       sessions: [
         {

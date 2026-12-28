@@ -93,11 +93,15 @@ export class AccountFolderService {
   }
 
   public conversationsOf(accountId: string): AccountConversations {
-    const root = this.port.root();
     return {
-      folder: join(dirname(root), CONVERSATIONS_FOLDER, accountId),
-      seenAs: join(root, accountId, PROJECTS),
+      folder: join(this.conversationsFolder(), accountId),
+      seenAs: join(this.port.root(), accountId, PROJECTS),
     };
+  }
+
+  public async everyConversations(): Promise<AccountConversations[]> {
+    const accountIds = await this.port.foldersIn(this.conversationsFolder());
+    return accountIds.map((accountId) => this.conversationsOf(accountId));
   }
 
   public async remove(accountId: string): Promise<void> {
@@ -109,6 +113,10 @@ export class AccountFolderService {
       await this.port.removeFolder(place.folder);
     }
     await this.port.removeLeftovers();
+  }
+
+  private conversationsFolder(): string {
+    return join(dirname(this.port.root()), CONVERSATIONS_FOLDER);
   }
 
   private async ownFolder(): Promise<ClaudeCodeFolder> {

@@ -3,6 +3,11 @@ import type {
   ReleaseChannel as CoreReleaseChannel,
 } from "@repo/core/modules/config/config.config";
 import {
+  type AppLink,
+  isAppLink,
+  isReleaseVersion,
+} from "@repo/sdk/electron-bridge";
+import {
   type Notification,
   type NotificationPermission,
   type NotificationScope,
@@ -44,6 +49,8 @@ export const HOST_NOTIFICATION_PERMISSION =
 export const HOST_OPEN_NOTIFICATION_SETTINGS =
   "verdikt:host:open-notification-settings";
 export const HOST_CLEAR_NOTIFICATIONS = "verdikt:host:clear-notifications";
+export const HOST_APP_REQUEST = "verdikt:host:app-request";
+export const HOST_APP_ANSWERED = "verdikt:host:app-answered";
 
 export const HOST_SERVICE = "host";
 
@@ -131,6 +138,7 @@ export const HOST_ENV = {
   logsDir: "VERDIKT_LOGS_DIR",
   shellEnvironment: "VERDIKT_SHELL_ENV",
   agentCommandExecutable: "VERDIKT_AGENT_COMMAND_EXECUTABLE",
+  commandClient: "VERDIKT_COMMAND_CLIENT",
   compileCacheDir: "VERDIKT_COMPILE_CACHE_DIR",
   runId: "VERDIKT_RUN_ID",
   testAgents: "VERDIKT_TEST_AGENTS",
@@ -182,6 +190,34 @@ export type ClearNotificationsMessage = {
   scope: NotificationScope;
 };
 
+export type AppRequest =
+  | { kind: "show"; link: AppLink | null }
+  | { kind: "quit" }
+  | { kind: "move" }
+  | { kind: "install-update"; version: string };
+
+export const APP_ANSWERS = [
+  "done",
+  "not-needed",
+  "outside-applications",
+  "notice-only",
+  "failed",
+] as const;
+
+export type AppAnswer = (typeof APP_ANSWERS)[number];
+
+export type AppRequestMessage = {
+  type: typeof HOST_APP_REQUEST;
+  requestId: string;
+  request: AppRequest;
+};
+
+export type AppAnsweredMessage = {
+  type: typeof HOST_APP_ANSWERED;
+  requestId: string;
+  answer: AppAnswer;
+};
+
 export type NotificationPermissionMessage = {
   type: typeof HOST_NOTIFICATION_PERMISSION;
   permission: NotificationPermission;
@@ -196,6 +232,7 @@ export type ParentToHostMessage =
   | HostSecretAnswer
   | FolderPickedMessage
   | NotificationTestedMessage
+  | AppAnsweredMessage
   | NotificationPermissionMessage;
 
 export type HostToParentMessage =
@@ -209,6 +246,7 @@ export type HostToParentMessage =
   | NotifyMessage
   | TestNotificationMessage
   | { type: typeof HOST_OPEN_NOTIFICATION_SETTINGS }
+  | AppRequestMessage
   | ClearNotificationsMessage;
 
 export function messageType(value: unknown): unknown {
@@ -234,6 +272,18 @@ function isRequestId(value: unknown): value is string {
   return typeof value === "string" && value !== "";
 }
 
+function isAppRequest(value: unknown): value is AppRequest {
+  const kind = field(value, "kind");
+  if (kind === "show") {
+    const link = field(value, "link");
+    return link === null || isAppLink(link);
+  }
+  if (kind === "install-update") {
+    return isReleaseVersion(field(value, "version"));
+  }
+  return kind === "quit" || kind === "move";
+}
+
 export function isParentToHostMessage(
   value: unknown,
 ): value is ParentToHostMessage {
@@ -256,6 +306,13 @@ export function isParentToHostMessage(
     return (
       isRequestId(field(value, "requestId")) &&
       notificationPermissionSchema.safeParse(field(value, "permission")).success
+    );
+  }
+  if (type === HOST_APP_ANSWERED) {
+    const answer = field(value, "answer");
+    return (
+      isRequestId(field(value, "requestId")) &&
+      APP_ANSWERS.some((known) => known === answer)
     );
   }
   if (type === HOST_NOTIFICATION_PERMISSION) {
@@ -296,6 +353,12 @@ export function isHostToParentMessage(
   }
   if (type === HOST_TEST_NOTIFICATION) {
     return isRequestId(field(value, "requestId"));
+  }
+  if (type === HOST_APP_REQUEST) {
+    return (
+      isRequestId(field(value, "requestId")) &&
+      isAppRequest(field(value, "request"))
+    );
   }
   if (type === HOST_CLEAR_NOTIFICATIONS) {
     return notificationScopeSchema.safeParse(field(value, "scope")).success;

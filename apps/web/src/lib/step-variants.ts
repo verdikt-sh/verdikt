@@ -18,6 +18,7 @@ export type RunVariant = NonNullable<TaskRunStep["variants"]>[number];
 type Join = TaskRunStep["join"];
 
 export type VariantLine = {
+  seq: number | null;
   rank: number;
   label: string;
   note: string;
@@ -114,6 +115,7 @@ export function variantLines(
         variant.seq === null ? null : (subFlows.get(variant.seq) ?? null);
       const look = variantLook(variant, sub);
       return {
+        seq: variant.seq,
         rank: variant.rank,
         label: variant.label,
         note: [

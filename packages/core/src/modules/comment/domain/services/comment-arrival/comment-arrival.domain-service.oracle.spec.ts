@@ -108,6 +108,7 @@ function arrivalsOf(history: History): CommentArrival[] {
       ? []
       : [
           {
+            writtenWith: null,
             commentId: written.id,
             threadId: THREAD,
             taskId: TASK,
@@ -146,6 +147,7 @@ function entityOf(written: Written): CommentEntity {
   return new CommentEntity({
     id: written.id,
     props: {
+      writtenWith: null,
       orgId: ORG,
       owner: written.owner,
       visibility: "organization",

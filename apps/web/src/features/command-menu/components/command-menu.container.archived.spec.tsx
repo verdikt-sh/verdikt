@@ -38,6 +38,10 @@ vi.mock("~/lib/host", async (importOriginal) => {
   return {
     ...(await importOriginal<object>()),
     orpc: createTanstackQueryUtils({
+      label: {
+        tasks: () => new Promise(() => undefined),
+        used: () => new Promise(() => undefined),
+      },
       comment: { listUnread: () => new Promise(() => undefined) },
       server: { get: () => new Promise(() => undefined) },
       preference: {
@@ -204,7 +208,11 @@ async function renderHome() {
     detected: true,
   });
   queryClient.setQueryData(claudeCodeQuery().queryKey, {
-    installation: { path: "/usr/local/bin/claude", version: "2.1.0" },
+    installation: {
+      agent: "Claude",
+      path: "/usr/local/bin/claude",
+      version: "2.1.0",
+    },
   });
   render(
     <QueryClientProvider client={queryClient}>

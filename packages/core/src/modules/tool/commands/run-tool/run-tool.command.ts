@@ -11,6 +11,7 @@ export interface RunToolProps {
   given: ToolGiven;
   shown: ShownTool;
   trusts: boolean;
+  byPerson: boolean;
   conversationId: string | null;
 }
 

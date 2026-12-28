@@ -12,6 +12,10 @@ import {
 } from "~/components/ui/dialog";
 import { useConfirmDialog } from "~/hooks/use-confirm";
 
+export type FocusTarget = {
+  readonly current: { focus: () => void } | null;
+};
+
 type ScriptQuestionDialogProps = {
   title: ReactNode;
   description: ReactNode;
@@ -20,7 +24,8 @@ type ScriptQuestionDialogProps = {
   trust: { label: string; onClick: () => void; disabled?: boolean } | null;
   other?: { label: string; onClick: () => void } | undefined;
   initialFocus?: RefObject<HTMLElement | null>;
-  focusWithoutOpener?: RefObject<HTMLElement | null> | undefined;
+  focusWithoutOpener?: FocusTarget | undefined;
+  onClose?: (() => void) | undefined;
 };
 
 export function ScriptQuestionDialog({
@@ -32,6 +37,7 @@ export function ScriptQuestionDialog({
   other,
   initialFocus,
   focusWithoutOpener,
+  onClose,
 }: ScriptQuestionDialogProps) {
   const safeButton = useRef<HTMLButtonElement>(null);
   const [opener] = useState(() =>
@@ -47,7 +53,7 @@ export function ScriptQuestionDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) safe.onClick();
+        if (!open) (onClose ?? safe.onClick)();
       }}
     >
       <DialogContent
