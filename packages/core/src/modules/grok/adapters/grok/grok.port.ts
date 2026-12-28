@@ -24,11 +24,22 @@ export interface GrokHook {
   timeoutSeconds: number;
 }
 
+export interface GrokSkill {
+  name: string;
+  description: string | null;
+  source: string;
+  file: string | null;
+}
+
 export interface GrokPort {
   stamp(executable: string): Promise<string | null>;
   printedVersion(executable: string): Promise<string | null>;
   isSignedIn(executable: string): Promise<boolean | null>;
   listedModels(executable: string): Promise<readonly GrokListedModel[] | null>;
+  listedSkills(
+    executable: string,
+    folder: string,
+  ): Promise<readonly GrokSkill[] | null>;
   keepHooks(hooks: readonly GrokHook[]): Promise<string>;
   conversationLines(
     home: string,

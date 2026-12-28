@@ -3,12 +3,14 @@ import type {
   CodexHookTrust,
   CodexInstructions,
   CodexListedModel,
+  CodexSkill,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
   answerIdSchema,
   bundledModelsSchema,
   configAnswerSchema,
   hooksListAnswerSchema,
+  skillsAnswerSchema,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.schema";
 
 const LISTED = "list";
@@ -61,6 +63,21 @@ export function hookTrustIn(
     )
     .map(({ key, currentHash }) => ({ key, hash: currentHash }));
   return trusted.length === hooks.length ? trusted : null;
+}
+
+export function listedSkillsIn(line: string): CodexSkill[] | null {
+  const read = skillsAnswerSchema.safeParse(parsed(line));
+  return read.success
+    ? read.data.result.data
+        .flatMap((folder) => folder.skills)
+        .filter(({ enabled }) => enabled)
+        .map(({ name, description, scope, path }) => ({
+          name,
+          description,
+          scope,
+          file: path,
+        }))
+    : null;
 }
 
 export function instructionsIn(line: string): CodexInstructions | null {

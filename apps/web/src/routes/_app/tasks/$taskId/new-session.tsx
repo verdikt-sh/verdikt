@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { agentsPromptedBy } from "~/lib/agents";
 import {
   flowListQuery,
+  preferencesQuery,
   repoListQuery,
   skillListQuery,
   taskListQuery,
@@ -24,7 +26,12 @@ export const Route = createFileRoute("/_app/tasks/$taskId/new-session")({
       ?.repos.find(({ name }) => name === task?.repoName);
     if (task !== undefined && repo !== undefined) {
       const start = { startRef: null, taskId };
-      void queryClient.query(skillListQuery(repo.id, start)).catch(() => null);
+      const preferences = queryClient.getQueryData(preferencesQuery().queryKey);
+      for (const agent of agentsPromptedBy(preferences)) {
+        void queryClient
+          .query(skillListQuery(repo.id, { ...start, agent }))
+          .catch(() => null);
+      }
       void queryClient.query(flowListQuery(repo.id, start)).catch(() => null);
     }
   },

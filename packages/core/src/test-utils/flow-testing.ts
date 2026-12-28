@@ -331,6 +331,7 @@ export async function askFlowCheckFrom(
     agentId: "claude",
     agentVersion: null,
     agent: null,
+    folder: () => Promise.resolve(null),
   });
   return bed.receiver.askFlowCheck({
     token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",

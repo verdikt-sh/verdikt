@@ -1,5 +1,3 @@
-import type { Skill } from "@repo/sdk";
-
 import { messageOf, MESSAGES } from "~/lib/messages";
 import { PROMPT_LIMIT } from "~/lib/prompt-limit";
 
@@ -30,8 +28,6 @@ export const PREFERENCES_LOAD: LoadCodes = {
   loading: "PREFERENCES.LOADING",
   failed: "PREFERENCES.NOT_LOADED",
 };
-
-export const NO_SKILLS: readonly Skill[] = [];
 
 export const PROMPT_PLACEHOLDER =
   "Describe the task. Type / for skills, drop a file to insert its path.";

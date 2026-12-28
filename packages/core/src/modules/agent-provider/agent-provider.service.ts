@@ -11,6 +11,8 @@ import {
   AgentWithoutSessionsException,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
 
+export { AgentSkillsUnreadException } from "@repo/core/modules/agent-provider/domain/agent/agent.exceptions";
+
 export {
   AGENT_COMMAND_VARIABLE,
   AGENT_DEFAULT_MODEL,
@@ -19,6 +21,7 @@ export {
   eventNamesIn,
   NO_HOOK_FACTS,
   PROJECT_SKILLS_FOLDER,
+  TASK_AGENT,
   TOKEN_SOURCE_LINES_AT_ONCE,
 } from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
 
@@ -34,6 +37,8 @@ export type {
   AgentReport,
   AgentSessionLaunch,
   AgentSessions,
+  AgentSkill,
+  AgentSkills,
   AgentStart,
   AgentStatus,
   AgentUnattendedRuns,
@@ -130,7 +135,7 @@ export class AgentProviderService {
       status: sessions !== null && sessions.status !== null,
       resume: sessions?.resumes ?? false,
       "locks-folder": sessions?.locksFolder ?? false,
-      skills: sessions?.listsSkills ?? false,
+      skills: sessions !== null && sessions.skills !== null,
       accounts: description.accounts,
       "sign-in": signIn !== null,
       print: print !== null,

@@ -2,6 +2,8 @@ import type { LaunchFrom, Repo } from "@repo/sdk";
 
 export type StartAsk = { startRef: string | null; taskId: string | null };
 
+export type SkillAsk = StartAsk & { agent?: string };
+
 export type FlowReadOptions = { from?: LaunchFrom; start?: StartAsk };
 
 export const AT_DEFAULT: StartAsk = { startRef: null, taskId: null };

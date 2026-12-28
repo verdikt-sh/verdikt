@@ -28,6 +28,7 @@ it("passes each agent through, field by field", () => {
       { mode: "ask" as const, label: "Ask", description: "Asks first" },
     ],
     newLineKeys: null,
+    skillSign: null,
     skillsFolder: ".codex/skills",
     startsByDefault: false,
   };

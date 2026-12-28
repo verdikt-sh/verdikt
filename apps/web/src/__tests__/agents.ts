@@ -42,6 +42,7 @@ export const CLAUDE: Agent = {
   ],
   newLineKeys: "\u001B\r",
   skillsFolder: ".claude/skills",
+  skillSign: "/",
   startsByDefault: true,
 };
 
@@ -58,6 +59,7 @@ export const CODEX: Agent = {
     "models",
     "status",
     "resume",
+    "skills",
     "sign-in",
   ],
   permissionModes: [
@@ -70,6 +72,7 @@ export const CODEX: Agent = {
   ],
   newLineKeys: "\n",
   skillsFolder: null,
+  skillSign: "$",
   startsByDefault: false,
 };
 

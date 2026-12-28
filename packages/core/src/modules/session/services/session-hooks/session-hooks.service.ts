@@ -23,13 +23,9 @@ import {
   type HookReceiverPort,
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
-import {
-  SkillCallDomainService,
-  type StepPrompt,
-} from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import type { StepPrompt } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
 import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
 import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
-import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
   HOOK_TOKEN_VARIABLE,
   HOOK_URL_VARIABLE,
@@ -46,6 +42,7 @@ import { SessionFrictionService } from "@repo/core/modules/session/services/sess
 import { SessionHookAnswersService } from "@repo/core/modules/session/services/session-hook-answers/session-hook-answers.service";
 import { SessionLastReplyService } from "@repo/core/modules/session/services/session-last-reply/session-last-reply.service";
 import { SessionReplyFinishService } from "@repo/core/modules/session/services/session-reply-finish/session-reply-finish.service";
+import { SessionSkillCallService } from "@repo/core/modules/session/services/session-skill-call/session-skill-call.service";
 import { SessionStatusReportService } from "@repo/core/modules/session/services/session-status-report/session-status-report.service";
 import { SessionStatusService } from "@repo/core/modules/session/services/session-status/session-status.service";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
@@ -85,7 +82,8 @@ export interface HooksOwner {
   effort: string | null;
   agentId: string;
   agentVersion: string | null;
-  agent: Pick<AgentSessions, "status" | "conversation"> | null;
+  agent: Pick<AgentSessions, "status" | "conversation" | "skills"> | null;
+  folder: () => Promise<string | null>;
 }
 
 interface StartHooks extends HooksOwner {
@@ -114,7 +112,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
     private readonly lastReplies: SessionLastReplyService,
-    private readonly skillCalls: SkillCallDomainService,
+    private readonly skillCalls: SessionSkillCallService,
     private readonly frictions: SessionFrictionService,
     private readonly answers: SessionHookAnswersService,
     private readonly usage: SessionUsageService,
@@ -351,7 +349,10 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         conversation,
       });
     }
-    this.calledSkill({ queued, start, read, at });
+    Object.assign(
+      start,
+      this.skillCalls.heard({ sessionId: queued.sessionId, start, read, at }),
+    );
     if (conversation !== null) {
       void this.usage.heard(queued.sessionId, {
         event: read.event,
@@ -402,43 +403,6 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         conversation,
       });
     }
-  }
-
-  private calledSkill({
-    queued,
-    start,
-    read: { event, facts },
-    at,
-  }: Omit<ReceivedReport, "report"> & { start: StartHooks }): void {
-    if (event === "model-switched" && facts.switchedModel !== null) {
-      start.model = facts.switchedModel;
-    }
-    const heard = {
-      event,
-      promptId: facts.promptId,
-      step: start.stepPrompt,
-    };
-    const call = this.skillCalls.callOf({
-      ...heard,
-      skillCall: facts.skillCall,
-    });
-    start.stepPrompt = this.skillCalls.stepPromptAfter(heard);
-    if (call === null) {
-      return;
-    }
-    this.events.publish(
-      new SessionSkillCalledEvent({
-        taskId: start.taskId,
-        sessionId: queued.sessionId,
-        conversationId: facts.conversationId ?? start.conversationId,
-        skill: call.skill,
-        caller: call.caller,
-        stepIndex: start.stepIndex,
-        model: start.model,
-        effort: facts.effortLevel ?? start.effort,
-        at,
-      }),
-    );
   }
 
   private async recordStale(received: KeptReport): Promise<void> {

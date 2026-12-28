@@ -626,6 +626,7 @@ const NO_FACTS: HookFacts = {
   lastAssistantMessage: null,
   promptId: null,
   skillCall: null,
+  typedSkills: [],
   switchedModel: null,
   effortLevel: null,
   workflowRunId: null,

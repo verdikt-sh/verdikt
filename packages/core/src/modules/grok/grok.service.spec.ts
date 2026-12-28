@@ -328,4 +328,48 @@ describe("GrokService", () => {
     vi.spyOn(bed.grok, "conversationLines").mockRejectedValue(new Error("no"));
     await expect(closing()).resolves.toMatchObject({ message: null });
   });
+
+  function skillsIn(folder = "/work/repo") {
+    const source = bed.service.agent().sessions?.skills?.source;
+    if (source?.from !== "agent") {
+      throw new TypeError("grok tells its skills itself");
+    }
+    return source.list(folder);
+  }
+
+  describe("the skills of a folder", () => {
+    const REVIEW = { name: "review", description: "Read a diff.", file: null };
+
+    it("are the ones the program tells, the project's apart, one per name", async () => {
+      bed.grok.skills = [
+        { ...REVIEW, source: "project" },
+        { ...REVIEW, source: "user" },
+        { ...REVIEW, name: "tdd", source: "user" },
+      ];
+
+      await expect(skillsIn()).resolves.toEqual([
+        { ...REVIEW, level: "project" },
+        { ...REVIEW, name: "tdd", level: "personal" },
+      ]);
+    });
+
+    it("are asked once for two readers at the same time, and again for the next", async () => {
+      await Promise.all([skillsIn(), skillsIn(), skillsIn("/other")]);
+      await skillsIn();
+
+      expect(bed.grok.asked).toEqual([
+        "skills /work/repo",
+        "skills /other",
+        "skills /work/repo",
+      ]);
+    });
+
+    it("are none without the program, and unknown when it gives no answer", async () => {
+      bed.grok.skills = null;
+      await expect(skillsIn()).resolves.toBeNull();
+
+      bed.shell.runnables.clear();
+      await expect(skillsIn()).resolves.toEqual([]);
+    });
+  });
 });

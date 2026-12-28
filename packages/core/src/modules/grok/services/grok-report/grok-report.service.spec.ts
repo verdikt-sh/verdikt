@@ -118,4 +118,15 @@ describe("GrokReportService", () => {
       });
     },
   );
+
+  it.each([
+    ["/tdd the login", ["tdd"]],
+    ["/tools:ask", ["tools:ask"]],
+    ["Fix it with /tdd", []],
+    ["/usr/bin is full", []],
+  ])("reads the skill %j calls", (prompt, typedSkills) => {
+    expect(
+      reports.read("UserPromptSubmit", { prompt }).facts.typedSkills,
+    ).toEqual(typedSkills);
+  });
 });

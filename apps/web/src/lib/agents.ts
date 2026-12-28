@@ -1,4 +1,4 @@
-import type { Agent, AgentCapability } from "@repo/sdk";
+import type { Agent, AgentCapability, Preferences } from "@repo/sdk";
 
 import { capitalized } from "~/lib/capitalized";
 
@@ -43,4 +43,10 @@ export function agentShortNameOf(
   id: string,
 ): string {
   return agentIn(agents, id)?.shortLabel ?? capitalized(id);
+}
+
+export function agentsPromptedBy(
+  preferences: Pick<Preferences, "agent"> | undefined,
+): string[] {
+  return [...new Set([TASK_AGENT, preferences?.agent ?? TASK_AGENT])];
 }

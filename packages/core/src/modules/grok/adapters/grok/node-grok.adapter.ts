@@ -6,12 +6,14 @@ import { lineAnswer } from "@repo/core/libs/process/line-answer";
 import {
   answerIdIn,
   listedModelsIn,
+  listedSkillsIn,
   pluginFilesOf,
 } from "@repo/core/modules/grok/adapters/grok/grok.mapper";
 import type {
   GrokHook,
   GrokListedModel,
   GrokPort,
+  GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import {
   GROK_PROJECTS_FOLDER,
@@ -32,11 +34,21 @@ export interface NodeGrokOptions {
   logger: Pick<LoggerPort, "warn">;
 }
 
+interface GrokRun {
+  id: string;
+  args: string[];
+  cwd: string;
+  timeoutMs: number;
+  maxBytes: number;
+}
+
 const VERSION_TIMEOUT_MS = 5000;
 const SIGN_IN_TIMEOUT_MS = 5000;
 const MODELS_TIMEOUT_MS = 10_000;
+const SKILLS_TIMEOUT_MS = 10_000;
 const SHORT_OUTPUT_BYTES = 64 * 1024;
 const MODELS_OUTPUT_BYTES = 8 * 1024 * 1024;
+const SKILLS_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 const SIGNED_IN = "Logged in";
 const NOT_SIGNED_IN = "Not logged in";
@@ -147,6 +159,20 @@ export class NodeGrokAdapter implements GrokPort {
     return answer;
   }
 
+  public async listedSkills(
+    executable: string,
+    folder: string,
+  ): Promise<readonly GrokSkill[] | null> {
+    const ran = await this.ran(executable, {
+      id: "skills",
+      args: ["inspect", "--json"],
+      cwd: folder,
+      timeoutMs: SKILLS_TIMEOUT_MS,
+      maxBytes: SKILLS_OUTPUT_BYTES,
+    });
+    return ran === null ? null : listedSkillsIn(ran.output);
+  }
+
   public async keepHooks(hooks: readonly GrokHook[]): Promise<string> {
     const { pluginFolder } = this.options;
     for (const [path, content] of Object.entries(pluginFilesOf(hooks))) {
@@ -191,20 +217,30 @@ export class NodeGrokAdapter implements GrokPort {
 
   private async printed(
     executable: string,
-    { id, ...run }: { id: string; args: string[]; timeoutMs: number },
+    run: Pick<GrokRun, "id" | "args" | "timeoutMs">,
   ): Promise<string | null> {
+    const ran = await this.ran(executable, {
+      ...run,
+      cwd: "/",
+      maxBytes: SHORT_OUTPUT_BYTES,
+    });
+    return ran === null ? null : `${ran.output}${ran.stderr}`.trim();
+  }
+
+  private async ran(
+    executable: string,
+    { id, ...run }: GrokRun,
+  ): Promise<{ output: string; stderr: string } | null> {
     try {
       const { exit, output, stderr } = await this.options.processes.run({
         owner: ownerOf(id),
         command: executable,
-        cwd: "/",
         env: this.options.shell.agentEnvironment({}),
-        maxBytes: SHORT_OUTPUT_BYTES,
         ...run,
       });
       const decoder = new TextDecoder();
       return exit.code === 0
-        ? `${decoder.decode(output)}${decoder.decode(stderr)}`.trim()
+        ? { output: decoder.decode(output), stderr: decoder.decode(stderr) }
         : null;
     } catch (error) {
       this.options.logger.warn("a grok command could not run", {

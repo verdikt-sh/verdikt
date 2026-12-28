@@ -60,4 +60,22 @@ describe("CodexReportService", () => {
       expect(ask).toEqual({ ask: "permission", request: "" });
     },
   );
+
+  it.each([
+    ["$tdd the login", ["tdd"]],
+    ["Fix it with $tools:ask, then $tdd. Then $tdd", ["tools:ask", "tdd"]],
+    ["/tdd costs 5$ or a$b, in $$", []],
+  ])("reads the skills %j names", (prompt, typedSkills) => {
+    expect(
+      reports.read("UserPromptSubmit", { prompt }).facts.typedSkills,
+    ).toEqual(typedSkills);
+  });
+
+  it("reads none in the prompt of a subagent, which nobody typed", () => {
+    const body = { prompt: "$tdd", agent_id: "agent-1" };
+
+    expect(reports.read("UserPromptSubmit", body).facts.typedSkills).toEqual(
+      [],
+    );
+  });
 });

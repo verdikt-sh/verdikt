@@ -4,6 +4,7 @@ import type {
   AgentModel,
   AgentModelList,
   AgentSignInState,
+  AgentSkill,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   AGENT_DEFAULT_MODEL,
@@ -13,9 +14,12 @@ import {
   GROK_PORT,
   type GrokListedModel,
   type GrokPort,
+  type GrokSkill,
 } from "@repo/core/modules/grok/adapters/grok/grok.port";
 import { GROK_AGENT } from "@repo/core/modules/grok/domain/grok-agent/grok-agent.catalog";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+
+const PROJECT_SKILL = "project";
 
 const VERSION = /\d+\.\d+\.\d+\S*/u;
 
@@ -50,10 +54,24 @@ function modelOf(listed: GrokListedModel): AgentModel {
   };
 }
 
+function skillOf({ name, description, source, file }: GrokSkill): AgentSkill {
+  return {
+    name,
+    description,
+    level: source === PROJECT_SKILL ? "project" : "personal",
+    file,
+  };
+}
+
 @Injectable()
 export class GrokInstallationService {
   private version: Kept<string> | null = null;
   private models: readonly AgentModel[] | null = null;
+
+  private readonly skills = new Map<
+    string,
+    Promise<readonly AgentSkill[] | null>
+  >();
 
   public constructor(
     @Inject(GROK_PORT) private readonly port: GrokPort,
@@ -83,6 +101,18 @@ export class GrokInstallationService {
     return this.models ?? (await this.read(path));
   }
 
+  public skillsIn(folder: string): Promise<readonly AgentSkill[] | null> {
+    const running = this.skills.get(folder);
+    if (running !== undefined) {
+      return running;
+    }
+    const reading = this.readSkills(folder).finally(() =>
+      this.skills.delete(folder),
+    );
+    this.skills.set(folder, reading);
+    return reading;
+  }
+
   public async signInState(): Promise<AgentSignInState> {
     const path = await this.locate();
     const signedIn = path === null ? null : await this.port.isSignedIn(path);
@@ -101,6 +131,21 @@ export class GrokInstallationService {
       .filter(({ id }) => id !== AGENT_DEFAULT_MODEL)
       .map(modelOf);
     return this.models;
+  }
+
+  private async readSkills(
+    folder: string,
+  ): Promise<readonly AgentSkill[] | null> {
+    const path = await this.locate();
+    const listed =
+      path === null ? [] : await this.port.listedSkills(path, folder);
+    return (
+      listed
+        ?.filter(
+          ({ name }, at) => listed.findIndex((one) => one.name === name) === at,
+        )
+        .map(skillOf) ?? null
+    );
   }
 
   private async versionOf(path: string): Promise<string | null> {
