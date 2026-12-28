@@ -52,6 +52,11 @@ export class SessionViewService {
     return byTask;
   }
 
+  public async busyIn(taskId: string): Promise<SessionView | null> {
+    const views = (await this.forTasks([taskId])).get(taskId) ?? [];
+    return views.find((view) => this.mayBeBusy(view)) ?? null;
+  }
+
   public async busyAmong(
     places: readonly SessionPlace[],
   ): Promise<Set<string>> {
@@ -61,7 +66,7 @@ export class SessionViewService {
     return new Set(
       [...held.values()]
         .flat()
-        .filter(({ status }) => isBusy(status))
+        .filter((view) => this.mayBeBusy(view))
         .map(({ id }) => id),
     );
   }
@@ -105,5 +110,9 @@ export class SessionViewService {
       conversationMissing: this.conversations.isMissing(session.id),
       agent: session.agent,
     };
+  }
+
+  private mayBeBusy({ id, state, status }: SessionView): boolean {
+    return isBusy(status) || (state === "on" && this.status.isSilent(id));
   }
 }

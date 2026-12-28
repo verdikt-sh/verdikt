@@ -1,7 +1,7 @@
 import type { Session } from "@repo/sdk";
 
 import { useAgentLabel, useAgentMark } from "~/api/agent.queries";
-import { AgentIcon } from "~/components/agent-icon";
+import { AgentMark } from "~/components/agent-mark";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -32,8 +32,8 @@ export function SessionTitle({
   hooksOff,
 }: SessionTitleProps) {
   const status = useSessionStatus(session);
-  const agent = useAgentLabel(session.agent);
   const mark = useAgentMark(session.agent);
+  const agent = useAgentLabel(session.agent);
   const silent = useSessionSilent(session);
   const unheard = messageOf(hooksOff ? "SESSION.HOOKS_OFF" : "SESSION.SILENT", {
     agent,
@@ -49,12 +49,7 @@ export function SessionTitle({
       </span>
       <WorkHere taskId={taskId}>{session.title}</WorkHere>
       <StatusGlyph status={status} />
-      {mark !== null && (
-        <span className="flex shrink-0 items-center gap-1 text-row-muted">
-          <AgentIcon path={mark.icon} className="size-3.5" />
-          <span className="max-lg:sr-only">{mark.shortLabel}</span>
-        </span>
-      )}
+      <AgentMark mark={mark} name="wide-only" className="text-row-muted" />
       {(hooksOff || silent) && session.state === "on" && (
         <Tooltip>
           <TooltipTrigger asChild>

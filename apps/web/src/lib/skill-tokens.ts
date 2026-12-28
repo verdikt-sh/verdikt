@@ -8,6 +8,8 @@ import type {
 import { isLocalDraft } from "~/lib/flow-launch-from";
 import { matching } from "~/lib/name-matching";
 
+export type FlowStart = "none" | "flow" | "looking" | "unread";
+
 export type SkillToken = { start: number; end: number; typed: string };
 
 export type PromptEdit = { text: string; caret: number };
@@ -139,6 +141,23 @@ export function localDraftOf(
 ): string | null {
   const flow = flowNamedIn(prompt, flows);
   return flow !== null && isLocalDraft(flow) ? flow.name : null;
+}
+
+export function flowStartOf(
+  prompt: string,
+  flows: {
+    flows: readonly Pick<FlowSummary, "name">[];
+    listed: boolean;
+    failed: boolean;
+  },
+): FlowStart {
+  if (!mayStartAFlow(prompt, flows)) {
+    return "none";
+  }
+  if (flows.listed) {
+    return "flow";
+  }
+  return flows.failed ? "unread" : "looking";
 }
 
 export function mayStartAFlow(

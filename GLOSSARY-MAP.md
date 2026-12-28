@@ -53,7 +53,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Agent provider](./packages/core/src/modules/agent-provider/GLOSSARY.md): technical; hands the rest of Verdikt the coding agents it can run, each behind one port.
 - [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with, builds its starts, and reads its hook calls and conversation files.
 - [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
-- [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; holds a session with Codex, its hooks approved for that launch alone, or runs it once without a terminal user and reads the closing message it leaves in a file.
+- [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; holds a session with Codex, its hooks approved for that start alone, or runs it once without a terminal user and reads the closing message it leaves in a file.
 - [Git](./packages/core/src/modules/git/GLOSSARY.md): technical; runs git on a repository of this device, in an internal mode that reads and a user mode that checks out.
 - [Database](./packages/core/src/modules/database/GLOSSARY.md): technical; opens the database of the host, SQLite, or of the server, Postgres, migrated when the side chooses.
 - [Health](./packages/core/src/modules/health/GLOSSARY.md): technical; tells whether the server can serve.
@@ -86,7 +86,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Worktree → Open in**: a task or a file opens in the folder `WorktreeService.placeOf` gives, and nothing opens while the worktree is not ready.
 - **Shell environment → Open in**: a custom command runs in the `SHELL` of the agent environment, the shell a task's terminal opens (ADR-0062); on Linux an app is detected, then started, by its program on that environment's `PATH` (ADR-0149).
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
-- **Process → Codex**: `codex --version`, the list of models and the sign-in are short commands, and the question about the hooks a dialogue with `codex app-server`, all started, recorded and reaped through `ProcessService`.
+- **Process → Codex**: `codex --version`, the list of models and the sign-in are short commands, and the questions about the hooks and the user's own instructions dialogues with `codex app-server`, all started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
 - **Shell environment → Codex**: `codex` is looked for with `ShellEnvironmentService.locate` in the PATH of the agent environment, again once a shell read still under way is done; the flow's start check reaches it through `AgentProviderService.missing`.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.

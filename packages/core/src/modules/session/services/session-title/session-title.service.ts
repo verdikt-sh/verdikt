@@ -82,7 +82,10 @@ export class SessionTitleService {
     session: SessionAggregate,
     taskTitled = false,
   ): Promise<void> {
-    const printer = this.agents.printerFor(session.agent);
+    const printer =
+      session.stepIndex === null
+        ? this.agents.find(session.agent)
+        : this.agents.printerFor(session.agent);
     const print = printer?.print ?? null;
     if (taskTitled || print === null || !session.asksShortTitle()) {
       return;

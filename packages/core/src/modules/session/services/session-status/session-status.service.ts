@@ -236,6 +236,10 @@ export class SessionStatusService {
     }
   }
 
+  public isSilent(sessionId: string): boolean {
+    return this.silent.has(sessionId);
+  }
+
   private async apply(
     queued: QueuedSession,
     change: StatusChange,

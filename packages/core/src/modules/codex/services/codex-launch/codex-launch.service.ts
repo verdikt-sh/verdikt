@@ -13,6 +13,7 @@ import type {
   CodexHook,
   CodexHookTrust,
 } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
+import { CODEX_HOOK_EVENTS } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
@@ -24,17 +25,6 @@ export interface TrustedHooks {
   hooks: readonly CodexHook[];
   trust: readonly CodexHookTrust[];
 }
-
-const HOOK_EVENTS = [
-  "SessionStart",
-  "UserPromptSubmit",
-  "PermissionRequest",
-  "PostToolUse",
-  "SubagentStop",
-  "Stop",
-  "Interrupt",
-  "SessionEnd",
-] as const;
 
 const HOOK_TIMEOUT_SECONDS = 2;
 
@@ -48,18 +38,18 @@ const PERMISSION_MODE_FLAGS: Readonly<
   "full-access": ["-s", "danger-full-access", "-a", "never"],
 };
 
-export function joinedInstruction(own: string | null, added: string): string {
-  return own === null || own.trim() === "" ? added : `${own}\n\n${added}`;
-}
-
 @Injectable()
 export class CodexLaunchService {
   public hooksOf(commandVariable: string): CodexHook[] {
-    return HOOK_EVENTS.map((event) => ({
+    return [...CODEX_HOOK_EVENTS.keys()].map((event) => ({
       event,
       command: `"$${commandVariable}" hook ${event}`,
       timeoutSeconds: HOOK_TIMEOUT_SECONDS,
     }));
+  }
+
+  public joinedInstruction(own: string | null, added: string): string {
+    return own === null || own.trim() === "" ? added : `${own}\n\n${added}`;
   }
 
   public argumentsOf(

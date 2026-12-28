@@ -24,7 +24,6 @@ import type { SessionEventMoment } from "@repo/core/modules/session/domain/sessi
 import { TASK_AGENT } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type FirstStart,
-  isBusy,
   type SessionConversation,
   type SessionExit,
   type SessionState,
@@ -243,9 +242,8 @@ export class SessionService implements OnApplicationBootstrap {
     return this.views.forTasks(taskIds);
   }
 
-  public async busyIn(taskId: string): Promise<SessionView | null> {
-    const sessions = (await this.forTasks([taskId])).get(taskId) ?? [];
-    return sessions.find(({ status }) => isBusy(status)) ?? null;
+  public busyIn(taskId: string): Promise<SessionView | null> {
+    return this.views.busyIn(taskId);
   }
 
   public busyAmong(places: readonly SessionPlace[]): Promise<Set<string>> {

@@ -175,6 +175,7 @@ export const SCREENS: readonly Reach[] = [
       "chosen-repo",
     ],
     specs: [
+      "agent-choice",
       "claude-code",
       "claude-models",
       "flow-fields",

@@ -2079,3 +2079,17 @@ it("starts no other agent by itself when the chosen one is gone", async () => {
     expect(launchButton()).toBeEnabled();
   });
 });
+
+it("never hands a slash prompt to another agent while the flows are not read", async () => {
+  findBothAgents();
+  const { prompt } = await openNewTask({
+    preferences: { ...PREFERENCES, agent: "codex" },
+  });
+  await screen.findByRole("button", { name: "Agent: Codex" });
+
+  fireEvent.change(prompt, { target: { value: "/review the login" } });
+  pressConfirm();
+
+  expect(screen.getByRole("button", { name: "Agent: Codex" })).toBeVisible();
+  expect(host.create).not.toHaveBeenCalled();
+});

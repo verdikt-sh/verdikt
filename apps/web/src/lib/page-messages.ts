@@ -59,6 +59,7 @@ export type PageCode =
   | "TERMINAL.LOST"
   | "TERMINAL.NOT_RESIZED"
   | "PAGE.NOT_LOADED"
+  | "AGENTS.CANNOT_START"
   | "AGENTS.CHOOSE_ANOTHER"
   | "AGENTS.FLOW_RUNS_WITH"
   | "AGENTS.LOOKING"
@@ -288,6 +289,7 @@ export const PAGE_MESSAGES = {
     detail: "Verdikt could not load this page. Try again in a moment.",
     action: "Try again",
   },
+  "AGENTS.CANNOT_START": { text: "Can't start here" },
   "AGENTS.CHOOSE_ANOTHER": { text: "Choose another agent." },
   "AGENTS.FLOW_RUNS_WITH": {
     text: "This flow runs with {agent}. Its steps can name another agent.",

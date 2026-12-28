@@ -132,6 +132,7 @@ describe("a session of Codex", () => {
     await expect(heard()).resolves.toEqual([
       { sessionId: SESSION, status: "idle", markedUnread: false, silent: true },
     ]);
+    await expect(sessions.busyIn(TASK)).resolves.toMatchObject({ id: SESSION });
   });
 
   it("refuses a locked task folder, which an approval could open", async () => {

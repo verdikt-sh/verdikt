@@ -24,6 +24,7 @@ import {
   type CodexPort,
 } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { CODEX_AGENT } from "@repo/core/modules/codex/domain/codex-agent/codex-agent.catalog";
+import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const COMMAND = CODEX_AGENT.command;
@@ -31,8 +32,6 @@ const COMMAND = CODEX_AGENT.command;
 const VERSION_TIMEOUT_MS = 2000;
 
 const VERSION = /\d+\.\d+\.\d+\S*/u;
-
-const USUAL_HOME = ".codex";
 
 const SETTINGS_FILE = "config.toml";
 
@@ -78,6 +77,7 @@ export class CodexInstallationService {
     @Inject(CODEX_PORT) private readonly port: CodexPort,
     @Inject(CODEX_CLI_PORT) private readonly cli: CodexCliPort,
     private readonly shellEnvironment: ShellEnvironmentService,
+    private readonly home: CodexHomeService,
   ) {}
 
   public locate(): Promise<string | null> {
@@ -121,7 +121,7 @@ export class CodexInstallationService {
     path: string,
     hooks: readonly CodexHook[],
   ): Promise<readonly CodexHookTrust[] | null> {
-    const stamp = (await this.port.stamp(path)) ?? "";
+    const stamp = JSON.stringify([await this.port.stamp(path), hooks]);
     if (this.trust?.stamp === stamp) {
       return this.trust.value;
     }
@@ -159,15 +159,9 @@ export class CodexInstallationService {
   }
 
   private async settingsStamp(path: string): Promise<string> {
-    const { CODEX_HOME: chosen = "", HOME: home = "" } =
-      this.shellEnvironment.agentEnvironment({});
-    const settings = join(
-      chosen === "" ? join(home, USUAL_HOME) : chosen,
-      SETTINGS_FILE,
-    );
     const stamps = await Promise.all([
       this.port.stamp(path),
-      this.port.stamp(settings),
+      this.port.stamp(join(this.home.path(), SETTINGS_FILE)),
     ]);
     return JSON.stringify(stamps);
   }

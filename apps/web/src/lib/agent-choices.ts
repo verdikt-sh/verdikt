@@ -9,6 +9,8 @@ type OneOf<Values> = {
 
 export type ChoiceChange = OneOf<StartPreferences>;
 
+const FIRST_EFFORT = "high";
+
 const FIRST_CHOICE = {
   model: "default",
   effort: null,
@@ -24,7 +26,7 @@ export function keptChoiceOf(
     return preferences;
   }
   const kept = preferences.agentChoices[agent.id] ?? FIRST_CHOICE;
-  return { ...kept, effort: kept.effort ?? preferences.effort };
+  return { ...kept, effort: kept.effort ?? FIRST_EFFORT };
 }
 
 export function choiceSettingOf(

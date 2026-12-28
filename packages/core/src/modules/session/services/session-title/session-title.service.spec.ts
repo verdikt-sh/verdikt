@@ -70,7 +70,7 @@ describe("SessionTitleService", () => {
   }
 
   function create(
-    session: NewSession = NEW_SESSION,
+    session: NewSession & { agent?: string } = NEW_SESSION,
     step: StepStart | null = null,
   ) {
     return bed.module.get(SessionService).create(session, step);
@@ -246,6 +246,21 @@ describe("SessionTitleService", () => {
       ]);
     });
     expect((await stored()).title).toBe("/research Fix the login page");
+  });
+
+  it("asks no other agent to read the prompt of a session the user started", async () => {
+    await create({ ...NEW_SESSION, agent: "codex" });
+    await create({
+      ...NEW_SESSION,
+      id: "0190a3c2-7b1e-7c00-8000-0000000000bb",
+      prompt: "Export the orders",
+    });
+
+    await vi.waitFor(() => {
+      expect(claudeCode.asked).toHaveLength(1);
+    });
+    expect(JSON.stringify(claudeCode.asked)).toContain("Export the orders");
+    expect(JSON.stringify(claudeCode.asked)).not.toContain(FIRST_LINE);
   });
 
   it("asks another agent for the short title when the agent of the first step cannot print one", async () => {

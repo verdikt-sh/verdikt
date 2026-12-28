@@ -7,17 +7,18 @@ import {
   Preference,
   PreferenceMenus,
 } from "~/features/new-task/components/preference-menus";
-import type { AgentChoice } from "~/features/new-task/hooks/use-agent-choice";
+import type { ChosenAgent } from "~/features/new-task/hooks/use-agent-choice";
 import {
   placeholderOf,
   PREFERENCES_LOAD,
   retryOf,
 } from "~/features/new-task/lib/composer";
 import type { Choice } from "~/lib/choices";
+import { MESSAGES } from "~/lib/messages";
 
 const LABEL = "Agent";
 
-type AgentMenusProps = { chosen: AgentChoice; layout?: MenusLayout };
+type AgentMenusProps = { chosen: ChosenAgent; layout?: MenusLayout };
 
 function choiceOf({ id, label, icon }: Agent): Choice<string> {
   return {
@@ -28,11 +29,17 @@ function choiceOf({ id, label, icon }: Agent): Choice<string> {
   };
 }
 
-function choicesOf({ offered, agent }: AgentChoice): Choice<string>[] {
+function choicesOf({ offered, agent }: ChosenAgent): Choice<string>[] {
   const listed = offered.map(choiceOf);
   return agent === null || offered.includes(agent)
     ? listed
-    : [...listed, { ...choiceOf(agent), description: "Can't start here" }];
+    : [
+        ...listed,
+        {
+          ...choiceOf(agent),
+          description: MESSAGES["AGENTS.CANNOT_START"].text,
+        },
+      ];
 }
 
 function AgentMenu({ chosen, layout }: Required<AgentMenusProps>) {

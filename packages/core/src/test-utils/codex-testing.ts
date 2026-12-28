@@ -5,6 +5,7 @@ import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-c
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
@@ -41,12 +42,13 @@ export function codexBed(): CodexBed {
   const environment = shellOver(shell);
   const cli = new FakeCodexCliAdapter();
   const files = new FakeCodexAdapter();
-  const conversation = new CodexConversationService(environment);
+  const home = new CodexHomeService(environment);
+  const conversation = new CodexConversationService(home);
   return {
     service: new CodexService(
       files,
       new CodexStartDomainService(),
-      new CodexInstallationService(files, cli, environment),
+      new CodexInstallationService(files, cli, environment, home),
       new CodexLaunchService(),
       new CodexReportService(),
       conversation,

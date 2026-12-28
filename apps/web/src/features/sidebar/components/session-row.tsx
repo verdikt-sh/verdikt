@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
 import { useAgentMark } from "~/api/agent.queries";
-import { AgentIcon } from "~/components/agent-icon";
+import { AgentMark } from "~/components/agent-mark";
 import { StatusGlyph } from "~/components/status-glyph";
 import { Input } from "~/components/ui/input";
 import { RowAgent, useRowName } from "~/features/sidebar/components/row-agent";
@@ -111,14 +111,12 @@ export function SessionRow({
             {row.label}
           </Link>
           <RowAgent agent={row.agent} />
-          {row.agent === null && mark !== null && (
-            <span
-              title={mark.label}
-              className="ml-auto shrink-0 text-muted-foreground group-data-dim/row:opacity-65"
-            >
-              <AgentIcon path={mark.icon} className="size-3.5" />
-              <span className="sr-only">{mark.shortLabel}</span>
-            </span>
+          {row.agent === null && (
+            <AgentMark
+              mark={mark}
+              name="hidden"
+              className="ml-auto text-muted-foreground group-data-dim/row:opacity-65"
+            />
           )}
         </span>
       )}

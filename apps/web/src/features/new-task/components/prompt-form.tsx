@@ -38,7 +38,7 @@ import { newTaskOf } from "~/lib/new-task";
 import { NO_FLOW_NAME, PLAIN_SESSION } from "~/lib/new-task-search";
 import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
-import { flowNamedIn, localDraftOf, mayStartAFlow } from "~/lib/skill-tokens";
+import { flowNamedIn, localDraftOf, flowStartOf } from "~/lib/skill-tokens";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
 
@@ -67,7 +67,7 @@ export function PromptForm({
   const gone = branchGoneOf(repo, flows);
   const chosen = useAgentChoice(chosenEffort, {
     needs: "sessions",
-    startsFlow: mayStartAFlow(prompt, flows),
+    flowStart: flowStartOf(prompt, flows),
   });
   const { choice, problem } = chosen;
   const chooseRepo = useChooseRepo();

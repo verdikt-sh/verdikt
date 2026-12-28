@@ -16,6 +16,7 @@ import { NodeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/node-c
 import { CodexService } from "@repo/core/modules/codex/codex.service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
+import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import { CodexLaunchService } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
@@ -66,6 +67,7 @@ const HOME_FOLDER = "codex-home";
       ],
     },
     CodexStartDomainService,
+    CodexHomeService,
     CodexInstallationService,
     CodexLaunchService,
     CodexReportService,

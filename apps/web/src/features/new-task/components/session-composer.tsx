@@ -36,7 +36,7 @@ import type { Space } from "~/lib/in-space";
 import { newSessionLabel } from "~/lib/new-session-label";
 import { notify } from "~/lib/notify";
 import { isTooLong } from "~/lib/prompt-limit";
-import { mayStartAFlow } from "~/lib/skill-tokens";
+import { flowStartOf, mayStartAFlow } from "~/lib/skill-tokens";
 
 type SessionComposerProps = {
   taskId: string;
@@ -81,7 +81,7 @@ export function SessionComposer({
   const [effort, setEffort] = useState<Effort | null>(null);
   const chosen = useAgentChoice(
     { effort, onEffort: setEffort },
-    { needs, startsFlow: mayStartAFlow(prompt, flows) },
+    { needs, flowStart: repo === null ? "none" : flowStartOf(prompt, flows) },
   );
   const { choice, problem, flowNote } = chosen;
   const canCreate =

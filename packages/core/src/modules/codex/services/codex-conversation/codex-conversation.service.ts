@@ -1,4 +1,3 @@
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { Injectable } from "@nestjs/common";
@@ -7,10 +6,9 @@ import type {
   ConversationMessage,
   TranscriptMessage,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
+import { CodexHomeService } from "@repo/core/modules/codex/services/codex-home/codex-home.service";
 import { z } from "zod";
 
-const CODEX_FOLDER = ".codex";
 const SESSIONS_FOLDER = "sessions";
 const DATED_FOLDERS = 3;
 const ROLLOUT = "rollout-";
@@ -87,19 +85,10 @@ export class CodexConversationService implements AgentConversation {
 
   public readonly saidIn = saidIn;
 
-  public constructor(
-    private readonly shellEnvironment: ShellEnvironmentService,
-  ) {}
+  public constructor(private readonly home: CodexHomeService) {}
 
   public folder(): string {
-    const env = this.shellEnvironment.agentEnvironment({});
-    const configured = env.CODEX_HOME ?? "";
-    return join(
-      configured === ""
-        ? join(env.HOME ?? homedir(), CODEX_FOLDER)
-        : configured,
-      SESSIONS_FOLDER,
-    );
+    return join(this.home.path(), SESSIONS_FOLDER);
   }
 
   public usageIn(): null {

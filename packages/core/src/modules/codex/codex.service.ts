@@ -31,7 +31,6 @@ import { CodexConversationService } from "@repo/core/modules/codex/services/code
 import { CodexInstallationService } from "@repo/core/modules/codex/services/codex-installation/codex-installation.service";
 import {
   CodexLaunchService,
-  joinedInstruction,
   type TrustedHooks,
 } from "@repo/core/modules/codex/services/codex-launch/codex-launch.service";
 import { CodexReportService } from "@repo/core/modules/codex/services/codex-report/codex-report.service";
@@ -122,7 +121,7 @@ export class CodexService implements OnApplicationBootstrap {
     if (model === AGENT_DEFAULT_MODEL) {
       return null;
     }
-    const listed = await this.installation.modelsOf(path);
+    const listed = await this.inTime(this.installation.modelsOf(path));
     if (listed === null) {
       return effort;
     }
@@ -159,7 +158,9 @@ export class CodexService implements OnApplicationBootstrap {
         effort,
         trusted,
         instruction:
-          own === null ? null : joinedInstruction(own.text, start.instruction),
+          own === null
+            ? null
+            : this.launches.joinedInstruction(own.text, start.instruction),
       }),
       env: {},
       tellsStatus: trusted !== null,
@@ -170,10 +171,7 @@ export class CodexService implements OnApplicationBootstrap {
     try {
       const path = await this.installation.locate();
       if (path !== null) {
-        await Promise.all([
-          this.trusted(path, AGENT_COMMAND_VARIABLE),
-          this.installation.instructionsOf(path),
-        ]);
+        await this.trusted(path, AGENT_COMMAND_VARIABLE);
       }
     } catch (error) {
       this.logger.warn("what a Codex session needs could not be read ahead", {

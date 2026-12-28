@@ -24,12 +24,12 @@ describe("keptChoiceOf", () => {
     });
   });
 
-  it("starts another agent on its own defaults, never on the model of Claude Code", () => {
+  it("starts another agent on its own defaults, never on the model or the effort of Claude Code", () => {
     expect(
       keptChoiceOf({ ...PREFERENCES, model: "opus", effort: "low" }, OTHER),
     ).toEqual({
       model: "default",
-      effort: "low",
+      effort: "high",
       permissionMode: "own",
       fastMode: false,
     });

@@ -48,7 +48,11 @@ function DefaultEffort({ agent }: Pick<LookedUpAgent, "agent">) {
           ? setting
           : { ...setting, title: `${setting.title} of ${agent.label}` }
       }
-      detail="How long the agent thinks. You can change it for each session."
+      detail={
+        agent.startsByDefault
+          ? "How long the agent thinks. You can change it for each session."
+          : `How long ${agent.label} thinks with a model you choose. Its Default model follows your ${agent.label} settings.`
+      }
       value={keptChoiceOf(data, agent).effort}
       options={EFFORT_OPTIONS}
       onValueChange={(value) => {
