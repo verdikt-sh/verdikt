@@ -18,9 +18,10 @@ usage() {
   cat <<'EOF'
 
 Required: PROJECT, DOMAIN, ORG_NAME.
-Optional: REGION (europe-west1), VERSION (0.8.0), DB_TIER (db-custom-1-3840),
-TRUSTED_PROXIES (2), INGRESS (internal-and-cloud-load-balancing),
-CONVERSATIONS_MAX_GB (20).
+Optional: REGION (europe-west1), VERSION (the one the service runs, or 0.8.0 the
+first time), DB_TIER (db-custom-1-3840), TRUSTED_PROXIES (2),
+INGRESS (internal-and-cloud-load-balancing), CONVERSATIONS_MAX_GB (20),
+SELF_UPDATE (off; on lets an admin update the server from the app).
 EOF
 }
 
@@ -43,14 +44,19 @@ done
 : "${DOMAIN:?Set DOMAIN to the host name members will use, such as verdikt.example.com}"
 : "${ORG_NAME:?Set ORG_NAME to the name of the organization}"
 REGION="${REGION:-europe-west1}"
-VERSION="${VERSION:-0.8.0}"
+VERSION="${VERSION:-}"
 DB_TIER="${DB_TIER:-db-custom-1-3840}"
 TRUSTED_PROXIES="${TRUSTED_PROXIES:-2}"
 INGRESS="${INGRESS:-internal-and-cloud-load-balancing}"
 CONVERSATIONS_MAX_GB="${CONVERSATIONS_MAX_GB:-20}"
+SELF_UPDATE="${SELF_UPDATE:-off}"
 
 if [[ "$VERSION" == "latest" ]]; then
   echo "Pin VERSION to a release, such as 0.8.0: latest changes under you." >&2
+  exit 2
+fi
+if [[ "$SELF_UPDATE" != on && "$SELF_UPDATE" != off ]]; then
+  echo "Set SELF_UPDATE to on or off." >&2
   exit 2
 fi
 
@@ -63,13 +69,23 @@ BUCKET="${BUCKET:-$PROJECT-verdikt-blobs}"
 SA_NAME=verdikt-server
 SA="$SA_NAME@$PROJECT.iam.gserviceaccount.com"
 CONNECTION="$PROJECT:$REGION:$SQL_INSTANCE"
-IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/verdikt-sh/verdikt-server:$VERSION"
+UPDATER_ROLE=verdiktServerUpdater
 PASSWORD_SECRET=verdikt-db-password
 URL_SECRET=verdikt-database-url
 
 gc() { gcloud --project="$PROJECT" --quiet "$@"; }
 exists() { gc "$@" >/dev/null 2>&1; }
 step() { printf '\n==> %s\n' "$*"; }
+
+if [[ -z "$VERSION" ]]; then
+  # The version an admin may have installed from the app since the last run:
+  # going back to an older one would meet a database it refuses.
+  running="$(gc run services describe "$SERVICE" --region="$REGION" \
+    --format='value(spec.template.spec.containers[0].image)' 2>/dev/null || true)"
+  VERSION="${running##*:}"
+  [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || VERSION=0.8.0
+fi
+IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/verdikt-sh/verdikt-server:$VERSION"
 
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
@@ -174,6 +190,10 @@ env_vars=(
   "VERDIKT_CONVERSATIONS_MAX_GB=$CONVERSATIONS_MAX_GB"
   "LOG_LEVEL=info"
 )
+service_env_vars=("${env_vars[@]}")
+if [[ "$SELF_UPDATE" == on ]]; then
+  service_env_vars+=("VERDIKT_UPDATES=cloud-run")
+fi
 
 yaml_quote() { printf "'%s'" "${1//\'/\'\'}"; }
 
@@ -217,7 +237,7 @@ spec:
                   name: $URL_SECRET
                   key: latest
 EOF
-  for pair in "${env_vars[@]}"; do
+  for pair in "${service_env_vars[@]}"; do
     printf '            - name: %s\n              value: %s\n' \
       "${pair%%=*}" "$(yaml_quote "${pair#*=}")"
   done
@@ -245,6 +265,33 @@ gc run services replace "$workdir/service.yaml" --region="$REGION"
 # The server signs its members in itself: Cloud Run lets every request in.
 gc run services add-iam-policy-binding "$SERVICE" --region="$REGION" \
   --member=allUsers --role=roles/run.invoker >/dev/null
+
+step "Updates from the app: $SELF_UPDATE"
+custom_role="projects/$PROJECT/roles/$UPDATER_ROLE"
+member="serviceAccount:$SA"
+if [[ "$SELF_UPDATE" == on ]]; then
+  # The server may change this one service, run it as its own service account,
+  # and read the image it deploys. Nothing else.
+  if ! exists iam roles describe "$UPDATER_ROLE"; then
+    gc iam roles create "$UPDATER_ROLE" --title="Verdikt server updater" \
+      --permissions=run.services.get,run.services.update --stage=GA
+  fi
+  gc run services add-iam-policy-binding "$SERVICE" --region="$REGION" \
+    --member="$member" --role="$custom_role" >/dev/null
+  gc iam service-accounts add-iam-policy-binding "$SA" \
+    --member="$member" --role=roles/iam.serviceAccountUser >/dev/null
+  gc artifacts repositories add-iam-policy-binding "$REPOSITORY" \
+    --location="$REGION" --member="$member" \
+    --role=roles/artifactregistry.reader >/dev/null
+else
+  gc run services remove-iam-policy-binding "$SERVICE" --region="$REGION" \
+    --member="$member" --role="$custom_role" >/dev/null 2>&1 || true
+  gc iam service-accounts remove-iam-policy-binding "$SA" \
+    --member="$member" --role=roles/iam.serviceAccountUser >/dev/null 2>&1 || true
+  gc artifacts repositories remove-iam-policy-binding "$REPOSITORY" \
+    --location="$REGION" --member="$member" \
+    --role=roles/artifactregistry.reader >/dev/null 2>&1 || true
+fi
 
 step "Job verdikt-admin-link: issues a new first admin link"
 joined_env="$(
