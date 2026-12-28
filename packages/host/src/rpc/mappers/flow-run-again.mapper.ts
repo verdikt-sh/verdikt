@@ -81,7 +81,7 @@ export function toRunAgainView(read: GetRunAgainResult): RunAgainView {
         fastMode: read.newTask.choices.fastMode,
       },
       onCheckout: read.newTask.onCheckout,
-      secret: read.newTask.secret,
+      secrets: [...read.newTask.secrets],
     },
   };
 }

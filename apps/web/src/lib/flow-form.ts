@@ -1,14 +1,35 @@
-import type { FilledInputs, FlowDetail, FlowInput, InputType } from "@repo/sdk";
+import type {
+  FilledInputs,
+  FlowDetail,
+  FlowInput,
+  InputType,
+  StartBranch,
+} from "@repo/sdk";
+import type { StartPreferences } from "@repo/sdk/start-choice";
 
 import { asksValue, defaultOf } from "~/lib/flow-input";
 import { formatCount } from "~/lib/format";
+import type { Space } from "~/lib/in-space";
 import { messageOf } from "~/lib/messages";
 import { isTooLong, PROMPT_LIMIT } from "~/lib/prompt-limit";
 import { listedRowsOf, listValueOf } from "~/lib/run-again";
 
 export type FormValues = Readonly<Record<string, string>>;
 
-export type FlowFill = { values: FormValues; text: string };
+export type StartLike = {
+  taskId: string;
+  repoId: string;
+  branch: StartBranch | null;
+  choice: StartPreferences;
+  space: Space;
+  secrets: readonly string[];
+};
+
+export type FlowFill = {
+  values: FormValues;
+  text: string;
+  like?: StartLike;
+};
 
 export type FormControl =
   | "switch"

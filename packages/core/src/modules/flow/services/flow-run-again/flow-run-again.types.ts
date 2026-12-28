@@ -57,7 +57,7 @@ export interface AgainInNewTask {
   from: FlowLaunchFrom;
   choices: FlowChoices;
   onCheckout: boolean;
-  secret: boolean;
+  secrets: string[];
 }
 
 export interface RunAgainView {

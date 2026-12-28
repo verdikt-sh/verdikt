@@ -8,6 +8,7 @@ import type {
 export type AgainReason =
   | "unchanged"
   | "changed"
+  | "input"
   | "new"
   | "unfinished"
   | "conversation"
@@ -48,8 +49,12 @@ export interface CheckedVariant {
   checked: boolean;
 }
 
-export interface AbInput {
+export interface NextFlowInput {
   next: FlowSnapshot;
+  moved?: readonly string[];
+}
+
+export interface AbInput extends NextFlowInput {
   from: string;
   variants: readonly CheckedVariant[];
 }

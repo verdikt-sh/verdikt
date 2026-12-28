@@ -49,6 +49,17 @@ const REPORT = [
   "  - skill: implement",
   "",
 ].join("\n");
+const VAULT = [
+  "version: 2",
+  "inputs:",
+  "  client: { type: text, required: true }",
+  "  token: { type: text, required: true, secret: true }",
+  "labels:",
+  "  project: audit",
+  "steps:",
+  "  - skill: implement",
+  "",
+].join("\n");
 const LAST_ASKS = [
   "version: 2",
   "steps:",
@@ -85,6 +96,7 @@ describe("the commands of runs and steps", () => {
       { name: "last", text: LAST_ASKS },
       { name: "greets", text: GREETS },
       { name: "report", text: REPORT },
+      { name: "vault", text: VAULT },
       { name: "parts", text: IN_PARTS },
     ]);
     fakeFlowDiskOf(bed.app).putScripts(COMMAND_ROOT, {
@@ -229,6 +241,41 @@ describe("the commands of runs and steps", () => {
         /this task has project=mine[\s\S]*Try: verdikt task new \/report --input client=acme --repo \S+$/u,
       ),
     });
+  });
+
+  it("plays again a flow that did not change once its client did", async () => {
+    await start("/report acme");
+    await bed.run(["run", "stop", "--task", TASK]);
+    const again = ["run", "again", "--task", TASK, "--modified", "--dry-run"];
+    await expect(bed.run(again)).resolves.toMatchObject({
+      exit: 1,
+      err: expect.stringContaining("The flow has not changed since this run."),
+    });
+
+    await bed.run(["label", "set", "client=nova", "--task", TASK]);
+
+    await expect(bed.run(again)).resolves.toMatchObject({
+      exit: 0,
+      out: expect.stringMatching(
+        /implement\s+play\s+one of its inputs changed/u,
+      ),
+    });
+  });
+
+  it("names the secret inputs of the run in the line that starts a new task", async () => {
+    const inputs = ["--input", "client=acme", "--input", "token=s3cret"];
+    await bed.run(["task", "new", "/vault", ...inputs]);
+    const { out } = await bed.run(["run", "list", "--json"]);
+    const taskId = /"taskId":\s*"([^"]+)"/u.exec(out)?.[1] ?? "";
+    await bed.run(["run", "stop", "--task", taskId]);
+    await bed.run(["label", "set", "project=mine", "--task", taskId]);
+
+    const refused = await bed.run(["run", "again", "--task", taskId]);
+
+    expect(refused.err).toMatch(
+      /Try: verdikt task new \/vault --input client=acme --input token=<value> --repo \S+$/u,
+    );
+    expect(refused.err).not.toContain("s3cret");
   });
 
   it("answers what a step asks and approves the next one, asking the person first when an agent does it", async () => {
