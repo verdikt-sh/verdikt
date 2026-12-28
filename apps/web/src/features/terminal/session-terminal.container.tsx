@@ -1,4 +1,5 @@
 import type {
+  FlowRun,
   Session,
   SessionState,
   SessionStatus,
@@ -6,9 +7,10 @@ import type {
 } from "@repo/sdk";
 import type { TerminalHandle } from "@repo/sdk/terminal-channel";
 import { CircleCheck } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { useAgentLaunchBlock, useNewLineKeys } from "~/api/agent.queries";
+import { useFlowRun } from "~/api/flow.queries";
 import { useSessionCreating, useSessionTurning } from "~/api/session.mutations";
 import { useTaskList, useTaskListRereadWhile } from "~/api/task.queries";
 import { LoadingIndicator } from "~/components/loading-indicator";
@@ -32,6 +34,7 @@ import {
 } from "~/features/terminal/stores/terminal";
 import { useHostConnectionStatus } from "~/hooks/use-host-connection-status";
 import { type OpenPath, useOpenPath } from "~/hooks/use-open-path";
+import { useSessionFailure } from "~/hooks/use-session-failure";
 import {
   endWaking,
   endWakingAtLatest,
@@ -39,11 +42,20 @@ import {
   useSessionWokenAt,
 } from "~/hooks/use-session-waking";
 import { openHostTerminal } from "~/lib/host";
+import { retryOffered } from "~/lib/run-control";
 import { everyTask } from "~/lib/task-cache";
 
 const LABEL = "Session";
 
 const FIRST_GRID: TerminalSize = { cols: 80, rows: 24 };
+
+type NotOpenedProps = {
+  ending: TerminalEnding;
+  sessionId: string;
+  taskId: string | null;
+  disabledReason: string | null;
+  onRetry: () => void;
+};
 
 function agentTerminalOf(sessionId: string): () => Promise<TerminalHandle> {
   return async () => {
@@ -297,13 +309,8 @@ function NotOpened({
   taskId,
   disabledReason,
   onRetry,
-}: {
-  ending: TerminalEnding;
-  sessionId: string;
-  taskId: string | null;
-  disabledReason: string | null;
-  onRetry: () => void;
-}) {
+}: NotOpenedProps) {
+  const run = useFlowRun(sessionId);
   if (ending.kind === "refused" && ending.code === "SESSION.RUNS_ONCE") {
     return <RanOnceScreen sessionId={sessionId} cause={endingText(ending)} />;
   }
@@ -318,19 +325,36 @@ function NotOpened({
       />
     );
   }
+  const bar = (
+    <SessionFailedBar
+      cause={endingText(ending)}
+      taskId={taskId}
+      retry="Resume session"
+      disabledReason={disabledReason}
+      retrying={false}
+      onRetry={onRetry}
+    />
+  );
   return (
     <>
       <KeptScreen place={sessionId} />
-      <SessionFailedBar
-        cause={endingText(ending)}
-        taskId={taskId}
-        retry="Resume session"
-        disabledReason={disabledReason}
-        retrying={false}
-        onRetry={onRetry}
-      />
+      {run !== null && retryOffered(run) ? (
+        <UnlessToldAbove run={run}>{bar}</UnlessToldAbove>
+      ) : (
+        bar
+      )}
     </>
   );
+}
+
+function UnlessToldAbove({
+  run,
+  children,
+}: {
+  run: FlowRun;
+  children: ReactNode;
+}) {
+  return useSessionFailure(run) === null ? children : null;
 }
 
 function NotTrusted({
