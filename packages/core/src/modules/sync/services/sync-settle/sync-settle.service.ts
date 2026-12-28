@@ -66,12 +66,14 @@ export class SyncSettleService {
         const at = dateOf(args.updatedAt);
         settled.set(key, Math.max(settled.get(key) ?? 0, at));
       }
-      await this.leave(writer, { name, entries });
-      await this.unsent.settled(writer, {
-        name,
-        ids: entries.map(({ args }) => args.id),
-      });
+      await this.settle(writer, { name, entries });
     });
+  }
+
+  public drop(writer: SyncWriter, writes: ReceivedWrites): Promise<void> {
+    return writes.entries.length === 0
+      ? Promise.resolve()
+      : this.turns.run(writer.orgId, () => this.settle(writer, writes));
   }
 
   public pullStarts(orgId: string): void {
@@ -97,6 +99,17 @@ export class SyncSettleService {
           return at === undefined || !(dateOf(row.updatedAt) < at);
         }),
       );
+    });
+  }
+
+  private async settle(
+    writer: SyncWriter,
+    { name, entries }: ReceivedWrites,
+  ): Promise<void> {
+    await this.leave(writer, { name, entries });
+    await this.unsent.settled(writer, {
+      name,
+      ids: entries.map(({ args }) => args.id),
     });
   }
 

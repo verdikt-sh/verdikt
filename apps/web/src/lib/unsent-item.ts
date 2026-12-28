@@ -41,6 +41,7 @@ const PLACES: Partial<Record<UnsentItem["kind"], string>> = {
 };
 
 const MOST_SHOWN = 99;
+const NUMBER = new Intl.NumberFormat("en");
 
 const HEADINGS: Record<
   UnsentItem["kind"],
@@ -131,8 +132,8 @@ export function unsentMark({
 
 export function formatNotSent(count: number): string {
   return count > MOST_SHOWN
-    ? `${String(MOST_SHOWN)}+ not sent`
-    : `${String(count)} not sent`;
+    ? `${NUMBER.format(MOST_SHOWN)}+ not sent`
+    : `${NUMBER.format(count)} not sent`;
 }
 
 export function formatChangesNotSent(count: number): string {

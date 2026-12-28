@@ -120,12 +120,11 @@ export class SyncEngineService
       return;
     }
     try {
-      for (const { orgId: held } of await this.organisations.findAttached()) {
-        if (orgId === null || held === orgId) {
-          this.retries.reset(held);
-          await this.unsent.retrySoon(held);
-        }
-      }
+      const woken = (await this.organisations.findAttached())
+        .map(({ orgId: held }) => held)
+        .filter((held) => orgId === null || held === orgId);
+      for (const held of woken) this.retries.reset(held);
+      await this.unsent.retrySoon(woken);
     } catch (error) {
       this.logger.warn("the unsent writes could not be tried again", {
         err: error,

@@ -11,6 +11,7 @@ import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync
 import { SyncProgressService } from "@repo/core/modules/sync/services/sync-progress/sync-progress.service";
 import { SyncRetryService } from "@repo/core/modules/sync/services/sync-retry/sync-retry.service";
 import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
+import { SyncSettleService } from "@repo/core/modules/sync/services/sync-settle/sync-settle.service";
 import { SyncStatusService } from "@repo/core/modules/sync/services/sync-status/sync-status.service";
 import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-unsent-list/sync-unsent-list.service";
 import { SyncUnsentService } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
@@ -174,7 +175,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     await expect(records()).resolves.toEqual([]);
   });
 
-  it("goes on receiving what a colleague writes while the server fails on every push", async () => {
+  it("goes on receiving what another member writes while the server fails on every push", async () => {
     await tasks(1);
     bed.pushThrough(SERVER_ERROR);
     await rename(1);
@@ -188,7 +189,7 @@ describe("SyncEngineService never stops at a write that does not go", () => {
     await expect(progress()).resolves.toMatchObject({ pending: true });
   });
 
-  it("keeps my edit of a thread the server never got when a colleague resolves it meanwhile", async () => {
+  it("keeps my edit of a thread the server never got when another member resolves it meanwhile", async () => {
     await tasks(1);
     await writeThread();
     await bed.settle();
@@ -508,6 +509,67 @@ describe("SyncEngineService never stops at a write that does not go", () => {
       count: 0,
       trouble: false,
     });
+  });
+
+  it("does not send a refused write to find out whether the server saves again", async () => {
+    await tasks(4);
+    bed.pushThrough(REFUSED_AS_INVALID);
+    await rename(4);
+    await bed.settle();
+    const sent = new Set<string>();
+    bed.pushThrough((batch, deliver) => {
+      for (const { name, args } of batch.mutations) {
+        if (name === "task.save") sent.add(String(args.id));
+      }
+      return SERVER_ERROR(batch, deliver);
+    });
+    await rename(1, 2, 3);
+    await bed.settle();
+    for (let wait = 0; wait < 6; wait += 1) await later(10 * MINUTE_MS);
+
+    await expect(progress()).resolves.toMatchObject({ trouble: true });
+    expect(sent).toEqual(new Set([1, 2, 3].map(documentTaskId)));
+  });
+
+  it("still says the server is in trouble once relaunched, in place of a mark per write", async () => {
+    await tasks(4);
+    bed.pushThrough(SERVER_ERROR);
+    await rename(1, 2, 3, 4);
+    await bed.settle();
+
+    bed.core.module.get(SyncRetryService).stopAll();
+    await bed.core.module.get(SyncUnsentService).launched();
+    await bed.settle();
+
+    await expect(progress()).resolves.toMatchObject({
+      count: 4,
+      trouble: true,
+    });
+  });
+
+  it("lets the server's older deletion through for a write it answered and did not keep", async () => {
+    const settles = bed.core.module.get(SyncSettleService);
+    const at = "2026-11-14T10:00:00.000Z";
+    const older = {
+      seq: 1,
+      table: "comment_thread" as const,
+      row: { id: THREAD, updatedAt: "2026-11-14T09:00:00.000Z" },
+    };
+    const entries = [{ args: { id: THREAD, updatedAt: at }, revision: 1 }];
+    const applied = (): Promise<number> =>
+      settles.applying(member, {
+        changes: [older],
+        apply: (changes) => Promise.resolve(changes.length),
+      });
+
+    await settles.drop(member, { name: "commentThread.resolve", entries });
+    const afterDrop = await applied();
+    await settles.acknowledge(member, {
+      name: "commentThread.resolve",
+      entries,
+    });
+
+    expect([afterDrop, await applied()]).toEqual([1, 0]);
   });
 
   it("does not let three writes the server always fails on hold back a good one", async () => {

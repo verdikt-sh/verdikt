@@ -57,7 +57,7 @@ export interface Trouble {
   readonly tried: Set<string>;
 }
 
-export interface FailedWrite {
+export interface TriedWrite {
   row: string;
   key: string;
 }
@@ -68,6 +68,7 @@ interface Pace {
   readonly probes: Hold;
   readonly passes: Hold;
   readonly failedInARow: Map<string, string>;
+  readonly failedSinceStart: Set<string>;
   trouble: Trouble | null;
   timer: NodeJS.Timeout | null;
 }
@@ -152,10 +153,15 @@ export class SyncRetryService {
     probes.release();
   }
 
-  public writeFailed(orgId: string, { row, key }: FailedWrite): string[] {
-    const { failedInARow } = this.of(orgId);
+  public writeFailed(orgId: string, { row, key }: TriedWrite): string[] {
+    const { failedInARow, failedSinceStart } = this.of(orgId);
+    failedSinceStart.add(key);
     failedInARow.set(row, key);
     return [...failedInARow.values()];
+  }
+
+  public hasFailed(orgId: string, key: string): boolean {
+    return this.paces.get(orgId)?.failedSinceStart.has(key) ?? false;
   }
 
   public writesAnswered(orgId: string): void {
@@ -247,6 +253,7 @@ export class SyncRetryService {
       probes: new Hold(),
       passes: new Hold(),
       failedInARow: new Map(),
+      failedSinceStart: new Set(),
       trouble: null,
       timer: null,
     };

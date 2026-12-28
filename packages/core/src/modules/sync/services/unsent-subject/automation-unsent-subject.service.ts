@@ -11,7 +11,7 @@ import type {
 } from "@repo/core/modules/sync/services/unsent-subject/unsent-subject.port";
 import { z } from "zod";
 
-const ARGS = z.object({ name: z.string() });
+const ARGS = z.object({ name: z.string(), launchText: z.string().nullish() });
 
 @Injectable()
 export class AutomationUnsentSubjectService implements UnsentSubjectPort {
@@ -45,7 +45,12 @@ export class AutomationUnsentSubjectService implements UnsentSubjectPort {
   }
 
   public textOf(entry: SyncOutboxEntry): Promise<string | null> {
-    return Promise.resolve(this.nameOf(entry));
+    const args = this.args.read(ARGS, entry);
+    return Promise.resolve(
+      args === null
+        ? null
+        : [args.name, args.launchText].filter(Boolean).join("\n\n"),
+    );
   }
 
   private nameOf(entry: SyncOutboxEntry): string | null {

@@ -59,6 +59,7 @@ vi.mock("~/lib/host", async () => {
   };
   return {
     orpc: createTanstackQueryUtils(client as never),
+    hostPlatform: "darwin",
     hostConnectionStatus: () => "connected",
     onHostConnectionChange: () => () => undefined,
   };
@@ -220,7 +221,7 @@ it("says offline on Retry without the server, and never that it tried", async ()
   expect(card).not.toHaveTextContent("Tried again");
 });
 
-it("dismisses a change nothing can send again, and offers no Retry for it", async () => {
+it("dismisses a change nothing can send again once confirmed, and offers no Retry for it", async () => {
   host.listUnsent.mockResolvedValue({
     items: [
       {
@@ -234,6 +235,9 @@ it("dismisses a change nothing can send again, and offers no Retry for it", asyn
   await mount({ count: 1, version: 1, trouble: false });
 
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(host.dismissUnsent).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Dismiss/u }));
 
   await vi.waitFor(() => {
     expect(host.dismissUnsent).toHaveBeenCalledExactlyOnceWith({

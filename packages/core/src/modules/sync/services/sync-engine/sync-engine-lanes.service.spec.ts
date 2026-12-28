@@ -4,6 +4,7 @@ import { ShareableDocumentService } from "@repo/core/modules/shareable-document/
 import { RetryUnsentCommand } from "@repo/core/modules/sync/commands/retry-unsent/retry-unsent.command";
 import { SyncOutboxesService } from "@repo/core/modules/sync/services/sync-outboxes/sync-outboxes.service";
 import { SyncPokeService } from "@repo/core/modules/sync/services/sync-poke/sync-poke.service";
+import { SyncSessionService } from "@repo/core/modules/sync/services/sync-session/sync-session.service";
 import { SyncUnsentListService } from "@repo/core/modules/sync/services/sync-unsent-list/sync-unsent-list.service";
 import { SyncUnsentService } from "@repo/core/modules/sync/services/sync-unsent/sync-unsent.service";
 import { SyncWithdrawalOutboxService } from "@repo/core/modules/sync/services/sync-withdrawal-outbox/sync-withdrawal-outbox.service";
@@ -153,6 +154,35 @@ describe("SyncEngineService sends and receives side by side", () => {
     await waitItOut();
 
     expect(bed.titlesOn(bed.orgId)).toEqual(["Renamed"]);
+  });
+
+  it("sends as soon as the server answers again, before the pull has read every page", async () => {
+    await bed.rename(1, "Renamed");
+    vi.spyOn(
+      bed.core.module.get(SyncSessionService),
+      "reachable",
+    ).mockResolvedValueOnce(false);
+    const pull = vi.mocked(bed.server.pullChanges).getMockImplementation();
+    const held = Promise.withResolvers<void>();
+    vi.mocked(bed.server.pullChanges)
+      .mockImplementationOnce(async (input) => {
+        const page = await pull?.(input);
+        if (page === undefined) throw new Error("nothing was pulled");
+        return { ...page, more: true };
+      })
+      .mockImplementationOnce(async (input) => {
+        await held.promise;
+        const page = await pull?.(input);
+        if (page === undefined) throw new Error("nothing was pulled");
+        return page;
+      });
+
+    const passing = pass();
+    await vi.waitFor(() => {
+      expect(bed.titlesOn(bed.orgId)).toEqual(["Renamed"]);
+    });
+    held.resolve();
+    await passing;
   });
 
   it("goes on trying after a pass this device itself broke", async () => {

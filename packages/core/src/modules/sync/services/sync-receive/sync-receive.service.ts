@@ -17,6 +17,7 @@ function mayPull({ organisation: { stage, upload } }: SyncPass): boolean {
 @Injectable()
 export class SyncReceiveService {
   private readonly pulling = new WeakMap<SyncPass, Promise<unknown>>();
+  private readonly begun = new WeakMap<SyncPass, Promise<boolean>>();
 
   public constructor(
     private readonly pokes: SyncPokeService,
@@ -36,7 +37,12 @@ export class SyncReceiveService {
     }
     this.retries.probed(orgId);
     if (mayPull(pass)) {
-      return this.pull(pass);
+      const first = Promise.withResolvers<boolean>();
+      const pulled = this.pull(pass, () => {
+        first.resolve(true);
+      });
+      this.begun.set(pass, pulled);
+      return Promise.race([first.promise, pulled]);
     }
     const answer = await this.sync.pull({
       identity: organisation.writer,
@@ -61,6 +67,11 @@ export class SyncReceiveService {
     const ended = Promise.allSettled([sends]).finally(() => {
       lane.ended = true;
     });
+    const begun = this.begun.get(pass);
+    if (begun !== undefined) {
+      open();
+      await begun;
+    }
     for (;;) {
       const last = lane.ended;
       const heard = nudge.count;
@@ -87,8 +98,11 @@ export class SyncReceiveService {
     return this.pulling.get(pass) ?? null;
   }
 
-  private async pull(pass: SyncPass): Promise<boolean> {
-    const pulling = this.pullAll(pass);
+  private async pull(
+    pass: SyncPass,
+    answered = (): void => {},
+  ): Promise<boolean> {
+    const pulling = this.pullAll(pass, answered);
     this.pulling.set(pass, Promise.allSettled([pulling]));
     try {
       return await pulling;
@@ -97,18 +111,17 @@ export class SyncReceiveService {
     }
   }
 
-  private async pullAll({
-    orgId,
-    organisation,
-    nudge,
-    signal,
-  }: SyncPass): Promise<boolean> {
+  private async pullAll(
+    { orgId, organisation, nudge, signal }: SyncPass,
+    answered: () => void,
+  ): Promise<boolean> {
     const awaited = this.unsent.awaitingPull(orgId);
     const pulled = await this.pulls.pull({
       organisation,
       signal,
       announced: (reached) => {
         this.pokes.announced(orgId, reached);
+        answered();
       },
       failed: (retryAfterMs) => {
         this.retries.holdPulls(orgId, retryAfterMs);

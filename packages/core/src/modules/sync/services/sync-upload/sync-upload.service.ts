@@ -89,12 +89,15 @@ export class SyncUploadService {
       const settled = new Set<string>();
       const uncounted = new Set<string>();
       const { writer } = organisation;
+      const settle: SendTarget["passed"] = (rows) => {
+        for (const { args } of rows) settled.add(args.id);
+        return Promise.resolve();
+      };
       const target: SendTarget = {
         outbox,
-        passed: (passed) => {
-          for (const { args } of passed) settled.add(args.id);
-          return Promise.resolve();
-        },
+        passed: settle,
+        dropped: settle,
+        answered: () => {},
         unsent: async (unsent) => {
           const ids = unsent.map(({ entry: { args } }) => args.id);
           for (const id of ids) uncounted.add(id);

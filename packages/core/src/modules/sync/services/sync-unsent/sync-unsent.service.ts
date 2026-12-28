@@ -36,7 +36,7 @@ export interface FailedEntry {
   reason: UnsentReason;
 }
 
-export interface FailedWrites {
+export interface NewUnsentWrites {
   name: SyncedName;
   failed: readonly FailedEntry[];
 }
@@ -114,7 +114,7 @@ export class SyncUnsentService {
 
   public async failed(
     writer: SyncWriter,
-    { name, failed }: FailedWrites,
+    { name, failed }: NewUnsentWrites,
   ): Promise<ReadonlySet<string>> {
     const at = this.clock.now();
     const known = new Map(
@@ -257,10 +257,10 @@ export class SyncUnsentService {
     );
   }
 
-  public async retrySoon(orgId: string): Promise<void> {
+  public async retrySoon(orgIds: readonly string[]): Promise<void> {
     await this.makeDue(
       (await this.unsent.findAll()).filter(
-        (unsent) => unsent.orgId === orgId && unsent.retriesAlone,
+        (unsent) => orgIds.includes(unsent.orgId) && unsent.retriesAlone,
       ),
     );
   }

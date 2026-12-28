@@ -31,13 +31,15 @@ export class WakeSyncCommandHandler implements ICommandHandler<WakeSyncCommand> 
       props.orgId === null
         ? organisations
         : organisations.filter((orgId) => orgId === props.orgId);
-    await Promise.all(woken.map((orgId) => this.wake(orgId)));
+    for (const orgId of woken) {
+      this.pokes.close(orgId);
+      this.retries.reset(orgId);
+    }
+    await this.unsent.retrySoon(woken);
+    await Promise.all(woken.map((orgId) => this.check(orgId)));
   }
 
-  private async wake(orgId: string): Promise<void> {
-    this.pokes.close(orgId);
-    this.retries.reset(orgId);
-    await this.unsent.retrySoon(orgId);
+  private async check(orgId: string): Promise<void> {
     await this.server.check(orgId).catch((error: unknown) => {
       this.logger.warn("the server could not be checked after a wake", {
         err: error,

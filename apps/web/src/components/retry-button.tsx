@@ -1,6 +1,7 @@
 import { LoaderCircle, RotateCw, X } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 
+import { ConfirmDialog } from "~/components/confirm-dialog";
 import { Button } from "~/components/ui/button";
 import type { UnsentMainAction } from "~/hooks/use-unsent-actions";
 
@@ -40,13 +41,38 @@ export function UnsentMainButton({
 }: {
   action: UnsentMainAction;
 }) {
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
+  if (label === "Retry") {
+    return <RetryButton busy={busy} onClick={onClick} />;
+  }
   return (
-    <RetryButton
-      busy={busy}
-      icon={label === "Dismiss" ? X : RotateCw}
-      onClick={onClick}
-    >
-      {label}
-    </RetryButton>
+    <>
+      <RetryButton
+        busy={busy}
+        icon={X}
+        onClick={({ currentTarget }) => {
+          setOpener(currentTarget);
+        }}
+      >
+        {label}
+      </RetryButton>
+      {opener !== null && (
+        <ConfirmDialog
+          title="Dismiss this change?"
+          description="Your version is deleted from this device. Your team keeps the newer one."
+          confirmLabel="Dismiss"
+          focus={{
+            opener,
+            moveOn: () => {
+              opener.focus();
+            },
+          }}
+          onClose={() => {
+            setOpener(null);
+          }}
+          onConfirm={onClick}
+        />
+      )}
+    </>
   );
 }

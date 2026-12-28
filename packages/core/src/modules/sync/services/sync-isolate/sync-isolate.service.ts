@@ -43,7 +43,9 @@ export interface UnsentEntry {
 export interface SendTarget {
   outbox: SyncOutbox;
   passed(entries: readonly SyncOutboxEntry[]): Promise<void>;
+  dropped(entries: readonly SyncOutboxEntry[]): Promise<void>;
   unsent(unsent: readonly UnsentEntry[]): Promise<void>;
+  answered(): void;
   saved(): Promise<void>;
   meanwhile(): Promise<void>;
 }
@@ -125,7 +127,7 @@ export class SyncIsolateService {
     { input, carried }: { input: SendInput; carried: readonly CarriedEntry[] },
   ): Promise<SyncOutboxEntry[] | null> {
     const { target } = input;
-    await target.passed(
+    await target.dropped(
       carried
         .filter(
           ({ outcome: { kind } }) => kind === "moved" || kind === "held-back",
@@ -242,7 +244,9 @@ export class SyncIsolateService {
       organisation.synced(at);
     }
     this.retries.writesAnswered(organisation.orgId);
+    target.answered();
     const passed: SyncOutboxEntry[] = [];
+    const dropped: SyncOutboxEntry[] = [];
     const unsent: UnsentEntry[] = [];
     for (const [index, entry] of sent.entries()) {
       const answer = pushed.answers[index] ?? null;
@@ -255,13 +259,14 @@ export class SyncIsolateService {
           mutation: answer?.id,
           code: answer?.code,
         });
-        passed.push(entry);
+        dropped.push(entry);
       } else {
         unsent.push({ entry, reason, answer });
       }
     }
     await target.unsent(unsent);
     await target.passed(passed);
+    await target.dropped(dropped);
     if (saves) {
       await target.saved();
     }
@@ -281,6 +286,7 @@ export class SyncIsolateService {
     if (failure.failure === "failed") {
       return FAILURE_REASONS[failure.cause];
     }
+    let retryAfterMs = failure.failure === "busy" ? failure.retryAfterMs : null;
     if (failure.failure === "lost") {
       const answer = await this.sync.pull({
         identity: organisation.writer,
@@ -290,11 +296,11 @@ export class SyncIsolateService {
       if (answer.ok) {
         return FAILURE_REASONS.timeout;
       }
+      if (answer.failure === "busy") {
+        retryAfterMs = answer.retryAfterMs;
+      }
     }
-    this.retries.holdSends(
-      orgId,
-      failure.failure === "busy" ? failure.retryAfterMs : null,
-    );
+    this.retries.holdSends(orgId, retryAfterMs);
     return null;
   }
 

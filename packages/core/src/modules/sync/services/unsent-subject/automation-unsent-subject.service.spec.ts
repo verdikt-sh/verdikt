@@ -43,6 +43,14 @@ describe("AutomationUnsentSubjectService", () => {
     await expect(subjects.textOf(entry)).resolves.toBe("Nightly triage");
   });
 
+  it("copies what the automation asks with its name", async () => {
+    const asking = { ...args, launchText: "Sort the new issues." };
+
+    await expect(subjects.textOf({ args: asking, revision: 2 })).resolves.toBe(
+      "Nightly triage\n\nSort the new issues.",
+    );
+  });
+
   it("has nothing to copy for one that was deleted", async () => {
     const deleted = { ...args, deletedAt: "2026-11-14T11:00:00.000Z" };
 

@@ -14,6 +14,8 @@ import {
 } from "@repo/core/modules/sync/domain/sync-organisation/sync-organisation.types";
 import { RESTED_AFTER_MS } from "@repo/core/modules/sync/domain/sync-pace/sync-pace.catalog";
 import { SYNCED_KINDS } from "@repo/core/modules/sync/domain/synced-kind/synced-kind.catalog";
+import { UNSENT_RULES } from "@repo/core/modules/sync/domain/unsent-write/unsent-rules.catalog";
+import type { UnsentReason } from "@repo/core/modules/sync/domain/unsent-write/unsent-write.types";
 import type { SyncPass } from "@repo/core/modules/sync/services/sync-engine/sync-engine.types";
 import {
   type SendTarget,
@@ -38,6 +40,13 @@ interface Candidate {
   key: string;
   outbox: SyncOutbox;
   entry: SyncOutboxEntry;
+  queued: boolean;
+}
+
+type Probed = "answered" | "failed" | "not-sent";
+
+function isServerFailure(reason: UnsentReason): boolean {
+  return UNSENT_RULES[reason].retry === "soon";
 }
 
 function nothing(): Promise<void> {
@@ -116,7 +125,12 @@ export class SyncSendService {
       const goesOn = await this.isolate.send(pass, {
         target,
         entries,
-        counts: first,
+        counts:
+          first ||
+          entries.every(
+            (entry) =>
+              !this.retries.hasFailed(orgId, triedKeyOf(outbox, entry)),
+          ),
       });
       await this.organisations.save(organisation);
       await this.statuses.show();
@@ -136,6 +150,8 @@ export class SyncSendService {
     return {
       outbox,
       passed: (entries) => this.settles.acknowledge(writer, { name, entries }),
+      dropped: (entries) => this.settles.drop(writer, { name, entries }),
+      answered: () => {},
       unsent: async (failed) => {
         if (failed.length === 0) {
           return;
@@ -173,40 +189,60 @@ export class SyncSendService {
   }
 
   private async probe(pass: SyncPass, trouble: Trouble): Promise<boolean> {
-    const { orgId, organisation } = pass;
-    const candidates = await this.candidates(pass);
-    if (candidates.length === 0) {
-      this.retries.leaveTrouble(orgId);
-      return true;
+    const { orgId, organisation, signal } = pass;
+    const seen = new Set<string>();
+    while (!signal.aborted) {
+      const candidates = (await this.candidates(pass)).filter(
+        ({ key }) => !seen.has(key),
+      );
+      if (candidates.length === 0) {
+        this.retries.leaveTrouble(orgId);
+        return true;
+      }
+      const next = this.nextTried(candidates, {
+        trouble,
+        held: this.retries.sendsHeld(orgId),
+      });
+      if (next === null) {
+        return false;
+      }
+      seen.add(next.key);
+      trouble.tried.add(next.key);
+      const probed = await this.tryOne(pass, next);
+      await this.organisations.save(organisation);
+      if (probed === "answered") {
+        this.retries.leaveTrouble(orgId);
+        await this.unsent.startOver(organisation.writer);
+        return true;
+      }
+      if (probed === "failed") {
+        return false;
+      }
     }
-    const next = this.nextTried(candidates, {
-      trouble,
-      held: this.retries.sendsHeld(orgId),
-    });
-    if (next === null) {
-      return false;
-    }
-    const { key, outbox, entry } = next;
-    trouble.tried.add(key);
-    const { writer } = organisation;
-    const reached = { it: false };
-    await this.isolate.send(pass, {
+    return false;
+  }
+
+  private async tryOne(
+    pass: SyncPass,
+    { outbox, entry, queued }: Candidate,
+  ): Promise<Probed> {
+    const target = this.targetOf(pass, { outbox, sent: new Set() });
+    const probed: { as: Probed } = { as: "not-sent" };
+    const goesOn = await this.isolate.send(pass, {
       target: {
-        outbox,
-        passed: async (entries) => {
-          reached.it ||= entries.length > 0;
-          await this.settles.acknowledge(writer, {
-            name: outbox.name,
-            entries,
-          });
+        ...target,
+        answered: () => {
+          probed.as = "answered";
         },
         unsent: async (unsent) => {
-          const answered = unsent.filter(({ answer }) => answer !== null);
-          reached.it ||= answered.length > 0;
-          if (entry.revision >= 0) {
-            await this.targetOf(pass, { outbox, sent: new Set() }).unsent(
-              answered,
-            );
+          const known = unsent.filter(
+            ({ answer, reason }) => answer !== null || !isServerFailure(reason),
+          );
+          if (known.length < unsent.length) {
+            probed.as = "failed";
+          }
+          if (queued) {
+            await target.unsent(known);
           }
         },
         saved: nothing,
@@ -215,29 +251,42 @@ export class SyncSendService {
       entries: [entry],
       counts: false,
     });
-    await this.organisations.save(organisation);
-    if (!reached.it) {
-      this.retries.holdSends(orgId, null);
-      return false;
+    if (!goesOn) {
+      return "failed";
     }
-    this.retries.leaveTrouble(orgId);
-    await this.unsent.startOver(writer);
-    return true;
+    if (probed.as === "failed") {
+      this.retries.holdSends(pass.orgId, null);
+    }
+    return probed.as;
   }
 
   private async candidates(pass: SyncPass): Promise<Candidate[]> {
     const { writer, stage } = pass.organisation;
     const uploading =
       stage === "uploading" ? await this.uploads.page(pass.organisation) : null;
+    const setAside = new Set(
+      (await this.unsent.of(writer))
+        .filter(
+          ({ overtaken, reason }) =>
+            overtaken === null && !isServerFailure(reason),
+        )
+        .map(({ name, rowId, revision }) => `${name}:${rowId}:${revision}`),
+    );
     const pages = await Promise.all(
       SYNC_UPLOAD_PHASES.map(async (phase) => {
         const outbox = this.outboxes.of(phase);
         const entries = await outbox.outboxPage(writer, PUSH_MUTATIONS_MAX);
-        return entries.map((entry) => ({
-          key: triedKeyOf(outbox, entry),
-          outbox,
-          entry,
-        }));
+        return entries
+          .filter(
+            ({ args, revision }) =>
+              !setAside.has(`${outbox.name}:${args.id}:${revision}`),
+          )
+          .map((entry) => ({
+            key: triedKeyOf(outbox, entry),
+            outbox,
+            entry,
+            queued: true,
+          }));
       }),
     );
     const uploaded =
@@ -245,6 +294,7 @@ export class SyncSendService {
         key: triedKeyOf(uploading.outbox, entry),
         outbox: uploading.outbox,
         entry,
+        queued: false,
       })) ?? [];
     return [...uploaded, ...pages.flat()];
   }
