@@ -50,6 +50,7 @@ import { FlowReferenceDomainService } from "@repo/core/modules/flow/domain/servi
 import { FlowResolutionDomainService } from "@repo/core/modules/flow/domain/services/flow-resolution/flow-resolution.domain-service";
 import { FlowRouteDomainService } from "@repo/core/modules/flow/domain/services/flow-route/flow-route.domain-service";
 import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
+import { FlowTaskLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-task-label/flow-task-label.domain-service";
 import { FlowToolTrustDomainService } from "@repo/core/modules/flow/domain/services/flow-tool-trust/flow-tool-trust.domain-service";
 import { ForkNestingDomainService } from "@repo/core/modules/flow/domain/services/fork-nesting/fork-nesting.domain-service";
 import { FrozenStepDomainService } from "@repo/core/modules/flow/domain/services/frozen-step/frozen-step.domain-service";
@@ -229,6 +230,7 @@ import { CoreWorktreeModule } from "@repo/core/modules/worktree/worktree.module"
     StepChangeDomainService,
     FlowReferenceDomainService,
     FlowLabelDomainService,
+    FlowTaskLabelDomainService,
     FlowRouteDomainService,
     FlowInputDomainService,
     FlowResolutionDomainService,

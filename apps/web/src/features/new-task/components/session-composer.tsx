@@ -1,7 +1,6 @@
 import type {
   CreateSessionInput,
   Effort,
-  FlowSummary,
   Repo,
   SessionCreated,
 } from "@repo/sdk";
@@ -19,14 +18,16 @@ import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { WorkTitle } from "~/components/work-title";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
+import { LabelQuestion } from "~/features/new-task/components/label-question";
+import { LabelledInputs } from "~/features/new-task/components/labelled-inputs";
 import { ModelNotOffered } from "~/features/new-task/components/model-not-offered";
 import { PreferenceMenus } from "~/features/new-task/components/preference-menus";
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { TooLongNote } from "~/features/new-task/components/session-note";
+import { useFlowInTask } from "~/features/new-task/hooks/use-flow-in-task";
 import { useFlowVersion } from "~/features/new-task/hooks/use-flow-version";
 import { useNewTaskInstead } from "~/features/new-task/hooks/use-new-task-instead";
-import { useOtherLabels } from "~/features/new-task/hooks/use-other-labels";
 import { useSessionArrival } from "~/features/new-task/hooks/use-session-arrival";
 import {
   placeholderOf,
@@ -97,16 +98,36 @@ export function SessionComposer({
   const canCreate =
     prompt.trim() !== "" && !tooLong && choice?.offered === true;
 
-  const others = useOtherLabels(taskId, { prompt, flows });
+  const inTask = useFlowInTask(taskId, {
+    prompt,
+    flows,
+    hostReadsTask: flowTaskId !== null,
+  });
+  const { asking, sent, labelled } = inTask;
   const [held, setHeld] = useState(false);
   const startNewTask = useNewTaskInstead(arrive);
+
+  const clear = (): (() => void) => {
+    draft.clear(taskId);
+    const restoreInputs = inTask.clear();
+    return () => {
+      draft.restore(taskId, prompt);
+      restoreInputs();
+    };
+  };
+  const back = (): Promise<void> =>
+    navigate({
+      to: "/tasks/$taskId/new-session",
+      params: { taskId },
+      replace: true,
+    });
 
   const create = (): void => {
     if (!canCreate) {
       return;
     }
     const sessionId = createUuidV7();
-    draft.clear(taskId);
+    const restore = clear();
     const started = {
       model: choice.model,
       effort: choice.effort,
@@ -121,8 +142,7 @@ export function SessionComposer({
         repo !== null && (newWorktree || mayStartAFlow(prompt, flows))
           ? {
               repoId: repo.id,
-              prompt,
-              inputs: null,
+              ...sent,
               from: version.from,
               ...start,
               ...started,
@@ -132,77 +152,61 @@ export function SessionComposer({
         send({
           id: sessionId,
           taskId,
-          prompt,
-          inputs: null,
+          ...sent,
           from: version.from,
           ...answers,
           ...started,
         }),
       refused: {
         code: "SESSION.NOT_CREATED",
-        restore: () => {
-          draft.restore(taskId, prompt);
-        },
-        back: () =>
-          navigate({
-            to: "/tasks/$taskId/new-session",
-            params: { taskId },
-            replace: true,
-          }),
+        restore,
+        back,
       },
     });
   };
-  const createOrAsk = (): void => {
-    if (others.asking === "asks") {
-      others.ask();
-    } else {
-      create();
-    }
-  };
-  const launchOnceRead = (): void => {
-    if (!canCreate) {
+  const createElsewhere = (): void => {
+    const { flow, inOwnTask } = inTask;
+    if (!canCreate || flow === null) {
       return;
     }
-    if (others.asking === "failed") {
-      flows.reread();
-    }
-    if (others.asking === "failed" || others.asking === "unread") {
-      setHeld(true);
-    } else {
-      createOrAsk();
-    }
-  };
-  const letGo = useEffectEvent((): void => {
-    if (others.asking === "failed") {
-      notify("FLOWS.NOT_LOADED");
-    } else if (canCreate) {
-      createOrAsk();
-    }
-  });
-  const settled = held && others.asking !== "unread";
-  useEffect(() => {
-    if (settled) {
-      letGo();
-    }
-  }, [settled]);
-  const newTaskInstead = (flow: FlowSummary): void => {
-    if (choice === null) {
-      return;
-    }
-    draft.clear(taskId);
     startNewTask({
       flow,
       repoId: repo?.id ?? null,
       taskId: flowTaskId,
       space,
-      prompt,
+      ...inOwnTask,
       from: version.from,
       choice,
-      restore: () => {
-        draft.restore(taskId, prompt);
-      },
+      restore: clear(),
+      back,
     });
   };
+  const launchOnceRead = (): void => {
+    if (!canCreate) {
+      return;
+    }
+    if (asking === "goes") {
+      create();
+      return;
+    }
+    if (asking === "failed") {
+      flows.reread();
+    }
+    setHeld(true);
+  };
+  const letGo = useEffectEvent((): void => {
+    if (asking === "failed") {
+      notify("FLOWS.NOT_LOADED");
+    } else if (asking === "goes") {
+      create();
+    }
+  });
+  const settled = held && asking !== "unread";
+  useEffect(() => {
+    if (settled) {
+      letGo();
+    }
+  }, [settled]);
   const launch = onRepositoryMissing ?? launchOnceRead;
   const canLaunch = onRepositoryMissing !== null || canCreate;
 
@@ -281,6 +285,15 @@ export function SessionComposer({
             </>
           }
         />
+        <LabelledInputs
+          start={labelled}
+          repo={repo}
+          skills={skills}
+          onEdited={() => {
+            setHeld(false);
+          }}
+          onLaunch={launch}
+        />
         <FlowVersion version={version} />
         {choice?.offered === false ? (
           <ModelNotOffered />
@@ -290,7 +303,15 @@ export function SessionComposer({
           note
         )}
         {dialog}
-        {others.dialogOf({ onNewTask: newTaskInstead, onChanged: create })}
+        <LabelQuestion
+          open={held}
+          start={inTask}
+          onClose={() => {
+            setHeld(false);
+          }}
+          onChange={create}
+          onNewTask={createElsewhere}
+        />
       </PromptStage>
     </>
   );

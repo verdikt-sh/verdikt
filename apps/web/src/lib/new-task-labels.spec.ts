@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   flowSetLabels,
-  labelsOfPrompt,
-  otherLabels,
   pickedBeside,
   takenKeys,
   withDraftLabels,
@@ -54,8 +52,7 @@ const CLIENT_INPUT: FlowSummary["inputs"][number] = {
   budget: null,
 };
 
-const REPORT: Pick<FlowSummary, "token" | "inputs" | "labels"> = {
-  token: "/client-report",
+const REPORT: Pick<FlowSummary, "inputs" | "labels"> = {
   inputs: [CLIENT_INPUT],
   labels: [
     { key: "client", value: { kind: "input", name: "client" } },
@@ -101,26 +98,5 @@ describe("the labels a flow sets", () => {
         takenKeys(REPORT),
       ),
     ).toEqual([{ key: "urgent", value: null }]);
-  });
-
-  it("reads the labels of a flow typed in a prompt", () => {
-    expect(labelsOfPrompt(REPORT, "/client-report nova")).toEqual([
-      { key: "client", value: "nova" },
-      PROJECT,
-    ]);
-    expect(labelsOfPrompt(REPORT, "/client-report")).toEqual([PROJECT]);
-  });
-
-  it("asks only about a key that has another value on the task", () => {
-    const next = [{ key: "client", value: "nova" }, PROJECT];
-
-    expect(otherLabels([{ key: "client", value: "acme" }], next)).toEqual({
-      current: [{ key: "client", value: "acme" }],
-      next: [{ key: "client", value: "nova" }],
-    });
-    expect(otherLabels([{ key: "client", value: "nova" }], next).next).toEqual(
-      [],
-    );
-    expect(otherLabels([], next).next).toEqual([]);
   });
 });

@@ -32,6 +32,13 @@ steps:
     outputs:
       client: { type: text }
 `,
+  audit: `description: Audit the work of the house
+labels:
+  client: house
+steps:
+  - run: ./scripts/report.sh
+    id: audit
+`,
   report: `description: Report to a client
 inputs:
   client: { type: text, required: true }
@@ -75,7 +82,11 @@ function labels(page: Page): Locator {
 }
 
 function question(page: Page): Locator {
-  return page.getByRole("dialog", { name: "This flow sets another label" });
+  return page.getByRole("dialog", { name: "Change client on this task?" });
+}
+
+function client(page: Page): Locator {
+  return page.getByRole("combobox", { name: /^client/u });
 }
 
 async function submit(page: Page, text: string): Promise<void> {
@@ -96,44 +107,98 @@ async function triagedTask(
   return taskId;
 }
 
-test("a step finds the client of the task, and a second flow for another client asks before it starts", async () => {
+test("a second flow keeps the client a step found, and changes it only once confirmed", async () => {
   await withApp(
     test.info().outputPath("user-data"),
     async (app) => {
       const page = await app.firstWindow();
       const taskId = await triagedTask(app, page);
-      await expect(
-        labels(page).getByTitle("client=acme, set by identify", {
-          exact: true,
-        }),
-      ).toBeVisible({ timeout: 30_000 });
+      const acme = labels(page).getByTitle("client=acme, set by identify", {
+        exact: true,
+      });
+      await expect(acme).toBeVisible({ timeout: 30_000 });
 
       const openNewSession = async (): Promise<void> => {
+        await openTaskView(page, taskId);
         await page
           .getByRole("link", { name: /^New (standalone )?session/u })
           .first()
           .click();
         await expect(prompt(page)).toBeFocused();
       };
+      const runs = new RegExp(`/tasks/${taskId}/runs/`, "u");
       await openNewSession();
-      await submit(page, "/report nova");
+      await submit(page, "/report");
+      await expect(page).toHaveURL(runs);
+      await openTaskView(page, taskId);
+      await expect(acme).toBeVisible();
+
+      await openNewSession();
+      await prompt(page).fill("/report");
+      await expect(client(page)).toHaveValue("acme");
+      await scanBothThemes(page);
+      await client(page).fill("nova");
+      await page.keyboard.press("ControlOrMeta+Enter");
       await expect(question(page)).toContainText("acme");
-      await expect(
-        question(page).getByRole("button", { name: "Start a new task" }),
-      ).toBeFocused();
+      await expect(question(page)).toContainText("nova");
       await scanBothThemes(page);
       await question(page).getByRole("button", { name: "Cancel" }).click();
-      await expect(prompt(page)).toHaveValue("/report nova");
+      await expect(prompt(page)).toHaveValue("/report");
+      await expect(client(page)).toHaveValue("nova");
 
       await page.keyboard.press("ControlOrMeta+Enter");
       await question(page)
-        .getByRole("button", { name: "Change this task" })
+        .getByRole("button", { name: /^Change and launch/u })
         .click();
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}/runs/`, "u"));
+      await expect(page).toHaveURL(runs);
       await openTaskView(page, taskId);
       await expect(
         labels(page).getByTitle("client=nova, set by /report", { exact: true }),
       ).toBeVisible();
+    },
+    { home },
+  );
+});
+
+test("a flow that always sets another client starts in a new task", async () => {
+  await withApp(
+    test.info().outputPath("user-data"),
+    async (app) => {
+      const page = await app.firstWindow();
+      const taskId = await triagedTask(app, page);
+      const acme = labels(page).getByTitle("client=acme, set by identify", {
+        exact: true,
+      });
+      await expect(acme).toBeVisible({ timeout: 30_000 });
+      await page
+        .getByRole("link", { name: /^New (standalone )?session/u })
+        .first()
+        .click();
+      await submit(page, "/audit");
+
+      const blocked = page.getByRole("dialog", {
+        name: "/audit needs a task of its own",
+      });
+      await expect(blocked).toContainText("acme");
+      await expect(blocked).toContainText("house");
+      await scanBothThemes(page);
+      await blocked.getByRole("button", { name: "Cancel" }).click();
+      await expect(blocked).toBeHidden();
+      await expect(prompt(page)).toHaveValue("/audit");
+
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await blocked
+        .getByRole("button", { name: /^Start in a new task/u })
+        .click();
+      await expect(page).toHaveURL(STEP_IN_URL);
+      const newTaskId = STEP_IN_URL.exec(page.url())?.[1] ?? "";
+      expect(newTaskId).not.toBe(taskId);
+      await openTaskView(page, newTaskId);
+      await expect(
+        labels(page).getByTitle("client=house, set by /audit", { exact: true }),
+      ).toBeVisible();
+      await openTaskView(page, taskId);
+      await expect(acme).toBeVisible();
     },
     { home },
   );

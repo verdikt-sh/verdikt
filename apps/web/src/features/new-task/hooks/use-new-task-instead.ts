@@ -1,6 +1,5 @@
-import type { FlowSummary, LaunchFrom } from "@repo/sdk";
+import type { FilledInputs, FlowSummary, LaunchFrom } from "@repo/sdk";
 import type { StartChoice } from "@repo/sdk/start-choice";
-import { useNavigate } from "@tanstack/react-router";
 
 import { useRepos } from "~/api/repo.queries";
 import { useCreateTask } from "~/api/task.mutations";
@@ -13,23 +12,24 @@ import { notifyFailure } from "~/lib/notify";
 type InsteadStart = {
   flow: FlowSummary;
   prompt: string;
+  inputs: FilledInputs;
   from: LaunchFrom;
   repoId: string | null;
   taskId: string | null;
   space: Space;
   choice: StartChoice;
   restore: () => void;
+  back: () => Promise<void>;
 };
 
 export function useNewTaskInstead(
   arrive: (arrival: SessionArrival) => void,
 ): (given: InsteadStart) => void {
-  const navigate = useNavigate();
   const repos = useRepos();
   const createTask = useCreateTask();
   const startOf = async (given: InsteadStart): Promise<void> => {
-    const { flow, repoId, taskId, space, prompt, from, choice, restore } =
-      given;
+    const { flow, repoId, taskId, space, prompt, inputs, from, choice } = given;
+    const { restore, back } = given;
     const repo = repos.data?.repos.find(({ id }) => id === repoId);
     if (repo === undefined) {
       restore();
@@ -41,7 +41,7 @@ export function useNewTaskInstead(
         : await orpc.repo.taskStart.call({ repoId: repo.id, taskId });
     const start = {
       ...newTaskOf(
-        { prompt, from, flow, inputs: null, labels: [] },
+        { prompt, from, flow, inputs, labels: [] },
         { repo, choice, orgId: space },
       ),
       startRef,
@@ -53,7 +53,7 @@ export function useNewTaskInstead(
       asks: {
         repoId: repo.id,
         prompt,
-        inputs: null,
+        inputs,
         from,
         startRef,
         taskId: null,
@@ -66,7 +66,7 @@ export function useNewTaskInstead(
       refused: {
         code: "TASK.NOT_CREATED",
         restore,
-        back: () => navigate({ to: "/new-task", replace: true }),
+        back,
       },
     });
   };

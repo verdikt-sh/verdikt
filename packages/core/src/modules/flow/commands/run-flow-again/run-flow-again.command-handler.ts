@@ -19,7 +19,7 @@ export class RunFlowAgainCommandHandler implements ICommandHandler<RunFlowAgainC
     props: { runId, from, ab, withoutTools, askToolsOf },
   }: RunFlowAgainCommand): Promise<StepTarget | null> {
     const run = await this.again.earlier(runId);
-    const launch = await this.flows.expand(
+    const launch = await this.flows.expandAgain(
       await this.again.expandOf(run, { from, goal: ab?.goal ?? null }),
     );
     return this.again.started(run, {

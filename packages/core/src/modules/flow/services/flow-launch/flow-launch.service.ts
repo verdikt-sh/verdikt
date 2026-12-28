@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { FlowNotFoundException } from "@repo/core/modules/flow/domain/flow/flow.exceptions";
+import {
+  FlowNeedsOwnTaskException,
+  FlowNotFoundException,
+} from "@repo/core/modules/flow/domain/flow/flow.exceptions";
 import type {
   Flow,
   FlowLaunch,
@@ -10,6 +13,7 @@ import {
 } from "@repo/core/modules/flow/domain/services/flow-expansion/flow-expansion.domain-service";
 import { FlowLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-label/flow-label.domain-service";
 import { FlowSkillPickDomainService } from "@repo/core/modules/flow/domain/services/flow-skill-pick/flow-skill-pick.domain-service";
+import { FlowTaskLabelDomainService } from "@repo/core/modules/flow/domain/services/flow-task-label/flow-task-label.domain-service";
 import { FlowCatalogService } from "@repo/core/modules/flow/services/flow-catalog/flow-catalog.service";
 import { FlowScriptReadService } from "@repo/core/modules/flow/services/flow-script-read/flow-script-read.service";
 import { FlowServerApprovalService } from "@repo/core/modules/flow/services/flow-server-approval/flow-server-approval.service";
@@ -19,14 +23,19 @@ import { LaunchScriptService } from "@repo/core/modules/flow/services/launch-scr
 import { LaunchToolsService } from "@repo/core/modules/flow/services/launch-tools/launch-tools.service";
 import type { LaunchableFlows } from "@repo/core/modules/flow/services/launchable-flows/launchable-flows.service";
 import { SubFlowFreezeService } from "@repo/core/modules/flow/services/sub-flow-freeze/sub-flow-freeze.service";
+import type { Label } from "@repo/sdk/label";
 
 type ChosenInput = Pick<
   ExpandInput,
   "repoId" | "prompt" | "from" | "startRef" | "taskId"
 >;
 
+export type TaskLabelsReader = (taskId: string) => Promise<readonly Label[]>;
+
 @Injectable()
 export class FlowLaunchService {
+  private taskLabels: TaskLabelsReader = () => Promise.resolve([]);
+
   public constructor(
     private readonly catalog: FlowCatalogService,
     private readonly expansion: FlowExpansionDomainService,
@@ -38,25 +47,33 @@ export class FlowLaunchService {
     private readonly launchTools: LaunchToolsService,
     private readonly toolTrusts: FlowToolTrustService,
     private readonly flowLabels: FlowLabelDomainService,
+    private readonly keptLabels: FlowTaskLabelDomainService,
   ) {}
+
+  public readTaskLabelsWith(read: TaskLabelsReader): void {
+    this.taskLabels = read;
+  }
 
   public addition(): StepAddition {
     return this.expansion.addition();
   }
 
-  public async expand({
-    repoId,
-    prompt,
-    choices,
-    inputs,
-    from,
-    startRef,
-    taskId,
-  }: ExpandInput): Promise<FlowLaunch | null> {
+  public expand(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launchOf(input, this.taskLabels);
+  }
+
+  public expandAgain(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launchOf(input, () => Promise.resolve([]));
+  }
+
+  private async launchOf(
+    { repoId, prompt, choices, inputs, from, startRef, taskId }: ExpandInput,
+    labelsOf: TaskLabelsReader,
+  ): Promise<FlowLaunch | null> {
     if (!prompt.trimStart().startsWith("/")) {
       return this.refuseFilledInputs(inputs);
     }
-    const { flow, listed } = await this.chosenIn({
+    const { flow: chosen, listed } = await this.chosenIn({
       repoId,
       prompt,
       from,
@@ -64,10 +81,16 @@ export class FlowLaunchService {
       taskId,
     });
     const origin =
-      flow === null ? null : listed.origins.get(this.catalog.idOf(flow.ref));
-    if (flow === null || origin === undefined || origin === null) {
+      chosen === null
+        ? null
+        : listed.origins.get(this.catalog.idOf(chosen.ref));
+    if (chosen === null || origin === undefined || origin === null) {
       return this.refuseFilledInputs(inputs);
     }
+    const { flow, taskLabels } = await this.fittedTo(chosen, {
+      taskId,
+      labelsOf,
+    });
     const played = this.skillPicks.pickedIn(flow, {
       prompt,
       filled: inputs,
@@ -121,7 +144,14 @@ export class FlowLaunchService {
     const started = this.flowLabels.started(launch.flow);
     return {
       ...launch,
-      labels: started.labels,
+      labels:
+        flow.definition === null
+          ? []
+          : this.keptLabels.setIn(flow.definition, {
+              started: started.labels,
+              given: { prompt, filled: inputs },
+              taskLabels,
+            }),
       flow: {
         ...launch.flow,
         brought: [...brought, ...used.brought],
@@ -146,6 +176,21 @@ export class FlowLaunchService {
       tools: used.tools,
       trusts,
     };
+  }
+
+  private async fittedTo(
+    flow: Flow,
+    { taskId, labelsOf }: { taskId: string | null; labelsOf: TaskLabelsReader },
+  ): Promise<{ flow: Flow; taskLabels: readonly Label[] }> {
+    const taskLabels =
+      taskId === null || (flow.definition?.labels ?? []).length === 0
+        ? []
+        : await labelsOf(taskId);
+    const refusal = this.keptLabels.refusal(flow, taskLabels);
+    if (refusal !== null) {
+      throw new FlowNeedsOwnTaskException(refusal);
+    }
+    return { flow: this.keptLabels.prefilled(flow, taskLabels), taskLabels };
   }
 
   private async chosenIn({ prompt, ...asked }: ChosenInput): Promise<{

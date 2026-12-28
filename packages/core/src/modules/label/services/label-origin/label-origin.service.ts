@@ -8,6 +8,7 @@ import type {
   LabelChange,
 } from "@repo/core/modules/label/domain/label-set/label-set.types";
 import { LabelEditService } from "@repo/core/modules/label/services/label-edit/label-edit.service";
+import { LabelReadService } from "@repo/core/modules/label/services/label-read/label-read.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import type { LabelVerdict } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
@@ -36,12 +37,17 @@ export class LabelOriginService
     private readonly edits: LabelEditService,
     private readonly sessions: SessionService,
     private readonly flows: FlowService,
+    private readonly reads: LabelReadService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "label" });
   }
 
   public onModuleInit(): void {
+    this.flows.readTaskLabelsWith(async (taskId) => {
+      const shown = await this.reads.shownOn([taskId]);
+      return shown.get(taskId) ?? [];
+    });
     this.sessions.answerHooksWith({
       label: (actor, text) => this.labelled(actor, text),
     });

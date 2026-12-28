@@ -1,14 +1,10 @@
 import type { FlowSummary } from "@repo/sdk";
-import { filledLabels, type Label, sameLabel } from "@repo/sdk/label";
-
-import { defaultOf } from "~/lib/flow-input";
+import { filledLabels, type Label } from "@repo/sdk/label";
 
 export type DraftLabelChange = {
   set: readonly Label[];
   remove: readonly string[];
 };
-
-type LabelledFlow = Pick<FlowSummary, "labels" | "inputs" | "token">;
 
 export interface FlowSetLabel extends Label {
   by: string | null;
@@ -80,31 +76,4 @@ export function flowSetLabels(
           .filter((label) => label.key === key)
           .map((label) => ({ ...label, by: null })),
   );
-}
-
-export function labelsOfPrompt(flow: LabelledFlow, prompt: string): Label[] {
-  const argument = prompt.trim().slice(flow.token.length).trim();
-  const values = Object.fromEntries(
-    flow.inputs.map((input, index) => [
-      input.name,
-      index === 0 && argument !== "" ? argument : (defaultOf(input) ?? ""),
-    ]),
-  );
-  return filledLabels(flow.labels, values).labels;
-}
-
-export function otherLabels(
-  current: readonly Label[],
-  next: readonly Label[],
-): { current: Label[]; next: Label[] } {
-  const others = next.flatMap((label) => {
-    const known = current.find(({ key }) => key === label.key);
-    return known === undefined || sameLabel(known, label)
-      ? []
-      : [{ known, label }];
-  });
-  return {
-    current: others.map(({ known: { key, value } }) => ({ key, value })),
-    next: others.map(({ label }) => label),
-  };
 }

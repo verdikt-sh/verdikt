@@ -55,7 +55,10 @@ import {
   FlowKeptRunService,
   type ScriptBegan,
 } from "@repo/core/modules/flow/services/flow-kept-run/flow-kept-run.service";
-import { FlowLaunchService } from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
+import {
+  FlowLaunchService,
+  type TaskLabelsReader,
+} from "@repo/core/modules/flow/services/flow-launch/flow-launch.service";
 import {
   FlowLeftConflictService,
   type LeftConflictInput,
@@ -449,6 +452,14 @@ export class FlowService implements OnApplicationBootstrap {
 
   public expand(input: ExpandInput): Promise<FlowLaunch | null> {
     return this.launches.expand(input);
+  }
+
+  public expandAgain(input: ExpandInput): Promise<FlowLaunch | null> {
+    return this.launches.expandAgain(input);
+  }
+
+  public readTaskLabelsWith(read: TaskLabelsReader): void {
+    this.launches.readTaskLabelsWith(read);
   }
 
   public async prepare(input: ExpandInput): Promise<PreparedStart> {

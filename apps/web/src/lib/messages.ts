@@ -346,6 +346,11 @@ const EXCEPTION_MESSAGES = {
     text: "This flow cannot start as it is",
     detail: "Settle what stops it, then start it again.",
   },
+  "FLOW_START.NEEDS_OWN_TASK": {
+    text: "This flow needs a task of its own",
+    detail:
+      "This task has another value for a label the flow always sets. Start it in a new task.",
+  },
   "FLOW.VALUE_REFUSED": {
     text: "This value cannot be recorded",
     detail:
