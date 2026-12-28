@@ -6,6 +6,7 @@ export const AGENT_LOG_MESSAGES: ReadonlySet<string> = new Set([
   "the files Codex sessions left could not be removed",
   "the files of a Codex session could not be removed",
   "a Codex session starts without its hooks",
+  "a Codex step starts without its hooks",
   "a Codex session starts without the Verdikt instruction",
   "what a Codex session needs could not be read ahead",
   "a question to Codex failed",
