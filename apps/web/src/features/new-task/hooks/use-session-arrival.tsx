@@ -248,8 +248,11 @@ export function useSessionArrival(): Arrive {
   };
 
   const arrive = (arrival: SessionArrival): void => {
-    const { space, agent, refused } = arrival;
-    if (!account.missesAccount({ agent, space })) {
+    const { space, agents, refused } = arrival;
+    const missing = agents.filter((agent) =>
+      account.missesAccount({ agent, space }),
+    );
+    if (missing.length === 0) {
       launch(arrival);
       return;
     }
@@ -257,19 +260,26 @@ export function useSessionArrival(): Arrive {
       refused.restore();
       return;
     }
-    account.ask({
-      agent,
-      space,
-      confirmLabel: "Launch",
-      onChosen: () => {
+    const askFor = ([agent, ...others]: readonly string[]): void => {
+      if (agent === undefined) {
         release(arrival);
         launch(arrival);
-      },
-      onGivenUp: () => {
-        release(arrival);
-        refused.restore();
-      },
-    });
+        return;
+      }
+      account.ask({
+        agent,
+        space,
+        confirmLabel: "Launch",
+        onChosen: () => {
+          askFor(others);
+        },
+        onGivenUp: () => {
+          release(arrival);
+          refused.restore();
+        },
+      });
+    };
+    askFor(missing);
   };
 
   const trusted = async ({

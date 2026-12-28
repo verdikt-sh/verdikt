@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
+  Flow,
   FlowSnapshot,
   InputValue,
   ItemValue,
@@ -145,8 +146,22 @@ export class ItemOverrideDomainService {
     ];
   }
 
+  public agentsDeclaredBy(
+    { definition }: Pick<Flow, "definition">,
+    offered: readonly Flow[],
+  ): AgentName[] {
+    const steps = definition?.steps ?? [];
+    const called = steps.flatMap((step) =>
+      step.kind === "flow"
+        ? (offered.find(({ ref }) => ref.name === step.flow)?.definition
+            ?.steps ?? [])
+        : [],
+    );
+    return [...new Set(this.agentsIn([...steps, ...called], []))];
+  }
+
   private agentsIn(
-    steps: readonly SnapshotStep[],
+    steps: readonly (SnapshotStep | Step)[],
     inputs: readonly InputValue[],
   ): AgentName[] {
     return steps.flatMap((step) => {

@@ -195,14 +195,16 @@ export class FlowCatalogService implements IEventHandler<
     const local = this.localIn(found);
     const { place, flow, base } = found;
     const shown = from === "local" ? (local?.local.flow ?? flow) : flow;
-    const [{ flow: judged, notReadyIn }, deletable] = await Promise.all([
-      this.judgedAlone({ place, flow: shown, byRepo: found.byRepo }, start),
-      this.commits.deletableIn({ place, flows: [flow], base }),
-    ]);
+    const [{ flow: judged, notReadyIn, offered }, deletable] =
+      await Promise.all([
+        this.judgedAlone({ place, flow: shown, byRepo: found.byRepo }, start),
+        this.commits.deletableIn({ place, flows: [flow], base }),
+      ]);
     return {
       ...this.view.detailOf({
         ...found,
         flow: { ...judged, draft: flow.draft },
+        offered,
         file: shown.file,
         skills: await this.reader.skillsOf({ ...place, flow: shown }),
         servers: await this.reader.serversOf({ ...place, flow: shown }),
@@ -315,7 +317,7 @@ export class FlowCatalogService implements IEventHandler<
   private async judgedAlone(
     { place, flow, byRepo }: Found & Pick<FlowsRead, "byRepo">,
     start: StartRefAsk,
-  ): Promise<JudgedFlow> {
+  ): Promise<JudgedFlow & { offered: Flow[] }> {
     const callsAnother = flow.definition?.steps.some(
       (step) => step.kind === "flow",
     );
@@ -327,7 +329,16 @@ export class FlowCatalogService implements IEventHandler<
       { place, read: { flows: [flow], byRepo } },
       reads,
     );
-    return judged ?? { flow, notReadyIn: [] };
+    return {
+      ...(judged ?? { flow, notReadyIn: [] }),
+      offered: reads
+        .toSorted(
+          (one, other) =>
+            Number(other.place.level === "personal") -
+            Number(one.place.level === "personal"),
+        )
+        .flatMap(({ read }) => read.flows),
+    };
   }
 
   private async placesBeside(

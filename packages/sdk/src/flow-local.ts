@@ -282,6 +282,7 @@ const againInNewTaskSchema = z.strictObject({
     fastMode: z.boolean(),
   }),
   stepsAgent: agentIdSchema.nullable(),
+  agents: z.array(z.string()),
   onCheckout: z.boolean(),
   secrets: z.array(z.string()),
 });

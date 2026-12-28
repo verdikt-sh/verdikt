@@ -49,7 +49,7 @@ type PromptFormProps = {
   back: BackToList;
   chosenEffort: ChosenEffort;
   starting: boolean;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, agents: readonly string[]) => void;
 };
 
 export function PromptForm({
@@ -80,6 +80,7 @@ export function PromptForm({
   });
   const skills = useSkills(repo?.id ?? null, start);
   const version = useFlowVersion(prompt, { flows: flows.flows, start });
+  const agents = version.flow?.agents ?? [chosen.id];
   const localDraft = localDraftOf(prompt, flows.flows);
   const onCheckout = flowNamedIn(prompt, flows.flows)?.onCheckout ?? false;
   const tooLong = isTooLong(prompt);
@@ -117,13 +118,14 @@ export function PromptForm({
           agent: chosen.id,
         },
       ),
+      agents,
     );
   };
   useConfirm(launch, true);
 
   return (
     <>
-      <LaunchAccount agent={chosen.id} />
+      <LaunchAccount agents={agents} />
       <LaunchPane
         label="Your prompt"
         header={<FillHeader title="Your prompt" back={back} />}

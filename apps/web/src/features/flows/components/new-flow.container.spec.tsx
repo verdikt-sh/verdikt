@@ -7,6 +7,7 @@ import type {
   FlowGroups,
   FoundAgent,
   OpenInList,
+  PreferenceDone,
   Preferences,
   RepoList,
   SetPreferenceInput,
@@ -48,7 +49,8 @@ const host = vi.hoisted(() => ({
   repos: vi.fn<() => Promise<RepoList>>(),
   addRepo: vi.fn<() => Promise<AddedRepo>>(),
   preferences: vi.fn<() => Promise<Preferences>>(),
-  setPreference: vi.fn<(input: SetPreferenceInput) => Promise<Preferences>>(),
+  setPreference:
+    vi.fn<(input: SetPreferenceInput) => Promise<PreferenceDone>>(),
   agents: vi.fn<() => Promise<AgentList>>(),
   findAgent: vi.fn<(input: { agent: string }) => Promise<FoundAgent>>(),
 }));
@@ -191,7 +193,7 @@ beforeEach(() => {
   Element.prototype.hasPointerCapture = () => false;
   for (const call of Object.values(host)) call.mockReset();
   host.preferences.mockResolvedValue(PREFERENCES);
-  host.setPreference.mockResolvedValue(PREFERENCES);
+  host.setPreference.mockResolvedValue(null);
   host.agents.mockResolvedValue({ agents: AGENTS });
   host.findAgent.mockResolvedValue({ installation: INSTALLATION });
   host.groups.mockResolvedValue({ groups: [] });

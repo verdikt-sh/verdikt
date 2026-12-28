@@ -201,6 +201,7 @@ const SHIP: FlowDetail = {
     permissions: "default",
     trustTools: false,
   },
+  agents: ["claude"],
   problemDetail: null,
   deletable: false,
   notReadyIn: [],

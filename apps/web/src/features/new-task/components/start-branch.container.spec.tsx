@@ -149,6 +149,7 @@ function detail(name: string): FlowDetail {
       permissions: null,
       trustTools: false,
     },
+    agents: ["claude"],
     problemDetail: null,
     localChanges: null,
     steps: [],

@@ -26,6 +26,33 @@ describe("GetFlowQuery", () => {
     );
   }
 
+  it.each([
+    ["  - skill: research\n", ["claude"]],
+    ["  - run: ./scripts/a.sh\n", []],
+    ["  - skill: research\n    agent: codex\n", ["codex"]],
+    [
+      "  - skill: research\n    agent: grok\n  - merge: all\n    resolve: { agent: codex }\n",
+      ["grok", "codex"],
+    ],
+    [
+      '  - skill: research\n    foreach: \'[{ "label": "a", "agent": "codex" }]\'\n',
+      ["codex"],
+    ],
+    ["  - flow: ship\n", ["claude", "codex"]],
+  ])("tells the agents that play the steps %j", async (steps, agents) => {
+    bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
+      { name: "played", text: `version: 2\nsteps:\n${steps}` },
+      {
+        name: "ship",
+        text: `${SHIP}  - skill: research\n    agent: codex\n`,
+      },
+    ]);
+
+    const flow = await detailOf(`project:${FLOW_BED_ROOT}:played`);
+
+    expect(flow?.agents).toEqual(agents);
+  });
+
   it("shows the problem of a flow whose file is not valid, with its line and the lines around it, in place of its steps", async () => {
     bed.flowDisk.put(`${FLOW_BED_ROOT}/.verdikt/flows`, [
       { name: "typo", text: "effort: high\nstpes:\n  - skill: research\n" },

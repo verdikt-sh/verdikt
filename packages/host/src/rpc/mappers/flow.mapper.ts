@@ -348,6 +348,7 @@ export function toFlowDetailRead(
     path: flow.path,
     defaults: toFlowDefaults(flow.defaults),
     steps: flow.steps.map(toFlowStep),
+    agents: [...flow.agents],
     problemDetail:
       flow.problemDetail === null
         ? null

@@ -298,6 +298,7 @@ export const flowDetailSchema = flowSummarySchema.extend({
   path: z.string(),
   defaults: flowDefaultsSchema,
   steps: z.array(flowStepSchema),
+  agents: z.array(agentNameSchema),
   problemDetail: flowProblemDetailSchema.nullable(),
 });
 

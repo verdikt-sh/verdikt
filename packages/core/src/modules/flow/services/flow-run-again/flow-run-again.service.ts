@@ -22,6 +22,7 @@ import type {
   StepTarget,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import type { UnreadScript } from "@repo/core/modules/flow/domain/flow/unread-script.types";
+import { ItemOverrideDomainService } from "@repo/core/modules/flow/domain/services/item-override/item-override.domain-service";
 import { RunAgainDomainService } from "@repo/core/modules/flow/domain/services/run-again/run-again.domain-service";
 import type {
   AbTarget,
@@ -117,6 +118,7 @@ export class FlowRunAgainService {
     private readonly catalog: FlowCatalogService,
     private readonly startCheck: FlowStartCheckService,
     private readonly agents: StepAgentDomainService,
+    private readonly overrides: ItemOverrideDomainService,
     private readonly queue: FlowRunQueueService,
     private readonly keys: FlowRunKeyService,
     private readonly launchTools: LaunchToolsService,
@@ -250,6 +252,7 @@ export class FlowRunAgainService {
       from: typeof from === "string" ? from : readFrom,
       choices,
       stepsAgent: stepsAgent ?? null,
+      agents: [...new Set(this.overrides.agentsOf(launch?.flow ?? snapshot))],
       onCheckout: launch?.onCheckout === true,
       secrets: secrets.map(({ name }) => name),
     };

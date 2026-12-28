@@ -20,12 +20,14 @@ import type { NewTask } from "~/lib/task-cache";
 
 export type OpenedFlow = { id: string; from: LaunchFrom; repo: string };
 
+export type LaunchedPick = OpenedFlow & { agents: readonly string[] };
+
 type Picking = {
   pick: string;
   from: LaunchFrom;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
+  onLaunch: (start: NewTask, launched: LaunchedPick) => void;
   focusLaunch: () => void;
 };
 
@@ -105,7 +107,7 @@ export function useFlowPick({
   onLaunch,
   focusLaunch,
 }: Picking): {
-  agent: string;
+  agents: readonly string[];
   list: FlowPick;
   previewed: PreviewedFlow | null;
 } {
@@ -123,7 +125,7 @@ export function useFlowPick({
     start: startAt,
     asked: { id: pick, from: asked },
   });
-  const { agent, startOf, loading } = useFlowStart(summary?.id ?? "");
+  const { agentsOf, startOf, loading } = useFlowStart(summary?.id ?? "");
   const repo = read.chosen.repo?.id ?? "";
   const ownAgent = useProposedAgent();
   const blocked = isBlocked(detail.flow, from);
@@ -152,7 +154,7 @@ export function useFlowPick({
       openForm();
     } else if (!starting) {
       remember();
-      onLaunch(start, { id: flow.id, from, repo });
+      onLaunch(start, { id: flow.id, from, repo, agents: agentsOf(flow) });
     }
   };
 
@@ -162,7 +164,7 @@ export function useFlowPick({
   );
 
   return {
-    agent: summary === null ? ownAgent : agent,
+    agents: summary === null ? [ownAgent] : agentsOf(detail.flow),
     list: {
       read,
       typed,

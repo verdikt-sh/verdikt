@@ -12,13 +12,13 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { useFlows } from "~/api/flow.queries";
 import { useSkills } from "~/api/skill.queries";
 import { AgentMenus } from "~/components/agent-menus/agent-menus";
-import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { HeaderTitle, PageHeader } from "~/components/app-shell/page";
 import { WorkTitle } from "~/components/work-title";
 import { FlowVersion } from "~/features/new-task/components/flow-version";
 import { LabelQuestion } from "~/features/new-task/components/label-question";
 import { LabelledInputs } from "~/features/new-task/components/labelled-inputs";
+import { LaunchAccount } from "~/features/new-task/components/launch-account";
 import { PromptBlock } from "~/features/new-task/components/prompt-block";
 import { PromptStage } from "~/features/new-task/components/prompt-stage";
 import { ComposerNote } from "~/features/new-task/components/session-note";
@@ -90,6 +90,7 @@ export function SessionComposer({
     { needs, flowStart: repo === null ? "none" : flowStartOf(prompt, flows) },
   );
   const { choice, problem, flowNote } = chosen;
+  const agents = version.flow?.agents ?? [chosen.id];
   const canCreate =
     prompt.trim() !== "" &&
     !tooLong &&
@@ -134,7 +135,7 @@ export function SessionComposer({
     };
     arrive({
       space,
-      agent: chosen.id,
+      agents,
       at: { taskId, sessionId },
       flowWaitsOn: "this-page",
       asks:
@@ -190,6 +191,7 @@ export function SessionComposer({
       choice,
       agent: chosen.id,
       stepsAgent: null,
+      agents,
       restore: clear(),
       onOpened: ignored,
       back,
@@ -247,9 +249,7 @@ export function SessionComposer({
           </HeaderTitle>
         </span>
       </HeaderPortal>
-      <HeaderPortal slot="actions">
-        <AccountLabel agent={chosen.id} space={space} />
-      </HeaderPortal>
+      <LaunchAccount agents={agents} space={space} />
       <PromptStage
         header={
           <PageHeader

@@ -991,6 +991,7 @@ const CHECKED_DETAIL: FlowDetail = {
   },
   inputs: [],
   steps: [],
+  agents: ["claude"],
   problemDetail: null,
 };
 

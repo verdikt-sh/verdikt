@@ -1,12 +1,21 @@
+import { useAccountsOfAgent } from "~/api/agent-account.queries";
 import { AccountLabel } from "~/components/app-shell/account-label";
 import { HeaderPortal } from "~/components/app-shell/header-slot";
 import { useShownSpace } from "~/hooks/use-current-organisation";
+import type { Space } from "~/lib/in-space";
 
-export function LaunchAccount({ agent }: { agent: string }) {
+type LaunchAccountProps = { agents: readonly string[]; space?: Space };
+
+export function LaunchAccount({ agents, space }: LaunchAccountProps) {
   const { current } = useShownSpace();
-  return (
+  const accountsOf = useAccountsOfAgent();
+  const agent = agents.find((one) => accountsOf(one) !== null);
+  return agent === undefined ? null : (
     <HeaderPortal slot="actions">
-      <AccountLabel agent={agent} space={current} />
+      <AccountLabel
+        agent={agent}
+        space={space === undefined ? current : space}
+      />
     </HeaderPortal>
   );
 }

@@ -173,6 +173,7 @@ const SHIP: FlowDetail = {
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [
@@ -1954,6 +1955,7 @@ it("opens filled in like another start, asks for its secret again, and starts fr
           space: null,
           secrets: ["token"],
           stepsAgent: "codex",
+          agents: ["codex"],
         },
       });
     },

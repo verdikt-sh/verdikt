@@ -72,7 +72,7 @@ type FlowFormProps = {
   back: BackToList;
   shown: ShownView;
   starting: boolean;
-  onLaunch: (start: NewTask) => void;
+  onLaunch: (start: NewTask, agents: readonly string[]) => void;
 };
 
 function repoProblemOf(
@@ -255,7 +255,7 @@ export function FlowForm({
 }: FlowFormProps) {
   const known = flow ?? summary;
   const from = known === null ? chosenFrom : launchFromOf(known, chosenFrom);
-  const { agent, chosen, offered, loading, startOf } = useFlowStart(id);
+  const { agentsOf, chosen, offered, loading, startOf } = useFlowStart(id);
   const skills = useSkills(
     offersSkills(known) ? (chosen.repo?.id ?? null) : null,
     startAskOf(chosen.repo),
@@ -336,7 +336,7 @@ export function FlowForm({
         ? startOf(flow, { from, fill: shownFillOf(flow, given) })
         : null;
     if (start !== null) {
-      onLaunch(start);
+      onLaunch(start, agentsOf(flow));
     }
   };
   const { press, forget } = useHeldPress<FlowFill>(
@@ -354,7 +354,7 @@ export function FlowForm({
 
   return (
     <>
-      <LaunchAccount agent={agent} />
+      <LaunchAccount agents={agentsOf(flow)} />
       <form
         ref={form}
         aria-label={known === null ? "Your inputs" : `Inputs of ${known.token}`}

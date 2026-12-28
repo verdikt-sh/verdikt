@@ -28,6 +28,7 @@ import {
 } from "~/features/new-task/components/launch-frame";
 import { PaneNote } from "~/features/new-task/components/pane-note";
 import {
+  type LaunchedPick,
   type OpenedFlow,
   type PreviewedFlow,
   useFlowPick,
@@ -50,7 +51,7 @@ type FlowChoiceProps = {
   shown: ShownView;
   starting: boolean;
   onOpen: (opened: OpenedFlow) => void;
-  onLaunch: (start: NewTask, opened: OpenedFlow) => void;
+  onLaunch: (start: NewTask, launched: LaunchedPick) => void;
 };
 
 type Opening = {
@@ -249,7 +250,7 @@ export function FlowChoice({
   onLaunch,
 }: FlowChoiceProps) {
   const launchButton = useRef<HTMLButtonElement>(null);
-  const { agent, list, previewed } = useFlowPick({
+  const { agents, list, previewed } = useFlowPick({
     pick,
     from,
     starting,
@@ -270,7 +271,7 @@ export function FlowChoice({
       breadcrumb={<span className="truncate text-item-title">New task</span>}
       intro="Pick a flow, or start a plain session."
     >
-      <LaunchAccount agent={agent} />
+      <LaunchAccount agents={agents} />
       <FlowList list={list} />
       {previewed !== null && (
         <FlowPreview

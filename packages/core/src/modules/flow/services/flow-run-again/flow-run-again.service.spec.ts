@@ -175,7 +175,10 @@ describe("FlowRunAgainService", () => {
     const view = await bed.module
       .get(QueryBus)
       .execute(new GetRunAgainQuery({ runId, from: "base" }));
-    expect(view.newTask.stepsAgent).toBe("codex");
+    expect(view.newTask).toMatchObject({
+      stepsAgent: "codex",
+      agents: [],
+    });
   });
 
   it("refuses a run again while nothing changed", async () => {

@@ -169,6 +169,7 @@ const SHIP_DETAIL: FlowDetail = {
   label: "platform",
   path: ".verdikt/flows/ship.yaml",
   defaults: { model: null, effort: null, permissions: null, trustTools: false },
+  agents: ["claude"],
   problemDetail: null,
   localChanges: null,
   steps: [],
