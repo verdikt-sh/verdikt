@@ -32,6 +32,7 @@ let logged: MockInstance<typeof console.error>;
 const host = vi.hoisted(() => ({
   status: "connected",
   snapshot: {
+    orgId: null,
     status: { state: "solo" },
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
@@ -92,6 +93,7 @@ let queryClient: QueryClient;
 
 function snapshot(status: SyncStatus, next: number): SyncStatusSnapshot {
   return {
+    orgId: null,
     status,
     unsent: { count: 0, waiting: 0, version: 0, trouble: false },
     unsentElsewhere: [],
@@ -383,6 +385,7 @@ it("reads the status from the host for a reader with no stream yet", async () =>
 });
 
 function heldLists(): readonly (readonly unknown[])[] {
+  host.server.mockReturnValue(new Promise(() => undefined));
   const keys: readonly (readonly unknown[])[] = [
     taskListQuery().queryKey,
     commentThreadsQuery("task-1", "plan.md").queryKey,

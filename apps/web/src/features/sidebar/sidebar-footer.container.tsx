@@ -20,7 +20,7 @@ import { useShownUnreachable } from "~/hooks/use-shown-unreachable";
 import { accountTextOf, hasSeveralAccounts } from "~/lib/agent-accounts";
 import type { Space } from "~/lib/in-space";
 import { askProblemReport } from "~/lib/problem-report-ask";
-import { notSentTotal } from "~/lib/unsent-item";
+import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
 
 type ConnectedFooterProps = {
   space: ReturnType<typeof useCurrentOrganisation>;
@@ -100,7 +100,7 @@ function ConnectedFooter({ space, connections }: ConnectedFooterProps) {
   const graced = status?.state === "offline" && !offline ? SYNCING : status;
   const syncing = useShownSyncing(graced?.state === "syncing");
   const shownStatus = graced?.state === "synced" && syncing ? SYNCING : graced;
-  const notSent = useNotSent();
+  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
   const count = notSentTotal(notSent);
   const elsewhere = useUnsentElsewhere();
   const live = useLiveUpdates();

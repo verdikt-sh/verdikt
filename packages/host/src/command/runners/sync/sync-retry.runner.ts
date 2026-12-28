@@ -6,6 +6,7 @@ import {
   show,
 } from "@repo/host/command/command-plan";
 import {
+  refuseTooLarge,
   unsentChangeNamed,
   unsentChangesOf,
 } from "@repo/host/command/unsent-changes";
@@ -17,7 +18,9 @@ export class SyncRetryRunner implements CommandRunner<"sync retry"> {
     at,
   }: RunnerInput<"sync retry">): Promise<CommandPlan> {
     if (words.change !== null) {
-      const { id, orgId, title } = await unsentChangeNamed(at, words.change);
+      const change = await unsentChangeNamed(at, words.change);
+      refuseTooLarge(change, "send again");
+      const { id, orgId, title } = change;
       return {
         kind: "do",
         calls: [
@@ -29,11 +32,18 @@ export class SyncRetryRunner implements CommandRunner<"sync retry"> {
       };
     }
     const changes = await unsentChangesOf(at, shared.organization);
+    if (changes.length === 0) {
+      return show({ asked: [] }, "Every change was sent, or is on its way.");
+    }
+    const sendable = changes.filter(({ item }) => item.tooLarge === null);
     const organizations = new Map(
-      changes.map(({ orgId, organization }) => [orgId, organization]),
+      sendable.map(({ orgId, organization }) => [orgId, organization]),
     );
     if (organizations.size === 0) {
-      return show({ asked: [] }, "Every change was sent, or is on its way.");
+      return show(
+        { asked: [] },
+        "Nothing here can be sent again. See why: verdikt sync unsent",
+      );
     }
     return {
       kind: "do",

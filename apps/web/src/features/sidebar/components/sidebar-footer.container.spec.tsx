@@ -95,8 +95,11 @@ type Seed = {
   status?: SyncStatus;
   unsent?: SyncUnsent;
   live?: boolean;
+  orgId?: string | null;
   unsentElsewhere?: UnsentElsewhere[];
 };
+
+const OTHER_ID = "0193f5a0-7c1e-7a00-8000-0000000000b2";
 
 const NOTHING_UNSENT: SyncUnsent = {
   count: 0,
@@ -112,6 +115,7 @@ async function mount(
     unsent = NOTHING_UNSENT,
     unsentElsewhere = [],
     live = true,
+    orgId = connection?.orgId ?? null,
   }: Seed,
   at = "/settings",
 ) {
@@ -121,6 +125,7 @@ async function mount(
   }
   if (status !== undefined) {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
+      orgId,
       status,
       unsent,
       unsentElsewhere,
@@ -166,6 +171,18 @@ it("says the work is local only without a server", async () => {
 
 it("shows the organisation with no status until the status is read", async () => {
   await mount({ connection: CONNECTION });
+
+  expect(screen.getByText("Northwind")).toBeInTheDocument();
+  expect(shownStatus()).toBeNull();
+});
+
+it("says nothing of the shown organisation while the status is still of another one", async () => {
+  await mount({
+    connection: CONNECTION,
+    status: { state: "synced" },
+    unsent: { count: 4, waiting: 0, version: 1, trouble: false },
+    orgId: OTHER_ID,
+  });
 
   expect(screen.getByText("Northwind")).toBeInTheDocument();
   expect(shownStatus()).toBeNull();
@@ -272,6 +289,7 @@ it("says Syncing, never Synced, while the server is unreachable within the grace
 
   act(() => {
     queryClient.setQueryData(syncStatusQuery().queryKey, {
+      orgId: NORTHWIND_ID,
       status: { state: "offline", waiting: 2, lastSyncedAt: null },
       unsent: { count: 0, waiting: 2, version: 0, trouble: false },
       unsentElsewhere: [],
@@ -301,6 +319,7 @@ it("keeps Syncing shown for 400 ms before Synced", async () => {
   const seen = (state: SyncStatus, next: number) => {
     act(() => {
       queryClient.setQueryData(syncStatusQuery().queryKey, {
+        orgId: NORTHWIND_ID,
         status: state,
         unsent: { count: 0, waiting: 0, version: 0, trouble: false },
         unsentElsewhere: [],
@@ -575,6 +594,7 @@ it("says while Personal is shown that an organisation could not send, on its lin
   const { queryClient } = await mount({
     connection: CONNECTION,
     status: { state: "solo" },
+    orgId: null,
     unsentElsewhere: [{ orgId: NORTHWIND_ID, count: 2 }],
   });
   act(() => {
@@ -585,7 +605,7 @@ it("says while Personal is shown that an organisation could not send, on its lin
   });
 
   expect(
-    screen.getByRole("img", { name: "Not sent in another space" }),
+    await screen.findByRole("img", { name: "Not sent in another space" }),
   ).toBeInTheDocument();
   await openMenu(/Personal/u);
 

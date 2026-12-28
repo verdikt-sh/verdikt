@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
@@ -25,6 +26,7 @@ import type {
 import {
   type DocumentFileStamp,
   DocumentFilesService,
+  type RefusedFile,
 } from "@repo/core/modules/shareable-document/services/document-files/document-files.service";
 import { DocumentOutboxService } from "@repo/core/modules/shareable-document/services/document-outbox/document-outbox.service";
 import { DocumentOwnerService } from "@repo/core/modules/shareable-document/services/document-owner/document-owner.service";
@@ -71,6 +73,7 @@ export class DocumentScanService
   implements TaskFolderSignalHandler, OnModuleInit
 {
   private readonly logger: LoggerPort;
+  private readonly following = new Set<string>();
   private readonly scanning = new Map<string, Promise<void>>();
 
   public constructor(
@@ -147,10 +150,12 @@ export class DocumentScanService
     orgId: string,
     settings: DocumentSettings,
   ): Promise<void> {
-    if (!this.settings.follow(orgId, settings)) {
+    const previous = this.settings.followed(orgId);
+    const changed = this.settings.follow(orgId, settings);
+    if (!changed && previous !== null) {
       return;
     }
-    const refused = await this.files.refusedTaskIds();
+    const refused = await this.files.refused();
     if (refused.length === 0) {
       return;
     }
@@ -159,11 +164,16 @@ export class DocumentScanService
         .filter((task) => task.orgId === orgId)
         .map(({ taskId }) => taskId),
     );
-    const owned = refused.filter((taskId) => ofOrg.has(taskId));
-    await this.files.forgetRefused(owned);
-    for (const taskId of owned) {
-      await this.rescan(taskId);
+    const owned = refused.filter(({ taskId }) => ofOrg.has(taskId));
+    const before = this.tooLarge.marksOf(owned, previous);
+    if (changed) {
+      await this.rescanRefused(orgId, owned);
     }
+    const left = (await this.files.refused()).filter(({ taskId }) =>
+      ofOrg.has(taskId),
+    );
+    const after = this.tooLarge.marksOf(left, settings);
+    this.tellHeldBack(orgId, { before, after });
   }
 
   public async followMove(taskId: string): Promise<void> {
@@ -193,6 +203,52 @@ export class DocumentScanService
           .map(({ path }) => path),
       );
     }
+  }
+
+  private async rescanRefused(
+    orgId: string,
+    refused: readonly RefusedFile[],
+  ): Promise<void> {
+    const taskIds = [...new Set(refused.map(({ taskId }) => taskId))];
+    this.following.add(orgId);
+    try {
+      await this.files.forgetRefused(taskIds);
+      for (const taskId of taskIds) {
+        await this.rescan(taskId);
+      }
+    } finally {
+      this.following.delete(orgId);
+    }
+  }
+
+  private tellHeldBack(
+    orgId: string,
+    { before, after }: Record<"before" | "after", ReadonlySet<string>>,
+  ): void {
+    if (!this.following.has(orgId) && !isDeepStrictEqual(before, after)) {
+      this.events.publish(new DocumentHeldBackEvent(orgId));
+    }
+  }
+
+  private tellScanned(
+    { taskId, orgId }: { taskId: string; orgId: string | null },
+    found: Record<"before" | "after", Iterable<DocumentFileStamp>>,
+  ): void {
+    if (orgId === null) {
+      return;
+    }
+    const settings = this.settings.followed(orgId);
+    const marksOf = (stamps: Iterable<DocumentFileStamp>) =>
+      this.tooLarge.marksOf(
+        [...stamps]
+          .filter(({ state }) => state === "refused")
+          .map(({ path, stamp }) => ({ taskId, path, stamp })),
+        settings,
+      );
+    this.tellHeldBack(orgId, {
+      before: marksOf(found.before),
+      after: marksOf(found.after),
+    });
   }
 
   private scanTask(
@@ -267,17 +323,18 @@ export class DocumentScanService
       task.taskId,
       outcomes.map(({ stamp }) => stamp),
     );
-    const left = [...stamps.values()].filter(({ path }) => !kept.has(path));
     await this.files.forget(
       task.taskId,
-      left.map(({ path }) => path),
+      [...stamps.keys()].filter((path) => !kept.has(path)),
     );
-    if (
-      left.some(({ state }) => state === "refused") ||
-      outcomes.some(({ stamp }) => stamp.state === "refused")
-    ) {
-      this.events.publish(new DocumentHeldBackEvent(task.taskId));
-    }
+    const known = new Map([
+      ...[...stamps].filter(([path]) => kept.has(path)),
+      ...outcomes.map(({ stamp }) => [stamp.path, stamp] as const),
+    ]);
+    this.tellScanned(
+      { taskId: task.taskId, orgId: owner.orgId },
+      { before: stamps.values(), after: known.values() },
+    );
     if (writes.length > 0) {
       this.events.publish(new DocumentSavedEvent(task.taskId));
     }

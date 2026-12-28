@@ -149,6 +149,7 @@ describe("the sync status over the host router", () => {
 
   it("answers solo before any server, then synced once connected", async () => {
     await expect(client.sync.status()).resolves.toEqual({
+      orgId: null,
       status: { state: "solo" },
       unsent: { count: 0, waiting: 0, version: 0, trouble: false },
       unsentElsewhere: [],
@@ -187,6 +188,7 @@ describe("the sync status over the host router", () => {
     expect(shown).toEqual({
       done: false,
       value: {
+        orgId: null,
         status: { state: "solo" },
         unsent: { count: 0, waiting: 0, version: 0, trouble: false },
         unsentElsewhere: [],
@@ -205,6 +207,7 @@ describe("the sync status over the host router", () => {
     await expect(next).resolves.toEqual({
       done: false,
       value: {
+        orgId: CONNECTED_ORGANISATION_ID,
         status: { state: "synced" },
         unsent: { count: 0, waiting: 0, version: 0, trouble: false },
         unsentElsewhere: [],
@@ -276,6 +279,7 @@ describe("the sync status over the host router", () => {
 
     await vi.waitFor(async () => {
       await expect(client.sync.status()).resolves.toMatchObject({
+        orgId: CONNECTED_ORGANISATION_ID,
         status: { state: "synced" },
         unsent: { count: 1, trouble: false },
       });

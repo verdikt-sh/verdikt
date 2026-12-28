@@ -131,21 +131,64 @@ describe("DocumentTooLargeService", () => {
     ]);
   });
 
-  it("tells when a task starts or stops holding a document back, and nothing when a scan finds the same", async () => {
+  function heard(): string[] {
     const told: string[] = [];
-    const heard = bed.module
+    bed.module
       .get(EventBus)
       .pipe(ofType(DocumentHeldBackEvent))
-      .subscribe(({ taskId }) => told.push(taskId));
+      .subscribe(({ orgId }) => told.push(orgId));
+    return told;
+  }
+
+  it("tells when the documents held back for their size change, and nothing when a scan finds the same", async () => {
+    const told = heard();
 
     write("big.md", 2048);
     await bed.shareable.scan(TASK_ID);
     await bed.shareable.scan(TASK_ID);
-    expect(told).toHaveLength(1);
+    expect(told).toEqual([WRITER.orgId]);
     bed.disk.files.delete(`${folder}/big.md`);
     await bed.shareable.scan(TASK_ID);
 
-    expect(told).toEqual([TASK_ID, TASK_ID]);
-    heard.unsubscribe();
+    expect(told).toEqual([WRITER.orgId, WRITER.orgId]);
+  });
+
+  it("tells nothing of a document held back for its kind", async () => {
+    const told = heard();
+
+    write("big.pdf", 4096);
+    await bed.shareable.scan(TASK_ID);
+    rewrite("big.pdf", 5000);
+    await bed.shareable.scan(TASK_ID);
+    bed.disk.files.delete(`${folder}/big.pdf`);
+    await bed.shareable.scan(TASK_ID);
+
+    expect(told).toEqual([]);
+  });
+
+  it("tells once when new settings change what several tasks hold back, and nothing when they change none of it", async () => {
+    write("big.md", 2048);
+    await bed.shareable.scan(TASK_ID);
+    await bed.createTask({
+      index: 2,
+      title: "Export the invoices",
+      orgId: WRITER.orgId,
+    });
+    bed.disk.writeFile({
+      path: `${bed.taskFolderOf("export-the-invoices")}/large.md`,
+      content: "x".repeat(3000),
+      at: EARLIER,
+    });
+    await bed.shareable.scan(documentTaskId(2));
+    const told = heard();
+
+    await bed.shareable.follow(WRITER.orgId, {
+      keptKinds: ["markdown", "html"],
+      maxBytes: 1024,
+    });
+    expect(told).toEqual([]);
+    await bed.shareable.follow(WRITER.orgId, { ...KEPT, maxBytes: 4000 });
+
+    expect(told).toEqual([WRITER.orgId]);
   });
 });

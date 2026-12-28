@@ -137,6 +137,14 @@ describe("the commands of what is not sent", () => {
       exit: 2,
       err: expect.stringContaining("Make it smaller."),
     });
+    await expect(bed.run(["sync", "retry", "plan.md"])).resolves.toMatchObject({
+      exit: 2,
+      err: expect.stringContaining("Make it smaller."),
+    });
+    await expect(bed.run(["sync", "retry"])).resolves.toMatchObject({
+      exit: 0,
+      out: "Nothing here can be sent again. See why: verdikt sync unsent",
+    });
   });
 
   it("says when a change has no text to keep, and when none has that name", async () => {

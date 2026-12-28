@@ -29,6 +29,7 @@ export function toGetSyncStatusQuery(): GetSyncStatusQuery {
 }
 
 export function toSyncStatusSnapshot({
+  orgId,
   status,
   unsent,
   unsentElsewhere,
@@ -37,6 +38,7 @@ export function toSyncStatusSnapshot({
   next,
 }: GetSyncStatusResponseDto): SyncStatusSnapshot {
   return {
+    orgId,
     status,
     unsent,
     unsentElsewhere,

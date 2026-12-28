@@ -15,6 +15,13 @@ export type NotSent = {
   offline: boolean;
 };
 
+export const NOTHING_NOT_SENT: NotSent = {
+  count: 0,
+  waiting: 0,
+  trouble: false,
+  offline: false,
+};
+
 const REPLY: Noun = { one: "reply waits", other: "replies wait" };
 
 const WITH_REPLIES: Noun = { one: "reply", other: "replies" };

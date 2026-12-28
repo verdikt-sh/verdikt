@@ -6,47 +6,36 @@ import type {
 } from "@repo/sdk";
 import { useQuery } from "@tanstack/react-query";
 
+import { useShownSnapshot } from "~/api/sync.queries";
 import { useShownSpace } from "~/hooks/use-current-organisation";
-import { syncStatusQuery } from "~/lib/host-queries";
 import { unsentListOrgId, unsentListQuery } from "~/lib/unsent-list-query";
-
-const NOTHING_UNSENT: SyncUnsent = {
-  count: 0,
-  waiting: 0,
-  version: 0,
-  trouble: false,
-};
 
 const NOWHERE: readonly UnsentElsewhere[] = [];
 
 const NO_ITEMS: readonly UnsentItem[] = [];
 
-export function useSyncUnsent(): SyncUnsent {
-  const { data } = useQuery({
-    ...syncStatusQuery(),
+export function useSyncUnsent(): SyncUnsent | null {
+  const { data } = useShownSnapshot(({ unsent }) => unsent, {
     enabled: false,
-    select: (snapshot) => snapshot.unsent,
   });
-  return data ?? NOTHING_UNSENT;
+  return data ?? null;
 }
 
 export function useUnsentElsewhere(): ReadonlyMap<string, number> {
-  const { data = NOWHERE } = useQuery({
-    ...syncStatusQuery(),
+  const { data } = useShownSnapshot(({ unsentElsewhere }) => unsentElsewhere, {
     enabled: false,
-    select: (snapshot) => snapshot.unsentElsewhere,
   });
-  return new Map(data.map(({ orgId, count }) => [orgId, count]));
+  return new Map((data ?? NOWHERE).map(({ orgId, count }) => [orgId, count]));
 }
 
 function useUnsentList<Selected>(
   select: (items: readonly UnsentItem[]) => Selected,
 ) {
-  const { count, version } = useSyncUnsent();
+  const unsent = useSyncUnsent();
   const { current } = useShownSpace();
-  const reads = current !== null && count > 0;
+  const reads = current !== null && unsent !== null && unsent.count > 0;
   const list = useQuery({
-    ...unsentListQuery({ orgId: current ?? "", version }),
+    ...unsentListQuery({ orgId: current ?? "", version: unsent?.version ?? 0 }),
     enabled: reads,
     placeholderData: (previous: UnsentList | undefined, query) =>
       query !== undefined && unsentListOrgId(query.queryKey) === current
@@ -54,7 +43,7 @@ function useUnsentList<Selected>(
         : undefined,
     select: ({ items }) => select(items),
   });
-  return { list, reads };
+  return { list, reads, unknown: current !== null && unsent === null };
 }
 
 export function useUnsentItems(): {
@@ -62,9 +51,9 @@ export function useUnsentItems(): {
   failed: boolean;
   readAgain: () => void;
 } {
-  const { list, reads } = useUnsentList((items) => items);
+  const { list, reads, unknown } = useUnsentList((items) => items);
   return {
-    items: reads ? (list.data ?? null) : NO_ITEMS,
+    items: reads || unknown ? (list.data ?? null) : NO_ITEMS,
     failed: list.isError,
     readAgain: () => {
       void list.refetch();

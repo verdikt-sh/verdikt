@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { Injectable } from "@nestjs/common";
 import { EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { CoalescedRun } from "@repo/core/libs/async/coalesced-run";
 import { VersionedStream } from "@repo/core/libs/async/versioned-stream";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
@@ -33,6 +34,7 @@ export interface WatchSyncStatusOptions {
 }
 
 interface ShownStatus {
+  orgId: string | null;
   status: SyncStatus;
   unsent: SyncUnsent;
   unsentElsewhere: UnsentElsewhere[];
@@ -77,7 +79,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   private readonly logger: LoggerPort;
   private publishedAt = 0;
   private pulled = 0;
-  private refreshing: Promise<void> = Promise.resolve();
+  private readonly reads = new CoalescedRun(() => this.read());
 
   public constructor(
     private readonly sync: SyncSessionService,
@@ -112,9 +114,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
   }
 
   public refresh(): Promise<void> {
-    const turn = this.refreshing.then(() => this.read());
-    this.refreshing = turn.catch(() => undefined);
-    return turn;
+    return this.reads.run();
   }
 
   public notePulled(): void {
@@ -167,6 +167,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     const now = this.clock.now().getTime();
     if (
       shown?.pulled === this.pulled &&
+      shown.orgId === orgId &&
       shown.live === live &&
       isDeepStrictEqual(shown.unsent, unsent) &&
       isDeepStrictEqual(shown.unsentElsewhere, unsentElsewhere) &&
@@ -177,6 +178,7 @@ export class SyncStatusService implements IEventHandler<SyncStatusTrigger> {
     }
     if (
       this.stream.publish({
+        orgId,
         status,
         unsent,
         unsentElsewhere,

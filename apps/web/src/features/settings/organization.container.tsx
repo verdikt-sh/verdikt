@@ -55,7 +55,7 @@ import { theirDevices } from "~/lib/device-count";
 import { deviceName } from "~/lib/device-name";
 import { notify, notifyFailure } from "~/lib/notify";
 import { ROLE_LABELS } from "~/lib/role-labels";
-import { notSentTotal } from "~/lib/unsent-item";
+import { NOTHING_NOT_SENT, notSentTotal } from "~/lib/unsent-item";
 
 type OrganizationContainerProps = {
   upload: ReactNode;
@@ -99,7 +99,7 @@ function AccountLine({ connection }: { connection: ServerConnection }) {
 
 function JoinOrLeave({ orgId, organisation }: JoinOrLeaveProps) {
   const disconnect = useDisconnect();
-  const notSent = useNotSent();
+  const notSent = useNotSent() ?? NOTHING_NOT_SENT;
   const [asking, setAsking] = useState(false);
   const confirm = (): void => {
     disconnect.mutateAsync(orgId).then(

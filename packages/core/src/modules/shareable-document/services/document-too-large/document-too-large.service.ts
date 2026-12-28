@@ -75,6 +75,21 @@ export class DocumentTooLargeService {
     });
   }
 
+  public marksOf(
+    files: readonly RefusedFile[],
+    settings: DocumentSettings | null,
+  ): ReadonlySet<string> {
+    return new Set(
+      settings === null
+        ? []
+        : files
+            .filter((file) => this.tooLargeOf(file, settings).length > 0)
+            .map(({ taskId, path, stamp }) =>
+              [taskId, path, stamp, settings.maxBytes].join(":"),
+            ),
+    );
+  }
+
   private tooLargeOf(
     { taskId, path, stamp }: RefusedFile,
     settings: DocumentSettings,

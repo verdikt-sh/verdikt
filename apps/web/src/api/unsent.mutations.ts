@@ -27,10 +27,11 @@ const SETTLES_WITHIN_MS = 10_000;
 
 const TRIED_AGAIN_SHOWN_MS = 60_000;
 
-function unsentOf(queryClient: QueryClient) {
-  return queryClient.getQueryData<SyncStatusSnapshot>(
+function unsentOf(queryClient: QueryClient, orgId: string) {
+  const snapshot = queryClient.getQueryData<SyncStatusSnapshot>(
     syncStatusQuery().queryKey,
-  )?.unsent;
+  );
+  return snapshot?.orgId === orgId ? snapshot.unsent : undefined;
 }
 
 function isUnreachable(queryClient: QueryClient, orgId: string): boolean {
@@ -51,12 +52,12 @@ function nextVersion(
   queryClient: QueryClient,
   orgId: string,
 ): { tried: Promise<boolean>; stop: () => void } {
-  const before = unsentOf(queryClient)?.version;
+  const before = unsentOf(queryClient, orgId)?.version;
   const reached = !isUnreachable(queryClient, orgId);
   const { promise, resolve } = Promise.withResolvers<boolean>();
   const timer = setTimeout(resolve, SETTLES_WITHIN_MS, false);
   const unsubscribe = queryClient.getQueryCache().subscribe(() => {
-    if (unsentOf(queryClient)?.version !== before) {
+    if (unsentOf(queryClient, orgId)?.version !== before) {
       resolve(true);
     } else if (reached && isUnreachable(queryClient, orgId)) {
       resolve(false);
@@ -75,7 +76,7 @@ async function stillUnsent(
   queryClient: QueryClient,
   { orgId, ids }: { orgId: string; ids: RetriedIds },
 ): Promise<string[]> {
-  const unsent = unsentOf(queryClient);
+  const unsent = unsentOf(queryClient, orgId);
   if (unsent === undefined || unsent.count === 0) {
     return [];
   }

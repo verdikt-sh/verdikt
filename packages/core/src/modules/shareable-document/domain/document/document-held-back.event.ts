@@ -1,3 +1,3 @@
 export class DocumentHeldBackEvent {
-  public constructor(public readonly taskId: string) {}
+  public constructor(public readonly orgId: string) {}
 }

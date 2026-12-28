@@ -4,7 +4,8 @@ import { notSentSaid, notSentTitle } from "~/lib/unsent-item";
 
 export function NotSentLineContainer() {
   const notSent = useNotSent();
-  return notSent.count === 0 && !notSent.trouble ? null : (
+  return notSent === null ||
+    (notSent.count === 0 && !notSent.trouble) ? null : (
     <NotSentLine title={notSentTitle(notSent)} said={notSentSaid(notSent)} />
   );
 }

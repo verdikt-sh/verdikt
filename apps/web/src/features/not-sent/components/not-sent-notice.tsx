@@ -18,6 +18,13 @@ export function NotSentNotice({
   if (said === null) {
     return null;
   }
+  if (notSent.offline || !notSent.trouble) {
+    return (
+      <p role="status" className="px-4 pt-3 text-item-detail-muted">
+        {said}
+      </p>
+    );
+  }
   return (
     <Banner
       tone="warning"
@@ -26,11 +33,7 @@ export function NotSentNotice({
       icon={<CloudOff aria-hidden="true" className="text-warning" />}
       title={`${notSentTitle(notSent)}.`}
       note={said}
-      actions={
-        notSent.trouble && !notSent.offline
-          ? [{ label: "Retry", busy: retrying, onClick: onRetry }]
-          : []
-      }
+      actions={[{ label: "Retry", busy: retrying, onClick: onRetry }]}
     />
   );
 }

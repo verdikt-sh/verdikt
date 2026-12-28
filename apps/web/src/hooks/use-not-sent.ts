@@ -1,25 +1,23 @@
 import { useSyncUnsent } from "~/api/unsent.queries";
 import { useShownSpace } from "~/hooks/use-current-organisation";
 import { useShownOffline } from "~/hooks/use-shown-offline";
-import type { NotSent } from "~/lib/unsent-item";
+import { NOTHING_NOT_SENT, type NotSent } from "~/lib/unsent-item";
 
-const NOTHING: NotSent = {
-  count: 0,
-  waiting: 0,
-  trouble: false,
-  offline: false,
-};
-
-export function useNotSent(): NotSent {
-  const { count, waiting, trouble } = useSyncUnsent();
+export function useNotSent(): NotSent | null {
+  const unsent = useSyncUnsent();
   const { current } = useShownSpace();
   const { offline, justLost } = useShownOffline();
-  return current === null
-    ? NOTHING
-    : {
-        count,
-        waiting: justLost && !trouble ? 0 : waiting,
-        trouble,
-        offline,
-      };
+  if (current === null) {
+    return NOTHING_NOT_SENT;
+  }
+  if (unsent === null) {
+    return null;
+  }
+  const { count, waiting, trouble } = unsent;
+  return {
+    count,
+    waiting: justLost && !trouble ? 0 : waiting,
+    trouble,
+    offline,
+  };
 }

@@ -39,6 +39,8 @@ const CONNECTION = {
   membersReadInsights: true,
 } as const satisfies ServerConnection;
 
+const OTHER_ID = "0193f5a0-7c1e-7a00-8000-0000000000b2";
+
 const host = vi.hoisted(() => ({
   listUnsent: vi.fn<(input: { orgId: string }) => Promise<UnsentList>>(),
   retryUnsent: vi.fn<(input: unknown) => Promise<null>>(),
@@ -54,6 +56,7 @@ vi.mock("~/lib/host", async () =>
   (await import("~/__tests__/fake-host")).fakeHost({
     server: { get: host.server, check: host.check },
     sync: {
+      status: () => new Promise(() => undefined),
       listUnsent: host.listUnsent,
       retryUnsent: host.retryUnsent,
       dismissUnsent: host.dismissUnsent,
@@ -107,10 +110,12 @@ async function mount(
     connections = [CONNECTION],
     shown = NORTHWIND_ID,
     status = { state: "synced" },
+    orgId = shown,
   }: {
     connections?: readonly ServerConnection[];
     shown?: string | null;
-    status?: SyncStatus;
+    status?: SyncStatus | null;
+    orgId?: string | null;
   } = {},
 ) {
   const queryClient = new QueryClient({
@@ -120,9 +125,13 @@ async function mount(
     connections: [...connections],
     shown,
   });
-  const say = (next: SyncUnsent) => {
+  const say = (next: SyncUnsent, state = status) => {
+    if (state === null) {
+      return;
+    }
     queryClient.setQueryData(syncStatusQuery().queryKey, {
-      status,
+      orgId,
+      status: state,
       unsent: next,
       unsentElsewhere: [],
       live: true,
@@ -329,6 +338,58 @@ it("keeps the rows under the line that says the server saves nothing, and counts
   });
 });
 
+const NOTHING: SyncUnsent = {
+  count: 0,
+  waiting: 0,
+  version: 0,
+  trouble: false,
+};
+
+it.each<[SyncStatus, RegExp]>([
+  [
+    { state: "offline", waiting: 0, lastSyncedAt: null },
+    /The server is out of reach/u,
+  ],
+  [{ state: "paused", waiting: 0 }, /Sync is paused/u],
+])(
+  "says nothing waits, without a spinner, while the sync is %o",
+  async (status, said) => {
+    await mount(NOTHING, { status });
+
+    expect(screen.getByText("Nothing waits to be sent")).toBeInTheDocument();
+    expect(screen.getByText(said)).toBeInTheDocument();
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
+  },
+);
+
+it("goes on sending for the short grace before it says offline", async () => {
+  const { say } = await mount(NOTHING, { status: { state: "syncing" } });
+
+  act(() => {
+    say(NOTHING, { state: "offline", waiting: 0, lastSyncedAt: null });
+  });
+
+  expect(screen.getByText("Sending…")).toBeInTheDocument();
+});
+
+it.each<[string, { status?: null; orgId?: string }]>([
+  ["is not read yet", { status: null }],
+  ["is of another organisation", { orgId: OTHER_ID }],
+])(
+  "claims nothing and counts nothing while the status %s",
+  async (_when, held) => {
+    await mount({ count: 3, waiting: 0, version: 1, trouble: false }, held);
+
+    expect(screen.getByRole("banner")).toHaveTextContent(/^Not sent$/u);
+    expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Nothing waits to be sent"),
+    ).not.toBeInTheDocument();
+    expect(host.listUnsent).not.toHaveBeenCalled();
+  },
+);
+
 it("says what waits for the server, and not that everything is sent", async () => {
   await mount(
     { count: 0, waiting: 3, version: 0, trouble: false },
@@ -342,6 +403,7 @@ it("says what waits for the server, and not that everything is sent", async () =
     "3 changes wait on this device until the server is back.",
   );
   expect(screen.queryByText("Everything is sent")).not.toBeInTheDocument();
+  expect(screen.getByRole("main")).not.toHaveTextContent("Not sent.");
 });
 
 it("lists a document over the limit with its size, where to open it and what to do, and no Retry", async () => {

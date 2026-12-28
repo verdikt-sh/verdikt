@@ -17,27 +17,68 @@ import { NotSentNotice } from "~/features/not-sent/components/not-sent-notice";
 import { notSentGroups } from "~/features/not-sent/lib/not-sent-groups";
 import { useCurrentConnection } from "~/hooks/use-current-connection";
 import { useNotSent } from "~/hooks/use-not-sent";
+import { useShownOffline } from "~/hooks/use-shown-offline";
 import { useShownSyncing } from "~/hooks/use-shown-syncing";
 import { notifyFailure } from "~/lib/notify";
 import { formatCount } from "~/lib/number-format";
 import { notSentTotal } from "~/lib/unsent-item";
 import { UNSENT_TEXTS } from "~/lib/unsent-messages";
 
-function NothingFailed({ sending }: { sending: boolean }) {
+type Quiet = "sending" | "offline" | "paused" | "sent";
+
+const QUIET: Record<Quiet, { title: string; said: string }> = {
+  sending: {
+    title: "Sending…",
+    said: "A change your team could not receive shows here, with the reason.",
+  },
+  offline: {
+    title: "Nothing waits to be sent",
+    said: "The server is out of reach. What you change now leaves when it is back.",
+  },
+  paused: {
+    title: "Nothing waits to be sent",
+    said: "Sync is paused until this app and the server match. What you change now leaves then.",
+  },
+  sent: {
+    title: "Everything is sent",
+    said: "A change your team could not receive shows here, with the reason.",
+  },
+};
+
+function useQuiet(): Quiet | null {
+  const state = useSyncStatus((status) => status.state).data ?? null;
+  const { offline, justLost } = useShownOffline();
+  const sending = useShownSyncing(
+    state === "syncing" || state === "uploading" || justLost,
+  );
+  if (offline) {
+    return "offline";
+  }
+  if (sending) {
+    return "sending";
+  }
+  if (state === "paused") {
+    return "paused";
+  }
+  return state === "synced" ? "sent" : null;
+}
+
+function NothingFailed({ quiet }: { quiet: Quiet }) {
+  const { title, said } = QUIET[quiet];
   return (
     <Stage>
       <Empty
         frame="none"
         icon={
-          sending ? (
+          quiet === "sending" ? (
             <UploadingSpinner className="size-4" />
           ) : (
             <Check aria-hidden="true" className="size-4" />
           )
         }
-        title={sending ? "Sending…" : "Everything is sent"}
+        title={title}
       >
-        A change your team could not receive shows here, with the reason.
+        {said}
       </Empty>
     </Stage>
   );
@@ -79,10 +120,8 @@ export function NotSentContainer() {
   const { items, failed, readAgain } = useUnsentItems();
   const retry = useRetryUnsent();
   const { retrying } = useRetriesOfUnsent()(null);
-  const total = notSentTotal(notSent);
-  const sending = useShownSyncing(
-    useSyncStatus(({ state }) => state !== "synced").data === true,
-  );
+  const total = notSent === null ? 0 : notSentTotal(notSent);
+  const quiet = useQuiet();
   const retryable = (items ?? []).filter((item) => item.retryable);
   const retryAll = (): void => {
     if (!retrying) {
@@ -97,12 +136,13 @@ export function NotSentContainer() {
   let body: ReactNode = null;
   if (orgId === null) {
     body = <PersonalStaysHere />;
-  } else if (items === null) {
+  } else if (items === null || notSent === null) {
     body = failed ? <Unread onReadAgain={readAgain} /> : <LoadingIndicator />;
   } else if (items.length > 0) {
     body = <NotSentList groups={notSentGroups(items)} />;
   } else if (total === 0 && !notSent.trouble) {
-    body = <NothingFailed sending={sending} />;
+    body =
+      quiet === null ? <LoadingIndicator /> : <NothingFailed quiet={quiet} />;
   }
 
   return (
@@ -120,13 +160,21 @@ export function NotSentContainer() {
         )}
       </HeaderPortal>
       <HeaderPortal slot="actions">
-        {retryable.length > 1 && !notSent.offline && !notSent.trouble && (
-          <RetryButton busy={retrying} onClick={retryAll}>
-            Retry all
-          </RetryButton>
-        )}
+        {retryable.length > 1 &&
+          notSent?.offline === false &&
+          !notSent.trouble && (
+            <RetryButton busy={retrying} onClick={retryAll}>
+              Retry all
+            </RetryButton>
+          )}
       </HeaderPortal>
-      <NotSentNotice notSent={notSent} retrying={retrying} onRetry={retryAll} />
+      {notSent !== null && (
+        <NotSentNotice
+          notSent={notSent}
+          retrying={retrying}
+          onRetry={retryAll}
+        />
+      )}
       {body}
     </main>
   );

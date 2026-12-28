@@ -40,6 +40,7 @@ export const unsentElsewhereSchema = z.strictObject({
 });
 
 export const syncStatusSnapshotSchema = z.strictObject({
+  orgId: z.uuid().nullable(),
   status: syncStatusSchema,
   unsent: syncUnsentSchema,
   unsentElsewhere: z.array(unsentElsewhereSchema),

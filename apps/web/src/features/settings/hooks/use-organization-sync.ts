@@ -12,6 +12,6 @@ function useOrganizationSync(): OrganizationSync {
 
 export function useServerRowSync(): OrganizationSync {
   const sync = useOrganizationSync();
-  const { count } = useSyncUnsent();
-  return count > 0 ? { ...sync, waiting: 0 } : sync;
+  const unsent = useSyncUnsent();
+  return unsent !== null && unsent.count > 0 ? { ...sync, waiting: 0 } : sync;
 }
