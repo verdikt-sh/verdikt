@@ -159,13 +159,10 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
     });
     const type = isFeature ? "Feature" : draft.type;
     const asked = { title: title ?? draft.title, type };
-    if (!rewritten) {
+    const writer = rewritten ? await this.writer(at) : null;
+    if (writer === null) {
       return this.reported(draft, asked);
     }
-    const { agents } = await at.host.agentProvider.list();
-    const writer =
-      agents.find(({ capabilities }) => capabilities.includes("print"))
-        ?.shortLabel ?? "An agent";
     at.say(
       `${writer} writes it from your words. --as-is keeps them as they are.`,
     );
@@ -182,6 +179,15 @@ export class ReportCreateRunner implements CommandRunner<"report create"> {
             type: isFeature ? "Feature" : written.type,
           },
         );
+  }
+
+  private async writer({ host }: RunnerPlace): Promise<string | null> {
+    const { agent } = await host.problemReport.writer();
+    if (agent === null) {
+      return null;
+    }
+    const { agents } = await host.agentProvider.list();
+    return agents.find(({ id }) => id === agent)?.shortLabel ?? agent;
   }
 
   private reported(

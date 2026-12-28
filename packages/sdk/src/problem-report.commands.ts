@@ -12,6 +12,7 @@ export const problemReportCommands = {
   },
   draft: { partOf: "report create", effect: "read" },
   tracker: { partOf: "report create", effect: "read" },
+  writer: { partOf: "report create", effect: "read" },
   watchWriting: { partOf: "report create", effect: "read" },
   create: {
     command: "report create <words>",

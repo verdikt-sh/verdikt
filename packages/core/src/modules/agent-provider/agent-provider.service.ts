@@ -171,4 +171,13 @@ export class AgentProviderService {
   public printer(): AgentProviderPort | null {
     return this.providers.find(({ print }) => print !== null) ?? null;
   }
+
+  public async foundPrinter(): Promise<AgentProviderPort | null> {
+    const found = await Promise.all(
+      this.providers
+        .filter(({ print }) => print !== null)
+        .map(async (agent) => ((await agent.find()) === null ? null : agent)),
+    );
+    return found.find((agent) => agent !== null) ?? null;
+  }
 }
