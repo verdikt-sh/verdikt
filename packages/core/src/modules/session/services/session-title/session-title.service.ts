@@ -1,10 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { AgentAccountService } from "@repo/core/modules/agent-account/agent-account.service";
-import {
-  CLAUDE_HAIKU,
-  ClaudeCodeService,
-} from "@repo/core/modules/claude-code/claude-code.service";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { SessionTitledEvent } from "@repo/core/modules/session/domain/session/session-titled.event";
@@ -72,7 +69,7 @@ export class SessionTitleService {
   private readonly logger: LoggerPort;
 
   public constructor(
-    private readonly claudeCode: ClaudeCodeService,
+    private readonly agents: AgentProviderService,
     private readonly accounts: AgentAccountService,
     private readonly writer: SessionWriteService,
     private readonly events: EventBus,
@@ -85,15 +82,16 @@ export class SessionTitleService {
     session: SessionAggregate,
     taskTitled = false,
   ): Promise<void> {
-    if (taskTitled || !session.asksShortTitle()) {
+    const print = this.agents.find(session.agent)?.print ?? null;
+    if (taskTitled || print === null || !session.asksShortTitle()) {
       return;
     }
     const env = await this.accounts.environmentOfTask(session.taskId);
     if (env === null) {
       return;
     }
-    const printed = await this.claudeCode.print({
-      model: CLAUDE_HAIKU,
+    const printed = await print({
+      size: "small",
       system: TITLE_INSTRUCTION,
       answerLanguage: TITLE_LANGUAGE,
       prompt: titleRequestOf(session.prompt),

@@ -16,6 +16,7 @@ export type LoadOwnerKind =
   | "terminal"
   | "open-in"
   | "claude-code"
+  | "agent"
   | "server"
   | "git"
   | "worktree-files"
@@ -94,6 +95,7 @@ const OWNER_RULE: Record<LoadOwnerKind, OwnerRule> = {
   terminal: "by-cwd",
   "open-in": "by-cwd",
   "claude-code": "app",
+  agent: "app",
   server: "app",
   git: "app",
   "account-name": "app",

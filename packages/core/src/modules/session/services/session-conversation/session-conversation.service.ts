@@ -4,6 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { ArgumentInvalidException } from "@repo/core/libs/exceptions/exception";
 import type { AccountConversations } from "@repo/core/modules/agent-account/agent-account.service";
+import type { AgentConversation } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -34,10 +35,8 @@ import {
   type QueuedSession,
   SessionWriteService,
 } from "@repo/core/modules/session/services/session-write/session-write.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const COPY_EVERY_MS = 5 * 60 * 1000;
-const PROJECTS_FOLDER = "projects";
 const SEPARATOR = "/";
 
 interface Followed {
@@ -74,7 +73,6 @@ export class SessionConversationService {
     private readonly files: ConversationFileDomainService,
     private readonly chain: ConversationChainDomainService,
     private readonly writer: SessionWriteService,
-    private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly processes: ProcessService,
@@ -85,10 +83,14 @@ export class SessionConversationService {
 
   public async located(
     queued: QueuedSession,
-    { taskId, place: told }: Followed,
+    {
+      taskId,
+      place: told,
+      conversation,
+    }: Followed & { conversation: AgentConversation },
   ): Promise<void> {
     const { sessionId } = queued;
-    const home = this.homeOf(sessionId);
+    const home = this.homeOf(sessionId, conversation);
     const place = { ...told, file: this.fileIn(home, told.file) };
     const known = this.places.get(sessionId)?.place ?? null;
     if (
@@ -98,9 +100,9 @@ export class SessionConversationService {
       return;
     }
     try {
-      if (!(await this.isAccepted(place, home))) {
+      if (!(await this.isAccepted(place, { home, conversation }))) {
         this.logger.warn(
-          "a conversation file outside Claude Code's projects was ignored",
+          "a conversation file outside the folder of its agent was ignored",
           {
             sessionId,
             file: place.file,
@@ -438,26 +440,28 @@ export class SessionConversationService {
   }
 
   private async isAccepted(
-    place: ConversationPlace,
-    { folder }: AccountConversations,
+    { conversationId, file }: ConversationPlace,
+    {
+      home: { folder },
+      conversation,
+    }: { home: AccountConversations; conversation: AgentConversation },
   ): Promise<boolean> {
     const real = await this.store.realPath(folder);
-    return this.files.accepts(place.file, {
-      conversationId: place.conversationId,
-      projectsFolders:
-        real === null || real === folder ? [folder] : [folder, real],
+    return this.files.accepts(file, {
+      folders: real === null || real === folder ? [folder] : [folder, real],
+      isNamed: (inside) => conversation.isNamed(inside, conversationId),
     });
   }
 
-  private homeOf(sessionId: string): AccountConversations {
+  private homeOf(
+    sessionId: string,
+    conversation: AgentConversation,
+  ): AccountConversations {
     const home = this.homes.get(sessionId) ?? null;
     if (home !== null) {
       return home;
     }
-    const folder = join(
-      this.shellEnvironment.claudeCodeFolder().folder,
-      PROJECTS_FOLDER,
-    );
+    const folder = conversation.folder();
     return { folder, seenAs: folder };
   }
 }

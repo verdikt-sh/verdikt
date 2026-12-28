@@ -1,0 +1,43 @@
+# Agent provider
+
+Capability: hands the rest of Verdikt the coding agents it can run.
+
+Each **Agent** is one module: it writes its **Description** in its own `domain/`, and its service answers `agent()`, an `AgentProviderPort`. `agent.catalog.ts` lists the descriptions, which a domain reads without starting anything, and `agent-provider.module.ts` binds each id to its module, which does not compile until every listed agent has one. `AgentProviderService` finds an agent by its id; no other module names the module of an agent (ADR-0313).
+
+## Language
+
+**Agent**:
+A coding agent Verdikt can start, known by an id that is stored and never given to another one, such as `claude` or `codex`.
+_Avoid_: vendor, engine, assistant
+
+**Agent provider**:
+What one agent gives the rest of Verdikt: its description, how to find it, and each capability it has.
+_Avoid_: driver, integration, backend
+
+**Description**:
+What is known of an agent before anything runs: its id, its names, its icon, how it is installed, its permission modes and what a step of a flow may ask of it.
+_Avoid_: manifest, metadata
+
+**Capability**:
+Something an agent may lack, read from the part of its provider that is there or `null`, never from its name.
+_Avoid_: feature flag, support level
+
+**Ready agent**:
+An agent whose program was found and whose options were accepted, which can be given one start.
+_Avoid_: launcher, prepared command
+
+**Agent start**:
+What a session asks of an agent for one start, in words no agent owns: the conversation to open, the prompt, the instruction, the hooks and the folders to load.
+_Avoid_: launch options, command line
+
+**Agent report**:
+What one hook call of an agent says once that agent has read it: the event, the facts, what it asks the user and how a reply ended.
+_Avoid_: hook payload, raw event
+
+**Unattended run**:
+One start of an agent with nobody at its terminal, which ends by itself and leaves a closing message.
+_Avoid_: headless run, batch run
+
+**Print**:
+One answer asked of an agent outside any session, for a short title or a report.
+_Avoid_: one-shot, completion

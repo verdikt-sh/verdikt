@@ -1,4 +1,4 @@
-import { messageSaidIn } from "@repo/core/modules/session/adapters/transcript/transcript-message.mapper";
+import { messageSaidIn } from "@repo/core/modules/claude-code/adapters/claude-code/transcript-message.mapper";
 import { describe, expect, it } from "vitest";
 
 function line(entry: Record<string, unknown>): string {

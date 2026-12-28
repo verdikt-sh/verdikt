@@ -13,6 +13,11 @@ export interface CodexFiles {
 }
 
 export interface CodexPort {
+  stamp(executable: string): Promise<string | null>;
+  printedVersion(
+    executable: string,
+    options: { timeoutMs: number },
+  ): Promise<string | null>;
   writeSchema(sessionId: string, schema: string): Promise<CodexFiles>;
   closingMessage(sessionId: string): Promise<string | null>;
   discard(sessionId: string): Promise<void>;

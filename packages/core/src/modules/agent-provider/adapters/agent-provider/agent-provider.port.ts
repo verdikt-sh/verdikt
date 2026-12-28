@@ -1,0 +1,144 @@
+import type {
+  AgentAsk,
+  AgentDescription,
+  AgentEffort,
+  AgentStart,
+  AgentStop,
+  AgentUnattendedRun,
+  ClosingMessageReading,
+  ConversationMessage,
+  HookFacts,
+  MessageUsage,
+  TranscriptMessage,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+
+export type {
+  AgentHooks,
+  AgentPermissionMode,
+  AgentStart,
+  AgentStop,
+  AgentUnattendedRun,
+  ClosingMessage,
+  ClosingMessageReading,
+  ConversationMessage,
+  HookFacts,
+  MessageUsage,
+  SkillCallFacts,
+  TranscriptMessage,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+
+export const AGENT_PROVIDERS = Symbol("AGENT_PROVIDERS");
+
+export interface AgentInstallation {
+  path: string;
+  version: string | null;
+  answers: boolean;
+}
+
+export interface AgentModel {
+  value: string;
+  displayName: string;
+  description: string | null;
+  effortLevels: readonly AgentEffort[];
+  supportsFastMode: boolean;
+  isDefault: boolean;
+  disabled: boolean;
+  version: string | null;
+  older: boolean;
+  resolvedModel: string | null;
+}
+
+export interface AgentModelList {
+  models: readonly AgentModel[];
+  complete: boolean;
+  hooksOff: boolean;
+}
+
+export interface AgentModels {
+  list(options: { fresh: boolean }): Promise<AgentModelList>;
+}
+
+export type AgentSignInState = "signed-in" | "signed-out" | "unknown";
+
+export interface AgentSignIn {
+  command: string;
+  state(): Promise<AgentSignInState>;
+}
+
+export interface AgentPrintRequest {
+  size: "small" | "medium";
+  system: string;
+  answerLanguage: string;
+  prompt: string;
+  timeoutMs: number;
+  queue: string;
+  env: Readonly<Record<string, string>>;
+  maxBytes: number;
+  isolated: boolean;
+  signal: AbortSignal | null;
+}
+
+export interface AgentLaunch {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+export interface AgentChoice {
+  model: string;
+  effort: AgentEffort;
+  fastMode: boolean;
+}
+
+export interface ReadyAgent {
+  version: string | null;
+  effort: AgentEffort | null;
+  launch(start: AgentStart): Promise<AgentLaunch>;
+}
+
+export interface AgentReport {
+  event: string;
+  facts: HookFacts;
+  ask: AgentAsk | null;
+  stop: AgentStop;
+}
+
+export interface AgentStatus {
+  read(event: string, body: unknown): AgentReport;
+}
+
+export interface AgentConversation {
+  folder(): string;
+  isNamed(inside: readonly string[], conversationId: string): boolean;
+  turnIn(line: string): TranscriptMessage | null;
+  saidIn(line: string): ConversationMessage | null;
+  usageIn(line: string): MessageUsage | null;
+}
+
+export interface AgentSessions {
+  prepare(choice: AgentChoice): Promise<ReadyAgent>;
+  readonly status: AgentStatus | null;
+  readonly conversation: AgentConversation | null;
+  readonly resumes: boolean;
+  readonly locksFolder: boolean;
+  readonly listsSkills: boolean;
+  readonly hasAccounts: boolean;
+}
+
+export interface AgentUnattendedRuns {
+  start(run: AgentUnattendedRun): Promise<AgentLaunch>;
+  closingMessage(runId: string): Promise<ClosingMessageReading>;
+  discard(runId: string): Promise<void>;
+}
+
+export type AgentPrint = (request: AgentPrintRequest) => Promise<string | null>;
+
+export interface AgentProviderPort {
+  readonly description: AgentDescription;
+  find(): Promise<AgentInstallation | null>;
+  readonly models: AgentModels | null;
+  readonly sessions: AgentSessions | null;
+  readonly unattended: AgentUnattendedRuns | null;
+  readonly signIn: AgentSignIn | null;
+  readonly print: AgentPrint | null;
+}

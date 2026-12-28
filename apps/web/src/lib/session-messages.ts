@@ -4,10 +4,17 @@ import type { Message } from "~/lib/page-messages";
 
 type SessionExceptionCode = Extract<
   ExceptionCode,
-  `SESSION.${string}` | `CLAUDE_CODE.${string}` | `CODEX.${string}`
+  | `SESSION.${string}`
+  | `AGENT.${string}`
+  | `CLAUDE_CODE.${string}`
+  | `CODEX.${string}`
 >;
 
 export const SESSION_EXCEPTION_MESSAGES = {
+  "AGENT.NOT_SET_UP": {
+    text: "This version of Verdikt does not have the agent of this session.",
+    detail: "Update Verdikt, or start a new session with another agent.",
+  },
   "CLAUDE_CODE.MISSING": {
     text: "Needs Claude Code, which is not installed on this device.",
   },

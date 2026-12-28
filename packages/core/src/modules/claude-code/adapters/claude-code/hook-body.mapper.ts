@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import type {
   HookFacts,
   SkillCallFacts,
-} from "@repo/core/modules/session/domain/session/session.types";
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { z } from "zod";
 
 const WRITING_TOOLS: readonly string[] = ["Write", "Edit", "MultiEdit"];

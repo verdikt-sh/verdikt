@@ -1,24 +1,22 @@
 import { Injectable } from "@nestjs/common";
-import {
-  type AcceptedOptions,
-  signInSettingsOf,
-} from "@repo/core/modules/claude-code/claude-code.service";
+import type {
+  AgentLaunch,
+  AgentSessions,
+  ReadyAgent,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
+import { HOOK_TOKEN_VARIABLE } from "@repo/core/modules/session/domain/session/session.types";
 import { SessionEnvironmentService } from "@repo/core/modules/session/services/session-environment/session-environment.service";
 import { SessionHooksService } from "@repo/core/modules/session/services/session-hooks/session-hooks.service";
 import { SessionPluginsService } from "@repo/core/modules/session/services/session-plugins/session-plugins.service";
 
 export interface SessionLaunchInput {
-  accepted: AcceptedOptions;
+  agent: AgentSessions;
+  ready: ReadyAgent;
   accountEnv: Readonly<Record<string, string>>;
   lock: TaskLock;
-}
-
-export interface SessionLaunch {
-  args: string[];
-  env: Record<string, string>;
 }
 
 function firstFailureOf(settled: PromiseSettledResult<unknown>[]): unknown {
@@ -50,7 +48,8 @@ export class SessionLaunchService {
         playsStepPrompt: false,
         model: session.model,
         effort: session.effort,
-        claudeCodeVersion: null,
+        agentVersion: null,
+        agent: null,
       }),
       this.plugins.commandEnv(),
     ]);
@@ -59,8 +58,8 @@ export class SessionLaunchService {
 
   public async launchOf(
     session: SessionAggregate,
-    { accepted, accountEnv, lock }: SessionLaunchInput,
-  ): Promise<SessionLaunch> {
+    { agent, ready, accountEnv, lock }: SessionLaunchInput,
+  ): Promise<AgentLaunch> {
     const sessionId = session.id;
     const lockedFolder = this.sessionStart.lockedFolderOf(session.taskId, lock);
     const [hooksOpened, pluginsRead, toolsOpened] = await Promise.allSettled([
@@ -69,8 +68,9 @@ export class SessionLaunchService {
         stepIndex: session.stepIndex,
         playsStepPrompt: session.pendingPrompt !== null,
         model: session.model,
-        effort: accepted.effort,
-        claudeCodeVersion: accepted.version,
+        effort: ready.effort,
+        agentVersion: ready.version,
+        agent,
       }),
       this.plugins.plugins(),
       this.environments.toolsOf(sessionId),
@@ -87,27 +87,36 @@ export class SessionLaunchService {
     const hooks = hooksOpened.value;
     const plugins = pluginsRead.value;
     const tools = toolsOpened.value;
-    return {
-      args: this.sessionStart.argumentsOf(session, {
-        effort: accepted.effort,
-        fastMode: accepted.fastMode,
-        hooksUrl: hooks?.url ?? null,
-        hookEvents: accepted.hookEvents,
-        theme: accepted.theme,
-        accountSettings: signInSettingsOf(accountEnv),
-        lockedFolder,
-        pluginDirs: plugins.folders,
-        mcpConfig: tools?.config ?? null,
-        workflowScript: tools?.workflowScript ?? null,
-        skills: tools?.skills ?? null,
-      }),
-      env: this.environments.give(sessionId, {
-        ...accountEnv,
-        ...plugins.env,
-        ...hooks?.env,
-        ...tools?.env,
-        ...session.stepEnvironment,
-      }),
-    };
+    try {
+      const launch = await ready.launch(
+        this.sessionStart.agentStartOf(session, {
+          accountEnv,
+          hooks:
+            hooks === null
+              ? null
+              : { url: hooks.url, tokenVariable: HOOK_TOKEN_VARIABLE },
+          lockedFolder,
+          pluginFolders: plugins.folders,
+          mcpConfig: tools?.config ?? null,
+          workflowScript: tools?.workflowScript ?? null,
+          skills: tools?.skills ?? null,
+        }),
+      );
+      return {
+        ...launch,
+        env: this.environments.give(sessionId, {
+          ...accountEnv,
+          ...plugins.env,
+          ...hooks?.env,
+          ...tools?.env,
+          ...session.stepEnvironment,
+          ...launch.env,
+        }),
+      };
+    } catch (error) {
+      this.hooks.close(sessionId);
+      this.environments.forget(sessionId);
+      throw error;
+    }
   }
 }

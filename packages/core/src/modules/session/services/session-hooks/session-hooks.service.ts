@@ -6,10 +6,14 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
+import type {
+  AgentConversation,
+  AgentReport,
+  AgentSessions,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { hookFactsOf } from "@repo/core/modules/session/adapters/hook-receiver/hook-body.mapper";
 import {
   type FrictionArrival,
   type FrictionVerdict,
@@ -18,7 +22,6 @@ import {
   type HookReport,
 } from "@repo/core/modules/session/adapters/hook-receiver/hook-receiver.port";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
-import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import {
   SkillCallDomainService,
   type StepPrompt,
@@ -29,7 +32,6 @@ import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/sessi
 import {
   HOOK_TOKEN_VARIABLE,
   HOOK_URL_VARIABLE,
-  type HookFacts,
   type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
 import { hookEventsOf } from "@repo/core/modules/session/mappers/session-hook-events.mapper";
@@ -59,7 +61,7 @@ export interface SessionHooks {
 interface ReceivedReport {
   queued: QueuedSession;
   report: HookReport;
-  facts: HookFacts;
+  read: AgentReport;
   at: Date;
 }
 
@@ -69,7 +71,8 @@ export interface HooksOwner {
   playsStepPrompt: boolean;
   model: string | null;
   effort: string | null;
-  claudeCodeVersion: string | null;
+  agentVersion: string | null;
+  agent: Pick<AgentSessions, "status" | "conversation"> | null;
 }
 
 interface StartHooks extends HooksOwner {
@@ -98,7 +101,6 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     private readonly reports: SessionStatusReportService,
     private readonly finishes: SessionReplyFinishService,
     private readonly lastReplies: SessionLastReplyService,
-    private readonly asks: SessionAskDomainService,
     private readonly skillCalls: SkillCallDomainService,
     private readonly sentences: FrictionSentenceDomainService,
     private readonly answers: SessionHookAnswersService,
@@ -216,21 +218,23 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         sentence: read.sentence,
         reportedAt,
         model: start.model,
-        claudeCodeVersion: start.claudeCodeVersion,
+        claudeCodeVersion: start.agentVersion,
       }),
     );
     return { accepted: true, refusal: null };
   }
 
-  private received(report: HookReport): void {
-    const sessionId = this.sessionOfToken.get(report.token) ?? null;
+  private received(told: HookReport): void {
+    const sessionId = this.sessionOfToken.get(told.token) ?? null;
     const start =
       sessionId === null ? null : (this.starts.get(sessionId) ?? null);
-    if (sessionId === null || start === null) {
+    const read = start?.agent?.status?.read(told.event, told.body) ?? null;
+    if (sessionId === null || start === null || read === null) {
       return;
     }
     const at = this.clock.now();
-    const facts = hookFactsOf(report.body);
+    const report = { ...told, event: read.event };
+    const { facts } = read;
     const fresh = report.n > start.lastN;
     if (fresh) {
       start.lastN = report.n;
@@ -246,8 +250,8 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.writer
       .run(sessionId, (queued) =>
         fresh && this.starts.get(sessionId) === start
-          ? this.apply({ queued, start, report, facts, at })
-          : this.recordStale({ queued, report, facts, at }),
+          ? this.apply({ queued, start, report, read, at })
+          : this.recordStale({ queued, report, read, at }),
       )
       .catch((error: unknown) => {
         this.logger.error("a hook report could not be applied", {
@@ -262,17 +266,19 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     queued,
     start,
     report,
-    facts,
+    read,
     at,
   }: ReceivedReport & { start: StartHooks }): Promise<void> {
+    const { facts } = read;
+    const conversation = start.agent?.conversation ?? null;
     const before = await this.status.current(queued);
     const status = await this.status.report(queued, {
       event: report.event,
       facts,
     });
-    this.record({ queued, report, facts, at }, status);
+    this.record({ queued, report, read, at }, status);
     if (status === "needs-input" && before !== "needs-input") {
-      const ask = this.asks.askOf(report.event, report.body) ?? {
+      const ask = read.ask ?? {
         ask: "permission",
         request: "",
       };
@@ -296,21 +302,29 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         conversationId: facts.conversationId,
       });
     }
-    if (facts.conversationId !== null && facts.conversationFile !== null) {
+    if (
+      conversation !== null &&
+      facts.conversationId !== null &&
+      facts.conversationFile !== null
+    ) {
       await this.conversations.located(queued, {
         taskId: start.taskId,
         place: {
           conversationId: facts.conversationId,
           file: facts.conversationFile,
         },
+        conversation,
       });
     }
-    this.calledSkill({ queued, start, report, facts, at });
-    void this.usage.heard(queued.sessionId, {
-      event: report.event,
-      file: facts.conversationFile,
-      taskId: start.taskId,
-    });
+    this.calledSkill({ queued, start, report, read, at });
+    if (conversation !== null) {
+      void this.usage.heard(queued.sessionId, {
+        event: report.event,
+        file: facts.conversationFile,
+        taskId: start.taskId,
+        conversation,
+      });
+    }
     if (
       report.event === "PostToolUse" &&
       (facts.workflowRunId ?? facts.workflowScriptPath) !== null
@@ -318,16 +332,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
       await this.workflowRuns.heard({ sessionId: queued.sessionId, facts });
     }
     if (report.event === "Stop") {
-      this.conversations.replied(queued.sessionId);
-      if (
-        facts.conversationFile !== null &&
-        facts.lastAssistantMessage !== null
-      ) {
-        this.lastReplies.ended(queued.sessionId, {
-          file: facts.conversationFile,
-          text: facts.lastAssistantMessage.trim(),
-        });
-      }
+      this.replied(queued.sessionId, { facts, conversation });
     }
     const source = { ...start, sessionId: queued.sessionId };
     for (const event of hookEventsOf(report.event, { source, facts })) {
@@ -338,7 +343,28 @@ export class SessionHooksService implements BeforeApplicationShutdown {
         taskId: start.taskId,
         sessionId: queued.sessionId,
         n: report.n,
-        stop: this.asks.stopOf(report.body),
+        stop: read.stop,
+      });
+    }
+  }
+
+  private replied(
+    sessionId: string,
+    {
+      facts,
+      conversation,
+    }: { facts: AgentReport["facts"]; conversation: AgentConversation | null },
+  ): void {
+    this.conversations.replied(sessionId);
+    if (
+      conversation !== null &&
+      facts.conversationFile !== null &&
+      facts.lastAssistantMessage !== null
+    ) {
+      this.lastReplies.ended(sessionId, {
+        file: facts.conversationFile,
+        text: facts.lastAssistantMessage.trim(),
+        conversation,
       });
     }
   }
@@ -347,7 +373,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     queued,
     start,
     report,
-    facts,
+    read: { facts },
     at,
   }: ReceivedReport & { start: StartHooks }): void {
     if (report.event === "PostModelSwitch" && facts.switchedModel !== null) {
@@ -387,7 +413,7 @@ export class SessionHooksService implements BeforeApplicationShutdown {
   }
 
   private record(
-    { queued, report, facts, at }: ReceivedReport,
+    { queued, report, read: { facts }, at }: ReceivedReport,
     status: SessionStatus,
   ): void {
     this.log.record({

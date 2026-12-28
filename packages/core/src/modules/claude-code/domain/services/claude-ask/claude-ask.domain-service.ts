@@ -1,5 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import type { SessionAsk } from "@repo/core/modules/session/domain/session/session.types";
+import type {
+  AgentAsk,
+  AgentStop,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import { z } from "zod";
 
 const QUESTION_TOOL = "AskUserQuestion";
@@ -45,18 +48,13 @@ const EMPTY_BODY = {
   notification_type: null,
 };
 
-export interface SessionStop {
-  lastMessage: string | null;
-  waitsOnWork: boolean;
-}
-
 function oneLine(value: string): string {
   return value.replaceAll(/\s+/gu, " ").trim();
 }
 
 @Injectable()
-export class SessionAskDomainService {
-  public askOf(event: string, body: unknown): SessionAsk | null {
+export class ClaudeAskDomainService {
+  public askOf(event: string, body: unknown): AgentAsk | null {
     const read = askBodySchema.safeParse(body);
     const data = read.success ? read.data : EMPTY_BODY;
     switch (event) {
@@ -78,7 +76,7 @@ export class SessionAskDomainService {
     }
   }
 
-  public stopOf(body: unknown): SessionStop {
+  public stopOf(body: unknown): AgentStop {
     const read = stopBodySchema.safeParse(body);
     if (!read.success) {
       return { lastMessage: null, waitsOnWork: false };
@@ -94,7 +92,7 @@ export class SessionAskDomainService {
   private notified(
     type: string | null,
     message: string | null,
-  ): SessionAsk | null {
+  ): AgentAsk | null {
     if (type === null) {
       return null;
     }

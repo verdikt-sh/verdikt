@@ -1,4 +1,3 @@
-import { hookFactsOf } from "@repo/core/modules/session/adapters/hook-receiver/hook-body.mapper";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import type {
   HookFacts,
@@ -10,6 +9,7 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 import { ToolQuestionClosedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-closed.event";
 import { ToolQuestionOpenedEvent } from "@repo/core/modules/tool/domain/tool-call/tool-question-opened.event";
+import { NO_HOOK_FACTS } from "@repo/core/test-utils/agent-testing";
 import {
   bootTaskCreation,
   type TaskCreationBed,
@@ -60,7 +60,7 @@ describe("SessionToolQuestionService", () => {
     return bed.module.get(SessionWriteService).run(SESSION, (queued) =>
       status.report(queued, {
         event,
-        facts: { ...hookFactsOf({}), ...facts },
+        facts: { ...NO_HOOK_FACTS, ...facts },
       }),
     );
   }

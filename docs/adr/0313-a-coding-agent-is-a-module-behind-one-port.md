@@ -1,0 +1,19 @@
+---
+status: accepted
+---
+
+# 0313 — A coding agent is a module behind one port, read by its capabilities
+
+Claude Code was wired into the session, the problem report, the host and the screens, and Codex could only play a step of a flow through branches of its own in the session. A third agent, or Codex for the sessions of a person, would have added a branch in each of these places.
+
+**A coding agent is a core module that gives `AgentProviderPort`.** The port lives in the `agent-provider` module and is split by capability: finding the program, which every agent has, then its models, its interactive sessions, its unattended runs, its sign-in and its print. A capability an agent lacks is `null`, never a method that throws, so who uses it has to say what happens without it.
+
+**What is known before anything runs is a constant in the agent's own `domain/`.** Its id, its names, its icon, its install command, its permission modes and what a flow step may ask of it are read by domains and lists that start no program. `agent.catalog.ts` lists these descriptions; the names an agent may have are the ids of that list.
+
+**An agent costs one module and two lines.** One line in `agent.catalog.ts`, for its description, and one in `agent-provider.module.ts`, for its Nest module: the second is typed by the first, so forgetting it does not compile. A single line would have needed the domain to import a Nest module, or the ids to be plain strings no compiler checks.
+
+**What a hook or a conversation file says is read by the agent it comes from.** The session keeps the receiver, the order of the reports and the status rules of [ADR-0053](0053-claude-code-reports-to-a-loopback-hook-receiver-opened-at-the-first-start.md), which only see the events and the facts of the port. This amends ADR-0053 where it reads the body of Claude Code in the session.
+
+**A flow step without `agent:` stays on the agent of the task, which is Claude.** Existing flows do not change, and [ADR-0227](0227-a-step-names-its-agent-and-codex-runs-unattended.md) stands: Codex runs `codex exec` once per step.
+
+Set aside: plugins loaded from outside the repo, which would run code of others in the host; one protocol for every agent, such as the Agent Client Protocol, which replaces the terminal the user knows.

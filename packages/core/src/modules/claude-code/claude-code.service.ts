@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { AgentProviderPort } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import {
   CLAUDE_CODE_PORT,
   ClaudeCodeMissingException,
@@ -20,6 +21,7 @@ import {
   CLAUDE_HOOK_EVENT_SINCE,
   CLAUDE_VERSIONED_HOOK_EVENTS,
 } from "@repo/core/modules/claude-code/adapters/claude-code/claude-models.constants";
+import { ClaudeAgentService } from "@repo/core/modules/claude-code/services/claude-agent/claude-agent.service";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -87,7 +89,12 @@ export class ClaudeCodeService {
     private readonly modelList: ModelListService,
     private readonly reading: ModelReadingService,
     private readonly prints: PrintService,
+    private readonly agents: ClaudeAgentService,
   ) {}
+
+  public agent(): AgentProviderPort {
+    return this.agents.agentOf(this);
+  }
 
   public async find(): Promise<ClaudeCodeInstallation | null> {
     const startedAt = Date.now();

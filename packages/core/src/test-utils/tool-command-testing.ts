@@ -24,7 +24,8 @@ export async function openedHookToken(
       playsStepPrompt: false,
       model: null,
       effort: null,
-      claudeCodeVersion: null,
+      agentVersion: null,
+      agent: null,
     });
   if (hooks === null) {
     throw new Error("the hook receiver does not listen");

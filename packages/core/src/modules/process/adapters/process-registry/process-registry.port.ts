@@ -12,6 +12,7 @@ export interface ProcessOwner {
     | "terminal"
     | "open-in"
     | "claude-code"
+    | "agent"
     | "server"
     | "git"
     | "worktree-files"

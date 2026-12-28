@@ -3,6 +3,7 @@ import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { InMemoryTranscriptAdapter } from "@repo/core/modules/session/adapters/transcript/in-memory-transcript.adapter";
 import { SessionTokensReachedEvent } from "@repo/core/modules/session/domain/session/session-tokens-reached.event";
 import { SessionUsageService } from "@repo/core/modules/session/services/session-usage/session-usage.service";
+import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import { FakeLoggerAdapter } from "@repo/core/test-utils/fake-adapters";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -51,7 +52,12 @@ describe("SessionUsageService", () => {
   });
 
   function heard(event = "PostToolUse"): Promise<void> {
-    return usage.heard(SESSION, { event, file: FILE, taskId: TASK });
+    return usage.heard(SESSION, {
+      event,
+      file: FILE,
+      taskId: TASK,
+      conversation: CLAUDE_CONVERSATION,
+    });
   }
 
   it("says once that a session reached its token limit, counting the input and output of each message once", async () => {

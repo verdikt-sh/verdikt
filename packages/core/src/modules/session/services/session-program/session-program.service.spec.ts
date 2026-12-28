@@ -4,6 +4,7 @@ import { SessionAgentService } from "@repo/core/modules/session/services/session
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { CLAUDE_CONVERSATION } from "@repo/core/test-utils/agent-testing";
 import {
   bootSessionAccounts,
   type SessionAccountBed,
@@ -98,6 +99,7 @@ describe("SessionProgramService", () => {
       await bed.module.get(SessionConversationService).located(queued, {
         taskId: TASK,
         place: { conversationId: CONVERSATION, file },
+        conversation: CLAUDE_CONVERSATION,
       });
     });
     return file;

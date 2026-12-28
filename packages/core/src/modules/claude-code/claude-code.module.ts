@@ -14,8 +14,13 @@ import {
 import { FileClaudeModelListStoreAdapter } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/file-claude-model-list-store.adapter";
 import { InMemoryClaudeModelListStoreAdapter } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/in-memory-claude-model-list-store.adapter";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
+import { ClaudeAskDomainService } from "@repo/core/modules/claude-code/domain/services/claude-ask/claude-ask.domain-service";
 import { FindClaudeCodeQueryHandler } from "@repo/core/modules/claude-code/queries/find-claude-code/find-claude-code.query-handler";
 import { ListClaudeModelsQueryHandler } from "@repo/core/modules/claude-code/queries/list-claude-models/list-claude-models.query-handler";
+import { ClaudeAgentService } from "@repo/core/modules/claude-code/services/claude-agent/claude-agent.service";
+import { ClaudeConversationService } from "@repo/core/modules/claude-code/services/claude-conversation/claude-conversation.service";
+import { ClaudeLaunchService } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
+import { ClaudeReportService } from "@repo/core/modules/claude-code/services/claude-report/claude-report.service";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -55,6 +60,11 @@ const MODEL_LIST_FILE = "claude-models.json";
     ModelListService,
     ModelReadingService,
     PrintService,
+    ClaudeAskDomainService,
+    ClaudeLaunchService,
+    ClaudeReportService,
+    ClaudeConversationService,
+    ClaudeAgentService,
     ClaudeCodeService,
     FindClaudeCodeQueryHandler,
     ListClaudeModelsQueryHandler,

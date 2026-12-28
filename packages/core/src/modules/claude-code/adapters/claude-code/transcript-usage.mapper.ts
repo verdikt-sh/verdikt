@@ -1,9 +1,5 @@
+import type { MessageUsage } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { z } from "zod";
-
-export interface MessageUsage {
-  messageId: string;
-  tokens: number;
-}
 
 const count = z.number().int().nonnegative();
 

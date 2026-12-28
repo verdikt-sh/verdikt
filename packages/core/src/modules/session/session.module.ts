@@ -2,8 +2,7 @@ import { dirname, join } from "node:path";
 
 import { Module } from "@nestjs/common";
 import { CoreAgentAccountModule } from "@repo/core/modules/agent-account/agent-account.module";
-import { CoreClaudeCodeModule } from "@repo/core/modules/claude-code/claude-code.module";
-import { CoreCodexModule } from "@repo/core/modules/codex/codex.module";
+import { CoreAgentProviderModule } from "@repo/core/modules/agent-provider/agent-provider.module";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { FAKE_AGENT_PLUGIN_FOLDER } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.constants";
@@ -50,12 +49,10 @@ import { SESSION_SCREEN_REPOSITORY } from "@repo/core/modules/session/database/s
 import { SESSION_DB } from "@repo/core/modules/session/database/session.tables";
 import { SessionRepository } from "@repo/core/modules/session/database/session/session.repository";
 import { SESSION_REPOSITORY } from "@repo/core/modules/session/database/session/session.repository.port";
-import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
 import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
 import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationScreenDomainService } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import { FrictionSentenceDomainService } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
-import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
 import { SessionEventPayloadDomainService } from "@repo/core/modules/session/domain/services/session-event-payload/session-event-payload.domain-service";
 import { SessionStartDomainService } from "@repo/core/modules/session/domain/services/session-start/session-start.domain-service";
 import { SessionStatusDomainService } from "@repo/core/modules/session/domain/services/session-status/session-status.domain-service";
@@ -113,7 +110,7 @@ import { SessionWriteService } from "@repo/core/modules/session/services/session
 import { SessionService } from "@repo/core/modules/session/session.service";
 
 @Module({
-  imports: [CoreAgentAccountModule, CoreClaudeCodeModule, CoreCodexModule],
+  imports: [CoreAgentAccountModule, CoreAgentProviderModule],
   providers: [
     CoreDatabaseModule.provideTables(SESSION_DB),
     { provide: SESSION_REPOSITORY, useClass: SessionRepository },
@@ -195,10 +192,8 @@ import { SessionService } from "@repo/core/modules/session/session.service";
     ConversationChainDomainService,
     ConversationScreenDomainService,
     SessionStartDomainService,
-    CodexStartDomainService,
     SessionStatusDomainService,
     SessionEventPayloadDomainService,
-    SessionAskDomainService,
     SkillCallDomainService,
     FrictionSentenceDomainService,
     StepOutputDomainService,

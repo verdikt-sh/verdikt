@@ -20,6 +20,7 @@ import { SessionConversationNotFoundException } from "@repo/core/modules/session
 import { SessionConversationService } from "@repo/core/modules/session/services/session-conversation/session-conversation.service";
 import { SessionWriteService } from "@repo/core/modules/session/services/session-write/session-write.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
+import { conversationsOfAgent } from "@repo/core/test-utils/agent-testing";
 import {
   FakeShellEnvironmentAdapter,
   SHELL_ENVIRONMENT_PORT,
@@ -133,7 +134,11 @@ describe("SessionConversationService", () => {
 
   function locate(place: ConversationPlace = PLACE): Promise<void> {
     return writer.run(SESSION, (queued) =>
-      conversations.located(queued, { taskId: TASK, place }),
+      conversations.located(queued, {
+        taskId: TASK,
+        place,
+        conversation: conversationsOfAgent(bed.module),
+      }),
     );
   }
 
@@ -184,7 +189,7 @@ describe("SessionConversationService", () => {
 
       expect((await stored()).conversationFile).toBeNull();
       expect(bed.logger.messages("warn")).toContain(
-        "a conversation file outside Claude Code's projects was ignored",
+        "a conversation file outside the folder of its agent was ignored",
       );
     });
 

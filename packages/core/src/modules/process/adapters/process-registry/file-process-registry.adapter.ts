@@ -22,6 +22,7 @@ const ownerSchema = z.object({
     "terminal",
     "open-in",
     "claude-code",
+    "agent",
     "server",
     "git",
     "worktree-files",

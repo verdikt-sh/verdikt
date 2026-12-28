@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { EventBus } from "@nestjs/cqrs";
 import { KeyedQueue } from "@repo/core/libs/async/keyed-queue";
+import type { AgentConversation } from "@repo/core/modules/agent-provider/agent-provider.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { messageUsageOf } from "@repo/core/modules/session/adapters/transcript/transcript-usage.mapper";
 import {
   TRANSCRIPT_PORT,
   type TranscriptLine,
@@ -19,6 +19,7 @@ export interface UsageHeard {
   event: string;
   file: string | null;
   taskId: string;
+  conversation: AgentConversation;
 }
 
 interface TokenCount {
@@ -66,7 +67,7 @@ export class SessionUsageService {
 
   public heard(
     sessionId: string,
-    { event, file, taskId }: UsageHeard,
+    { event, file, taskId, conversation }: UsageHeard,
   ): Promise<void> {
     if (
       file === null ||
@@ -76,7 +77,9 @@ export class SessionUsageService {
       return Promise.resolve();
     }
     return this.reads
-      .run(sessionId, () => this.counted(sessionId, { file, taskId }))
+      .run(sessionId, () =>
+        this.counted(sessionId, { file, taskId, conversation }),
+      )
       .catch((error: unknown) => {
         this.logger.warn("the tokens of a session stay uncounted", {
           sessionId,
@@ -87,7 +90,11 @@ export class SessionUsageService {
 
   private async counted(
     sessionId: string,
-    { file, taskId }: { file: string; taskId: string },
+    {
+      file,
+      taskId,
+      conversation,
+    }: { file: string; taskId: string; conversation: AgentConversation },
   ): Promise<void> {
     const count = this.counts.get(sessionId) ?? null;
     if (count === null || count.reached) {
@@ -105,7 +112,7 @@ export class SessionUsageService {
         maxLines: LINES_PER_READ,
       });
       for (const line of lines) {
-        const usage = messageUsageOf(line.text);
+        const usage = conversation.usageIn(line.text);
         if (usage !== null && !count.messages.has(usage.messageId)) {
           count.messages.add(usage.messageId);
           count.tokens += usage.tokens;

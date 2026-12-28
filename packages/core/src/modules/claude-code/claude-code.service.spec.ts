@@ -19,6 +19,11 @@ import { NodeClaudeCodeAdapter } from "@repo/core/modules/claude-code/adapters/c
 import type { KeptModelList } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/claude-model-list-store.port";
 import { InMemoryClaudeModelListStoreAdapter } from "@repo/core/modules/claude-code/adapters/claude-model-list-store/in-memory-claude-model-list-store.adapter";
 import { ClaudeCodeService } from "@repo/core/modules/claude-code/claude-code.service";
+import { ClaudeAskDomainService } from "@repo/core/modules/claude-code/domain/services/claude-ask/claude-ask.domain-service";
+import { ClaudeAgentService } from "@repo/core/modules/claude-code/services/claude-agent/claude-agent.service";
+import { ClaudeConversationService } from "@repo/core/modules/claude-code/services/claude-conversation/claude-conversation.service";
+import { ClaudeLaunchService } from "@repo/core/modules/claude-code/services/claude-launch/claude-launch.service";
+import { ClaudeReportService } from "@repo/core/modules/claude-code/services/claude-report/claude-report.service";
 import { ModelListService } from "@repo/core/modules/claude-code/services/model-list/model-list.service";
 import { ModelReadingService } from "@repo/core/modules/claude-code/services/model-reading/model-reading.service";
 import { PrintService } from "@repo/core/modules/claude-code/services/print/print.service";
@@ -79,6 +84,11 @@ function claudeCodeOf(
       new LoggingService(new FakeLoggerAdapter()),
     ),
     new PrintService(port, new LoggingService(new FakeLoggerAdapter())),
+    new ClaudeAgentService(
+      new ClaudeLaunchService(),
+      new ClaudeReportService(new ClaudeAskDomainService()),
+      new ClaudeConversationService(shellEnvironment),
+    ),
   );
 }
 

@@ -1,15 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { ConversationMessage } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import {
   CONVERSATION_STORE_PORT,
   type ConversationPlace,
   type ConversationStorePort,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
-import { messageSaidIn } from "@repo/core/modules/session/adapters/transcript/transcript-message.mapper";
 import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
-import type { ConversationMessage } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
 import type { AgentName } from "@repo/core/modules/session/domain/session/agent.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 
@@ -44,6 +44,7 @@ export class SessionRecordService {
     private readonly sessions: SessionRepositoryPort,
     @Inject(CONVERSATION_STORE_PORT)
     private readonly store: ConversationStorePort,
+    private readonly agents: AgentProviderService,
   ) {}
 
   public async ofTask(taskId: string): Promise<SessionRecordView[]> {
@@ -69,7 +70,9 @@ export class SessionRecordService {
   ): Promise<SessionConversationView | null> {
     const session = await this.sessions.getById(sessionId);
     const place = session === null ? null : placeOf(session);
-    return place === null ? null : this.said(sessionId, place);
+    return session === null || place === null
+      ? null
+      : this.said(session, place);
   }
 
   public async conversationIn(
@@ -79,7 +82,7 @@ export class SessionRecordService {
     const session = await this.sessions.getById(sessionId);
     return session === null
       ? null
-      : this.said(sessionId, { conversationId: session.conversationId, file });
+      : this.said(session, { conversationId: session.conversationId, file });
   }
 
   private async recordsOf(
@@ -103,9 +106,14 @@ export class SessionRecordService {
   }
 
   private async said(
-    sessionId: string,
+    { id: sessionId, agent }: SessionAggregate,
     place: ConversationPlace,
   ): Promise<SessionConversationView | null> {
+    const conversation =
+      this.agents.find(agent)?.sessions?.conversation ?? null;
+    if (conversation === null) {
+      return null;
+    }
     const read = await this.store.lastLines(sessionId, {
       place,
       maxBytes: CONVERSATION_READ_BYTES,
@@ -113,7 +121,9 @@ export class SessionRecordService {
     return read === null
       ? null
       : {
-          messages: read.lines.flatMap((line) => messageSaidIn(line) ?? []),
+          messages: read.lines.flatMap(
+            (line) => conversation.saidIn(line) ?? [],
+          ),
           whole: read.whole,
         };
   }

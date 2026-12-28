@@ -1,9 +1,9 @@
-import { SessionAskDomainService } from "@repo/core/modules/session/domain/services/session-ask/session-ask.domain-service";
+import { ClaudeAskDomainService } from "@repo/core/modules/claude-code/domain/services/claude-ask/claude-ask.domain-service";
 import { describe, expect, it } from "vitest";
 
-const rule = new SessionAskDomainService();
+const rule = new ClaudeAskDomainService();
 
-describe("SessionAskDomainService", () => {
+describe("ClaudeAskDomainService", () => {
   describe("what a session asks", () => {
     it("names the tool and the command of a permission request for Bash", () => {
       expect(

@@ -1,4 +1,10 @@
 import { Injectable } from "@nestjs/common";
+import type {
+  AgentHooks,
+  AgentStart,
+  AgentStartConversation,
+  AgentUnattendedRun,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type { TaskLock } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
@@ -8,41 +14,25 @@ import {
   SessionTaskPutDownException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import {
-  HOOK_EVENTS,
-  HOOK_TOKEN_VARIABLE,
-  type SessionEffort,
-  type SessionPermissionMode,
-} from "@repo/core/modules/session/domain/session/session.types";
-import {
   frozenSkillCallOf,
   type FrozenSkillsPlugin,
 } from "@repo/core/modules/skill/domain/skill/frozen-skill.catalog";
 
 export interface StartOptions {
-  effort: SessionEffort | null;
-  fastMode: boolean;
-  hooksUrl: string | null;
-  hookEvents: readonly string[];
-  theme: string | null;
-  accountSettings: Readonly<Record<string, unknown>>;
+  accountEnv: Readonly<Record<string, string>>;
+  hooks: AgentHooks | null;
   lockedFolder: string | null;
-  pluginDirs: readonly string[];
+  pluginFolders: readonly string[];
   mcpConfig: string | null;
   workflowScript: string | null;
   skills: FrozenSkillsPlugin | null;
 }
 
-const PERMISSION_MODE_FLAGS: Readonly<
-  Record<SessionPermissionMode, string | null>
-> = {
-  own: null,
-  ask: "default",
-  "accept-edits": "acceptEdits",
-  auto: "auto",
-  "full-access": "bypassPermissions",
-};
-
-const HOOK_TIMEOUT_SECONDS = 2;
+export interface UnattendedOptions {
+  lockedFolder: string | null;
+  skillFile: string;
+  outputs: readonly string[];
+}
 
 const SKILL_CALL = /^\/(?<skill>\S+)/u;
 
@@ -77,46 +67,43 @@ export class SessionStartDomainService {
     );
   }
 
-  public argumentsOf(
+  public agentStartOf(
     session: SessionAggregate,
-    options: StartOptions,
-  ): string[] {
-    const shared = [
-      ...this.permissionOf(session.permissionMode),
-      "--model",
-      session.model,
-      ...(options.effort === null ? [] : ["--effort", options.effort]),
-      ...this.settingsOf(options),
-      ...[
-        ...options.pluginDirs,
-        ...(options.skills === null ? [] : [options.skills.folder]),
-      ].flatMap((dir) => ["--plugin-dir", dir]),
-      ...(options.mcpConfig === null
-        ? []
-        : ["--mcp-config", options.mcpConfig]),
-      "--append-system-prompt",
-      session.stepInstruction === null
-        ? AGENT_INSTRUCTION
-        : `${AGENT_INSTRUCTION}\n\n${session.stepInstruction}`,
-      ...(this.isStep(session) ? ["--system-prompt-snapshot", "off"] : []),
-    ];
-    if (session.started) {
-      return session.pendingPrompt === null
-        ? ["--resume", session.conversationId, ...shared]
-        : [
-            "--resume",
-            session.conversationId,
-            ...shared,
-            "--",
-            this.calling(session.pendingPrompt, options.skills),
-          ];
-    }
-    return [
-      ...this.firstStartOf(session),
-      ...shared,
-      "--",
-      this.calling(session.pendingPrompt ?? session.prompt, options.skills),
-    ];
+    { skills, ...options }: StartOptions,
+  ): AgentStart {
+    const prompt =
+      session.pendingPrompt ?? (session.started ? null : session.prompt);
+    return {
+      ...options,
+      conversation: this.conversationOf(session),
+      prompt: prompt === null ? null : this.calling(prompt, skills),
+      model: session.model,
+      permissionMode: session.permissionMode,
+      instruction: this.instructionOf(session),
+      isStep: this.isStep(session),
+      skillsFolder: skills?.folder ?? null,
+    };
+  }
+
+  public unattendedRunOf(
+    session: SessionAggregate,
+    options: UnattendedOptions,
+  ): AgentUnattendedRun {
+    return {
+      ...options,
+      runId: session.id,
+      prompt: session.pendingPrompt ?? session.prompt,
+      model: session.model,
+      effort: session.effort,
+      permissionMode: session.permissionMode,
+      instruction: this.instructionOf(session),
+    };
+  }
+
+  private instructionOf({ stepInstruction }: SessionAggregate): string {
+    return stepInstruction === null
+      ? AGENT_INSTRUCTION
+      : `${AGENT_INSTRUCTION}\n\n${stepInstruction}`;
   }
 
   private calling(prompt: string, plugin: FrozenSkillsPlugin | null): string {
@@ -126,114 +113,18 @@ export class SessionStartDomainService {
       : prompt;
   }
 
-  private firstStartOf(session: SessionAggregate): string[] {
+  private conversationOf(session: SessionAggregate): AgentStartConversation {
+    const id = session.conversationId;
     const resumed = session.resumedConversationId;
-    if (resumed === null) {
-      return ["--session-id", session.conversationId];
+    if (session.started || resumed === id) {
+      return { kind: "resume", id };
     }
-    if (resumed === session.conversationId) {
-      return ["--resume", resumed];
-    }
-    return [
-      "--resume",
-      resumed,
-      "--fork-session",
-      "--session-id",
-      session.conversationId,
-    ];
+    return resumed === null
+      ? { kind: "new", id }
+      : { kind: "fork", from: resumed, id };
   }
 
   private isStep(session: SessionAggregate): boolean {
     return session.pendingPrompt !== null || session.stepInstruction !== null;
-  }
-
-  private settingsOf({
-    fastMode,
-    hooksUrl,
-    hookEvents,
-    theme,
-    accountSettings,
-    lockedFolder,
-    workflowScript,
-    skills,
-  }: StartOptions): string[] {
-    if (
-      !fastMode &&
-      hooksUrl === null &&
-      theme === null &&
-      Object.keys(accountSettings).length === 0 &&
-      lockedFolder === null &&
-      workflowScript === null &&
-      skills === null
-    ) {
-      return [];
-    }
-    const allow = [
-      ...(workflowScript === null
-        ? []
-        : ["Workflow", `Read(/${workflowScript})`]),
-      ...(skills === null ? [] : [`Read(/${skills.folder}/**)`]),
-    ];
-    const lock = lockedFolder === null ? null : this.lockOf(lockedFolder);
-    const settings = {
-      ...(fastMode ? { fastMode: true } : {}),
-      ...(theme === null ? {} : { theme }),
-      ...accountSettings,
-      ...(hooksUrl === null
-        ? {}
-        : { hooks: this.hooksOf(hooksUrl, hookEvents) }),
-      ...lock,
-      ...(allow.length === 0
-        ? {}
-        : { permissions: { ...lock?.permissions, allow } }),
-    };
-    return ["--settings", JSON.stringify(settings)];
-  }
-
-  private lockOf(folder: string): {
-    permissions: { deny: string[] };
-    sandbox: Record<string, unknown>;
-  } {
-    return {
-      permissions: {
-        deny: [`Edit(/${folder}/**)`],
-      },
-      sandbox: {
-        enabled: true,
-        allowUnsandboxedCommands: false,
-        failIfUnavailable: true,
-        filesystem: { denyWrite: [folder] },
-        network: { allowedDomains: ["*"] },
-      },
-    };
-  }
-
-  private hooksOf(
-    hooksUrl: string,
-    hookEvents: readonly string[],
-  ): Record<string, unknown[]> {
-    return Object.fromEntries(
-      [...HOOK_EVENTS, ...hookEvents].map((event) => [
-        event,
-        [
-          {
-            hooks: [
-              {
-                type: "http",
-                url: `${hooksUrl}/hook/${event}`,
-                headers: { Authorization: `Bearer $${HOOK_TOKEN_VARIABLE}` },
-                allowedEnvVars: [HOOK_TOKEN_VARIABLE],
-                timeout: HOOK_TIMEOUT_SECONDS,
-              },
-            ],
-          },
-        ],
-      ]),
-    );
-  }
-
-  private permissionOf(mode: SessionPermissionMode): string[] {
-    const flag = PERMISSION_MODE_FLAGS[mode];
-    return flag === null ? [] : ["--permission-mode", flag];
   }
 }

@@ -589,7 +589,7 @@ describe("OpenTerminalCommandHandler", () => {
       });
       await vi.waitFor(() => {
         expect(bed.logger.messages("info")).toContain(
-          "the claude of a session turned off ended",
+          "the program of a session turned off ended",
         );
       });
       const found = await bed.module.get(SessionService).forTasks([taskId]);

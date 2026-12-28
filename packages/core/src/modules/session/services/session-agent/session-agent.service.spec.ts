@@ -1,5 +1,4 @@
 import { ofType } from "@nestjs/cqrs";
-import { CodexMissingException } from "@repo/core/modules/codex/codex.service";
 import {
   AGENT_PLUGIN_PORT,
   type AgentPluginPort,
@@ -196,9 +195,9 @@ describe("SessionAgentService", () => {
   it("says Codex is missing when no codex is on the PATH", async () => {
     fakeShellOf(bed.module).runnables.delete(FAKE_CODEX);
 
-    await expect(started("codex")).rejects.toBeInstanceOf(
-      CodexMissingException,
-    );
+    await expect(started("codex")).rejects.toMatchObject({
+      code: "CODEX.MISSING",
+    });
   });
 
   it("refuses to start a Codex step whose skill file it cannot find", async () => {
@@ -386,7 +385,7 @@ describe("SessionAgentService", () => {
     await sessions.ended(SESSION, CLEAN);
 
     expect(bed.logger.messages("warn")).toContain(
-      "the outputs of a Codex session could not be recorded",
+      "the outputs of an unattended run could not be recorded",
     );
   });
 

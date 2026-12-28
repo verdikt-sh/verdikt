@@ -1,8 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
+import {
+  type AgentConversation,
+  AgentProviderService,
+} from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
-import { messageSaidIn } from "@repo/core/modules/session/adapters/transcript/transcript-message.mapper";
 import {
   TRANSCRIPT_PORT,
   type TranscriptPort,
@@ -39,6 +42,7 @@ export class SessionScreenService {
     private readonly sessions: SessionRepositoryPort,
     @Inject(TRANSCRIPT_PORT) private readonly transcript: TranscriptPort,
     private readonly conversations: ConversationScreenDomainService,
+    private readonly agents: AgentProviderService,
     private readonly writer: SessionWriteService,
     private readonly clock: ClockService,
     logging: LoggingService,
@@ -102,16 +106,24 @@ export class SessionScreenService {
   private async ofConversation(sessionId: string): Promise<string | null> {
     const session = await this.sessions.getById(sessionId);
     const file = session?.conversationFile ?? null;
-    if (file === null || session?.isArchived() === true) {
+    const conversation =
+      this.agents.find(session?.agent ?? "")?.sessions?.conversation ?? null;
+    if (
+      file === null ||
+      conversation === null ||
+      session?.isArchived() === true
+    ) {
       return null;
     }
     try {
-      const said = await this.endOf(file);
+      const said = await this.endOf(file, conversation);
       if (said !== null) {
         return said;
       }
       const downloaded = (await this.downloads?.fileOf(sessionId)) ?? null;
-      return downloaded === null ? null : await this.endOf(downloaded);
+      return downloaded === null
+        ? null
+        : await this.endOf(downloaded, conversation);
     } catch (error) {
       this.logger.warn("the conversation of a session could not be shown", {
         sessionId,
@@ -121,13 +133,16 @@ export class SessionScreenService {
     }
   }
 
-  private async endOf(file: string): Promise<string | null> {
+  private async endOf(
+    file: string,
+    conversation: AgentConversation,
+  ): Promise<string | null> {
     const lines = await this.transcript.lastLines({
       file,
       maxBytes: CONVERSATION_END_BYTES,
     });
     return this.conversations.of(
-      lines.flatMap((line) => messageSaidIn(line) ?? []),
+      lines.flatMap((line) => conversation.saidIn(line) ?? []),
     );
   }
 }

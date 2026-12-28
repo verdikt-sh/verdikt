@@ -1,0 +1,130 @@
+export type AgentEffort = "low" | "medium" | "high" | "xhigh" | "max";
+
+export type AgentPermissionMode =
+  | "own"
+  | "ask"
+  | "accept-edits"
+  | "auto"
+  | "full-access";
+
+export type AgentStepCapability = "mcp" | "resume" | "workflow" | "usage";
+
+export interface AgentPermissionModeOption {
+  mode: AgentPermissionMode;
+  label: string;
+  description: string;
+}
+
+export interface AgentStepTraits {
+  capabilities: readonly AgentStepCapability[];
+  runsCommandUnder: AgentPermissionMode | null;
+}
+
+export interface AgentDescription {
+  id: string;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  installCommand: string;
+  permissionModes: readonly AgentPermissionModeOption[];
+  newLineKeys: string | null;
+  step: AgentStepTraits;
+}
+
+export interface SkillCallFacts {
+  expansionType: string | null;
+  commandName: string | null;
+  commandSource: string | null;
+  toolSkill: string | null;
+}
+
+export interface HookFacts {
+  conversationId: string | null;
+  conversationFile: string | null;
+  toolUseId: string | null;
+  toolName: string | null;
+  toolInputDigest: string | null;
+  agentId: string | null;
+  notificationType: string | null;
+  interrupted: boolean;
+  writtenFile: string | null;
+  lastAssistantMessage: string | null;
+  promptId: string | null;
+  skillCall: SkillCallFacts | null;
+  switchedModel: string | null;
+  effortLevel: string | null;
+  workflowRunId: string | null;
+  workflowScriptPath: string | null;
+  workflowRunning: boolean;
+}
+
+export interface AgentAsk {
+  ask: "permission" | "answer";
+  request: string;
+}
+
+export interface AgentStop {
+  lastMessage: string | null;
+  waitsOnWork: boolean;
+}
+
+export type TranscriptMessage =
+  | { from: "user" }
+  | { from: "assistant"; text: string | null };
+
+export interface ConversationMessage {
+  from: "user" | "assistant";
+  text: string;
+}
+
+export interface MessageUsage {
+  messageId: string;
+  tokens: number;
+}
+
+export type AgentStartConversation =
+  | { kind: "new"; id: string }
+  | { kind: "resume"; id: string }
+  | { kind: "fork"; from: string; id: string };
+
+export interface AgentHooks {
+  url: string;
+  tokenVariable: string;
+}
+
+export interface AgentStart {
+  conversation: AgentStartConversation;
+  prompt: string | null;
+  model: string;
+  permissionMode: AgentPermissionMode;
+  instruction: string;
+  isStep: boolean;
+  accountEnv: Readonly<Record<string, string>>;
+  lockedFolder: string | null;
+  hooks: AgentHooks | null;
+  pluginFolders: readonly string[];
+  mcpConfig: string | null;
+  workflowScript: string | null;
+  skillsFolder: string | null;
+}
+
+export interface AgentUnattendedRun {
+  runId: string;
+  prompt: string;
+  model: string;
+  effort: AgentEffort;
+  permissionMode: AgentPermissionMode;
+  instruction: string;
+  lockedFolder: string | null;
+  skillFile: string;
+  outputs: readonly string[];
+}
+
+export interface ClosingMessage {
+  reply: string;
+  outputs: Record<string, string | null>;
+}
+
+export type ClosingMessageReading =
+  | { message: ClosingMessage; problem: null }
+  | { message: null; problem: string };

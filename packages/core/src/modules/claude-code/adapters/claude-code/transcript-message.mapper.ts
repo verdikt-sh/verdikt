@@ -1,9 +1,8 @@
-import type { ConversationMessage } from "@repo/core/modules/session/domain/services/conversation-screen/conversation-screen.domain-service";
+import type {
+  ConversationMessage,
+  TranscriptMessage,
+} from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { z } from "zod";
-
-export type TranscriptMessage =
-  | { from: "user" }
-  | { from: "assistant"; text: string | null };
 
 const TAG = "<";
 

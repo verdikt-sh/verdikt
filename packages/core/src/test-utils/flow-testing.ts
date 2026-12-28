@@ -277,7 +277,8 @@ export async function askFlowCheckFrom(
     playsStepPrompt: false,
     model: null,
     effort: null,
-    claudeCodeVersion: null,
+    agentVersion: null,
+    agent: null,
   });
   return bed.receiver.askFlowCheck({
     token: hooks?.env.VERDIKT_HOOK_TOKEN ?? "",

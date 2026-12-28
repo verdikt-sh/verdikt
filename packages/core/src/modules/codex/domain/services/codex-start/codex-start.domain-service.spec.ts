@@ -1,10 +1,14 @@
-import { CodexStartDomainService } from "@repo/core/modules/session/domain/services/codex-start/codex-start.domain-service";
-import { AGENT_INSTRUCTION } from "@repo/core/modules/session/domain/session/agent-instruction.catalog";
+import type {
+  AgentPermissionMode,
+  AgentUnattendedRun,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.types";
+import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import {
-  SessionAggregate,
-  type SessionChoices,
-} from "@repo/core/modules/session/domain/session/session.aggregate";
-import type { SessionPermissionMode } from "@repo/core/modules/session/domain/session/session.types";
+  type StartingChoices,
+  startingSession,
+  unattendedRunOf,
+  VERDIKT_INSTRUCTION as AGENT_INSTRUCTION,
+} from "@repo/core/test-utils/agent-start-testing";
 import { describe, expect, it } from "vitest";
 
 const AT = new Date("2026-12-20T10:00:00.000Z");
@@ -12,26 +16,22 @@ const SKILL_FILE = "/work/repo/.claude/skills/review/SKILL.md";
 const FILES = {
   messageFile: "/data/codex-sessions/s1.message.json",
   schemaFile: "/data/codex-sessions/s1.schema.json",
-  skillFile: SKILL_FILE,
-  lockedFolder: null,
 };
 const UNATTENDED =
   "Nobody is at the terminal of this run: no one answers a question or an approval. Do the whole step, then end with the final message the output schema asks for: reply holds your answer to the step, and outputs holds a value for each output of the step, or null for one you have no value for.";
 
+interface CodexStepOptions {
+  instruction?: string | null;
+  lockedFolder?: string | null;
+}
+
 function codexStep(
-  choices: Partial<SessionChoices> = {},
-  instruction: string | null = null,
-): SessionAggregate {
-  const session = SessionAggregate.create({
-    id: "s1",
-    taskId: "t1",
-    conversationId: "c1",
-    prompt: "Review",
+  choices: Partial<StartingChoices> = {},
+  { instruction = null, lockedFolder = null }: CodexStepOptions = {},
+): AgentUnattendedRun {
+  const session = startingSession(AT, {
     model: "gpt-6.2-sol",
-    effort: "high",
     permissionMode: "ask",
-    fastMode: false,
-    at: AT,
     ...choices,
   });
   session.prepareStep(
@@ -48,7 +48,11 @@ function codexStep(
     },
     AT,
   );
-  return session;
+  return unattendedRunOf(session, {
+    lockedFolder,
+    skillFile: SKILL_FILE,
+    outputs: [],
+  });
 }
 
 const codex = new CodexStartDomainService();
@@ -77,7 +81,7 @@ describe("CodexStartDomainService", () => {
     ]);
   });
 
-  it.each<[SessionPermissionMode, string]>([
+  it.each<[AgentPermissionMode, string]>([
     ["own", "workspace-write"],
     ["ask", "workspace-write"],
     ["accept-edits", "workspace-write"],
@@ -94,11 +98,11 @@ describe("CodexStartDomainService", () => {
 
   it("keeps a session of a task whose folder is locked read-only, whatever its permission mode", () => {
     const args = codex.argumentsOf(
-      codexStep({ permissionMode: "full-access" }),
-      {
-        ...FILES,
-        lockedFolder: "/work/repo/.verdikt/tasks/t1",
-      },
+      codexStep(
+        { permissionMode: "full-access" },
+        { lockedFolder: "/work/repo/.verdikt/tasks/t1" },
+      ),
+      FILES,
     );
 
     expect(args.slice(2, 4)).toEqual(["--sandbox", "read-only"]);
@@ -115,7 +119,10 @@ describe("CodexStartDomainService", () => {
   });
 
   it("adds the step's instruction after the agent instruction, before the unattended note", () => {
-    const args = codex.argumentsOf(codexStep({}, 'Answer in "French".'), FILES);
+    const args = codex.argumentsOf(
+      codexStep({}, { instruction: 'Answer in "French".' }),
+      FILES,
+    );
 
     expect(args).toContain(
       `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\nAnswer in "French".\n\n${UNATTENDED}`)}`,
@@ -156,7 +163,7 @@ describe("CodexStartDomainService", () => {
   });
 
   it("asks a reply and an empty set of outputs of a step that declares none", () => {
-    expect(codex.schemaOf(null)).toEqual({
+    expect(codex.schemaOf([])).toEqual({
       type: "object",
       additionalProperties: false,
       required: ["reply", "outputs"],

@@ -163,7 +163,7 @@ export class SessionProgramService {
       const ended = await this.writer.found(sessionId);
       this.log.recordExit(ended, { exit, status, at: this.clock.now() });
       if (turnedOff) {
-        this.logger.info("the claude of a session turned off ended", {
+        this.logger.info("the program of a session turned off ended", {
           sessionId,
         });
         return { exit: null };
@@ -250,7 +250,11 @@ export class SessionProgramService {
       });
     }
     await this.conversations.requireStartable(session);
-    if (queued !== null && account === null && session.agent === "claude") {
+    if (
+      queued !== null &&
+      account === null &&
+      this.agents.hasAccounts(session)
+    ) {
       throw new SessionOffException(
         "the session was turned on again after its account was asked",
         { metadata: { sessionId } },
@@ -275,7 +279,7 @@ export class SessionProgramService {
   ): Promise<AccountOfStart | null> {
     const session = await this.writer.found(sessionId);
     if (
-      session.agent !== "claude" ||
+      !this.agents.hasAccounts(session) ||
       !session.isOn() ||
       this.isLive(sessionId)
     ) {

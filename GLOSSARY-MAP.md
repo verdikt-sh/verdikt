@@ -50,6 +50,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - [Process](./packages/core/src/modules/process/GLOSSARY.md): technical; starts every process the host runs and never leaves one orphaned, through its registry, its reaper and its watchdog.
 - [PTY](./packages/core/src/modules/pty/GLOSSARY.md): technical; runs a live program in a pseudo-terminal, inside the PTY process.
 - [Shell environment](./packages/core/src/modules/shell-environment/GLOSSARY.md): technical; reads the environment of the user's login shell.
+- [Agent provider](./packages/core/src/modules/agent-provider/GLOSSARY.md): technical; hands the rest of Verdikt the coding agents it can run, each behind one port.
 - [Claude Code](./packages/core/src/modules/claude-code/GLOSSARY.md): technical; tells what the Claude Code installed on this device can be started with.
 - [Claude account](./packages/core/src/modules/claude-account/GLOSSARY.md): technical; signs Claude Code in to several accounts on one device.
 - [Codex](./packages/core/src/modules/codex/GLOSSARY.md): technical; runs Codex once without a terminal user, and reads the closing message it leaves in a file.
@@ -85,6 +86,7 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Worktree → Open in**: a task or a file opens in the folder `WorktreeService.placeOf` gives, and nothing opens while the worktree is not ready.
 - **Shell environment → Open in**: a custom command runs in the `SHELL` of the agent environment, the shell a task's terminal opens (ADR-0062); on Linux an app is detected, then started, by its program on that environment's `PATH` (ADR-0149).
 - **Process → Claude Code**: `claude --version` is a short command, and the probe and a print are dialogues, all started, recorded and reaped through `ProcessService`.
+- **Process → Codex**: `codex --version` is a short command, started, recorded and reaped through `ProcessService`.
 - **Shell environment → Claude Code**: the installation is looked for in the PATH of the agent environment, and the search waits, within its 2 s, for a shell read still under way.
 - **Shell environment → Codex**: `codex` is looked for with `ShellEnvironmentService.locate` in the PATH of the agent environment, again once a shell read still under way is done; the flow's start check asks `ShellEnvironmentService.missing`, which looks each command up with `locate`.
 - **Secret store → Server**: the session is kept as a secret, encrypted by the keychain, and read back through `SecretStoreService` the first time the page asks for the server.
@@ -143,9 +145,11 @@ A module calls the service another exports when it needs an answer to continue, 
 - **Database → Task**: tasks are rows of the synced `task` table, which the task module claims, with its outbox tables `task_outbox` and `task_outbox_target`, and the **Picked-up tasks** rows of the `picked_up_task` table, never synced, all only the host's database has (ADR-0096, ADR-0133).
 - **Shell environment → Session**: the conversation file a hook report names is accepted only under the projects of the `CLAUDE_CONFIG_DIR` of the agent environment, or of `.claude` under its `HOME`, for the own account (ADR-0057); a session on another account has the folder of that account instead (ADR-0298).
 - **Database → Session**: sessions, their session events and their last screens are rows of tables only the host's database has, which the session module claims (ADR-0025).
-- **Claude Code → Session**: each start of a session asks `ClaudeCodeService.accepted()` for the path of the installation and the effort, fast mode and theme it takes, and each new session asks `ClaudeCodeService.print()` once for its short title.
+- **Claude Code ↔ Agent provider**: Claude Code describes itself and answers `ClaudeCodeService.agent()`, an `AgentProviderPort`, which the registry lists; it reads the types of that port (ADR-0313).
+- **Codex ↔ Agent provider**: Codex describes itself and answers `CodexService.agent()`, an `AgentProviderPort` that only runs unattended, which the registry lists; it reads the types of that port (ADR-0313).
+- **Agent provider → Session**: each start of a session gives its **Agent start**, or its **Unattended run**, to the agent `AgentProviderService.get()` finds under its id, has that agent read its hook calls, its conversation and its closing message, and asks its **Print** once for a short title.
+- **Agent provider → Flow**: a step reads from the **Description** of its agent whether that agent takes MCP servers, goes on from a conversation, runs a workflow or tells its usage.
 - **Claude Code → Task**: the **Start choice** of a task started with no page narrows the preferences to the model list `ClaudeCodeService.models()` last kept, without a probe.
-- **Codex → Session**: the start of a session whose agent is Codex asks `CodexService.prepare()` for the path of `codex` and the **Schema file** of its step, and its end reads the **Closing message** with `CodexService.closingMessage()`, or removes its files with `CodexService.discard()` when it was turned off or failed (ADR-0227).
 - **Process → Session**: turning a session off reaps the processes its owner holds, and a session whose `claude` is still running is not started again.
 - **Session → Task**: the task lists its sessions and creates its first one through `SessionService`, hands it at boot, through `SessionService.lockWith`, the lock of each task, which refuses a session of a task put down or ended (ADR-0145), turns them off before it announces itself off, turns itself back on on `SessionTurnedOnEvent` (ADR-0052), and takes the short title of the session born of its prompt on `SessionTitledEvent`.
 - **Git → Repo**: a picked folder is a repo only when git finds a repository around it, whose main checkout gives the root, and the origin URL git gives names the remote `RepoService.remoteOf` compares.

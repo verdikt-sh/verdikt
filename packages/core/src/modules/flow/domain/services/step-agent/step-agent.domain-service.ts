@@ -1,12 +1,15 @@
 import { Injectable } from "@nestjs/common";
+import {
+  AGENT_DESCRIPTIONS,
+  agentDescriptionOf,
+} from "@repo/core/modules/agent-provider/domain/agent/agent.catalog";
+import type { AgentStepCapability } from "@repo/core/modules/agent-provider/domain/agent/agent.types";
 import type {
   FlowSnapshot,
   SnapshotSkillStep,
 } from "@repo/core/modules/flow/domain/flow/flow.types";
 import {
-  type AgentCapability,
   type AgentName,
-  AGENTS,
   TASK_AGENT,
 } from "@repo/core/modules/session/domain/session/agent.catalog";
 
@@ -24,29 +27,30 @@ export class StepAgentDomainService {
     return this.isTaskAgent(agent) ? null : this.agentOf(agent);
   }
 
-  public has(agent: AgentName, capability: AgentCapability): boolean {
-    return AGENTS[agent].capabilities.includes(capability);
+  public has(agent: AgentName, capability: AgentStepCapability): boolean {
+    return (
+      agentDescriptionOf(agent)?.step.capabilities.includes(capability) ?? false
+    );
   }
 
   public reachedTools(
     { agent, tools }: Pick<SnapshotSkillStep, "agent" | "tools">,
     launch: FlowSnapshot["launch"],
   ): SnapshotSkillStep["tools"] {
-    const { runsCommandUnder } = AGENTS[this.agentOf(agent)];
-    return runsCommandUnder === null ||
-      runsCommandUnder === launch?.permissionMode
-      ? tools
-      : [];
+    const under =
+      agentDescriptionOf(this.agentOf(agent))?.step.runsCommandUnder ?? null;
+    return under === null || under === launch?.permissionMode ? tools : [];
   }
 
   public labelOf(agent: AgentName): string {
-    return AGENTS[agent].label;
+    return agentDescriptionOf(agent)?.shortLabel ?? agent;
   }
 
-  public labelsWith(capability: AgentCapability): string {
-    return Object.values(AGENTS)
-      .filter(({ capabilities }) => capabilities.includes(capability))
-      .map(({ label }) => label)
+  public labelsWith(capability: AgentStepCapability): string {
+    return AGENT_DESCRIPTIONS.filter(({ step }) =>
+      step.capabilities.includes(capability),
+    )
+      .map(({ shortLabel }) => shortLabel)
       .join(" and ");
   }
 }

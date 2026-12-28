@@ -3,6 +3,7 @@ import {
   Injectable,
   type OnApplicationBootstrap,
 } from "@nestjs/common";
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -20,7 +21,6 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import type { WorkflowPhase } from "@repo/core/modules/session/domain/services/workflow-journal/workflow-journal.types";
 import type { SessionEventMoment } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
 import {
   type FirstStart,
   isBusy,
@@ -149,6 +149,7 @@ export class SessionService implements OnApplicationBootstrap {
   private readonly logger: LoggerPort;
 
   public constructor(
+    private readonly providers: AgentProviderService,
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
     private readonly clock: ClockService,
@@ -292,7 +293,9 @@ export class SessionService implements OnApplicationBootstrap {
       : {
           taskId: session.taskId,
           laneId: session.laneId,
-          agent: AGENTS[session.agent].label,
+          agent:
+            this.providers.find(session.agent)?.description.shortLabel ??
+            session.agent,
         };
   }
 
