@@ -15,11 +15,14 @@ import {
   type PutBackConversation,
 } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
 import {
+  SESSION_DB,
+  type SessionDb,
+} from "@repo/core/modules/session/database/session.tables";
+import {
   SESSION_REPOSITORY,
   type SessionRepositoryPort,
 } from "@repo/core/modules/session/database/session/session.repository.port";
 import { ConversationChainDomainService } from "@repo/core/modules/session/domain/services/conversation-chain/conversation-chain.domain-service";
-import { ConversationFileDomainService } from "@repo/core/modules/session/domain/services/conversation-file/conversation-file.domain-service";
 import { ConversationKeptEvent } from "@repo/core/modules/session/domain/session/conversation-kept.event";
 import type { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import {
@@ -27,18 +30,19 @@ import {
   SessionConversationNotFoundException,
 } from "@repo/core/modules/session/domain/session/session.exceptions";
 import type {
+  ChangedConversation,
+  ConversationPlacesAsk,
   SessionConversation,
+  SessionConversationPlace,
   StepStart,
 } from "@repo/core/modules/session/domain/session/session.types";
+import { ConversationHomeService } from "@repo/core/modules/session/services/conversation-home/conversation-home.service";
 import {
   type QueuedSession,
   SessionWriteService,
 } from "@repo/core/modules/session/services/session-write/session-write.service";
-import { ShellEnvironmentService } from "@repo/core/modules/shell-environment/shell-environment.service";
 
 const COPY_EVERY_MS = 5 * 60 * 1000;
-const PROJECTS_FOLDER = "projects";
-const SEPARATOR = "/";
 
 interface Followed {
   taskId: string;
@@ -63,7 +67,6 @@ export class SessionConversationService {
   private readonly copiedAt = new Map<string, number>();
   private readonly copying = new Map<string, Copying>();
   private readonly missing = new Set<string>();
-  private readonly homes = new Map<string, AccountConversations>();
   private quitting = false;
 
   public constructor(
@@ -71,13 +74,13 @@ export class SessionConversationService {
     private readonly store: ConversationStorePort,
     @Inject(SESSION_REPOSITORY)
     private readonly sessions: SessionRepositoryPort,
-    private readonly files: ConversationFileDomainService,
+    @Inject(SESSION_DB) private readonly db: SessionDb,
     private readonly chain: ConversationChainDomainService,
     private readonly writer: SessionWriteService,
-    private readonly shellEnvironment: ShellEnvironmentService,
     private readonly clock: ClockService,
     private readonly events: EventBus,
     private readonly processes: ProcessService,
+    private readonly homes: ConversationHomeService,
     logging: LoggingService,
   ) {
     this.logger = logging.child({ context: "session-conversation" });
@@ -88,8 +91,8 @@ export class SessionConversationService {
     { taskId, place: told }: Followed,
   ): Promise<void> {
     const { sessionId } = queued;
-    const home = this.homeOf(sessionId);
-    const place = { ...told, file: this.fileIn(home, told.file) };
+    const home = this.homes.of(sessionId);
+    const place = { ...told, file: this.homes.fileIn(home, told.file) };
     const known = this.places.get(sessionId)?.place ?? null;
     if (
       known?.file === place.file &&
@@ -98,7 +101,7 @@ export class SessionConversationService {
       return;
     }
     try {
-      if (!(await this.isAccepted(place, home))) {
+      if (!(await this.homes.accepts(home, place))) {
         this.logger.warn(
           "a conversation file outside Claude Code's projects was ignored",
           {
@@ -136,6 +139,49 @@ export class SessionConversationService {
     );
   }
 
+  public async placesOf(
+    ask: ConversationPlacesAsk,
+  ): Promise<SessionConversationPlace[]> {
+    const sessions =
+      "sessionIds" in ask
+        ? await this.sessions.findByIds(ask.sessionIds)
+        : await this.sessions.findByConversations(ask.conversationIds);
+    return sessions
+      .filter((session) => session.started)
+      .map((session) => ({
+        sessionId: session.id,
+        taskId: session.taskId,
+        agent: session.agent,
+        conversationId: session.conversationId,
+        conversationFile: session.conversationFile,
+        startedAt: session.firstStartedAt ?? session.createdAt,
+        lastActiveAt: session.lastActiveAt,
+      }));
+  }
+
+  public async changedSince(since: Date): Promise<ChangedConversation[]> {
+    const rows = await this.db
+      .selectFrom("session")
+      .select([
+        "id",
+        "task_id",
+        "conversation_id",
+        "conversation_file",
+        "updated_at",
+      ])
+      .where("started", "=", true)
+      .where("updated_at", ">=", since)
+      .orderBy("conversation_id")
+      .execute();
+    return rows.map((row) => ({
+      sessionId: row.id,
+      taskId: row.task_id,
+      conversationId: row.conversation_id,
+      conversationFile: row.conversation_file,
+      changedAt: row.updated_at,
+    }));
+  }
+
   public replied(sessionId: string): void {
     const followed = this.places.get(sessionId) ?? null;
     const copiedAt = this.copiedAt.get(sessionId) ?? null;
@@ -162,11 +208,15 @@ export class SessionConversationService {
     home: AccountConversations,
   ): Promise<void> {
     const { sessionId } = queued;
-    this.homes.set(sessionId, home);
+    this.homes.startsIn(sessionId, home);
     const session = await this.writer.found(sessionId);
     const holder = await this.holderOf(session);
     const file = holder?.conversationFile ?? null;
-    if (holder === null || file === null || (await this.isIn(home, file))) {
+    if (
+      holder === null ||
+      file === null ||
+      (await this.homes.holds(home, file))
+    ) {
       return;
     }
     if (!(await this.ready(holder))) {
@@ -418,46 +468,5 @@ export class SessionConversationService {
             other.lastActiveAt.getTime() - one.lastActiveAt.getTime(),
         )[0] ?? null
     );
-  }
-
-  private async isIn(
-    home: AccountConversations,
-    file: string,
-  ): Promise<boolean> {
-    const real = await this.store.realPath(home.folder);
-    return [home.folder, home.seenAs, real].some(
-      (folder) => folder !== null && file.startsWith(join(folder, SEPARATOR)),
-    );
-  }
-
-  private fileIn(home: AccountConversations, file: string): string {
-    const seen = join(home.seenAs, SEPARATOR);
-    return file.startsWith(seen)
-      ? join(home.folder, file.slice(seen.length))
-      : file;
-  }
-
-  private async isAccepted(
-    place: ConversationPlace,
-    { folder }: AccountConversations,
-  ): Promise<boolean> {
-    const real = await this.store.realPath(folder);
-    return this.files.accepts(place.file, {
-      conversationId: place.conversationId,
-      projectsFolders:
-        real === null || real === folder ? [folder] : [folder, real],
-    });
-  }
-
-  private homeOf(sessionId: string): AccountConversations {
-    const home = this.homes.get(sessionId) ?? null;
-    if (home !== null) {
-      return home;
-    }
-    const folder = join(
-      this.shellEnvironment.claudeCodeFolder().folder,
-      PROJECTS_FOLDER,
-    );
-    return { folder, seenAs: folder };
   }
 }

@@ -14,6 +14,7 @@ import { validateHostEnvironment } from "@repo/core/modules/config/config.config
 import { CoreConfigModule } from "@repo/core/modules/config/config.module";
 import { CoreConversationDownloadModule } from "@repo/core/modules/conversation-download/conversation-download.module";
 import { CoreConversationUploadModule } from "@repo/core/modules/conversation-upload/conversation-upload.module";
+import { CoreCostModule } from "@repo/core/modules/cost/cost.module";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { CoreDocumentModule } from "@repo/core/modules/document/document.module";
 import { CoreExportModule } from "@repo/core/modules/export/export.module";
@@ -21,6 +22,7 @@ import { CoreFlowModule } from "@repo/core/modules/flow/flow.module";
 import { CoreFrictionModule } from "@repo/core/modules/friction/friction.module";
 import { CoreGitModule } from "@repo/core/modules/git/git.module";
 import { CoreInsightsModule } from "@repo/core/modules/insights/insights.module";
+import { CoreLabelModule } from "@repo/core/modules/label/label.module";
 import { loadTimingsOf } from "@repo/core/modules/load/load.config";
 import { CoreLoadModule } from "@repo/core/modules/load/load.module";
 import { CoreLoggingModule } from "@repo/core/modules/logging/logging.module";
@@ -147,6 +149,7 @@ export class HostModule {
         CoreRepoModule.forRoot({ pickFolder: pickFolder ?? pickNoFolder }),
         CoreWorktreeModule,
         CoreTaskModule,
+        CoreLabelModule,
         CoreFrictionModule,
         CoreInsightsModule,
         CoreTeamModule,
@@ -172,6 +175,7 @@ export class HostModule {
         CoreToolModule,
         CoreTaskActivityModule,
         CoreSkillUseModule,
+        CoreCostModule,
         CoreCommentModule,
         CoreAgentAccountModule,
         CoreArchiveModule,

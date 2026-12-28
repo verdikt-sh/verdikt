@@ -17,6 +17,7 @@ import {
 } from "@repo/core/modules/session/domain/services/session-start/session-start.types";
 import { SessionAggregate } from "@repo/core/modules/session/domain/session/session.aggregate";
 import type {
+  FirstStart,
   SessionState,
   StepSessionInput,
   StepStart,
@@ -53,6 +54,16 @@ export class SessionOpeningService {
 
   public get folders(): LockedFolders {
     return this.locks;
+  }
+
+  public async turnEveryOff(): Promise<void> {
+    try {
+      await this.sessions.turnEveryOff(this.clock.now());
+    } catch (error) {
+      this.logger.error("the sessions left on could not be turned off", {
+        err: error,
+      });
+    }
   }
 
   public lockWith(locks: LockedFolders): void {
@@ -122,6 +133,17 @@ export class SessionOpeningService {
       return this.writer.write(queued, (found, at) => found.turn("on", at));
     });
     return { taskId: session.taskId, gone: false };
+  }
+
+  public async firstStartOf(sessionId: string): Promise<FirstStart> {
+    const session = await this.sessions.getById(sessionId);
+    if (
+      session?.awaitsFirstStart() !== true ||
+      this.programs.isLive(sessionId)
+    ) {
+      return "none";
+    }
+    return session.isOn() ? "awaited" : "turned-off";
   }
 
   public async continueStep(sessionId: string, prompt: string): Promise<void> {

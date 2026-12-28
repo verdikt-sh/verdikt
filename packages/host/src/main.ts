@@ -9,10 +9,12 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { CoreConfigService } from "@repo/core/modules/config/config.service";
+import { CostService } from "@repo/core/modules/cost/cost.service";
 import { CoreDatabaseModule } from "@repo/core/modules/database/database.module";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
 import { PreferenceChangedEvent } from "@repo/core/modules/preference/domain/preference/preference-changed.event";
 import {
@@ -290,6 +292,8 @@ async function main({
     archives: app.get(ArchiveService),
     sync: app.get(SyncService),
     insights: app.get(InsightsService),
+    labels: app.get(LabelService),
+    costs: app.get(CostService),
     team: app.get(TeamService),
     flows: app.get(FlowService),
     tools: app.get(ToolService),

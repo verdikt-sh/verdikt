@@ -12,6 +12,7 @@ import {
 import {
   CONVERSATION_DELETION_FEATURE,
   CONVERSATIONS_FEATURE,
+  INSIGHTS_MINE_FEATURE,
   MEMBER_NAMES_FEATURE,
 } from "@repo/server-contract/protocol";
 
@@ -58,6 +59,7 @@ export class GetServerQueryHandler implements IQueryHandler<GetServerQuery> {
         CONVERSATION_DELETION_FEATURE,
         connection,
       ),
+      membersReadInsights: this.offers(INSIGHTS_MINE_FEATURE, connection),
     };
   }
 

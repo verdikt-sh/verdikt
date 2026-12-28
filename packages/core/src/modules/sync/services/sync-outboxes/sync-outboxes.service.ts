@@ -8,6 +8,7 @@ import type {
 } from "@repo/core/libs/sync/sync-outbox";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommentService } from "@repo/core/modules/comment/comment.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import type { WriteIdentity } from "@repo/core/modules/preference/preference.service";
 import {
   type DocumentSaveArgs,
@@ -51,6 +52,7 @@ export class SyncOutboxesService {
 
   public constructor(
     tasks: TaskService,
+    labels: LabelService,
     comments: CommentService,
     private readonly documents: ShareableDocumentService,
     private readonly carrier: SyncDocumentCarryService,
@@ -60,6 +62,7 @@ export class SyncOutboxesService {
   ) {
     const outboxes = [
       ...tasks.syncOutboxes(),
+      ...labels.syncOutboxes(),
       ...comments.syncOutboxes(),
       ...documents.syncOutboxes(),
       ...activities.syncOutboxes(),

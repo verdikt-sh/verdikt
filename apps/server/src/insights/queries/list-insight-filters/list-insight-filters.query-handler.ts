@@ -16,14 +16,19 @@ export class ListInsightFiltersQueryHandler implements IQueryHandler<ListInsight
     private readonly sync: SyncService,
   ) {}
 
-  public async execute(): Promise<ListInsightFiltersResponseDto> {
+  public async execute({
+    props: { member },
+  }: ListInsightFiltersQuery): Promise<ListInsightFiltersResponseDto> {
     const [members, taskRepos, frictionRepos] = await Promise.all([
       this.accounts.directory(),
-      this.sync.sharedRepoNames(),
-      this.frictions.repoNames(),
+      this.sync.sharedRepoNames(member),
+      this.frictions.repoNames(member),
     ]);
     return {
-      members: members.map(({ id, name }) => ({ id, name })),
+      members: (member === null ? members : []).map(({ id, name }) => ({
+        id,
+        name,
+      })),
       repos: [...new Set([...taskRepos, ...frictionRepos])].toSorted(),
     };
   }

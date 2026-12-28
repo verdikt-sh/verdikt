@@ -546,6 +546,15 @@ const ACTIONS: Record<WithTarget, (scene: Scene) => Promise<void>> = {
         .filter({ hasText: "Lazygit" }),
     ).toBeVisible();
   },
+  "label-task": async (scene) => {
+    const { app, page } = scene;
+    await onTaskView(scene);
+    const picker = page.getByRole("dialog", { name: "Labels of the task" });
+    await sendKeys(app, shortcut("label-task"));
+    await expect(picker).toBeVisible();
+    await sendKeys(app, shortcut("label-task"));
+    await expect(picker).toBeHidden();
+  },
   "mark-unread": async (scene) => {
     const { app, page } = scene;
     await onTaskView(scene);

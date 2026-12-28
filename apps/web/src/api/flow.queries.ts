@@ -74,6 +74,7 @@ export function useFlows(
   flows: FlowSummary[];
   listed: boolean;
   loading: boolean;
+  reading: boolean;
   failed: boolean;
   branchGone: boolean;
   reread: () => void;
@@ -87,6 +88,7 @@ export function useFlows(
     flows: branchGone ? [] : (query.data?.flows ?? []),
     listed: query.data !== undefined,
     loading: repoId !== null && query.isPending,
+    reading: query.isFetching,
     failed: query.isError,
     branchGone,
     reread: () => {

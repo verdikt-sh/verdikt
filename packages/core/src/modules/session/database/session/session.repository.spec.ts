@@ -49,6 +49,10 @@ function session(
   });
 }
 
+function idsOf(found: readonly SessionAggregate[]): string[] {
+  return found.map(({ id }) => id).toSorted();
+}
+
 describe.runIf(testDatabaseKind() === "sqlite")(
   "SessionRepository, on SQLite only: the session table exists in the host's database alone",
   () => {
@@ -97,6 +101,22 @@ describe.runIf(testDatabaseKind() === "sqlite")(
       expect(found?.lastActiveAt).toEqual(LATER);
       expect(found?.updatedAt).toEqual(LATER);
       expect(found?.createdAt).toEqual(CREATED);
+    });
+
+    it("finds sessions by their ids, and every session of some conversations, archived or not", async () => {
+      const archived = session(2);
+      archived.archive(LATER);
+      archived.converse(session(1).conversationId, LATER);
+      await sessions.save([session(1), archived, session(3)]);
+
+      expect(
+        idsOf(await sessions.findByIds([session(3).id, "unknown"])),
+      ).toEqual([session(3).id]);
+      expect(
+        idsOf(await sessions.findByConversations([session(1).conversationId])),
+      ).toEqual([session(1).id, archived.id]);
+      await expect(sessions.findByIds([])).resolves.toEqual([]);
+      await expect(sessions.findByConversations([])).resolves.toEqual([]);
     });
 
     it("lists the sessions of some tasks, the most recently created first", async () => {

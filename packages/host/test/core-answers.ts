@@ -1,5 +1,8 @@
 import type { ICommand, IQuery } from "@nestjs/cqrs";
 import { GetPutBackQuery } from "@repo/core/modules/checkpoint/queries/get-put-back/get-put-back.query";
+import { GetCostReportQuery } from "@repo/core/modules/cost/queries/get-cost-report/get-cost-report.query";
+import { GetTaskCostQuery } from "@repo/core/modules/cost/queries/get-task-cost/get-task-cost.query";
+import { ListCostChoicesQuery } from "@repo/core/modules/cost/queries/list-cost-choices/list-cost-choices.query";
 import { ListDocumentsQuery } from "@repo/core/modules/document/queries/list-documents/list-documents.query";
 import { TrustFlowScriptsCommand } from "@repo/core/modules/flow/commands/trust-flow-scripts/trust-flow-scripts.command";
 import { WorkFromRunCommand } from "@repo/core/modules/flow/commands/work-from-run/work-from-run.command";
@@ -21,12 +24,15 @@ import { vi } from "vitest";
 const MESSAGES = {
   createTask: CreateTaskCommand,
   countRunCodes: CountRunCodesQuery,
+  getCostReport: GetCostReportQuery,
   getPutBack: GetPutBackQuery,
   getRestartCode: GetRestartCodeQuery,
   getRunCode: GetRunCodeQuery,
   getRunCodeFile: GetRunCodeFileQuery,
+  getTaskCost: GetTaskCostQuery,
   getVariantStep: GetVariantStepQuery,
   getWorkFrom: GetWorkFromQuery,
+  listCostChoices: ListCostChoicesQuery,
   listDocuments: ListDocumentsQuery,
   listForegroundCommands: ListForegroundCommandsQuery,
   listRunCodes: ListRunCodesQuery,

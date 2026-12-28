@@ -11,9 +11,11 @@ import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
 import { ConversationDownloadService } from "@repo/core/modules/conversation-download/conversation-download.service";
+import { CostService } from "@repo/core/modules/cost/cost.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { SessionService } from "@repo/core/modules/session/session.service";
@@ -72,6 +74,8 @@ describe("the archived conversations over the host router", () => {
       documents: app.get(DocumentService),
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
+      labels: app.get(LabelService),
+      costs: app.get(CostService),
       automations: app.get(AutomationService),
       insights: app.get(InsightsService),
       team: app.get(TeamService),

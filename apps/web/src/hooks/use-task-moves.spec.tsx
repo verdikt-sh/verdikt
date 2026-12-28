@@ -44,6 +44,7 @@ beforeEach(() => {
         incompatibility: null,
         copiesConversations: true,
         deletesConversations: true,
+        membersReadInsights: true,
       },
       null,
     ),

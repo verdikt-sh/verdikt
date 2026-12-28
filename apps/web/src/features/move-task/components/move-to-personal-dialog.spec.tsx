@@ -89,24 +89,28 @@ it.each([
   {
     copiesConversations: true,
     deletesConversations: false,
+    membersReadInsights: false,
     link: "reachable",
     says: KEPT,
   },
   {
     copiesConversations: null,
     deletesConversations: null,
+    membersReadInsights: null,
     link: "unchecked",
     says: UNKNOWN,
   },
   {
     copiesConversations: true,
     deletesConversations: null,
+    membersReadInsights: null,
     link: "unreachable",
     says: UNKNOWN,
   },
   {
     copiesConversations: true,
     deletesConversations: true,
+    membersReadInsights: true,
     link: "unreachable",
     says: DELETED_LATER,
   },

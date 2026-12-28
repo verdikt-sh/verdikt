@@ -71,7 +71,7 @@ describe("CodexStartDomainService", () => {
       "-c",
       'model_reasoning_effort="high"',
       "-c",
-      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\n${UNATTENDED}`)}`,
+      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\n${UNATTENDED}\n\nVerdikt session: s1`)}`,
       "--output-schema",
       FILES.schemaFile,
       "-o",
@@ -145,7 +145,7 @@ describe("CodexStartDomainService", () => {
     const args = codex.argumentsOf(codexStep({}, 'Answer in "French".'), FILES);
 
     expect(args).toContain(
-      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\nAnswer in "French".\n\n${UNATTENDED}`)}`,
+      `developer_instructions=${JSON.stringify(`${AGENT_INSTRUCTION}\n\nAnswer in "French".\n\n${UNATTENDED}\n\nVerdikt session: s1`)}`,
     );
   });
 

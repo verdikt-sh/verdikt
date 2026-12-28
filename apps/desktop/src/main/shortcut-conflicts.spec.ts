@@ -57,6 +57,7 @@ const US: Layout = {
   yields: {},
   presses: {
     "command-menu": [command("k", "KeyK")],
+    "label-task": [command("l", "KeyL")],
     "new-task": [command("n", "KeyN")],
     "toggle-sidebar": [command("b", "KeyB")],
     "toggle-right-panel": [{ key: "∫", code: "KeyB", with: ["meta", "alt"] }],
@@ -124,6 +125,7 @@ const RUSSIAN: Layout = {
   yields: {},
   presses: {
     "command-menu": [command("л", "KeyK")],
+    "label-task": [command("д", "KeyL")],
     "new-task": [command("т", "KeyN")],
     "toggle-sidebar": [command("и", "KeyB")],
     "toggle-right-panel": [{ key: "≠", code: "KeyB", with: ["meta", "alt"] }],
@@ -318,6 +320,7 @@ const LINUX_US: Layout = {
   yields: {},
   presses: {
     "command-menu": [controlShift("K", "KeyK")],
+    "label-task": [controlShift("L", "KeyL")],
     "new-task": [controlShift("N", "KeyN")],
     "toggle-sidebar": [controlShift("B", "KeyB")],
     "toggle-right-panel": [
@@ -377,6 +380,7 @@ const LINUX_RUSSIAN: Layout = {
   presses: {
     ...LINUX_US.presses,
     "command-menu": [controlShift("Л", "KeyK")],
+    "label-task": [controlShift("Д", "KeyL")],
     "new-task": [controlShift("Т", "KeyN")],
     "toggle-sidebar": [controlShift("И", "KeyB")],
     "toggle-right-panel": [

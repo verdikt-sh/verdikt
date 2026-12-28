@@ -113,6 +113,10 @@ export class FlowInputDomainService {
     return [...unknown, ...declared];
   }
 
+  public takes(input: FlowInput, value: string): boolean {
+    return this.recognised(input, value) !== null;
+  }
+
   public skillPicksOf(
     inputs: readonly FlowInput[],
     { argument, filled }: Pick<InputSources, "argument" | "filled">,

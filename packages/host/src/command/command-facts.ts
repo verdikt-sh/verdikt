@@ -93,7 +93,7 @@ export class CommandFacts {
     "adds-command": ({ input, host }) => this.addedCommandOf(input, host),
     "rewrites-person": ({ about }) =>
       Promise.resolve(
-        heldIf(about.byHand === true, "You wrote this comment by hand"),
+        heldIf((about.byHand ?? null) !== null, about.byHand ?? null),
       ),
   };
 

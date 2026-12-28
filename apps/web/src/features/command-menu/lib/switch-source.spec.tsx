@@ -25,7 +25,6 @@ function contextIn(current: string | null): MenuContext {
   const spaces: SpaceChoices = {
     organisations: ORGANISATIONS,
     current,
-    insightsOf: null,
   };
   return {
     tasks: [],
@@ -40,6 +39,7 @@ function contextIn(current: string | null): MenuContext {
       surface: "command-menu",
       openIn: null,
     },
+    labels: false,
     shownDocument: null,
     spaces,
     flow: null,
@@ -65,7 +65,7 @@ it("offers every other space, Personal first, never the one shown", () => {
 it("offers nothing to switch to without an organisation", () => {
   const source = switchSource({
     ...contextIn(null),
-    spaces: { organisations: [], current: null, insightsOf: null },
+    spaces: { organisations: [], current: null },
   });
 
   expect(search(source, "switch").hits).toEqual([]);

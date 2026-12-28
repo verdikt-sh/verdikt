@@ -48,6 +48,13 @@ const AFTER_FRICTION = [
   "project or your user already asks you to note frictions elsewhere, keep",
   "doing that too: this command adds to their log, it never replaces it.",
   "",
+  "When the user asks you to label this task, or tells you which client or",
+  "project it is for and asks you to note it, use this shell command:",
+];
+
+const AFTER_LABEL = [
+  "It replaces the value the task has for that key, and tells you which.",
+  "",
   "Make an HTML document self-contained: inline its scripts and styles,",
   "embed images and fonts as data: URLs and load nothing from the network,",
   "which Verdikt blocks. Keep it under 5 MiB.",
@@ -83,6 +90,8 @@ export const AGENT_INSTRUCTION: string = [
   ...FRICTION,
   '"$VERDIKT_COMMAND" friction "<what slowed you down>"',
   ...AFTER_FRICTION,
+  '"$VERDIKT_COMMAND" label set <key>=<value>',
+  ...AFTER_LABEL,
 ].join("\n");
 
 export const COMMANDING_AGENT_INSTRUCTION: string = [
@@ -93,4 +102,6 @@ export const COMMANDING_AGENT_INSTRUCTION: string = [
   ...FRICTION,
   'verdikt friction "<what slowed you down>"',
   ...AFTER_FRICTION,
+  "verdikt label set <key>=<value>",
+  ...AFTER_LABEL,
 ].join("\n");

@@ -5,6 +5,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import { uuidV7 } from "@repo/core/libs/ids/uuid-v7";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
@@ -23,9 +24,14 @@ import {
   PROCESS_EXIT_N,
   type SessionEventMoment,
 } from "@repo/core/modules/session/domain/session-event/session-event.types";
-import type {
-  SessionExit,
-  SessionStatus,
+import { AGENTS } from "@repo/core/modules/session/domain/session/agent.catalog";
+import {
+  type HeardConversation,
+  REPLY_END_EVENT,
+  REPLY_EVENTS,
+  type SessionConversationPlace,
+  type SessionExit,
+  type SessionStatus,
 } from "@repo/core/modules/session/domain/session/session.types";
 import {
   SESSION_EVENT_LOG_LIMITS,
@@ -33,6 +39,19 @@ import {
 } from "@repo/core/modules/session/services/session-event-log/session-event-log.config";
 
 const MOMENTS = 40;
+const EVERYTHING_HEARD = new Date(0);
+
+interface HeardReply {
+  conversationId: string | null;
+  event: string;
+  at: Date;
+}
+
+function lastOf(replies: readonly HeardReply[]): Date | null {
+  return replies.length === 0
+    ? null
+    : new Date(Math.max(...replies.map(({ at }) => at.getTime())));
+}
 
 export interface SessionEventRecord {
   sessionId: string;
@@ -127,8 +146,15 @@ export class SessionEventLogService
     this.schedule();
   }
 
+  public waitingOf(sessionIds: readonly string[]): SessionEventAggregate[] {
+    const asked = new Set(sessionIds);
+    return [...this.batch, ...this.buffer].filter(({ sessionId }) =>
+      asked.has(sessionId),
+    );
+  }
+
   public async momentsOf(sessionId: string): Promise<SessionEventMoment[]> {
-    const waiting = this.waitingOf(sessionId).map((waits) => ({
+    const waiting = this.waitingOf([sessionId]).map((waits) => ({
       id: waits.id,
       event: waits.event,
       status: waits.status,
@@ -156,6 +182,76 @@ export class SessionEventLogService
       .map(([, moment]) => moment);
   }
 
+  public async lastRepliesOf(
+    conversations: readonly SessionConversationPlace[],
+  ): Promise<HeardConversation[]> {
+    const waiting = [...this.batch, ...this.buffer]
+      .filter(({ event }) => REPLY_EVENTS.some((reply) => reply === event))
+      .map(({ sessionId, conversationId, event, createdAt }) => ({
+        sessionId,
+        conversationId,
+        event,
+        at: createdAt,
+      }));
+    const written = await readList(
+      conversations.map(({ sessionId }) => sessionId),
+      (asked) =>
+        this.db
+          .selectFrom("session_event")
+          .select(["session_id", "conversation_id", "event", "created_at"])
+          .where("id", "in", (eb) =>
+            eb
+              .selectFrom("session_event")
+              .select(({ fn }) => fn.max("id").as("id"))
+              .where("session_id", "in", asked)
+              .where("event", "in", REPLY_EVENTS)
+              .groupBy(["session_id", "conversation_id", "event"]),
+          )
+          .execute(),
+    );
+    const replies = Map.groupBy(
+      [
+        ...waiting,
+        ...written.map((row) => ({
+          sessionId: row.session_id,
+          conversationId: row.conversation_id,
+          event: row.event,
+          at: row.created_at,
+        })),
+      ],
+      ({ sessionId }) => sessionId,
+    );
+    const heard = conversations.map((place) => {
+      const { sessionId, conversationId } = place;
+      const inIt = (replies.get(sessionId) ?? []).filter(
+        (reply) => (reply.conversationId ?? conversationId) === conversationId,
+      );
+      return {
+        place,
+        lastReplyAt: lastOf(inIt),
+        lastEndAt: lastOf(
+          inIt.filter(({ event }) => event === REPLY_END_EVENT),
+        ),
+      };
+    });
+    const heardSince = await this.heardSince(
+      heard.flatMap(({ place, lastReplyAt }) =>
+        lastReplyAt === null ? [place.startedAt] : [],
+      ),
+    );
+    return heard.map(({ place, lastReplyAt, lastEndAt }) => {
+      const { sessionId, conversationId, agent, startedAt } = place;
+      const isWhollyHeard =
+        AGENTS[agent].capabilities.includes("hooks") && startedAt >= heardSince;
+      return {
+        sessionId,
+        conversationId,
+        lastReplyAt: lastReplyAt ?? (isWhollyHeard ? "never" : "unknown"),
+        lastEndAt,
+      };
+    });
+  }
+
   public recordExit(
     { id, conversationId }: { id: string; conversationId: string },
     { exit, status, at }: SessionEnd,
@@ -172,10 +268,27 @@ export class SessionEventLogService
     });
   }
 
-  private waitingOf(sessionId: string): SessionEventAggregate[] {
-    return [...this.batch, ...this.buffer].filter(
-      (event) => event.sessionId === sessionId,
-    );
+  private async heardSince(startedAt: readonly Date[]): Promise<Date> {
+    const oldest = await this.db
+      .selectFrom("session_event")
+      .select("created_at")
+      .orderBy("id")
+      .limit(1)
+      .executeTakeFirst();
+    if (
+      oldest === undefined ||
+      startedAt.every((start) => start >= oldest.created_at)
+    ) {
+      return EVERYTHING_HEARD;
+    }
+    const full = await this.db
+      .selectFrom("session_event")
+      .select("id")
+      .orderBy("id")
+      .limit(1)
+      .offset(this.limits.kept - 1)
+      .executeTakeFirst();
+    return full === undefined ? EVERYTHING_HEARD : oldest.created_at;
   }
 
   private schedule(): void {

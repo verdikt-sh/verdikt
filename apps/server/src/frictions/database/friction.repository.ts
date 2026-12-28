@@ -120,12 +120,18 @@ export class FrictionRepository implements FrictionRepositoryPort {
     return Number(counted);
   }
 
-  public async repoNames(orgId: string): Promise<string[]> {
+  public async repoNames(
+    orgId: string,
+    memberId: string | null,
+  ): Promise<string[]> {
     const rows = await this.db
       .selectFrom("friction")
       .select("repo_name")
       .distinct()
       .where("org_id", "=", orgId)
+      .$if(memberId !== null, (query) =>
+        query.where("member_id", "=", memberId),
+      )
       .execute();
     return rows.map((row) => row.repo_name);
   }

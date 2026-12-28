@@ -76,6 +76,7 @@ export async function createTaskOwnedBy(
   });
   await bed.commands.execute(
     new CreateTaskCommand({
+      labels: [],
       withoutTools: [],
       askToolsOf: [],
       startRef: null,

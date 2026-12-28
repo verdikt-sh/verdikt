@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { taskCostQuery } from "~/lib/cost-queries";
 import {
   documentListQuery,
   leftConflictQuery,
@@ -29,6 +30,9 @@ export const Route = createFileRoute("/_app/tasks/$taskId/")({
       .catch(() => null);
     void context.queryClient
       .query(putBackQuery(params.taskId))
+      .catch(() => null);
+    void context.queryClient
+      .query(taskCostQuery(params.taskId))
       .catch(() => null);
   },
 });

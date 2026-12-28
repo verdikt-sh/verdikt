@@ -61,12 +61,22 @@ export const chooseStartBranchInputSchema = z.strictObject({
   ref: branchRefSchema,
 });
 
+export const taskStartInputSchema = z.strictObject({
+  repoId: z.uuid(),
+  taskId: z.uuid(),
+});
+
+export const taskStartSchema = z.strictObject({
+  startRef: branchRefSchema.nullable(),
+});
+
 export const repoContract = {
   list: oc.output(repoListSchema),
   add: oc.output(addedRepoSchema),
   addFolder: oc.input(addRepoFolderInputSchema).output(repoSchema),
   disconnect: oc.input(disconnectRepoInputSchema).output(repoDoneSchema),
   branches: oc.input(listBranchesInputSchema).output(branchListSchema),
+  taskStart: oc.input(taskStartInputSchema).output(taskStartSchema),
   startFrom: oc.input(chooseStartBranchInputSchema).output(repoDoneSchema),
 };
 
@@ -74,6 +84,8 @@ export type Repo = z.infer<typeof repoSchema>;
 export type StartBranch = z.infer<typeof startBranchSchema>;
 export type RepoBranch = z.infer<typeof repoBranchSchema>;
 export type BranchList = z.infer<typeof branchListSchema>;
+export type TaskStartInput = z.infer<typeof taskStartInputSchema>;
+export type TaskStart = z.infer<typeof taskStartSchema>;
 export type ListBranchesInput = z.infer<typeof listBranchesInputSchema>;
 export type ChooseStartBranchInput = z.infer<
   typeof chooseStartBranchInputSchema

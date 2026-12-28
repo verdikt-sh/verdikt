@@ -128,6 +128,12 @@ describe("SharedContentRepository", () => {
       visibility: "private",
     });
 
-    await expect(repository.repoNames(ORGANIZATION)).resolves.toEqual(["shop"]);
+    const inNorthwind = { organizationId: ORGANIZATION };
+    await expect(
+      repository.repoNames({ ...inNorthwind, memberId: null }),
+    ).resolves.toEqual(["shop"]);
+    await expect(
+      repository.repoNames({ ...inNorthwind, memberId: "someone-else" }),
+    ).resolves.toEqual([]);
   });
 });

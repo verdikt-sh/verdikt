@@ -58,6 +58,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
           reports.push(report);
         },
         onDiagnostics: () => Promise.resolve("all is well"),
+        onLabel: () => Promise.resolve(null),
         onFlowCheck: () => Promise.resolve(null),
         onTool: async (_token, { words }) => {
           if (words[0] === "slow") await sleep(50);
@@ -341,6 +342,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       onFriction: () => ({ accepted: true, refusal: null }),
       onDiagnostics: () => Promise.resolve(null),
       onOutput: () => Promise.resolve(null),
+      onLabel: () => Promise.resolve(null),
       onFlowCheck: () => Promise.resolve(null),
       onTool: () => Promise.resolve(null),
     });
@@ -457,6 +459,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
 
     beforeEach(() => {
       const channel = {
+        onLabel: null,
         onOutput: () => ({ accepted: true, refusal: null }) as const,
         onAnswer: null,
         onTool: null,
@@ -547,6 +550,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
         onCommand: null,
+        onLabel: null,
         onTool: null,
       });
       await expect(
@@ -564,6 +568,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       answers = [];
       receiver.admitChannel(RELAY, {
         onCommand: null,
+        onLabel: null,
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: (text) => {
           answers.push(text);
@@ -581,6 +586,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       });
       receiver.admitChannel(QUIET, {
         onCommand: null,
+        onLabel: null,
         onOutput: () => ({ accepted: true, refusal: null }),
         onAnswer: null,
         onTool: null,
@@ -630,6 +636,7 @@ describe("NodeHttpHookReceiverAdapter, on a real loopback", () => {
       verdict = { accepted: true, refusal: null };
       receiver.admitChannel(CHANNEL, {
         onCommand: null,
+        onLabel: null,
         onOutput: (text) => {
           outputs.push(text);
           return verdict;

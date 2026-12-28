@@ -4,9 +4,11 @@ import type { AgentAccountService } from "@repo/core/modules/agent-account/agent
 import type { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import type { AutomationService } from "@repo/core/modules/automation/automation.service";
 import type { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import type { CostService } from "@repo/core/modules/cost/cost.service";
 import type { DocumentService } from "@repo/core/modules/document/document.service";
 import type { FlowService } from "@repo/core/modules/flow/flow.service";
 import type { InsightsService } from "@repo/core/modules/insights/insights.service";
+import type { LabelService } from "@repo/core/modules/label/label.service";
 import type { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import type { ScriptService } from "@repo/core/modules/script/script.service";
 import type { SessionService } from "@repo/core/modules/session/session.service";
@@ -23,11 +25,13 @@ import { checkpointRouter } from "@repo/host/rpc/checkpoint.router";
 import { claudeCodeRouter } from "@repo/host/rpc/claude-code.router";
 import { commandInstallRouter } from "@repo/host/rpc/command-install.router";
 import { commandQuestionRouter } from "@repo/host/rpc/command-question.router";
+import { costRouter } from "@repo/host/rpc/cost.router";
 import { documentRouter } from "@repo/host/rpc/document.router";
 import { exportRouter } from "@repo/host/rpc/export.router";
 import { flowSecretRouter } from "@repo/host/rpc/flow-secret.router";
 import { flowRouter } from "@repo/host/rpc/flow.router";
 import { insightsRouter } from "@repo/host/rpc/insights.router";
+import { labelRouter } from "@repo/host/rpc/label.router";
 import {
   toCommentAuthor,
   toCommentThread,
@@ -51,16 +55,6 @@ import {
   toReplyToCommentThreadCommand,
   toResolveCommentThreadCommand,
 } from "@repo/host/rpc/mappers/comment.mapper";
-import {
-  toListOpenInQuery,
-  toOpenFileCommand,
-  toOpenFileResult,
-  toOpenInDone,
-  toOpenInList,
-  toOpenInOpened,
-  toOpenTaskCommand,
-  toSaveOpenInCommand,
-} from "@repo/host/rpc/mappers/open-in.mapper";
 import {
   toCheckReleasesNowQuery,
   toFindNewerReleaseQuery,
@@ -133,6 +127,7 @@ import {
 } from "@repo/host/rpc/mappers/terminal.mapper";
 import { mcpServerRouter } from "@repo/host/rpc/mcp-server.router";
 import { notificationRouter } from "@repo/host/rpc/notification.router";
+import { openInRouter } from "@repo/host/rpc/open-in.router";
 import { preferenceRouter } from "@repo/host/rpc/preference.router";
 import { problemReportRouter } from "@repo/host/rpc/problem-report.router";
 import { repoRouter } from "@repo/host/rpc/repo.router";
@@ -160,6 +155,8 @@ export type HostServices = {
   archives: ArchiveService;
   sync: SyncService;
   insights: InsightsService;
+  labels: LabelService;
+  costs: CostService;
   team: TeamService;
   flows: FlowService;
   tools: ToolService;
@@ -288,26 +285,7 @@ export const hostRouter = os.router({
   sync: syncRouter,
   notification: notificationRouter,
   preference: preferenceRouter,
-  openIn: {
-    list: os.openIn.list.handler(async ({ context }) =>
-      toOpenInList(await context.queryBus.execute(toListOpenInQuery())),
-    ),
-    save: os.openIn.save.handler(async ({ context, input }) =>
-      toOpenInDone(
-        await context.commandBus.execute(toSaveOpenInCommand(input)),
-      ),
-    ),
-    openTask: os.openIn.openTask.handler(async ({ context, input }) =>
-      toOpenInOpened(
-        await context.commandBus.execute(toOpenTaskCommand(input)),
-      ),
-    ),
-    openFile: os.openIn.openFile.handler(async ({ context, input }) =>
-      toOpenFileResult(
-        await context.commandBus.execute(toOpenFileCommand(input)),
-      ),
-    ),
-  },
+  openIn: openInRouter,
   claudeCode: claudeCodeRouter,
   server: {
     get: os.server.get.handler(async ({ context }) =>
@@ -479,6 +457,8 @@ export const hostRouter = os.router({
   },
   export: exportRouter,
   insights: insightsRouter,
+  label: labelRouter,
+  cost: costRouter,
   flow: flowRouter,
   flowSecret: flowSecretRouter,
   mcpServer: mcpServerRouter,

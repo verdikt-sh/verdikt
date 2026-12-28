@@ -25,6 +25,8 @@ import { InsightsNotice } from "~/features/insights/components/insights-notice";
 import { MemberCell } from "~/features/insights/components/member-cell";
 import { ShareBar } from "~/features/insights/components/share-bar";
 import { StatTile } from "~/features/insights/components/stat-tile";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
+import { cn } from "~/lib/cn";
 import { formatAverage, formatStoredBytes, formatCount } from "~/lib/format";
 
 type ConversationsTabProps = {
@@ -52,6 +54,7 @@ export function ConversationsTab({
   conversations: found,
   narrowed,
 }: ConversationsTabProps) {
+  const showsMembers = useShowsMembers();
   if (found.conversations === 0) {
     return (
       <InsightsNotice
@@ -59,7 +62,7 @@ export function ConversationsTab({
         title={narrowed ? "No conversation matches" : "No conversations yet"}
       >
         {narrowed
-          ? "No conversation matches these filters. Try a longer period, or all repos and members."
+          ? "No conversation matches these filters. Try a longer period, or all repos."
           : "When a member's conversation with an agent is copied to the server, its figures show up here."}
       </InsightsNotice>
     );
@@ -86,8 +89,8 @@ export function ConversationsTab({
           value={formatStoredBytes(found.averageBytes)}
         />
       </div>
-      <div className="grid gap-4 @4xl:grid-cols-2">
-        <MembersCard rows={found.byMember} />
+      <div className={cn("grid gap-4", showsMembers && "@4xl:grid-cols-2")}>
+        {showsMembers && <MembersCard rows={found.byMember} />}
         <ReposCard rows={found.byRepo} />
       </div>
     </div>

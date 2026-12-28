@@ -2,6 +2,7 @@ import type { ArchivedAutomation, ArchivedList } from "@repo/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { archivedAutomation } from "~/__tests__/automations";
+import type { LabelsByTask } from "~/api/label.queries";
 import {
   archivedCount,
   archivedRowHeight,
@@ -133,6 +134,38 @@ describe("archivedRows", () => {
         { query: "", show: "all", ...NO_AUTOMATION },
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the labels of archived tasks", () => {
+  const LABELS = new Map([
+    [
+      LOGIN.id,
+      [
+        { key: "client", value: "orbit", origin: "hand", by: null },
+        { key: "urgent", value: null, origin: "hand", by: null },
+      ] as const,
+    ],
+  ]) as unknown as LabelsByTask;
+
+  it("find a task, and mark nothing in its name", () => {
+    expect(
+      archivedRows(ARCHIVED, {
+        query: "orbit",
+        show: "all",
+        labels: LABELS,
+        ...NO_AUTOMATION,
+      }),
+    ).toEqual([
+      { kind: "label", section: "tasks", count: 1, first: true },
+      {
+        kind: "task",
+        task: LOGIN,
+        labels: LABELS.get(LOGIN.id),
+        nameMarks: [],
+        contextMarks: [],
+      },
+    ]);
   });
 });
 

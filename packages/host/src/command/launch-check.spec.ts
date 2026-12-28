@@ -22,6 +22,18 @@ const LAST = [
   "    next: { yes: end, no: end }",
   "",
 ].join("\n");
+const AUDIT = [
+  "version: 2",
+  "inputs:",
+  "  note: { type: text }",
+  "labels:",
+  "  client: house",
+  "steps:",
+  "  - id: scope",
+  "    ask: Ship it?",
+  "    next: { yes: end, no: end }",
+  "",
+].join("\n");
 const TRUST = "verdikt flow trust --repo platform";
 
 describe("what a start asks about the setup script of a repo", () => {
@@ -181,6 +193,33 @@ describe("what a start asks about the setup script of a repo", () => {
     await expect(
       bed.run(["session", "new", "Fix the login", "--task", TASK]),
     ).resolves.toMatchObject({ exit: 0 });
+  });
+
+  it("refuses a flow that always sets another label than the task, and names the command that starts it in its own", async () => {
+    bed.fakes.git.commitBase({
+      root: COMMAND_ROOT,
+      commit: BRANCH_COMMIT,
+      tree: { ".verdikt/flows/audit.yaml": AUDIT },
+    });
+    fakeFlowDiskOf(bed.app).put(`${COMMAND_ROOT}/.verdikt/flows`, [
+      { name: "audit", text: AUDIT },
+    ]);
+    await bed.createTask({ id: TASK, sessionId: SESSION, prompt: "Look" });
+    await bed.run(["label", "set", "client=acme", "--task", TASK]);
+
+    await expect(
+      bed.run(["session", "new", "/audit", "--input", "note=soon"], {
+        actor: { kind: "session", taskId: TASK, sessionId: SESSION },
+      }),
+    ).resolves.toMatchObject({
+      exit: 1,
+      err: "/audit sets client=house, but this task has client=acme: the flow needs a task of its own.\nTry: verdikt task new /audit --input note=soon --repo platform",
+    });
+
+    await expect(
+      bed.run(["task", "new", "/audit", "--input", "note=soon"]),
+    ).resolves.toMatchObject({ exit: 0 });
+    await expect(taskCount()).resolves.toBe(2);
   });
 
   it("asks nothing in a repo without a setup script", async () => {

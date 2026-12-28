@@ -6,6 +6,8 @@ export type SyncStage = (typeof SYNC_STAGES)[number];
 
 export const SYNC_UPLOAD_PHASES = [
   "tasks",
+  "labels",
+  "label-names",
   "threads",
   "comments",
   "resolutions",

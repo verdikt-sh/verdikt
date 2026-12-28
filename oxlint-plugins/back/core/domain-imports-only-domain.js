@@ -7,7 +7,7 @@ import { sharedSuffixes } from "./core-surface.js";
 const corePrefix = "@repo/core/";
 const contractPrefix = "@repo/server-contract/";
 const workspacePrefix = "@repo/";
-const sharedLayouts = new Set(["@repo/sdk/variant-path"]);
+const sharedRules = new Set(["@repo/sdk/label", "@repo/sdk/variant-path"]);
 const sourceExtension = /\.(?:[cm]?[jt]sx?)$/;
 const specFile = /\.spec\.[cm]?[jt]sx?$/;
 
@@ -17,7 +17,7 @@ export const domainImportsOnlyDomain = {
     type: "problem",
     docs: {
       description:
-        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, outside libraries and `@repo/sdk/variant-path`, the one layout core, host and UI share, so dependencies point inward.",
+        "Let a file under a core module's `domain/` import only its module's domain, `@repo/core/libs/`, the events and exceptions of the modules, outside libraries, and `@repo/sdk/variant-path` and `@repo/sdk/label`, the variant folder layout and the label grammar core, host and UI share, so dependencies point inward.",
     },
     schema: [],
     messages: {
@@ -47,7 +47,7 @@ function locateDomainFile(filename) {
 function describeOutward(filename, source) {
   if (source.startsWith(corePrefix))
     return describeCore(segments(source.slice(corePrefix.length)));
-  if (sharedLayouts.has(source)) return null;
+  if (sharedRules.has(source)) return null;
   if (source.startsWith(contractPrefix))
     return "the server contract, the wire format an older or a newer peer reads";
   if (source.startsWith(workspacePrefix))

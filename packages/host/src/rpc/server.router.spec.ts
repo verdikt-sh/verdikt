@@ -14,9 +14,11 @@ import { AgentAccountService } from "@repo/core/modules/agent-account/agent-acco
 import { ArchiveService } from "@repo/core/modules/archive/archive.service";
 import { AutomationService } from "@repo/core/modules/automation/automation.service";
 import { CommandQuestionService } from "@repo/core/modules/command-question/command-question.service";
+import { CostService } from "@repo/core/modules/cost/cost.service";
 import { DocumentService } from "@repo/core/modules/document/document.service";
 import { FlowService } from "@repo/core/modules/flow/flow.service";
 import { InsightsService } from "@repo/core/modules/insights/insights.service";
+import { LabelService } from "@repo/core/modules/label/label.service";
 import { ProblemReportService } from "@repo/core/modules/problem-report/problem-report.service";
 import { ScriptService } from "@repo/core/modules/script/script.service";
 import { ServerService } from "@repo/core/modules/server/server.service";
@@ -167,6 +169,8 @@ describe("server access link procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      labels: app.get(LabelService),
+      costs: app.get(CostService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
       tools: app.get(ToolService),
@@ -415,6 +419,8 @@ describe("server member procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      labels: app.get(LabelService),
+      costs: app.get(CostService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
       tools: app.get(ToolService),
@@ -837,6 +843,8 @@ describe("server procedures over a message port", () => {
       archives: app.get(ArchiveService),
       sync: app.get(SyncService),
       insights: app.get(InsightsService),
+      labels: app.get(LabelService),
+      costs: app.get(CostService),
       team: app.get(TeamService),
       flows: app.get(FlowService),
       tools: app.get(ToolService),
@@ -923,6 +931,7 @@ describe("server procedures over a message port", () => {
           incompatibility: null,
           copiesConversations: false,
           deletesConversations: false,
+          membersReadInsights: false,
         },
       ],
       shown: CONNECTED_ORGANISATION_ID,

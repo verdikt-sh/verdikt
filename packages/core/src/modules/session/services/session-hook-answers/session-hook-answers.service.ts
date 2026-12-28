@@ -5,6 +5,8 @@ import type {
   CheckFlow,
   CommandArrival,
   FlowCheckVerdict,
+  LabelTask,
+  LabelVerdict,
   OutputVerdict,
   RunCommand,
   ToolArrival,
@@ -16,10 +18,12 @@ import {
   StepOutputDomainService,
 } from "@repo/core/modules/session/domain/services/step-output/step-output.domain-service";
 import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
+import { LABEL_REFUSALS, readLabelParts } from "@repo/sdk/label";
 
 export type AnswerDiagnostics = (sessionId: string) => Promise<string>;
 
 export interface StepOutputKeys {
+  labels: ReadonlyMap<string, string>;
   declared: readonly string[] | null;
   recorded: readonly string[];
 }
@@ -47,6 +51,7 @@ export interface HookAnswersInput {
   commands?: ActorCommands;
   tool?: AnswerTool;
   flowCheck?: CheckFlow;
+  label?: LabelTask;
   diagnostics?: AnswerDiagnostics;
   outputs?: StepOutputSink;
 }
@@ -54,12 +59,27 @@ export interface HookAnswersInput {
 export const NO_STEP_OUTPUT_REFUSAL =
   "Only a step of a flow records outputs: this session runs none.";
 
+function labelRefusalOf(
+  { key, value }: StepOutput,
+  labels: StepOutputKeys["labels"],
+): string | null {
+  const label = labels.get(key) ?? null;
+  if (label === null || value.trim() === "") {
+    return null;
+  }
+  const read = readLabelParts({ key: label, value });
+  return read.kind === "refused"
+    ? `The output ${key} is the label ${label} of this task and was not recorded. ${LABEL_REFUSALS[read.reason]}`
+    : null;
+}
+
 @Injectable()
 export class SessionHookAnswersService {
   private readonly logger: LoggerPort;
   private answerDiagnostics: AnswerDiagnostics | null = null;
   private outputSink: StepOutputSink | null = null;
   private checkFlow: CheckFlow | null = null;
+  private labelTask: LabelTask | null = null;
   private actorCommands: ActorCommands | null = null;
   private answerTool: AnswerTool | null = null;
 
@@ -74,11 +94,13 @@ export class SessionHookAnswersService {
     diagnostics,
     outputs,
     flowCheck,
+    label,
     commands,
     tool,
   }: HookAnswersInput): void {
     this.actorCommands = commands ?? this.actorCommands;
     this.answerTool = tool ?? this.answerTool;
+    this.labelTask = label ?? this.labelTask;
     this.checkFlow = flowCheck ?? this.checkFlow;
     this.answerDiagnostics = diagnostics ?? this.answerDiagnostics;
     this.outputSink = outputs ?? this.outputSink;
@@ -134,6 +156,15 @@ export class SessionHookAnswersService {
       : this.checkFlow(sessionId, name);
   }
 
+  public async labelOf(
+    actor: CommandActor | null,
+    text: string,
+  ): Promise<LabelVerdict | null> {
+    return actor === null || this.labelTask === null
+      ? null
+      : this.labelTask(actor, text);
+  }
+
   public async toolOf(
     sessionId: string | null,
     arrival: ToolArrival,
@@ -180,6 +211,10 @@ export class SessionHookAnswersService {
     });
     if (read.output === null) {
       return { accepted: false, refusal: read.refusal, reason: read.reason };
+    }
+    const refusal = labelRefusalOf(read.output, keys.labels);
+    if (refusal !== null) {
+      return { accepted: false, refusal, reason: "invalid" };
     }
     await sink.record(sessionId, read.output);
     return { accepted: true, refusal: null };

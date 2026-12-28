@@ -24,6 +24,7 @@ type PromptBlockProps = {
   onNoPath: () => void;
   menus: React.ReactNode;
   canLaunch: boolean;
+  starting: boolean;
   onLaunch: () => void;
   placeholder: string;
   header?: React.ReactNode;
@@ -39,6 +40,7 @@ export function PromptBlock({
   onNoPath,
   menus,
   canLaunch,
+  starting,
   onLaunch,
   placeholder,
   header,
@@ -75,6 +77,7 @@ export function PromptBlock({
             <Button
               size="sm"
               className="self-end"
+              aria-busy={starting ? true : undefined}
               onClick={() => {
                 if (canLaunch) {
                   onLaunch();

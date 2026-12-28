@@ -6,12 +6,12 @@ import {
   type LucideIcon,
   Plus,
   SquarePen,
+  Tag,
   Workflow,
 } from "lucide-react";
 
 import { clearedShortcutsSource } from "~/features/command-menu/lib/cleared-shortcuts-source";
 import { flowsSource } from "~/features/command-menu/lib/flows-source";
-import { insightsSource } from "~/features/command-menu/lib/insights-source";
 import {
   pagesSource,
   settingsSource,
@@ -71,7 +71,10 @@ type CreateRow = {
   open: (effects: MenuEffects) => Promise<RunOutcome>;
 };
 
+type LabelRow = { kind: "label"; title: string };
+
 type ActionRow = {
+  kind: "action";
   target: RowTarget;
   action: RowAction;
   openIn: OpenInMenu | null;
@@ -97,6 +100,8 @@ const NEW_TASK: CreateRow = {
   open: ({ go }) => go({ to: "/new-task" }),
 };
 
+const LABEL_THIS_TASK: LabelRow = { kind: "label", title: "Label this task" };
+
 const RESTING_ROW_CONTEXT: RowContext = rowContextOf(
   {
     surface: "command-menu",
@@ -116,7 +121,6 @@ const NO_FLOW_ENTRIES: readonly FlowEntry[] = [];
 const NO_SPACES: SpaceChoices = {
   organisations: [],
   current: null,
-  insightsOf: null,
 };
 
 const createRowsByTask = new WeakMap<Task, readonly CreateRow[]>();
@@ -130,7 +134,6 @@ const LISTINGS: readonly Listing[] = [
   listingOf(sessionsSource),
   listingOf(archivedSource),
   listingOf(() => pagesSource),
-  listingOf(insightsSource),
   listingOf(createSource),
   listingOf(actionsSource),
   listingOf(() => settingsSource),
@@ -216,6 +219,7 @@ function restingContextOf({ tasks, archived }: MenuLists): MenuContext {
     onScreen: null,
     recent: [],
     rowContext: RESTING_ROW_CONTEXT,
+    labels: false,
     shownDocument: null,
     spaces: NO_SPACES,
     flow: null,
@@ -289,8 +293,11 @@ function createCandidate(row: CreateRow): Candidate {
   return { name: row.title, context: null };
 }
 
-function actionCandidate(row: ActionRow): Candidate {
-  return { name: row.action.label, context: null };
+function actionCandidate(row: ActionRow | LabelRow): Candidate {
+  return {
+    name: row.kind === "label" ? row.title : row.action.label,
+    context: null,
+  };
 }
 
 function createSource(context: MenuContext): Source<CreateRow> {
@@ -328,10 +335,30 @@ function actionRowsOf(task: Task | null, context: RowContext): ActionRow[] {
   const target: RowTarget = { kind: "task", task };
   return rowActions(target, context)
     .filter((action) => isListed(action, context))
-    .map((action) => ({ target, action, openIn: context.openIn }));
+    .map((action) => ({
+      kind: "action",
+      target,
+      action,
+      openIn: context.openIn,
+    }));
 }
 
-function presentAction({ row, nameMarks }: Hit<ActionRow>): MenuItem {
+function presentAction({
+  row,
+  nameMarks,
+}: Hit<ActionRow | LabelRow>): MenuItem {
+  if (row.kind === "label") {
+    return {
+      id: "action:label",
+      icon: Tag,
+      name: { text: row.title, marks: nameMarks },
+      context: null,
+      end: shortcutEnd("label-task"),
+      disabled: false,
+      faded: false,
+      run: ({ fireShortcut }) => fireShortcut("label-task"),
+    };
+  }
   const { target, action, openIn } = row;
   return {
     id: `action:${action.id}`,
@@ -348,11 +375,13 @@ function presentAction({ row, nameMarks }: Hit<ActionRow>): MenuItem {
   };
 }
 
-function actionsSource(context: MenuContext): Source<ActionRow> {
+function actionsSource(context: MenuContext): Source<ActionRow | LabelRow> {
   const task = taskOnScreen(context);
+  const actions = actionRowsOf(task, context.rowContext);
+  const labels = task !== null && context.labels ? [LABEL_THIS_TASK] : [];
   return fixedSource({
     heading: task?.title ?? "",
-    rows: actionRowsOf(task, context.rowContext),
+    rows: [...actions.slice(0, -1), ...labels, ...actions.slice(-1)],
     candidate: actionCandidate,
     present: presentAction,
   });

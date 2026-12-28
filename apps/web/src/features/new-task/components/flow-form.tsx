@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { type OfferedSkills, useSkills } from "~/api/skill.queries";
+import { DraftLabels } from "~/components/app-shell/draft-labels";
 import { ErrorLine } from "~/components/error-line";
 import { FlowFields } from "~/components/flow-fields/flow-fields";
 import { LaunchTextField } from "~/components/flow-fields/launch-text-field";
@@ -57,6 +58,7 @@ import {
 } from "~/lib/flow-launch-from";
 import { launchTextErrorOf } from "~/lib/launch-ask";
 import { messageOf } from "~/lib/messages";
+import { flowSetLabels, takenKeys } from "~/lib/new-task-labels";
 import { goneSkillsOf } from "~/lib/skill-picks";
 import { startAskOf } from "~/lib/start-ask";
 import type { NewTask } from "~/lib/task-cache";
@@ -446,24 +448,33 @@ export function FlowForm({
               text={gone ?? flowMissingOf({ flowId: id, failed }, chosen.home)}
             />
           ) : (
-            <div
-              ref={fields}
-              className="flex min-h-full flex-col gap-4 p-4 pt-2"
-            >
+            <div className="flex min-h-full flex-col gap-4 p-4 pt-2">
               {problem !== null && (
                 <ErrorLine id="flow-launch-problem" text={problem} />
               )}
               {!offered && <ModelNotOffered />}
               {known !== null && (
-                <FormBody
-                  form={{ flow, known, chosen, kept, tried, unfinished }}
-                  ids={{ idOf, textId }}
-                  skills={skills}
-                  onEdited={forgetFinished}
-                  onChange={(fill) => {
-                    change(id, fill);
-                  }}
-                />
+                <>
+                  <div ref={fields} className="contents">
+                    <FormBody
+                      form={{ flow, known, chosen, kept, tried, unfinished }}
+                      ids={{ idOf, textId }}
+                      skills={skills}
+                      onEdited={forgetFinished}
+                      onChange={(fill) => {
+                        change(id, fill);
+                      }}
+                    />
+                  </div>
+                  <DraftLabels
+                    draft={id}
+                    fromFlow={flowSetLabels(
+                      known,
+                      shownFillOf(known, kept).values,
+                    )}
+                    taken={takenKeys(known)}
+                  />
+                </>
               )}
             </div>
           )}

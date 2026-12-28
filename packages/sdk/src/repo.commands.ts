@@ -43,6 +43,11 @@ export const repoCommands = {
     effect: "read",
     example: "verdikt repo branches storefront",
   },
+  taskStart: {
+    none: "window",
+    because:
+      "Says which branch the New task dialog starts from when it opens beside a task; a command names it with --branch",
+  },
   startFrom: {
     command: "repo start-from <repo> <branch>",
     help: "Choose the branch the tasks of a repo start from",

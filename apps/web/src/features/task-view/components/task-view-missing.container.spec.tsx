@@ -41,6 +41,8 @@ vi.mock("~/lib/host", async () => {
   const { createTanstackQueryUtils } = await import("@orpc/tanstack-query");
   const client = {
     automation: { list: never },
+    cost: { ofTask: never },
+    label: { tasks: never, used: never },
     team: { pickUp: () => new Promise(() => undefined) },
     task: {
       list: never,

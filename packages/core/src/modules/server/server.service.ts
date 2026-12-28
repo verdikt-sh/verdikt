@@ -46,6 +46,7 @@ import {
   type OriginCall,
   type PortCall,
 } from "@repo/core/modules/server/domain/server/server-call.types";
+import type { ServerCosts } from "@repo/core/modules/server/domain/server/server-costs.types";
 import type {
   ServerConnection,
   ServerIncompatibility,
@@ -355,6 +356,17 @@ export class ServerService {
     return this.call({
       orgId,
       send: (session) => send(this.api.load, session),
+      refusals: {},
+    });
+  }
+
+  public callCosts<Value>({
+    orgId,
+    send,
+  }: PortCall<ServerCosts, Value>): Promise<Value> {
+    return this.call({
+      orgId,
+      send: (session) => send(this.api.costs, session),
       refusals: {},
     });
   }

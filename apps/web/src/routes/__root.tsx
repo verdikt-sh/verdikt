@@ -9,6 +9,7 @@ import {
 import { useAgentAccountsFeed } from "~/api/agent-account.queries";
 import { useAutomationFeed, useShownTaskFeed } from "~/api/automation.queries";
 import { useCommandQuestionFeed } from "~/api/command-question.queries";
+import { useCostFeed } from "~/api/cost.queries";
 import { useFlowCatalogFeed, useFlowRunFeed } from "~/api/flow.queries";
 import { useLiveScriptsFeed } from "~/api/live-scripts.queries";
 import { usePreferences } from "~/api/preference.queries";
@@ -20,6 +21,7 @@ import { ToasterMount } from "~/components/app-shell/toaster-mount";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { CommandMenuContainer } from "~/features/command-menu/command-menu.container";
 import { HostConnectionContainer } from "~/features/host/host-connection.container";
+import { LabelDialogContainer } from "~/features/labels/label-dialog.container";
 import { NotificationBannersContainer } from "~/features/notifications/notification-banners.container";
 import { ProblemReportContainer } from "~/features/problem-report/problem-report.container";
 import { ServerCompatibilityContainer } from "~/features/server/server-compatibility.container";
@@ -63,6 +65,7 @@ function OpenAppFeeds() {
   useAgentAccountsFeed(useResumeSignIns());
   useAutomationFeed();
   useShownTaskFeed(useOwnTaskId());
+  useCostFeed();
 
   return (
     <>
@@ -89,6 +92,7 @@ function RootLayout() {
           <ShortcutsContainer />
           <OpenFileContainer />
           <CommandMenuContainer />
+          <LabelDialogContainer appOpen={open} />
           <ProblemReportContainer />
           <ServerCompatibilityContainer />
           <SyncStatusContainer />

@@ -126,6 +126,7 @@ export class FlowExpansionDomainService {
       argument,
       argumentSecret: binding.kind === "bound" && binding.argumentSecret,
       inputs: values,
+      labels: definition.labels.map(({ key, value }) => ({ key, value })),
       steps: this.snapshotSteps.stepsOf(definition, {
         choices,
         scripts,

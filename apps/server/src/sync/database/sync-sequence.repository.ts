@@ -1,9 +1,8 @@
-import { sql } from "kysely";
+import { sql, type Transaction } from "kysely";
 
 import {
   SYNC_CHANNEL,
   type SyncNotification,
-  type SyncTransaction,
 } from "~/sync/database/sync.tables";
 
 interface SequenceNumbers {
@@ -11,25 +10,31 @@ interface SequenceNumbers {
   count: number;
 }
 
-export async function takeSequence(
-  trx: SyncTransaction,
+export async function takeSequence<Tables>(
+  trx: Transaction<Tables>,
   { organizationId, count }: SequenceNumbers,
 ): Promise<number> {
-  const counter = await trx
-    .insertInto("sync_counter")
-    .values({ org_id: organizationId, sync_seq: String(count) })
-    .onConflict((conflict) =>
-      conflict.column("org_id").doUpdateSet({
-        sync_seq: sql<string>`sync_counter.sync_seq + ${count}`,
-      }),
-    )
-    .returning("sync_seq")
-    .executeTakeFirstOrThrow();
-  return Number(counter.sync_seq);
+  const { rows } = await sql<{ sync_seq: string }>`
+    insert into sync_counter (org_id, sync_seq)
+    values (${organizationId}, ${String(count)})
+    on conflict (org_id) do update
+    set sync_seq = sync_counter.sync_seq + excluded.sync_seq
+    returning sync_seq`.execute(trx);
+  return Number(rows[0]?.sync_seq);
 }
 
-export async function notifyReached(
-  trx: SyncTransaction,
+export async function reachedSequence<Tables>(
+  trx: Transaction<Tables>,
+  organizationId: string,
+): Promise<number> {
+  const { rows } = await sql<{ sync_seq: string }>`
+    select sync_seq from sync_counter
+    where org_id = ${organizationId}`.execute(trx);
+  return Number(rows[0]?.sync_seq ?? 0);
+}
+
+export async function notifyReached<Tables>(
+  trx: Transaction<Tables>,
   notification: SyncNotification,
 ): Promise<void> {
   await sql`select pg_notify(${SYNC_CHANNEL}, ${JSON.stringify(notification)})`.execute(

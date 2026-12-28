@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import type {
+  CostScope,
   InsightsComments,
   InsightsConversations,
   InsightsFiltersInput,
@@ -56,6 +57,8 @@ import {
 
 type Connection = NonNullable<Parameters<typeof seedCurrentConnection>[1]>;
 
+type CostsOf = { space: CostScope["space"]; managed: boolean };
+
 const host = vi.hoisted(() => ({
   filters: vi.fn<(input: unknown) => Promise<unknown>>(),
   frictions: vi.fn<(input: InsightsFrictionsInput) => Promise<unknown>>(),
@@ -93,6 +96,15 @@ vi.mock("~/lib/notify", async (original) => ({
   notifySaveRefused: host.saveRefused,
 }));
 
+vi.mock("~/features/insights/components/costs/costs-tab", () => ({
+  CostsTab: ({ space, managed }: CostsOf) => (
+    <p>
+      Costs of {space.kind === "mine" ? "mine" : space.orgId}
+      {managed ? ", managed" : ""}
+    </p>
+  ),
+}));
+
 const NORTHWIND: Connection = {
   orgId: NORTHWIND_ID,
   organisation: { name: "Northwind" },
@@ -105,6 +117,13 @@ const NORTHWIND: Connection = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
+};
+
+const AS_MEMBER: Connection = {
+  ...NORTHWIND,
+  account: { ...NORTHWIND.account, role: "member" },
+  membersReadInsights: true,
 };
 
 const LEA = "0193f5a0-7c1e-7a00-8000-0000000000a1";
@@ -668,18 +687,103 @@ it("keeps the frictions on screen while the next ones load", async () => {
   expect(screen.getByText("2 frictions")).toBeInTheDocument();
 });
 
-it("sends home from Personal", async () => {
-  open(null);
+it.each([
+  ["Personal", null, "Costs of mine"],
+  [
+    "an organisation whose server gives a member no part of their own",
+    { ...AS_MEMBER, membersReadInsights: false },
+    `Costs of ${NORTHWIND_ID}`,
+  ],
+])(
+  "shows the costs alone in %s, whatever the tab, and asks the server nothing",
+  async (_space, connection, costs) => {
+    open(connection, "/insights?tab=storage");
 
-  expect(await screen.findByText("Home page")).toBeInTheDocument();
+    expect(await screen.findByText(costs)).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(host.filters).not.toHaveBeenCalled();
+    expect(host.storage).not.toHaveBeenCalled();
+  },
+);
+
+it("gives a member every tab but the storage, on their own work", async () => {
+  open(AS_MEMBER);
+
+  expect(await screen.findByText("2 frictions")).toBeInTheDocument();
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+    "Costs",
+    "Overview",
+    "Skills & flows",
+    "Frictions",
+    "Conversations",
+    "Comments",
+    "Load",
+  ]);
+  expect(screen.getByRole("banner")).toHaveTextContent(
+    /^Insights· Northwind · Your work$/u,
+  );
+  expect(
+    screen.queryByRole("combobox", { name: /^Member/u }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("columnheader", { name: "Member" }),
+  ).not.toBeInTheDocument();
 });
 
-it("tells a member that only owners and admins read it, and asks the server nothing", async () => {
-  open({ ...NORTHWIND, account: { ...NORTHWIND.account, role: "member" } });
+it("opens a member on their costs when the address asks for the storage", async () => {
+  open(AS_MEMBER, "/insights?tab=storage");
 
-  expect(await screen.findByText("Owners and admins only")).toBeInTheDocument();
+  expect(await screen.findByText(`Costs of ${NORTHWIND_ID}`)).toBeVisible();
+  expect(host.storage).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["conversations", "By member"],
+  ["comments", "By member"],
+  ["load", "Who shares"],
+])("leaves the members out of the %s of a member", async (tab, members) => {
+  open(AS_MEMBER, `/insights?tab=${tab}`);
+
+  await waitFor(() => {
+    expect(screen.getAllByRole("table").length).toBeGreaterThan(0);
+  });
+  expect(screen.queryByText(members)).not.toBeInTheDocument();
+});
+
+it("opens on the costs of the organisation, and asks the server nothing", async () => {
+  open(NORTHWIND, "/insights");
+
+  expect(
+    await screen.findByText(`Costs of ${NORTHWIND_ID}, managed`),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+    "Costs",
+    "Overview",
+    "Skills & flows",
+    "Frictions",
+    "Conversations",
+    "Comments",
+    "Load",
+    "Storage",
+  ]);
   expect(host.filters).not.toHaveBeenCalled();
-  expect(host.frictions).not.toHaveBeenCalled();
+});
+
+it("keeps the costs while the app and the server cannot work together", async () => {
+  open(
+    {
+      ...NORTHWIND,
+      incompatibility: {
+        outdated: "server",
+        version: "0.0.9",
+        neededVersion: "0.1.0",
+      },
+    },
+    "/insights",
+  );
+
+  expect(await screen.findByText(/^Costs of/u)).toBeInTheDocument();
+  expect(screen.queryByText("Insights are paused")).not.toBeInTheDocument();
 });
 
 it("is paused while the app and the server cannot work together", async () => {
@@ -699,12 +803,13 @@ it("is paused while the app and the server cannot work together", async () => {
 it.each([
   ["SERVER.NOT_ALLOWED", "Ask an owner or an admin"],
   ["SERVER.TOO_OLD", "An admin has to update it"],
-])("says %s on the whole page", async (code, text) => {
+])("says %s under the tabs", async (code, text) => {
   host.filters.mockRejectedValue(new ORPCError(code));
   open();
 
   expect(await screen.findByText(new RegExp(text, "u"))).toBeInTheDocument();
-  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Costs" })).toBeInTheDocument();
+  expect(screen.queryByText("2 frictions")).not.toBeInTheDocument();
 });
 
 it("replaces the frictions it showed once the server refuses them", async () => {
@@ -917,8 +1022,8 @@ it.each([
   expect(await screen.findByText(text)).toBeInTheDocument();
 });
 
-it("opens on the overview, with what changed since the previous period", async () => {
-  open(NORTHWIND, "/insights");
+it("shows the overview, with what changed since the previous period", async () => {
+  open(NORTHWIND, "/insights?tab=overview");
 
   const tile = await screen.findByRole("group", { name: "Skill uses" });
   expect(tile).toHaveTextContent("1,300+30% vs previous period");
@@ -948,7 +1053,7 @@ it("opens on the overview, with what changed since the previous period", async (
 });
 
 it("shows the skill uses of each day, even a day without any", async () => {
-  open(NORTHWIND, "/insights");
+  open(NORTHWIND, "/insights?tab=overview");
 
   const bars = await screen.findByRole("list", { name: "Skill uses per day" });
   expect(
@@ -967,7 +1072,7 @@ it("shows the skill uses of each week once the period is long", async () => {
       { day: "2026-11-09", uses: 3 },
     ],
   });
-  open(NORTHWIND, "/insights");
+  open(NORTHWIND, "/insights?tab=overview");
 
   const bars = await screen.findByRole("list", { name: "Skill uses per week" });
   expect(bars).toHaveTextContent("Week of 9 Nov: 3 uses");
@@ -980,7 +1085,7 @@ it("says the overview of a quiet period has nothing", async () => {
     topSkills: [],
     latestFrictions: [],
   });
-  open(NORTHWIND, "/insights");
+  open(NORTHWIND, "/insights?tab=overview");
 
   expect(
     await screen.findByText("No skill use in the period"),
@@ -992,7 +1097,7 @@ it.each([
   ["Most used skills", "skills"],
   ["Latest frictions", "frictions"],
 ])("goes from %s to its tab, with the filters", async (name, tab) => {
-  const { router } = open(NORTHWIND, "/insights?repo=widget");
+  const { router } = open(NORTHWIND, "/insights?tab=overview&repo=widget");
 
   await userEvent.click(await screen.findByRole("link", { name }));
 
@@ -1093,7 +1198,7 @@ it("leaves out of the overview the storage a server does not know yet, and the d
     ...OVERVIEW,
     stored: { bytes: 4_000_000, disk: null },
   });
-  open(NORTHWIND, "/insights");
+  open(NORTHWIND, "/insights?tab=overview");
   expect(
     await screen.findByRole("group", { name: "Stored on the server" }),
   ).toHaveTextContent(/^Stored on the server4 MB$/u);

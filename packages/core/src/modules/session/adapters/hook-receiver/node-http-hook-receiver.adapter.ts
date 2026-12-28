@@ -27,6 +27,7 @@ import {
   STILL_THERE_MS,
   TOOL_PATH,
 } from "@repo/core/modules/session/adapters/hook-receiver/tool-request.mapper";
+import { receiveForVerdict } from "@repo/core/modules/session/adapters/hook-receiver/verdict-request.mapper";
 import { FRICTION_SENTENCE_LONGEST } from "@repo/core/modules/session/domain/services/friction-sentence/friction-sentence.domain-service";
 import {
   STEP_OUTPUT_KEY_LONGEST,
@@ -46,6 +47,9 @@ const OUTPUT_PATH = "/output";
 const ANSWER_PATH = "/answer";
 const FLOW_CHECK_PATH = "/flow-check";
 const COMMAND_PATH = "/command";
+const LABEL_PATH = "/label";
+
+const LABEL_BODY_LIMIT_BYTES = 4 * 1024;
 
 export const FLOW_CHECK_BODY_LIMIT_BYTES = 1024;
 
@@ -92,7 +96,8 @@ interface Arrival {
   event: string;
 }
 
-type Route = (request: IncomingMessage, response: ServerResponse) => void;
+type Exchange = [request: IncomingMessage, response: ServerResponse];
+type Route = (...at: Exchange) => void;
 type Refusal = 403 | 404 | 405 | 415;
 
 function digestOf(token: string): Buffer {
@@ -105,7 +110,8 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
     [FRICTION_PATH, this.receiveFriction.bind(this)],
     [DIAGNOSTICS_PATH, (...at) => void this.receiveDiagnostics(...at)],
     [OUTPUT_PATH, this.receiveOutput.bind(this)],
-    [FLOW_CHECK_PATH, this.receiveFlowCheck.bind(this)],
+    [FLOW_CHECK_PATH, (...at) => void this.receiveFlowCheck(...at)],
+    [LABEL_PATH, (...at) => void this.receiveLabel(...at)],
     [ANSWER_PATH, this.receiveAnswer.bind(this)],
   ]);
   private readonly maxBodyBytes: number;
@@ -277,38 +283,34 @@ export class NodeHttpHookReceiverAdapter implements HookReceiverPort {
       .end(text);
   }
 
-  private receiveFlowCheck(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): void {
-    const token = this.sessionTokenOf(request, TEXT_TYPE);
-    if (typeof token === "number") {
-      request.resume();
-      response.writeHead(token, { "content-length": "0" }).end();
-      return;
-    }
-    void textOf(request, FLOW_CHECK_BODY_LIMIT_BYTES).then((text) => {
-      if (text === null) {
-        response.writeHead(413, { "content-length": "0" }).end();
-        return;
-      }
-      const check = this.handlers?.onFlowCheck({ token, name: text });
-      void (check ?? Promise.resolve(null)).then(
-        (verdict) => {
-          if (verdict === null) {
-            response.writeHead(403, { "content-length": "0" }).end();
-            return;
-          }
-          this.answer(response, {
-            status: verdict.passed ? 200 : 422,
-            message: verdict.text,
-          });
+  private receiveFlowCheck(...[request, response]: Exchange): Promise<void> {
+    return receiveForVerdict(
+      { request, response },
+      {
+        token: this.sessionTokenOf(request, TEXT_TYPE),
+        limitBytes: FLOW_CHECK_BODY_LIMIT_BYTES,
+        onText: async ({ token, text }) =>
+          (await this.handlers?.onFlowCheck({ token, name: text })) ?? null,
+      },
+    );
+  }
+
+  private receiveLabel(...[request, response]: Exchange): Promise<void> {
+    return receiveForVerdict(
+      { request, response },
+      {
+        token: this.admittedOf(request, TEXT_TYPE),
+        limitBytes: LABEL_BODY_LIMIT_BYTES,
+        onText: async (arrival) => {
+          const channel = this.tokens.get(arrival.token)?.channel ?? null;
+          return (
+            (await (channel === null
+              ? this.handlers?.onLabel(arrival)
+              : channel.onLabel?.(arrival.text))) ?? null
+          );
         },
-        () => {
-          response.writeHead(500, { "content-length": "0" }).end();
-        },
-      );
-    });
+      },
+    );
   }
 
   private receiveOutput(

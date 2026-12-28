@@ -19,6 +19,7 @@ import { REPO_DB } from "@repo/core/modules/repo/database/repo.tables";
 import { RepoRepository } from "@repo/core/modules/repo/database/repo/repo.repository";
 import { REPO_REPOSITORY } from "@repo/core/modules/repo/database/repo/repo.repository.port";
 import { RepoRemoteDomainService } from "@repo/core/modules/repo/domain/services/repo-remote/repo-remote.domain-service";
+import { GetTaskStartQueryHandler } from "@repo/core/modules/repo/queries/get-task-start/get-task-start.query-handler";
 import { ListBranchesQueryHandler } from "@repo/core/modules/repo/queries/list-branches/list-branches.query-handler";
 import { ListReposQueryHandler } from "@repo/core/modules/repo/queries/list-repos/list-repos.query-handler";
 import { RepoService } from "@repo/core/modules/repo/repo.service";
@@ -57,6 +58,7 @@ export class CoreRepoModule {
         ChooseStartBranchCommandHandler,
         DisconnectRepoCommandHandler,
         ListBranchesQueryHandler,
+        GetTaskStartQueryHandler,
         ListReposQueryHandler,
       ],
       exports: [RepoService],

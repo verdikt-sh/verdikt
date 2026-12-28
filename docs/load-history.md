@@ -62,7 +62,7 @@ order by hour desc;
 
 Whether it shares or not, a device tells each organisation it is connected to a yes or a no, and nothing else, with `POST /load/sharing`: at each check of a server that offers the `insights` feature, and when the `loadSharing` preference changes (ADR-0195). The server keeps the last answer of each device in `load_sharing` (`device_id`, `member_id`, `shares`, `updated_at`).
 
-The owners and admins read, in the **Load** tab of the Insights:
+The owners and admins read, in the **Load** tab of the Insights, where a member reads the load of their own devices alone, without who shares:
 
 | What                                | From                                                                                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

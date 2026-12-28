@@ -148,6 +148,12 @@ export const SCREENS: readonly Reach[] = [
     ],
   },
   {
+    area: "labels",
+    paths: [...core("label"), ...feature("labels")],
+    words: ["label", "labels"],
+    specs: ["costs", "flow-labels", "labels", "server-live-costs"],
+  },
+  {
     area: "moving a task",
     paths: feature("move-task"),
     words: ["move", "task-move", "in-space"],

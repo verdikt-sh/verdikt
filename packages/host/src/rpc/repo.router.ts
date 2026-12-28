@@ -3,6 +3,8 @@ import type { HostContext } from "@repo/host/rpc/host.router";
 import {
   toAddedRepo,
   toBranchList,
+  toGetTaskStartQuery,
+  toTaskStart,
   toChooseStartBranchCommand,
   toListBranchesQuery,
   toAddRepoCommand,
@@ -34,6 +36,9 @@ export const repoRouter = {
   ),
   branches: os.repo.branches.handler(async ({ context, input }) =>
     toBranchList(await context.queryBus.execute(toListBranchesQuery(input))),
+  ),
+  taskStart: os.repo.taskStart.handler(async ({ context, input }) =>
+    toTaskStart(await context.queryBus.execute(toGetTaskStartQuery(input))),
   ),
   startFrom: os.repo.startFrom.handler(async ({ context, input }) =>
     toRepoDone(

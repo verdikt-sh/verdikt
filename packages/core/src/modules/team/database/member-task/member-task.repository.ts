@@ -6,7 +6,10 @@ import {
   type TeamDb,
 } from "@repo/core/modules/team/database/team.tables";
 import { MemberTaskAggregate } from "@repo/core/modules/team/domain/member-task/member-task.aggregate";
-import type { MemberTaskPage } from "@repo/core/modules/team/domain/member-task/member-task.types";
+import type {
+  MemberTaskPage,
+  SharedTaskNames,
+} from "@repo/core/modules/team/domain/member-task/member-task.types";
 import { MemberTaskMapper } from "@repo/core/modules/team/mappers/member-task.mapper";
 import type { MemberDocumentTable } from "@repo/db/sqlite/tables/member-document.table";
 import type { MemberTaskTable } from "@repo/db/sqlite/tables/member-task.table";
@@ -110,6 +113,35 @@ export class MemberTaskRepository implements MemberTaskRepositoryPort {
     return result.numDeletedRows > 0n;
   }
 
+  public async keepNames({
+    orgId,
+    named,
+    gone,
+  }: SharedTaskNames): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      for (const batch of batches(named)) {
+        await trx
+          .replaceInto("shared_task_name")
+          .values(
+            batch.map(({ taskId, title, repoName }) => ({
+              task_id: taskId,
+              org_id: orgId,
+              title,
+              repo_name: repoName,
+            })),
+          )
+          .execute();
+      }
+      for (const batch of batches(gone)) {
+        await trx
+          .deleteFrom("shared_task_name")
+          .where("org_id", "=", orgId)
+          .where("task_id", "in", batch)
+          .execute();
+      }
+    });
+  }
+
   public async leaveOrganisation(orgId: string): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       await trx
@@ -117,6 +149,10 @@ export class MemberTaskRepository implements MemberTaskRepositoryPort {
         .where("org_id", "=", orgId)
         .execute();
       await trx.deleteFrom("member_task").where("org_id", "=", orgId).execute();
+      await trx
+        .deleteFrom("shared_task_name")
+        .where("org_id", "=", orgId)
+        .execute();
       await trx
         .deleteFrom("member_task_outside")
         .where("org_id", "=", orgId)

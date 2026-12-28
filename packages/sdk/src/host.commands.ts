@@ -38,6 +38,10 @@ export const COMMAND_NOUNS: readonly CommandNounsInput[] = [
     does: "follow a run: pause, stop, run again, answer, approve",
   },
   {
+    nouns: ["label", "cost"],
+    does: "say which client a task is for, print what the agents cost",
+  },
+  {
     nouns: ["automation"],
     does: "start a flow on a schedule: create, run, change",
   },

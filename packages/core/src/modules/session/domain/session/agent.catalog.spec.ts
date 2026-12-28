@@ -31,6 +31,7 @@ describe("agent catalog", () => {
       "resume",
       "workflow",
       "usage",
+      "hooks",
     ]);
     expect(AGENTS.codex.capabilities).toEqual([]);
   });

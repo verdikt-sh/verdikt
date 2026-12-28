@@ -1,7 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readList } from "@repo/core/libs/async/read-list";
 import { ClockService } from "@repo/core/modules/clock/clock.service";
 import type { LoggerPort } from "@repo/core/modules/logging/adapters/logger/logger.port";
 import { LoggingService } from "@repo/core/modules/logging/logging.service";
+import type { TaskOwner } from "@repo/core/modules/task/task.service";
 import {
   MEMBER_TASK_REPOSITORY,
   type MemberTaskRepositoryPort,
@@ -60,6 +62,7 @@ export interface RemoteMemberRows {
 export interface MemberRowsApplied {
   touched: ReadonlySet<string>;
   dropped: ReadonlySet<string>;
+  withdrawn: ReadonlySet<string>;
   replay: boolean;
 }
 
@@ -85,11 +88,39 @@ interface Strays {
   removed: string[];
 }
 
+export interface MemberTaskFacts extends TaskOwner {
+  title: string;
+  repoName: string | null;
+}
+
 const NOTHING_APPLIED: MemberRowsApplied = {
   touched: new Set(),
   dropped: new Set(),
+  withdrawn: new Set(),
   replay: false,
 };
+
+function factsById(
+  rows: readonly {
+    id: string;
+    org_id: string;
+    owner: string;
+    title: string;
+    repo_name: string | null;
+  }[],
+): Map<string, MemberTaskFacts> {
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        orgId: row.org_id,
+        owner: row.owner,
+        title: row.title,
+        repoName: row.repo_name,
+      },
+    ]),
+  );
+}
 
 @Injectable()
 export class TeamService {
@@ -171,6 +202,7 @@ export class TeamService {
     return {
       touched,
       dropped: left,
+      withdrawn: new Set(placed.gone),
       replay: [...placed.kept.keys()].some((id) => wasOutside.has(id)),
     };
   }
@@ -198,6 +230,75 @@ export class TeamService {
       mirrored: new Set(mirrored.map(({ id }) => id)),
       outside: new Set(outside.map(({ task_id }) => task_id)),
     };
+  }
+
+  public async factsOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, MemberTaskFacts>> {
+    const rows = await readList(taskIds, (asked) =>
+      this.db
+        .selectFrom("member_task")
+        .select(["id", "org_id", "owner", "title", "repo_name"])
+        .where("id", "in", asked)
+        .execute(),
+    );
+    return factsById(rows);
+  }
+
+  public async factsIn(orgId: string): Promise<Map<string, MemberTaskFacts>> {
+    return factsById(
+      await this.db
+        .selectFrom("member_task")
+        .select(["id", "org_id", "owner", "title", "repo_name"])
+        .where("org_id", "=", orgId)
+        .execute(),
+    );
+  }
+
+  public async learnTaskNames({
+    orgId,
+    rows,
+  }: {
+    orgId: string;
+    rows: RemoteMemberRows["tasks"];
+  }): Promise<void> {
+    const named = rows.flatMap(({ id, title, repoName, deletedAt }) =>
+      typeof id === "string" &&
+      typeof title === "string" &&
+      typeof deletedAt !== "string"
+        ? [
+            {
+              taskId: id,
+              title,
+              repoName: typeof repoName === "string" ? repoName : null,
+            },
+          ]
+        : [],
+    );
+    const gone = rows.flatMap(({ id, deletedAt }) =>
+      typeof id === "string" && typeof deletedAt === "string" ? [id] : [],
+    );
+    if (named.length + gone.length > 0) {
+      await this.memberTasks.keepNames({ orgId, named, gone });
+    }
+  }
+
+  public async taskNamesOf(
+    taskIds: readonly string[],
+  ): Promise<Map<string, Pick<MemberTaskFacts, "repoName" | "title">>> {
+    const rows = await readList(taskIds, (asked) =>
+      this.db
+        .selectFrom("shared_task_name")
+        .select(["task_id", "title", "repo_name"])
+        .where("task_id", "in", asked)
+        .execute(),
+    );
+    return new Map(
+      rows.map((row) => [
+        row.task_id,
+        { title: row.title, repoName: row.repo_name },
+      ]),
+    );
   }
 
   public async leaveOrganisation(orgId: string): Promise<void> {

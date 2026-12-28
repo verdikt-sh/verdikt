@@ -47,6 +47,50 @@ import {
   type ConversationUploadTable,
 } from "@repo/db/sqlite/tables/conversation-upload.table";
 import {
+  COST_CONVERSATION_FILE_COLUMNS,
+  type CostConversationFileTable,
+} from "@repo/db/sqlite/tables/cost-conversation-file.table";
+import {
+  COST_CURSOR_COLUMNS,
+  type CostCursorTable,
+} from "@repo/db/sqlite/tables/cost-cursor.table";
+import {
+  COST_ENTRY_COLUMNS,
+  type CostEntryTable,
+} from "@repo/db/sqlite/tables/cost-entry.table";
+import {
+  COST_EXCHANGE_COLUMNS,
+  type CostExchangeTable,
+  COST_SESSION_COLUMNS,
+  type CostSessionTable,
+  COST_SESSION_SENT_COLUMNS,
+  type CostSessionSentTable,
+  COST_SLOT_OUTBOX_COLUMNS,
+  type CostSlotOutboxTable,
+  COST_FORGET_OUTBOX_COLUMNS,
+  type CostForgetOutboxTable,
+} from "@repo/db/sqlite/tables/cost-exchange.table";
+import {
+  COST_GAP_COLUMNS,
+  type CostGapTable,
+} from "@repo/db/sqlite/tables/cost-gap.table";
+import {
+  COST_LEFT_CONVERSATION_COLUMNS,
+  type CostLeftConversationTable,
+} from "@repo/db/sqlite/tables/cost-left-conversation.table";
+import {
+  COST_PLACE_COLUMNS,
+  type CostPlaceTable,
+} from "@repo/db/sqlite/tables/cost-place.table";
+import {
+  COST_SLOT_COLUMNS,
+  type CostSlotTable,
+} from "@repo/db/sqlite/tables/cost-slot.table";
+import {
+  COST_SPACE_COLUMNS,
+  type CostSpaceTable,
+} from "@repo/db/sqlite/tables/cost-space.table";
+import {
   DOCUMENT_FILE_COLUMNS,
   type DocumentFileTable,
 } from "@repo/db/sqlite/tables/document-file.table";
@@ -76,6 +120,18 @@ import {
   FRICTION_UPLOAD_COLUMNS,
   type FrictionUploadTable,
 } from "@repo/db/sqlite/tables/friction-upload.table";
+import {
+  KNOWN_LABEL_NAME_COLUMNS,
+  type KnownLabelNameTable,
+} from "@repo/db/sqlite/tables/known-label-name.table";
+import {
+  TASK_LABEL_OUTBOX_COLUMNS,
+  type TaskLabelOutboxTable,
+  KNOWN_LABEL_NAME_OUTBOX_COLUMNS,
+  type KnownLabelNameOutboxTable,
+  LABEL_OUTBOX_TARGET_COLUMNS,
+  type LabelOutboxTargetTable,
+} from "@repo/db/sqlite/tables/label-outbox.table";
 import {
   LANE_WORKTREE_COLUMNS,
   type LaneWorktreeTable,
@@ -197,6 +253,10 @@ import {
   type SessionTable,
 } from "@repo/db/sqlite/tables/session.table";
 import {
+  SHARED_TASK_NAME_COLUMNS,
+  type SharedTaskNameTable,
+} from "@repo/db/sqlite/tables/shared-task-name.table";
+import {
   SKILL_USE_UPLOAD_COLUMNS,
   type SkillUseUploadTable,
 } from "@repo/db/sqlite/tables/skill-use-upload.table";
@@ -224,6 +284,10 @@ import {
   TASK_ACTIVITY_OUTBOX_COLUMNS,
   type TaskActivityOutboxTable,
 } from "@repo/db/sqlite/tables/task-activity-outbox.table";
+import {
+  TASK_LABEL_COLUMNS,
+  type TaskLabelTable,
+} from "@repo/db/sqlite/tables/task-label.table";
 import {
   TASK_OUTBOX_TARGET_COLUMNS,
   type TaskOutboxTargetTable,
@@ -299,6 +363,11 @@ export interface HostTables {
   session_screen: SessionScreenTable;
   notified_comment: NotifiedCommentTable;
   notified_comment_cursor: NotifiedCommentCursorTable;
+  task_label: TaskLabelTable;
+  known_label_name: KnownLabelNameTable;
+  known_label_name_outbox: KnownLabelNameOutboxTable;
+  task_label_outbox: TaskLabelOutboxTable;
+  label_outbox_target: LabelOutboxTargetTable;
   task_panel: TaskPanelTable;
   flow_run: FlowRunTable;
   flow_run_step: FlowRunStepTable;
@@ -308,6 +377,20 @@ export interface HostTables {
   load_annotation: LoadAnnotationTable;
   load_upload: LoadUploadTable;
   skill_use_upload: SkillUseUploadTable;
+  cost_place: CostPlaceTable;
+  cost_entry: CostEntryTable;
+  cost_slot: CostSlotTable;
+  cost_cursor: CostCursorTable;
+  cost_space: CostSpaceTable;
+  cost_gap: CostGapTable;
+  cost_left_conversation: CostLeftConversationTable;
+  cost_conversation_file: CostConversationFileTable;
+  shared_task_name: SharedTaskNameTable;
+  cost_session_sent: CostSessionSentTable;
+  cost_session: CostSessionTable;
+  cost_forget_outbox: CostForgetOutboxTable;
+  cost_slot_outbox: CostSlotOutboxTable;
+  cost_exchange: CostExchangeTable;
   friction_upload: FrictionUploadTable;
   notified_storage_alert: NotifiedStorageAlertTable;
   new_flow: NewFlowTable;
@@ -368,6 +451,11 @@ export const SQLITE_COLUMNS = {
   session_screen: SESSION_SCREEN_COLUMNS,
   notified_comment: NOTIFIED_COMMENT_COLUMNS,
   notified_comment_cursor: NOTIFIED_COMMENT_CURSOR_COLUMNS,
+  task_label: TASK_LABEL_COLUMNS,
+  known_label_name: KNOWN_LABEL_NAME_COLUMNS,
+  known_label_name_outbox: KNOWN_LABEL_NAME_OUTBOX_COLUMNS,
+  task_label_outbox: TASK_LABEL_OUTBOX_COLUMNS,
+  label_outbox_target: LABEL_OUTBOX_TARGET_COLUMNS,
   task_panel: TASK_PANEL_COLUMNS,
   flow_run: FLOW_RUN_COLUMNS,
   flow_run_step: FLOW_RUN_STEP_COLUMNS,
@@ -377,6 +465,20 @@ export const SQLITE_COLUMNS = {
   load_annotation: LOAD_ANNOTATION_COLUMNS,
   load_upload: LOAD_UPLOAD_COLUMNS,
   skill_use_upload: SKILL_USE_UPLOAD_COLUMNS,
+  cost_place: COST_PLACE_COLUMNS,
+  cost_entry: COST_ENTRY_COLUMNS,
+  cost_slot: COST_SLOT_COLUMNS,
+  cost_cursor: COST_CURSOR_COLUMNS,
+  cost_space: COST_SPACE_COLUMNS,
+  cost_gap: COST_GAP_COLUMNS,
+  cost_left_conversation: COST_LEFT_CONVERSATION_COLUMNS,
+  cost_conversation_file: COST_CONVERSATION_FILE_COLUMNS,
+  shared_task_name: SHARED_TASK_NAME_COLUMNS,
+  cost_session_sent: COST_SESSION_SENT_COLUMNS,
+  cost_session: COST_SESSION_COLUMNS,
+  cost_forget_outbox: COST_FORGET_OUTBOX_COLUMNS,
+  cost_slot_outbox: COST_SLOT_OUTBOX_COLUMNS,
+  cost_exchange: COST_EXCHANGE_COLUMNS,
   friction_upload: FRICTION_UPLOAD_COLUMNS,
   notified_storage_alert: NOTIFIED_STORAGE_ALERT_COLUMNS,
   new_flow: NEW_FLOW_COLUMNS,

@@ -15,6 +15,7 @@ function snapshotOf(...transitions: Transition[]): FlowSnapshot {
     name: "ship",
     argument: "add a button",
     argumentSecret: false,
+    labels: [],
     inputs: [],
     steps: transitions.map((transition, index) => ({
       kind: "skill",

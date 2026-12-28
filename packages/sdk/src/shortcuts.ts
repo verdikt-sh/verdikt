@@ -205,6 +205,15 @@ export const SHORTCUTS = [
     linux: [controlAlt("o", "KeyO", "key")],
   },
   {
+    id: "label-task",
+    label: "Label the open task",
+    group: "Tasks",
+    ...USUAL,
+    holdsTyping: true,
+    darwin: [command("l", "KeyL", "key")],
+    linux: [controlShift("l", "KeyL", "key")],
+  },
+  {
     id: "mark-unread",
     label: "Mark as unread",
     group: "Tasks",

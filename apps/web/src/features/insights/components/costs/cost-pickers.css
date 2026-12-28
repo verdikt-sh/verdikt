@@ -1,0 +1,8 @@
+@reference "../../../../index.css";
+@source "../../../../components/ui/command.tsx";
+
+@layer utilities {
+  @scope ([data-slot="popover-content"]) {
+    @tailwind utilities source(none);
+  }
+}

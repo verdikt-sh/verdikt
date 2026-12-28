@@ -19,7 +19,10 @@ import {
   type TaskArchive,
   type TaskOwnership,
 } from "@repo/core/modules/task/domain/task/task.aggregate";
-import type { TaskState } from "@repo/core/modules/task/domain/task/task.types";
+import type {
+  TaskFacts,
+  TaskState,
+} from "@repo/core/modules/task/domain/task/task.types";
 import { TaskMapper } from "@repo/core/modules/task/mappers/task.mapper";
 import type { TaskResponseDto } from "@repo/core/modules/task/mappers/task.response.dto";
 import {
@@ -63,7 +66,13 @@ export type {
   TaskOrigin,
 };
 
-export type { TaskArchive, TaskOwnership, TaskResponseDto, TaskState };
+export type {
+  TaskArchive,
+  TaskFacts,
+  TaskOwnership,
+  TaskResponseDto,
+  TaskState,
+};
 
 export interface RemoteTaskRows {
   orgId: string;
@@ -96,6 +105,12 @@ export type TaskPlace = "live" | "archived";
 
 export interface TaskSharing extends TaskOwner {
   visibility: string;
+}
+
+function ownFactsOf(task: TaskAggregate): [string, TaskFacts] {
+  const { id, orgId, owner, title, repoName } = task;
+  const listed = !task.isArchived();
+  return [id, { orgId, owner, mine: true, title, repoName, listed }];
 }
 
 function sharingOf(task: TaskAggregate): TaskSharing {
@@ -289,6 +304,10 @@ export class TaskService implements OnApplicationBootstrap {
     return this.outbox.waitsForServer(taskId);
   }
 
+  public waitingForServerIn(orgId: string): Promise<string[]> {
+    return this.outbox.waitingIn(orgId);
+  }
+
   public sharedOwnerOf(taskId: string): Promise<TaskOwnership | null> {
     return this.organisations.sharedOwnerOf(taskId);
   }
@@ -333,15 +352,21 @@ export class TaskService implements OnApplicationBootstrap {
   }
 
   public async owners(): Promise<(TaskOwner & { taskId: string })[]> {
-    const [live, archived] = await Promise.all([
-      this.tasks.findAll(),
-      this.tasks.findArchived(),
-    ]);
-    return [...live, ...archived].map((task) => ({
+    return (await this.everyTask()).map((task) => ({
       taskId: task.id,
       orgId: task.orgId,
       owner: task.owner,
     }));
+  }
+
+  public async factsOf(
+    taskIds: readonly string[] | null,
+  ): Promise<Map<string, TaskFacts>> {
+    const [pickedUp, own] = await Promise.all([
+      this.pickUps.factsOf(taskIds),
+      taskIds === null ? this.everyTask() : this.tasks.findByIds(taskIds),
+    ]);
+    return new Map([...pickedUp, ...own.map(ownFactsOf)]);
   }
 
   public async titleOf(taskId: string): Promise<string | null> {
@@ -398,11 +423,7 @@ export class TaskService implements OnApplicationBootstrap {
   }
 
   public async summaries(): Promise<TaskSummary[]> {
-    const [live, archived] = await Promise.all([
-      this.tasks.findAll(),
-      this.tasks.findArchived(),
-    ]);
-    return [...live, ...archived].map(summaryOf);
+    return (await this.everyTask()).map(summaryOf);
   }
 
   public async restoreBranches(): Promise<void> {
@@ -427,5 +448,13 @@ export class TaskService implements OnApplicationBootstrap {
     if (restored.length > 0) {
       await this.tasks.save(restored);
     }
+  }
+
+  private async everyTask(): Promise<TaskAggregate[]> {
+    const [live, archived] = await Promise.all([
+      this.tasks.findAll(),
+      this.tasks.findArchived(),
+    ]);
+    return [...live, ...archived];
   }
 }

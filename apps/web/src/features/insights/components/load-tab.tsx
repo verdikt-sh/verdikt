@@ -24,6 +24,7 @@ import {
 import { InsightsNotice } from "~/features/insights/components/insights-notice";
 import { MemberCell } from "~/features/insights/components/member-cell";
 import { ShareBar } from "~/features/insights/components/share-bar";
+import { useShowsMembers } from "~/features/insights/hooks/use-shows-members";
 import { useNow } from "~/hooks/use-now";
 import { formatAgo } from "~/lib/date-format";
 import { formatStoredBytes, formatCount, formatPercent } from "~/lib/format";
@@ -70,23 +71,28 @@ function detailOf({ hours, figures }: LoadRow): string {
 export function LoadTab({ load, narrowed }: LoadTabProps) {
   const { sharing, tasks, repos, byVersion, byCommit } = load;
   const now = useNow().getTime();
+  const showsMembers = useShowsMembers();
   return (
     <div className="flex flex-col gap-4">
-      <FiguresCard
-        title="Who shares"
-        description="Each member decides, on their own device, whether its load goes to the organization"
-        empty={sharing.length === 0 ? "No member matches" : null}
-      >
-        <SharingTable rows={sharing} now={now} />
-      </FiguresCard>
+      {showsMembers && (
+        <FiguresCard
+          title="Who shares"
+          description="Each member decides, on their own device, whether its load goes to the organization"
+          empty={sharing.length === 0 ? "No member matches" : null}
+        >
+          <SharingTable rows={sharing} now={now} />
+        </FiguresCard>
+      )}
       {repos.length === 0 && tasks.length === 0 ? (
         <InsightsNotice
           icon={<Activity aria-hidden="true" className="size-4.5" />}
           title={narrowed ? "No load matches" : "No load yet"}
         >
           {narrowed
-            ? "No load matches these filters. Try a longer period, or all repos and members."
-            : "When a member shares the load of their device, what the tasks of the organization take shows up here."}
+            ? "No load matches these filters. Try a longer period, or all repos."
+            : showsMembers
+              ? "When a member shares the load of their device, what the tasks of the organization take shows up here."
+              : "When you share the load of this device, what your tasks take shows up here."}
         </InsightsNotice>
       ) : (
         <>

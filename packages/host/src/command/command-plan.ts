@@ -80,7 +80,7 @@ export interface CallAboutOptions {
   readonly detail?: string | null;
   readonly hidden?: HiddenInput;
   readonly grants?: readonly PermissionMode[];
-  readonly byHand?: boolean;
+  readonly byHand?: string | null;
   readonly asOf?: string;
   readonly judged?: unknown;
   readonly reviewed?: unknown;

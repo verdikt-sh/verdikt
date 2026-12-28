@@ -35,6 +35,10 @@ import {
   type FrictionTable,
 } from "@repo/db/postgres/tables/friction.table";
 import {
+  LABEL_NAME_COLUMNS,
+  type LabelNameTable,
+} from "@repo/db/postgres/tables/label-name.table";
+import {
   LINK_COLUMNS,
   type LinkTable,
 } from "@repo/db/postgres/tables/link.table";
@@ -43,9 +47,25 @@ import {
   type LoadSharingTable,
 } from "@repo/db/postgres/tables/load-sharing.table";
 import {
+  MEMBER_COST_FORGOTTEN_COLUMNS,
+  type MemberCostForgottenTable,
+} from "@repo/db/postgres/tables/member-cost-forgotten.table";
+import {
+  MEMBER_COST_SESSION_COLUMNS,
+  type MemberCostSessionTable,
+} from "@repo/db/postgres/tables/member-cost-session.table";
+import {
+  MEMBER_COST_SLOT_COLUMNS,
+  type MemberCostSlotTable,
+} from "@repo/db/postgres/tables/member-cost-slot.table";
+import {
   MEMBER_LOAD_HOUR_COLUMNS,
   type MemberLoadHourTable,
 } from "@repo/db/postgres/tables/member-load-hour.table";
+import {
+  MEMBER_TASK_LABEL_COLUMNS,
+  type MemberTaskLabelTable,
+} from "@repo/db/postgres/tables/member-task-label.table";
 import {
   SERVER_SETTING_COLUMNS,
   type ServerSettingTable,
@@ -130,6 +150,11 @@ export interface ServerTables {
   storage_alert: StorageAlertTable;
   storage_policy: StoragePolicyTable;
   storage_snapshot: StorageSnapshotTable;
+  member_task_label: MemberTaskLabelTable;
+  label_name: LabelNameTable;
+  member_cost_slot: MemberCostSlotTable;
+  member_cost_session: MemberCostSessionTable;
+  member_cost_forgotten: MemberCostForgottenTable;
 }
 
 export type PostgresDatabase = SyncedDatabase &
@@ -159,4 +184,9 @@ export const POSTGRES_COLUMNS = {
   storage_alert: STORAGE_ALERT_COLUMNS,
   storage_policy: STORAGE_POLICY_COLUMNS,
   storage_snapshot: STORAGE_SNAPSHOT_COLUMNS,
+  member_task_label: MEMBER_TASK_LABEL_COLUMNS,
+  label_name: LABEL_NAME_COLUMNS,
+  member_cost_slot: MEMBER_COST_SLOT_COLUMNS,
+  member_cost_session: MEMBER_COST_SESSION_COLUMNS,
+  member_cost_forgotten: MEMBER_COST_FORGOTTEN_COLUMNS,
 } as const satisfies DatabaseColumns<PostgresDatabase>;

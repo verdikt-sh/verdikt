@@ -27,7 +27,10 @@ export class CommentEditRunner implements CommandRunner<"comment edit"> {
             title: comment.body,
             id: comment.id,
             detail: `Now: ${comment.body}\nThen: ${words.text}`,
-            byHand: comment.writtenWith === null,
+            byHand:
+              comment.writtenWith === null
+                ? "You wrote this comment by hand"
+                : null,
           },
         }),
       ],

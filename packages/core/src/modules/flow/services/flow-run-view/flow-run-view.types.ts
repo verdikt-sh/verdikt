@@ -41,6 +41,17 @@ import type {
 } from "@repo/core/modules/session/session.service";
 import type { SkillVersion } from "@repo/core/modules/skill/skill.service";
 
+export interface FlowCostStep {
+  runId: string;
+  seq: number;
+  attempt: number;
+  flow: string;
+  flowPersonal: boolean;
+  name: string;
+  skill: string | null;
+  skillPersonal: boolean;
+}
+
 export interface SessionPlayView {
   flowName: string;
   skill: string | null;

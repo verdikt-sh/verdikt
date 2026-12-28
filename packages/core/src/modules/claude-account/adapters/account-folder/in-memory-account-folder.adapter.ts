@@ -1,4 +1,4 @@
-import { dirname, sep } from "node:path";
+import { basename, dirname, sep } from "node:path";
 
 import { removalStopped } from "@repo/core/modules/claude-account/adapters/account-folder/account-folder.constants";
 import type {
@@ -40,6 +40,17 @@ export class InMemoryAccountFolderAdapter implements AccountFolderPort {
     }
     const found = this.entries.get(path);
     return Promise.resolve(found === undefined ? "missing" : found.kind);
+  }
+
+  public foldersIn(path: string): Promise<string[]> {
+    return Promise.resolve(
+      [...this.entries]
+        .filter(
+          ([known, { kind }]) => kind === "folder" && dirname(known) === path,
+        )
+        .map(([known]) => basename(known))
+        .toSorted(),
+    );
   }
 
   public readText(path: string): Promise<string | null> {

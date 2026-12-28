@@ -1,6 +1,10 @@
 import { failureOf } from "@repo/host/command/command-failure";
 import type { RunnerPlace } from "@repo/host/command/command-plan";
-import { mistyped, notFound } from "@repo/host/command/command-refusal";
+import {
+  CommandRefusal,
+  mistyped,
+  notFound,
+} from "@repo/host/command/command-refusal";
 import { quoted, shellWord } from "@repo/host/command/command-text";
 import { nearestOf } from "@repo/host/command/command-tree";
 import {
@@ -54,6 +58,7 @@ type CalledFlow = Pick<
 >;
 
 const FLOW_NOT_FOUND = "FLOW.NOT_FOUND" satisfies ExceptionCode;
+const NEEDS_OWN_TASK = "FLOW_START.NEEDS_OWN_TASK" satisfies ExceptionCode;
 const FLOW_CALL = /^\/(\S+)\s*([\s\S]*)$/u;
 const INPUT = /^([^\s=]+)=(.*)$/u;
 
@@ -169,6 +174,22 @@ function trustLine(
   ].join(" ");
 }
 
+function ownTaskLine({
+  repo,
+  input: { prompt, inputs, from },
+}: CheckedLaunch): string {
+  return [
+    startWith("task new", {
+      token: prompt.trim(),
+      inputs: Object.entries(inputs ?? {}).map(
+        ([key, value]) => `${key}=${value}`,
+      ),
+    }),
+    ...(repo === null ? [] : [`--repo ${shellWord(repo.name)}`]),
+    ...(from === "local" ? ["--local"] : []),
+  ].join(" ");
+}
+
 export class LaunchCheck {
   public constructor(private readonly at: RunnerPlace) {}
 
@@ -260,13 +281,18 @@ export class LaunchCheck {
   }
 
   private async prepared(
-    { input, repo }: CheckedLaunch,
+    launch: CheckedLaunch,
     { flows, token }: { flows: readonly CalledFlow[]; token: string },
   ): Promise<PreparedStart> {
+    const { input, repo } = launch;
     try {
       return await this.at.host.flow.prepare(input);
     } catch (error) {
-      throw failureOf(error).code === FLOW_NOT_FOUND
+      const { code, message } = failureOf(error);
+      if (code === NEEDS_OWN_TASK) {
+        throw new CommandRefusal({ code, message, help: ownTaskLine(launch) });
+      }
+      throw code === FLOW_NOT_FOUND
         ? unknownFlow(token, { flows, repo })
         : error;
     }

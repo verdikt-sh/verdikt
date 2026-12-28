@@ -22,6 +22,7 @@ const CONNECTION: ServerConnection = {
   incompatibility: null,
   copiesConversations: true,
   deletesConversations: true,
+  membersReadInsights: true,
 };
 
 describe("refusalOf", () => {

@@ -66,7 +66,7 @@ export class GetLoadInsightsQueryHandler implements IQueryHandler<GetLoadInsight
     const [sharing, shared, repoNames] = await Promise.all([
       this.sharing(member),
       this.load.taskIds(filters).then((ids) => this.sync.sharedTasks(ids)),
-      this.sync.sharedRepoNames(),
+      this.sync.sharedRepoNames(null),
     ]);
     const known = new Map(
       shared

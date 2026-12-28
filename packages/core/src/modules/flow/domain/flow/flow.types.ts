@@ -2,6 +2,7 @@ import type {
   BroughtScript,
   BroughtToolFile,
 } from "@repo/core/modules/flow/domain/flow/brought-script.types";
+import type { WrittenFlowLabel } from "@repo/core/modules/flow/domain/flow/flow-label.types";
 import type { FlowSnapshotLaunch } from "@repo/core/modules/flow/domain/flow/flow-snapshot-launch.types";
 import type { FlowSource } from "@repo/core/modules/flow/domain/flow/flow-source.types";
 import type { LaunchTools } from "@repo/core/modules/flow/domain/flow/launch-tools.types";
@@ -41,7 +42,6 @@ import type { AgentName } from "@repo/core/modules/session/domain/session/agent.
 import type {
   SessionEffort,
   SessionPermissionMode,
-  StepConversation,
 } from "@repo/core/modules/session/domain/session/session.types";
 import type {
   FrozenSkill,
@@ -51,6 +51,7 @@ import {
   SKILL_LEVELS,
   type SkillLevel,
 } from "@repo/core/modules/skill/domain/skill/skill.types";
+import type { FlowLabel, Label } from "@repo/sdk/label";
 
 export type {
   FlowAgainFrom,
@@ -308,6 +309,7 @@ export interface FlowDefinition extends FlowDefaults {
   trustTools: { text: string } | null;
   description: string | null;
   title: string | null;
+  labels: WrittenFlowLabel[];
   inputs: FlowInput[];
   requires: string[];
   steps: Step[];
@@ -457,6 +459,7 @@ export interface FlowSnapshot {
   argument: string;
   argumentSecret: boolean;
   inputs: InputValue[];
+  labels: FlowLabel[];
   steps: SnapshotStep[];
   launch: FlowSnapshotLaunch | null;
   skills: string[] | null;
@@ -465,20 +468,9 @@ export interface FlowSnapshot {
   toolTrust: ToolTrust | null;
 }
 
-export interface StepStart {
-  seq: number;
-  title: string | null;
-  prompt: string;
-  model: string;
-  effort: SessionEffort;
-  instruction: string | null;
-  conversation: StepConversation;
-  environment: Record<string, string>;
-  agent: AgentName;
-}
-
 export interface FlowLaunch {
   flow: FlowSnapshot;
+  labels: Label[];
   ref: FlowRef;
   source: FlowSource | null;
   argument: string;
@@ -497,4 +489,5 @@ export interface FlowLaunch {
   trusts: LaunchTrusts;
 }
 
+export type { StepStart } from "@repo/core/modules/flow/domain/flow/step-start.types";
 export type { StepTarget } from "@repo/core/modules/flow/domain/flow/step-target.types";

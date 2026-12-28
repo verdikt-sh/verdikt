@@ -22,6 +22,8 @@ import {
   SkillCallDomainService,
   type StepPrompt,
 } from "@repo/core/modules/session/domain/services/skill-call/skill-call.domain-service";
+import type { CommandActor } from "@repo/core/modules/session/domain/session/command-actor.types";
+import { SessionConversationLeftEvent } from "@repo/core/modules/session/domain/session/session-conversation-left.event";
 import { SessionInputNeededEvent } from "@repo/core/modules/session/domain/session/session-input-needed.event";
 import { SessionSkillCalledEvent } from "@repo/core/modules/session/domain/session/session-skill-called.event";
 import {
@@ -130,17 +132,16 @@ export class SessionHooksService implements BeforeApplicationShutdown {
           });
         },
         commandOf: (token) => {
-          const sessionId = this.sessionOfToken.get(token) ?? null;
-          const taskId = this.starts.get(sessionId ?? "")?.taskId ?? null;
-          return sessionId === null || taskId === null
-            ? null
-            : this.answers.commandOf({ kind: "session", taskId, sessionId });
+          const actor = this.actorOf(token);
+          return actor === null ? null : this.answers.commandOf(actor);
         },
         onFlowCheck: ({ token, name }) =>
           this.answers.flowCheckOf(
             this.sessionOfToken.get(token) ?? null,
             name,
           ),
+        onLabel: ({ token, text }) =>
+          this.answers.labelOf(this.actorOf(token), text),
         onTool: (token, arrival) =>
           this.answers.toolOf(this.sessionOfToken.get(token) ?? null, arrival),
       });
@@ -195,8 +196,20 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     this.usage.forget(sessionId);
   }
 
+  public openSessions(): string[] {
+    return [...this.starts.keys()];
+  }
+
   public async beforeApplicationShutdown(): Promise<void> {
     await this.receiver.close();
+  }
+
+  private actorOf(token: string): CommandActor | null {
+    const sessionId = this.sessionOfToken.get(token) ?? null;
+    const taskId = this.starts.get(sessionId ?? "")?.taskId ?? null;
+    return sessionId === null || taskId === null
+      ? null
+      : { kind: "session", taskId, sessionId };
   }
 
   private reported(arrival: FrictionArrival): FrictionVerdict {
@@ -409,10 +422,24 @@ export class SessionHooksService implements BeforeApplicationShutdown {
     conversationId: string;
   }): Promise<void> {
     try {
-      await this.writer.write(queued, (session, at) =>
-        session.converse(conversationId, at),
-      );
+      const left: SessionConversationLeftEvent[] = [];
+      await this.writer.write(queued, (session, at) => {
+        const { conversationId: earlier, conversationFile } = session;
+        const moved = session.converse(conversationId, at);
+        if (moved && conversationFile !== null) {
+          left.push(
+            new SessionConversationLeftEvent(
+              start.taskId,
+              queued.sessionId,
+              earlier,
+              conversationFile,
+            ),
+          );
+        }
+        return moved;
+      });
       start.conversationId = conversationId;
+      this.events.publishAll(left);
     } catch (error) {
       this.logger.warn("the conversation a session moved to was not kept", {
         sessionId: queued.sessionId,

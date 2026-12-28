@@ -6,6 +6,7 @@ import type {
   RunAgainView,
   StepsOfRun,
   StepsOfRunRead,
+  TaskCostRead,
   StepScriptRuns,
   StepHandled,
   StepRerun,
@@ -41,6 +42,7 @@ const NOW = new Date("2026-12-18T11:00:00.000Z");
 
 const host = vi.hoisted(() => ({
   automations: vi.fn<() => Promise<AutomationList>>(),
+  taskCost: vi.fn<() => Promise<TaskCostRead>>(),
   stepsOfRun: vi.fn<(input: { runId: string }) => Promise<StepsOfRunRead>>(),
   runs: vi.fn<(input: { runId: string }) => Promise<StepScriptRuns>>(),
   author: vi.fn<() => Promise<CommentAuthor>>(),
@@ -70,6 +72,7 @@ vi.mock("~/lib/host", async () => {
       script: { runs: host.runs },
       automation: { list: () => host.automations() },
       server: { get: () => Promise.resolve({ connections: [], shown: null }) },
+      cost: { ofTask: host.taskCost },
       comment: { author: host.author },
     },
     {
@@ -237,6 +240,8 @@ beforeEach(() => {
   host.automations.mockResolvedValue({ automations: [] });
   host.stepsOfRun.mockReset();
   host.stepsOfRun.mockResolvedValue(STEPS);
+  host.taskCost.mockReset();
+  host.taskCost.mockResolvedValue(null);
   host.runs.mockReset();
   host.runs.mockResolvedValue({
     runs: [
@@ -396,6 +401,27 @@ it("shows no token count for the run nor for any step, folded or unfolded", asyn
 
   const steps = await screen.findByRole("list", { name: "Steps" });
   expect(steps).not.toHaveTextContent(/token/iu);
+});
+
+it("says what the run cost, folded, and what each of its steps cost, unfolded", async () => {
+  const step = { runId: "run-1", attempt: 0 };
+  host.taskCost.mockResolvedValue({
+    total: { usd: 9, notKnown: [] },
+    runs: [{ runId: "run-1", parent: null, amount: { usd: 9, notKnown: [] } }],
+    steps: [
+      { ...step, seq: 0, amount: { usd: 3, notKnown: [] } },
+      { ...step, seq: 2, amount: { usd: 6, notKnown: [] } },
+    ],
+    sessions: [],
+  });
+  renderLine();
+  await screen.findByText("$9.00");
+
+  await userEvent.click(await line());
+
+  const steps = await screen.findByRole("list", { name: "Steps" });
+  expect(within(steps).getByText("$3.00")).toBeVisible();
+  expect(within(steps).queryByText("$9.00")).not.toBeInTheDocument();
 });
 
 it("opens the log of each round of a step played more than once", async () => {

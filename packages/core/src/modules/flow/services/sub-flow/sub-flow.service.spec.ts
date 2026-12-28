@@ -514,6 +514,12 @@ steps:
       runId: againId,
       status: "running",
     });
+    await expect(flows.childRunsOf(TASK_ID)).resolves.toEqual(
+      new Map([
+        [failedId, { runId: parentId, seq: 1, attempt: 0 }],
+        [againId, { runId: parentId, seq: 1, attempt: 1 }],
+      ]),
+    );
   });
 
   it("goes on with the outputs its last step collected from its items, when the sub-flow ends on a foreach: step", async () => {
