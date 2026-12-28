@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type {
   AgentEffort,
-  AgentPermissionMode,
   AgentStart,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
 import { AGENT_DEFAULT_MODEL } from "@repo/core/modules/agent-provider/agent-provider.service";
@@ -18,16 +17,19 @@ import {
   CODEX_HOOK_EVENTS,
   CODEX_HOOK_MATCHERS,
 } from "@repo/core/modules/codex/domain/codex-agent/codex-hook.catalog";
+import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
 import {
   type CodexSpeedMark,
   speedMarkOf,
 } from "@repo/core/modules/codex/domain/codex-speed/codex-speed.catalog";
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
 
 export interface CodexLaunchOptions {
   effort: AgentEffort | null;
   trusted: TrustedHooks | null;
   tier: string | null;
   instruction: string | null;
+  ownSandbox: CodexOwnSandbox | null;
 }
 
 export interface TrustedHooks {
@@ -37,18 +39,10 @@ export interface TrustedHooks {
 
 const HOOK_TIMEOUT_SECONDS = 2;
 
-const PERMISSION_MODE_FLAGS: Readonly<
-  Record<AgentPermissionMode, readonly string[]>
-> = {
-  own: [],
-  ask: ["-s", "read-only", "-a", "on-request"],
-  "accept-edits": ["-s", "workspace-write", "-a", "on-request"],
-  auto: ["--approve-for-me"],
-  "full-access": ["-s", "danger-full-access", "-a", "never"],
-};
-
 @Injectable()
 export class CodexLaunchService {
+  public constructor(private readonly sandboxes: CodexSandboxDomainService) {}
+
   public hooksOf(commandVariable: string): CodexHook[] {
     return [...CODEX_HOOK_EVENTS.keys()].map((event) => ({
       event,
@@ -72,10 +66,10 @@ export class CodexLaunchService {
 
   public argumentsOf(
     start: AgentStart,
-    { effort, trusted, tier, instruction }: CodexLaunchOptions,
+    { effort, trusted, tier, instruction, ownSandbox }: CodexLaunchOptions,
   ): string[] {
     const options = [
-      ...PERMISSION_MODE_FLAGS[start.permissionMode],
+      ...this.sandboxes.argumentsOf({ ...start, own: ownSandbox }),
       ...(start.model === AGENT_DEFAULT_MODEL ? [] : ["-m", start.model]),
       ...(effort === null
         ? []

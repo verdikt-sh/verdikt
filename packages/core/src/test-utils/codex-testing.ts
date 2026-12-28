@@ -6,6 +6,7 @@ import { CODEX_PORT } from "@repo/core/modules/codex/adapters/codex/codex.port";
 import { FakeCodexAdapter } from "@repo/core/modules/codex/adapters/codex/fake-codex.adapter";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
@@ -59,7 +60,7 @@ export function codexBed(): CodexBed {
       new FakeCodexTokenSourceAdapter(),
       new CodexStartDomainService(),
       new CodexInstallationService(files, cli, environment, home, speeds),
-      new CodexLaunchService(),
+      new CodexLaunchService(new CodexSandboxDomainService()),
       speeds,
       new CodexReportService(),
       conversation,

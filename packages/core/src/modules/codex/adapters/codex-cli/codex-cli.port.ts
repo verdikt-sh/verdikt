@@ -1,3 +1,4 @@
+import type { CodexOwnSandbox } from "@repo/core/modules/codex/domain/codex-agent/codex-sandbox.types";
 import type {
   CodexModelTiers,
   CodexOwnSpeed,
@@ -23,7 +24,7 @@ export interface CodexHook {
   timeoutSeconds: number;
 }
 
-export interface CodexSettings extends CodexOwnSpeed {
+export interface CodexSettings extends CodexOwnSpeed, CodexOwnSandbox {
   instructions: string | null;
 }
 

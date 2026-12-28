@@ -87,7 +87,8 @@ export class CodexService implements OnApplicationBootstrap {
         status: this.status,
         conversation: this.conversation,
         resumes: true,
-        locksFolder: false,
+        locksFolder: true,
+        commandDoor: "mailbox",
         listsSkills: false,
       },
       unattended: {
@@ -187,6 +188,7 @@ export class CodexService implements OnApplicationBootstrap {
         effort,
         trusted,
         tier,
+        ownSandbox: own,
         instruction:
           own === null
             ? null

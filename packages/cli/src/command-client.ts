@@ -281,15 +281,15 @@ export class CommandClient {
       VERDIKT_COMMAND_ANSWERS: answersFolder = "",
       VERDIKT_COMMAND_HOME: home = "",
     } = this.world.env;
-    if (url !== "" && token !== "") {
-      return new SessionDoor({ url, token });
-    }
     if (requestsFolder !== "" && answersFolder !== "") {
       return new MailboxDoor({
         requestsFolder,
         answersFolder,
         takenWithinMs: null,
       });
+    }
+    if (url !== "" && token !== "") {
+      return new SessionDoor({ url, token });
     }
     return home === "" ? null : new HostDoor(home);
   }

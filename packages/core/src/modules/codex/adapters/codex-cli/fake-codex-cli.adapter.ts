@@ -26,6 +26,9 @@ export class FakeCodexCliAdapter implements CodexCliPort {
     instructions: null,
     model: null,
     serviceTier: null,
+    sandboxMode: null,
+    permissionProfile: null,
+    writableRoots: [],
   };
 
   public listedModels(

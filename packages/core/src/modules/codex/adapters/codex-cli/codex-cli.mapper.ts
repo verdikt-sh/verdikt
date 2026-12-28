@@ -70,12 +70,14 @@ export function settingsIn(line: string): CodexSettings | null {
   if (!read.success) {
     return null;
   }
-  const { developer_instructions, model, service_tier } =
-    read.data.result.config;
+  const { config } = read.data.result;
   return {
-    instructions: developer_instructions ?? null,
-    model,
-    serviceTier: service_tier,
+    instructions: config.developer_instructions ?? null,
+    model: config.model,
+    serviceTier: config.service_tier,
+    sandboxMode: config.sandbox_mode,
+    permissionProfile: config.default_permissions,
+    writableRoots: config.sandbox_workspace_write?.writable_roots ?? [],
   };
 }
 

@@ -121,6 +121,7 @@ export class SessionAgentService {
   ): Promise<void> {
     const runs = this.unattendedOf(session);
     if (runs === null) {
+      await this.mailboxGone(session);
       this.endTold(session, exit);
       return;
     }
@@ -131,9 +132,9 @@ export class SessionAgentService {
     try {
       const session = await this.writer.found(sessionId);
       const runs = this.unattendedOf(session);
-      if (runs !== null) {
-        await this.unattendedGone(session, runs);
-      }
+      await (runs === null
+        ? this.mailboxGone(session)
+        : this.unattendedGone(session, runs));
     } catch (error) {
       this.logger.error(
         "the session that did not start could not be cleaned up",
@@ -198,6 +199,13 @@ export class SessionAgentService {
     } catch (error) {
       await this.unattendedGone(session, runs);
       throw error;
+    }
+  }
+
+  private async mailboxGone(session: SessionAggregate): Promise<void> {
+    const sessions = this.agents.find(session.agent)?.sessions ?? null;
+    if (sessions !== null) {
+      await this.launches.closeMailbox(session, sessions);
     }
   }
 

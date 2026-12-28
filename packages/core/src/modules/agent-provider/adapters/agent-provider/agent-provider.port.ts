@@ -4,6 +4,7 @@ import type {
 } from "@repo/core/modules/agent-provider/domain/agent/agent-cost.types";
 import type {
   AgentAsk,
+  AgentCommandDoor,
   AgentDescription,
   AgentEffort,
   AgentEvent,
@@ -147,6 +148,7 @@ export interface AgentSessions {
   readonly conversation: AgentConversation | null;
   readonly resumes: boolean;
   readonly locksFolder: boolean;
+  readonly commandDoor: AgentCommandDoor;
   readonly listsSkills: boolean;
 }
 

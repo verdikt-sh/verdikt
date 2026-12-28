@@ -32,6 +32,9 @@ const SETTINGS: CodexSettings = {
   instructions: "Answer in haiku.",
   model: "gpt-5.5",
   serviceTier: "fast",
+  sandboxMode: "read-only",
+  permissionProfile: "mine",
+  writableRoots: ["/opt/shared"],
 };
 const USERS_HOME = "/home/ada/.codex";
 
@@ -70,7 +73,7 @@ if (asked === "debug") {
 } else if (asked === "instructions") {
   createInterface({ input: process.stdin }).on("line", (line) => {
     const { id, method } = JSON.parse(line);
-    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", developer_instructions: "Answer in haiku." } } }));
+    if (method === "config/read") console.log(JSON.stringify({ id, result: { config: { model: "gpt-5.5", service_tier: "fast", sandbox_mode: "read-only", default_permissions: "mine", sandbox_workspace_write: { writable_roots: ["/opt/shared"], network_access: false }, developer_instructions: "Answer in haiku." } } }));
   });
 } else if (asked === "trust") {
   const given = args.flatMap((arg) => {

@@ -128,6 +128,8 @@ export interface AgentHooks {
   commandVariable: string | null;
 }
 
+export type AgentCommandDoor = "loopback" | "mailbox";
+
 export interface AgentStart {
   conversation: AgentStartConversation;
   prompt: string | null;
@@ -139,6 +141,7 @@ export interface AgentStart {
   accountEnv: Readonly<Record<string, string>>;
   lockedFolder: string | null;
   hooks: AgentHooks | null;
+  requestsFolder: string | null;
   pluginFolders: readonly string[];
   mcpConfig: string | null;
   workflowScript: string | null;

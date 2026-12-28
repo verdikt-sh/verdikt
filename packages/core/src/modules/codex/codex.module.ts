@@ -18,6 +18,7 @@ import { CodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token
 import { CODEX_TOKEN_SOURCE } from "@repo/core/modules/codex/adapters/token-source/codex-token-source.port";
 import { FakeCodexTokenSourceAdapter } from "@repo/core/modules/codex/adapters/token-source/fake-codex-token-source.adapter";
 import { CodexService } from "@repo/core/modules/codex/codex.service";
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
 import { CodexSpeedDomainService } from "@repo/core/modules/codex/domain/services/codex-speed/codex-speed.domain-service";
 import { CodexStartDomainService } from "@repo/core/modules/codex/domain/services/codex-start/codex-start.domain-service";
 import { CodexConversationService } from "@repo/core/modules/codex/services/codex-conversation/codex-conversation.service";
@@ -84,6 +85,7 @@ const HOME_FOLDER = "codex-home";
     },
     CodexStartDomainService,
     CodexSpeedDomainService,
+    CodexSandboxDomainService,
     CodexHomeService,
     CodexInstallationService,
     CodexLaunchService,

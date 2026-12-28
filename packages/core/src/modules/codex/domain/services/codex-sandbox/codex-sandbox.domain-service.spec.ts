@@ -1,0 +1,148 @@
+import { CodexSandboxDomainService } from "@repo/core/modules/codex/domain/services/codex-sandbox/codex-sandbox.domain-service";
+import { describe, expect, it } from "vitest";
+
+const REQUESTS = "/data/command-mailbox/s1/requests";
+const LOCKED = "/work/repo/.verdikt/tasks/t1";
+const OWN = {
+  sandboxMode: null,
+  permissionProfile: null,
+  writableRoots: ["/opt/shared"],
+};
+const NOTHING = {
+  permissionMode: "own",
+  lockedFolder: null,
+  requestsFolder: null,
+  own: OWN,
+} as const;
+
+const NO_REQUEST_BEYOND =
+  "approval_policy={granular={sandbox_approval=false,rules=false,skill_approval=true,request_permissions=false,mcp_elicitations=true}}";
+
+function profileOf(base: string, rest: string): string[] {
+  return [
+    "-c",
+    `permissions.verdikt-session={extends="${base}",${rest}}`,
+    "-c",
+    'default_permissions="verdikt-session"',
+  ];
+}
+
+const sandboxes = new CodexSandboxDomainService();
+
+describe("CodexSandboxDomainService", () => {
+  it.each([
+    { mode: "own", flags: [] },
+    { mode: "ask", flags: ["-s", "read-only", "-a", "on-request"] },
+    {
+      mode: "accept-edits",
+      flags: ["-s", "workspace-write", "-a", "on-request"],
+    },
+    { mode: "auto", flags: ["--approve-for-me"] },
+    { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
+  ] as const)("asks Codex for $flags in the mode $mode", ({ mode, flags }) => {
+    expect(sandboxes.argumentsOf({ ...NOTHING, permissionMode: mode })).toEqual(
+      flags,
+    );
+  });
+
+  it.each([
+    {
+      mode: "ask",
+      flags: [
+        "-a",
+        "on-request",
+        ...profileOf(":read-only", `filesystem={"${REQUESTS}"="write"}`),
+      ],
+    },
+    {
+      mode: "accept-edits",
+      flags: [
+        "-s",
+        "workspace-write",
+        "-a",
+        "on-request",
+        "--add-dir",
+        REQUESTS,
+      ],
+    },
+    { mode: "auto", flags: ["--approve-for-me", "--add-dir", REQUESTS] },
+    { mode: "full-access", flags: ["-s", "danger-full-access", "-a", "never"] },
+  ] as const)(
+    "lets the agent write its requests, and nothing more, in the mode $mode",
+    ({ mode, flags }) => {
+      expect(
+        sandboxes.argumentsOf({
+          ...NOTHING,
+          permissionMode: mode,
+          requestsFolder: REQUESTS,
+        }),
+      ).toEqual(flags);
+    },
+  );
+
+  it.each([
+    {
+      own: OWN,
+      flags: [
+        "-c",
+        `sandbox_workspace_write.writable_roots=["/opt/shared","${REQUESTS}"]`,
+      ],
+    },
+    {
+      own: { ...OWN, sandboxMode: "read-only" },
+      flags: profileOf(":read-only", `filesystem={"${REQUESTS}"="write"}`),
+    },
+    {
+      own: { ...OWN, permissionProfile: "mine" },
+      flags: profileOf("mine", `filesystem={"${REQUESTS}"="write"}`),
+    },
+    { own: { ...OWN, permissionProfile: ":danger-full-access" }, flags: [] },
+    { own: null, flags: [] },
+  ])(
+    "adds the folder of the requests to the user's own sandbox $own",
+    ({ own, flags }) => {
+      expect(
+        sandboxes.argumentsOf({ ...NOTHING, own, requestsFolder: REQUESTS }),
+      ).toEqual(flags);
+    },
+  );
+
+  it.each([
+    { mode: "own", base: ":workspace" },
+    { mode: "ask", base: ":read-only" },
+    { mode: "accept-edits", base: ":workspace" },
+    { mode: "auto", base: ":workspace" },
+    { mode: "full-access", base: ":workspace" },
+  ] as const)(
+    "keeps a locked folder read-only in the mode $mode, with no request that could lift it",
+    ({ mode, base }) => {
+      expect(
+        sandboxes.argumentsOf({
+          ...NOTHING,
+          permissionMode: mode,
+          lockedFolder: LOCKED,
+          requestsFolder: REQUESTS,
+        }),
+      ).toEqual([
+        "-c",
+        NO_REQUEST_BEYOND,
+        ...profileOf(
+          base,
+          `filesystem={"${LOCKED}"="read","${REQUESTS}"="write"},network={enabled=true}`,
+        ),
+      ]);
+    },
+  );
+
+  it("does not widen the read-only sandbox of the user's settings under a lock", () => {
+    expect(
+      sandboxes
+        .argumentsOf({
+          ...NOTHING,
+          lockedFolder: LOCKED,
+          own: { ...OWN, sandboxMode: "read-only" },
+        })
+        .join(" "),
+    ).toContain('extends=":read-only"');
+  });
+});

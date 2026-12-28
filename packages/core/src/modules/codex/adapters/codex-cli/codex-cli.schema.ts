@@ -43,6 +43,12 @@ export const configAnswerSchema = z.object({
       developer_instructions: z.string().nullish(),
       model: text,
       service_tier: text,
+      sandbox_mode: text,
+      default_permissions: text,
+      sandbox_workspace_write: z
+        .object({ writable_roots: z.array(z.string()) })
+        .nullable()
+        .catch(null),
     }),
   }),
 });

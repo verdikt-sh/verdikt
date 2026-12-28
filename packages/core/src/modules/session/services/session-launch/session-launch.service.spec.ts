@@ -1,3 +1,4 @@
+import { AgentProviderService } from "@repo/core/modules/agent-provider/agent-provider.service";
 import { AGENT_PLUGIN_PORT } from "@repo/core/modules/session/adapters/agent-plugin/agent-plugin.port";
 import { FakeAgentPluginAdapter } from "@repo/core/modules/session/adapters/agent-plugin/fake-agent-plugin.adapter";
 import { CONVERSATION_STORE_PORT } from "@repo/core/modules/session/adapters/conversation-store/conversation-store.port";
@@ -136,7 +137,23 @@ describe("a session of Codex", () => {
     await expect(sessions.busyIn(TASK)).resolves.toMatchObject({ id: SESSION });
   });
 
-  it("refuses a locked task folder, which an approval could open", async () => {
+  it("keeps Codex out of a locked task folder with no approval that could open it", async () => {
+    const { args } = await sessions.startOf(SESSION, {
+      lockOf: () => Promise.resolve({ kind: "folder", folder: "/work/task" }),
+    });
+
+    expect(args.join(" ")).toContain('"/work/task"="read"');
+    expect(args.join(" ")).toContain("sandbox_approval=false");
+  });
+
+  it("refuses a locked task folder with an agent that cannot be kept out of it", async () => {
+    const agents = bed.module.get(AgentProviderService);
+    const codex = agents.get("codex");
+    vi.spyOn(agents, "get").mockReturnValue({
+      ...codex,
+      sessions: codex.sessions && { ...codex.sessions, locksFolder: false },
+    });
+
     await expect(
       sessions.startOf(SESSION, {
         lockOf: () => Promise.resolve({ kind: "folder", folder: "/work/task" }),

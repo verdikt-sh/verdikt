@@ -42,6 +42,7 @@ it("lists each agent with its names, what installs it and what it can do", async
         "models",
         "status",
         "resume",
+        "locks-folder",
         "sign-in",
         "cost",
       ],

@@ -3,6 +3,7 @@ import type {
   AgentHooks,
   AgentStart,
 } from "@repo/core/modules/agent-provider/adapters/agent-provider/agent-provider.port";
+import type { CodexSettings } from "@repo/core/modules/codex/adapters/codex-cli/codex-cli.port";
 import {
   CodexMissingException,
   CodexModelNotListedException,
@@ -43,13 +44,21 @@ const START: AgentStart = {
   accountEnv: {},
   lockedFolder: null,
   hooks: null,
+  requestsFolder: null,
   pluginFolders: [],
   mcpConfig: null,
   workflowScript: null,
   skillsFolder: null,
 };
 
-const OWN = { instructions: null, model: null, serviceTier: null };
+const OWN: CodexSettings = {
+  instructions: null,
+  model: null,
+  serviceTier: null,
+  sandboxMode: null,
+  permissionProfile: null,
+  writableRoots: [],
+};
 
 const EVENTS = [
   "SessionStart",
