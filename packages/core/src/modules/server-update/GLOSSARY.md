@@ -1,6 +1,6 @@
 # Server update
 
-How an owner or an admin learns that the server of an organisation is behind the newest stable release, what the update would break, and has it updated (ADR-0332). `ServerUpdateService` reads the version of each server and what it can do through `ServerService`, and the releases through `ReleaseService`. It keeps the update started from this device in the `serverUpdates` preference, so that a restart of the app does not lose it.
+How an owner or an admin learns that the server of an organisation is behind the newest stable release, what the update would break, and has it updated (ADR-0332). `ServerUpdateService` reads the version of each server and what it can do through `ServerService`, and the releases through `ReleaseService`. It keeps the update it follows, started from this device or seen on the server, in the `serverUpdates` preference, so that a restart of the app does not lose it.
 
 ## Language
 
@@ -13,5 +13,5 @@ The devices of the members whose app the offered release would no longer accept,
 _Avoid_: incompatible members, old clients
 
 **Update phase**:
-Where the update of a server stands as seen from this device: updating, migrating, done, failed, or late when it takes longer than it should.
+Where the update of a server stands as seen from this device: updating, migrating, done, failed, or late when it takes longer than it should. The app stops asking about a late one an hour after its start.
 _Avoid_: step, stage

@@ -1,6 +1,6 @@
 # Server self-update
 
-How the organization's server replaces itself with a newer release when an owner or an admin asks, if whoever deployed it allowed that (ADR-0332). `ServerUpdateService` checks the version asked for, logs who asked, and starts the update through `ServerUpdatePort`, whose adapter `UpdateWays` picks from the `VERDIKT_UPDATES` setting. `src/updater/` is the separate program of the compose way, the only one that reaches Docker: it swaps the container of the server and answers nothing but the server.
+How the organization's server replaces itself with a newer release when an owner or an admin asks, if whoever deployed it allowed that (ADR-0332). `ServerUpdateService` checks the version asked for, asks through `PublishedReleasePort` whether its release is still published, logs who asked, and starts the update through `ServerUpdatePort`, whose adapter `UpdateWays` picks from the `VERDIKT_UPDATES` setting. `src/updater/` is the separate program of the compose way, the only one that reaches Docker: it swaps the container of the server and answers nothing but the server.
 
 ## Language
 

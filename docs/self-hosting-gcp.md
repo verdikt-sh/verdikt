@@ -201,6 +201,8 @@ When the app tells your members that the server needs an update, or for each sta
 PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" VERSION=<new version> scripts/gcp/deploy.sh
 ```
 
+The script says which version it deploys before it changes the service. Without `VERSION` it keeps the one the service runs, and stops when it cannot tell which.
+
 Cloud Run starts a new revision, sends it traffic once its `/ready` answers, and stops the old one. The new server migrates the database on its first start. Migrations only move forward and an older server refuses a database a newer one migrated, so take a backup first when the release migrates: `gcloud sql backups create --instance=verdikt-pg --project=<project>`.
 
 ### Update from the app
@@ -211,7 +213,7 @@ When a newer stable release is published, the app tells the owners and the admin
 PROJECT=<project> DOMAIN=<domain> ORG_NAME="<name>" SELF_UPDATE=on scripts/gcp/deploy.sh
 ```
 
-Give `SELF_UPDATE=on` each time you run the script: without it, the script takes the rights back.
+Give `SELF_UPDATE=on` each time you run the script: without it, the script takes the rights back, and fails when it could not.
 
 **The rights it gives**, to the server's own service account:
 
@@ -219,9 +221,11 @@ Give `SELF_UPDATE=on` each time you run the script: without it, the script takes
 - `roles/iam.serviceAccountUser` on itself, which Cloud Run asks of whoever deploys a service that runs as it;
 - `roles/artifactregistry.reader` on the `ghcr` repository, to deploy the image it holds.
 
-Google Cloud has no right to change the image alone: a server someone took over could change anything of its own service, and of no other. The server itself only ever changes the tag of its image, to a plain release above the one it runs.
+**What that costs.** Google Cloud has no right to change the image alone. With `SELF_UPDATE=on`, whoever takes over the server can change its own service for good: another image, another command, other variables. That the server only installs the official image, at a higher version, is a rule of its code, which someone who took it over no longer follows. They reach no other service this way. Leave `SELF_UPDATE` off if that is more than you want to give, and update with the script.
 
-**What happens.** Cloud Run starts a new revision and keeps the old one serving until the new one is ready, so nobody is cut off. When the new revision does not get ready, the old one stays, and the app says so. If the new revision had already migrated the database, the old one refuses it at its next start: restore the backup. The logs of the service say who asked.
+**What it installs.** The server asks GitHub whether the release is still published, and refuses one that was deleted or made a draft again, or that it could not check, so it needs to reach `github.com`. It then resolves the version to the digest of its image in the `ghcr` repository, deploys that digest, and writes both in its logs. The annotation `verdikt.sh/version` of the revision names the version: the script reads it to keep the version that runs.
+
+**What happens.** Cloud Run starts a new revision and keeps the old one serving until the new one is ready, so nobody is cut off. When the new revision does not get ready, the old one stays, and the app says so. If the new revision had already migrated the database, the old one refuses it at its next start: restore the backup. The logs of the service say who asked, and which digest was deployed.
 
 The server refuses when its traffic is held on one revision, as after [Roll back](#roll-back): `gcloud run services update-traffic verdikt-server --to-latest --region=europe-west1 --project=<project>` lets it go. The job `verdikt-admin-link` keeps the version of the last run of the script: run the script again before you use it.
 
